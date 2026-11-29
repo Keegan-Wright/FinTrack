@@ -1,3 +1,4 @@
+using FinanceTracker.Ai.Contracts.Chat;
 using Microsoft.Extensions.AI;
 
 namespace FinanceTracker.Ai.Providers;
@@ -11,6 +12,11 @@ public interface IAiProvider
     /// Which kind it is.
     /// </summary>
     AiProviderKind Kind { get; }
+
+    /// <summary>
+    /// How many tokens its models read at once.
+    /// </summary>
+    int ContextLength { get; }
 
     /// <summary>
     /// The models it has.
@@ -32,4 +38,10 @@ public interface IAiProvider
     /// </summary>
     /// <param name="model">The model's name.</param>
     IChatClient CreateChatClient(string model);
+
+    /// <summary>
+    /// Why talking to a model failed.
+    /// </summary>
+    /// <param name="exception">What was thrown.</param>
+    AiFailure FailureOf(Exception exception);
 }

@@ -28,4 +28,11 @@ public sealed class PageLinks(IConfiguration configuration)
 
         return $"{publicUrl.TrimEnd('/')}{path}";
     }
+
+    /// <summary>
+    /// The path of a link <see cref="For"/> made, one of the tools' page paths, null when it isn't one.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    public static string? PathOf(string link) =>
+        ToolLinks.All.FirstOrDefault(path => link.EndsWith(path, StringComparison.Ordinal));
 }

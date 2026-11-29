@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using FinanceTracker.Ai.Contracts.Chat;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using OllamaSharp;
@@ -35,6 +36,9 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
     public AiProviderKind Kind => AiProviderKind.Ollama;
 
     /// <inheritdoc/>
+    public int ContextLength => settings.ContextLength;
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<AiProviderModel>> GetModelsAsync(CancellationToken cancellationToken) =>
         LookUpAsync<IReadOnlyList<AiProviderModel>>(async (client, timeout) =>
         {
@@ -66,6 +70,23 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
         new ChatClientBuilder((IChatClient)CreateClient(model))
             .ConfigureOptions(options => options.AddOllamaOption(OllamaOption.NumCtx, settings.ContextLength))
             .Build();
+
+    /// <inheritdoc/>
+    public AiFailure FailureOf(Exception exception)
+    {
+        if (exception is HttpRequestException { StatusCode: HttpStatusCode.NotFound })
+        {
+            return AiFailure.ModelMissing;
+        }
+
+        // A timeout is cancelled too, and a server that goes away part way through fails the read
+        if (exception is HttpRequestException { StatusCode: null } or OperationCanceledException or IOException)
+        {
+            return AiFailure.Unavailable;
+        }
+
+        return AiFailure.Other;
+    }
 
     /// <summary>
     /// Asks the server something quick.

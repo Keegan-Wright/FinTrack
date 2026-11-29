@@ -1,3 +1,4 @@
+using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Ai.Providers;
 using Microsoft.Extensions.AI;
 
@@ -36,7 +37,17 @@ public sealed class FakeAiProvider : IAiProvider
         return Task.FromResult(_models.GetValueOrDefault(model));
     }
 
-    public IChatClient CreateChatClient(string model) => throw new NotSupportedException();
+    /// <summary>
+    /// Answers as the models, set by tests that ask one.
+    /// </summary>
+    public IChatClient? Client { get; set; }
+
+    public int ContextLength { get; set; } = 16384;
+
+    public IChatClient CreateChatClient(string model) => Client ?? throw new NotSupportedException();
+
+    public AiFailure FailureOf(Exception exception) =>
+        exception is HttpRequestException ? AiFailure.Unavailable : AiFailure.Other;
 
     private void ThrowWhenDown()
     {

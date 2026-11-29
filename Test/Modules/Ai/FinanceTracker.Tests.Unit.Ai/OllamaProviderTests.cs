@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Ai.Providers;
 using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Tests.Unit.Shared;
@@ -131,5 +132,28 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
                     .IsEqualTo(8192);
             }
         }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(Failures))]
+    public async Task FailureOf_GoesByWhatWasThrown(Exception exception, AiFailure expected)
+    {
+        // Act
+        AiFailure failure = _ollama.Provider().FailureOf(exception);
+
+        // Assert
+        await Assert.That(failure).IsEqualTo(expected);
+    }
+
+    public static IEnumerable<Func<(Exception, AiFailure)>> Failures()
+    {
+        yield return static () => (new HttpRequestException("Connection refused"), AiFailure.Unavailable);
+        yield return static () => (new TaskCanceledException("Timed out"), AiFailure.Unavailable);
+        yield return static () => (new IOException("Went away"), AiFailure.Unavailable);
+        yield return static () =>
+            (new HttpRequestException("Not found", null, HttpStatusCode.NotFound), AiFailure.ModelMissing);
+        yield return static () =>
+            (new HttpRequestException("Broken", null, HttpStatusCode.InternalServerError), AiFailure.Other);
+        yield return static () => (new InvalidOperationException(), AiFailure.Other);
     }
 }

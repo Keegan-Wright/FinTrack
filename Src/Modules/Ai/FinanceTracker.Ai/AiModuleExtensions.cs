@@ -1,5 +1,7 @@
 using FinanceTracker.Ai.Backup;
+using FinanceTracker.Ai.Chat;
 using FinanceTracker.Ai.Contracts;
+using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Ai.Mcp;
 using FinanceTracker.Ai.Persistence;
 using FinanceTracker.Ai.Providers.Ollama;
@@ -33,6 +35,13 @@ public static class AiModuleExtensions
             builder.Services.AddOllama(builder.Configuration);
             builder.Services.AddScoped<IAiModelService, AiModelService>();
             builder.Services.AddScoped<IAiModelSettingsService, AiModelSettingsService>();
+            builder.Services.AddScoped<IAiConversationService, AiConversationService>();
+            builder.Services.AddScoped<IAiChatService, AiChatService>();
+            builder.Services.AddScoped<IConversationService, ConversationService>();
+            builder.Services.AddSingleton<IAnswersInProgress, AnswersInProgress>();
+            builder.Services.AddOpenTelemetry()
+                .WithTracing(static tracing => tracing.AddSource(AiTelemetry.SourceName))
+                .WithMetrics(static metrics => metrics.AddMeter(AiTelemetry.SourceName));
             builder.Services.AddScoped<IBackupSection, AiBackupSection>();
 
             AiTools tools = new();
