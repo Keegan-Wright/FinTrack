@@ -29,4 +29,14 @@ public static class AiRoutes
     /// Which models users may use, for admins.
     /// </summary>
     public const string ModelSettings = "api/ai/settings/models";
+
+    /// <summary>
+    /// Asks a question, streaming the answer.
+    /// </summary>
+    public const string Chat = "api/ai/chat";
+
+    /// <summary>
+    /// The signed in user's conversations.
+    /// </summary>
+    public const string Conversations = "api/ai/conversations";
 }

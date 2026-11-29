@@ -1,0 +1,27 @@
+/* Stays at the bottom of the screen while the conversation scrolls behind it */
+.ai-composer {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0 calc(4px + env(safe-area-inset-bottom));
+    background-color: var(--mud-palette-surface);
+}
+
+.ai-composer__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.ai-composer__model {
+    flex: 0 1 220px;
+    min-width: 140px;
+}
+
+.ai-composer__row ::deep .ai-composer__note {
+    flex: 1 1 160px;
+}

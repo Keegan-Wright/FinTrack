@@ -28,5 +28,10 @@ public enum AiChatUpdateKind
     /// <summary>
     /// The answer has ended. Always last, unless the user stopped it.
     /// </summary>
-    Finished = 5
+    Finished = 5,
+
+    /// <summary>
+    /// A lookup was refused, as it was for something the user doesn't have.
+    /// </summary>
+    Refused = 6
 }

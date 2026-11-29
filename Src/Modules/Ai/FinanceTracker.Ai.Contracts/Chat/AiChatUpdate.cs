@@ -36,6 +36,11 @@ public sealed class AiChatUpdate
     public AiSource? Source { get; init; }
 
     /// <summary>
+    /// The lookup that was refused, in words.
+    /// </summary>
+    public string? Refused { get; init; }
+
+    /// <summary>
     /// More of the answer.
     /// </summary>
     public string? Text { get; init; }
@@ -49,4 +54,14 @@ public sealed class AiChatUpdate
     /// Why it failed, when it did.
     /// </summary>
     public AiFailure? Failure { get; init; }
+
+    /// <summary>
+    /// How long the answer took and how much the model read and wrote, when it's ended.
+    /// </summary>
+    public AiAnswerStats? Stats { get; init; }
+
+    /// <summary>
+    /// The amounts in the answer and whether they're in the data the model was given, when it's ended.
+    /// </summary>
+    public IReadOnlyList<AiAmountCheck> Checks { get; init; } = [];
 }

@@ -12,12 +12,80 @@ namespace FinanceTracker.Tests.Unit.Ai;
 
 public class SpendingToolsTests : AiToolTestBase
 {
+    private static readonly Guid Account = Guid.NewGuid();
+
     private readonly IReportService _reportService = Substitute.For<IReportService>();
+    private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
 
     public SpendingToolsTests()
     {
         Services.AddSingleton(_reportService);
+        Services.AddSingleton(_transactionsService);
+        _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { "Eating out", "Takeaways", "Restaurants" }
+                .Select(static x => new TransactionTagFilter { Tag = x })
+                .ToAsyncEnumerable());
+        _transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { new TransactionAccountFilter { AccountId = Account, AccountName = "Current" } }
+                .ToAsyncEnumerable());
+        _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
     }
+
+    [Test]
+    [Arguments("get_totals")]
+    [Arguments("compare_periods")]
+    public async Task UnknownTag_IsRefusedWithTheTagsThereAreAndNoFigures(string tool)
+    {
+        // Act
+        JsonElement refusal = await CallAsync(tool, Arguments(["Takeaways", "Food"]));
+
+        // Assert
+        _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("no tag called Food,");
+            await Assert.That(refusal.GetProperty("tags").EnumerateArray().Select(static x => x.GetString()!))
+                .IsEquivalentTo(["Eating out", "Takeaways", "Restaurants"]);
+            await Assert.That(refusal.TryGetProperty("moneyOut", out _)).IsFalse();
+            await Assert.That(refusal.TryGetProperty("link", out _)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task UnknownAccount_IsRefusedWithTheAccountsThereAre()
+    {
+        // Act
+        JsonElement refusal = await CallAsync("get_totals", new { accountIds = new[] { Guid.NewGuid() } });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("no account");
+            await Assert.That(refusal.GetProperty("accounts")[0].GetProperty("name").GetString()).IsEqualTo("Current");
+        }
+    }
+
+    [Test]
+    public async Task Tag_WithOtherCapitalsAndSpaces_IsTheUsersOwn()
+    {
+        // Act
+        JsonElement totals = await CallAsync("get_totals", new { tags = new[] { " EATING Out " } });
+
+        // Assert
+        _reportService.Received(1).GetSpentInTimePeriodReportAsync(
+            Arg.Is<FilterTransactions>(x => x.Tags!.Single() == "Eating out"), Arg.Any<CancellationToken>());
+        await Assert.That(totals.GetProperty("tags")[0].GetString()).IsEqualTo("Eating out");
+    }
+
+    private static object Arguments(string[] tags) => new
+    {
+        tags,
+        firstFrom = "2026-01-01",
+        firstTo = "2026-01-31",
+        secondFrom = "2026-02-01",
+        secondTo = "2026-02-28"
+    };
 
     [Test]
     public async Task GetTotals_GivesMoneyOutAsAPositiveAmount()
@@ -39,10 +107,31 @@ public class SpendingToolsTests : AiToolTestBase
     }
 
     [Test]
+    [Arguments(null, null, "Everything up to today, as no dates were given")]
+    [Arguments(null, "2026-05-31", "Everything up to 2026-05-31, as no start was given")]
+    [Arguments("2026-05-01", null, "2026-05-01 up to today")]
+    [Arguments("2026-05-01", "2026-05-31", "2026-05-01 to 2026-05-31")]
+    public async Task GetTotals_SaysTheDatesItCovers(string? from, string? to, string expected)
+    {
+        // Arrange
+        _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
+        // Act
+        JsonElement totals = await CallAsync("get_totals", new { from, to, tags = new[] { "Eating out" } });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(totals.GetProperty("period").GetString()).IsEqualTo(expected);
+            await Assert.That(totals.GetProperty("tags")[0].GetString()).IsEqualTo("Eating out");
+        }
+    }
+
+    [Test]
     public async Task GetTotals_FiltersWholeDaysAndTheGivenAccountsAndTags()
     {
         // Arrange
-        Guid account = Guid.NewGuid();
         FilterTransactions? filter = null;
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Do<FilterTransactions>(x => filter = x),
                 Arg.Any<CancellationToken>())
@@ -50,13 +139,34 @@ public class SpendingToolsTests : AiToolTestBase
 
         // Act
         await CallAsync("get_totals",
-            new { from = "2026-05-01", to = "2026-05-31", accountIds = new[] { account }, tags = new[] { "Takeaways" } });
+            new { from = "2026-05-01", to = "2026-05-31", accountIds = new[] { Account }, tags = new[] { "Takeaways" } });
 
         // Assert
         await Assert.That(filter!.FromDate).IsEqualTo(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(filter.ToDate).IsEqualTo(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc).AddTicks(-1));
-        await Assert.That(filter.AccountIds!).IsEquivalentTo([account]);
+        await Assert.That(filter.AccountIds!).IsEquivalentTo([Account]);
         await Assert.That(filter.Tags!).IsEquivalentTo(["Takeaways"]);
+    }
+
+    [Test]
+    public async Task GetSpendingBreakdown_ByTag_SaysTagsOverlap()
+    {
+        // Arrange
+        _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInCategoryReport>());
+        _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
+
+        // Act
+        JsonElement byTag = await CallAsync("get_spending_breakdown", new { by = "Tag" });
+        JsonElement byAccount = await CallAsync("get_spending_breakdown", new { by = "Account" });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(byTag.GetProperty("note").GetString()).Contains("Never add them up");
+            await Assert.That(byAccount.TryGetProperty("note", out _)).IsFalse();
+        }
     }
 
     [Test]

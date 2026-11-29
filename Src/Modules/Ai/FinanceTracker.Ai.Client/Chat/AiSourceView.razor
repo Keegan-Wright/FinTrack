@@ -1,0 +1,87 @@
+@* Something an answer was worked out from, what was asked for, and the data it gave to check the answer against. *@
+<div class="ai-source">
+    <div class="ai-source__line">
+        <MudLink Href="@Source.Path" Typo="Typo.caption">@Source.Name</MudLink>
+        @if (Source.Details is { } details)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@details</MudText>
+        }
+    </div>
+    @if (Source.FoundNothing)
+    {
+        <div class="ai-source__nothing">
+            <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Color="Color.Warning" Size="Size.Small"
+                     aria-hidden="true"/>
+            <MudText Typo="Typo.caption">@NothingText</MudText>
+        </div>
+    }
+    @if (HasData)
+    {
+        <details class="ai-source__data">
+            <summary>Data</summary>
+            @if (Source.Data.Facts.Count > 0)
+            {
+                <dl class="ai-source__facts">
+                    @foreach (AiSourceFact fact in Source.Data.Facts)
+                    {
+                        <dt>@fact.Label</dt>
+                        <dd>@fact.Value</dd>
+                    }
+                </dl>
+            }
+            @foreach (AiSourceTable table in Source.Data.Tables)
+            {
+                <div class="ai-source__scroll" tabindex="0" role="region" aria-label="@table.Title">
+                    <table>
+                        <caption>@table.Title</caption>
+                        <tr>
+                            @foreach (string column in table.Columns)
+                            {
+                                <th scope="col">@column</th>
+                            }
+                        </tr>
+                        @foreach (IReadOnlyList<string> row in table.Rows)
+                        {
+                            <tr>
+                                @foreach (string value in row)
+                                {
+                                    <td>@value</td>
+                                }
+                            </tr>
+                        }
+                    </table>
+                </div>
+            }
+        </details>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The source.
+    /// </summary>
+    [Parameter] [EditorRequired] public required AiSource Source { get; set; }
+
+    /// <summary>
+    /// Says nothing was found.
+    /// </summary>
+    private string NothingText
+    {
+        get
+        {
+            if (Source.Details is { } details)
+            {
+                return $"Nothing was found for {details}";
+            }
+
+            return "Nothing was found";
+        }
+    }
+
+    /// <summary>
+    /// Whether it gave any data.
+    /// </summary>
+    private bool HasData => Source.Data.Facts.Count > 0 || Source.Data.Tables.Count > 0;
+
+}

@@ -36,7 +36,8 @@ public interface IConversationService
     /// <param name="answer">The answer's messages.</param>
     /// <param name="model">Who gave it.</param>
     /// <param name="state">How it ended.</param>
+    /// <param name="stats">How long it took and how much the model read and wrote.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task SaveAnswerAsync(Guid conversationId, IList<ChatMessage> answer, AnsweringModel model, AiAnswerState state,
-        CancellationToken cancellationToken);
+        AiAnswerStats stats, CancellationToken cancellationToken);
 }

@@ -1,0 +1,32 @@
+.ai-page {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+.ai-page__entries {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-height: 240px;
+}
+
+/* Stays beside a long conversation, under the page's header */
+@media (min-width: 960px) {
+    .ai-page__list {
+        position: sticky;
+        top: calc(var(--ft-header-bottom, 160px) + 8px);
+    }
+}
+
+/* One column below desktop, the conversations behind the header's button */
+@media (max-width: 959.98px) {
+    .ai-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ai-page__list:not(.ai-page__list--open) {
+        display: none;
+    }
+}

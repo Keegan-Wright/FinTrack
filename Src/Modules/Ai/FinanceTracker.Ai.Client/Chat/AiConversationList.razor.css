@@ -1,0 +1,15 @@
+.ai-conversations {
+    max-height: 520px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.ai-conversations__row {
+    padding: 2px 4px 2px 8px;
+    border-radius: var(--mud-default-borderradius);
+}
+
+.ai-conversations__link {
+    padding: 8px 0;
+    color: inherit;
+}

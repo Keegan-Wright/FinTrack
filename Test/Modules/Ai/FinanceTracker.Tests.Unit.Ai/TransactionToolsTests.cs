@@ -30,6 +30,25 @@ public class TransactionToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task SearchTransactions_UnknownTag_IsRefused()
+    {
+        // Arrange
+        _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new TransactionTagFilter { Tag = "Restaurants" } }.ToAsyncEnumerable());
+
+        // Act
+        JsonElement refusal = await CallAsync("search_transactions", new { tags = new[] { "Eating out" } });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("no tag called Eating out");
+            await Assert.That(refusal.GetProperty("tags")[0].GetString()).IsEqualTo("Restaurants");
+            await Assert.That(refusal.TryGetProperty("transactions", out _)).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task SearchTransactions_WithoutALimit_ShowsTwenty()
     {
         // Arrange

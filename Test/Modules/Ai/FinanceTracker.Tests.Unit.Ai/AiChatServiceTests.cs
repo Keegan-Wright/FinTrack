@@ -6,6 +6,7 @@ using FinanceTracker.Ai.Persistence;
 using FinanceTracker.Ai.Providers;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Contracts;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -35,7 +36,8 @@ public class AiChatServiceTests : AiChatTestBase
             await Assert.That(updates[0].Model).IsEqualTo(Model);
             await Assert.That(updates[0].Provider).IsEqualTo("Ollama");
             await Assert.That(updates[1].LookingUp).IsEqualTo("Debts");
-            await Assert.That(updates[2].Source).IsEqualTo(new AiSource("Debts", "/Debts"));
+            await Assert.That(updates[2].Source!.Name).IsEqualTo("Debts");
+            await Assert.That(updates[2].Source!.Path).IsEqualTo("/Debts");
             await Assert.That(updates[5].State).IsEqualTo(AiAnswerState.Complete);
         }
     }
@@ -57,7 +59,66 @@ public class AiChatServiceTests : AiChatTestBase
             await Assert.That(exchange.Answer!.Text).IsEqualTo("You owe 4,200.");
             await Assert.That(exchange.Answer.State).IsEqualTo(AiAnswerState.Complete);
             await Assert.That(exchange.Answer.Model).IsEqualTo(Model);
-            await Assert.That(exchange.Answer.Sources).IsEquivalentTo([new AiSource("Debts", "/Debts")]);
+            await Assert.That(exchange.Answer.Sources.Single().Path).IsEqualTo("/Debts");
+            await Assert.That(exchange.Answer.Sources.Single().Data.Tables.Single().Rows.Single()).Contains("Car loan");
+        }
+    }
+
+    [Test]
+    public async Task AskAsync_ChecksTheAmountsAgainstTheDataAndKeepsThat()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+
+        // Act
+        List<AiChatUpdate> updates = await AskAsync(new AskAi { Question = "How much do I owe?" },
+            CallsDebts, ["You owe £4,200, about £350.00 a month."]);
+
+        // Assert
+        AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+        AiAmountCheck[] expected = [new("£4,200", "Debts"), new("£350.00", null)];
+        using (Assert.Multiple())
+        {
+            await Assert.That(updates[^1].Checks).IsEquivalentTo(expected);
+            await Assert.That(answer.Checks).IsEquivalentTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task AskAsync_AddsUpTheTokensOfEveryRoundAndKeepsThemWithHowLongItTook()
+    {
+        // Act
+        List<AiChatUpdate> updates = await AskAsync(new AskAi { Question = "How much do I owe?" },
+            [new FunctionCallContent("call-1", "get_debts"), Usage(1000, 50)], ["You owe 4,200.", Usage(1200, 20)]);
+
+        // Assert
+        AiAnswerStats? told = updates[^1].Stats;
+        AiAnswerStats? kept = (await OnlyConversationAsync()).Exchanges.Single().Answer!.Stats;
+        using (Assert.Multiple())
+        {
+            await Assert.That(told!.TokensRead).IsEqualTo(2200);
+            await Assert.That(told.TokensWritten).IsEqualTo(70);
+            await Assert.That(told.EndedAt).IsEqualTo(Now);
+            await Assert.That(told.Duration).IsGreaterThan(TimeSpan.Zero);
+            // Kept to the millisecond
+            await Assert.That(kept).IsEqualTo(told with
+            {
+                Duration = TimeSpan.FromMilliseconds((long)told.Duration.TotalMilliseconds)
+            });
+        }
+    }
+
+    [Test]
+    public async Task AskAsync_ProviderDoesntSayTheTokens_HasNone()
+    {
+        // Act
+        List<AiChatUpdate> updates = await AskAsync(new AskAi { Question = "How much?" }, ["4,200."]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(updates[^1].Stats!.TokensRead).IsNull();
+            await Assert.That(updates[^1].Stats!.TokensWritten).IsNull();
         }
     }
 
@@ -181,11 +242,13 @@ public class AiChatServiceTests : AiChatTestBase
     }
 
     [Test]
-    public async Task AskAsync_Cancelled_KeepsWhatArrivedAsStopped()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AskAsync_Cancelled_KeepsWhatArrivedAsStopped(bool endsQuietly)
     {
         // Arrange
         using CancellationTokenSource stop = new();
-        Provider.Client = new StreamingChatClient(["You owe ", "4,200."]);
+        Provider.Client = new StreamingChatClient(["You owe ", "4,200."]) { EndsQuietlyWhenCancelled = endsQuietly };
 
         // Act
         await foreach (AiChatUpdate update in Chat().AskAsync(new AskAi { Question = "How much?" }, stop.Token))
@@ -201,6 +264,35 @@ public class AiChatServiceTests : AiChatTestBase
         using (Assert.Multiple())
         {
             await Assert.That(answer.Text).IsEqualTo("You owe ");
+            await Assert.That(answer.State).IsEqualTo(AiAnswerState.Stopped);
+        }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AskAsync_CancelledBeforeAnythingArrived_IsStopped(bool endsQuietly)
+    {
+        // Arrange
+        using CancellationTokenSource stop = new();
+        Provider.Client = new StreamingChatClient(["4,200."])
+        {
+            EndsQuietlyWhenCancelled = endsQuietly,
+            BeforeEach = () => stop.Cancel()
+        };
+
+        // Act
+        List<AiChatUpdateKind> kinds = [];
+        await foreach (AiChatUpdate update in Chat().AskAsync(new AskAi { Question = "How much?" }, stop.Token))
+        {
+            kinds.Add(update.Kind);
+        }
+
+        // Assert
+        AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(kinds).IsEquivalentTo([AiChatUpdateKind.Started]);
             await Assert.That(answer.State).IsEqualTo(AiAnswerState.Stopped);
         }
     }
@@ -234,7 +326,8 @@ public class AiChatServiceTests : AiChatTestBase
             null, new ChatMessage(ChatRole.User, "How much?"), CancellationToken)).Id;
         await new ConversationService(CurrentUser, ContextFactory, TimeProvider.System).SaveAnswerAsync(id,
             [new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", "get_debts")])],
-            new AnsweringModel(AiProviderKind.Ollama, Model), AiAnswerState.Stopped, CancellationToken);
+            new AnsweringModel(AiProviderKind.Ollama, Model), AiAnswerState.Stopped,
+            new AiAnswerStats(Now, TimeSpan.FromSeconds(1), null, null), CancellationToken);
 
         // Act
         await AskAsync(new AskAi { ConversationId = id, Question = "And now?" }, ["4,200."]);
@@ -400,4 +493,7 @@ public class AiChatServiceTests : AiChatTestBase
         await using FinanceTrackerAiContext context = ContextFactory.CreateDbContext();
         await Assert.That(await context.Messages.AnyAsync(CancellationToken)).IsFalse();
     }
+
+    private static UsageContent Usage(int read, int written) =>
+        new(new UsageDetails { InputTokenCount = read, OutputTokenCount = written });
 }

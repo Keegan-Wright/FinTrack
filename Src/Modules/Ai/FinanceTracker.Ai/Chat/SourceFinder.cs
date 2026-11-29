@@ -15,8 +15,18 @@ internal sealed class SourceFinder
     /// </summary>
     private const string LinkProperty = "link";
 
-    private readonly Dictionary<string, string> _calls = [];
-    private readonly HashSet<AiSource> _found = [];
+    /// <summary>
+    /// The property holding how many transactions there were, or the transactions themselves.
+    /// </summary>
+    private const string TransactionsProperty = "transactions";
+
+    /// <summary>
+    /// The property holding the tags or accounts spending was found under.
+    /// </summary>
+    private const string GroupsProperty = "groups";
+
+    private readonly Dictionary<string, FunctionCallContent> _calls = [];
+    private readonly HashSet<(string Name, string Path, string? Details)> _found = [];
 
     /// <summary>
     /// The source in <paramref name="content"/>, null when it has none, or one found already.
@@ -24,40 +34,95 @@ internal sealed class SourceFinder
     /// <param name="content">The content, with the call before its result.</param>
     public AiSource? Find(AIContent content)
     {
-        if (content is FunctionCallContent call)
+        if (content is FunctionCallContent made)
         {
-            _calls[call.CallId] = call.Name;
+            _calls[made.CallId] = made;
             return null;
         }
 
-        if (content is not FunctionResultContent result || !_calls.TryGetValue(result.CallId, out string? tool))
-        {
-            return null;
-        }
-
-        if (PathIn(result.Result) is not { } path)
+        if (content is not FunctionResultContent { Result: JsonElement { ValueKind: JsonValueKind.Object } json } result
+            || !_calls.TryGetValue(result.CallId, out FunctionCallContent? call)
+            || PathIn(json) is not { } path)
         {
             return null;
         }
 
-        AiSource source = new(ToolLabel.For(tool), path);
-        return _found.Add(source) ? source : null;
+        string name = ToolLabel.For(call.Name);
+        string? details = SourceDetails.For(call);
+        if (!_found.Add((name, path, details)))
+        {
+            return null;
+        }
+
+        return new AiSource(name, path, details, SourceData.From(json), FoundNothing(json));
     }
 
     /// <summary>
-    /// The path of the page a tool's result links to, null when it links to none. Only the path of a full address,
-    /// the user is already on FinTrack.
+    /// Whether a tool found nothing, every count and list of transactions or groups in its result being empty.
     /// </summary>
-    /// <param name="result">The result.</param>
-    private static string? PathIn(object? result)
+    /// <param name="json">The result.</param>
+    private static bool FoundNothing(JsonElement json)
     {
-        if (result is not JsonElement { ValueKind: JsonValueKind.Object } json
-            || !json.TryGetProperty(LinkProperty, out JsonElement link)
-            || link.ValueKind != JsonValueKind.String)
+        List<bool> empty = EmptyIn(json).ToList();
+        return empty.Count > 0 && empty.TrueForAll(static x => x);
+    }
+
+    /// <summary>
+    /// Whether each count and list of transactions or groups in a result is empty.
+    /// </summary>
+    /// <param name="json">The result.</param>
+    private static IEnumerable<bool> EmptyIn(JsonElement json)
+    {
+        foreach (JsonProperty property in json.EnumerateObject())
         {
-            return null;
+            if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (bool empty in EmptyIn(property.Value))
+                {
+                    yield return empty;
+                }
+            }
+            else if (property.Name is TransactionsProperty or GroupsProperty)
+            {
+                yield return IsEmpty(property.Value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a count or list is empty.
+    /// </summary>
+    /// <param name="json">The count or list.</param>
+    private static bool IsEmpty(JsonElement json)
+    {
+        if (json.ValueKind == JsonValueKind.Number)
+        {
+            return json.GetDecimal() == 0;
         }
 
-        return PageLinks.PathOf(link.GetString()!);
+        return json.ValueKind == JsonValueKind.Array && json.GetArrayLength() == 0;
+    }
+
+    /// <summary>
+    /// The path of the page a tool's result links to, its own or one of its parts', null when it links to none. Only
+    /// the path of a full address, the user is already on FinTrack.
+    /// </summary>
+    /// <param name="json">The result.</param>
+    private static string? PathIn(JsonElement json)
+    {
+        if (json.TryGetProperty(LinkProperty, out JsonElement link) && link.ValueKind == JsonValueKind.String)
+        {
+            return PageLinks.PathOf(link.GetString()!);
+        }
+
+        foreach (JsonProperty property in json.EnumerateObject())
+        {
+            if (property.Value.ValueKind == JsonValueKind.Object && PathIn(property.Value) is { } path)
+            {
+                return path;
+            }
+        }
+
+        return null;
     }
 }

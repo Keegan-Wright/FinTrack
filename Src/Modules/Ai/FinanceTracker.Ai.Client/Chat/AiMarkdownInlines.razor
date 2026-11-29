@@ -1,0 +1,51 @@
+@* Markdown's text within a block, see AiMarkdown. Links and images are drawn as the text in them. *@
+@foreach (Inline inline in Inlines ?? Enumerable.Empty<Inline>())
+{
+    switch (inline)
+    {
+        case LiteralInline literal:
+            @literal.Content.ToString()
+            break;
+
+        case EmphasisInline { DelimiterCount: > 1 } strong:
+            <strong><AiMarkdownInlines Inlines="@strong"/></strong>
+            break;
+
+        case EmphasisInline emphasis:
+            <em><AiMarkdownInlines Inlines="@emphasis"/></em>
+            break;
+
+        case CodeInline codeText:
+            <code>@codeText.Content</code>
+            break;
+
+        case LineBreakInline { IsHard: true }:
+            <br/>
+            break;
+
+        case LineBreakInline:
+            @(" ")
+            break;
+
+        case AutolinkInline address:
+            @address.Url
+            break;
+
+        case HtmlEntityInline entity:
+            @entity.Transcoded.ToString()
+            break;
+
+        case ContainerInline container:
+            <AiMarkdownInlines Inlines="@container"/>
+            break;
+    }
+}
+
+@code {
+
+    /// <summary>
+    /// The text, null for none.
+    /// </summary>
+    [Parameter] [EditorRequired] public required ContainerInline? Inlines { get; set; }
+
+}

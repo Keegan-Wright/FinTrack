@@ -26,6 +26,11 @@ public sealed class StreamingChatClient(params object[][] rounds) : IChatClient
     /// </summary>
     public Action? BeforeEach { get; set; }
 
+    /// <summary>
+    /// Whether it ends as if it had finished when it's cancelled, as OllamaSharp does, rather than throwing.
+    /// </summary>
+    public bool EndsQuietlyWhenCancelled { get; init; }
+
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
         ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -35,6 +40,11 @@ public sealed class StreamingChatClient(params object[][] rounds) : IChatClient
         {
             await Task.Yield();
             BeforeEach?.Invoke();
+            if (EndsQuietlyWhenCancelled && cancellationToken.IsCancellationRequested)
+            {
+                yield break;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (part is Exception exception)
             {

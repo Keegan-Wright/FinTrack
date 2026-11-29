@@ -103,7 +103,8 @@ public class ApiEndpointSecurityTests
         using (Assert.Multiple())
         {
             await Assert.That(ai.Select(Route).Distinct()).IsEquivalentTo([
-                AiRoutes.Status, AiRoutes.OptIn, AiRoutes.Models, AiRoutes.ChosenModel, AiRoutes.ModelSettings
+                AiRoutes.Status, AiRoutes.OptIn, AiRoutes.Models, AiRoutes.ChosenModel, AiRoutes.ModelSettings,
+                AiRoutes.Chat, AiRoutes.Conversations, $"{AiRoutes.Conversations}/{{id:guid}}"
             ]);
             await Assert.That(ai.All(NeedsSignIn)).IsTrue();
             await Assert.That(ai.Where(NeedsAnAdmin).Select(Route).Distinct())

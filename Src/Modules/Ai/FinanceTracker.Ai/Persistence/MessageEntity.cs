@@ -49,4 +49,19 @@ public class MessageEntity
     /// How the answer ended, on its last message only.
     /// </summary>
     public AiAnswerState? State { get; init; }
+
+    /// <summary>
+    /// How long the answer took in milliseconds, on its last message only.
+    /// </summary>
+    public long? DurationMilliseconds { get; init; }
+
+    /// <summary>
+    /// The tokens the model read for the answer, on its last message only, null when the provider didn't say.
+    /// </summary>
+    public long? TokensRead { get; init; }
+
+    /// <summary>
+    /// The tokens the model wrote for the answer, on its last message only, null when the provider didn't say.
+    /// </summary>
+    public long? TokensWritten { get; init; }
 }

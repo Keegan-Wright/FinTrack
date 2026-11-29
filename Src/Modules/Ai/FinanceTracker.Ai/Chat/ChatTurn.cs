@@ -31,14 +31,20 @@ public sealed class ChatTurn
     /// <summary>
     /// The answer, without its tool calls and results.
     /// </summary>
-    public string AnswerText => string.Join("\n\n", _answer
-        .Where(static x => x.Role == ChatRole.Assistant && !string.IsNullOrWhiteSpace(x.Text))
-        .Select(static x => x.Text));
+    public string AnswerText => TextOf(_answer);
 
     /// <summary>
     /// How the answer ended, null when it never did.
     /// </summary>
     public AiAnswerState? State => _last?.State;
+
+    /// <summary>
+    /// What an answer's messages say, without its tool calls and results.
+    /// </summary>
+    /// <param name="answer">The messages.</param>
+    public static string TextOf(IEnumerable<ChatMessage> answer) => string.Join("\n\n", answer
+        .Where(static x => x.Role == ChatRole.Assistant && !string.IsNullOrWhiteSpace(x.Text))
+        .Select(static x => x.Text));
 
     /// <summary>
     /// A conversation's turns, oldest first.
@@ -52,7 +58,11 @@ public sealed class ChatTurn
             ChatMessage message = MessageJson.Read(entity.Content);
             if (message.Role == ChatRole.User)
             {
-                turns.Add(new ChatTurn { Question = message, AskedAt = entity.SaidAt });
+                turns.Add(new ChatTurn
+                {
+                    Question = message,
+                    AskedAt = DateTime.SpecifyKind(entity.SaidAt, DateTimeKind.Utc)
+                });
                 continue;
             }
 
@@ -87,13 +97,33 @@ public sealed class ChatTurn
         }
 
         SourceFinder sources = new();
+        RefusalFinder refusals = new();
+        List<AIContent> contents = _answer.SelectMany(static x => x.Contents).ToList();
         return new AiAnswer
         {
             Text = AnswerText,
             State = state,
             Provider = provider.ToString(),
             Model = model,
-            Sources = _answer.SelectMany(static x => x.Contents).Select(sources.Find).OfType<AiSource>().ToList()
+            Stats = ToStats(_last),
+            Sources = contents.Select(sources.Find).OfType<AiSource>().ToList(),
+            Refusals = contents.Select(refusals.Find).OfType<string>().ToList(),
+            Checks = AmountChecker.Check(AnswerText, contents)
         };
+    }
+
+    /// <summary>
+    /// How long the answer took and how much the model read and wrote, null for one answered before this was kept.
+    /// </summary>
+    /// <param name="last">The answer's last message.</param>
+    private static AiAnswerStats? ToStats(MessageEntity last)
+    {
+        if (last.DurationMilliseconds is not { } milliseconds)
+        {
+            return null;
+        }
+
+        return new AiAnswerStats(DateTime.SpecifyKind(last.SaidAt, DateTimeKind.Utc),
+            TimeSpan.FromMilliseconds(milliseconds), last.TokensRead, last.TokensWritten);
     }
 }

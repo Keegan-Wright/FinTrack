@@ -52,9 +52,12 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
         AiConversationSummary conversation =
             await conversationService.SaveQuestionAsync(ask.ConversationId, question, cancellationToken);
 
+        long asked = timeProvider.GetTimestamp();
         List<ChatResponseUpdate> arrived = [];
         AiAnswerState state = AiAnswerState.Stopped;
         AiFailure? failure = null;
+        AiAnswerStats stats;
+        IList<ChatMessage> messages;
         try
         {
             yield return new AiChatUpdate
@@ -70,6 +73,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
                 today);
             ChatOptions options = new() { Tools = [.. tools.Functions] };
             SourceFinder sources = new();
+            RefusalFinder refusals = new();
 
             using IChatClient client = CreateClient(model.Name);
             await using IAsyncEnumerator<ChatResponseUpdate> updates = client
@@ -81,7 +85,12 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
                 {
                     if (!await updates.MoveNextAsync())
                     {
-                        state = AiAnswerState.Complete;
+                        // Some clients end as if they'd finished when they're cancelled, rather than throwing
+                        if (!cancellationToken.IsCancellationRequested)
+                        {
+                            state = AiAnswerState.Complete;
+                        }
+
                         break;
                     }
                 }
@@ -100,7 +109,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
                 arrived.Add(updates.Current);
                 foreach (AIContent content in updates.Current.Contents)
                 {
-                    if (ToUpdate(content, sources) is { } update)
+                    if (ToUpdate(content, sources, refusals) is { } update)
                     {
                         yield return update;
                     }
@@ -109,14 +118,25 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
         }
         finally
         {
+            ChatResponse answer = arrived.ToChatResponse();
+            messages = answer.Messages;
+            stats = new AiAnswerStats(timeProvider.GetUtcNow().UtcDateTime, timeProvider.GetElapsedTime(asked),
+                answer.Usage?.InputTokenCount, answer.Usage?.OutputTokenCount);
             // Kept even when the user stopped it, so not with their token
-            await conversationService.SaveAnswerAsync(conversation.Id, arrived.ToChatResponse().Messages, model, state,
+            await conversationService.SaveAnswerAsync(conversation.Id, messages, model, state, stats,
                 CancellationToken.None);
         }
 
         if (state != AiAnswerState.Stopped)
         {
-            yield return new AiChatUpdate { Kind = AiChatUpdateKind.Finished, State = state, Failure = failure };
+            yield return new AiChatUpdate
+            {
+                Kind = AiChatUpdateKind.Finished,
+                State = state,
+                Failure = failure,
+                Stats = stats,
+                Checks = AmountChecker.Check(ChatTurn.TextOf(messages), messages.SelectMany(static x => x.Contents))
+            };
         }
     }
 
@@ -141,8 +161,15 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     /// </summary>
     /// <param name="content">What came from the model.</param>
     /// <param name="sources">Finds what the answer was worked out from.</param>
-    private static AiChatUpdate? ToUpdate(AIContent content, SourceFinder sources)
+    /// <param name="refusals">Finds the lookups refused.</param>
+    private static AiChatUpdate? ToUpdate(AIContent content, SourceFinder sources, RefusalFinder refusals)
     {
+        string? refused = refusals.Find(content);
+        if (refused is not null)
+        {
+            return new AiChatUpdate { Kind = AiChatUpdateKind.Refused, Refused = refused };
+        }
+
         AiSource? source = sources.Find(content);
         if (source is not null)
         {

@@ -1,34 +1,137 @@
 @page "/Ai"
-@* The AI module's page. Asking about your money arrives with the chat, for now it says where the user stands. *@
+@* The chat. The user's conversations, and the one that's open or a new one, with its answers arriving as they're
+   worked out. Which is open is in the address, so it can be gone back to. Leaving it stops its answer. *@
+@using System.Diagnostics
+@using FinanceTracker.Ai.Client.Chat
+@using FinanceTracker.Ai.Contracts.Chat
 @inherits PageComponent
+@implements IAsyncDisposable
 @inject IAiService AiService
+@inject IAiModelService ModelService
+@inject IAiConversationService ConversationService
+@inject IAiChatService ChatService
+@inject IDialogService DialogService
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+@inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - AI</PageTitle>
-<PageHeader Title="AI" Subtitle="Ask about your money"/>
-<Section>
-    @if (Status is null)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Where AI stands couldn't be loaded.</MudText>
-    }
-    else if (!Status.Available)
-    {
-        <MudText Typo="Typo.body2">
-            AI isn't set up on this install yet. Whoever runs FinTrack can turn it on.
-        </MudText>
-    }
-    else if (!Status.OptedIn)
-    {
-        <MudText Typo="Typo.body2">
-            AI is off for you. Turn it on in <MudLink Href="YourProfile">Your profile</MudLink>.
-        </MudText>
-    }
-    else
-    {
-        <MudText Typo="Typo.body2">AI is on. Asking about your money arrives in a coming update.</MudText>
-    }
-</Section>
+<PageHeader Title="AI" Subtitle="Ask about your money">
+    <Actions>
+        @if (CanUseAi || _conversations.Count > 0)
+        {
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Forum" Class="d-md-none"
+                       OnClick="@(() => _listOpen = !_listOpen)" aria-expanded="@(_listOpen ? "true" : "false")">
+                Conversations
+            </MudButton>
+        }
+        @if (CanUseAi)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       Href="Ai">New chat
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (!_loaded)
+{
+    @* The loading overlay covers the page *@
+}
+else if (!CanUseAi && _conversations.Count == 0)
+{
+    <Section>
+        <MudText Typo="Typo.body2">@OffText</MudText>
+        @if (Status is { Available: true })
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="YourProfile" Class="mt-2">Your profile
+            </MudButton>
+        }
+    </Section>
+}
+else
+{
+    <div class="ai-page">
+        <div class="ai-page__list @(_listOpen ? "ai-page__list--open" : string.Empty)">
+            <Section Title="Conversations">
+                <AiConversationList Conversations="@_conversations" OpenId="@_openId" OnRename="@RenameAsync"
+                                    OnDelete="@DeleteAsync" OnDeleteAll="@DeleteAllAsync"/>
+            </Section>
+        </div>
+        <Section Title="@Title">
+            <div class="ai-page__entries">
+                @if (_entries.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Answers come from your own data in FinTrack. Nothing can be changed from here.
+                    </MudText>
+                    <div class="ft-chips">
+                        @foreach (string example in Examples)
+                        {
+                            <MudChip T="string" Variant="Variant.Outlined" Disabled="@(!CanAsk)"
+                                     OnClick="@(() => AskAsync(example))">@example</MudChip>
+                        }
+                    </div>
+                }
+
+                @foreach (ChatEntry entry in _entries)
+                {
+                    <AiChatEntry @key="entry" Entry="@entry"/>
+                }
+            </div>
+
+            @if (Problem is { } problem)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                    @problem
+                </MudAlert>
+            }
+            <AiComposer @ref="@_composer" Models="@_models" Model="@_model" ModelChanged="@(model => _model = model)"
+                        Answering="@Answering" Disabled="@(!CanAsk && !Answering)" Note="@Note" OnAsk="@AskAsync"
+                        OnStop="@Stop"/>
+        </Section>
+    </div>
+}
 
 @code {
+
+    /// <summary>
+    /// Questions to start with.
+    /// </summary>
+    private static readonly string[] Examples =
+    [
+        "How much have I spent this month?",
+        "What's due in the next two weeks?",
+        "How has my net worth changed this year?"
+    ];
+
+    /// <summary>
+    /// The least time between drawing parts of an answer, which can arrive faster than a browser draws them.
+    /// </summary>
+    private static readonly TimeSpan DrawInterval = TimeSpan.FromMilliseconds(60);
+
+    private readonly List<ChatEntry> _entries = [];
+    // The persisted state below is supplied again whenever the address changes, so the page works on its own copies
+    private List<AiConversationSummary> _conversations = [];
+    private bool _openedPersisted;
+    private AiComposer? _composer;
+    private AiModels? _models;
+    private bool _modelsFailed;
+    private string? _model;
+    private Guid? _openId;
+    private string? _openModel;
+    private bool _loaded;
+    private bool _listOpen;
+    private bool _goToEnd;
+    private CancellationTokenSource? _answer;
+    private ChatScript? _script;
+
+    /// <summary>
+    /// The conversation to open, null for a new one.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "chat")]
+    private Guid? ChatId { get; set; }
 
     /// <summary>
     /// Where the user stands, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
@@ -36,12 +139,481 @@
     [PersistentState]
     public AiStatus? Status { get; set; }
 
+    /// <summary>
+    /// The user's conversations.
+    /// </summary>
+    [PersistentState]
+    public List<AiConversationSummary>? Conversations { get; set; }
+
+    /// <summary>
+    /// The conversation the page opened on.
+    /// </summary>
+    [PersistentState]
+    public AiConversation? Opened { get; set; }
+
+    /// <summary>
+    /// Whether the user has AI on.
+    /// </summary>
+    private bool CanUseAi => Status is { Available: true, OptedIn: true };
+
+    /// <summary>
+    /// Whether an answer is on its way.
+    /// </summary>
+    private bool Answering => _answer is not null;
+
+    /// <summary>
+    /// Whether a question can be asked now.
+    /// </summary>
+    private bool CanAsk => CanUseAi && !Answering && _model is not null;
+
+    /// <summary>
+    /// The open conversation's title.
+    /// </summary>
+    private string Title => _conversations.Find(x => x.Id == _openId)?.Title ?? "New chat";
+
+    /// <summary>
+    /// Shown instead of the chat to a user who can't use it.
+    /// </summary>
+    private string OffText
+    {
+        get
+        {
+            if (Status is null)
+            {
+                return "Where AI stands couldn't be loaded.";
+            }
+
+            if (!Status.Available)
+            {
+                return "AI isn't set up on this install yet. Whoever runs FinTrack can turn it on.";
+            }
+
+            return "AI is off for you. Turn it on in Your profile.";
+        }
+    }
+
+    /// <summary>
+    /// What stops a question being asked, null for nothing.
+    /// </summary>
+    private string? Problem
+    {
+        get
+        {
+            if (!CanUseAi)
+            {
+                return OffText;
+            }
+
+            if (_modelsFailed)
+            {
+                return "The models couldn't be loaded, refresh to try again.";
+            }
+
+            if (_models is { Reachable: false })
+            {
+                return "The AI server couldn't be reached, try again later.";
+            }
+
+            if (_models is { Models.Count: 0 })
+            {
+                return "There are no models to use yet. Whoever runs FinTrack can choose some.";
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Who questions go to, null when they can't be asked.
+    /// </summary>
+    private string? Note
+    {
+        get
+        {
+            if (_model is null)
+            {
+                return Problem is null ? "Loading the models" : null;
+            }
+
+            return $"Talking to {_models?.Provider}, {_model}. Answers can be wrong, check them against their sources.";
+        }
+    }
+
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        Status = await LoadOnceAsync(Status, "Loading AI",
-            cancellationToken => AiService.GetStatusAsync(cancellationToken));
+        Status = await LoadOnceAsync(Status, "Loading AI", AiService.GetStatusAsync);
+        Conversations = await LoadOnceAsync(Conversations, "Loading your conversations",
+            ConversationService.GetConversationsAsync);
+        _conversations = Conversations;
+        _loaded = true;
+        await OpenAsync();
+        // Only in the browser, as a page drawn on the server would wait for an AI server that's down
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadModelsAsync();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        // The address changes to a conversation's once it's started, which is open already
+        if (_loaded && ChatId != _openId)
+        {
+            await OpenAsync();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (firstRender)
+        {
+            _script = new ChatScript(JsRuntime);
+            await _script.LoadAsync();
+        }
+
+        if (_goToEnd && _script is not null)
+        {
+            _goToEnd = false;
+            await _script.GoToEndAsync();
+        }
+    }
+
+    /// <summary>
+    /// Opens the conversation in the address, or a new one.
+    /// </summary>
+    private async Task OpenAsync()
+    {
+        Stop();
+        _entries.Clear();
+        _listOpen = false;
+        _openId = ChatId;
+        _openModel = null;
+        if (ChatId is not { } id)
+        {
+            ChooseModel();
+            return;
+        }
+
+        AiConversation? conversation;
+        if (!_openedPersisted && Opened?.Id == id)
+        {
+            conversation = Opened;
+        }
+        else
+        {
+            conversation = await LoadConversationAsync(id);
+            Opened = conversation;
+        }
+
+        // Opening it again later loads it again, with whatever's been asked since
+        _openedPersisted = true;
+        // Moved on while it loaded
+        if (_openId != id)
+        {
+            return;
+        }
+
+        if (conversation is null)
+        {
+            Snackbar.Add("That conversation couldn't be opened", Severity.Warning);
+            NavigationManager.NavigateTo("Ai", replace: true);
+            return;
+        }
+
+        _entries.AddRange(conversation.Exchanges.Select(ChatEntry.From));
+        _openModel = conversation.Exchanges.LastOrDefault(static x => x.Answer is not null)?.Answer?.Model;
+        ChooseModel();
+        _goToEnd = true;
+    }
+
+    /// <summary>
+    /// A conversation in full, null when it can't be loaded or is gone.
+    /// </summary>
+    /// <param name="id">The conversation.</param>
+    private async Task<AiConversation?> LoadConversationAsync(Guid id)
+    {
+        SetLoadingState(true, "Opening the conversation");
+        try
+        {
+            return await ConversationService.GetConversationAsync(id, PageCancellation);
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Loads the models the user can choose.
+    /// </summary>
+    private async Task LoadModelsAsync()
+    {
+        if (!CanUseAi)
+        {
+            return;
+        }
+
+        try
+        {
+            _models = await ModelService.GetModelsAsync(PageCancellation);
+            ChooseModel();
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (HttpRequestException)
+        {
+            _modelsFailed = true;
+        }
+    }
+
+    /// <summary>
+    /// Chooses the model the open conversation last used, or the user's usual when it can't be used any more.
+    /// </summary>
+    private void ChooseModel()
+    {
+        AiModel? last = _models?.Models.FirstOrDefault(x => x.Name == _openModel);
+        _model = last?.Name ?? _models?.Current;
+    }
+
+    /// <summary>
+    /// Asks a question in the open conversation, or starts one.
+    /// </summary>
+    /// <param name="question">The question.</param>
+    private async Task AskAsync(string question)
+    {
+        if (!CanAsk)
+        {
+            return;
+        }
+
+        ChatEntry entry = ChatEntry.Ask(question, TimeProvider.GetUtcNow().UtcDateTime);
+        _entries.Add(entry);
+        _goToEnd = true;
+
+        using CancellationTokenSource answer = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
+        _answer = answer;
+        try
+        {
+            await ReadAnswerAsync(entry, answer.Token);
+        }
+        catch (OperationCanceledException) when (answer.IsCancellationRequested)
+        {
+            entry.End(AiAnswerState.Stopped);
+        }
+        catch (HttpRequestException ex) when (entry.Model is null)
+        {
+            // Refused, so nothing was saved
+            _entries.Remove(entry);
+            _composer?.PutBack(question);
+            Snackbar.Add(AiChatText.Refused(ex.StatusCode), Severity.Warning);
+        }
+        catch (Exception)
+        {
+            entry.End(AiAnswerState.Failed);
+        }
+        finally
+        {
+            if (_answer == answer)
+            {
+                _answer = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads an answer as it arrives, drawing it as it grows.
+    /// </summary>
+    /// <param name="entry">The question, which takes the answer in.</param>
+    /// <param name="cancellationToken">Stops the answer.</param>
+    private async Task ReadAnswerAsync(ChatEntry entry, CancellationToken cancellationToken)
+    {
+        AskAi ask = new() { ConversationId = _openId, Question = entry.Question, Model = _model };
+        long drawn = 0;
+        await foreach (AiChatUpdate update in ChatService.AskAsync(ask, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            entry.Apply(update);
+            if (update.Conversation is { } conversation)
+            {
+                Follow(conversation);
+            }
+
+            if (Stopwatch.GetElapsedTime(drawn) >= DrawInterval)
+            {
+                await DrawAsync();
+                drawn = Stopwatch.GetTimestamp();
+            }
+        }
+
+        // Always ends by saying how it went, unless the server went away
+        if (entry.Answering)
+        {
+            entry.End(AiAnswerState.Failed, AiFailure.Unavailable);
+        }
+
+        await DrawAsync();
+    }
+
+    /// <summary>
+    /// Draws the answer so far, following it down the page unless the user has scrolled up.
+    /// </summary>
+    private async Task DrawAsync()
+    {
+        if (_script is not null && await _script.IsAtEndAsync())
+        {
+            _goToEnd = true;
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Puts the conversation being asked in first in the list, and in the address when it's new.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private void Follow(AiConversationSummary conversation)
+    {
+        _conversations.RemoveAll(x => x.Id == conversation.Id);
+        _conversations.Insert(0, conversation);
+        if (_openId != conversation.Id)
+        {
+            _openId = conversation.Id;
+            NavigationManager.NavigateTo(Address(conversation.Id), replace: true);
+        }
+    }
+
+    /// <summary>
+    /// Stops the answer on its way, keeping what's arrived.
+    /// </summary>
+    private void Stop()
+    {
+        _answer?.Cancel();
+        _answer = null;
+    }
+
+    /// <summary>
+    /// Renames a conversation.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private async Task RenameAsync(AiConversationSummary conversation)
+    {
+        DialogParameters<RenameConversationDialog> parameters = new()
+        {
+            { x => x.CurrentTitle, conversation.Title }
+        };
+        IDialogReference dialog =
+            await DialogService.ShowAsync<RenameConversationDialog>("Rename conversation", parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is not { Canceled: false, Data: RenameAiConversation rename })
+        {
+            return;
+        }
+
+        await ChangeAsync("Renaming the conversation", "Couldn't rename that conversation, try again", async () =>
+        {
+            await ConversationService.RenameConversationAsync(conversation.Id, rename, PageCancellation);
+            _conversations = await ConversationService.GetConversationsAsync(PageCancellation);
+        });
+    }
+
+    /// <summary>
+    /// Deletes a conversation once the user confirms.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private async Task DeleteAsync(AiConversationSummary conversation)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {conversation.Title}?",
+            "Its questions and answers are deleted for good.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync("Deleting the conversation", "Couldn't delete that conversation, try again", async () =>
+        {
+            await ConversationService.DeleteConversationAsync(conversation.Id, PageCancellation);
+            _conversations.RemoveAll(x => x.Id == conversation.Id);
+            if (_openId == conversation.Id)
+            {
+                NavigationManager.NavigateTo("Ai", replace: true);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Deletes every conversation once the user confirms.
+    /// </summary>
+    private async Task DeleteAllAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete all conversations?",
+            "All your questions and answers are deleted for good.", yesText: "Delete all", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync("Deleting your conversations", "Couldn't delete your conversations, try again", async () =>
+        {
+            await ConversationService.DeleteAllConversationsAsync(PageCancellation);
+            _conversations.Clear();
+            NavigationManager.NavigateTo("Ai", replace: true);
+        });
+    }
+
+    /// <summary>
+    /// Changes something behind the loading overlay.
+    /// </summary>
+    /// <param name="message">What's happening.</param>
+    /// <param name="failure">What to tell the user when it fails.</param>
+    /// <param name="change">Changes it.</param>
+    private async Task ChangeAsync(string message, string failure, Func<Task> change)
+    {
+        SetLoadingState(true, message);
+        try
+        {
+            await change();
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add(failure, Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// A conversation's address.
+    /// </summary>
+    /// <param name="id">The conversation.</param>
+    private static string Address(Guid id) => $"Ai?chat={id}";
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        if (_script is not null)
+        {
+            await _script.DisposeAsync();
+        }
+
+        GC.SuppressFinalize(this);
     }
 
 }

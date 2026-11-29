@@ -24,5 +24,8 @@ internal sealed class MessageEntityConfiguration : IEntityTypeConfiguration<Mess
         builder.Property(x => x.Provider).Encrypted();
         builder.Property(x => x.Model).Encrypted();
         builder.Property(x => x.State).Encrypted();
+        builder.Property(x => x.DurationMilliseconds).Encrypted();
+        builder.Property(x => x.TokensRead).Encrypted();
+        builder.Property(x => x.TokensWritten).Encrypted();
     }
 }

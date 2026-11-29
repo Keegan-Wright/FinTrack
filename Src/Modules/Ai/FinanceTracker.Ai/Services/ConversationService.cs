@@ -68,7 +68,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
 
     /// <inheritdoc/>
     public async Task SaveAnswerAsync(Guid conversationId, IList<ChatMessage> answer, AnsweringModel model,
-        AiAnswerState state, CancellationToken cancellationToken)
+        AiAnswerState state, AiAnswerStats stats, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         if (!await context.Conversations.AnyAsync(
@@ -77,11 +77,10 @@ public sealed class ConversationService(ICurrentUser currentUser,
             return;
         }
 
-        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         int position = await NextPositionAsync(context, conversationId, cancellationToken);
         foreach (ChatMessage message in answer)
         {
-            context.Messages.Add(Message(conversationId, position, message, now));
+            context.Messages.Add(Message(conversationId, position, message, stats.EndedAt));
             position++;
         }
 
@@ -92,10 +91,13 @@ public sealed class ConversationService(ICurrentUser currentUser,
             ConversationId = conversationId,
             Position = position,
             Content = MessageJson.Write(new ChatMessage(ChatRole.Assistant, [])),
-            SaidAt = now,
+            SaidAt = stats.EndedAt,
             Provider = model.Provider,
             Model = model.Name,
-            State = state
+            State = state,
+            DurationMilliseconds = (long)stats.Duration.TotalMilliseconds,
+            TokensRead = stats.TokensRead,
+            TokensWritten = stats.TokensWritten
         });
         await context.SaveChangesAsync(cancellationToken);
     }

@@ -11,6 +11,11 @@ public sealed class AiModels
     public bool Reachable { get; init; }
 
     /// <summary>
+    /// Who they run on, e.g. <c>Ollama</c>.
+    /// </summary>
+    public string? Provider { get; init; }
+
+    /// <summary>
     /// The models an admin allows that are installed, in name order.
     /// </summary>
     public IReadOnlyList<AiModel> Models { get; init; } = [];

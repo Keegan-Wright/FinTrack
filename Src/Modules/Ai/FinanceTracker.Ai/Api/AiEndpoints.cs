@@ -19,7 +19,7 @@ public static class AiEndpoints
     {
         /// <summary>
         /// <see cref="IAiService"/> and <see cref="IAiModelService"/> for any signed in user, and
-        /// <see cref="IAiModelSettingsService"/> for admins.
+        /// <see cref="IAiModelSettingsService"/> for admins, then the chat.
         /// </summary>
         public RouteGroupBuilder MapAiEndpoints()
         {
@@ -47,7 +47,7 @@ public static class AiEndpoints
 
             settings.MapPut(string.Empty, SaveModelSettingsAsync);
 
-            return api;
+            return api.MapAiChatEndpoints();
         }
     }
 

@@ -83,6 +83,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
         return new AiModels
         {
             Reachable = true,
+            Provider = provider.Kind.ToString(),
             Models = models,
             Default = DefaultOf(models, allowed),
             Chosen = chosen?.Name

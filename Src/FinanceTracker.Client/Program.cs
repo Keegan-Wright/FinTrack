@@ -1,6 +1,7 @@
 using ApexCharts;
 #if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
+using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
 using Microsoft.AspNetCore.Components;
 #endif
@@ -57,6 +58,8 @@ public static partial class Program
         builder.Services.AddSingleton<IAiService, AiApiClient>();
         builder.Services.AddSingleton<IAiModelService, AiModelApiClient>();
         builder.Services.AddSingleton<IAiModelSettingsService, AiModelSettingsApiClient>();
+        builder.Services.AddSingleton<IAiConversationService, AiConversationApiClient>();
+        builder.Services.AddSingleton<IAiChatService, AiChatApiClient>();
         builder.Services.AddSingleton<AiStatusState>();
 #endif
         builder.Services.AddTransient<SignedOutHandler>();

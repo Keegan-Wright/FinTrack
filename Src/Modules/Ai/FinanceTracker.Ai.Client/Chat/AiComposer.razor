@@ -1,0 +1,138 @@
+@* Where a question is typed and sent, with the model it goes to. Enter sends where there's a keyboard, see the
+   script. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+
+<div class="ai-composer" @ref="@_root">
+    <MudTextField T="string" @bind-Value="_question" Immediate="true" Sizing="InputSizing.Auto" Lines="1" MaxLines="6"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="Ask about your money"
+                  MaxLength="@AskAi.QuestionMaxLength" Disabled="@Disabled" aria-label="Your question"/>
+    <div class="ai-composer__row">
+        @if (Models is { Models.Count: > 1 })
+        {
+            <div class="ai-composer__model">
+                <MudSelect T="string" Value="@Model" ValueChanged="@ModelChanged" Label="Model" Dense="true"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(Disabled || Answering)">
+                    @foreach (AiModel model in Models.Models)
+                    {
+                        <MudSelectItem T="string" Value="@model.Name">@model.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        }
+        <MudText Typo="Typo.caption" Class="mud-text-secondary ai-composer__note">@Note</MudText>
+        @if (Answering)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Stop"
+                       OnClick="@OnStop">Stop
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
+                       Class="ai-composer__send" Disabled="@(Disabled || string.IsNullOrWhiteSpace(_question))"
+                       OnClick="@SendAsync">Ask
+            </MudButton>
+        }
+    </div>
+</div>
+
+@code {
+
+    private string? _question = string.Empty;
+    private ElementReference _root;
+    private ChatScript? _script;
+
+    /// <summary>
+    /// The models the user can choose, null until they're loaded.
+    /// </summary>
+    [Parameter] public AiModels? Models { get; set; }
+
+    /// <summary>
+    /// The model questions go to.
+    /// </summary>
+    [Parameter] public string? Model { get; set; }
+
+    /// <summary>
+    /// Raised when another model is chosen.
+    /// </summary>
+    [Parameter] public EventCallback<string> ModelChanged { get; set; }
+
+    /// <summary>
+    /// Whether an answer is on its way.
+    /// </summary>
+    [Parameter] public bool Answering { get; set; }
+
+    /// <summary>
+    /// Whether nothing can be asked.
+    /// </summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Under the question, who it goes to.
+    /// </summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>
+    /// Raised with a question to ask.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnAsk { get; set; }
+
+    /// <summary>
+    /// Raised to stop the answer.
+    /// </summary>
+    [Parameter] public EventCallback OnStop { get; set; }
+
+    /// <summary>
+    /// Puts a question back, e.g. one that couldn't be asked, unless another has been typed.
+    /// </summary>
+    /// <param name="question">The question.</param>
+    public void PutBack(string question)
+    {
+        if (string.IsNullOrWhiteSpace(_question))
+        {
+            _question = question;
+            StateHasChanged();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _script = new ChatScript(JsRuntime);
+        await _script.LoadAsync();
+        await _script.SendOnEnterAsync(_root);
+    }
+
+    /// <summary>
+    /// Asks what's typed.
+    /// </summary>
+    private async Task SendAsync()
+    {
+        string question = (_question ?? string.Empty).Trim();
+        if (question.Length == 0 || Answering)
+        {
+            return;
+        }
+
+        _question = string.Empty;
+        await OnAsk.InvokeAsync(question);
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        if (_script is not null)
+        {
+            await _script.DisposeAsync();
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+}

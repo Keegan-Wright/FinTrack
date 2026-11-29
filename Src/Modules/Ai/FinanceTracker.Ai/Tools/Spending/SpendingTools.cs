@@ -11,9 +11,11 @@ namespace FinanceTracker.Ai.Tools.Spending;
 /// Tools for how much the user spent and received.
 /// </summary>
 /// <param name="reportService">Works out the totals, the same as the reports pages.</param>
+/// <param name="transactionsService">Gives the user's tags and accounts.</param>
 /// <param name="timeProvider">The clock, whose time zone the days are in.</param>
 /// <param name="pageLinks">Makes the links to the pages its results can be checked on.</param>
-public sealed class SpendingTools(IReportService reportService, TimeProvider timeProvider, PageLinks pageLinks)
+public sealed class SpendingTools(IReportService reportService, ITransactionsService transactionsService,
+    TimeProvider timeProvider, PageLinks pageLinks)
 {
     /// <summary>
     /// Money in and out over a period.
@@ -23,28 +25,39 @@ public sealed class SpendingTools(IReportService reportService, TimeProvider tim
     /// <param name="accountIds">Only these accounts.</param>
     /// <param name="tags">Only these tags.</param>
     /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The totals, or a <see cref="ToolRefusal"/> for a tag or account the user doesn't have.</returns>
     [AiTool("get_totals")]
-    [Description("Totals the money in and out over a period, optionally for some accounts or tags only. " +
-        "Transfers between the user's own accounts aren't counted.")]
-    public Task<PeriodTotals> GetTotalsAsync(
+    [Description("Totals the money in and out over a period, optionally for some accounts or tags only. Given " +
+        "several tags it counts a transaction with any of them once. Transfers between the user's own accounts aren't counted.")]
+    public async Task<object> GetTotalsAsync(
         [Description("The first day, as yyyy-MM-dd. Leave out for no start.")] DateOnly? from = null,
         [Description("The last day, as yyyy-MM-dd. Leave out for up to today.")] DateOnly? to = null,
         [Description("Only these accounts, ids from list_accounts. Leave out for all.")] List<Guid>? accountIds = null,
         [Description("Only transactions with one of these tags, from list_tags. Leave out for all.")]
         List<string>? tags = null,
-        CancellationToken cancellationToken = default) =>
-        TotalsAsync(from, to, accountIds, tags, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        CheckedFilters filters =
+            await FilterCheck.CheckAsync(transactionsService, tags, accountIds, cancellationToken);
+        if (filters.Refusal is { } refusal)
+        {
+            return refusal;
+        }
+
+        return await TotalsAsync(from, to, accountIds, filters.Tags, cancellationToken);
+    }
 
     /// <summary>
-    /// Money in and out over a period, split by tag or account.
+    /// Money in and out over a period for each tag or account.
     /// </summary>
-    /// <param name="by">What to split it by.</param>
+    /// <param name="by">What it's for each of.</param>
     /// <param name="from">The first day.</param>
     /// <param name="to">The last day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("get_spending_breakdown")]
-    [Description("Splits a period's money in and out by tag or by account, biggest spending first. Use it for " +
-        "questions like what the user spends most on.")]
+    [Description("Gives a period's money in and out for each tag or account, biggest spending first. Use it for " +
+        "questions like what the user spends most on. A transaction counts under every tag it has, so never add " +
+        "tags up. For several tags together use get_totals with all of them, which counts each transaction once.")]
     public async Task<SpendingBreakdown> GetSpendingBreakdownAsync(
         [Description("Tag or Account.")] SpendingGrouping by,
         [Description("The first day, as yyyy-MM-dd. Leave out for no start.")] DateOnly? from = null,
@@ -79,7 +92,10 @@ public sealed class SpendingTools(IReportService reportService, TimeProvider tim
             .OrderByDescending(static x => x.MoneyOut)
             .Take(ToolText.MostRows)
             .ToList();
-        return new SpendingBreakdown(from, to, by, biggestFirst, groups.Count > ToolText.MostRows, link);
+        return new SpendingBreakdown(from, to, by, biggestFirst, groups.Count > ToolText.MostRows, link)
+        {
+            Note = by == SpendingGrouping.Tag ? ToolText.TagsOverlap : null
+        };
     }
 
     /// <summary>
@@ -92,10 +108,11 @@ public sealed class SpendingTools(IReportService reportService, TimeProvider tim
     /// <param name="accountIds">Only these accounts.</param>
     /// <param name="tags">Only these tags.</param>
     /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The comparison, or a <see cref="ToolRefusal"/> for a tag or account the user doesn't have.</returns>
     [AiTool("compare_periods")]
     [Description("Compares money in and out between two periods, optionally for some accounts or tags only. Use " +
         "it for questions like this year against last year.")]
-    public async Task<PeriodComparison> ComparePeriodsAsync(
+    public async Task<object> ComparePeriodsAsync(
         [Description("The first period's first day, as yyyy-MM-dd.")] DateOnly firstFrom,
         [Description("The first period's last day, as yyyy-MM-dd.")] DateOnly firstTo,
         [Description("The second period's first day, as yyyy-MM-dd.")] DateOnly secondFrom,
@@ -105,8 +122,15 @@ public sealed class SpendingTools(IReportService reportService, TimeProvider tim
         List<string>? tags = null,
         CancellationToken cancellationToken = default)
     {
-        PeriodTotals first = await TotalsAsync(firstFrom, firstTo, accountIds, tags, cancellationToken);
-        PeriodTotals second = await TotalsAsync(secondFrom, secondTo, accountIds, tags, cancellationToken);
+        CheckedFilters filters =
+            await FilterCheck.CheckAsync(transactionsService, tags, accountIds, cancellationToken);
+        if (filters.Refusal is { } refusal)
+        {
+            return refusal;
+        }
+
+        PeriodTotals first = await TotalsAsync(firstFrom, firstTo, accountIds, filters.Tags, cancellationToken);
+        PeriodTotals second = await TotalsAsync(secondFrom, secondTo, accountIds, filters.Tags, cancellationToken);
         return new PeriodComparison(first, second, second.MoneyIn - first.MoneyIn, second.MoneyOut - first.MoneyOut);
     }
 
@@ -134,6 +158,6 @@ public sealed class SpendingTools(IReportService reportService, TimeProvider tim
         }
 
         return new PeriodTotals(from, to, moneyIn, moneyOut, moneyIn - moneyOut, transactions,
-            pageLinks.For(ToolLinks.ReportOverTime));
+            pageLinks.For(ToolLinks.ReportOverTime)) { Tags = tags };
     }
 }
