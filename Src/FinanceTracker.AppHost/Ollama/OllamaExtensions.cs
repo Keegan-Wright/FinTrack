@@ -30,7 +30,7 @@ internal static class OllamaExtensions
         /// on Windows or a Mac, where it can use the GPU the container can't. Left out when publishing, a deployment
         /// brings its own, or when <c>Ollama:Enabled</c> is false, e.g. for the tests. <c>Ollama:Port</c> fixes its
         /// port, so other tools on this machine, e.g. a chat app, can reach it between runs.
-        /// <c>Ollama:ContextLength</c> sets how much a model reads at once, for every client.
+        /// <c>Ollama:ContextLength</c> sets how much a model reads at once, for FinTrack and every other client.
         /// </summary>
         /// <param name="builder">The app's builder.</param>
         public IResourceBuilder<DotnetProjectResource> WithOllama(IDistributedApplicationBuilder builder)
@@ -40,6 +40,11 @@ internal static class OllamaExtensions
                 return finTrack;
             }
 
+            // The AI module's settings, see OllamaSettings
+            int contextLength = builder.Configuration.GetValue("Ollama:ContextLength", DefaultContextLength);
+            string contextTokens = contextLength.ToString(CultureInfo.InvariantCulture);
+            finTrack.WithEnvironment("OLLAMA_CONTEXT_LENGTH", contextTokens);
+
             string? existing = builder.Configuration["Ollama:Endpoint"];
             if (!string.IsNullOrWhiteSpace(existing))
             {
@@ -47,10 +52,9 @@ internal static class OllamaExtensions
             }
 
             int? port = builder.Configuration.GetValue<int?>("Ollama:Port");
-            int contextLength = builder.Configuration.GetValue("Ollama:ContextLength", DefaultContextLength);
             IResourceBuilder<OllamaResource> ollama = builder.AddOllama("ollama", port)
                 .WithDataVolume()
-                .WithEnvironment("OLLAMA_CONTEXT_LENGTH", contextLength.ToString(CultureInfo.InvariantCulture));
+                .WithEnvironment("OLLAMA_CONTEXT_LENGTH", contextTokens);
             if (OllamaGpu.Choose(builder.Configuration["Ollama:Gpu"]) is { } gpu)
             {
                 ollama.WithGPUSupport(gpu);
@@ -58,7 +62,6 @@ internal static class OllamaExtensions
 
             ollama.AddModel(builder.Configuration["Ollama:Model"] ?? DefaultModel);
 
-            // The AI module's setting, see AiService.OllamaEndpointVariable
             return finTrack.WithEnvironment("OLLAMA_ENDPOINT", ollama.GetEndpoint("http"));
         }
     }

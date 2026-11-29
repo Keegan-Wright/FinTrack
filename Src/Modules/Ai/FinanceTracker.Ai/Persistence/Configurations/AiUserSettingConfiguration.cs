@@ -1,3 +1,4 @@
+using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,5 +15,6 @@ internal sealed class AiUserSettingConfiguration : IEntityTypeConfiguration<AiUs
         builder.ToTable("UserSettings");
 
         builder.HasKey(x => x.UserId);
+        builder.Property(x => x.Model).Encrypted();
     }
 }

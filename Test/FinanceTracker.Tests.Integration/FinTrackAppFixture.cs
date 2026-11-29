@@ -1,3 +1,6 @@
+#if FINTRACK_AI
+using FinanceTracker.Tests.Integration.Ai;
+#endif
 using System.Net;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
@@ -72,15 +75,17 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         "--OIDC:Authority=",
         "--OIDC:ClientId=",
         "--OIDC:ClientSecret=",
-        // Nothing calls Ollama yet, so the AI build's tests don't start it, see OllamaEndpoint
+        // The AI build's tests use a stand in rather than starting Ollama, see FakeOllama
         "--Ollama:Enabled=false"
     ];
 
+#if FINTRACK_AI
     /// <summary>
-    /// A placeholder Ollama address for the AI build, so AI counts as set up without an Ollama running.
+    /// The Ollama server the app's AI runs on, see <see cref="FakeOllama"/>.
     /// </summary>
-    public const string OllamaEndpoint = "http://ollama.example.test:11434";
+    public FakeOllama Ollama { get; } = new();
 
+#endif
     protected override TimeSpan ResourceTimeout => TestTimeouts.Startup;
 
     protected override AspireFixtureOptions Options => new() { RetainResourceLogs = true };
@@ -118,7 +123,7 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
             .WithEnvironment(FinTrackEnvironment.OidcClientSecret, FakeOidcProvider.ClientSecret)
             .WithEnvironment(FinTrackEnvironment.OidcAllowHttp, "true");
 #if FINTRACK_AI
-        builder.CreateResourceBuilder(web).WithEnvironment("OLLAMA_ENDPOINT", OllamaEndpoint);
+        builder.CreateResourceBuilder(web).WithEnvironment("OLLAMA_ENDPOINT", Ollama.Address);
 #endif
     }
 
@@ -167,6 +172,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         await base.DisposeAsync();
         TrueLayer.Dispose();
         Oidc.Dispose();
+#if FINTRACK_AI
+        Ollama.Dispose();
+#endif
         Mail.Dispose();
     }
 }

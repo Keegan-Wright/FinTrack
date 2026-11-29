@@ -1,0 +1,112 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+using OllamaSharp;
+using OllamaSharp.Models;
+
+namespace FinanceTracker.Ai.Providers.Ollama;
+
+/// <summary>
+/// The install's Ollama server.
+/// </summary>
+/// <param name="httpClientFactory">Makes the clients that call it.</param>
+/// <param name="settings">How much a model reads at once.</param>
+/// <param name="logger">Logs when it can't be reached.</param>
+public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaSettings settings,
+    ILogger<OllamaProvider> logger) : IAiProvider
+{
+    /// <summary>
+    /// The client factory's client for it.
+    /// </summary>
+    public const string ClientName = "Ollama";
+
+    /// <summary>
+    /// What Ollama calls being able to call tools.
+    /// </summary>
+    private const string ToolsCapability = "tools";
+
+    /// <summary>
+    /// How long to wait for anything but an answer, so a page never hangs on a server that's down.
+    /// </summary>
+    private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(5);
+
+    /// <inheritdoc/>
+    public AiProviderKind Kind => AiProviderKind.Ollama;
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<AiProviderModel>> GetModelsAsync(CancellationToken cancellationToken) =>
+        LookUpAsync<IReadOnlyList<AiProviderModel>>(async (client, timeout) =>
+        {
+            IEnumerable<Model> models = await client.ListLocalModelsAsync(timeout);
+            return models
+                .Select(static x => new AiProviderModel(x.Name, x.Details?.ParameterSize, x.Size))
+                .OrderBy(static x => x.Name, StringComparer.Ordinal)
+                .ToList();
+        }, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<bool> CanUseToolsAsync(string model, CancellationToken cancellationToken) =>
+        LookUpAsync(async (client, timeout) =>
+        {
+            try
+            {
+                ShowModelResponse details = await client.ShowModelAsync(new ShowModelRequest { Model = model },
+                    timeout);
+                return details.Capabilities?.Contains(ToolsCapability) == true;
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                return false;
+            }
+        }, cancellationToken);
+
+    /// <inheritdoc/>
+    public IChatClient CreateChatClient(string model) =>
+        new ChatClientBuilder((IChatClient)CreateClient(model))
+            .ConfigureOptions(options => options.AddOllamaOption(OllamaOption.NumCtx, settings.ContextLength))
+            .Build();
+
+    /// <summary>
+    /// Asks the server something quick.
+    /// </summary>
+    /// <typeparam name="T">What it answers.</typeparam>
+    /// <param name="ask">Asks it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="AiProviderUnavailableException">It couldn't be reached.</exception>
+    private async Task<T> LookUpAsync<T>(Func<OllamaApiClient, CancellationToken, Task<T>> ask,
+        CancellationToken cancellationToken)
+    {
+        if (settings.Endpoint is null)
+        {
+            throw new AiProviderUnavailableException($"{OllamaSettings.EndpointVariable} isn't set.");
+        }
+
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(LookupTimeout);
+        using OllamaApiClient client = CreateClient(model: string.Empty);
+        try
+        {
+            return await ask(client, timeout.Token);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && IsUnavailable(ex))
+        {
+            logger.LogOllamaUnavailable(ex);
+            throw new AiProviderUnavailableException("Ollama couldn't be reached.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Whether a failure is the server being down, slow or answering with something else.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    private static bool IsUnavailable(Exception exception) =>
+        exception is HttpRequestException or OperationCanceledException or JsonException;
+
+    /// <summary>
+    /// Ollama's own client, over the factory's.
+    /// </summary>
+    /// <param name="model">The model to talk to, empty for none.</param>
+    private OllamaApiClient CreateClient(string model) =>
+        new(httpClientFactory.CreateClient(ClientName), model);
+}

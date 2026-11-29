@@ -41,6 +41,11 @@ public class FinanceTrackerAiContext(DbContextOptions<FinanceTrackerAiContext> o
     /// </summary>
     public DbSet<AiUserSetting> UserSettings => Set<AiUserSetting>();
 
+    /// <summary>
+    /// The models an admin lets users use.
+    /// </summary>
+    public DbSet<AiAllowedModel> AllowedModels => Set<AiAllowedModel>();
+
     /// <inheritdoc/>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         optionsBuilder.UseEncryptedContext();

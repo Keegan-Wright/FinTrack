@@ -2,6 +2,7 @@ using FinanceTracker.Ai.Backup;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Mcp;
 using FinanceTracker.Ai.Persistence;
+using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Ai.Tools;
 using FinanceTracker.Infrastructure.Common.Encryption;
@@ -29,6 +30,9 @@ public static class AiModuleExtensions
             builder.Services.AddDbContextFactory<FinanceTrackerAiContext>(options =>
                 FinanceTrackerAiContextOptions.Configure(options, connectionString));
             builder.Services.AddScoped<IAiService, AiService>();
+            builder.Services.AddOllama(builder.Configuration);
+            builder.Services.AddScoped<IAiModelService, AiModelService>();
+            builder.Services.AddScoped<IAiModelSettingsService, AiModelSettingsService>();
             builder.Services.AddScoped<IBackupSection, AiBackupSection>();
 
             AiTools tools = new();

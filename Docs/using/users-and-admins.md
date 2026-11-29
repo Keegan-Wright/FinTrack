@@ -1,6 +1,6 @@
 # Users and admins
 
-Admins see two extra pages, **Users** and **Automation**. This covers the Users page.
+Admins see extra pages, **Users** and **Automation**, and **AI** in the AI image. This covers the Users page.
 
 ## Passwords
 

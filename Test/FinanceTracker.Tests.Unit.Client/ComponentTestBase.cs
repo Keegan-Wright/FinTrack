@@ -46,6 +46,8 @@ public abstract class ComponentTestBase : BunitContext
         ai.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(new AiStatus());
         Services.AddSingleton(ai);
         Services.AddSingleton<AiStatusState>();
+        Services.AddSingleton(Substitute.For<IAiModelService>());
+        Services.AddSingleton(Substitute.For<IAiModelSettingsService>());
 #endif
     }
 }

@@ -55,6 +55,8 @@ public static partial class Program
         // One per browser tab, shared by the startup below, the router and the layout
         builder.Services.AddSingleton<AiModuleLoader>();
         builder.Services.AddSingleton<IAiService, AiApiClient>();
+        builder.Services.AddSingleton<IAiModelService, AiModelApiClient>();
+        builder.Services.AddSingleton<IAiModelSettingsService, AiModelSettingsApiClient>();
         builder.Services.AddSingleton<AiStatusState>();
 #endif
         builder.Services.AddTransient<SignedOutHandler>();

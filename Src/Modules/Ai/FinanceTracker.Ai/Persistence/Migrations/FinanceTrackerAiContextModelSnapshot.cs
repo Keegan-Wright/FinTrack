@@ -16,7 +16,7 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125162601_AiUserSettings";
+    public override string LastMigrationId => "20261129191547_AiModels";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,25 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+        modelBuilder.Entity("FinanceTracker.Ai.Persistence.AiAllowedModel", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<bool>("IsDefault")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Name");
+
+                b.ToTable("AllowedModels", "ai");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Ai.Persistence.AiUserSetting", b =>
             {
                 b.Property<Guid>("UserId")
@@ -36,6 +55,10 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
+
+                b.Property<string>("Model")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<bool>("OptedIn")
                     .HasColumnType("boolean");

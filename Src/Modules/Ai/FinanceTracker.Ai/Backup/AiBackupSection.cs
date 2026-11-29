@@ -1,13 +1,17 @@
-using FinanceTracker.Ai.Contracts;
+using FinanceTracker.Ai.Persistence;
+using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Exports;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Ai.Backup;
 
 /// <summary>
 /// Puts the user's AI data in their backup, as <c>ai.json</c>.
 /// </summary>
-/// <param name="aiService">Reads the user's AI choices.</param>
-public sealed class AiBackupSection(IAiService aiService) : IBackupSection
+/// <param name="currentUser">The signed in user.</param>
+/// <param name="contextFactory">Makes the contexts it reads through.</param>
+public sealed class AiBackupSection(ICurrentUser currentUser,
+    IDbContextFactory<FinanceTrackerAiContext> contextFactory) : IBackupSection
 {
     /// <inheritdoc/>
     public string FileName => "ai.json";
@@ -15,7 +19,10 @@ public sealed class AiBackupSection(IAiService aiService) : IBackupSection
     /// <inheritdoc/>
     public async Task<BackupSectionData> ReadAsync(CancellationToken cancellationToken)
     {
-        AiStatus status = await aiService.GetStatusAsync(cancellationToken);
-        return new BackupSectionData(new AiBackup(status.OptedIn), Records: 1);
+        await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        AiUserSetting? setting = await context.UserSettings.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == currentUser.UserId, cancellationToken);
+
+        return new BackupSectionData(new AiBackup(setting?.OptedIn == true, setting?.Model), Records: 1);
     }
 }
