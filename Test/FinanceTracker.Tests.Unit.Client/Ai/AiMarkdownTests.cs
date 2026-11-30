@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using Bunit;
 using FinanceTracker.Ai.Client.Chat;
 
@@ -65,4 +64,3 @@ public class AiMarkdownTests : ComponentTestBase
         await Assert.That(cut.Find("p").TextContent).IsEqualTo("You owe 4,200.");
     }
 }
-#endif

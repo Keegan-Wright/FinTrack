@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Globalization;
 using System.Text;
 using FinanceTracker.Ai.Contracts.Chat;
@@ -137,4 +136,3 @@ public static class EvaluationReport
         return string.Create(CultureInfo.InvariantCulture, $"{durations[index].TotalSeconds:N1}s");
     }
 }
-#endif

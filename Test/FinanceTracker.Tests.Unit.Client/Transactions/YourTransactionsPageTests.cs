@@ -53,7 +53,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
-            DateTimeKind.Utc), TimeZoneInfo.Utc));
+            DateTimeKind.Utc)));
         Services.AddSingleton(Substitute.For<ITransfersService>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);

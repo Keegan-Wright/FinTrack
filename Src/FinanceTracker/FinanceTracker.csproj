@@ -74,4 +74,9 @@
     <_ContentIncludedByDefault Remove="Components\Account\Pages\Manage\_Imports.razor"/>
   </ItemGroup>
 
+  <!-- What plugs the AI module in, left out of the plain build -->
+  <ItemGroup Condition="'$(FinTrackAi)' != 'true'">
+    <Compile Remove="Extensions/AiModuleHostExtensions.cs"/>
+  </ItemGroup>
+
 </Project>

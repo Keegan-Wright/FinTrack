@@ -18,7 +18,7 @@ public class ProviderSetupTests
             ConnectionId = Guid.NewGuid(),
             Name = "Bank",
             Logo = [],
-            ConsentExpiresAt = new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Utc),
+            ConsentExpiresAt = new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Local),
             ConsentState = state
         };
 
@@ -34,7 +34,7 @@ public class ProviderSetupTests
     {
         // Arrange
         using CultureScope culture = new();
-        BankConnectionSummary connection = Connection(new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Utc));
+        BankConnectionSummary connection = Connection(new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Local));
 
         // Act
         string? text = ProviderSetup.RecurringPaymentsText(connection);
@@ -53,7 +53,7 @@ public class ProviderSetupTests
         ConnectionId = Guid.NewGuid(),
         Name = "Bank",
         Logo = [],
-        ConsentExpiresAt = new DateTime(2099, 3, 31, 12, 0, 0, DateTimeKind.Utc),
+        ConsentExpiresAt = new DateTime(2099, 3, 31, 12, 0, 0, DateTimeKind.Local),
         ConsentState = ConsentState.Active,
         RecurringPaymentsUpdatedAt = recurringPaymentsUpdatedAt
     };

@@ -47,4 +47,9 @@
     <CompilerVisibleProperty Include="FinTrackServiceDestination"/>
   </ItemGroup>
 
+  <!-- What plugs the AI module in, left out of the plain build -->
+  <ItemGroup Condition="'$(FinTrackAi)' != 'true'">
+    <Compile Remove="Ai/**"/>
+  </ItemGroup>
+
 </Project>

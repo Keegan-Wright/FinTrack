@@ -5,9 +5,11 @@ using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
 #endif
+using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 using NSubstitute;
 
@@ -40,7 +42,7 @@ public abstract class ComponentTestBase : BunitContext
         // The layout loads the AI module in the AI build. Outside the browser loading finds the assembly the tests
         // already reference
         Services.AddSingleton<LazyAssemblyLoader>();
-        Services.AddSingleton<AiModuleLoader>();
+        Services.AddSingleton<IClientModules, AiModuleLoader>();
         // AI isn't set up unless a test says so, so its components stay hidden. A test about AI registers its own,
         // which wins
         IAiService ai = Substitute.For<IAiService>();
@@ -52,5 +54,6 @@ public abstract class ComponentTestBase : BunitContext
         Services.AddSingleton(Substitute.For<IAiConversationService>());
         Services.AddSingleton(Substitute.For<IAiChatService>());
 #endif
+        Services.TryAddSingleton<IClientModules, NoClientModules>();
     }
 }

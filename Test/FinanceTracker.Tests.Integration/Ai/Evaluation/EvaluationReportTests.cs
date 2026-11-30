@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Ai.Contracts.Chat;
 
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
@@ -58,4 +57,3 @@ public class EvaluationReportTests
                 Provider = "Ollama", Model = "any", Text = text, State = AiAnswerState.Complete, Checks = checks
             });
 }
-#endif

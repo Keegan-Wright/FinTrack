@@ -646,5 +646,5 @@ public class ReportServiceTests : InfrastructureTestBase
 
     private ReportService BuildSubject(TimeProvider? timeProvider = null) =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<ReportService>.Instance,
-            timeProvider ?? TimeProvider.System, new AccountScope(CurrentUserFor(Username)));
+            timeProvider ?? new FixedTimeProvider(January15), new AccountScope(CurrentUserFor(Username)));
 }

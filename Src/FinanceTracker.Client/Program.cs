@@ -1,14 +1,14 @@
 using ApexCharts;
 #if FINTRACK_AI
-using FinanceTracker.Ai.Contracts;
-using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
-using Microsoft.AspNetCore.Components;
 #endif
 using FinanceTracker.Client.Api;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Client.Diagnostics;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 
 namespace FinanceTracker.Client;
@@ -53,15 +53,9 @@ public static partial class Program
 
         builder.Services.AddSingleton<AppUpdate>();
 #if FINTRACK_AI
-        // One per browser tab, shared by the startup below, the router and the layout
-        builder.Services.AddSingleton<AiModuleLoader>();
-        builder.Services.AddSingleton<IAiService, AiApiClient>();
-        builder.Services.AddSingleton<IAiModelService, AiModelApiClient>();
-        builder.Services.AddSingleton<IAiModelSettingsService, AiModelSettingsApiClient>();
-        builder.Services.AddSingleton<IAiConversationService, AiConversationApiClient>();
-        builder.Services.AddSingleton<IAiChatService, AiChatApiClient>();
-        builder.Services.AddSingleton<AiStatusState>();
+        builder.Services.AddFinTrackAiModule();
 #endif
+        builder.Services.TryAddSingleton<IClientModules, NoClientModules>();
         builder.Services.AddTransient<SignedOutHandler>();
         builder.Services.AddTransient<ServerVersionHandler>();
         builder.Services.AddFinTrackServerConnections(new Uri(builder.HostEnvironment.BaseAddress))
@@ -69,12 +63,11 @@ public static partial class Program
             .AddHttpMessageHandler<ServerVersionHandler>();
 
         WebAssemblyHost host = builder.Build();
-#if FINTRACK_AI
-        // Opening an AI page loads its assembly before the app starts, so the server's page stays on screen rather
-        // than going blank while the router waits for it
-        await host.Services.GetRequiredService<AiModuleLoader>()
-            .LoadIfOpeningModulePageAsync(host.Services.GetRequiredService<NavigationManager>());
-#endif
+        // Opening a module's page loads its assembly before the app starts, so the server's page stays on screen
+        // rather than going blank while the router waits for it
+        NavigationManager navigation = host.Services.GetRequiredService<NavigationManager>();
+        await host.Services.GetRequiredService<IClientModules>()
+            .LoadForPageAsync(navigation.ToBaseRelativePath(navigation.Uri));
         await host.RunAsync();
     }
 }

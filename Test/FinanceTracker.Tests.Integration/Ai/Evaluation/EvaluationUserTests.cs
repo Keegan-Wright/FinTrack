@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Text.Json;
 using FinanceTracker.Tests.Integration.Http;
 using ModelContextProtocol.Client;
@@ -110,4 +109,3 @@ public class EvaluationUserTests : McpTestBase
         return JsonSerializer.Deserialize<JsonElement>(result.Content.OfType<TextContentBlock>().Single().Text);
     }
 }
-#endif

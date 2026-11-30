@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -243,4 +242,3 @@ public class McpServerTests : McpTestBase
         return response;
     }
 }
-#endif

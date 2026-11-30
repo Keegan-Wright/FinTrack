@@ -81,7 +81,7 @@ public class SharedNoticesTests : InfrastructureTestBase
                 BillSource.Manual)));
 
         // Act
-        await BillNotices(Alex, TimeProvider.System).NotifyAsync(CancellationToken);
+        await BillNotices(Alex, new FixedTimeProvider(DateTime.UtcNow)).NotifyAsync(CancellationToken);
 
         // Assert
         await Assert.That(_raised).IsEquivalentTo([

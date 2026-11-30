@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Globalization;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.AppHost.ServiceDefaults;
@@ -86,4 +85,3 @@ public abstract class McpTestBase : IntegrationTestBase
         return issued.Token;
     }
 }
-#endif

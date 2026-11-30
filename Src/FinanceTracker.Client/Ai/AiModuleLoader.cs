@@ -1,7 +1,5 @@
-#if FINTRACK_AI
 using System.Reflection;
 using FinanceTracker.Client.Common.Modules;
-using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
 
 namespace FinanceTracker.Client.Ai;
@@ -12,7 +10,7 @@ namespace FinanceTracker.Client.Ai;
 /// it.
 /// </summary>
 /// <param name="lazyAssemblyLoader">Fetches assemblies the browser didn't load at start.</param>
-public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
+public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : IClientModules
 {
     /// <summary>
     /// The module's browser assembly, as the browser fetches it.
@@ -31,9 +29,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
 
     private Task<Assembly>? _loading;
 
-    /// <summary>
-    /// Raised once the assembly has loaded, so the slots can show the module's components.
-    /// </summary>
+    /// <inheritdoc/>
     public event Action? Loaded;
 
     /// <summary>
@@ -53,10 +49,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
                page.StartsWith($"{PagePath}/", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// The module's components for <paramref name="slot"/>, none before it has loaded.
-    /// </summary>
-    /// <param name="slot">The place in the app, one of <see cref="ModuleSlots"/>.</param>
+    /// <inheritdoc/>
     public IReadOnlyList<Type> ComponentsFor(string slot)
     {
         if (Assembly is null)
@@ -70,22 +63,24 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
             .ToList();
     }
 
-    /// <summary>
-    /// Loads the assembly when the app is opening on one of the module's pages.
-    /// </summary>
-    /// <param name="navigation">Where the app is opening.</param>
-    public async Task LoadIfOpeningModulePageAsync(NavigationManager navigation)
+    /// <inheritdoc/>
+    public Task LoadAsync() => LoadAssemblyAsync();
+
+    /// <inheritdoc/>
+    public async Task<Assembly?> LoadForPageAsync(string path)
     {
-        if (IsModulePage(navigation.ToBaseRelativePath(navigation.Uri)))
+        if (!IsModulePage(path))
         {
-            await LoadAsync();
+            return null;
         }
+
+        return await LoadAssemblyAsync();
     }
 
     /// <summary>
     /// Loads the assembly, once however often it's asked for.
     /// </summary>
-    public Task<Assembly> LoadAsync() => _loading ??= LoadOnceAsync();
+    private Task<Assembly> LoadAssemblyAsync() => _loading ??= LoadOnceAsync();
 
     /// <summary>
     /// Fetches and loads the assembly, then tells the slots.
@@ -100,4 +95,3 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
         return Assembly;
     }
 }
-#endif

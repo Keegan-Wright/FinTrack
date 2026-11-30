@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Globalization;
 
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
@@ -57,4 +56,3 @@ public static class EvaluationSettings
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }
-#endif

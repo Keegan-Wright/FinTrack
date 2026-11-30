@@ -22,4 +22,12 @@
     <FinTrackAi Condition="'$(FinTrackAi)' == ''">false</FinTrackAi>
     <DefineConstants Condition="'$(FinTrackAi)' == 'true'">$(DefineConstants);FINTRACK_AI</DefineConstants>
   </PropertyGroup>
+
+  <!-- The AI build has output folders of its own, so switching between the builds leaves nothing stale behind -->
+  <PropertyGroup Condition="'$(FinTrackAi)' == 'true'">
+    <BaseOutputPath>bin/ai/</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj/ai/</BaseIntermediateOutputPath>
+    <!-- The SDK only leaves out the folders above, so the plain build's output would be compiled in too -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>

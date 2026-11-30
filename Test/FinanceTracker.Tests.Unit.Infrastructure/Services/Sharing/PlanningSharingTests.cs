@@ -336,6 +336,9 @@ public class PlanningSharingTests : InfrastructureTestBase
             Metadata = TransactionMetadata.None
         };
 
+    // UTC, as the seeded days are, so the month doesn't depend on the machine's time zone
+    private static FixedTimeProvider UtcClock => new(DateTime.UtcNow);
+
     private Guid Account(string name) => Scenario.AccountMappings[name];
 
     private Guid Tag(string name) => Scenario.ClassificationMappings[name];
@@ -343,27 +346,27 @@ public class PlanningSharingTests : InfrastructureTestBase
     private AccountScope Scope(string username) => new(CurrentUserFor(username));
 
     private BudgetsService Budgets(string username) =>
-        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, TimeProvider.System);
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, UtcClock);
 
     private SavingsGoalsService Goals(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<SavingsGoalsService>.Instance,
-            TimeProvider.System);
+            UtcClock);
 
     private CalendarService Calendar(string username) =>
-        new(CurrentUserFor(username), DbContextFactory, NullLogger<CalendarService>.Instance, TimeProvider.System,
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<CalendarService>.Instance, UtcClock,
             Goals(username),
             new DebtsService(CurrentUserFor(username), DbContextFactory, NullLogger<DebtsService>.Instance,
-                TimeProvider.System, Scope(username)),
+                UtcClock, Scope(username)),
             Scope(username));
 
     private HouseholdMemberService Household(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance,
             new TransferMatchingService(CurrentUserFor(username), DbContextFactory,
-                NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved));
+                NullLogger<TransferMatchingService>.Instance, UtcClock, TestMetrics.Unobserved));
 
     private ClassificationService Classifications(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<ClassificationService>.Instance, Scope(username),
-            TimeProvider.System);
+            UtcClock);
 
     private SharingService Sharing(string username) =>
         SharingTestServices.Build(CurrentUserFor(username), DbContextFactory,

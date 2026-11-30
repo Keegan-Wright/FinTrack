@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Net;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
@@ -548,4 +547,3 @@ public class AiChatTests : UiTestBase
 
     private AiConversationApiClient Conversations(SignedInUser user) => new(Http(user));
 }
-#endif

@@ -5,7 +5,7 @@ namespace FinanceTracker.Tests.Unit.Client.Transactions;
 
 public class TransferTextTests
 {
-    private static readonly DateTime October4 = new(2026, 10, 4, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime October4 = new(2026, 10, 4, 12, 0, 0, DateTimeKind.Local);
 
     [Test]
     [Arguments(TransferDecidedBy.FinTrack, TransferMatchReason.MirrorPair, TransferState.NeedsReview,

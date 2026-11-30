@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Ai.Contracts.Chat;
 
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
@@ -75,4 +74,3 @@ public class EvaluationScorerTests
     private static AiAnswer Answer(string text, AiAnswerState state) =>
         new() { Provider = "Ollama", Model = "any", Text = text, State = state };
 }
-#endif

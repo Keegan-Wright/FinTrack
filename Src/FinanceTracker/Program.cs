@@ -6,10 +6,12 @@ using FinanceTracker.Api;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Components;
 using FinanceTracker.Components.Account;
 using FinanceTracker.Extensions;
 using FinanceTracker.WebApp;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 
 namespace FinanceTracker;
@@ -47,6 +49,7 @@ public partial class Program
 #if FINTRACK_AI
         builder.AddFinTrackAiModule();
 #endif
+        builder.Services.TryAddSingleton<IClientModules, NoClientModules>();
 
         builder.AddFinTrackRateLimiting();
         builder.AddFinTrackForwardedHeaders();

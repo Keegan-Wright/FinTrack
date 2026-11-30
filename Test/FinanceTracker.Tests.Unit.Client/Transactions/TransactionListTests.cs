@@ -88,7 +88,7 @@ public class TransactionListTests : ComponentTestBase
         TransactionCategory = category,
         Amount = amount,
         Currency = "GBP",
-        TransactionTime = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Utc),
+        TransactionTime = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
         Pending = pending,
         Tags = [],
         AccountName = "Current",

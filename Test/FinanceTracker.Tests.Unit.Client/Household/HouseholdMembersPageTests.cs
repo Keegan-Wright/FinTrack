@@ -62,7 +62,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         UserLink sam = new()
         {
             Id = Guid.NewGuid(), Name = "Sam Taylor", Username = "sam", State = LinkState.Linked,
-            Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc)
+            Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Local)
         };
         ISharingService sharing = Substitute.For<ISharingService>();
         sharing.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { sam }.ToAsyncEnumerable());

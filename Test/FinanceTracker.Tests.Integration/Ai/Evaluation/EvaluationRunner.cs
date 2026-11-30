@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Ai.Contracts.Chat;
 
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
@@ -63,4 +62,3 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
     private static AiAnswer Failed(string model) =>
         new() { Provider = "Ollama", Model = model, State = AiAnswerState.Failed };
 }
-#endif

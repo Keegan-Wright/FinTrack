@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 
 /// <summary>
@@ -70,4 +69,3 @@ public static class EvaluationQuestions
 
     private static EvaluationExpectation Amount(decimal amount) => new([amount], []);
 }
-#endif

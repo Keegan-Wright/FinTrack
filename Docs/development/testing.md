@@ -33,8 +33,8 @@ A failed UI test saves a Playwright trace, which you can open at [trace.playwrig
 The core's suites run on the plain build, with no module built in. Each module is tested on its own, in its own CI job
 built with the module in. That job runs:
 
-- the core's tests where the module meets it, which sit behind `#if FINTRACK_AI` and are tagged
-  `[Category("AiModule")]`
+- the core's tests where the module meets it, tagged `[Category("AiModule")]`. Files only about the module, such as
+  those in an `Ai` folder, are left out of the plain build by the project file, the rest sit behind `#if FINTRACK_AI`
 - the module's own tests, in `Test/Modules/<Name>/`
 - its image, as it ships
 

@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Client.Ai;
 
 namespace FinanceTracker.Tests.Unit.Client.Ai;
@@ -21,4 +20,3 @@ public class AiModuleLoaderTests
         await Assert.That(AiModuleLoader.IsModulePage(path)).IsEqualTo(expected);
     }
 }
-#endif
