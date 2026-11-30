@@ -106,7 +106,7 @@ public class AiModuleTests : UiTestBase
     }
 
     [Test]
-    public async Task Status_OllamaEndpointSet_IsAvailableAndOffUntilTurnedOn()
+    public async Task Status_AllTurnedOn_IsOnForTheInstallAndOffForTheUser()
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
@@ -117,7 +117,9 @@ public class AiModuleTests : UiTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(status.Available).IsTrue();
+            await Assert.That(status.AiEnabled).IsTrue();
+            await Assert.That(status.McpEnabled).IsTrue();
+            await Assert.That(status.ChatEnabled).IsTrue();
             await Assert.That(status.OptedIn).IsFalse();
         }
     }

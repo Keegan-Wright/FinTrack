@@ -14,10 +14,11 @@
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary">The models couldn't be loaded.</MudText>
     }
-    else if (!Settings.Available)
+    else if (!Settings.ChatEnabled)
     {
         <MudText Typo="Typo.body2">
-            AI isn't set up on this install yet. Set the OLLAMA_ENDPOINT environment variable to your Ollama server.
+            Chat isn't turned on here. Set the AI_ENABLED and CHAT_ENABLED environment variables to true, and
+            OLLAMA_ENDPOINT to your Ollama server.
         </MudText>
     }
     else

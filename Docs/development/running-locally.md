@@ -82,6 +82,6 @@ Change it with these AppHost settings, in user secrets or as environment variabl
 | `Ollama:Endpoint` | An Ollama you run yourself, e.g. `http://localhost:11434`. No container starts. |
 | `Ollama:Port` | `11434` unless set, Ollama's usual port, so other tools on this machine, e.g. a chat app, can reach it. |
 | `Ollama:ContextLength` | How many tokens a model reads at once, `16384` unless set. Ollama's own default is too small for the tools, it cuts the start of the prompt. |
-| `Ollama:Enabled` | `false` to run without Ollama, AI then shows as not set up. The integration tests do this. |
+| `Ollama:Enabled` | `false` to run without Ollama, with AI clients on and the chat off. The integration tests do this and set their own. |
 
 The Aspire dashboard links to the app, its logs and traces, and Mailpit, where any emails end up.

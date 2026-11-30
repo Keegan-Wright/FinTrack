@@ -36,7 +36,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">The question is empty or too long.</exception>
-    /// <exception cref="AiTurnedOffException">AI isn't turned on.</exception>
+    /// <exception cref="AiTurnedOffException">AI isn't turned on, or the chat is off.</exception>
     /// <exception cref="AiBusyException">The user already has an answer on its way.</exception>
     /// <exception cref="AiProviderUnavailableException">The provider couldn't be reached.</exception>
     /// <exception cref="NotFoundException">The conversation isn't the user's, or they can't use the model.</exception>
@@ -191,14 +191,14 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     }
 
     /// <summary>
-    /// Refuses a user without AI turned on.
+    /// Refuses a user without AI turned on, and everyone when the chat is off.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="AiTurnedOffException">AI isn't turned on.</exception>
+    /// <exception cref="AiTurnedOffException">AI isn't turned on, or the chat is off.</exception>
     private async Task CheckTurnedOnAsync(CancellationToken cancellationToken)
     {
         AiStatus status = await aiService.GetStatusAsync(cancellationToken);
-        if (status is not { Available: true, OptedIn: true })
+        if (status is not { ChatEnabled: true, OptedIn: true })
         {
             throw new AiTurnedOffException();
         }

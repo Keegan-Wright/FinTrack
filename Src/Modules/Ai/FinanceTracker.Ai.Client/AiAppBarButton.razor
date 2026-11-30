@@ -1,8 +1,8 @@
-@* The AI module's button in the app bar, to open AI from any page, once the user can use it. *@
+@* The AI module's button in the app bar, to open the chat from any page, once the user can use it. *@
 @inherits AiStatusComponent
 @attribute [ModuleSlot(ModuleSlots.AppBar)]
 
-@if (CanUseAi)
+@if (CanChat)
 {
     <MudTooltip Text="AI">
         <MudIconButton Icon="@Icons.Material.Outlined.AutoAwesome" Color="Color.Inherit" Href="/Ai"

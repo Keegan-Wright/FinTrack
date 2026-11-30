@@ -69,7 +69,11 @@ services:
       WEBHOOK_ALLOW_PRIVATE: "${WEBHOOK_ALLOW_PRIVATE:-false}"
       # false turns off username and password sign in, leaving single sign-on, which then has to be set up
       PASSWORD_SIGN_IN: "${PASSWORD_SIGN_IN:-true}"
-      # Only with a version ending in -ai. The Ollama server its AI runs on, AI is off without it. Uncomment with one
+      # Only with a version ending in -ai, where AI is off until it's turned on here. Uncomment to pass them in. MCP lets
+      # people's own AI clients connect, and chat needs an Ollama server
+      # AI_ENABLED: "${AI_ENABLED}"
+      # MCP_ENABLED: "${MCP_ENABLED}"
+      # CHAT_ENABLED: "${CHAT_ENABLED}"
       # OLLAMA_ENDPOINT: "${OLLAMA_ENDPOINT}"
       # OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH}"
       RATE_LIMIT_SIGN_INS_PER_MINUTE: "${RATE_LIMIT_SIGN_INS_PER_MINUTE:-10}"

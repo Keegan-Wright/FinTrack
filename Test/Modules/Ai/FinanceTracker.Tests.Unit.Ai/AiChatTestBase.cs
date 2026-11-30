@@ -1,3 +1,4 @@
+using FinanceTracker.Ai;
 using FinanceTracker.Ai.Chat;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
@@ -49,7 +50,12 @@ public abstract class AiChatTestBase : AiServiceTestBase
 
     protected AiConversationService Conversations() => new(CurrentUser, ContextFactory);
 
-    protected IAiService Ai() => Service("http://ollama.example.test:11434");
+    protected IAiService Ai() => Service(Settings);
+
+    /// <summary>
+    /// What's turned on, everything unless a test says otherwise.
+    /// </summary>
+    protected AiSettings Settings { get; set; } = AllOn;
 
     /// <summary>
     /// The chat, with a car loan for the tools to find.

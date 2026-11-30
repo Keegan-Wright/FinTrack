@@ -1,6 +1,6 @@
 # Using FinTrack from AI clients
 
-Where FinTrack runs with AI, an AI client you already use can answer questions about your money, e.g. what you spent on
+Where FinTrack runs with AI clients turned on, an AI client you already use can answer questions about your money, e.g. what you spent on
 takeaways this year. Clients that support MCP (the Model Context Protocol) connect to FinTrack and read your data
 through its tools.
 

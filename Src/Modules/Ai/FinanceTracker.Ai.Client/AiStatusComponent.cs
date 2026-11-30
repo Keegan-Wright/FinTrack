@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 namespace FinanceTracker.Ai.Client;
 
 /// <summary>
-/// A component that shows only once the user can use AI, the install has it set up and they've turned it on. Follows
+/// A component that shows only once the user can chat, the install has the chat on and they've turned AI on. Follows
 /// them turning it on or off from any page.
 /// </summary>
 public abstract class AiStatusComponent : ComponentBase, IDisposable
@@ -16,9 +16,9 @@ public abstract class AiStatusComponent : ComponentBase, IDisposable
     private AiStatusState AiStatusState { get; set; } = null!;
 
     /// <summary>
-    /// Whether the user can use AI now.
+    /// Whether the user can chat now.
     /// </summary>
-    protected bool CanUseAi { get; private set; }
+    protected bool CanChat { get; private set; }
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
@@ -42,11 +42,11 @@ public abstract class AiStatusComponent : ComponentBase, IDisposable
         try
         {
             AiStatus status = await AiStatusState.GetAsync();
-            CanUseAi = status is { Available: true, OptedIn: true };
+            CanChat = status is { ChatEnabled: true, OptedIn: true };
         }
         catch (HttpRequestException)
         {
-            CanUseAi = false;
+            CanChat = false;
         }
     }
 

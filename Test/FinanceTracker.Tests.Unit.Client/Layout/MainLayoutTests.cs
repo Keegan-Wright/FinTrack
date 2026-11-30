@@ -472,7 +472,7 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange, the test base's AI set up and turned on
         Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(new AiStatus { Available = true, OptedIn = true });
+            .Returns(new AiStatus { AiEnabled = true, ChatEnabled = true, OptedIn = true });
 
         // Act
         IRenderedComponent<MainLayout> cut = RenderLayout();
@@ -480,6 +480,22 @@ public class MainLayoutTests : ComponentTestBase
         // Assert
         cut.WaitForAssertion(() => cut.Find("[aria-label='Open AI']"));
         await Assert.That(cut.Find("[aria-label='Open AI']").GetAttribute("href")).IsEqualTo("/Ai");
+    }
+
+    [Test]
+    [TUnit.Core.Category("AiModule")]
+    public async Task Render_OnlyAiClientsTurnedOn_ShowsNoAiButton()
+    {
+        // Arrange
+        Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new AiStatus { AiEnabled = true, McpEnabled = true, OptedIn = true });
+
+        // Act
+        IRenderedComponent<MainLayout> cut = RenderLayout();
+
+        // Assert, the module has loaded by the time the sync listener is up
+        cut.WaitForState(() => _onSyncStarted is not null);
+        await Assert.That(cut.FindAll("[aria-label='Open AI']")).IsEmpty();
     }
 
     [Test]

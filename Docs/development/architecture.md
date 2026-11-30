@@ -74,8 +74,9 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 - Its API is mapped onto the app's, in `ApiEndpoints.cs`, so it shares the app's sign in, token and request rules.
 - Its data goes in the user's backup through `IBackupSection`, one file per module, e.g. `ai.json`.
 - Each user turns AI on for themselves in Your profile. Until they do, its menu entry and app bar button stay hidden.
-  AI is only set up when the `OLLAMA_ENDPOINT` environment variable points at an Ollama server. Locally the AppHost
-  runs one, see [Running locally](running-locally.md#ollama).
+  The install turns on AI, AI clients and the chat with `AI_ENABLED`, `MCP_ENABLED` and `CHAT_ENABLED`, all off to start
+  with, see `AiSettings`. Only the chat needs an Ollama server, which the AppHost runs locally, see
+  [Running locally](running-locally.md#ollama).
 - Its tables live in their own schema, `ai`, with their own migrations history, so moving back to the plain image
   leaves them alone. They're encrypted and tagged like the core's, with the same keys, and rotated at startup after the
   core's. Its migrations are made from the module's project on its own:

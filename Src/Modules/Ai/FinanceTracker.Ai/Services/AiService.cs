@@ -1,6 +1,5 @@
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Persistence;
-using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,9 +8,9 @@ namespace FinanceTracker.Ai.Services;
 /// <inheritdoc cref="IAiService"/>
 /// <param name="currentUser">The signed in user.</param>
 /// <param name="contextFactory">Makes the contexts it reads and saves through.</param>
-/// <param name="ollamaSettings">Says whether the AI server's address is set.</param>
+/// <param name="aiSettings">Says what the install has turned on.</param>
 public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<FinanceTrackerAiContext> contextFactory,
-    OllamaSettings ollamaSettings) : IAiService
+    AiSettings aiSettings) : IAiService
 {
     /// <inheritdoc/>
     public async Task<AiStatus> GetStatusAsync(CancellationToken cancellationToken)
@@ -46,6 +45,12 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
     {
         bool optedIn = await context.UserSettings
             .AnyAsync(x => x.UserId == currentUser.UserId && x.OptedIn, cancellationToken);
-        return new AiStatus { Available = ollamaSettings.Endpoint is not null, OptedIn = optedIn };
+        return new AiStatus
+        {
+            AiEnabled = aiSettings.AiEnabled,
+            McpEnabled = aiSettings.McpEnabled,
+            ChatEnabled = aiSettings.ChatEnabled,
+            OptedIn = optedIn
+        };
     }
 }

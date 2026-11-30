@@ -1,15 +1,15 @@
 # Asking about your money
 
-Where FinTrack runs with AI, you can ask questions about your money in plain words, e.g. how much you spent on groceries
-this month.
+Where FinTrack runs with chat turned on, you can ask questions about your money in plain words, e.g. how much you spent
+on groceries this month.
 
 It runs on the same install as FinTrack, so your data doesn't go to an outside AI provider. It can only read, and only
 what you can see in FinTrack. It can't change anything or make payments.
 
 ## Turning it on
 
-On **Your profile**, turn on **Use AI**. **AI** then shows in the menu and the app bar. If the switch can't be used, AI
-isn't set up on your install.
+On **Your profile**, turn on **Use AI**. **AI** then shows in the menu and the app bar. If there's no switch, or **AI**
+doesn't show, chat is off on your install.
 
 ## Asking
 

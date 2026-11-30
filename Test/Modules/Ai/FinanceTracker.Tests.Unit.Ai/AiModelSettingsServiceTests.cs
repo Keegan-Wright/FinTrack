@@ -1,3 +1,4 @@
+using FinanceTracker.Ai;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Providers;
 using FinanceTracker.Ai.Services;
@@ -30,11 +31,25 @@ public class AiModelSettingsServiceTests : AiServiceTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(settings.Available).IsTrue();
+            await Assert.That(settings.ChatEnabled).IsTrue();
             await Assert.That(settings.Reachable).IsTrue();
             await Assert.That(settings.Models.Select(static x => x.Name)).IsEquivalentTo([NoTools, Small, Big]);
             await Assert.That(settings.Models.Any(static x => x.Allowed)).IsFalse();
             await Assert.That(settings.Models.Single(static x => !x.CanUseTools).Name).IsEqualTo(NoTools);
+        }
+    }
+
+    [Test]
+    public async Task GetSettingsAsync_ChatOff_ListsNothing()
+    {
+        // Act
+        AiModelSettings settings = await SettingsService(McpOnly).GetSettingsAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(settings.ChatEnabled).IsFalse();
+            await Assert.That(settings.Models).IsEmpty();
         }
     }
 
@@ -148,6 +163,6 @@ public class AiModelSettingsServiceTests : AiServiceTestBase
         SettingsService().SaveSettingsAsync(new SaveAiModelSettings { Allowed = allowed, Default = defaultModel },
             CancellationToken);
 
-    private AiModelSettingsService SettingsService() =>
-        new(ContextFactory, _provider, Ollama("http://ollama.example.test:11434"));
+    private AiModelSettingsService SettingsService(AiSettings? settings = null) =>
+        new(ContextFactory, _provider, settings ?? AllOn);
 }
