@@ -21,6 +21,11 @@ public class ConversationEntity
     public required string Title { get; set; }
 
     /// <summary>
+    /// Whether models think before they answer in it.
+    /// </summary>
+    public bool Think { get; set; }
+
+    /// <summary>
     /// When something was last asked in it, in UTC.
     /// </summary>
     public DateTime UpdatedAt { get; set; }

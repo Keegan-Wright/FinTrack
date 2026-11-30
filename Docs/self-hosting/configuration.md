@@ -93,17 +93,9 @@ See [Monitoring](monitoring.md).
 
 ## AI
 
-Only in the `keeganwright12/fintrackweb-ai` image, which is the same app with the AI module built in. Use it in place of
-`fintrackweb` in the compose file. The plain image has no AI code at all.
+Only in the `keeganwright12/fintrackweb-ai` image. See [AI](ai.md) for setting it up.
 
 | Setting | Required | Description |
 |---|---|---|
 | `OLLAMA_ENDPOINT` | No | The Ollama server AI runs on, e.g. `http://ollama:11434`. AI is off when it isn't set. Uncomment it in the compose file to pass it in. |
 | `OLLAMA_CONTEXT_LENGTH` | No | How many tokens a model reads at once, `16384` when not set. Too small and it can't see FinTrack's tools. Larger needs more memory. |
-
-Once it's running, an admin opens **AI** under Settings in the menu and ticks the models people can use. None are allowed
-until then. Only models that can call tools can be ticked, e.g. `qwen3:8b`.
-
-Each user turns AI on for themselves on **Your profile**. Once it's on they can also connect their own AI clients
-through MCP at `/mcp`, with a token made for AI clients, see [Using FinTrack from AI clients](../using/ai-clients.md).
-Set `FINTRACK_PUBLIC_URL` so the links in their answers open FinTrack.

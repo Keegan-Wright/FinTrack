@@ -7,4 +7,5 @@ namespace FinanceTracker.Ai.Chat;
 /// </summary>
 /// <param name="Provider">What it runs on.</param>
 /// <param name="Name">Its name.</param>
-public sealed record AnsweringModel(AiProviderKind Provider, string Name);
+/// <param name="CanThink">Whether it can think before it answers.</param>
+public sealed record AnsweringModel(AiProviderKind Provider, string Name, bool CanThink);

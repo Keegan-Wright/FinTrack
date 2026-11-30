@@ -56,6 +56,20 @@ public class AiModelServiceTests : AiServiceTestBase
     }
 
     [Test]
+    public async Task GetModelsAsync_SaysWhichCanThink()
+    {
+        // Arrange
+        _provider.Install(Big, thinking: true);
+        await AllowAsync(Big, Small, Big);
+
+        // Act
+        AiModels models = await ModelService().GetModelsAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(models.Models.Single(static x => x.CanThink).Name).IsEqualTo(Big);
+    }
+
+    [Test]
     public async Task ChangeModelAsync_IsForThatUserOnly()
     {
         // Arrange

@@ -20,6 +20,13 @@
                 </MudSelect>
             </div>
         }
+        @if (CanThink)
+        {
+            <MudTooltip Text="Slower, it can help with harder questions">
+                <MudSwitch T="bool" Value="@Think" ValueChanged="@ThinkChanged" Disabled="@(Disabled || Answering)"
+                           Color="Color.Primary" Label="Think first"/>
+            </MudTooltip>
+        }
         <MudText Typo="Typo.caption" Class="mud-text-secondary ai-composer__note">@Note</MudText>
         @if (Answering)
         {
@@ -59,6 +66,16 @@
     [Parameter] public EventCallback<string> ModelChanged { get; set; }
 
     /// <summary>
+    /// Whether the model thinks before it answers.
+    /// </summary>
+    [Parameter] public bool Think { get; set; }
+
+    /// <summary>
+    /// Raised when thinking is turned on or off.
+    /// </summary>
+    [Parameter] public EventCallback<bool> ThinkChanged { get; set; }
+
+    /// <summary>
     /// Whether an answer is on its way.
     /// </summary>
     [Parameter] public bool Answering { get; set; }
@@ -82,6 +99,11 @@
     /// Raised to stop the answer.
     /// </summary>
     [Parameter] public EventCallback OnStop { get; set; }
+
+    /// <summary>
+    /// Whether the model can think before it answers.
+    /// </summary>
+    private bool CanThink => Models?.Models.FirstOrDefault(x => x.Name == Model)?.CanThink == true;
 
     /// <summary>
     /// Puts a question back, e.g. one that couldn't be asked, unless another has been typed.

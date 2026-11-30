@@ -81,3 +81,27 @@ dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter
 ```
 
 The images are saved to `Docs/images`. Run it again when a page they show changes.
+
+## Evaluating AI models
+
+A test asks models questions with known answers, over made up data on a fixed day, to compare models or see what a
+change to the tools or the prompt does. It only runs when asked for, needs the AI build, and a real Ollama with the
+models pulled:
+
+```sh
+FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:8b,granite4:3b \
+  dotnet test --project Test/FinanceTracker.Tests.Integration -- \
+  --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
+```
+
+| Variable | Does |
+|---|---|
+| `FINTRACK_EVAL_OLLAMA` | The Ollama to ask. |
+| `FINTRACK_EVAL_MODELS` | The models, separated by commas, `qwen3:4b,granite4:3b` when not set. |
+| `FINTRACK_EVAL_REPEATS` | How many times to ask each question, `3` when not set. Answers vary from one run to the next. |
+| `FINTRACK_EVAL_THINK` | `true` to have models that can think do so before they answer, off when not set. |
+
+The report goes to `TestResults/ai-evaluation-<date>.md`, after every answer, so stopping early keeps what's done.
+
+Answers are scored on their amounts and words rather than by another model. `EvaluationUserTests` checks the known
+answers against the tools in every run of the AI module's tests.

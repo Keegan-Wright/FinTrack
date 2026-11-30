@@ -14,6 +14,15 @@ fintrack.example.com {
 }
 ```
 
+## nginx and AI answers
+
+With the [AI](ai.md) image behind nginx, an answer can be quiet for longer than nginx waits, which is 60 seconds. Give
+it longer in FinTrack's `location`:
+
+```
+proxy_read_timeout 300s;
+```
+
 ## Trusted proxies
 
 Set `TRUSTED_PROXIES` to your proxy's address or network, such as `172.18.0.0/16`. `docker network inspect proxy-net`

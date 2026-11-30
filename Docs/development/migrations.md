@@ -24,5 +24,13 @@ To take back the last migration before it's committed, without a database runnin
 dotnet ef migrations remove --offline
 ```
 
+The AI module has its own context and migrations, see [Modules](architecture.md#modules). Name its project in each
+command:
+
+```sh
+dotnet ef migrations has-pending-model-changes --project Src/Modules/Ai/FinanceTracker.Ai \
+  --startup-project Src/Modules/Ai/FinanceTracker.Ai
+```
+
 The EF tools are in the repo's tool manifest, at the same version as EF. Run `dotnet tool restore` if you don't have
 them yet.

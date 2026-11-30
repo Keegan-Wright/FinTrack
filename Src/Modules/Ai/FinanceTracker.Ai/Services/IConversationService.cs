@@ -24,9 +24,10 @@ public interface IConversationService
     /// </summary>
     /// <param name="conversationId">The conversation, null for a new one.</param>
     /// <param name="question">The question.</param>
+    /// <param name="think">Whether models think before they answer in it.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">The user has none by that id.</exception>
-    Task<AiConversationSummary> SaveQuestionAsync(Guid? conversationId, ChatMessage question,
+    Task<AiConversationSummary> SaveQuestionAsync(Guid? conversationId, ChatMessage question, bool think,
         CancellationToken cancellationToken);
 
     /// <summary>

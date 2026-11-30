@@ -63,20 +63,19 @@ public sealed class AiModelService(ICurrentUser currentUser,
         AiUserSetting? setting = await context.UserSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == currentUser.UserId, cancellationToken);
 
-        IReadOnlyList<AiProviderModel> installed;
+        List<AiModel> models;
         try
         {
-            installed = await provider.GetModelsAsync(cancellationToken);
+            IReadOnlyList<AiProviderModel> installed = await provider.GetModelsAsync(cancellationToken);
+            AiModel[] usable = await Task.WhenAll(installed
+                .Where(x => allowed.Exists(model => model.Name == x.Name))
+                .Select(x => ModelAsync(x, cancellationToken)));
+            models = usable.ToList();
         }
         catch (AiProviderUnavailableException)
         {
             return new AiModels();
         }
-
-        List<AiModel> models = installed
-            .Where(x => allowed.Exists(model => model.Name == x.Name))
-            .Select(static x => new AiModel { Name = x.Name, ParameterSize = x.ParameterSize })
-            .ToList();
 
         AiModel? chosen = models.Find(x => x.Name == setting?.Model);
 
@@ -87,6 +86,22 @@ public sealed class AiModelService(ICurrentUser currentUser,
             Models = models,
             Default = DefaultOf(models, allowed),
             Chosen = chosen?.Name
+        };
+    }
+
+    /// <summary>
+    /// A model as the user chooses it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<AiModel> ModelAsync(AiProviderModel model, CancellationToken cancellationToken)
+    {
+        AiModelAbilities abilities = await provider.GetAbilitiesAsync(model.Name, cancellationToken);
+        return new AiModel
+        {
+            Name = model.Name,
+            ParameterSize = model.ParameterSize,
+            CanThink = abilities.Thinking
         };
     }
 

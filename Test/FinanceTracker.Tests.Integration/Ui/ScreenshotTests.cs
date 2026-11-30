@@ -74,7 +74,7 @@ public class ScreenshotTests : UiTestBase
         // Toasts from work the setup set off, e.g. sharing refreshing the accounts, aren't part of the page
         await page.EvaluateAsync("() => document.querySelectorAll('.mud-snackbar').forEach(x => x.remove())");
 
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
@@ -106,7 +106,7 @@ public class ScreenshotTests : UiTestBase
 
         // The tab's underline slides across
         await page.WaitForTimeoutAsync(1000);
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder,
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"two-factor-setup-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
@@ -141,7 +141,7 @@ public class ScreenshotTests : UiTestBase
 
         // Act, the tab's underline slides across
         await page.WaitForTimeoutAsync(1000);
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder, $"push-{screen.Name.ToLowerInvariant()}.png");
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"push-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -169,7 +169,7 @@ public class ScreenshotTests : UiTestBase
         // Act, the passkeys section in view
         await page.Locator(".ft-passkeys__row").ScrollIntoViewIfNeededAsync();
         await page.WaitForTimeoutAsync(1000);
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder, $"passkeys-{screen.Name.ToLowerInvariant()}.png");
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"passkeys-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -194,7 +194,7 @@ public class ScreenshotTests : UiTestBase
         // Act, the backup section in view
         await Button(page, "Download backup").ScrollIntoViewIfNeededAsync();
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder, $"your-data-{screen.Name.ToLowerInvariant()}.png");
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"your-data-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -223,7 +223,7 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/ApiTokens");
         await Assertions.Expect(page.Locator(".ft-tokens__row")).ToHaveCountAsync(2);
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryRoot(), ImagesFolder, $"api-tokens-{screen.Name.ToLowerInvariant()}.png");
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"api-tokens-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -262,19 +262,5 @@ public class ScreenshotTests : UiTestBase
         await sharing.ChangeAccountSharesAsync(linkId, new ChangeAccountShares { Accounts = [billsAccount] },
             CancellationToken);
         return linkId;
-    }
-
-    /// <summary>
-    /// The repository's root, the first folder above the tests with the solution in it.
-    /// </summary>
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FinanceTracker.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new DirectoryNotFoundException("The repository root wasn't found.");
     }
 }

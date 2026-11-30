@@ -19,6 +19,7 @@ A zip with a file for each kind of data:
 - your bills, budgets, debts and savings goals
 - your rules, tags and calendar events
 - your household and your pay
+- your AI chats and choices, in the [AI](../self-hosting/ai.md) image
 
 Each file is JSON, in the same shape the [API](api-tokens.md) returns. Your transactions are also in
 `transactions.csv`, to open in a spreadsheet, and `manifest.json` says when the backup was made and how many of each

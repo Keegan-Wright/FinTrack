@@ -24,4 +24,10 @@ public sealed class AskAi
     /// The model to ask, null for the one the user's questions usually go to.
     /// </summary>
     public string? Model { get; set; }
+
+    /// <summary>
+    /// Whether the model thinks before it answers, which is slower. Kept with the conversation, and ignored for a
+    /// model that can't.
+    /// </summary>
+    public bool Think { get; set; }
 }

@@ -174,7 +174,7 @@ public class AiConversationServiceTests : AiServiceTestBase
     {
         ConversationService conversationService = new(CurrentUser, ContextFactory, TimeProvider.System);
         AiConversationSummary conversation = await conversationService.SaveQuestionAsync(null,
-            new ChatMessage(ChatRole.User, question), CancellationToken);
+            new ChatMessage(ChatRole.User, question), think: false, CancellationToken);
         return conversation.Id;
     }
 

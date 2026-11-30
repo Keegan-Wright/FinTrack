@@ -85,6 +85,33 @@ public class AiChatTests : UiTestBase
     }
 
     [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task Thinking_IsPerChatAndOffToStartWith(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await RegisterWithAiAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Ai");
+        ILocator think = page.GetByLabel("Think first");
+        await Assertions.Expect(think).Not.ToBeCheckedAsync();
+
+        // Act
+        await think.ClickAsync();
+        await AskAsync(page, FakeOllama.DebtsQuestion);
+        await Assertions.Expect(page.Locator(".ai-entry__answer")).ToContainTextAsync("You owe nothing at all.");
+
+        // Assert, kept when it's opened again and off in a new chat
+        await page.ReloadAsync();
+        await WaitUntilInteractiveAsync(page);
+        await Assertions.Expect(think).ToBeCheckedAsync();
+        await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
+        await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
+        await StartNewChatAsync(page);
+        await Assertions.Expect(think).Not.ToBeCheckedAsync();
+        await Assert.That(BrowserErrors).IsEmpty();
+    }
+
+    [Test]
     public async Task Answer_LookupRefused_SaysSo()
     {
         // Arrange

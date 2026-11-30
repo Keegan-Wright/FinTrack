@@ -16,7 +16,7 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129224500_AiAnswerStats";
+    public override string LastMigrationId => "20261130001029_AiConversationThink";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,6 +80,9 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
+
+                b.Property<bool>("Think")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Title")
                     .IsRequired()

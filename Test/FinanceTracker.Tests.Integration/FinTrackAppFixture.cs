@@ -1,5 +1,6 @@
 #if FINTRACK_AI
 using FinanceTracker.Tests.Integration.Ai;
+using FinanceTracker.Tests.Integration.Ai.Evaluation;
 #endif
 using System.Net;
 using Aspire.Hosting;
@@ -123,7 +124,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
             .WithEnvironment(FinTrackEnvironment.OidcClientSecret, FakeOidcProvider.ClientSecret)
             .WithEnvironment(FinTrackEnvironment.OidcAllowHttp, "true");
 #if FINTRACK_AI
-        builder.CreateResourceBuilder(web).WithEnvironment("OLLAMA_ENDPOINT", Ollama.Address);
+        // A real Ollama only when models are being evaluated, see AiEvaluationTests
+        builder.CreateResourceBuilder(web)
+            .WithEnvironment("OLLAMA_ENDPOINT", EvaluationSettings.Endpoint ?? Ollama.Address);
 #endif
     }
 

@@ -38,7 +38,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
 
     /// <inheritdoc/>
     public async Task<AiConversationSummary> SaveQuestionAsync(Guid? conversationId, ChatMessage question,
-        CancellationToken cancellationToken)
+        bool think, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
@@ -47,6 +47,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
         {
             conversation = await FindAsync(context, id, cancellationToken);
             conversation.UpdatedAt = now;
+            conversation.Think = think;
         }
         else
         {
@@ -55,6 +56,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
                 UserId = currentUser.UserId,
                 Id = Guid.CreateVersion7(),
                 Title = TitleFrom(question.Text),
+                Think = think,
                 UpdatedAt = now
             };
             context.Conversations.Add(conversation);

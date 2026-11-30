@@ -79,7 +79,7 @@ public sealed class FakeOllama : IDisposable
             }));
 
         AnswerShow(SmallModel, "completion", "tools");
-        AnswerShow(BigModel, "completion", "tools");
+        AnswerShow(BigModel, "completion", "tools", "thinking");
         AnswerShow(ModelWithoutTools, "completion");
 
         // The first that matches by priority, then any other question
@@ -98,7 +98,7 @@ public sealed class FakeOllama : IDisposable
                         await Task.Delay(100);
                     }
 
-                    body.Close();
+                    // Never closed, every request is given the same one
                 }));
         _server.Given(Chat().WithBody(new RegexMatcher(Regex.Escape(BrokenQuestion))))
             .AtPriority(1)

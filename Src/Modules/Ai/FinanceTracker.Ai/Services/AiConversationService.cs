@@ -47,6 +47,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
         {
             Id = conversation.Id,
             Title = conversation.Title,
+            Think = conversation.Think,
             Exchanges = ChatTurn.From(messages).ConvertAll(static x => x.ToExchange())
         };
     }

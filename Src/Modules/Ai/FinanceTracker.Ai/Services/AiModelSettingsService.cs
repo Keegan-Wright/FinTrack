@@ -36,7 +36,8 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
         List<string> added = names.Except(before.Select(static x => x.Name), StringComparer.Ordinal).ToList();
         foreach (string name in added)
         {
-            if (!await provider.CanUseToolsAsync(name, cancellationToken))
+            AiModelAbilities abilities = await provider.GetAbilitiesAsync(name, cancellationToken);
+            if (!abilities.Tools)
             {
                 throw new NotFoundException($"No model {name} that can call tools is installed.");
             }
@@ -111,14 +112,18 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
     /// <param name="allowed">Its row when it's allowed, null when it isn't.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<AiModelSetting> SettingAsync(AiProviderModel model, AiAllowedModel? allowed,
-        CancellationToken cancellationToken) => new()
+        CancellationToken cancellationToken)
     {
-        Name = model.Name,
-        ParameterSize = model.ParameterSize,
-        SizeInBytes = model.SizeInBytes,
-        Installed = true,
-        CanUseTools = await provider.CanUseToolsAsync(model.Name, cancellationToken),
-        Allowed = allowed is not null,
-        IsDefault = allowed?.IsDefault == true
-    };
+        AiModelAbilities abilities = await provider.GetAbilitiesAsync(model.Name, cancellationToken);
+        return new AiModelSetting
+        {
+            Name = model.Name,
+            ParameterSize = model.ParameterSize,
+            SizeInBytes = model.SizeInBytes,
+            Installed = true,
+            CanUseTools = abilities.Tools,
+            Allowed = allowed is not null,
+            IsDefault = allowed?.IsDefault == true
+        };
+    }
 }

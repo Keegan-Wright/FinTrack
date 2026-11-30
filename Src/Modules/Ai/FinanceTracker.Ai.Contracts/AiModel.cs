@@ -14,4 +14,9 @@ public sealed class AiModel
     /// How many parameters it has, e.g. <c>8.2B</c>, null when its provider doesn't say.
     /// </summary>
     public string? ParameterSize { get; init; }
+
+    /// <summary>
+    /// Whether it can think before it answers.
+    /// </summary>
+    public bool CanThink { get; init; }
 }

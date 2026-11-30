@@ -28,6 +28,11 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
     private const string ToolsCapability = "tools";
 
     /// <summary>
+    /// What Ollama calls being able to think before answering.
+    /// </summary>
+    private const string ThinkingCapability = "thinking";
+
+    /// <summary>
     /// How long to wait for anything but an answer, so a page never hangs on a server that's down.
     /// </summary>
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(5);
@@ -50,25 +55,26 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
         }, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<bool> CanUseToolsAsync(string model, CancellationToken cancellationToken) =>
+    public Task<AiModelAbilities> GetAbilitiesAsync(string model, CancellationToken cancellationToken) =>
         LookUpAsync(async (client, timeout) =>
         {
             try
             {
                 ShowModelResponse details = await client.ShowModelAsync(new ShowModelRequest { Model = model },
                     timeout);
-                return details.Capabilities?.Contains(ToolsCapability) == true;
+                return new AiModelAbilities(details.Capabilities?.Contains(ToolsCapability) == true,
+                    details.Capabilities?.Contains(ThinkingCapability) == true);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                return false;
+                return AiModelAbilities.None;
             }
         }, cancellationToken);
 
     /// <inheritdoc/>
-    public IChatClient CreateChatClient(string model) =>
+    public IChatClient CreateChatClient(string model, bool? think) =>
         new ChatClientBuilder((IChatClient)CreateClient(model))
-            .ConfigureOptions(options => options.AddOllamaOption(OllamaOption.NumCtx, settings.ContextLength))
+            .ConfigureOptions(options => AddSettings(options, think))
             .Build();
 
     /// <inheritdoc/>
@@ -86,6 +92,20 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
         }
 
         return AiFailure.Other;
+    }
+
+    /// <summary>
+    /// Adds what every request goes with.
+    /// </summary>
+    /// <param name="options">The request's options.</param>
+    /// <param name="think">Whether the model thinks before it answers, null for one that can't.</param>
+    private void AddSettings(ChatOptions options, bool? think)
+    {
+        options.AddOllamaOption(OllamaOption.NumCtx, settings.ContextLength);
+        if (think is { } value)
+        {
+            options.AddOllamaOption(OllamaOption.Think, value);
+        }
     }
 
     /// <summary>

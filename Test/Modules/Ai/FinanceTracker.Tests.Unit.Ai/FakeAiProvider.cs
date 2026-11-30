@@ -9,7 +9,7 @@ namespace FinanceTracker.Tests.Unit.Ai;
 /// </summary>
 public sealed class FakeAiProvider : IAiProvider
 {
-    private readonly Dictionary<string, bool> _models = [];
+    private readonly Dictionary<string, AiModelAbilities> _models = [];
 
     public AiProviderKind Kind => AiProviderKind.Ollama;
 
@@ -18,7 +18,8 @@ public sealed class FakeAiProvider : IAiProvider
     /// </summary>
     public bool Down { get; set; }
 
-    public void Install(string model, bool tools = true) => _models[model] = tools;
+    public void Install(string model, bool tools = true, bool thinking = false) =>
+        _models[model] = new AiModelAbilities(tools, thinking);
 
     public void Remove(string model) => _models.Remove(model);
 
@@ -31,10 +32,10 @@ public sealed class FakeAiProvider : IAiProvider
             .ToList());
     }
 
-    public Task<bool> CanUseToolsAsync(string model, CancellationToken cancellationToken)
+    public Task<AiModelAbilities> GetAbilitiesAsync(string model, CancellationToken cancellationToken)
     {
         ThrowWhenDown();
-        return Task.FromResult(_models.GetValueOrDefault(model));
+        return Task.FromResult(_models.GetValueOrDefault(model, AiModelAbilities.None));
     }
 
     /// <summary>
@@ -44,7 +45,16 @@ public sealed class FakeAiProvider : IAiProvider
 
     public int ContextLength { get; set; } = 16384;
 
-    public IChatClient CreateChatClient(string model) => Client ?? throw new NotSupportedException();
+    /// <summary>
+    /// Whether the model last asked was told to think, null when it wasn't told either way.
+    /// </summary>
+    public bool? ToldToThink { get; private set; }
+
+    public IChatClient CreateChatClient(string model, bool? think)
+    {
+        ToldToThink = think;
+        return Client ?? throw new NotSupportedException();
+    }
 
     public AiFailure FailureOf(Exception exception) =>
         exception is HttpRequestException ? AiFailure.Unavailable : AiFailure.Other;

@@ -50,7 +50,8 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
         AnsweringModel model = await ChooseModelAsync(ask.Model, cancellationToken);
         List<ChatTurn> earlier = await conversationService.GetTurnsAsync(ask.ConversationId, cancellationToken);
         AiConversationSummary conversation =
-            await conversationService.SaveQuestionAsync(ask.ConversationId, question, cancellationToken);
+            await conversationService.SaveQuestionAsync(ask.ConversationId, question, ask.Think,
+                cancellationToken);
 
         long asked = timeProvider.GetTimestamp();
         List<ChatResponseUpdate> arrived = [];
@@ -75,7 +76,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
             SourceFinder sources = new();
             RefusalFinder refusals = new();
 
-            using IChatClient client = CreateClient(model.Name);
+            using IChatClient client = CreateClient(model.Name, ThinkFor(model, ask));
             await using IAsyncEnumerator<ChatResponseUpdate> updates = client
                 .GetStreamingResponseAsync(prompt, options, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
@@ -218,13 +219,25 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
             throw new AiProviderUnavailableException($"{provider.Kind} couldn't be reached.");
         }
 
-        string? chosen = name ?? models.Current;
-        if (models.Models.All(x => x.Name != chosen))
+        string? wanted = name ?? models.Current;
+        AiModel model = models.Models.FirstOrDefault(x => x.Name == wanted)
+                        ?? throw new NotFoundException("No model the user can use was found.");
+        return new AnsweringModel(provider.Kind, model.Name, model.CanThink);
+    }
+
+    /// <summary>
+    /// Whether the model thinks before it answers, null for one that can't.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="ask">What was asked for.</param>
+    private static bool? ThinkFor(AnsweringModel model, AskAi ask)
+    {
+        if (!model.CanThink)
         {
-            throw new NotFoundException("No model the user can use was found.");
+            return null;
         }
 
-        return new AnsweringModel(provider.Kind, chosen!);
+        return ask.Think;
     }
 
     /// <summary>
@@ -232,8 +245,9 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     /// the environment asks for.
     /// </summary>
     /// <param name="model">The model's name.</param>
-    private IChatClient CreateClient(string model) =>
-        new ChatClientBuilder(provider.CreateChatClient(model))
+    /// <param name="think">Whether it thinks before it answers, null for one that can't.</param>
+    private IChatClient CreateClient(string model, bool? think) =>
+        new ChatClientBuilder(provider.CreateChatClient(model, think))
             .UseFunctionInvocation(NullLoggerFactory.Instance,
                 static client => client.MaximumIterationsPerRequest = MostRounds)
             .UseOpenTelemetry(NullLoggerFactory.Instance, AiTelemetry.SourceName,

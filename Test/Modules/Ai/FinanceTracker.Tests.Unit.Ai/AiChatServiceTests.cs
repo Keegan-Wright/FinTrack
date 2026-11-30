@@ -85,6 +85,42 @@ public class AiChatServiceTests : AiChatTestBase
     }
 
     [Test]
+    [Arguments(true, true, true)]
+    [Arguments(true, false, false)]
+    [Arguments(false, true, null)]
+    [Arguments(false, false, null)]
+    public async Task AskAsync_TellsOnlyAModelThatCanThinkWhetherTo(bool canThink, bool think, bool? told)
+    {
+        // Arrange
+        Provider.Install(Model, thinking: canThink);
+
+        // Act
+        await AskAsync(new AskAi { Question = "How much?", Think = think }, ["4,200."]);
+
+        // Assert
+        await Assert.That(Provider.ToldToThink).IsEqualTo(told);
+    }
+
+    [Test]
+    public async Task AskAsync_ThinkingIsKeptWithTheConversationAsLastAsked()
+    {
+        // Arrange
+        await AskAsync(new AskAi { Question = "How much?", Think = true }, ["4,200."]);
+        AiConversation first = await OnlyConversationAsync();
+
+        // Act
+        await AskAsync(new AskAi { ConversationId = first.Id, Question = "And now?", Think = false }, ["4,200."]);
+
+        // Assert
+        AiConversation second = await OnlyConversationAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(first.Think).IsTrue();
+            await Assert.That(second.Think).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task AskAsync_AddsUpTheTokensOfEveryRoundAndKeepsThemWithHowLongItTook()
     {
         // Act
@@ -323,10 +359,10 @@ public class AiChatServiceTests : AiChatTestBase
     {
         // Arrange
         Guid id = (await new ConversationService(CurrentUser, ContextFactory, TimeProvider.System).SaveQuestionAsync(
-            null, new ChatMessage(ChatRole.User, "How much?"), CancellationToken)).Id;
+            null, new ChatMessage(ChatRole.User, "How much?"), think: false, CancellationToken)).Id;
         await new ConversationService(CurrentUser, ContextFactory, TimeProvider.System).SaveAnswerAsync(id,
             [new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", "get_debts")])],
-            new AnsweringModel(AiProviderKind.Ollama, Model), AiAnswerState.Stopped,
+            new AnsweringModel(AiProviderKind.Ollama, Model, CanThink: false), AiAnswerState.Stopped,
             new AiAnswerStats(Now, TimeSpan.FromSeconds(1), null, null), CancellationToken);
 
         // Act

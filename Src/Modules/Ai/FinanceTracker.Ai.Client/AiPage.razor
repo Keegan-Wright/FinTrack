@@ -88,6 +88,7 @@ else
                 </MudAlert>
             }
             <AiComposer @ref="@_composer" Models="@_models" Model="@_model" ModelChanged="@(model => _model = model)"
+                        Think="@_think" ThinkChanged="@(think => _think = think)"
                         Answering="@Answering" Disabled="@(!CanAsk && !Answering)" Note="@Note" OnAsk="@AskAsync"
                         OnStop="@Stop"/>
         </Section>
@@ -119,6 +120,7 @@ else
     private AiModels? _models;
     private bool _modelsFailed;
     private string? _model;
+    private bool _think;
     private Guid? _openId;
     private string? _openModel;
     private bool _loaded;
@@ -293,6 +295,7 @@ else
         _listOpen = false;
         _openId = ChatId;
         _openModel = null;
+        _think = false;
         if (ChatId is not { } id)
         {
             ChooseModel();
@@ -326,6 +329,7 @@ else
         }
 
         _entries.AddRange(conversation.Exchanges.Select(ChatEntry.From));
+        _think = conversation.Think;
         _openModel = conversation.Exchanges.LastOrDefault(static x => x.Answer is not null)?.Answer?.Model;
         ChooseModel();
         _goToEnd = true;
@@ -438,7 +442,7 @@ else
     /// <param name="cancellationToken">Stops the answer.</param>
     private async Task ReadAnswerAsync(ChatEntry entry, CancellationToken cancellationToken)
     {
-        AskAi ask = new() { ConversationId = _openId, Question = entry.Question, Model = _model };
+        AskAi ask = new() { ConversationId = _openId, Question = entry.Question, Model = _model, Think = _think };
         long drawn = 0;
         await foreach (AiChatUpdate update in ChatService.AskAsync(ask, cancellationToken))
         {

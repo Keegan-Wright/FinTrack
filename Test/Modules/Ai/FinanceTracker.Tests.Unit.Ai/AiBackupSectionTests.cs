@@ -61,9 +61,11 @@ public class AiBackupSectionTests : AiServiceTestBase
         // Arrange
         ConversationService conversationService = new(CurrentUser, ContextFactory, TimeProvider.System);
         Guid me = CurrentUser.UserId;
-        await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Mine?"), CancellationToken);
+        await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Mine?"), think: false,
+            CancellationToken);
         CurrentUser.UserId = Guid.NewGuid();
-        await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Theirs?"), CancellationToken);
+        await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Theirs?"), think: false,
+            CancellationToken);
         CurrentUser.UserId = me;
 
         // Act

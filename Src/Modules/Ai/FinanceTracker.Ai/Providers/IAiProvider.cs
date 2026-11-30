@@ -26,18 +26,19 @@ public interface IAiProvider
     Task<IReadOnlyList<AiProviderModel>> GetModelsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Whether a model can call tools, false for one it doesn't have.
+    /// What a model can do, nothing for one it doesn't have.
     /// </summary>
     /// <param name="model">The model's name.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="AiProviderUnavailableException">It couldn't be reached.</exception>
-    Task<bool> CanUseToolsAsync(string model, CancellationToken cancellationToken);
+    Task<AiModelAbilities> GetAbilitiesAsync(string model, CancellationToken cancellationToken);
 
     /// <summary>
     /// A client for talking to a model, set up with whatever the provider needs on every request.
     /// </summary>
     /// <param name="model">The model's name.</param>
-    IChatClient CreateChatClient(string model);
+    /// <param name="think">Whether it thinks before it answers, null for one that can't.</param>
+    IChatClient CreateChatClient(string model, bool? think);
 
     /// <summary>
     /// Why talking to a model failed.

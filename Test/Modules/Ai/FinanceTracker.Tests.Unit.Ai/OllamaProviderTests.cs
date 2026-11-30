@@ -45,32 +45,33 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
     }
 
     [Test]
-    [Arguments("""["completion","tools","thinking"]""", true)]
-    [Arguments("""["completion"]""", false)]
-    [Arguments("[]", false)]
-    public async Task CanUseToolsAsync_GoesByTheModelsCapabilities(string capabilities, bool expected)
+    [Arguments("""["completion","tools","thinking"]""", true, true)]
+    [Arguments("""["completion","tools"]""", true, false)]
+    [Arguments("""["completion"]""", false, false)]
+    [Arguments("[]", false, false)]
+    public async Task GetAbilitiesAsync_GoesByTheModelsCapabilities(string capabilities, bool tools, bool thinking)
     {
         // Arrange
         _ollama.Answer("/api/show", $$"""{"details":{},"model_info":{},"capabilities":{{capabilities}}}""");
 
         // Act
-        bool canUseTools = await _ollama.Provider().CanUseToolsAsync("qwen3:8b", CancellationToken);
+        AiModelAbilities abilities = await _ollama.Provider().GetAbilitiesAsync("qwen3:8b", CancellationToken);
 
         // Assert
-        await Assert.That(canUseTools).IsEqualTo(expected);
+        await Assert.That(abilities).IsEqualTo(new AiModelAbilities(tools, thinking));
     }
 
     [Test]
-    public async Task CanUseToolsAsync_NotInstalled_IsFalse()
+    public async Task GetAbilitiesAsync_NotInstalled_IsNone()
     {
         // Arrange
         _ollama.Answer("/api/show", """{"error":"model 'gone' not found"}""", HttpStatusCode.NotFound);
 
         // Act
-        bool canUseTools = await _ollama.Provider().CanUseToolsAsync("gone", CancellationToken);
+        AiModelAbilities abilities = await _ollama.Provider().GetAbilitiesAsync("gone", CancellationToken);
 
         // Assert
-        await Assert.That(canUseTools).IsFalse();
+        await Assert.That(abilities).IsEqualTo(AiModelAbilities.None);
     }
 
     [Test]
@@ -113,7 +114,7 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
     {
         // Arrange
         _ollama.Answer("/api/chat", Answer);
-        using IChatClient client = _ollama.Provider(contextLength: 8192).CreateChatClient("qwen3:8b");
+        using IChatClient client = _ollama.Provider(contextLength: 8192).CreateChatClient("qwen3:8b", think: null);
 
         // Act
         ChatResponse response = await client.GetResponseAsync("Hi", cancellationToken: CancellationToken);
@@ -132,6 +133,30 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
                     .IsEqualTo(8192);
             }
         }
+    }
+
+    [Test]
+    [Arguments(null)]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task CreateChatClient_SaysWhetherToThinkOnlyToOneThatCan(bool? think)
+    {
+        // Arrange
+        _ollama.Answer("/api/chat", Answer);
+        using IChatClient client = _ollama.Provider().CreateChatClient("qwen3:8b", think);
+
+        // Act
+        await client.GetResponseAsync("Hi", cancellationToken: CancellationToken);
+
+        // Assert
+        using JsonDocument sent = JsonDocument.Parse(_ollama.Requests.Single());
+        bool? asked = null;
+        if (sent.RootElement.TryGetProperty("think", out JsonElement value))
+        {
+            asked = value.GetBoolean();
+        }
+
+        await Assert.That(asked).IsEqualTo(think);
     }
 
     [Test]
