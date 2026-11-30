@@ -7,7 +7,7 @@ shown after "as".
 
 | Setting | Required | Description |
 |---|---|---|
-| `FINTRACK_VERSION` | Yes | The release to run, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags). |
+| `FINTRACK_VERSION` | Yes | The release to run, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags). Add `-ai` for the one with [AI](ai.md), e.g. `v0.5.0-ai`. |
 | `FINTRACK_POSTGRES_PASSWORD` | Yes | The database password. |
 | `APP_CULTURE` | No | How dates and money are shown, e.g. `en-GB`. |
 | `TZ` | No | The time zone, e.g. `Europe/London`. |
@@ -93,7 +93,7 @@ See [Monitoring](monitoring.md).
 
 ## AI
 
-Only in the `keeganwright12/fintrackweb-ai` image. See [AI](ai.md) for setting it up.
+Only with a `FINTRACK_VERSION` ending in `-ai`. See [AI](ai.md) for setting it up.
 
 | Setting | Required | Description |
 |---|---|---|

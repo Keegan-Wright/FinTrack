@@ -57,9 +57,9 @@ Each app then calls the generated `AddFinanceTrackerServices` and `AddFinanceTra
 
 ## Modules
 
-A module is a feature only some installs want, built into its own image rather than switched off in every one. Each
+A module is a feature only some installs want, built into its own variant of the image rather than switched off in every one. Each
 lives in `Src/Modules/<Name>/` with a matching solution folder. AI is the only one, built in with `FinTrackAi=true` for
-the `fintrackweb-ai` image. The plain `fintrackweb` image has none of its code, packages, pages or tables.
+the image's `-ai` tags. The plain tags have none of its code, packages, pages or tables.
 
 - The build switch adds the module's projects and defines `FINTRACK_AI`. The few places that wire it in sit behind
   `#if FINTRACK_AI`, the client's `Ai/AiModuleLoader.cs`, `Routes.razor.cs` and `LayoutBase.cs`, and the server's

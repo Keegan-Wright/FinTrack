@@ -71,6 +71,23 @@ public class ReportsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Link_WithFilters_OpensWithThemApplied()
+    {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Reports/tags#from=2026-05-01&tag=Groceries");
+
+        // Act
+        RenderPage("tags");
+
+        // Assert
+        FilterTransactions filter = _reportService.ReceivedCalls().Single().GetArguments()
+            .OfType<FilterTransactions>().Single();
+        await Assert.That(filter.Tags!).IsEquivalentTo(["Groceries"]);
+        // Midnight where the user is, an hour ahead of UTC in May
+        await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 4, 30, 23, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Test]
     public async Task ExportPdf_SavesTheBreakdownShown()
     {
         // Arrange

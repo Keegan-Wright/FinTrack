@@ -1,7 +1,7 @@
 # Self-hosting
 
 FinTrack runs as a single Docker image, `keeganwright12/fintrackweb`, alongside a Postgres database. With
-[AI](ai.md) built in, it's `keeganwright12/fintrackweb-ai`.
+[AI](ai.md) built in, it's the same image with `-ai` on the tag.
 
 > [!WARNING]
 > Back up your encryption keys. Without them your data can't be read, even from a backup.

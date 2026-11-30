@@ -42,15 +42,15 @@ public sealed class TransactionTools(ITransactionsService transactionsService, T
         [Description("How many to return, 1 to 50. Defaults to 20.")] int limit = DefaultLimit,
         CancellationToken cancellationToken = default)
     {
-        CheckedFilters filters =
+        CheckedFilters checkedFilters =
             await FilterCheck.CheckAsync(transactionsService, tags, accountIds, cancellationToken);
-        if (filters.Refusal is { } refusal)
+        if (checkedFilters.Refusal is { } refusal)
         {
             return refusal;
         }
 
         int take = Math.Clamp(limit, 1, ToolText.MostRows);
-        FilterTransactions filter = ToolFilters.For(timeProvider, from, to, accountIds, filters.Tags, text);
+        FilterTransactions filter = ToolFilters.For(timeProvider, from, to, accountIds, checkedFilters.Tags, text);
         List<TransactionFound> found = [];
         bool more = false;
         await foreach (Transaction transaction in transactionsService
@@ -65,7 +65,12 @@ public sealed class TransactionTools(ITransactionsService transactionsService, T
             found.Add(ToFound(transaction));
         }
 
-        return new TransactionSearch(found, more, ToolText.FromBanks, pageLinks.For(ToolLinks.Transactions))
+        TransactionFilterLink filters = new()
+        {
+            From = from, To = to, AccountIds = accountIds ?? [], Tags = checkedFilters.Tags ?? [], Text = text
+        };
+        string note = found.Count == 0 ? ToolText.NothingMatched : ToolText.FromBanks;
+        return new TransactionSearch(found, more, note, pageLinks.For(ToolLinks.Transactions, filters))
         {
             Period = ToolText.Period(from, to)
         };

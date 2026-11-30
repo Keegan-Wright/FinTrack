@@ -1,4 +1,5 @@
-# Releases on a v* tag. Runs the pull request checks, then builds and pushes each image to Docker Hub.
+# Releases on a v* tag. Runs the pull request checks, then builds and pushes the image to Docker Hub, with
+# a variant per module.
 name: Fintrack Build and Push Docker Images
 
 on:
@@ -42,17 +43,20 @@ jobs:
 
   # Pushes to Docker Hub with its own credentials, so the workflow's read only token is enough
   build-and-push-image:
-    name: Push ${{ matrix.image }}
+    name: Push ${{ matrix.variant }}
     needs: [ unit-tests, integration-tests, published-image, modules ]
     runs-on: ubuntu-latest
 
-    # The plain image, then one per module, from the same Dockerfile and tag
+    # The plain image, then one per module, from the same Dockerfile. A module's is the release's tag and its suffix,
+    # e.g. v0.5.0-ai
     strategy:
       matrix:
         include:
-          - image: fintrackweb
+          - variant: plain
+            suffix: ''
             build-arg: ''
-          - image: fintrackweb-ai
+          - variant: ai
+            suffix: -ai
             build-arg: FINTRACK_AI=true
 
     steps:
@@ -83,12 +87,12 @@ jobs:
             SOURCE_REVISION=${{ github.sha }}
             ${{ matrix.build-arg }}
           tags: |
-            keeganwright12/${{ matrix.image }}:${{steps.tag.outputs.tag}}
+            keeganwright12/fintrackweb:${{steps.tag.outputs.tag}}${{ matrix.suffix }}
           platforms: linux/amd64,linux/arm64
-          # GitHub's Actions cache, kept between runs unlike the runner's disk, one per image as their build stages
+          # GitHub's Actions cache, kept between runs unlike the runner's disk, one per variant as their build stages
           # differ
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          cache-from: type=gha,scope=${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.variant }}
 
   all-checks:
     name: All checks passed

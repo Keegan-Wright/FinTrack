@@ -9,7 +9,7 @@ namespace FinanceTracker.Ai.Tools.NetWorth;
 /// <param name="HistoryStarts">The first day there's any history for, null when there's none yet.</param>
 /// <param name="ChangeSinceHistoryStarts">How much it's moved since the history starts, null without a later day to
 /// compare.</param>
-/// <param name="Note">Says when the history is too short for the change this year, null when it isn't.</param>
+/// <param name="Note">Says when there's no history, or it's too short for the change this year, null when neither.</param>
 /// <param name="Parts">What makes up today's net worth.</param>
 /// <param name="Months">Month by month, oldest first, at most the last 24.</param>
 /// <param name="Link">The FinTrack page to check it on.</param>

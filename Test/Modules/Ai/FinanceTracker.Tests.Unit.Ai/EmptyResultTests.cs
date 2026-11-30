@@ -1,0 +1,111 @@
+using System.Text.Json;
+using FinanceTracker.Contracts.Bills;
+using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.SavingsGoals;
+using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace FinanceTracker.Tests.Unit.Ai;
+
+/// <summary>
+/// A model mustn't take finding nothing as an answer, so each tool says when it did.
+/// </summary>
+public class EmptyResultTests : AiToolTestBase
+{
+    public EmptyResultTests()
+    {
+        ITransactionsService transactions = Substitute.For<ITransactionsService>();
+        transactions.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<Transaction>());
+        IReportService reports = Substitute.For<IReportService>();
+        reports.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+        reports.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInCategoryReport>());
+        reports.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
+        IBillsService bills = Substitute.For<IBillsService>();
+        bills.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
+            .Returns(new BillMonthOverview { Month = new DateOnly(2026, 5, 1) });
+        IDashboardService dashboard = Substitute.For<IDashboardService>();
+        dashboard.GetUpcomingPaymentsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<UpcomingPayment>());
+        IBudgetsService budgets = Substitute.For<IBudgetsService>();
+        budgets.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
+            .Returns(new BudgetMonthOverview { Month = new DateOnly(2026, 5, 1) });
+        IDebtsService debts = Substitute.For<IDebtsService>();
+        debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
+        ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
+        goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<SavingsGoal>());
+        INetWorthService netWorth = Substitute.For<INetWorthService>();
+        netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
+
+        Services.AddSingleton(transactions);
+        Services.AddSingleton(reports);
+        Services.AddSingleton(bills);
+        Services.AddSingleton(dashboard);
+        Services.AddSingleton(budgets);
+        Services.AddSingleton(debts);
+        Services.AddSingleton(goals);
+        Services.AddSingleton(netWorth);
+    }
+
+    [Test]
+    [Arguments("get_totals", "{}", "No transactions matched")]
+    [Arguments("get_spending_breakdown", """{"by":"Tag"}""", "No transactions matched")]
+    [Arguments("get_spending_breakdown", """{"by":"Account"}""", "No transactions matched")]
+    [Arguments("search_transactions", "{}", "No transactions matched")]
+    [Arguments("get_bills", """{"year":2026,"month":5}""", "No bills")]
+    [Arguments("get_upcoming_payments", "{}", "No bills")]
+    [Arguments("get_budgets", """{"year":2026,"month":5}""", "No budgets")]
+    [Arguments("get_debts", "{}", "no debts in FinTrack")]
+    [Arguments("get_savings_goals", "{}", "no savings goals in FinTrack")]
+    [Arguments("get_net_worth", "{}", "isn't known")]
+    public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
+    {
+        // Act
+        JsonElement result = await CallAsync(tool, JsonSerializer.Deserialize<JsonElement>(arguments));
+
+        // Assert
+        await Assert.That(result.GetProperty("note").GetString()).Contains(expected);
+    }
+
+    [Test]
+    public async Task ComparingPeriods_NothingFoundInEither_IsSaidForBoth()
+    {
+        // Act
+        JsonElement result = await CallAsync("compare_periods", new
+        {
+            firstFrom = "2026-04-01", firstTo = "2026-04-30", secondFrom = "2026-05-01", secondTo = "2026-05-31"
+        });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.GetProperty("first").GetProperty("note").GetString()).Contains("No transactions");
+            await Assert.That(result.GetProperty("second").GetProperty("note").GetString()).Contains("No transactions");
+            await Assert.That(result.GetProperty("link").GetString())
+                .IsEqualTo("/Reports#from=2026-04-01&to=2026-05-31");
+        }
+    }
+
+    [Test]
+    [Arguments("get_bills", "/Bills?month=2026-05")]
+    [Arguments("get_budgets", "/Budgets?month=2026-05")]
+    public async Task Link_OpensTheMonthAskedFor(string tool, string expected)
+    {
+        // Act
+        JsonElement result = await CallAsync(tool, new { year = 2026, month = 5 });
+
+        // Assert
+        await Assert.That(result.GetProperty("link").GetString()).IsEqualTo(expected);
+    }
+}

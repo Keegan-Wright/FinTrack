@@ -12,6 +12,12 @@ namespace FinanceTracker.Ai.Tools.Budgets;
 public sealed class BudgetTools(IBudgetsService budgetsService, PageLinks pageLinks)
 {
     /// <summary>
+    /// Goes with a month without any budgets.
+    /// </summary>
+    private const string NoBudgets =
+        "No budgets had started by then, so there's nothing to compare the spending with. Say that.";
+
+    /// <summary>
     /// How each budget is doing in a month.
     /// </summary>
     /// <param name="year">The year.</param>
@@ -30,6 +36,9 @@ public sealed class BudgetTools(IBudgetsService budgetsService, PageLinks pageLi
             .Select(static x => new BudgetSummary(x.Name, x.Available, x.Spent, x.Remaining, x.OnPace))
             .ToList();
         return new BudgetMonth(overview.Start, overview.End, budgets, overview.Unbudgeted,
-            pageLinks.For(ToolLinks.Budgets));
+            pageLinks.For($"{ToolLinks.Budgets}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"))
+        {
+            Note = budgets.Count == 0 ? NoBudgets : null
+        };
     }
 }

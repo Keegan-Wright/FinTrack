@@ -9,6 +9,7 @@
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Exports
 @using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Transactions
 @using FinanceTracker.Client.Components.Transactions
 @using Microsoft.AspNetCore.Authorization
 
@@ -50,6 +51,7 @@
                             BillFilterItems="@Filters.Bills"
                             DebtFilterItems="@Filters.Debts"
                             SavingsGoalFilterItems="@Filters.SavingsGoals"
+                            Initial="@_filters"
                             SearchTransactions="@ApplyFiltersAsync"/>
     </ChildContent>
 </PageHeader>
@@ -166,6 +168,8 @@
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
+        // Before anything's awaited, the filter bar starts with them
+        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri));
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
     }

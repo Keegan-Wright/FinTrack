@@ -121,6 +121,20 @@ public sealed class FakeOllama : IDisposable
     /// </summary>
     public string Address => _server.Url!;
 
+    /// <summary>
+    /// Answers a question with a tool call, then in words.
+    /// </summary>
+    /// <param name="question">The question, unlike any other it's asked.</param>
+    /// <param name="tool">The tool it calls.</param>
+    /// <param name="arguments">What it gives the tool.</param>
+    /// <param name="answer">What it says after.</param>
+    public void AnswerWithTool(string question, string tool, object arguments, string answer)
+    {
+        AnswerChat(1, Chat().WithBody(new RegexMatcher($"{Regex.Escape(question)}.*\"role\":\"tool\"")),
+            AnswerLine(answer));
+        AnswerChat(2, Chat().WithBody(new RegexMatcher(Regex.Escape(question))), ToolCallLine(tool, arguments));
+    }
+
     public void Dispose() => _server.Stop();
 
     private void AnswerShow(string model, params string[] capabilities) =>

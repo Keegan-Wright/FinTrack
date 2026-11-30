@@ -18,7 +18,7 @@ public sealed record SpendingBreakdown(DateOnly? From, DateOnly? To, SpendingGro
     public string Period => ToolText.Period(From, To);
 
     /// <summary>
-    /// Says that tags overlap, null when it isn't by tag.
+    /// Says that tags overlap, or that nothing matched, null when neither applies.
     /// </summary>
     public string? Note { get; init; }
 

@@ -29,6 +29,12 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
     private const string OneDay = "The history has only just started, so there's no change to give yet.";
 
     /// <summary>
+    /// Goes with a result without any history.
+    /// </summary>
+    private const string NoHistory =
+        "There are no balances yet, so the net worth isn't known. Say that, rather than that it's zero.";
+
+    /// <summary>
     /// The user's net worth now and month by month.
     /// </summary>
     /// <param name="from">The first day of monthly values.</param>
@@ -69,13 +75,18 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
     }
 
     /// <summary>
-    /// What to say about a history too short for the change this year, null when it isn't or there's none.
+    /// What to say about a history that's empty, or too short for the change this year, null when it's neither.
     /// </summary>
     /// <param name="history">The net worth.</param>
     /// <param name="points">The history, oldest first.</param>
     private static string? NoteFor(NetWorthHistory history, List<NetWorthPoint> points)
     {
-        if (history.ChangeThisYear is not null || points.Count == 0)
+        if (points.Count == 0)
+        {
+            return NoHistory;
+        }
+
+        if (history.ChangeThisYear is not null)
         {
             return null;
         }

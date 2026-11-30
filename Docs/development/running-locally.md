@@ -45,7 +45,7 @@ beside the app.
 
 Or `dotnet run --project Src/FinanceTracker.AppHost`, or run the AppHost from your IDE.
 
-To run with the AI module built in, the way the `fintrackweb-ai` image is, add a `FinTrack.local.props` beside
+To run with the AI module built in, the way the image's `-ai` tags are, add a `FinTrack.local.props` beside
 `Directory.Build.props`. It's untracked, and every project reads it however it's built, the IDE, the command line or
 Aspire:
 

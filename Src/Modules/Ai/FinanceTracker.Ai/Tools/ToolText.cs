@@ -23,6 +23,21 @@ internal static class ToolText
         "together call get_totals with all of them.";
 
     /// <summary>
+    /// Goes with a result where no transaction matched, so its zeros aren't taken as an answer.
+    /// </summary>
+    public const string NothingMatched =
+        "No transactions matched, so any zero here only means none were found. Say what was looked for and that " +
+        "nothing matched, or look again with other dates, tags or text.";
+
+    /// <summary>
+    /// Goes with a list of things the user keeps in FinTrack, when they keep none.
+    /// </summary>
+    /// <param name="what">What they are, e.g. <c>debts</c>.</param>
+    public static string NoneKept(string what) =>
+        $"The user has no {what} in FinTrack, so any zero here only means none are kept in it. Say that, rather " +
+        "than that they have none.";
+
+    /// <summary>
     /// How many rows a list tool returns at most, so results stay small.
     /// </summary>
     public const int MostRows = 50;

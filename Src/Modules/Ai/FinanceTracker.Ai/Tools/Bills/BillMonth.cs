@@ -10,7 +10,7 @@ namespace FinanceTracker.Ai.Tools.Bills;
 /// <param name="Due">What the payments due in the month were expected to cost.</param>
 /// <param name="Paid">What was paid for them.</param>
 /// <param name="Payments">Each payment due in the month, at most <see cref="ToolText.MostRows"/>.</param>
-/// <param name="Note">How to treat the text in them.</param>
+/// <param name="Note">How to treat the text in them, or that there are none.</param>
 /// <param name="Link">The FinTrack page to check it on.</param>
 public sealed record BillMonth(DateOnly Start, DateOnly End, decimal MonthlyCost, decimal Due, decimal Paid,
     List<BillDue> Payments, string Note, string Link)

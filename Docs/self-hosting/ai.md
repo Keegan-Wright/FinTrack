@@ -1,8 +1,8 @@
 # AI
 
 FinTrack can answer questions about your money, using a model that runs on your own server through
-[Ollama](https://ollama.com). It's only in the `keeganwright12/fintrackweb-ai` image. The plain `fintrackweb` image has
-no AI code at all.
+[Ollama](https://ollama.com). It's only in the image's tags ending in `-ai`, e.g. `v0.5.0-ai`. The plain tags have no AI
+code at all.
 
 Nothing is sent to an outside AI provider. Each user turns AI on for themselves, and it only ever reads their data.
 
@@ -26,10 +26,11 @@ Nothing is sent to an outside AI provider. Each user turns AI on for themselves,
 
    Don't publish its port. Ollama has no sign in, so anyone who can reach it can use it.
 
-2. Change FinTrack's image from `fintrackweb` to `fintrackweb-ai`, and uncomment `OLLAMA_ENDPOINT` in the compose file.
-3. Set it in `.env`:
+2. Uncomment `OLLAMA_ENDPOINT` in the compose file.
+3. In `.env`, add `-ai` to the version you run and set the endpoint, e.g.:
 
    ```
+   FINTRACK_VERSION=v0.5.0-ai
    OLLAMA_ENDPOINT=http://ollama:11434
    ```
 
@@ -43,6 +44,8 @@ Nothing is sent to an outside AI provider. Each user turns AI on for themselves,
 5. In FinTrack, open **AI** under **Settings** in the menu and tick the models people can use. None are allowed until
    you do.
 6. Each user turns on **Use AI** on **Your profile**.
+
+![Choosing the models people can use](../images/ai-settings-desktop.png)
 
 ## Using a GPU
 
@@ -111,7 +114,7 @@ People can also connect their own AI clients, which send what they read wherever
 
 ## Going back
 
-Change the image back to `fintrackweb`. AI's tables are left in the database, in case you return. To remove them, with
+Take `-ai` off `FINTRACK_VERSION`. AI's tables are left in the database, in case you return. To remove them, with
 everyone's chats:
 
 ```sh
@@ -120,4 +123,4 @@ docker compose exec fintrack-postgres \
 ```
 
 > [!WARNING]
-> This can't be undone. Only do it once you're running the plain image.
+> This can't be undone. Only do it once you're running a plain tag.

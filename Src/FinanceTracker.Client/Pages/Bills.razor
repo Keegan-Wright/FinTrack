@@ -7,6 +7,7 @@
 @using FinanceTracker.Client.Components.Budgets
 @using FinanceTracker.Client.Components.PayPeriods
 @using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.PayPeriods
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -146,6 +147,17 @@
         : PayText.MonthCaption(Pay, Overview.Start, Overview.End, IsPast);
 
     /// <summary>
+    /// The month in the address, e.g. <c>2026-05</c>, null for the current one.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = MonthLink.Name)]
+    private string? MonthInAddress { get; set; }
+
+    /// <summary>
+    /// The month a link asked for, no later than the page goes, null when it didn't.
+    /// </summary>
+    private DateOnly? LinkedMonth => MonthLink.Read(MonthInAddress, CurrentMonth.AddMonths(1));
+
+    /// <summary>
     /// The month shown.
     /// </summary>
     private DateOnly Month => Overview?.Month ?? CurrentMonth;
@@ -188,7 +200,7 @@
     {
         await base.OnInitializedAsync();
         Pay = await LoadOnceAsync(Pay, "Loading your bills", PayPeriodsService.GetYourPayAsync);
-        DateOnly month = CurrentMonth;
+        DateOnly month = LinkedMonth ?? CurrentMonth;
         Overview = await LoadOnceAsync(Overview, "Loading your bills", cancellationToken =>
             BillsService.GetMonthAsync(month.Year, month.Month, cancellationToken));
         BillList = await LoadOnceAsync(BillList, "Loading your bills", cancellationToken =>

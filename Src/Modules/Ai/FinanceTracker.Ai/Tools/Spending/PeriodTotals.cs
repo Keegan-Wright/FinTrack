@@ -27,4 +27,9 @@ public sealed record PeriodTotals(DateOnly? From, DateOnly? To, decimal MoneyIn,
     /// The tags it's narrowed to, null for all.
     /// </summary>
     public List<string>? Tags { get; init; }
+
+    /// <summary>
+    /// Says that nothing matched, null when something did.
+    /// </summary>
+    public string? Note { get; init; }
 }

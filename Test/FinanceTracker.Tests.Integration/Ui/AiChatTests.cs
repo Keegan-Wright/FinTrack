@@ -112,6 +112,32 @@ public class AiChatTests : UiTestBase
     }
 
     [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task Source_OpensItsPageWithTheSameFilters(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await RegisterWithAiAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Ai");
+        await AskAsync(page, FakeOllama.TotalsQuestion);
+
+        // Act
+        await page.Locator(".ai-source").GetByRole(AriaRole.Link).ClickAsync();
+
+        // Assert, the same when it's loaded straight from its address
+        for (int i = 0; i < 2; i++)
+        {
+            await Assertions.Expect(page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = "Dates" })).ToHaveValueAsync("Until 29 Nov 2026");
+            await Assertions.Expect(Button(page, "Clear")).ToBeVisibleAsync();
+            await Assert.That(page.Url).EndsWith("/Reports#to=2026-11-29");
+            await page.ReloadAsync();
+            await WaitUntilInteractiveAsync(page);
+        }
+
+        await Assert.That(BrowserErrors).IsEmpty();
+    }
+
+    [Test]
     public async Task Answer_LookupRefused_SaysSo()
     {
         // Arrange

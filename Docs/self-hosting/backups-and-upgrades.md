@@ -24,7 +24,7 @@ Each user can also download their own data from the Your data page.
 ## Upgrading
 
 1. Back up the database.
-2. Set `FINTRACK_VERSION` to the new release.
+2. Set `FINTRACK_VERSION` to the new release, keeping `-ai` on the end if you use [AI](ai.md).
 3. Pull and restart.
 
    ```sh

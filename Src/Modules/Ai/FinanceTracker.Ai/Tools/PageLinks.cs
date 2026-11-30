@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.Transactions;
 using Microsoft.Extensions.Configuration;
 
 namespace FinanceTracker.Ai.Tools;
@@ -30,9 +31,27 @@ public sealed class PageLinks(IConfiguration configuration)
     }
 
     /// <summary>
-    /// The path of a link <see cref="For"/> made, one of the tools' page paths, null when it isn't one.
+    /// The link to <paramref name="path"/>, opened with filters.
+    /// </summary>
+    /// <param name="path">The page's path.</param>
+    /// <param name="filters">The filters.</param>
+    public string For(string path, TransactionFilterLink filters) => For($"{path}{filters.Write()}");
+
+    /// <summary>
+    /// The path of a link to one of the tools' pages, with any filters or month it opens the page with, null when it
+    /// isn't to one.
     /// </summary>
     /// <param name="link">The link.</param>
-    public static string? PathOf(string link) =>
-        ToolLinks.All.FirstOrDefault(path => link.EndsWith(path, StringComparison.Ordinal));
+    public static string? PathOf(string link)
+    {
+        int end = link.IndexOfAny(['#', '?']);
+        string page = end < 0 ? link : link[..end];
+        string? path = ToolLinks.All.FirstOrDefault(x => page.EndsWith(x, StringComparison.Ordinal));
+        if (path is null)
+        {
+            return null;
+        }
+
+        return $"{path}{link[page.Length..]}";
+    }
 }

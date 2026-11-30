@@ -16,14 +16,10 @@ internal sealed class SourceFinder
     private const string LinkProperty = "link";
 
     /// <summary>
-    /// The property holding how many transactions there were, or the transactions themselves.
+    /// The properties holding what was found, or how many transactions there were.
     /// </summary>
-    private const string TransactionsProperty = "transactions";
-
-    /// <summary>
-    /// The property holding the tags or accounts spending was found under.
-    /// </summary>
-    private const string GroupsProperty = "groups";
+    private static readonly HashSet<string> FoundProperties =
+        ["transactions", "groups", "payments", "debts", "goals"];
 
     private readonly Dictionary<string, FunctionCallContent> _calls = [];
     private readonly HashSet<(string Name, string Path, string? Details)> _found = [];
@@ -58,7 +54,7 @@ internal sealed class SourceFinder
     }
 
     /// <summary>
-    /// Whether a tool found nothing, every count and list of transactions or groups in its result being empty.
+    /// Whether a tool found nothing, every count and list of what it found being empty.
     /// </summary>
     /// <param name="json">The result.</param>
     private static bool FoundNothing(JsonElement json)
@@ -68,7 +64,7 @@ internal sealed class SourceFinder
     }
 
     /// <summary>
-    /// Whether each count and list of transactions or groups in a result is empty.
+    /// Whether each count and list of what was found in a result is empty.
     /// </summary>
     /// <param name="json">The result.</param>
     private static IEnumerable<bool> EmptyIn(JsonElement json)
@@ -82,7 +78,7 @@ internal sealed class SourceFinder
                     yield return empty;
                 }
             }
-            else if (property.Name is TransactionsProperty or GroupsProperty)
+            else if (FoundProperties.Contains(property.Name))
             {
                 yield return IsEmpty(property.Value);
             }

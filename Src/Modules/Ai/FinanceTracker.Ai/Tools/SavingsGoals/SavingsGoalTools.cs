@@ -33,6 +33,9 @@ public sealed class SavingsGoalTools(ISavingsGoalsService savingsGoalsService, P
                 goal.MonthlyContribution, goal.ReachedBy, goal.NeededPerMonth, goal.OnTrack));
         }
 
-        return new SavingsGoalList(goals, pageLinks.For(ToolLinks.SavingsGoals));
+        return new SavingsGoalList(goals, pageLinks.For(ToolLinks.SavingsGoals))
+        {
+            Note = goals.Count == 0 ? ToolText.NoneKept("savings goals") : null
+        };
     }
 }

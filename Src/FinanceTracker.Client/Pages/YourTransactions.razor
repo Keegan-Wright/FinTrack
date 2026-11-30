@@ -50,6 +50,7 @@
                             BillFilterItems="@Filters.Bills"
                             DebtFilterItems="@Filters.Debts"
                             SavingsGoalFilterItems="@Filters.SavingsGoals"
+                            Initial="@_filters"
                             SearchTransactions="@SearchTransactionsAsync"/>
     </ChildContent>
 </PageHeader>
@@ -251,6 +252,8 @@
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
+        // Before anything's awaited, the filter bar starts with them
+        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri));
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
     }
@@ -288,7 +291,7 @@
         if (RendererInfo.IsInteractive && !_loaded)
         {
             _loaded = true;
-            await SearchTransactionsAsync(ActiveTransactionFilters.None);
+            await SearchTransactionsAsync(_filters);
         }
     }
 

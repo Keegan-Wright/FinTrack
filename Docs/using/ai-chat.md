@@ -20,12 +20,15 @@ worked out, and **Stop** ends it.
 - Use your tag names where you can. Without one that fits, a model picks for you, or asks.
 - You can have one answer on its way at a time. Moving to another chat stops it, and what had arrived is kept.
 
+![A question answered, with what it was worked out from](../images/ai-chat-desktop.png)
+
 ## Checking an answer
 
 **Answers can be wrong.** Under each one, FinTrack shows you how to check it:
 
 - **Sources** are what the model looked up, and for which tags and dates. They're taken from the lookup itself, not from
-  what the model says.
+  what the model says. Each opens its page, transactions and reports with the same filters and bills and budgets on the
+  same month. The filters aren't sent to the server in the address, so they don't reach its logs.
 - **Data** under a source is what the model was given to answer from.
 - **Amounts** are looked for in that data. A tick means the amount is there. It doesn't mean it's the right one for your
   question. A warning means it isn't there, so the model worked it out or got it wrong.

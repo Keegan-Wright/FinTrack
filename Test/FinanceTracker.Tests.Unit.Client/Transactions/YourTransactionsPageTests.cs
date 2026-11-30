@@ -72,6 +72,28 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Link_WithFilters_OpensWithThemChosenAndApplied()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        Services.GetRequiredService<NavigationManager>()
+            .NavigateTo("/Transactions#from=2026-05-01&to=2026-05-31&tag=Groceries&text=Super");
+
+        // Act
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Assert
+        // From midnight where the user is, an hour ahead of UTC in May
+        _transactionsService.Received(1).GetAllTransactionsAsync(
+            Arg.Is<FilterTransactions>(static x => x.Tags!.Single() == "Groceries" && x.SearchTerm == "Super"
+                && x.FromDate == new DateTime(2026, 4, 30, 23, 0, 0, DateTimeKind.Utc)),
+            Arg.Any<CancellationToken>());
+        await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+            .IsEqualTo("Super");
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Clear")).IsTrue();
+    }
+
+    [Test]
     public async Task Menu_Pending_CantBeSplitYet()
     {
         // Arrange

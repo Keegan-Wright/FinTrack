@@ -11,4 +11,9 @@ public sealed record UpcomingPayments(List<UpcomingBill> Payments, string Link)
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// Says that there are none, null when there are.
+    /// </summary>
+    public string? Note { get; init; }
 }

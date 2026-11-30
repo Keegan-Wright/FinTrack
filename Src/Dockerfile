@@ -5,7 +5,7 @@ EXPOSE 8080
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
-# true builds the AI module in, for the fintrackweb-ai image. The plain image leaves it out entirely
+# true builds the AI module in, for the image's -ai tags. The plain image leaves it out entirely
 ARG FINTRACK_AI=false
 WORKDIR /src
 COPY ["Directory.Packages.props", "Directory.Build.props", "Directory.Build.targets", ".editorconfig", "global.json", "./"]

@@ -86,12 +86,15 @@ public class TransactionToolsTests : AiToolTestBase
             .Returns(AsyncEnumerable.Empty<Transaction>());
 
         // Act
-        await CallAsync("search_transactions", new { text = "Coffee", from = "2026-06-01" });
+        JsonElement search =
+            await CallAsync("search_transactions", new { text = "Coffee", from = "2026-06-01" });
 
         // Assert
         await Assert.That(filter!.SearchTerm).IsEqualTo("Coffee");
         await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(filter.ToDate).IsNull();
+        await Assert.That(search.GetProperty("link").GetString())
+            .IsEqualTo("/Transactions#from=2026-06-01&text=Coffee");
     }
 
     [Test]

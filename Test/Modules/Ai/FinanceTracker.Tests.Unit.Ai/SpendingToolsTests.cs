@@ -114,7 +114,7 @@ public class SpendingToolsTests : AiToolTestBase
         await Assert.That(totals.GetProperty("moneyOut").GetDecimal()).IsEqualTo(750.5m);
         await Assert.That(totals.GetProperty("net").GetDecimal()).IsEqualTo(1249.5m);
         await Assert.That(totals.GetProperty("transactions").GetInt32()).IsEqualTo(12);
-        await Assert.That(totals.GetProperty("link").GetString()).IsEqualTo("/Reports");
+        await Assert.That(totals.GetProperty("link").GetString()).IsEqualTo("/Reports#from=2026-05-01&to=2026-05-31");
     }
 
     [Test]
@@ -164,9 +164,9 @@ public class SpendingToolsTests : AiToolTestBase
     {
         // Arrange
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(AsyncEnumerable.Empty<SpentInCategoryReport>());
+            .Returns(new[] { new SpentInCategoryReport { Category = "Groceries" } }.ToAsyncEnumerable());
         _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
+            .Returns(new[] { new SpentInAccountReport { AccountName = "Current" } }.ToAsyncEnumerable());
 
         // Act
         JsonElement byTag = await CallAsync("get_spending_breakdown", new { by = "Tag" });
@@ -240,5 +240,7 @@ public class SpendingToolsTests : AiToolTestBase
         // Assert
         await Assert.That(comparison.GetProperty("moneyInChange").GetDecimal()).IsEqualTo(100m);
         await Assert.That(comparison.GetProperty("moneyOutChange").GetDecimal()).IsEqualTo(150m);
+        // Both periods, from the first day of either to the last
+        await Assert.That(comparison.GetProperty("link").GetString()).StartsWith("/Reports#from=");
     }
 }

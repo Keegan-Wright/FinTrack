@@ -65,11 +65,12 @@ public sealed class SpendingTools(IReportService reportService, ITransactionsSer
         CancellationToken cancellationToken = default)
     {
         FilterTransactions filter = ToolFilters.For(timeProvider, from, to);
+        TransactionFilterLink dates = new() { From = from, To = to };
         List<SpendingGroup> groups = [];
         string link;
         if (by == SpendingGrouping.Tag)
         {
-            link = pageLinks.For(ToolLinks.ReportByTag);
+            link = pageLinks.For(ToolLinks.ReportByTag, dates);
             await foreach (SpentInCategoryReport report in reportService
                 .GetCategoryBreakdownReportAsync(filter, cancellationToken))
             {
@@ -79,7 +80,7 @@ public sealed class SpendingTools(IReportService reportService, ITransactionsSer
         }
         else
         {
-            link = pageLinks.For(ToolLinks.ReportByAccount);
+            link = pageLinks.For(ToolLinks.ReportByAccount, dates);
             await foreach (SpentInAccountReport report in reportService
                 .GetAccountBreakdownReportAsync(filter, cancellationToken))
             {
@@ -94,7 +95,7 @@ public sealed class SpendingTools(IReportService reportService, ITransactionsSer
             .ToList();
         return new SpendingBreakdown(from, to, by, biggestFirst, groups.Count > ToolText.MostRows, link)
         {
-            Note = by == SpendingGrouping.Tag ? ToolText.TagsOverlap : null
+            Note = NoteFor(by, groups)
         };
     }
 
@@ -131,8 +132,42 @@ public sealed class SpendingTools(IReportService reportService, ITransactionsSer
 
         PeriodTotals first = await TotalsAsync(firstFrom, firstTo, accountIds, filters.Tags, cancellationToken);
         PeriodTotals second = await TotalsAsync(secondFrom, secondTo, accountIds, filters.Tags, cancellationToken);
-        return new PeriodComparison(first, second, second.MoneyIn - first.MoneyIn, second.MoneyOut - first.MoneyOut);
+        DateOnly start = firstFrom < secondFrom ? firstFrom : secondFrom;
+        DateOnly end = firstTo > secondTo ? firstTo : secondTo;
+        return new PeriodComparison(first, second, second.MoneyIn - first.MoneyIn, second.MoneyOut - first.MoneyOut,
+            pageLinks.For(ToolLinks.ReportOverTime, Filters(start, end, accountIds, filters.Tags)));
     }
+
+    /// <summary>
+    /// What goes with a breakdown, null for nothing.
+    /// </summary>
+    /// <param name="by">What it's for each of.</param>
+    /// <param name="groups">The groups found.</param>
+    private static string? NoteFor(SpendingGrouping by, List<SpendingGroup> groups)
+    {
+        if (groups.Count == 0)
+        {
+            return ToolText.NothingMatched;
+        }
+
+        return by == SpendingGrouping.Tag ? ToolText.TagsOverlap : null;
+    }
+
+    /// <summary>
+    /// The filters a link opens the report with.
+    /// </summary>
+    /// <param name="from">The first day, null for no start.</param>
+    /// <param name="to">The last day, null for no end.</param>
+    /// <param name="accountIds">Only these accounts, null for all.</param>
+    /// <param name="tags">Only these tags, null for all.</param>
+    private static TransactionFilterLink Filters(DateOnly? from, DateOnly? to, List<Guid>? accountIds,
+        List<string>? tags) => new()
+    {
+        From = from,
+        To = to,
+        AccountIds = accountIds ?? [],
+        Tags = tags ?? []
+    };
 
     /// <summary>
     /// Money in and out over a period.
@@ -158,6 +193,10 @@ public sealed class SpendingTools(IReportService reportService, ITransactionsSer
         }
 
         return new PeriodTotals(from, to, moneyIn, moneyOut, moneyIn - moneyOut, transactions,
-            pageLinks.For(ToolLinks.ReportOverTime)) { Tags = tags };
+            pageLinks.For(ToolLinks.ReportOverTime, Filters(from, to, accountIds, tags)))
+        {
+            Tags = tags,
+            Note = transactions == 0 ? ToolText.NothingMatched : null
+        };
     }
 }

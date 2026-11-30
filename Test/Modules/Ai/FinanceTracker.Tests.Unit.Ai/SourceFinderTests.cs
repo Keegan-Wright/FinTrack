@@ -77,6 +77,10 @@ public class SourceFinderTests
     [Arguments("""{"first":{"transactions":0,"link":"/Reports"},"second":{"transactions":2}}""", false)]
     [Arguments("""{"transactions":3,"link":"/Reports"}""", false)]
     [Arguments("""{"totalOwed":0,"link":"/Debts"}""", false)]
+    [Arguments("""{"debts":[],"totalOwed":0,"link":"/Debts"}""", true)]
+    [Arguments("""{"payments":[],"due":0,"link":"/Bills?month=2026-05"}""", true)]
+    [Arguments("""{"goals":[],"link":"/SavingsGoals"}""", true)]
+    [Arguments("""{"budgets":[],"unbudgeted":20,"link":"/Budgets"}""", false)]
     public async Task Find_SaysWhenNothingWasFound(string result, bool expected)
     {
         // Act

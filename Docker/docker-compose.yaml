@@ -69,7 +69,7 @@ services:
       WEBHOOK_ALLOW_PRIVATE: "${WEBHOOK_ALLOW_PRIVATE:-false}"
       # false turns off username and password sign in, leaving single sign-on, which then has to be set up
       PASSWORD_SIGN_IN: "${PASSWORD_SIGN_IN:-true}"
-      # The fintrackweb-ai image only. The Ollama server its AI runs on, AI is off without it. Uncomment with that image
+      # Only with a version ending in -ai. The Ollama server its AI runs on, AI is off without it. Uncomment with one
       # OLLAMA_ENDPOINT: "${OLLAMA_ENDPOINT}"
       # OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH}"
       RATE_LIMIT_SIGN_INS_PER_MINUTE: "${RATE_LIMIT_SIGN_INS_PER_MINUTE:-10}"
