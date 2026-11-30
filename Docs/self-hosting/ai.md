@@ -1,12 +1,31 @@
 # AI
 
-FinTrack can answer questions about your money, using a model that runs on your own server through
-[Ollama](https://ollama.com). It's only in the image's tags ending in `-ai`, e.g. `v0.5.0-ai`. The plain tags have no AI
-code at all.
+AI is only in the image's tags ending in `-ai`, e.g. `v0.5.0-ai`. The plain tags have no AI code at all. There are two
+ways to use it, and you can turn on either or both:
 
-Nothing is sent to an outside AI provider. Each user turns AI on for themselves, and it only ever reads their data.
+- **Chat** answers questions about your money in FinTrack, using a model that runs on your own server through
+  [Ollama](https://ollama.com). Nothing is sent to an outside AI provider.
+- **AI clients (MCP)** lets people connect an AI client they already use. It needs no Ollama. What a client reads goes
+  to whichever model it uses.
 
-## Setting it up
+Each user turns AI on for themselves, and it only ever reads their data.
+
+## Turning on AI clients
+
+1. Uncomment `AI_ENABLED` and `MCP_ENABLED` in the compose file.
+2. In `.env`, add `-ai` to the version you run and turn them on, e.g.:
+
+   ```
+   FINTRACK_VERSION=v0.5.0-ai
+   AI_ENABLED=true
+   MCP_ENABLED=true
+   ```
+
+3. Start it with `docker compose up -d`.
+4. Each user turns on **Use AI** on **Your profile**, which shows how to connect. See
+   [Using FinTrack from AI clients](../using/ai-clients.md).
+
+## Turning on chat
 
 1. Run Ollama where FinTrack can reach it. To run it beside FinTrack, add this to the compose file:
 
@@ -26,11 +45,13 @@ Nothing is sent to an outside AI provider. Each user turns AI on for themselves,
 
    Don't publish its port. Ollama has no sign in, so anyone who can reach it can use it.
 
-2. Uncomment `OLLAMA_ENDPOINT` in the compose file.
-3. In `.env`, add `-ai` to the version you run and set the endpoint, e.g.:
+2. Uncomment `AI_ENABLED`, `CHAT_ENABLED` and `OLLAMA_ENDPOINT` in the compose file.
+3. In `.env`, add `-ai` to the version you run, turn them on and set the endpoint, e.g.:
 
    ```
    FINTRACK_VERSION=v0.5.0-ai
+   AI_ENABLED=true
+   CHAT_ENABLED=true
    OLLAMA_ENDPOINT=http://ollama:11434
    ```
 
@@ -93,12 +114,15 @@ can't see the tools, larger needs more memory.
 
 | Setting | Required | Description |
 |---|---|---|
-| `OLLAMA_ENDPOINT` | Yes | The Ollama server, as an `http` or `https` address. AI is off when it isn't set. |
+| `AI_ENABLED` | Yes | `true` turns AI on, off when not set. The next two do nothing without it. |
+| `MCP_ENABLED` | No | `true` lets people connect their own AI clients, off when not set. |
+| `CHAT_ENABLED` | No | `true` turns chat on, off when not set. Needs `OLLAMA_ENDPOINT`. |
+| `OLLAMA_ENDPOINT` | With chat | The Ollama server, as an `http` or `https` address. |
 | `OLLAMA_CONTEXT_LENGTH` | No | How many tokens a model reads at once, `16384` when not set. |
 
 Set `FINTRACK_PUBLIC_URL` too, so links given to people's own [AI clients](../using/ai-clients.md) open FinTrack.
 
-FinTrack won't start with an address or number it can't use, and says which in its log.
+FinTrack won't start with a setting it can't use, such as chat on with no endpoint, and says which in its log.
 
 ## What's stored and sent
 

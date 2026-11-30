@@ -1,5 +1,8 @@
 using Bunit;
 using Bunit.TestDoubles;
+#if FINTRACK_AI
+using FinanceTracker.Ai.Contracts;
+#endif
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Pages;
@@ -138,6 +141,8 @@ public class ApiTokensPageTests : ComponentTestBase
     public async Task New_ForAiClients_MakesATokenForThem()
     {
         // Arrange
+        Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new AiStatus { AiEnabled = true, McpEnabled = true });
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview());
         _tokensService.CreateAsync(Arg.Any<CreateToken>(), Arg.Any<CancellationToken>())
             .Returns(new TokenCreated("ftk_0123456789abcdef_placeholder"));
@@ -165,6 +170,25 @@ public class ApiTokensPageTests : ComponentTestBase
         await _tokensService.Received(1).CreateAsync(
             Arg.Is<CreateToken>(static x => x.Name == "Placeholder AI client" && x.ForAiClients),
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    [TUnit.Core.Category("AiModule")]
+    public async Task New_McpOff_DoesNotAskWhatItsFor()
+    {
+        // Arrange, the test base's AI has nothing turned on
+        _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview());
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ApiTokensPage> cut = RenderPage();
+        cut.WaitForState(() => cut.Markup.Contains("New token", StringComparison.Ordinal));
+
+        // Act
+        _ = Button(cut, "New token").ClickAsync(new());
+        dialogs.WaitForElement(".mud-dialog input[type='password']");
+
+        // Assert
+        await Assert.That(dialogs.FindAll(".mud-dialog label").Select(static x => x.TextContent.Trim()))
+            .DoesNotContain("For");
     }
 
 #else

@@ -1,7 +1,6 @@
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Persistence;
 using FinanceTracker.Ai.Providers;
-using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,13 +9,19 @@ namespace FinanceTracker.Ai.Services;
 /// <inheritdoc cref="IAiModelSettingsService"/>
 /// <param name="contextFactory">Makes the contexts it reads and saves through.</param>
 /// <param name="provider">The AI server.</param>
-/// <param name="ollamaSettings">Says whether the AI server's address is set.</param>
+/// <param name="aiSettings">Says whether the chat is on.</param>
 public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiContext> contextFactory,
-    IAiProvider provider, OllamaSettings ollamaSettings) : IAiModelSettingsService
+    IAiProvider provider, AiSettings aiSettings) : IAiModelSettingsService
 {
     /// <inheritdoc/>
     public async Task<AiModelSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
+        if (!aiSettings.ChatEnabled)
+        {
+            // Nothing uses the models, so the AI server isn't asked for them
+            return new AiModelSettings();
+        }
+
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         List<AiAllowedModel> allowed = await context.AllowedModels.AsNoTracking().ToListAsync(cancellationToken);
         return await SettingsAsync(allowed, cancellationToken);
@@ -78,7 +83,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
 
         return new AiModelSettings
         {
-            Available = ollamaSettings.Endpoint is not null,
+            ChatEnabled = aiSettings.ChatEnabled,
             Reachable = installed is not null,
             Models = models.OrderBy(static x => x.Name, StringComparer.Ordinal).ToList()
         };

@@ -1,5 +1,5 @@
+using FinanceTracker.Ai;
 using FinanceTracker.Ai.Persistence;
-using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Data.Sqlite;
@@ -7,7 +7,7 @@ using Microsoft.Data.Sqlite;
 namespace FinanceTracker.Tests.Unit.Ai;
 
 /// <summary>
-/// An <see cref="AiService"/> over an in-memory database, with the environment a test gives it.
+/// An <see cref="AiService"/> over an in-memory database, with what a test turns on.
 /// </summary>
 public abstract class AiServiceTestBase : UnitTestBase, IAsyncDisposable
 {
@@ -33,20 +33,18 @@ public abstract class AiServiceTestBase : UnitTestBase, IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Ollama's settings, with <paramref name="endpoint"/> as its address, unset when null.
-    /// </summary>
-    protected static OllamaSettings Ollama(string? endpoint)
-    {
-        Uri? address = endpoint is null ? null : new Uri(endpoint);
-        return new OllamaSettings(address, OllamaSettings.DefaultContextLength);
-    }
+    protected static AiSettings AllOff { get; } = new(AiEnabled: false, McpEnabled: false, ChatEnabled: false);
+
+    protected static AiSettings AllOn { get; } = new(AiEnabled: true, McpEnabled: true, ChatEnabled: true);
 
     /// <summary>
-    /// The service, with <paramref name="environmentEndpoint"/> as OLLAMA_ENDPOINT, unset when null.
+    /// Only AI clients, on an install with no AI server.
     /// </summary>
-    protected AiService Service(string? environmentEndpoint = null)
-    {
-        return new AiService(CurrentUser, ContextFactory, Ollama(environmentEndpoint));
-    }
+    protected static AiSettings McpOnly { get; } = new(AiEnabled: true, McpEnabled: true, ChatEnabled: false);
+
+    /// <summary>
+    /// The service, with everything on unless <paramref name="settings"/> say otherwise.
+    /// </summary>
+    protected AiService Service(AiSettings? settings = null) =>
+        new(CurrentUser, ContextFactory, settings ?? AllOn);
 }

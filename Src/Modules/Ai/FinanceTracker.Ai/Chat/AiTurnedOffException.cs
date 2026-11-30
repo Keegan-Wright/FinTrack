@@ -1,7 +1,7 @@
 namespace FinanceTracker.Ai.Chat;
 
 /// <summary>
-/// The user hasn't turned AI on, or the install has none set up.
+/// The user hasn't turned AI on, or the install has the chat off.
 /// </summary>
 public sealed class AiTurnedOffException : InvalidOperationException
 {

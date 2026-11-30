@@ -126,6 +126,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
 #if FINTRACK_AI
         // A real Ollama only when models are being evaluated, see AiEvaluationTests
         builder.CreateResourceBuilder(web)
+            .WithEnvironment("AI_ENABLED", "true")
+            .WithEnvironment("MCP_ENABLED", "true")
+            .WithEnvironment("CHAT_ENABLED", "true")
             .WithEnvironment("OLLAMA_ENDPOINT", EvaluationSettings.Endpoint ?? Ollama.Address);
 #endif
     }

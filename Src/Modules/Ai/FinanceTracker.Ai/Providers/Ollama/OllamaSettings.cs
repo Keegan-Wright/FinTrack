@@ -4,9 +4,9 @@ using Microsoft.Extensions.Configuration;
 namespace FinanceTracker.Ai.Providers.Ollama;
 
 /// <summary>
-/// The Ollama server everyone's AI runs on, from the environment.
+/// The Ollama server everyone's chats run on, from the environment.
 /// </summary>
-/// <param name="Endpoint">Its address, null when it isn't set, and AI is off.</param>
+/// <param name="Endpoint">Its address, null when it isn't set.</param>
 /// <param name="ContextLength">How many tokens a model reads at once.</param>
 public sealed record OllamaSettings(Uri? Endpoint, int ContextLength)
 {

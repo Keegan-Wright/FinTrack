@@ -6,9 +6,9 @@ namespace FinanceTracker.Ai.Contracts;
 public sealed class AiModelSettings
 {
     /// <summary>
-    /// Whether the AI server's address is set, through the <c>OLLAMA_ENDPOINT</c> environment variable.
+    /// Whether the chat is on for the install. Nothing is listed without it.
     /// </summary>
-    public bool Available { get; init; }
+    public bool ChatEnabled { get; init; }
 
     /// <summary>
     /// Whether the AI server answered. Without it only the models already allowed are listed.

@@ -16,13 +16,12 @@ internal static class OllamaExtensions
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// The Ollama server in <paramref name="configuration"/> as a provider. Its client goes without the service
+        /// The Ollama server in <paramref name="settings"/> as a provider. Its client goes without the service
         /// defaults' retries, which give up on a slow answer and ask the model again.
         /// </summary>
-        /// <param name="configuration">The app's settings.</param>
-        public IServiceCollection AddOllama(IConfiguration configuration)
+        /// <param name="settings">The server's settings.</param>
+        public IServiceCollection AddOllama(OllamaSettings settings)
         {
-            OllamaSettings settings = OllamaSettings.From(configuration);
             services.AddSingleton(settings);
             services.AddSingleton<IAiProvider, OllamaProvider>();
 

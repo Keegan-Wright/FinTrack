@@ -429,6 +429,18 @@ public class AiChatServiceTests : AiChatTestBase
     }
 
     [Test]
+    public async Task AskAsync_ChatOff_IsRefusedAndNothingSaved()
+    {
+        // Arrange
+        Settings = McpOnly;
+
+        // Act and assert
+        await Assert.That(async () => await AskAsync(new AskAi { Question = "How much?" }, ["4,200."]))
+            .Throws<AiTurnedOffException>();
+        await Assert.That(await Conversations().GetConversationsAsync(CancellationToken)).IsEmpty();
+    }
+
+    [Test]
     public async Task AskAsync_AnotherAnswerOnItsWay_IsRefused()
     {
         // Arrange

@@ -32,7 +32,9 @@ public static class AiModuleExtensions
             builder.Services.AddDbContextFactory<FinanceTrackerAiContext>(options =>
                 FinanceTrackerAiContextOptions.Configure(options, connectionString));
             builder.Services.AddScoped<IAiService, AiService>();
-            builder.Services.AddOllama(builder.Configuration);
+            OllamaSettings ollamaSettings = OllamaSettings.From(builder.Configuration);
+            builder.Services.AddSingleton(AiSettings.From(builder.Configuration, ollamaSettings));
+            builder.Services.AddOllama(ollamaSettings);
             builder.Services.AddScoped<IAiModelService, AiModelService>();
             builder.Services.AddScoped<IAiModelSettingsService, AiModelSettingsService>();
             builder.Services.AddScoped<IAiConversationService, AiConversationService>();

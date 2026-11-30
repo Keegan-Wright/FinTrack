@@ -93,9 +93,13 @@ See [Monitoring](monitoring.md).
 
 ## AI
 
-Only with a `FINTRACK_VERSION` ending in `-ai`. See [AI](ai.md) for setting it up.
+Only with a `FINTRACK_VERSION` ending in `-ai`. See [AI](ai.md) for setting it up. Uncomment the ones you use in the
+compose file to pass them in.
 
 | Setting | Required | Description |
 |---|---|---|
-| `OLLAMA_ENDPOINT` | No | The Ollama server AI runs on, e.g. `http://ollama:11434`. AI is off when it isn't set. Uncomment it in the compose file to pass it in. |
+| `AI_ENABLED` | No | `true` turns AI on, `false` when not set. The next two do nothing without it. |
+| `MCP_ENABLED` | No | `true` lets people connect their own AI clients, `false` when not set. Needs no Ollama. |
+| `CHAT_ENABLED` | No | `true` lets people ask about their money in FinTrack, `false` when not set. Needs `OLLAMA_ENDPOINT`. |
+| `OLLAMA_ENDPOINT` | With chat | The Ollama server chats run on, e.g. `http://ollama:11434`. |
 | `OLLAMA_CONTEXT_LENGTH` | No | How many tokens a model reads at once, `16384` when not set. Too small and it can't see FinTrack's tools. Larger needs more memory. |

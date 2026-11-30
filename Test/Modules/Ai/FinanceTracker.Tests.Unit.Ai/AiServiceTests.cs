@@ -4,31 +4,35 @@ namespace FinanceTracker.Tests.Unit.Ai;
 
 public class AiServiceTests : AiServiceTestBase
 {
-    private const string Address = "http://ollama.example.test:11434";
-
-
     [Test]
-    public async Task GetStatusAsync_NothingSetUp_IsNotAvailableAndNotOptedIn()
+    public async Task GetStatusAsync_NothingTurnedOn_IsOffAndNotOptedIn()
     {
         // Act
-        AiStatus status = await Service().GetStatusAsync(CancellationToken);
+        AiStatus status = await Service(AllOff).GetStatusAsync(CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(status.Available).IsFalse();
+            await Assert.That(status.AiEnabled).IsFalse();
+            await Assert.That(status.McpEnabled).IsFalse();
+            await Assert.That(status.ChatEnabled).IsFalse();
             await Assert.That(status.OptedIn).IsFalse();
         }
     }
 
     [Test]
-    public async Task GetStatusAsync_EnvironmentGivesAnAddress_IsAvailable()
+    public async Task GetStatusAsync_OnlyMcpTurnedOn_SaysSo()
     {
         // Act
-        AiStatus status = await Service(environmentEndpoint: Address).GetStatusAsync(CancellationToken);
+        AiStatus status = await Service(McpOnly).GetStatusAsync(CancellationToken);
 
         // Assert
-        await Assert.That(status.Available).IsTrue();
+        using (Assert.Multiple())
+        {
+            await Assert.That(status.AiEnabled).IsTrue();
+            await Assert.That(status.McpEnabled).IsTrue();
+            await Assert.That(status.ChatEnabled).IsFalse();
+        }
     }
 
     [Test]

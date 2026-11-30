@@ -1,7 +1,12 @@
+#if FINTRACK_AI
+using FinanceTracker.Ai.Contracts;
+using Microsoft.AspNetCore.Components;
+
+#endif
 namespace FinanceTracker.Client.Components.Tokens;
 
 /// <summary>
-/// What a new token is for, asked only when there's a choice, which only the AI build has.
+/// What a new token is for, asked only when there's a choice, which only the AI build with MCP on has.
 /// </summary>
 public partial class NewTokenDialog
 {
@@ -10,13 +15,32 @@ public partial class NewTokenDialog
     private const string ForAiClients = "ai";
 
     /// <summary>
-    /// What a token can be for.
+    /// The user's shared AI status, which says whether AI clients can connect.
     /// </summary>
-    private static IReadOnlyList<TokenUseOption> UseOptions { get; } =
-    [
-        new(ForApps, "Apps and scripts"),
-        new(ForAiClients, "AI clients (MCP)")
-    ];
+    [Inject]
+    private AiStatusState AiStatusState { get; set; } = null!;
+
+    /// <summary>
+    /// What a token can be for, nothing to choose unless AI clients can connect.
+    /// </summary>
+    private IReadOnlyList<TokenUseOption> UseOptions { get; set; } = [];
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            AiStatus status = await AiStatusState.GetAsync();
+            if (status.McpEnabled)
+            {
+                UseOptions = [new(ForApps, "Apps and scripts"), new(ForAiClients, "AI clients (MCP)")];
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // Only tokens for apps and scripts can be made until the status can be fetched
+        }
+    }
 
     /// <summary>
     /// What this one is for.
