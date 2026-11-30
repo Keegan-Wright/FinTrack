@@ -17,7 +17,10 @@ namespace FinanceTracker.Tests.Unit.Ai;
 
 public class AiChatServiceTests : AiChatTestBase
 {
-    private static readonly object[] CallsDebts = [new FunctionCallContent("call-1", "get_debts")];
+    /// <summary>
+    /// A new call each time, as it's marked handled once it's been answered.
+    /// </summary>
+    private static object[] CallsDebts => [new FunctionCallContent("call-1", "get_debts")];
 
     [Test]
     public async Task AskAsync_ModelCallsATool_StreamsTheAnswerWithItsSource()

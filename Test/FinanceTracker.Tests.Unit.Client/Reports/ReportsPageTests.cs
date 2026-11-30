@@ -66,7 +66,7 @@ public class ReportsPageTests : ComponentTestBase
         Services.AddSingleton(debtsService);
         Services.AddSingleton(goalsService);
         Services.AddSingleton<TimeProvider>(
-            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc)));
+            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc), TimeZoneInfo.Utc));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -83,8 +83,7 @@ public class ReportsPageTests : ComponentTestBase
         FilterTransactions filter = _reportService.ReceivedCalls().Single().GetArguments()
             .OfType<FilterTransactions>().Single();
         await Assert.That(filter.Tags!).IsEquivalentTo(["Groceries"]);
-        // Midnight where the user is, an hour ahead of UTC in May
-        await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 4, 30, 23, 0, 0, DateTimeKind.Utc));
+        await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
     [Test]

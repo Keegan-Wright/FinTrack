@@ -53,7 +53,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
-            DateTimeKind.Utc)));
+            DateTimeKind.Utc), TimeZoneInfo.Utc));
         Services.AddSingleton(Substitute.For<ITransfersService>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
@@ -83,10 +83,9 @@ public class YourTransactionsPageTests : ComponentTestBase
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
 
         // Assert
-        // From midnight where the user is, an hour ahead of UTC in May
         _transactionsService.Received(1).GetAllTransactionsAsync(
             Arg.Is<FilterTransactions>(static x => x.Tags!.Single() == "Groceries" && x.SearchTerm == "Super"
-                && x.FromDate == new DateTime(2026, 4, 30, 23, 0, 0, DateTimeKind.Utc)),
+                && x.FromDate == new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             Arg.Any<CancellationToken>());
         await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
             .IsEqualTo("Super");
