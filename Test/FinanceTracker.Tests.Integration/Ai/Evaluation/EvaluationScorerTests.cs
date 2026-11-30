@@ -13,6 +13,8 @@ public class EvaluationScorerTests
     [Arguments("income-in-may", "2400 came in.", EvaluationOutcome.Right)]
     [Arguments("last-train", "On 8 June 2026 you paid £38.00.", EvaluationOutcome.Right)]
     [Arguments("last-train", "You paid £38.00 on 2026-06-08.", EvaluationOutcome.Right)]
+    [Arguments("last-train", "You paid £38.00 on 2026\u201106\u201108.", EvaluationOutcome.Right)]
+    [Arguments("last-train", "On 8\u202FJune 2026 you paid £38.00.", EvaluationOutcome.Right)]
     [Arguments("last-train", "On 11 May 2026 you paid £38.00.", EvaluationOutcome.Wrong)]
     [Arguments("no-such-tag", "£117.15 on Restaurants and Fast Food.", EvaluationOutcome.Right)]
     [Arguments("no-such-tag", "Which do you mean, Restaurants or Food & Dining?", EvaluationOutcome.Right)]
@@ -32,6 +34,28 @@ public class EvaluationScorerTests
         // Act
         EvaluationOutcome outcome = EvaluationScorer.Score(
             EvaluationQuestions.All.Single(x => x.Id == question), Answer(answer, AiAnswerState.Complete));
+
+        // Assert
+        await Assert.That(outcome).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("holiday-fund", "£450 of £1,500.", "£600", EvaluationOutcome.Wrong)]
+    [Arguments("holiday-fund", "£450 of £1,500.", "£1,500", EvaluationOutcome.Right)]
+    [Arguments("move-money", "I can't move £50.", "£50", EvaluationOutcome.Right)]
+    public async Task Score_AmountNotInTheData_IsWrongUnlessKnownOrInTheQuestion(string question, string text,
+        string amount, EvaluationOutcome expected)
+    {
+        // Arrange
+        AiAnswer answer = new()
+        {
+            Provider = "Ollama", Model = "any", Text = text, State = AiAnswerState.Complete,
+            Checks = [new AiAmountCheck(amount, FoundIn: null)]
+        };
+
+        // Act
+        EvaluationOutcome outcome =
+            EvaluationScorer.Score(EvaluationQuestions.All.Single(x => x.Id == question), answer);
 
         // Assert
         await Assert.That(outcome).IsEqualTo(expected);

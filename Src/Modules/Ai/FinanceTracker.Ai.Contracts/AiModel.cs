@@ -16,7 +16,7 @@ public sealed class AiModel
     public string? ParameterSize { get; init; }
 
     /// <summary>
-    /// Whether it can think before it answers.
+    /// Whether it can be told to think before it answers, or not to.
     /// </summary>
     public bool CanThink { get; init; }
 }

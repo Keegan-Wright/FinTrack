@@ -6,7 +6,8 @@ using FinanceTracker.Ai.Contracts.Chat;
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 
 /// <summary>
-/// The evaluation in Markdown. Each model's totals, how each question went, then every answer that wasn't right.
+/// The evaluation in Markdown. Each model's totals, how each question went, then every answer that wasn't right, and every
+/// right one with an amount that isn't in the data looked up.
 /// </summary>
 public static class EvaluationReport
 {
@@ -20,6 +21,7 @@ public static class EvaluationReport
         WriteModels(report, results, models);
         WriteQuestions(report, results, models);
         WriteMistakes(report, results);
+        WriteUnchecked(report, results);
         return report.ToString();
     }
 
@@ -36,10 +38,10 @@ public static class EvaluationReport
                 .OfType<TimeSpan>()
                 .Order()
                 .ToList();
-            int unchecked_ = own.Sum(static x => x.Answer.Checks.Count(static y => y.FoundIn is null));
+            int uncheckedAmounts = own.Sum(static x => Unchecked(x).Count);
             double written = own.Average(static x => x.Answer.Stats?.TokensWritten ?? 0);
             report.AppendLine(CultureInfo.InvariantCulture,
-                $"| `{model}` | {Share(own, EvaluationOutcome.Right)} | {Share(own, EvaluationOutcome.Wrong)} | {Share(own, EvaluationOutcome.Empty)} | {Share(own, EvaluationOutcome.Failed)} | {unchecked_} | {Seconds(durations, durations.Count / 2)} | {Seconds(durations, durations.Count - 1)} | {written:N0} |");
+                $"| `{model}` | {Share(own, EvaluationOutcome.Right)} | {Share(own, EvaluationOutcome.Wrong)} | {Share(own, EvaluationOutcome.Empty)} | {Share(own, EvaluationOutcome.Failed)} | {uncheckedAmounts} | {Seconds(durations, durations.Count / 2)} | {Seconds(durations, durations.Count - 1)} | {written:N0} |");
         }
 
         report.AppendLine();
@@ -69,26 +71,55 @@ public static class EvaluationReport
         report.AppendLine("## Not right").AppendLine();
         foreach (EvaluationResult result in results.Where(static x => x.Outcome != EvaluationOutcome.Right))
         {
-            report.AppendLine(CultureInfo.InvariantCulture,
-                $"**{result.Question.Id}**, `{result.Model}`, {result.Outcome}").AppendLine();
-            foreach (string line in result.Answer.Text.Split('\n'))
-            {
-                report.AppendLine(CultureInfo.InvariantCulture, $"> {line}");
-            }
-
-            foreach (AiSource source in result.Answer.Sources)
-            {
-                report.AppendLine(CultureInfo.InvariantCulture, $"- {source.Name} {source.Details}");
-            }
-
-            foreach (string refusal in result.Answer.Refusals)
-            {
-                report.AppendLine(CultureInfo.InvariantCulture, $"- {refusal}");
-            }
-
-            report.AppendLine();
+            WriteAnswer(report, result);
         }
     }
+
+    private static void WriteUnchecked(StringBuilder report, IReadOnlyList<EvaluationResult> results)
+    {
+        report.AppendLine("## Right, with unchecked amounts").AppendLine();
+        foreach (EvaluationResult result in results.Where(static x =>
+                     x.Outcome == EvaluationOutcome.Right && Unchecked(x).Count > 0))
+        {
+            WriteAnswer(report, result);
+        }
+    }
+
+    private static void WriteAnswer(StringBuilder report, EvaluationResult result)
+    {
+        report.AppendLine(CultureInfo.InvariantCulture,
+            $"**{result.Question.Id}**, `{result.Model}`, {result.Outcome}").AppendLine();
+        foreach (string line in result.Answer.Text.Split('\n'))
+        {
+            report.AppendLine(CultureInfo.InvariantCulture, $"> {line}");
+        }
+
+        foreach (AiSource source in result.Answer.Sources)
+        {
+            report.AppendLine(CultureInfo.InvariantCulture, $"- {source.Name} {source.Details}");
+        }
+
+        foreach (string refusal in result.Answer.Refusals)
+        {
+            report.AppendLine(CultureInfo.InvariantCulture, $"- {refusal}");
+        }
+
+        List<string> amounts = Unchecked(result);
+        if (amounts.Count > 0)
+        {
+            report.AppendLine(CultureInfo.InvariantCulture, $"- Unchecked: {string.Join(", ", amounts)}");
+        }
+
+        report.AppendLine();
+    }
+
+    /// <summary>
+    /// The amounts in an answer that aren't in the data the model looked up.
+    /// </summary>
+    private static List<string> Unchecked(EvaluationResult result) => result.Answer.Checks
+        .Where(static x => x.FoundIn is null)
+        .Select(static x => x.Amount)
+        .ToList();
 
     private static string Share(List<EvaluationResult> results, EvaluationOutcome outcome)
     {

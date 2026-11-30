@@ -4,7 +4,7 @@ namespace FinanceTracker.Ai.Providers;
 /// What a model can do.
 /// </summary>
 /// <param name="Tools">Whether it can call tools.</param>
-/// <param name="Thinking">Whether it can think before it answers.</param>
+/// <param name="Thinking">Whether it can be told to think before it answers, or not to.</param>
 public sealed record AiModelAbilities(bool Tools, bool Thinking)
 {
     /// <summary>

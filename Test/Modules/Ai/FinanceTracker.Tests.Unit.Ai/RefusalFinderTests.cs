@@ -15,6 +15,8 @@ public class RefusalFinderTests
     [Arguments("{}", NoSuchTag, "Looked for a tag that isn't there")]
     [Arguments("""{"accountIds":["x"]}""", """{"problem":"No account","accounts":[]}""",
         "Looked for an account that isn't there")]
+    [Arguments("""{"text":"City Rail"}""", """{"problem":"No text","unknownArguments":["text"]}""",
+        "Totals can't be looked up by text")]
     [Arguments("""{"tags":["Restaurants"]}""", """{"moneyOut":5,"link":"/Reports"}""", null)]
     public async Task Find_SaysWhatWasRefused(string arguments, string result, string? expected)
     {

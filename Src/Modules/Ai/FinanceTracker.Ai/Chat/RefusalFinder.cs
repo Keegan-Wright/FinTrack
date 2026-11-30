@@ -19,6 +19,11 @@ internal sealed class RefusalFinder
     /// </summary>
     private const string TagsProperty = "tags";
 
+    /// <summary>
+    /// What the tool was given that it doesn't take.
+    /// </summary>
+    private const string UnknownArgumentsProperty = "unknownArguments";
+
     private readonly Dictionary<string, FunctionCallContent> _calls = [];
     private readonly HashSet<string> _found = [];
 
@@ -53,6 +58,12 @@ internal sealed class RefusalFinder
     /// <param name="refusal">The refusal.</param>
     private static string Describe(FunctionCallContent call, JsonElement refusal)
     {
+        if (refusal.TryGetProperty(UnknownArgumentsProperty, out JsonElement arguments)
+            && arguments.ValueKind == JsonValueKind.Array)
+        {
+            return $"{ToolLabel.For(call.Name)} can't be looked up by {string.Join(" or ", Texts(arguments))}";
+        }
+
         if (!refusal.TryGetProperty(TagsProperty, out JsonElement own))
         {
             return "Looked for an account that isn't there";

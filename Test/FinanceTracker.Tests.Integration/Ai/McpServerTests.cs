@@ -41,6 +41,25 @@ public class McpServerTests : McpTestBase
     }
 
     [Test]
+    public async Task CallTool_ArgumentItDoesntTake_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync(aiOn: true);
+        await using McpClient client = await ConnectAsync(user);
+
+        // Act
+        CallToolResult result = await client.CallToolAsync("get_totals",
+            new Dictionary<string, object?> { ["text"] = "City Rail" }, cancellationToken: CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.IsError).IsTrue();
+            await Assert.That(result.Content.OfType<TextContentBlock>().Single().Text).Contains("doesn't take text");
+        }
+    }
+
+    [Test]
     public async Task CallTool_WithAnAiToken_AnswersForThatUser()
     {
         // Arrange

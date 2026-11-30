@@ -38,7 +38,7 @@ public class SpendingToolsTests : AiToolTestBase
     public async Task UnknownTag_IsRefusedWithTheTagsThereAreAndNoFigures(string tool)
     {
         // Act
-        JsonElement refusal = await CallAsync(tool, Arguments(["Takeaways", "Food"]));
+        JsonElement refusal = await CallAsync(tool, Arguments(tool, ["Takeaways", "Food"]));
 
         // Assert
         _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
@@ -78,14 +78,25 @@ public class SpendingToolsTests : AiToolTestBase
         await Assert.That(totals.GetProperty("tags")[0].GetString()).IsEqualTo("Eating out");
     }
 
-    private static object Arguments(string[] tags) => new
+    /// <summary>
+    /// What a tool takes for some tags, no more as it refuses anything else.
+    /// </summary>
+    private static object Arguments(string tool, string[] tags)
     {
-        tags,
-        firstFrom = "2026-01-01",
-        firstTo = "2026-01-31",
-        secondFrom = "2026-02-01",
-        secondTo = "2026-02-28"
-    };
+        if (tool == "get_totals")
+        {
+            return new { tags };
+        }
+
+        return new
+        {
+            tags,
+            firstFrom = "2026-01-01",
+            firstTo = "2026-01-31",
+            secondFrom = "2026-02-01",
+            secondTo = "2026-02-28"
+        };
+    }
 
     [Test]
     public async Task GetTotals_GivesMoneyOutAsAPositiveAmount()

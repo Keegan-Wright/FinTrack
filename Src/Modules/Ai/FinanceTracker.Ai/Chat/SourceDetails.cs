@@ -16,6 +16,11 @@ internal static class SourceDetails
         ["get_totals", "get_spending_breakdown", "search_transactions"];
 
     /// <summary>
+    /// The tools that can be narrowed to tags and accounts.
+    /// </summary>
+    private static readonly HashSet<string> FilterTools = ["get_totals", "compare_periods", "search_transactions"];
+
+    /// <summary>
     /// What a call asked for, e.g. <c>Eating out, all dates</c>, null when nothing narrows it.
     /// </summary>
     /// <param name="call">The call.</param>
@@ -23,7 +28,7 @@ internal static class SourceDetails
     {
         Dictionary<string, JsonElement> arguments = Arguments(call);
         List<string> parts = [];
-        AddFilters(parts, arguments);
+        AddFilters(parts, call.Name, arguments);
         AddPeriods(parts, call.Name, arguments);
         if (parts.Count == 0)
         {
@@ -49,15 +54,21 @@ internal static class SourceDetails
     }
 
     /// <summary>
-    /// Adds what the call is narrowed to.
+    /// Adds what the call is narrowed to, leaving out anything the tool ignores.
     /// </summary>
     /// <param name="parts">Takes the parts.</param>
+    /// <param name="tool">The tool.</param>
     /// <param name="arguments">What the call was given.</param>
-    private static void AddFilters(List<string> parts, Dictionary<string, JsonElement> arguments)
+    private static void AddFilters(List<string> parts, string tool, Dictionary<string, JsonElement> arguments)
     {
-        if (Text(arguments, "by") is { } by)
+        if (tool == "get_spending_breakdown" && Text(arguments, "by") is { } by)
         {
             parts.Add($"by {by.ToLowerInvariant()}");
+        }
+
+        if (!FilterTools.Contains(tool))
+        {
+            return;
         }
 
         if (arguments.TryGetValue("tags", out JsonElement tags) && tags.ValueKind == JsonValueKind.Array)
@@ -65,7 +76,7 @@ internal static class SourceDetails
             parts.AddRange(tags.EnumerateArray().Select(static x => x.ToString()));
         }
 
-        if (Text(arguments, "text") is { } text)
+        if (tool == "search_transactions" && Text(arguments, "text") is { } text)
         {
             parts.Add($"\"{text}\"");
         }

@@ -89,7 +89,7 @@ change to the tools or the prompt does. It only runs when asked for, needs the A
 models pulled:
 
 ```sh
-FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:8b,granite4:3b \
+FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:4b,granite4:3b \
   dotnet test --project Test/FinanceTracker.Tests.Integration -- \
   --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
 ```
@@ -99,9 +99,17 @@ FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:8b,granit
 | `FINTRACK_EVAL_OLLAMA` | The Ollama to ask. |
 | `FINTRACK_EVAL_MODELS` | The models, separated by commas, `qwen3:4b,granite4:3b` when not set. |
 | `FINTRACK_EVAL_REPEATS` | How many times to ask each question, `3` when not set. Answers vary from one run to the next. |
-| `FINTRACK_EVAL_THINK` | `true` to have models that can think do so before they answer, off when not set. |
+| `FINTRACK_EVAL_THINK` | `true` to have models that can think do so before they answer, off when not set. Models that always think do so either way. |
 
-The report goes to `TestResults/ai-evaluation-<date>.md`, after every answer, so stopping early keeps what's done.
+The report goes to `TestResults/ai-evaluation-<date>.md`, after every answer, so stopping early keeps what's done. It quotes
+every wrong answer, and right ones with amounts that aren't in the data the model looked up.
 
-Answers are scored on their amounts and words rather than by another model. `EvaluationUserTests` checks the known
+> [!NOTE]
+> This builds the app, even with `--no-build`, as the test host builds what it starts. Restart the app afterwards if it
+> was running.
+
+Don't build or use the AI chat while it runs, or the times will be off.
+
+Answers are scored on their amounts and words rather than by another model. An amount that isn't in the data looked up,
+the question or the known answer makes it wrong. `EvaluationUserTests` checks the known
 answers against the tools in every run of the AI module's tests.

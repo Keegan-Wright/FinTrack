@@ -80,8 +80,8 @@ public sealed class AiTools : IAiTools
             Name = tool.Name,
             SerializerOptions = SerializerOptions
         };
-        return AIFunctionFactory.Create(tool.Method, arguments => CreateTarget(tool.Type, arguments.Services),
-            options);
+        return new CheckedFunction(AIFunctionFactory.Create(tool.Method,
+            arguments => CreateTarget(tool.Type, arguments.Services), options));
     }
 
     /// <summary>

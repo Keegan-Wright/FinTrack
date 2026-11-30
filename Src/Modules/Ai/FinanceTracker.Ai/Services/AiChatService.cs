@@ -226,7 +226,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     }
 
     /// <summary>
-    /// Whether the model thinks before it answers, null for one that can't.
+    /// Whether the model thinks before it answers, null for one that can't be told.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ask">What was asked for.</param>
@@ -245,7 +245,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     /// the environment asks for.
     /// </summary>
     /// <param name="model">The model's name.</param>
-    /// <param name="think">Whether it thinks before it answers, null for one that can't.</param>
+    /// <param name="think">Whether it thinks before it answers, null for one that can't be told.</param>
     private IChatClient CreateClient(string model, bool? think) =>
         new ChatClientBuilder(provider.CreateChatClient(model, think))
             .UseFunctionInvocation(NullLoggerFactory.Instance,

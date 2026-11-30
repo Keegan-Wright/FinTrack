@@ -37,7 +37,7 @@ Nothing is sent to an outside AI provider. Each user turns AI on for themselves,
 
    ```sh
    docker compose up -d
-   docker compose exec ollama ollama pull qwen3:8b
+   docker compose exec ollama ollama pull qwen3:4b
    ```
 
 5. In FinTrack, open **AI** under **Settings** in the menu and tick the models people can use. None are allowed until
@@ -66,8 +66,13 @@ install Ollama itself rather than its container, which can't use the GPU there.
 
 Only models that can call tools can be ticked, as that's how they read your data. The AI settings page says which can't.
 
+Start with `qwen3:4b`. It thinks before every answer, which takes around 20 seconds on a desktop GPU, and now and then it
+finishes without answering, so ask again. `granite4:3b` answers in about a second, but gets more wrong, often giving a
+confident total for the wrong dates. Larger models haven't been compared.
+
 Models that think before they answer are much slower. Where a model can do both, each chat has a **Think first** switch,
-off to start with.
+off to start with. Some always think, e.g. `qwen3:4b`, and have no switch. With thinking off, an answer from a model that
+could have thought shows once it's finished, rather than as it's written.
 
 A model has to load before its first answer, so that one takes longer. Ollama unloads a model that hasn't been used for
 a while.

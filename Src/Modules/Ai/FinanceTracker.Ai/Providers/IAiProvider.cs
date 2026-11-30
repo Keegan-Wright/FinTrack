@@ -37,7 +37,7 @@ public interface IAiProvider
     /// A client for talking to a model, set up with whatever the provider needs on every request.
     /// </summary>
     /// <param name="model">The model's name.</param>
-    /// <param name="think">Whether it thinks before it answers, null for one that can't.</param>
+    /// <param name="think">Whether it thinks before it answers, null for one that can't be told.</param>
     IChatClient CreateChatClient(string model, bool? think);
 
     /// <summary>

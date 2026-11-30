@@ -21,6 +21,8 @@ public class SourceFinderTests
     [Arguments("compare_periods",
         """{"firstFrom":"2025-01-01","firstTo":"2025-12-31","secondFrom":"2026-01-01","secondTo":"2026-11-29"}""",
         "1 Jan 2025 to 31 Dec 2025 against 1 Jan 2026 to 29 Nov 2026")]
+    [Arguments("get_totals", """{"text":"City Rail","by":"Tag"}""", "all dates")]
+    [Arguments("get_spending_breakdown", """{"by":"Tag","tags":["Groceries"]}""", "by tag, all dates")]
     [Arguments("get_bills", """{"year":2026,"month":11}""", "month 11 of 2026")]
     [Arguments("get_upcoming_payments", """{"days":14}""", "next 14 days")]
     [Arguments("get_debts", "{}", null)]

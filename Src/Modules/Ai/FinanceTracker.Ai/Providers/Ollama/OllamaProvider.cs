@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FinanceTracker.Ai.Contracts.Chat;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -14,7 +15,7 @@ namespace FinanceTracker.Ai.Providers.Ollama;
 /// <param name="httpClientFactory">Makes the clients that call it.</param>
 /// <param name="settings">How much a model reads at once.</param>
 /// <param name="logger">Logs when it can't be reached.</param>
-public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaSettings settings,
+public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaSettings settings,
     ILogger<OllamaProvider> logger) : IAiProvider
 {
     /// <summary>
@@ -63,7 +64,8 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
                 ShowModelResponse details = await client.ShowModelAsync(new ShowModelRequest { Model = model },
                     timeout);
                 return new AiModelAbilities(details.Capabilities?.Contains(ToolsCapability) == true,
-                    details.Capabilities?.Contains(ThinkingCapability) == true);
+                    details.Capabilities?.Contains(ThinkingCapability) == true
+                    && !AlwaysThinks(details.Template));
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
@@ -72,10 +74,18 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
         }, cancellationToken);
 
     /// <inheritdoc/>
-    public IChatClient CreateChatClient(string model, bool? think) =>
-        new ChatClientBuilder((IChatClient)CreateClient(model))
-            .ConfigureOptions(options => AddSettings(options, think))
-            .Build();
+    public IChatClient CreateChatClient(string model, bool? think)
+    {
+        ChatClientBuilder builder = new ChatClientBuilder((IChatClient)CreateClient(model))
+            .ConfigureOptions(options => AddSettings(options, think));
+        if (think == false)
+        {
+            // Told not to think, Ollama leaves any thinking in the answer
+            builder.Use(static client => new LeakedThinkingFilter(client));
+        }
+
+        return builder.Build();
+    }
 
     /// <inheritdoc/>
     public AiFailure FailureOf(Exception exception)
@@ -107,6 +117,21 @@ public sealed class OllamaProvider(IHttpClientFactory httpClientFactory, OllamaS
             options.AddOllamaOption(OllamaOption.Think, value);
         }
     }
+
+    /// <summary>
+    /// Whether a model thinks whatever it's told. Its template starts the thinking itself, without looking at what was
+    /// asked for.
+    /// </summary>
+    /// <param name="template">The model's template.</param>
+    private static bool AlwaysThinks(string? template) =>
+        template?.Contains(LeakedThinkingFilter.Start, StringComparison.Ordinal) == true
+        && !ThinkAskedForRegex().IsMatch(template);
+
+    /// <summary>
+    /// Where a template looks at whether to think, rather than at the thinking in an earlier message.
+    /// </summary>
+    [GeneratedRegex(@"\.Think\b")]
+    private static partial Regex ThinkAskedForRegex();
 
     /// <summary>
     /// Asks the server something quick.
