@@ -27,6 +27,9 @@ public sealed class DebtTools(IDebtsService debtsService, PageLinks pageLinks)
                 debt.MonthlyPayment, debt.PayOffGoal, debt.OnTrack));
         }
 
-        return new DebtList(debts, debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts));
+        return new DebtList(debts, debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts))
+        {
+            Note = debts.Count == 0 ? ToolText.NoneKept("debts") : null
+        };
     }
 }

@@ -1,0 +1,100 @@
+@* Markdown's blocks, see AiMarkdown. Anything not listed here is drawn as the text in it. *@
+@foreach (Block block in Blocks)
+{
+    switch (block)
+    {
+        case HeadingBlock heading:
+            <p class="ai-markdown__heading"><AiMarkdownInlines Inlines="@heading.Inline"/></p>
+            break;
+
+        case ParagraphBlock paragraph:
+            <p><AiMarkdownInlines Inlines="@paragraph.Inline"/></p>
+            break;
+
+        case ListBlock { IsOrdered: true } list:
+            <ol start="@list.OrderedStart">
+                @foreach (Block item in list)
+                {
+                    <li><AiMarkdownBlocks Blocks="@Inside(item)"/></li>
+                }
+            </ol>
+            break;
+
+        case ListBlock list:
+            <ul>
+                @foreach (Block item in list)
+                {
+                    <li><AiMarkdownBlocks Blocks="@Inside(item)"/></li>
+                }
+            </ul>
+            break;
+
+        case Table table:
+            <div class="ai-markdown__scroll" tabindex="0" role="region" aria-label="Table">
+                <table>
+                    @foreach (TableRow row in table.OfType<TableRow>())
+                    {
+                        <tr>
+                            @foreach (Block cell in row)
+                            {
+                                if (row.IsHeader)
+                                {
+                                    <th scope="col"><AiMarkdownBlocks Blocks="@Inside(cell)"/></th>
+                                }
+                                else
+                                {
+                                    <td><AiMarkdownBlocks Blocks="@Inside(cell)"/></td>
+                                }
+                            }
+                        </tr>
+                    }
+                </table>
+            </div>
+            break;
+
+        case CodeBlock codeBlock:
+            <div class="ai-markdown__scroll" tabindex="0" role="region" aria-label="Code">
+                <pre><code>@codeBlock.Lines.ToString()</code></pre>
+            </div>
+            break;
+
+        case QuoteBlock quote:
+            <blockquote><AiMarkdownBlocks Blocks="@quote"/></blockquote>
+            break;
+
+        case ThematicBreakBlock:
+            <hr/>
+            break;
+
+        case ContainerBlock container:
+            <AiMarkdownBlocks Blocks="@container"/>
+            break;
+
+        case LeafBlock { Inline: { } inline }:
+            <p><AiMarkdownInlines Inlines="@inline"/></p>
+            break;
+    }
+}
+
+@code {
+
+    /// <summary>
+    /// The blocks.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IEnumerable<Block> Blocks { get; set; }
+
+    /// <summary>
+    /// The blocks inside another, none when it holds none.
+    /// </summary>
+    /// <param name="block">The block.</param>
+    private static IEnumerable<Block> Inside(Block block)
+    {
+        if (block is ContainerBlock container)
+        {
+            return container;
+        }
+
+        return [];
+    }
+
+}

@@ -157,7 +157,9 @@ public class AiModuleTests : UiTestBase
             .ToListAsync(CancellationToken);
 
         // Assert
-        await Assert.That(tables).IsEquivalentTo(["UserSettings", "__AiMigrationsHistory"]);
+        await Assert.That(tables).IsEquivalentTo([
+                "AllowedModels", "Conversations", "Messages", "UserSettings", "__AiMigrationsHistory"
+            ]);
     }
 
     /// <summary>

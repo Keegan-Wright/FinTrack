@@ -1,0 +1,35 @@
+@* An answer's text. Markdown drawn as plain text, lists, tables and code only. Links and images come out as their text
+   and HTML as it was written, as text from a bank could have a model write one that sends data out when it's opened
+   or loaded. *@
+<div class="ai-markdown">
+    <AiMarkdownBlocks Blocks="@_blocks"/>
+</div>
+
+@code {
+
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .DisableHtml()
+        .UsePipeTables()
+        .Build();
+
+    private IEnumerable<Block> _blocks = [];
+    private string? _parsed;
+
+    /// <summary>
+    /// The text.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Text { get; set; }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (Text == _parsed)
+        {
+            return;
+        }
+
+        _parsed = Text;
+        _blocks = Markdown.Parse(Text, Pipeline);
+    }
+
+}

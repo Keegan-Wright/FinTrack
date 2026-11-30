@@ -26,7 +26,12 @@ namespace FinanceTracker.Tests.Unit.FinanceTracker.Api;
 public class ApiEndpointSecurityTests
 {
     private static readonly string[] AdminRoutes =
-        [ApiRoutes.AutomationJobs, ApiRoutes.AutomationRuns, ApiRoutes.Users];
+    [
+        ApiRoutes.AutomationJobs, ApiRoutes.AutomationRuns, ApiRoutes.Users,
+#if FINTRACK_AI
+        AiRoutes.ModelSettings
+#endif
+    ];
 
     [Test]
     public async Task EveryEndpoint_NeedsASignedInUser()
@@ -85,7 +90,7 @@ public class ApiEndpointSecurityTests
 #if FINTRACK_AI
     [Test]
     [Category("AiModule")]
-    public async Task AiEndpoints_NeedASignedInUserButNotAnAdmin()
+    public async Task AiEndpoints_NeedASignedInUserAndTheSettingsAnAdmin()
     {
         // Arrange
         List<RouteEndpoint> endpoints = MapApi();
@@ -97,9 +102,13 @@ public class ApiEndpointSecurityTests
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(ai.Select(Route)).IsEquivalentTo([AiRoutes.Status, AiRoutes.OptIn]);
+            await Assert.That(ai.Select(Route).Distinct()).IsEquivalentTo([
+                AiRoutes.Status, AiRoutes.OptIn, AiRoutes.Models, AiRoutes.ChosenModel, AiRoutes.ModelSettings,
+                AiRoutes.Chat, AiRoutes.Conversations, $"{AiRoutes.Conversations}/{{id:guid}}"
+            ]);
             await Assert.That(ai.All(NeedsSignIn)).IsTrue();
-            await Assert.That(ai.Any(NeedsAnAdmin)).IsFalse();
+            await Assert.That(ai.Where(NeedsAnAdmin).Select(Route).Distinct())
+                .IsEquivalentTo([AiRoutes.ModelSettings]);
         }
     }
 
@@ -185,7 +194,7 @@ public class ApiEndpointSecurityTests
     }
 
     private static string Route(RouteEndpoint endpoint) =>
-        (endpoint.RoutePattern.RawText ?? string.Empty).TrimStart('/');
+        (endpoint.RoutePattern.RawText ?? string.Empty).Trim('/');
 
     private static string Describe(RouteEndpoint endpoint) => endpoint.DisplayName ?? Route(endpoint);
 }

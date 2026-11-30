@@ -45,7 +45,7 @@ beside the app.
 
 Or `dotnet run --project Src/FinanceTracker.AppHost`, or run the AppHost from your IDE.
 
-To run with the AI module built in, the way the `fintrackweb-ai` image is, add a `FinTrack.local.props` beside
+To run with the AI module built in, the way the image's `-ai` tags are, add a `FinTrack.local.props` beside
 `Directory.Build.props`. It's untracked, and every project reads it however it's built, the IDE, the command line or
 Aspire:
 
@@ -66,8 +66,8 @@ leave the app half one build and half the other.
 
 ### Ollama
 
-The AI build runs Ollama beside FinTrack, keeps its models in a volume, pulls `qwen3:4b` on first start (about 2.5 GB)
-and passes its address to FinTrack as `OLLAMA_ENDPOINT`. It runs on your GPU when it finds one:
+The AI build runs Ollama beside FinTrack, keeps its models in a volume, pulls `qwen3:4b` and `granite4:3b` on first
+start (about 4.6 GB) and passes its address to FinTrack as `OLLAMA_ENDPOINT`. It runs on your GPU when it finds one:
 
 - NVIDIA on Linux, with the NVIDIA Container Toolkit, or on Windows with Docker Desktop's WSL 2 engine.
 - AMD on Linux, through ROCm.
@@ -79,7 +79,7 @@ Change it with these AppHost settings, in user secrets or as environment variabl
 | Setting | Does |
 |---|---|
 | `Ollama:Gpu` | `nvidia`, `amd` or `none`, instead of looking. `none` when a card's found but Docker can't use it. |
-| `Ollama:Model` | The model to pull, `qwen3:4b` when not set, e.g. `qwen3:8b` for better answers. |
+| `Ollama:Model` | The models to pull, separated by commas, `qwen3:4b,granite4:3b` when not set. Add `qwen3:8b` for better answers. |
 | `Ollama:Endpoint` | An Ollama you run yourself, e.g. `http://localhost:11434`. No container starts. |
 | `Ollama:Port` | `11434` unless set, Ollama's usual port, so other tools on this machine, e.g. a chat app, can reach it. |
 | `Ollama:ContextLength` | How many tokens a model reads at once, `16384` unless set. Ollama's own default is too small for the tools, it cuts the start of the prompt. |

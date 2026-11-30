@@ -53,7 +53,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
-            DateTimeKind.Utc)));
+            DateTimeKind.Utc), TimeZoneInfo.Utc));
         Services.AddSingleton(Substitute.For<ITransfersService>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
@@ -69,6 +69,27 @@ public class YourTransactionsPageTests : ComponentTestBase
             });
         Services.AddSingleton(viewport);
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
+    [Test]
+    public async Task Link_WithFilters_OpensWithThemChosenAndApplied()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        Services.GetRequiredService<NavigationManager>()
+            .NavigateTo("/Transactions#from=2026-05-01&to=2026-05-31&tag=Groceries&text=Super");
+
+        // Act
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Assert
+        _transactionsService.Received(1).GetAllTransactionsAsync(
+            Arg.Is<FilterTransactions>(static x => x.Tags!.Single() == "Groceries" && x.SearchTerm == "Super"
+                && x.FromDate == new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
+            Arg.Any<CancellationToken>());
+        await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+            .IsEqualTo("Super");
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Clear")).IsTrue();
     }
 
     [Test]

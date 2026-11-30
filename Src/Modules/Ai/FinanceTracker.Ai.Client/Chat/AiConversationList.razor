@@ -1,0 +1,64 @@
+@* The user's conversations, latest first, to open, rename or delete. *@
+@if (Conversations.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing asked yet.</MudText>
+}
+else
+{
+    <div class="ft-list ai-conversations" tabindex="0" role="region" aria-label="Conversations">
+        @foreach (AiConversationSummary conversation in Conversations)
+        {
+            <div class="ft-list__row ai-conversations__row @SelectedClass(conversation)" @key="conversation.Id">
+                <a class="ft-list__main ai-conversations__link text-truncate" href="@($"Ai?chat={conversation.Id}")"
+                   aria-current="@(conversation.Id == OpenId ? "page" : null)">@conversation.Title</a>
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                         AriaLabel="@($"Actions for {conversation.Title}")">
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                 OnClick="@(() => OnRename.InvokeAsync(conversation))">Rename</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                                 OnClick="@(() => OnDelete.InvokeAsync(conversation))">Delete</MudMenuItem>
+                </MudMenu>
+            </div>
+        }
+    </div>
+    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.DeleteSweep" Class="mt-2"
+               OnClick="@OnDeleteAll">Delete all
+    </MudButton>
+}
+
+@code {
+
+    /// <summary>
+    /// The conversations.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<AiConversationSummary> Conversations { get; set; }
+
+    /// <summary>
+    /// The one that's open, null for a new one.
+    /// </summary>
+    [Parameter] public Guid? OpenId { get; set; }
+
+    /// <summary>
+    /// Raised to rename one.
+    /// </summary>
+    [Parameter] public EventCallback<AiConversationSummary> OnRename { get; set; }
+
+    /// <summary>
+    /// Raised to delete one.
+    /// </summary>
+    [Parameter] public EventCallback<AiConversationSummary> OnDelete { get; set; }
+
+    /// <summary>
+    /// Raised to delete them all.
+    /// </summary>
+    [Parameter] public EventCallback OnDeleteAll { get; set; }
+
+    /// <summary>
+    /// Marks the one that's open.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private string SelectedClass(AiConversationSummary conversation) =>
+        conversation.Id == OpenId ? "ft-list__row--selected" : string.Empty;
+
+}

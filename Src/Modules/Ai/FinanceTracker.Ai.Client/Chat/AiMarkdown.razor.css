@@ -1,0 +1,48 @@
+.ai-markdown {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ai-markdown ::deep p,
+.ai-markdown ::deep ul,
+.ai-markdown ::deep ol,
+.ai-markdown ::deep blockquote,
+.ai-markdown ::deep .ai-markdown__scroll {
+    margin: 0 0 8px;
+}
+
+.ai-markdown ::deep > :last-child {
+    margin-bottom: 0;
+}
+
+.ai-markdown ::deep ul,
+.ai-markdown ::deep ol {
+    padding-left: 24px;
+}
+
+.ai-markdown ::deep .ai-markdown__heading {
+    font-weight: 600;
+}
+
+.ai-markdown ::deep blockquote {
+    padding-left: 12px;
+    border-left: 3px solid var(--mud-palette-lines-default);
+}
+
+/* A wide table or code scrolls on its own rather than widening the page */
+.ai-markdown ::deep .ai-markdown__scroll {
+    overflow-x: auto;
+    overflow-wrap: normal;
+}
+
+.ai-markdown ::deep table {
+    border-collapse: collapse;
+}
+
+.ai-markdown ::deep th,
+.ai-markdown ::deep td {
+    padding: 4px 12px 4px 0;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    text-align: left;
+    white-space: nowrap;
+}

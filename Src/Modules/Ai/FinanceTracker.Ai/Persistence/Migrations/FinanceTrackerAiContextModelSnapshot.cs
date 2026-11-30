@@ -16,7 +16,7 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125162601_AiUserSettings";
+    public override string LastMigrationId => "20261130001029_AiConversationThink";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,25 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+        modelBuilder.Entity("FinanceTracker.Ai.Persistence.AiAllowedModel", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<bool>("IsDefault")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Name");
+
+                b.ToTable("AllowedModels", "ai");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Ai.Persistence.AiUserSetting", b =>
             {
                 b.Property<Guid>("UserId")
@@ -37,6 +56,10 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("Model")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<bool>("OptedIn")
                     .HasColumnType("boolean");
 
@@ -45,6 +68,99 @@ partial class FinanceTrackerAiContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserSettings", "ai");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Ai.Persistence.ConversationEntity", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Think")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId", "Id");
+
+                b.HasIndex("UserId", "UpdatedAt");
+
+                b.ToTable("Conversations", "ai");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Ai.Persistence.MessageEntity", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ConversationId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("DurationMilliseconds")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("Model")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Provider")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime>("SaidAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("State")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("TokensRead")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("TokensWritten")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.HasKey("UserId", "ConversationId", "Position");
+
+                b.ToTable("Messages", "ai");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Ai.Persistence.MessageEntity", b =>
+            {
+                b.HasOne("FinanceTracker.Ai.Persistence.ConversationEntity", null)
+                    .WithMany()
+                    .HasForeignKey("UserId", "ConversationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

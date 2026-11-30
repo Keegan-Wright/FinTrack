@@ -74,6 +74,32 @@ public class AiToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task InvokeAsync_ArgumentItDoesntTake_IsRefusedAndNothingLookedUp()
+    {
+        // Act, with no services to look anything up with
+        JsonElement result = await CallAsync("get_totals", new { text = "City Rail", from = "2026-06-01" });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.GetProperty("problem").GetString()).Contains("doesn't take text");
+            await Assert.That(result.GetProperty("unknownArguments")[0].GetString()).IsEqualTo("text");
+        }
+    }
+
+    [Test]
+    [Arguments(null)]
+    [Arguments("")]
+    public async Task InvokeAsync_ArgumentItDoesntTakeSentEmpty_IsAnswered(string? text)
+    {
+        // Act
+        JsonElement result = await CallAsync("get_today", new { text });
+
+        // Assert
+        await Assert.That(result.TryGetProperty("problem", out _)).IsFalse();
+    }
+
+    [Test]
     public async Task InvokeAsync_WithoutServices_Refuses()
     {
         // Arrange

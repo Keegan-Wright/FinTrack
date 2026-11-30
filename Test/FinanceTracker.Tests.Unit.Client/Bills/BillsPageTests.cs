@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tests.Unit.Client.PayPeriods;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -57,6 +58,20 @@ public class BillsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Paid 12 Oct");
             await Assert.That(cut.FindAll("[aria-label='Actions for Energy']")).Count().IsEqualTo(1);
         }
+    }
+
+    [Test]
+    public async Task Link_WithAMonth_OpensOnIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Bills?month=2026-09");
+
+        // Act
+        IRenderedComponent<BillsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("September 2026");
     }
 
     [Test]

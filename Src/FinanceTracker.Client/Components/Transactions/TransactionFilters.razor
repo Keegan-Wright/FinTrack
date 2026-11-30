@@ -137,6 +137,11 @@
     [Parameter] public List<TransactionLinkFilter> SavingsGoalFilterItems { get; set; } = [];
 
     /// <summary>
+    /// The filters chosen to start with, from a link to the page.
+    /// </summary>
+    [Parameter] public ActiveTransactionFilters Initial { get; set; } = ActiveTransactionFilters.None;
+
+    /// <summary>
     /// Raised with the chosen filters when the user applies or clears them.
     /// </summary>
     [Parameter, EditorRequired] public EventCallback<ActiveTransactionFilters> SearchTransactions { get; set; }
@@ -152,6 +157,21 @@
     private IReadOnlyCollection<Guid> _selectedSavingsGoalIds = [];
     private DateRange? _dateRange;
     private bool _expanded;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _searchTerm = Initial.SearchTerm;
+        _dateRange = Initial.DateRange;
+        _selectedProviderIds = Initial.ProviderIds.ToList();
+        _selectedAccountIds = Initial.AccountIds.ToList();
+        _selectedCategories = Initial.Categories.ToList();
+        _selectedTypes = Initial.TransactionTypes.ToList();
+        _selectedTags = Initial.TransactionTags.ToList();
+        _selectedBillIds = Initial.BillIds.ToList();
+        _selectedDebtIds = Initial.DebtIds.ToList();
+        _selectedSavingsGoalIds = Initial.SavingsGoalIds.ToList();
+    }
 
     // The filters folded away, counted on the button so they aren't forgotten when it's closed
     /// <summary>

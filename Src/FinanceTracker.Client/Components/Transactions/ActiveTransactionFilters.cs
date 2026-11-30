@@ -34,6 +34,27 @@ public sealed record ActiveTransactionFilters(
     public static ActiveTransactionFilters None { get; } = new([], [], [], [], [], null, string.Empty, [], [], []);
 
     /// <summary>
+    /// The filters a link opens the page with.
+    /// </summary>
+    /// <param name="link">The link's filters.</param>
+    public static ActiveTransactionFilters From(TransactionFilterLink link)
+    {
+        DateRange? dates = null;
+        if (link.From is not null || link.To is not null)
+        {
+            dates = new DateRange(link.From?.ToDateTime(TimeOnly.MinValue), link.To?.ToDateTime(TimeOnly.MinValue));
+        }
+
+        return None with
+        {
+            AccountIds = link.AccountIds,
+            TransactionTags = link.Tags,
+            DateRange = dates,
+            SearchTerm = link.Text ?? string.Empty
+        };
+    }
+
+    /// <summary>
     /// The filters as the request the transaction and report services take, the dates as whole days where the user
     /// is (<paramref name="timeZone"/>).
     /// </summary>

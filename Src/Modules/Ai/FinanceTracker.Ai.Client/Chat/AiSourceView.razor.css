@@ -1,0 +1,73 @@
+.ai-source {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ai-source__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+}
+
+.ai-source__nothing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ai-source__data {
+    font-size: .75rem;
+}
+
+.ai-source__data summary {
+    width: fit-content;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.ai-source__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 2px 16px;
+    margin: 4px 0 8px;
+}
+
+.ai-source__facts dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.ai-source__facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A wide table scrolls on its own rather than widening the page */
+.ai-source__scroll {
+    max-height: 320px;
+    margin-bottom: 8px;
+    overflow: auto;
+}
+
+.ai-source__scroll table {
+    border-collapse: collapse;
+}
+
+.ai-source__scroll caption {
+    text-align: left;
+    color: var(--mud-palette-text-secondary);
+}
+
+.ai-source__scroll th,
+.ai-source__scroll td {
+    padding: 2px 16px 2px 0;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    text-align: left;
+    white-space: nowrap;
+}
+
+@media (max-width: 599.98px) {
+    .ai-source__facts {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}

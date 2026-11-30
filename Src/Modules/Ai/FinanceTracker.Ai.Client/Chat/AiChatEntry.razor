@@ -1,0 +1,95 @@
+@* A question and its answer, with what it was worked out from and which model gave it. *@
+<div class="ai-entry">
+    <div class="ai-entry__question">@Entry.Question</div>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary ai-entry__asked">@AiChatText.Time(Entry.AskedAt)</MudText>
+    <div class="ai-entry__answer" aria-busy="@(Entry.Answering ? "true" : "false")">
+        @if (Entry.Text.Length > 0)
+        {
+            <AiMarkdown Text="@Entry.Text"/>
+        }
+
+        @if (Entry.Answering)
+        {
+            <div class="ai-entry__progress" role="status">
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-hidden="true"/>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Progress</MudText>
+            </div>
+        }
+        else if (AiChatText.Ending(Entry) is { } ending)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@ending</MudText>
+        }
+
+        @if (Entry.Sources.Count > 0)
+        {
+            <div class="ai-entry__sources">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Sources</MudText>
+                @foreach (AiSource source in Entry.Sources)
+                {
+                    <AiSourceView Source="@source"/>
+                }
+            </div>
+        }
+
+        @foreach (string refusal in Entry.Refusals)
+        {
+            <div class="ai-entry__check">
+                <MudIcon Icon="@Icons.Material.Outlined.Info" Color="Color.Info" Size="Size.Small" aria-hidden="true"/>
+                <MudText Typo="Typo.caption">@refusal</MudText>
+            </div>
+        }
+
+        @if (Entry.Checks.Count > 0)
+        {
+            <ul class="ai-entry__checks" aria-label="Amounts checked against the data">
+                @foreach (AiAmountCheck check in Entry.Checks)
+                {
+                    <li class="ai-entry__check">
+                        <MudIcon Icon="@AiChatText.CheckIcon(check)" Color="@AiChatText.CheckColor(check)"
+                                 Size="Size.Small" aria-hidden="true"/>
+                        <MudText Typo="Typo.caption">@AiChatText.Check(check)</MudText>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (Entry.Model is { } model)
+        {
+            <div class="ai-entry__facts">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@($"{Entry.Provider}, {model}")</MudText>
+                @if (Entry.Stats is { } stats)
+                {
+                    @foreach (string fact in AiChatText.Facts(stats))
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@fact</MudText>
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The question and its answer.
+    /// </summary>
+    [Parameter] [EditorRequired] public required ChatEntry Entry { get; set; }
+
+    /// <summary>
+    /// What's happening while it's answered.
+    /// </summary>
+    private string Progress
+    {
+        get
+        {
+            if (Entry.LookingUp is { } lookingUp)
+            {
+                return $"Looking at {lookingUp.ToLowerInvariant()}";
+            }
+
+            return Entry.Text.Length > 0 ? "Answering" : "Thinking";
+        }
+    }
+
+}

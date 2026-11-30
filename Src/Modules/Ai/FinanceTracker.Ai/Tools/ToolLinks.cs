@@ -54,4 +54,13 @@ internal static class ToolLinks
     /// The net worth page.
     /// </summary>
     public const string NetWorth = "/NetWorth";
+
+    /// <summary>
+    /// Every page above.
+    /// </summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        Transactions, ReportOverTime, ReportByTag, ReportByAccount, Accounts, Budgets, Bills, Debts, SavingsGoals,
+        NetWorth
+    ];
 }

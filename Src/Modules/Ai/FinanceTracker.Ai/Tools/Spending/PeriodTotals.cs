@@ -14,7 +14,22 @@ public sealed record PeriodTotals(DateOnly? From, DateOnly? To, decimal MoneyIn,
     int Transactions, string Link)
 {
     /// <summary>
+    /// The dates it covers in words.
+    /// </summary>
+    public string Period => ToolText.Period(From, To);
+
+    /// <summary>
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// The tags it's narrowed to, null for all.
+    /// </summary>
+    public List<string>? Tags { get; init; }
+
+    /// <summary>
+    /// Says that nothing matched, null when something did.
+    /// </summary>
+    public string? Note { get; init; }
 }

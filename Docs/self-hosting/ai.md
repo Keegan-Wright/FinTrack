@@ -1,0 +1,126 @@
+# AI
+
+FinTrack can answer questions about your money, using a model that runs on your own server through
+[Ollama](https://ollama.com). It's only in the image's tags ending in `-ai`, e.g. `v0.5.0-ai`. The plain tags have no AI
+code at all.
+
+Nothing is sent to an outside AI provider. Each user turns AI on for themselves, and it only ever reads their data.
+
+## Setting it up
+
+1. Run Ollama where FinTrack can reach it. To run it beside FinTrack, add this to the compose file:
+
+   ```yaml
+   services:
+     ollama:
+       image: "docker.io/ollama/ollama:latest"
+       volumes:
+         - "ollama-models:/root/.ollama"
+       networks:
+         - "fintrack"
+       restart: "unless-stopped"
+
+   volumes:
+     ollama-models:
+   ```
+
+   Don't publish its port. Ollama has no sign in, so anyone who can reach it can use it.
+
+2. Uncomment `OLLAMA_ENDPOINT` in the compose file.
+3. In `.env`, add `-ai` to the version you run and set the endpoint, e.g.:
+
+   ```
+   FINTRACK_VERSION=v0.5.0-ai
+   OLLAMA_ENDPOINT=http://ollama:11434
+   ```
+
+4. Start it, then pull a model:
+
+   ```sh
+   docker compose up -d
+   docker compose exec ollama ollama pull qwen3:4b
+   ```
+
+5. In FinTrack, open **AI** under **Settings** in the menu and tick the models people can use. None are allowed until
+   you do.
+6. Each user turns on **Use AI** on **Your profile**.
+
+![Choosing the models people can use](../images/ai-settings-desktop.png)
+
+## Using a GPU
+
+Models run on the CPU unless Ollama has a GPU, which is usually too slow to be useful. For an NVIDIA card, install the
+NVIDIA Container Toolkit and add this to the `ollama` service:
+
+```yaml
+deploy:
+  resources:
+    reservations:
+      devices:
+        - driver: "nvidia"
+          count: "all"
+          capabilities: [ "gpu" ]
+```
+
+For an AMD card, see [Ollama's Docker guide](https://docs.ollama.com/docker). On Windows with an AMD card, or on a Mac,
+install Ollama itself rather than its container, which can't use the GPU there.
+
+## Choosing a model
+
+Only models that can call tools can be ticked, as that's how they read your data. The AI settings page says which can't.
+
+Start with `qwen3:4b`. It thinks before every answer, which takes around 20 seconds on a desktop GPU, and now and then it
+finishes without answering, so ask again. `granite4:3b` answers in about a second, but gets more wrong, often giving a
+confident total for the wrong dates. Larger models haven't been compared.
+
+Models that think before they answer are much slower. Where a model can do both, each chat has a **Think first** switch,
+off to start with. Some always think, e.g. `qwen3:4b`, and have no switch. With thinking off, an answer from a model that
+could have thought shows once it's finished, rather than as it's written.
+
+A model has to load before its first answer, so that one takes longer. Ollama unloads a model that hasn't been used for
+a while.
+
+To compare models on questions with known answers, see
+[Evaluating AI models](../development/testing.md#evaluating-ai-models).
+
+## Memory
+
+FinTrack asks Ollama for 16,384 tokens of context with every question, so you don't need to set it in Ollama. It has to
+hold FinTrack's tools, what they return and the chat so far. `OLLAMA_CONTEXT_LENGTH` changes it. Too small and the model
+can't see the tools, larger needs more memory.
+
+## Settings
+
+| Setting | Required | Description |
+|---|---|---|
+| `OLLAMA_ENDPOINT` | Yes | The Ollama server, as an `http` or `https` address. AI is off when it isn't set. |
+| `OLLAMA_CONTEXT_LENGTH` | No | How many tokens a model reads at once, `16384` when not set. |
+
+Set `FINTRACK_PUBLIC_URL` too, so links given to people's own [AI clients](../using/ai-clients.md) open FinTrack.
+
+FinTrack won't start with an address or number it can't use, and says which in its log.
+
+## What's stored and sent
+
+- Chats are stored encrypted, with the same keys as the rest of your data, and kept until the user deletes them.
+- Chats are in the user's backup.
+- Logs and traces have how long models took and how many tokens, never what was asked or answered.
+- Answers never contain links, images or HTML. Text from banks and payers reaches the model, so this keeps anything
+  hidden in it from sending data out through an answer.
+- AI can only read. It has no way to change anything or make payments.
+
+People can also connect their own AI clients, which send what they read wherever that client sends it. See
+[Using FinTrack from AI clients](../using/ai-clients.md).
+
+## Going back
+
+Take `-ai` off `FINTRACK_VERSION`. AI's tables are left in the database, in case you return. To remove them, with
+everyone's chats:
+
+```sh
+docker compose exec fintrack-postgres \
+  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U postgres -d FinTrackDb -c "DROP SCHEMA ai CASCADE"'
+```
+
+> [!WARNING]
+> This can't be undone. Only do it once you're running a plain tag.

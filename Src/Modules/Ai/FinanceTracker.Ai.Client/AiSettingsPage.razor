@@ -1,0 +1,195 @@
+@page "/Ai/Settings"
+@* Which of the AI server's models users may use, and the one used by anyone who hasn't chosen, for admins. The
+   server's address comes from the OLLAMA_ENDPOINT environment variable. *@
+@inherits PageComponent
+@attribute [Authorize(Roles = FinTrackRoles.Admin)]
+@inject IAiModelSettingsService ModelSettingsService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - AI settings</PageTitle>
+<PageHeader Title="AI settings" Subtitle="Choose the models people can use, admins only"/>
+
+<Section Title="Models">
+    @if (Settings is null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">The models couldn't be loaded.</MudText>
+    }
+    else if (!Settings.Available)
+    {
+        <MudText Typo="Typo.body2">
+            AI isn't set up on this install yet. Set the OLLAMA_ENDPOINT environment variable to your Ollama server.
+        </MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2">
+            People choose from the models ticked here. Only a model that can call tools can read their data.
+        </MudText>
+        @if (!Settings.Reachable)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                Ollama couldn't be reached, so only the models already allowed are listed.
+            </MudAlert>
+        }
+
+        @if (Settings.Models.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-4">@NoModelsText</MudText>
+        }
+        else
+        {
+            <div class="ft-list mt-4">
+                @foreach (AiModelSetting model in Settings.Models)
+                {
+                    <div class="ft-list__row" @key="model.Name">
+                        <MudCheckBox T="bool" Value="@_allowed.Contains(model.Name)"
+                                     ValueChanged="@(allowed => Allow(model.Name, allowed))"
+                                     Disabled="@(!CanChange(model))" Color="Color.Primary" Dense="true"
+                                     aria-label="@($"Allow {model.Name}")"/>
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@model.Name</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Describe(model)</MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @if (_allowed.Count > 0)
+            {
+                <MudSelect T="string" @bind-Value="_default" Label="Default" Variant="Variant.Outlined"
+                           Margin="Margin.Dense" Class="mt-4"
+                           HelperText="Used by anyone who hasn't chosen a model">
+                    @foreach (string name in _allowed)
+                    {
+                        <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@SaveAsync" Class="mt-4">Save</MudButton>
+        }
+    }
+</Section>
+
+@code {
+
+    private readonly SortedSet<string> _allowed = new(StringComparer.Ordinal);
+    private string? _default;
+
+    /// <summary>
+    /// The models, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public AiModelSettings? Settings { get; set; }
+
+    /// <summary>
+    /// Shown when there are no models to list.
+    /// </summary>
+    private string NoModelsText
+    {
+        get
+        {
+            if (Settings?.Reachable == true)
+            {
+                return "No models are installed. Pull one on your Ollama server, e.g. ollama pull qwen3:4b.";
+            }
+
+            return "No models are allowed yet.";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Settings = await LoadOnceAsync(Settings, "Loading the models",
+            cancellationToken => ModelSettingsService.GetSettingsAsync(cancellationToken));
+        FillIn(Settings);
+    }
+
+    /// <summary>
+    /// Ticks what's saved.
+    /// </summary>
+    /// <param name="settings">What's saved.</param>
+    private void FillIn(AiModelSettings settings)
+    {
+        _allowed.Clear();
+        _allowed.UnionWith(settings.Models.Where(static x => x.Allowed).Select(static x => x.Name));
+        _default = settings.Models.FirstOrDefault(static x => x.IsDefault)?.Name;
+    }
+
+    /// <summary>
+    /// Whether a model can be ticked or unticked. One already ticked can always be unticked.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    private bool CanChange(AiModelSetting model) => model.CanUseTools || model.Allowed;
+
+    /// <summary>
+    /// The line under a model's name.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    private string Describe(AiModelSetting model)
+    {
+        if (!model.Installed)
+        {
+            return Settings?.Reachable == true ? "No longer installed" : "Allowed";
+        }
+
+        if (!model.CanUseTools)
+        {
+            return "Can't call tools";
+        }
+
+        return ModelText.Size(model);
+    }
+
+    /// <summary>
+    /// Ticks or unticks a model, keeping a default while any are ticked.
+    /// </summary>
+    /// <param name="name">The model's name.</param>
+    /// <param name="allowed">Whether people may use it.</param>
+    private void Allow(string name, bool allowed)
+    {
+        if (allowed)
+        {
+            _allowed.Add(name);
+        }
+        else
+        {
+            _allowed.Remove(name);
+        }
+
+        if (_default is null || !_allowed.Contains(_default))
+        {
+            _default = _allowed.FirstOrDefault();
+        }
+    }
+
+    /// <summary>
+    /// Saves what's ticked.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        SetLoadingState(true, "Saving the models");
+        try
+        {
+            SaveAiModelSettings save = new() { Allowed = _allowed.ToList(), Default = _default };
+            Settings = await ModelSettingsService.SaveSettingsAsync(save, PageCancellation);
+            FillIn(Settings);
+            Snackbar.Add("Models saved", Severity.Success);
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the models, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

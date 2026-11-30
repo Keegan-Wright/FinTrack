@@ -109,15 +109,16 @@
         <MudNavLink Href="ApiTokens" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Key">API tokens
         </MudNavLink>
 
-        @* Configuration, only admins have any so far *@
         <ModuleSlot Name="@ModuleSlots.NavMenu"/>
 
+        @* Configuration, only admins have any so far *@
         <AuthorizeView Roles="@FinTrackRoles.Admin">
             <div class="ft-nav__heading">Settings</div>
             <MudNavLink Href="Automation" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Schedule">Automation
             </MudNavLink>
             <MudNavLink Href="Users" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ManageAccounts">Users
             </MudNavLink>
+            <ModuleSlot Name="@ModuleSlots.SettingsNavMenu"/>
         </AuthorizeView>
     </MudNavMenu>
 </div>

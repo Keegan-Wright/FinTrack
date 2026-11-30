@@ -20,6 +20,11 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
     private const string AssemblyFile = "FinanceTracker.Ai.Client.wasm";
 
     /// <summary>
+    /// What reads the models' answers, which only the module uses.
+    /// </summary>
+    private const string MarkdownAssemblyFile = "Markdig.wasm";
+
+    /// <summary>
     /// The address the module's pages live under, without the leading slash.
     /// </summary>
     private const string PagePath = "ai";
@@ -39,10 +44,14 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
     /// <summary>
     /// Whether <paramref name="path"/> is one of the module's pages.
     /// </summary>
-    /// <param name="path">The address being navigated to, without the leading slash, as the router gives it.</param>
-    public static bool IsModulePage(string path) =>
-        path.Equals(PagePath, StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWith($"{PagePath}/", StringComparison.OrdinalIgnoreCase);
+    /// <param name="path">The address being navigated to, without the leading slash, as the router gives it, which can
+    /// have a query.</param>
+    public static bool IsModulePage(string path)
+    {
+        string page = path.Split('?', '#')[0];
+        return page.Equals(PagePath, StringComparison.OrdinalIgnoreCase) ||
+               page.StartsWith($"{PagePath}/", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// The module's components for <paramref name="slot"/>, none before it has loaded.
@@ -67,8 +76,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
     /// <param name="navigation">Where the app is opening.</param>
     public async Task LoadIfOpeningModulePageAsync(NavigationManager navigation)
     {
-        string path = navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0];
-        if (IsModulePage(path))
+        if (IsModulePage(navigation.ToBaseRelativePath(navigation.Uri)))
         {
             await LoadAsync();
         }
@@ -84,8 +92,10 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader)
     /// </summary>
     private async Task<Assembly> LoadOnceAsync()
     {
-        IEnumerable<Assembly> loaded = await lazyAssemblyLoader.LoadAssembliesAsync([AssemblyFile]);
-        Assembly = loaded.Single();
+        IEnumerable<Assembly> loaded = await lazyAssemblyLoader.LoadAssembliesAsync(
+            [AssemblyFile, MarkdownAssemblyFile]);
+        string name = Path.GetFileNameWithoutExtension(AssemblyFile);
+        Assembly = loaded.Single(x => x.GetName().Name == name);
         Loaded?.Invoke();
         return Assembly;
     }

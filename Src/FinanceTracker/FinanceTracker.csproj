@@ -40,7 +40,7 @@
   </ItemGroup>
 
 
-  <!-- The AI module's server side, only with FinTrackAi=true, for the fintrackweb-ai image -->
+  <!-- The AI module's server side, only with FinTrackAi=true, for the image's -ai tags -->
   <ItemGroup Condition="'$(FinTrackAi)' == 'true'">
     <ProjectReference Include="..\Modules\Ai\FinanceTracker.Ai\FinanceTracker.Ai.csproj"/>
   </ItemGroup>

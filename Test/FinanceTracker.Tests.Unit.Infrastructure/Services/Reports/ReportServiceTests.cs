@@ -318,6 +318,35 @@ public class ReportServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task Reports_TransactionWithSeveralTags_CountsUnderEachTagButOnceInTheirTotal()
+    {
+        // Arrange
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("meal", "main",
+                Transaction(-30m, January15, classifications: ["Food & Dining", "Restaurants"])))
+            .Do(s => s.TransactionScenario.WithTransaction("snack", "main",
+                Transaction(-5m, January20, classifications: ["Food & Dining"])));
+
+        ReportService subject = BuildSubject();
+        FilterTransactions both = new() { Tags = ["Food & Dining", "Restaurants"] };
+
+        // Act
+        List<SpentInCategoryReport> byTag = await subject.GetCategoryBreakdownReportAsync(Request(), CancellationToken)
+            .ToListAsync(CancellationToken);
+        SpentInTimePeriodReport total = (await subject.GetSpentInTimePeriodReportAsync(both, CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(byTag.Single(x => x.Category == "Food & Dining").TotalOut).IsEqualTo(-35m);
+            await Assert.That(byTag.Single(x => x.Category == "Restaurants").TotalOut).IsEqualTo(-30m);
+            await Assert.That(total.TotalOut).IsEqualTo(-35m);
+            await Assert.That(total.TotalTransactions).IsEqualTo(2);
+        }
+    }
+
+    [Test]
     public async Task GetCategoryBreakdownReportAsync_HiddenBankClassification_LeftOutOfThatTag()
     {
         // Arrange, the bank calls the mortgage TV as well as the licence

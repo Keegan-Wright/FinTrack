@@ -14,4 +14,9 @@ public class AiUserSetting
     /// Whether they've turned AI on for themselves.
     /// </summary>
     public bool OptedIn { get; set; }
+
+    /// <summary>
+    /// The model they chose, null for the install's default.
+    /// </summary>
+    public string? Model { get; set; }
 }

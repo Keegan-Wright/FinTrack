@@ -3,11 +3,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
-using FinanceTracker.Client.Ai;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Domain.Identity;
-using FinanceTracker.Infrastructure;
-using FinanceTracker.Infrastructure.Account.Tokens;
 using FinanceTracker.Tests.Integration.Http;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -19,10 +16,8 @@ namespace FinanceTracker.Tests.Integration.Ai;
 /// build only.
 /// </summary>
 [Category("AiModule")]
-public class McpServerTests : IntegrationTestBase
+public class McpServerTests : McpTestBase
 {
-    private const string McpPath = "/mcp";
-
     [Test]
     public async Task ListTools_WithAnAiToken_OffersEveryReadOnlyTool()
     {
@@ -42,6 +37,25 @@ public class McpServerTests : IntegrationTestBase
                 "search_transactions", "get_debts", "get_today"
             ]);
             await Assert.That(tools.All(static x => x.ProtocolTool.Annotations?.ReadOnlyHint == true)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task CallTool_ArgumentItDoesntTake_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync(aiOn: true);
+        await using McpClient client = await ConnectAsync(user);
+
+        // Act
+        CallToolResult result = await client.CallToolAsync("get_totals",
+            new Dictionary<string, object?> { ["text"] = "City Rail" }, cancellationToken: CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.IsError).IsTrue();
+            await Assert.That(result.Content.OfType<TextContentBlock>().Single().Text).Contains("doesn't take text");
         }
     }
 
@@ -180,59 +194,6 @@ public class McpServerTests : IntegrationTestBase
 
         // Assert
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
-    }
-
-    /// <summary>
-    /// A new user, with AI turned on when <paramref name="aiOn"/>.
-    /// </summary>
-    private async Task<SignedInUser> RegisterUserAsync(bool aiOn)
-    {
-        SignedInUser user = await RegisterUserAsync();
-        if (aiOn)
-        {
-            await Ai(user).ChangeOptInAsync(new ChangeAiOptIn { OptedIn = true }, CancellationToken);
-        }
-
-        return user;
-    }
-
-    /// <summary>
-    /// The AI API as <paramref name="user"/>, through the browser's own client.
-    /// </summary>
-    private AiApiClient Ai(SignedInUser user) => new(ApiFor(user).Get<IHttpClientFactory>());
-
-    /// <summary>
-    /// An MCP client connected to the app with <paramref name="token"/>, as an AI client would be.
-    /// </summary>
-    private async Task<McpClient> ConnectAsync(string token)
-    {
-        HttpClientTransportOptions options = new()
-        {
-            Endpoint = new Uri(App.WebBaseAddress, McpPath),
-            TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" }
-        };
-        HttpClient http = new(new HttpClientHandler
-        {
-            // The app is served with the local ASP.NET development certificate, which may not be trusted
-            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-        });
-        HttpClientTransport transport = new(options, http, ownsHttpClient: true);
-        return await McpClient.CreateAsync(transport, cancellationToken: CancellationToken);
-    }
-
-    /// <summary>
-    /// A new token of <paramref name="scope"/> for <paramref name="user"/>, made in the database as the app will.
-    /// </summary>
-    /// <returns>The whole token, as the user would be shown it.</returns>
-    private async Task<string> TokenForAsync(SignedInUser user, TokenScope scope)
-    {
-        IssuedToken issued = PersonalAccessTokenFormat.Issue();
-        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        context.PersonalAccessTokens.Add(new PersonalAccessToken(user.UserId, "Placeholder AI client",
-            issued.LookupId, issued.SecretHash, expiresAt: null, scope));
-        await context.SaveChangesAsync(CancellationToken);
-        return issued.Token;
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ shown after "as".
 
 | Setting | Required | Description |
 |---|---|---|
-| `FINTRACK_VERSION` | Yes | The release to run, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags). |
+| `FINTRACK_VERSION` | Yes | The release to run, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags). Add `-ai` for the one with [AI](ai.md), e.g. `v0.5.0-ai`. |
 | `FINTRACK_POSTGRES_PASSWORD` | Yes | The database password. |
 | `APP_CULTURE` | No | How dates and money are shown, e.g. `en-GB`. |
 | `TZ` | No | The time zone, e.g. `Europe/London`. |
@@ -93,13 +93,9 @@ See [Monitoring](monitoring.md).
 
 ## AI
 
-Only in the `keeganwright12/fintrackweb-ai` image, which is the same app with the AI module built in. Use it in place of
-`fintrackweb` in the compose file. The plain image has no AI code at all.
+Only with a `FINTRACK_VERSION` ending in `-ai`. See [AI](ai.md) for setting it up.
 
 | Setting | Required | Description |
 |---|---|---|
 | `OLLAMA_ENDPOINT` | No | The Ollama server AI runs on, e.g. `http://ollama:11434`. AI is off when it isn't set. Uncomment it in the compose file to pass it in. |
-
-Each user turns AI on for themselves on **Your profile**. Once it's on they can also connect their own AI clients
-through MCP at `/mcp`, with a token made for AI clients, see [Using FinTrack from AI clients](../using/ai-clients.md).
-Set `FINTRACK_PUBLIC_URL` so the links in their answers open FinTrack.
+| `OLLAMA_CONTEXT_LENGTH` | No | How many tokens a model reads at once, `16384` when not set. Too small and it can't see FinTrack's tools. Larger needs more memory. |

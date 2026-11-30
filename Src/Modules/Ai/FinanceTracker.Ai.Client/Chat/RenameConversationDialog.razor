@@ -1,0 +1,39 @@
+@* Renames a conversation. *@
+<DialogBase TResponse="RenameAiConversation" Title="Rename conversation" ResponseConstructor="@CreateResponseAsync">
+    <Content>
+        <MudForm @ref="@_form" Model="@_model">
+            <MudTextField @bind-Value="_model.Title" For="@(() => _model.Title)" Label="Title" Required="true"
+                          RequiredError="Enter a title" MaxLength="@RenameAiConversation.TitleMaxLength"
+                          Immediate="true" AutoFocus="true"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    private readonly RenameAiConversation _model = new();
+    private MudForm _form = null!;
+
+    /// <summary>
+    /// Its title now.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string CurrentTitle { get; set; }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model.Title = CurrentTitle;
+
+    /// <summary>
+    /// What the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<RenameAiConversation?> CreateResponseAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

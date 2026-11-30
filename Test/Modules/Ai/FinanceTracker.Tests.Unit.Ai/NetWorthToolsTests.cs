@@ -65,9 +65,92 @@ public class NetWorthToolsTests : AiToolTestBase
         await Assert.That(netWorth.TryGetProperty("now", out _)).IsFalse();
     }
 
-    private void Returns(List<NetWorthPoint> points) =>
+    [Test]
+    public async Task GetNetWorth_NothingBeforeThisYear_GivesTheChangeSinceTheHistoryStarts()
+    {
+        // Arrange
+        Returns([Point(new DateOnly(2026, 3, 4), 1000m), Point(new DateOnly(2026, 6, 14), 1366.84m)]);
+
+        // Act
+        JsonElement netWorth = await CallAsync("get_net_worth");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(netWorth.TryGetProperty("changeThisYear", out _)).IsFalse();
+            await Assert.That(netWorth.GetProperty("historyStarts").GetString()).IsEqualTo("2026-03-04");
+            await Assert.That(netWorth.GetProperty("changeSinceHistoryStarts").GetDecimal()).IsEqualTo(366.84m);
+            await Assert.That(netWorth.GetProperty("note").GetString()).Contains("no history from before this year");
+        }
+    }
+
+    [Test]
+    public async Task GetNetWorth_ChangeThisYearKnown_HasNoNote()
+    {
+        // Arrange
+        Returns([Point(new DateOnly(2025, 12, 1), 1000m), Point(new DateOnly(2026, 6, 14), 1300m)],
+            changeThisYear: 300m);
+
+        // Act
+        JsonElement netWorth = await CallAsync("get_net_worth");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(netWorth.GetProperty("changeThisYear").GetDecimal()).IsEqualTo(300m);
+            await Assert.That(netWorth.TryGetProperty("note", out _)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task GetNetWorth_OneDay_SaysThereIsNoChangeYet()
+    {
+        // Arrange
+        Returns([Point(new DateOnly(2026, 6, 14), 1300m)]);
+
+        // Act
+        JsonElement netWorth = await CallAsync("get_net_worth");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(netWorth.TryGetProperty("changeSinceHistoryStarts", out _)).IsFalse();
+            await Assert.That(netWorth.GetProperty("note").GetString()).Contains("only just started");
+        }
+    }
+
+    [Test]
+    public async Task GetNetWorth_From_CutsTheMonthsButNotWhereTheHistoryStarts()
+    {
+        // Arrange
+        Returns([
+            Point(new DateOnly(2026, 3, 4), 1000m), Point(new DateOnly(2026, 5, 31), 1200m),
+            Point(new DateOnly(2026, 6, 14), 1300m)
+        ]);
+
+        // Act
+        JsonElement netWorth = await CallAsync("get_net_worth", new { from = "2026-06-01" });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(netWorth.GetProperty("months").GetArrayLength()).IsEqualTo(1);
+            await Assert.That(netWorth.GetProperty("historyStarts").GetString()).IsEqualTo("2026-03-04");
+            await Assert.That(netWorth.GetProperty("changeSinceHistoryStarts").GetDecimal()).IsEqualTo(300m);
+        }
+    }
+
+    /// <summary>
+    /// The service's history, cut to the days asked for as it does.
+    /// </summary>
+    private void Returns(List<NetWorthPoint> points, decimal? changeThisYear = null) =>
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
-            .Returns(new NetWorthHistory { Points = points, Breakdown = [] });
+            .Returns(call => new NetWorthHistory
+            {
+                Points = points.Where(x => call.Arg<DateOnly?>() is not { } from || x.Date >= from).ToList(),
+                ChangeThisYear = changeThisYear,
+                Breakdown = []
+            });
 
     private static NetWorthPoint Point(DateOnly date, decimal netWorth) =>
         new() { Date = date, Assets = netWorth, Liabilities = 0, NetWorth = netWorth };

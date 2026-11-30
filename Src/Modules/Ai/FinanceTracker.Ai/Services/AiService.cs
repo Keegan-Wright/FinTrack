@@ -1,23 +1,18 @@
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Persistence;
+using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 
 namespace FinanceTracker.Ai.Services;
 
 /// <inheritdoc cref="IAiService"/>
 /// <param name="currentUser">The signed in user.</param>
 /// <param name="contextFactory">Makes the contexts it reads and saves through.</param>
-/// <param name="configuration">The app's settings, for <see cref="OllamaEndpointVariable"/>.</param>
+/// <param name="ollamaSettings">Says whether the AI server's address is set.</param>
 public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<FinanceTrackerAiContext> contextFactory,
-    IConfiguration configuration) : IAiService
+    OllamaSettings ollamaSettings) : IAiService
 {
-    /// <summary>
-    /// The environment variable giving the Ollama server everyone's AI runs on. AI is off without it.
-    /// </summary>
-    public const string OllamaEndpointVariable = "OLLAMA_ENDPOINT";
-
     /// <inheritdoc/>
     public async Task<AiStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
@@ -51,7 +46,6 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
     {
         bool optedIn = await context.UserSettings
             .AnyAsync(x => x.UserId == currentUser.UserId && x.OptedIn, cancellationToken);
-        bool available = !string.IsNullOrWhiteSpace(configuration[OllamaEndpointVariable]);
-        return new AiStatus { Available = available, OptedIn = optedIn };
+        return new AiStatus { Available = ollamaSettings.Endpoint is not null, OptedIn = optedIn };
     }
 }

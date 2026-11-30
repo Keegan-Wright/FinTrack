@@ -66,8 +66,24 @@ public class ReportsPageTests : ComponentTestBase
         Services.AddSingleton(debtsService);
         Services.AddSingleton(goalsService);
         Services.AddSingleton<TimeProvider>(
-            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc)));
+            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc), TimeZoneInfo.Utc));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
+    [Test]
+    public async Task Link_WithFilters_OpensWithThemApplied()
+    {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Reports/tags#from=2026-05-01&tag=Groceries");
+
+        // Act
+        RenderPage("tags");
+
+        // Assert
+        FilterTransactions filter = _reportService.ReceivedCalls().Single().GetArguments()
+            .OfType<FilterTransactions>().Single();
+        await Assert.That(filter.Tags!).IsEquivalentTo(["Groceries"]);
+        await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
     [Test]

@@ -1,0 +1,105 @@
+@* The model the user's questions go to. *@
+@using System.Net
+@inject IAiModelService ModelService
+@inject ISnackbar Snackbar
+
+<div class="mt-4">
+    <MudText Typo="Typo.subtitle2">Model</MudText>
+    @if (_failed)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
+            The models couldn't be loaded, refresh to try again.
+        </MudText>
+    }
+    else if (_models is null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">Loading the models.</MudText>
+    }
+    else if (!_models.Reachable)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
+            The AI server couldn't be reached, try again later.
+        </MudText>
+    }
+    else if (_models.Models.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
+            There are no models to use yet. Whoever runs FinTrack can choose some.
+        </MudText>
+    }
+    else
+    {
+        <MudSelect T="string" Value="@Selected" ValueChanged="@ChangeAsync" Disabled="@_busy" Label="Answers come from"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
+            <MudSelectItem T="string" Value="@InstallDefault">@($"The default, {_models.Default}")</MudSelectItem>
+            @foreach (AiModel model in _models.Models)
+            {
+                <MudSelectItem T="string" Value="@model.Name">@model.Name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The choice of the install's default, no model has an empty name.
+    /// </summary>
+    private const string InstallDefault = "";
+
+    private AiModels? _models;
+    private bool _busy;
+    private bool _failed;
+
+    /// <summary>
+    /// What's chosen.
+    /// </summary>
+    private string Selected => _models?.Chosen ?? InstallDefault;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _models = await ModelService.GetModelsAsync(CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+            _failed = true;
+        }
+    }
+
+    /// <summary>
+    /// Chooses a model.
+    /// </summary>
+    /// <param name="name">Its name, empty for the install's default.</param>
+    private async Task ChangeAsync(string? name)
+    {
+        if (name is null || name == Selected)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            string? chosen = name == InstallDefault ? null : name;
+            _models = await ModelService.ChangeModelAsync(new ChangeAiModel { Name = chosen }, CancellationToken.None);
+            Snackbar.Add("Model changed", Severity.Success);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // An admin stopped allowing it since the page loaded
+            Snackbar.Add("That model can't be used any more, refresh to see which can", Severity.Warning);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Couldn't change the model, try again", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+}

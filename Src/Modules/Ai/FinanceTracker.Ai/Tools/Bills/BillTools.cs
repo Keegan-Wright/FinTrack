@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using FinanceTracker.Contracts.Bills;
+using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Services;
 
@@ -19,6 +20,12 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
     /// How many upcoming payments are returned when the model doesn't say.
     /// </summary>
     private const int DefaultCount = 10;
+
+    /// <summary>
+    /// Goes with a result without any payments.
+    /// </summary>
+    private const string NoBillsDue =
+        "No bills FinTrack knows of are due then. Say that, rather than that the user has nothing to pay.";
 
     /// <summary>
     /// The bills due in a month.
@@ -50,7 +57,8 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
             .Take(ToolText.MostRows)
             .ToList();
         return new BillMonth(overview.Start, overview.End, overview.Committed, overview.Due, overview.Paid,
-            soonestFirst, ToolText.FromBanks, pageLinks.For(ToolLinks.Bills));
+            soonestFirst, payments.Count == 0 ? NoBillsDue : ToolText.FromBanks,
+            pageLinks.For($"{ToolLinks.Bills}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"));
     }
 
     /// <summary>
@@ -83,7 +91,10 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
                 payment.State));
         }
 
-        return new UpcomingPayments(payments, pageLinks.For(ToolLinks.Bills));
+        return new UpcomingPayments(payments, pageLinks.For(ToolLinks.Bills))
+        {
+            Note = payments.Count == 0 ? NoBillsDue : null
+        };
     }
 
     /// <summary>

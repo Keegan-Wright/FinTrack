@@ -1,8 +1,8 @@
 using FinanceTracker.Ai.Persistence;
+using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
 
 namespace FinanceTracker.Tests.Unit.Ai;
 
@@ -34,17 +34,19 @@ public abstract class AiServiceTestBase : UnitTestBase, IAsyncDisposable
     }
 
     /// <summary>
+    /// Ollama's settings, with <paramref name="endpoint"/> as its address, unset when null.
+    /// </summary>
+    protected static OllamaSettings Ollama(string? endpoint)
+    {
+        Uri? address = endpoint is null ? null : new Uri(endpoint);
+        return new OllamaSettings(address, OllamaSettings.DefaultContextLength);
+    }
+
+    /// <summary>
     /// The service, with <paramref name="environmentEndpoint"/> as OLLAMA_ENDPOINT, unset when null.
     /// </summary>
     protected AiService Service(string? environmentEndpoint = null)
     {
-        Dictionary<string, string?> environment = [];
-        if (environmentEndpoint is not null)
-        {
-            environment[AiService.OllamaEndpointVariable] = environmentEndpoint;
-        }
-
-        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(environment).Build();
-        return new AiService(CurrentUser, ContextFactory, configuration);
+        return new AiService(CurrentUser, ContextFactory, Ollama(environmentEndpoint));
     }
 }

@@ -30,6 +30,25 @@ public class TransactionToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task SearchTransactions_UnknownTag_IsRefused()
+    {
+        // Arrange
+        _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new TransactionTagFilter { Tag = "Restaurants" } }.ToAsyncEnumerable());
+
+        // Act
+        JsonElement refusal = await CallAsync("search_transactions", new { tags = new[] { "Eating out" } });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("no tag called Eating out");
+            await Assert.That(refusal.GetProperty("tags")[0].GetString()).IsEqualTo("Restaurants");
+            await Assert.That(refusal.TryGetProperty("transactions", out _)).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task SearchTransactions_WithoutALimit_ShowsTwenty()
     {
         // Arrange
@@ -67,12 +86,15 @@ public class TransactionToolsTests : AiToolTestBase
             .Returns(AsyncEnumerable.Empty<Transaction>());
 
         // Act
-        await CallAsync("search_transactions", new { text = "Coffee", from = "2026-06-01" });
+        JsonElement search =
+            await CallAsync("search_transactions", new { text = "Coffee", from = "2026-06-01" });
 
         // Assert
         await Assert.That(filter!.SearchTerm).IsEqualTo("Coffee");
         await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(filter.ToDate).IsNull();
+        await Assert.That(search.GetProperty("link").GetString())
+            .IsEqualTo("/Transactions#from=2026-06-01&text=Coffee");
     }
 
     [Test]
