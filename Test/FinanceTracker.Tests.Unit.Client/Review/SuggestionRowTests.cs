@@ -59,12 +59,12 @@ public class SuggestionRowTests : ComponentTestBase
             new SuggestedPayment
             {
                 TransactionId = Guid.NewGuid(), Description = "STREAMCO 111", Amount = -9.99m,
-                OccurredAt = new DateTime(2026, 9, 12, 12, 0, 0, DateTimeKind.Utc)
+                OccurredAt = new DateTime(2026, 9, 12, 12, 0, 0, DateTimeKind.Local)
             },
             new SuggestedPayment
             {
                 TransactionId = Guid.NewGuid(), Description = "STREAMCO 222", Amount = -9.99m,
-                OccurredAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc)
+                OccurredAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Local)
             }
         ]
     };

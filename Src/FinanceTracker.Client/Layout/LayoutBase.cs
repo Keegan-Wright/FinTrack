@@ -1,8 +1,6 @@
 using System.ComponentModel;
-#if FINTRACK_AI
-using FinanceTracker.Client.Ai;
-#endif
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Modules;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
@@ -50,13 +48,11 @@ public class LayoutBase : LayoutComponentBase
     [Inject]
     private IBrowserViewportService BrowserViewportService { get; set; } = null!;
 
-#if FINTRACK_AI
     /// <summary>
-    /// Loads the AI module, for its components in the app's slots.
+    /// Loads the modules built in, for their components in the app's slots.
     /// </summary>
     [Inject]
-    private AiModuleLoader AiModuleLoader { get; set; } = null!;
-#endif
+    private IClientModules ClientModules { get; set; } = null!;
 
     /// <inheritdoc/>
     protected override void OnInitialized()
@@ -74,11 +70,9 @@ public class LayoutBase : LayoutComponentBase
             _isDarkMode = await _mudThemeProvider.GetSystemDarkModeAsync();
             await _mudThemeProvider.WatchSystemDarkModeAsync(OnSystemPreferenceChanged);
             StateHasChanged();
-#if FINTRACK_AI
             // After the layout's own setup, so the drawer and dark mode don't wait on the download. The slots show
-            // the module's components once it has loaded
-            await AiModuleLoader.LoadAsync();
-#endif
+            // the modules' components once they have loaded
+            await ClientModules.LoadAsync();
         }
     }
 

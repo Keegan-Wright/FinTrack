@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FinanceTracker.Ai.Contracts.Chat;
@@ -74,4 +73,3 @@ public static partial class EvaluationScorer
     [GeneratedRegex(@"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")]
     private static partial Regex NumberRegex();
 }
-#endif

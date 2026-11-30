@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
@@ -44,4 +43,3 @@ public sealed class AiChatApiClient : IAiChatService
         }
     }
 }
-#endif

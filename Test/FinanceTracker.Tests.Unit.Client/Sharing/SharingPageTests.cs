@@ -20,7 +20,7 @@ public class SharingPageTests : ComponentTestBase
         Name = "Sam Taylor",
         Username = "sam",
         State = LinkState.InvitedYou,
-        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc)
+        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Local)
     };
 
     public SharingPageTests()

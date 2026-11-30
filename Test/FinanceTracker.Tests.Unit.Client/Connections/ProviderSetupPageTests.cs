@@ -35,7 +35,7 @@ public class ProviderSetupPageTests : ComponentTestBase
                 ConnectionId = Guid.NewGuid(),
                 Name = "Bank",
                 Logo = [],
-                ConsentExpiresAt = new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Utc),
+                ConsentExpiresAt = new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Local),
                 ConsentState = state
             }
         }.ToAsyncEnumerable());

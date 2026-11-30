@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Client.Ai;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
@@ -115,4 +114,3 @@ public class AiScreenshotTests : UiTestBase
 
     private IHttpClientFactory Http(SignedInUser user) => ApiFor(user).Get<IHttpClientFactory>();
 }
-#endif

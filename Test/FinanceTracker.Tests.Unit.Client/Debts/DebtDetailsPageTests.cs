@@ -42,7 +42,7 @@ public class DebtDetailsPageTests : ComponentTestBase
         Detail(new DebtPaymentItem
         {
             TransactionId = Guid.NewGuid(), Description = "CAR FINANCE", AccountName = "Current", Amount = 100m,
-            PaidAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc), DecidedBy = TransferDecidedBy.Rule,
+            PaidAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Local), DecidedBy = TransferDecidedBy.Rule,
             RuleName = "Car finance"
         });
 
@@ -116,7 +116,7 @@ public class DebtDetailsPageTests : ComponentTestBase
         Detail(new DebtPaymentItem
         {
             TransactionId = Guid.NewGuid(), Description = "CAR FINANCE", AccountName = "Current", Amount = 100m,
-            PaidAt = new DateTime(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc), DecidedBy = TransferDecidedBy.Rule,
+            PaidAt = new DateTime(2026, 11, 2, 12, 0, 0, DateTimeKind.Local), DecidedBy = TransferDecidedBy.Rule,
             RuleName = "Car finance"
         });
 

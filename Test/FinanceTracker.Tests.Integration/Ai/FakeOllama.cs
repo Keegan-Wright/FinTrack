@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WireMock.Matchers;
@@ -201,4 +200,3 @@ public sealed class FakeOllama : IDisposable
             .WithHeader("Content-Type", "application/json")
             .WithBody(JsonSerializer.Serialize(body));
 }
-#endif

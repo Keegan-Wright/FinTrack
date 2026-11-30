@@ -66,7 +66,7 @@ public class ReportsPageTests : ComponentTestBase
         Services.AddSingleton(debtsService);
         Services.AddSingleton(goalsService);
         Services.AddSingleton<TimeProvider>(
-            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc), TimeZoneInfo.Utc));
+            new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc)));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 

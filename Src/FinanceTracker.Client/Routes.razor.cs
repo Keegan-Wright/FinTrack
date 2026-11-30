@@ -1,9 +1,7 @@
 using System.Reflection;
+using FinanceTracker.Client.Common.Modules;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
-#if FINTRACK_AI
-using FinanceTracker.Client.Ai;
-#endif
 
 namespace FinanceTracker.Client;
 
@@ -17,12 +15,11 @@ public partial class Routes
     /// </summary>
     private readonly List<Assembly> _lazyLoadedAssemblies = [];
 
-#if FINTRACK_AI
     /// <summary>
-    /// Loads the AI module.
+    /// Loads the modules built in.
     /// </summary>
     [Inject]
-    private AiModuleLoader AiModuleLoader { get; set; } = null!;
+    private IClientModules ClientModules { get; set; } = null!;
 
     /// <summary>
     /// Loads a module before navigating to one of its pages.
@@ -31,17 +28,17 @@ public partial class Routes
         LoadModuleForAsync);
 
     /// <summary>
-    /// Loads the AI module when <paramref name="context"/> goes to one of its pages.
+    /// Loads the module whose page <paramref name="context"/> goes to, if it is one.
     /// </summary>
     /// <param name="context">Where the router is going.</param>
     private async Task LoadModuleForAsync(NavigationContext context)
     {
-        if (!AiModuleLoader.IsModulePage(context.Path))
+        Assembly? assembly = await ClientModules.LoadForPageAsync(context.Path);
+        if (assembly is null)
         {
             return;
         }
 
-        Assembly assembly = await AiModuleLoader.LoadAsync();
         // The router expects a cancelled navigation to throw, or it may render a page it has moved on from
         context.CancellationToken.ThrowIfCancellationRequested();
         if (!_lazyLoadedAssemblies.Contains(assembly))
@@ -49,10 +46,4 @@ public partial class Routes
             _lazyLoadedAssemblies.Add(assembly);
         }
     }
-#else
-    /// <summary>
-    /// Nothing to load before navigating, no modules are built in.
-    /// </summary>
-    private static EventCallback<NavigationContext> OnNavigate => default;
-#endif
 }

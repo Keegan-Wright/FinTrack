@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Net;
 using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
@@ -66,4 +65,3 @@ public sealed class AiConversationApiClient : IAiConversationService
     /// <param name="id">The conversation.</param>
     private static string Path(Guid id) => $"{AiRoutes.Conversations}/{id}";
 }
-#endif

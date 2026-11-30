@@ -27,7 +27,7 @@ public class SharingWithPageTests : ComponentTestBase
         Name = "Sam Taylor",
         Username = "sam",
         State = LinkState.Linked,
-        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc)
+        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Local)
     };
 
     private readonly ShareableAccount _current = Account("Current", null);

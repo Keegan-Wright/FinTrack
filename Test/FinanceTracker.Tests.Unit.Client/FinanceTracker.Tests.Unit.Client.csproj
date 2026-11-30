@@ -19,7 +19,13 @@
   <ItemGroup>
     <Compile Include="..\FinanceTracker.Tests.Unit.Shared\TestTimeouts.cs" Link="TestTimeouts.cs"/>
     <Compile Include="..\FinanceTracker.Tests.Unit.Shared\CultureScope.cs" Link="CultureScope.cs"/>
+    <Compile Include="..\FinanceTracker.Tests.Unit.Shared\FixedTimeProvider.cs" Link="FixedTimeProvider.cs"/>
     <Using Include="FinanceTracker.Tests.Unit.Shared"/>
+  </ItemGroup>
+
+  <!-- The AI module's tests, left out of the plain build -->
+  <ItemGroup Condition="'$(FinTrackAi)' != 'true'">
+    <Compile Remove="Ai/**"/>
   </ItemGroup>
 
 </Project>

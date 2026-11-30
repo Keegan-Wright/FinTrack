@@ -78,6 +78,6 @@ public class SharingTests
         Name = "Sam Taylor",
         Username = "sam",
         State = state,
-        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc)
+        Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Local)
     };
 }

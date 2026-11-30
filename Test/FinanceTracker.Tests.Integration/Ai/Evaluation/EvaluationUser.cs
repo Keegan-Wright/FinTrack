@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.NetWorth;
@@ -93,4 +92,3 @@ public static class EvaluationUser
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user, day, balances));
     }
 }
-#endif

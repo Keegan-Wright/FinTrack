@@ -61,8 +61,7 @@ Delete it to go back to the plain build, or pass `-p:FinTrackAi=false` for one b
 file, `FinTrackAi=true aspire run` works too. An IDE's own MSBuild settings may not reach every project, the browser
 project in particular, so use the file there.
 
-The plain and AI builds share the same output folders. After switching, rebuild the solution, or a stale file can
-leave the app half one build and half the other.
+The AI build has its own output folders, `bin/ai` and `obj/ai` in each project.
 
 ### Ollama
 

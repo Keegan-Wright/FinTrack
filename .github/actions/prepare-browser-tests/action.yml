@@ -24,8 +24,11 @@ runs:
         dotnet dev-certs https --trust || true
         echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
 
-    # The tests install Chromium themselves when it's missing, but not its libraries
+    # The tests install Chromium themselves when it's missing, but not its libraries. A module's build has its output
+    # in a folder of its own under bin, so the script is looked for
     - name: Install Playwright's Chromium
       if: inputs.browser == 'true'
       shell: bash
-      run: pwsh Test/FinanceTracker.Tests.Integration/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+      run: |
+        script="$(find Test/FinanceTracker.Tests.Integration/bin -path '*/Release/net11.0/playwright.ps1' -print -quit)"
+        pwsh "$script" install --with-deps chromium

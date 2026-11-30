@@ -61,9 +61,11 @@ A module is a feature only some installs want, built into its own variant of the
 lives in `Src/Modules/<Name>/` with a matching solution folder. AI is the only one, built in with `FinTrackAi=true` for
 the image's `-ai` tags. The plain tags have none of its code, packages, pages or tables.
 
-- The build switch adds the module's projects and defines `FINTRACK_AI`. The few places that wire it in sit behind
-  `#if FINTRACK_AI`, the client's `Ai/AiModuleLoader.cs`, `Routes.razor.cs` and `LayoutBase.cs`, and the server's
-  `Program.cs`, `Extensions/AiModuleHostExtensions.cs` and `Extensions/RoutedAssemblies.cs`.
+- The build switch adds the module's projects and defines `FINTRACK_AI`. Files only about the module, the client's
+  `Ai` folder and the server's `Extensions/AiModuleHostExtensions.cs`, are left out of the plain build by the project
+  file. The few shared files that wire it in, such as each `Program.cs`, use `#if FINTRACK_AI`.
+- The client's router, layout and slots only know `IClientModules`, which loads the modules built in. It's
+  `AiModuleLoader` in the AI build and `NoClientModules`, which does nothing, in the plain one.
 - The module's browser assembly is lazy loaded, after the app has started. The app can't refer to its types, so a
   module shows its components in the app's slots instead, the app bar, the menu, the menu's Settings group and Your
   profile. A component marked `[ModuleSlot(ModuleSlots.AppBar)]` shows wherever the app has a

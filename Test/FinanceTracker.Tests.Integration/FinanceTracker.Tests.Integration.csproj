@@ -25,4 +25,10 @@
     <ProjectReference Include="..\FinanceTracker.Tests.Unit.Shared\FinanceTracker.Tests.Unit.Shared.csproj"/>
   </ItemGroup>
 
+  <!-- The AI module's tests, left out of the plain build -->
+  <ItemGroup Condition="'$(FinTrackAi)' != 'true'">
+    <Compile Remove="Ai/**"/>
+    <Compile Remove="Ui/Ai*.cs"/>
+  </ItemGroup>
+
 </Project>

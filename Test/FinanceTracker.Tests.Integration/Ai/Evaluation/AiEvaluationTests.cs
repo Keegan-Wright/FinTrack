@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
@@ -104,4 +103,3 @@ public class AiEvaluationTests : IntegrationTestBase
 
     private IHttpClientFactory Http(SignedInUser user) => ApiFor(user).Get<IHttpClientFactory>();
 }
-#endif

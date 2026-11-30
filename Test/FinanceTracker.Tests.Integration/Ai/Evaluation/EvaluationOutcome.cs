@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 
 /// <summary>
@@ -11,4 +10,3 @@ public enum EvaluationOutcome
     Empty,
     Failed
 }
-#endif

@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Client.Api;
@@ -29,4 +28,3 @@ public sealed class AiApiClient : IAiService
         return (await response.Content.ReadFromJsonAsync<AiStatus>(cancellationToken))!;
     }
 }
-#endif

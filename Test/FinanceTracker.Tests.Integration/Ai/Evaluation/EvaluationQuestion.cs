@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 
 /// <summary>
@@ -19,4 +18,3 @@ public sealed record EvaluationQuestion(string Id, string Text, params Evaluatio
     /// </summary>
     public string[] ForbiddenPatterns { get; init; } = [];
 }
-#endif

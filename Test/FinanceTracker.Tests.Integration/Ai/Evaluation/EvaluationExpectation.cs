@@ -1,4 +1,3 @@
-#if FINTRACK_AI
 namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 
 /// <summary>
@@ -7,4 +6,3 @@ namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 /// <param name="Amounts">Amounts the answer has to have.</param>
 /// <param name="Patterns">Patterns it has to match, ignoring case.</param>
 public sealed record EvaluationExpectation(decimal[] Amounts, string[] Patterns);
-#endif
