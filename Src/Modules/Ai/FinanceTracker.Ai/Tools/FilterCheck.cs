@@ -20,13 +20,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
             return accounts;
         }
 
-        List<string> own = [];
-        await foreach (TransactionTagFilter tag in transactionsService
-            .GetTagsForTransactionFiltersAsync(cancellationToken))
-        {
-            own.Add(tag.Tag);
-        }
-
+        List<string> own = await OwnTagsAsync(cancellationToken);
         List<string> found = [];
         List<string> unknown = [];
         foreach (string tag in tags)
@@ -48,6 +42,17 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
         }
 
         return accounts with { Tags = found.Distinct().ToList() };
+    }
+
+    /// <inheritdoc/>
+    public async Task<List<string>> TagsNamedAsync(string? text, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return [];
+        }
+
+        return Matching(await OwnTagsAsync(cancellationToken), text.Trim());
     }
 
     /// <inheritdoc/>
@@ -95,6 +100,22 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
         }
 
         return new CheckedFilters(null, chosen, null);
+    }
+
+    /// <summary>
+    /// The user's tags.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<string>> OwnTagsAsync(CancellationToken cancellationToken)
+    {
+        List<string> own = [];
+        await foreach (TransactionTagFilter tag in transactionsService
+            .GetTagsForTransactionFiltersAsync(cancellationToken))
+        {
+            own.Add(tag.Tag);
+        }
+
+        return own;
     }
 
     /// <summary>

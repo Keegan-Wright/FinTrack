@@ -105,6 +105,19 @@ public class DebtToolsTests : AiToolTestBase
         }
     }
 
+    [Test]
+    public async Task ACardsName_IsRefusedSayingItsAnAccount()
+    {
+        // Arrange
+        HasAccounts(Account("Rewards card", "Example Bank"));
+
+        // Act
+        JsonElement refusal = await CallAsync("get_debts", new { name = "rewards card" });
+
+        // Assert
+        await Assert.That(refusal.GetProperty("problem").GetString()).Contains("Call list_accounts");
+    }
+
     private static Debt Debt(string name) => new()
     {
         Id = Guid.NewGuid(),

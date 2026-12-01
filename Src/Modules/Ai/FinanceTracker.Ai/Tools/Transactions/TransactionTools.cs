@@ -41,7 +41,7 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
     [Description("Finds the user's transactions, newest first. Use it to look at single payments, such as the " +
         "last time they paid someone. For totals use get_totals, which counts every transaction rather than a few.")]
     public async Task<object> SearchTransactionsAsync(
-        [Description("Text in the description, such as a shop's name. Leave out for any.")] string? text = null,
+        [Description(ToolText.Text)] string? text = null,
         [Description("The first day, as yyyy-MM-dd. Leave out for no start.")] DateOnly? from = null,
         [Description("The last day, as yyyy-MM-dd. Leave out for up to today.")] DateOnly? to = null,
         [Description(ToolText.AccountIds)] List<Guid>? accountIds = null,
@@ -88,6 +88,12 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
             found.Add(reader.Read(transaction));
         }
 
+        List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+        if (tagsNamed.Count > 0 && found.Count == 0)
+        {
+            return ToolText.TagAsText(tagsNamed);
+        }
+
         TransactionFilterLink filters = new()
         {
             From = from,
@@ -97,6 +103,11 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
             Text = text
         };
         string note = found.Count == 0 ? ToolText.NothingMatched : ToolText.FromBanks;
+        if (tagsNamed.Count > 0)
+        {
+            note = $"{ToolText.AlsoATag(tagsNamed)} {note}";
+        }
+
         return new TransactionSearch(found, more, note, pageLinks.For(ToolLinks.Transactions, filters))
         {
             Period = ToolText.Period(from, to),

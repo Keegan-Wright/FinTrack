@@ -27,8 +27,8 @@ public static class EvaluationReport
     private static void WriteModels(StringBuilder report, IReadOnlyList<EvaluationResult> results,
         List<string> models)
     {
-        report.AppendLine("| Model | Right | Wrong | Empty | Failed | Unchecked amounts | Median | Slowest | Tokens written |");
-        report.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        report.AppendLine("| Model | Right | First questions | Later questions | Held out | Wrong | Empty | Failed | Unchecked amounts | Median | Slowest | Tokens written |");
+        report.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (string model in models)
         {
             List<EvaluationResult> own = results.Where(x => x.Model == model).ToList();
@@ -40,7 +40,7 @@ public static class EvaluationReport
             int uncheckedAmounts = own.Sum(static x => Unchecked(x).Count);
             double written = own.Average(static x => x.Answer.Stats?.TokensWritten ?? 0);
             report.AppendLine(CultureInfo.InvariantCulture,
-                $"| `{model}` | {Share(own, EvaluationOutcome.Right)} | {Share(own, EvaluationOutcome.Wrong)} | {Share(own, EvaluationOutcome.Empty)} | {Share(own, EvaluationOutcome.Failed)} | {uncheckedAmounts} | {Seconds(durations, durations.Count / 2)} | {Seconds(durations, durations.Count - 1)} | {written:N0} |");
+                $"| `{model}` | {Share(own, EvaluationOutcome.Right)} | {RightOf(own, EvaluationSet.First)} | {RightOf(own, EvaluationSet.Later)} | {RightOf(own, EvaluationSet.HeldOut)} | {Share(own, EvaluationOutcome.Wrong)} | {Share(own, EvaluationOutcome.Empty)} | {Share(own, EvaluationOutcome.Failed)} | {uncheckedAmounts} | {Seconds(durations, durations.Count / 2)} | {Seconds(durations, durations.Count - 1)} | {written:N0} |");
         }
 
         report.AppendLine();
@@ -124,6 +124,13 @@ public static class EvaluationReport
     {
         int count = results.Count(x => x.Outcome == outcome);
         return string.Create(CultureInfo.InvariantCulture, $"{count} ({100.0 * count / results.Count:N0}%)");
+    }
+
+    private static string RightOf(List<EvaluationResult> results, EvaluationSet set)
+    {
+        List<EvaluationResult> inSet = results.Where(x => x.Question.Set == set).ToList();
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{inSet.Count(static x => x.Outcome == EvaluationOutcome.Right)}/{inSet.Count}");
     }
 
     private static string Seconds(List<TimeSpan> durations, int index)

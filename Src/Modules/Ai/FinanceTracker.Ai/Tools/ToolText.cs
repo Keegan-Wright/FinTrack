@@ -37,6 +37,30 @@ internal static class ToolText
         "nothing matched, or look again with other dates, tags or text.";
 
     /// <summary>
+    /// Describes a filter by text to a model.
+    /// </summary>
+    public const string Text =
+        "Only transactions with this text in the description, such as a shop's name. A kind of spending, such as " +
+        "groceries, is a tag instead. Leave out for any.";
+
+    /// <summary>
+    /// Refuses text that's one of the user's tags and is in no description, so finding nothing isn't taken as an
+    /// answer.
+    /// </summary>
+    /// <param name="tags">The tags.</param>
+    public static ToolRefusal TagAsText(IEnumerable<string> tags) =>
+        new($"No description has that text, but {string.Join(" and ", tags)} is one of the user's tags. Call again " +
+            "with it in tags, and no text.");
+
+    /// <summary>
+    /// Goes with a result for text that's in some descriptions but is one of the user's tags too.
+    /// </summary>
+    /// <param name="tags">The tags.</param>
+    public static string AlsoATag(IEnumerable<string> tags) =>
+        $"This is for the text in descriptions. {string.Join(" and ", tags)} is also one of the user's tags. If " +
+        "that's what they meant, call again with it in tags, and no text.";
+
+    /// <summary>
     /// Goes with a list of things the user keeps in FinTrack, when they keep none.
     /// </summary>
     /// <param name="what">What they are, e.g. <c>debts</c>.</param>

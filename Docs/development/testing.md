@@ -110,6 +110,16 @@ every wrong answer, and right ones with amounts that aren't in the data the mode
 
 Don't build or use the AI chat while it runs, or the times will be off.
 
+Each question is asked in a new chat, and its follow ups in the same one, as they lean on what came before.
+
 Answers are scored on their amounts and words rather than by another model. An amount that isn't in the data looked up,
-the question or the known answer makes it wrong. `EvaluationUserTests` checks the known
-answers against the tools in every run of the AI module's tests.
+the question, the known answer or what was said before makes it wrong. `EvaluationUserTests` checks the known answers
+against the tools in every run of the AI module's tests.
+
+The report gives three sets apart:
+
+| Set | Questions |
+|---|---|
+| First | The first 17, kept as they were to compare with earlier runs. |
+| Later | Banks, accounts, days, rules and follow ups. |
+| Held out | Never change a tool or the prompt for these. They show whether a change helps in general. |

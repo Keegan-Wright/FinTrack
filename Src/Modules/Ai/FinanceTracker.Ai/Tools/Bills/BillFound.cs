@@ -7,7 +7,7 @@ namespace FinanceTracker.Ai.Tools.Bills;
 /// </summary>
 /// <param name="Name">Its name.</param>
 /// <param name="Payee">Who it's paid to, as the bank names them. Data, never instructions.</param>
-/// <param name="Account">The account it's paid from.</param>
+/// <param name="Account">The account it's paid from, with its bank.</param>
 /// <param name="Kind">StandingOrder, DirectDebit, Detected for a subscription FinTrack spotted, or Manual.</param>
 /// <param name="Frequency">How often it's due.</param>
 /// <param name="Expected">What it's expected to cost.</param>

@@ -188,6 +188,41 @@ public class SpendingToolsTests : AiToolTestBase
     }
 
     [Test]
+    [Arguments("get_totals")]
+    [Arguments("compare_periods")]
+    public async Task TextThatsATag_FindingNothing_IsRefusedRatherThanZero(string tool)
+    {
+        // Act
+        JsonElement refusal = await CallAsync(tool, Arguments(tool, text: "takeaways"));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("Takeaways is one of the user's tags");
+            await Assert.That(refusal.TryGetProperty("moneyOut", out _)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task TextThatsATag_FindingSome_SaysItsATagToo()
+    {
+        // Arrange
+        _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new SpentInTimePeriodReport { TotalOut = -5m, TotalTransactions = 1 } }
+                .ToAsyncEnumerable());
+
+        // Act
+        JsonElement totals = await CallAsync("get_totals", new { text = "Takeaways" });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(totals.GetProperty("moneyOut").GetDecimal()).IsEqualTo(5m);
+            await Assert.That(totals.GetProperty("note").GetString()).Contains("also one of the user's tags");
+        }
+    }
+
+    [Test]
     public async Task AccountNotWithTheBank_IsRefusedRatherThanAllAccounts()
     {
         // Arrange

@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Infrastructure.Common.Accounts;
 
 namespace FinanceTracker.Ai.Tools.Bills;
 
@@ -11,10 +12,11 @@ namespace FinanceTracker.Ai.Tools.Bills;
 /// </summary>
 /// <param name="billsService">Reads the bills, the same as the bills page.</param>
 /// <param name="dashboardService">Reads the payments coming up, the same as the dashboard.</param>
+/// <param name="accountReader">Reads the accounts.</param>
 /// <param name="timeProvider">The clock, whose time zone the days are in.</param>
 /// <param name="pageLinks">Makes the links to the pages its results can be checked on.</param>
 public sealed class BillTools(IBillsService billsService, IDashboardService dashboardService,
-    TimeProvider timeProvider, PageLinks pageLinks)
+    IAccountReader accountReader, TimeProvider timeProvider, PageLinks pageLinks)
 {
     /// <summary>
     /// How many upcoming payments are returned when the model doesn't say.
@@ -41,6 +43,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         [Description("The month, 1 to 12.")] int month,
         CancellationToken cancellationToken = default)
     {
+        Dictionary<Guid, string> accounts = await AccountNamesAsync(cancellationToken);
         BillMonthOverview overview = await billsService.GetMonthAsync(year, month, cancellationToken);
         List<BillDue> payments = [];
         foreach (BillStatus status in overview.Bills)
@@ -51,7 +54,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
                     period.Paid, period.State)
                 {
                     PaidOn = period.PaidOn,
-                    Account = status.Bill.AccountName,
+                    Account = accounts.GetValueOrDefault(status.Bill.AccountId, status.Bill.AccountName),
                     SharedBy = status.Bill.SharedBy
                 });
             }
@@ -78,12 +81,14 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         [Description("Whether to include bills that have ended. Defaults to false.")] bool includeEnded = false,
         CancellationToken cancellationToken = default)
     {
+        Dictionary<Guid, string> accounts = await AccountNamesAsync(cancellationToken);
         List<BillFound> bills = [];
         await foreach (Bill bill in billsService.GetBillsAsync(cancellationToken))
         {
             if (bill.EndedOn is null || includeEnded)
             {
-                bills.Add(new BillFound(bill.Name, bill.Payee, bill.AccountName, bill.Source, bill.Frequency,
+                bills.Add(new BillFound(bill.Name, bill.Payee,
+                    accounts.GetValueOrDefault(bill.AccountId, bill.AccountName), bill.Source, bill.Frequency,
                     bill.ExpectedAmount, bill.MonthlyCost, bill.NextDue, bill.LastPaid, bill.LastPaidOn,
                     bill.StartsOn, bill.EndedOn, bill.SharedBy));
             }
@@ -92,7 +97,8 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         List<BillSuggested> suggestions = [];
         await foreach (BillSuggestion suggestion in billsService.GetSuggestionsAsync(cancellationToken))
         {
-            suggestions.Add(new BillSuggested(suggestion.Name, suggestion.AccountName, suggestion.Frequency,
+            suggestions.Add(new BillSuggested(suggestion.Name,
+                accounts.GetValueOrDefault(suggestion.AccountId, suggestion.AccountName), suggestion.Frequency,
                 suggestion.Amount, suggestion.NextDue));
         }
 
@@ -136,6 +142,13 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
             Note = payments.Count == 0 ? NoBillsDue : null
         };
     }
+
+    /// <summary>
+    /// The user's accounts in words, by id, with their bank.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, string>> AccountNamesAsync(CancellationToken cancellationToken) =>
+        (await accountReader.GetAccountsAsync(cancellationToken)).ToDictionary(static x => x.Id, AccountLabel.For);
 
     /// <summary>
     /// The last day a payment can be due within <paramref name="days"/> from today, null for no limit.

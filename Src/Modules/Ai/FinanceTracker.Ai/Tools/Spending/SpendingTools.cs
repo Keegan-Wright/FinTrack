@@ -43,8 +43,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         [Description(ToolText.Banks)] List<string>? banks = null,
         [Description("Only transactions with one of these tags, from list_tags. Leave out for all.")]
         List<string>? tags = null,
-        [Description("Only transactions with this text in the description, such as a shop's name. Leave out for any.")]
-        string? text = null,
+        [Description(ToolText.Text)] string? text = null,
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters =
@@ -54,7 +53,19 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
             return refusal;
         }
 
-        return await TotalsAsync(from, to, filters, text, cancellationToken);
+        PeriodTotals totals = await TotalsAsync(from, to, filters, text, cancellationToken);
+        List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+        if (tagsNamed.Count == 0)
+        {
+            return totals;
+        }
+
+        if (totals.Transactions == 0)
+        {
+            return ToolText.TagAsText(tagsNamed);
+        }
+
+        return totals with { Note = ToolText.AlsoATag(tagsNamed) };
     }
 
     /// <summary>
@@ -149,8 +160,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         [Description(ToolText.Banks)] List<string>? banks = null,
         [Description("Only transactions with one of these tags, from list_tags. Leave out for all.")]
         List<string>? tags = null,
-        [Description("Only transactions with this text in the description, such as a shop's name. Leave out for any.")]
-        string? text = null,
+        [Description(ToolText.Text)] string? text = null,
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters =
@@ -162,6 +172,18 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
 
         PeriodTotals first = await TotalsAsync(firstFrom, firstTo, filters, text, cancellationToken);
         PeriodTotals second = await TotalsAsync(secondFrom, secondTo, filters, text, cancellationToken);
+        List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+        if (tagsNamed.Count > 0 && first.Transactions == 0 && second.Transactions == 0)
+        {
+            return ToolText.TagAsText(tagsNamed);
+        }
+
+        if (tagsNamed.Count > 0)
+        {
+            first = first with { Note = ToolText.AlsoATag(tagsNamed) };
+            second = second with { Note = ToolText.AlsoATag(tagsNamed) };
+        }
+
         DateOnly start = firstFrom < secondFrom ? firstFrom : secondFrom;
         DateOnly end = firstTo > secondTo ? firstTo : secondTo;
         return new PeriodComparison(first, second, second.MoneyIn - first.MoneyIn, second.MoneyOut - first.MoneyOut,

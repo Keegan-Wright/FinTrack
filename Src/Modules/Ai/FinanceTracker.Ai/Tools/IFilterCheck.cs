@@ -14,6 +14,13 @@ public interface IFilterCheck
     Task<CheckedFilters> CheckAsync(AskedFilters asked, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The user's tags with the name a model gave as text to look for in descriptions, which is never what a tag is.
+    /// </summary>
+    /// <param name="text">The text, null for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<List<string>> TagsNamedAsync(string? text, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The accounts asked for, those with the banks asked for when there are any, or why they can't be used.
     /// </summary>
     /// <param name="accountIds">The accounts, null or empty for all.</param>

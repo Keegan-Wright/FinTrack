@@ -19,7 +19,7 @@ public sealed record BillDue(string Name, string Payee, DateOnly Due, decimal Ex
     public DateOnly? PaidOn { get; init; }
 
     /// <summary>
-    /// The account it's paid from.
+    /// The account it's paid from, with its bank.
     /// </summary>
     public string? Account { get; init; }
 

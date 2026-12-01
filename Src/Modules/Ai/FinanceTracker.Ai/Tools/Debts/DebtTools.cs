@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Infrastructure.Common.Accounts;
 
 namespace FinanceTracker.Ai.Tools.Debts;
 
@@ -8,9 +9,11 @@ namespace FinanceTracker.Ai.Tools.Debts;
 /// Tools for the user's debts.
 /// </summary>
 /// <param name="debtsService">Reads the debts, the same as the debts page.</param>
+/// <param name="accountReader">Reads the accounts, as a card is often taken for a debt.</param>
 /// <param name="timeProvider">The clock, whose time zone the days are in.</param>
 /// <param name="pageLinks">Makes the links to the pages its results can be checked on.</param>
-public sealed class DebtTools(IDebtsService debtsService, TimeProvider timeProvider, PageLinks pageLinks)
+public sealed class DebtTools(IDebtsService debtsService, IAccountReader accountReader, TimeProvider timeProvider,
+    PageLinks pageLinks)
 {
     /// <summary>
     /// How many of a debt's payments a result holds at most.
@@ -30,9 +33,10 @@ public sealed class DebtTools(IDebtsService debtsService, TimeProvider timeProvi
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The debts, or a <see cref="ToolRefusal"/> for one the user doesn't have.</returns>
     [AiTool("get_debts")]
-    [Description("Lists the user's debts, such as loans and credit cards: what's owed, the interest rate, the " +
+    [Description("Lists the debts the user is paying off, such as loans: what's owed, the interest rate, the " +
         "monthly payment and whether each is on track to be paid off. Given a debt's name it also has its payments, " +
-        "its history, and when paying another amount a month would pay it off.")]
+        "its history, and when paying another amount a month would pay it off. For a bank card's balance and limit " +
+        "use list_accounts.")]
     public async Task<object> GetDebtsAsync(
         [Description("A debt's name, for more about it. Leave out for just the list.")] string? name = null,
         [Description("Another amount to pay towards the named debt a month, such as 300, to see when that would pay " +
@@ -61,7 +65,7 @@ public sealed class DebtTools(IDebtsService debtsService, TimeProvider timeProvi
         {
             if (NameMatch.Find(debts, name!, static x => x.Name) is not { } named)
             {
-                return NameMatch.Refuse("debt", name!, debts.Select(static x => x.Name));
+                return await RefuseAsync(name!, debts, cancellationToken);
             }
 
             details = await DetailsAsync(named, monthlyPayment, cancellationToken);
@@ -71,6 +75,28 @@ public sealed class DebtTools(IDebtsService debtsService, TimeProvider timeProvi
         {
             Note = NoteFor(debts, details),
             Details = details
+        };
+    }
+
+    /// <summary>
+    /// Says no debt has a name, or that it's an account's.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="debts">The debts.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ToolRefusal> RefuseAsync(string name, List<Debt> debts, CancellationToken cancellationToken)
+    {
+        ToolRefusal refusal = NameMatch.Refuse("debt", name, debts.Select(static x => x.Name));
+        List<AccountInfo> accounts = await accountReader.GetAccountsAsync(cancellationToken);
+        if (NameMatch.Find(accounts, name, static x => x.Name) is not { } account)
+        {
+            return refusal;
+        }
+
+        return refusal with
+        {
+            Problem = $"{account.Name} is an account or card rather than a debt, so nothing was looked up. Call " +
+                      "list_accounts for its balance and limit."
         };
     }
 
