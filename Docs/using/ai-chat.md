@@ -18,6 +18,10 @@ worked out, and **Stop** ends it.
 
 - Say which dates you mean, e.g. "in May" or "this year". Without any, a model may use all of your history.
 - Use your tag names where you can. Without one that fits, a model picks for you, or asks.
+- Name a bank, an account or a shop to narrow it down, e.g. "at Corner Grocer on my Example Bank accounts". The start of
+  a bank's name is enough.
+- You can ask about your banks, accounts and balances, transactions, bills, budgets, debts, savings goals, net worth,
+  calendar, pay and rules. [What it can read](ai-clients.md#what-it-can-read) is the same as for AI clients.
 - You can have one answer on its way at a time. Moving to another chat stops it, and what had arrived is kept.
 
 ![A question answered, with what it was worked out from](../images/ai-chat-desktop.png)
@@ -33,7 +37,7 @@ worked out, and **Stop** ends it.
 - **Amounts** are looked for in that data. A tick means the amount is there. It doesn't mean it's the right one for your
   question. A warning means it isn't there, so the model worked it out or got it wrong.
 - **Nothing was found** means nothing matched, so a zero isn't an answer.
-- **There's no such tag** means the model asked for a tag you don't have, and was turned away.
+- **There's no such tag** or **bank** means the model asked for one you don't have, and was turned away.
 
 A transaction counts under every tag it has, so amounts for different tags can't be added up.
 
