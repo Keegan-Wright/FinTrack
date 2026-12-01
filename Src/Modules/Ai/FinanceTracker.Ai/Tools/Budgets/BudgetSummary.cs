@@ -43,7 +43,7 @@ public sealed record BudgetSummary(string Name, decimal Available, decimal Spent
     public List<string>? Tags { get; init; }
 
     /// <summary>
-    /// The accounts it covers, empty for all.
+    /// The accounts it covers, empty for all. One the user can't see is named as private.
     /// </summary>
     public List<string>? OnAccounts { get; init; }
 

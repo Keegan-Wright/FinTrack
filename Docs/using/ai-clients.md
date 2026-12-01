@@ -46,7 +46,7 @@ Clients are also told today's date and the currency your amounts are in, so ques
 days and money is shown in your currency.
 
 Accounts and anything else shared with you are included, with who shares them. A shared account's bank is only named,
-without when it needs renewing.
+without when it needs renewing, and its standing orders and direct debits are only there as bills.
 
 **Sort codes, account numbers, IBANs and standing order references are never given as fields of their own.** A card's
 last digits are. Sign-in and security settings, tokens, notifications and other users aren't given at all. Descriptions,

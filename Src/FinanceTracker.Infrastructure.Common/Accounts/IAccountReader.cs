@@ -13,7 +13,8 @@ public interface IAccountReader
     Task<List<AccountInfo>> GetAccountsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// The standing orders and direct debits on the accounts the user sees, by who they pay.
+    /// The standing orders and direct debits on the user's own accounts, by who they pay. Another person's aren't read,
+    /// only the bills that come of them are shared.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
     Task<List<RegularPayment>> GetRegularPaymentsAsync(CancellationToken cancellationToken);

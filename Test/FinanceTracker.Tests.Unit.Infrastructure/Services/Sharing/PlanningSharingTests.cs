@@ -290,6 +290,35 @@ public class PlanningSharingTests : InfrastructureTestBase
     }
 
     [Test]
+    [Arguments(ShareMode.ReadOnly)]
+    [Arguments(ShareMode.AllowChanges)]
+    public async Task ASharedBudget_OnAnAccountThatIsntShared_NeverNamesIt(ShareMode mode)
+    {
+        // Arrange, Sam shares Holiday pot and not Current
+        Budget budget = await Budgets(Sam).AddBudgetAsync(new SaveBudget
+        {
+            Name = "Both", AccountIds = [Account("sam-current"), Account("sam-pot")], MonthlyLimit = 900m
+        }, CancellationToken);
+        await ShareAsync(SharedItemKind.Budget, budget.Id, mode);
+
+        // Act
+        Budget asAlex = await Budgets(Alex).GetBudgetsAsync(CancellationToken).SingleAsync(CancellationToken);
+        Budget asSam = await Budgets(Sam).GetBudgetAsync(budget.Id, CancellationToken);
+
+        // Assert, its owner still sees both names
+        using (Assert.Multiple())
+        {
+            await Assert.That(asAlex.Name).IsEqualTo("Both");
+            await Assert.That(asAlex.AccountNames[Account("sam-current")]).IsEqualTo("A private account");
+            await Assert.That(asAlex.AccountNames[Account("sam-pot")]).IsEqualTo("Holiday pot · Sam Taylor's");
+            await Assert.That(asAlex.AccountChoices.Values).DoesNotContain("Current");
+            await Assert.That(asAlex.AccountChoices.ContainsKey(Account("sam-current")))
+                .IsEqualTo(mode == ShareMode.AllowChanges);
+            await Assert.That(asSam.AccountNames[Account("sam-current")]).IsEqualTo("Current");
+        }
+    }
+
+    [Test]
     public async Task GetAccountsAsync_SamsOwnAndThoseSharedWithThem_ByName()
     {
         // Act

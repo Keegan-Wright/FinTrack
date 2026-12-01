@@ -60,6 +60,28 @@ public class BudgetTextTests
     }
 
     [Test]
+    public async Task Covers_SeveralPrivateAccounts_SaysSoOnce()
+    {
+        // Arrange
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        Budget budget = new()
+        {
+            Id = Guid.NewGuid(), Name = "Food", SharedBy = "Sam Taylor", AccountIds = [first, second],
+            AccountNames = new Dictionary<Guid, string>
+            {
+                [first] = "A private account", [second] = "A private account"
+            }
+        };
+
+        // Act
+        string? covers = BudgetText.Covers(budget, new Dictionary<Guid, string>());
+
+        // Assert
+        await Assert.That(covers).IsEqualTo("All spending on A private account");
+    }
+
+    [Test]
     public async Task Covers_SomeoneElsesBudget_UsesItsOwnTagNames()
     {
         // Arrange

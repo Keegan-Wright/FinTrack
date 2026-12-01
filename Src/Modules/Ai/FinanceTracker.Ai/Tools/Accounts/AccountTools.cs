@@ -35,14 +35,20 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
     /// </summary>
     private const string HowUpToDate =
         "Banks only release these when the user connects or renews, so they're as of asOf and may have changed. " +
-        ToolText.FromBanks;
+        OwnOnly + " " + ToolText.FromBanks;
 
     /// <summary>
     /// Goes with no regular payments.
     /// </summary>
     private const string NoPayments =
         "The banks have given FinTrack no standing orders or direct debits there. They only do so just after the " +
-        "user connects or renews, so there may be some. Say that, rather than that there are none.";
+        "user connects or renews, so there may be some. Say that, rather than that there are none. " + OwnOnly;
+
+    /// <summary>
+    /// Says whose they are.
+    /// </summary>
+    private const string OwnOnly =
+        "These are on the user's own accounts. For accounts another person shares use list_bills.";
 
     /// <summary>
     /// The user's accounts.
@@ -102,8 +108,8 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The payments, or a <see cref="ToolRefusal"/> for an account or bank the user doesn't have.</returns>
     [AiTool("get_regular_payments")]
-    [Description("Lists the standing orders and direct debits set up on the user's accounts, as their banks report " +
-        "them. For bills and subscriptions with what's due and paid use list_bills and get_bills.")]
+    [Description("Lists the standing orders and direct debits set up on the user's own accounts, as their banks " +
+        "report them. For bills and subscriptions with what's due and paid use list_bills and get_bills.")]
     public async Task<object> GetRegularPaymentsAsync(
         [Description(ToolText.AccountIds)] List<Guid>? accountIds = null,
         [Description(ToolText.Banks)] List<string>? banks = null,

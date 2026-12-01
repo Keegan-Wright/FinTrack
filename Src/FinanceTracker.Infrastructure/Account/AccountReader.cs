@@ -90,7 +90,8 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
-        List<BankAccount> accounts = await context.BankAccounts.InView(view)
+        // Their own copy of a joint account is included, though the other person's is the one shown
+        List<BankAccount> accounts = await context.BankAccounts.OwnedBy(UserId)
             .Include(static x => x.StandingOrders)
             .Include(static x => x.DirectDebits)
             .AsSplitQuery()
@@ -100,8 +101,9 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
         List<RegularPayment> payments = [];
         foreach (BankAccount account in accounts)
         {
-            payments.AddRange(account.StandingOrders.Select(x => FromStandingOrder(account, x)));
-            payments.AddRange(account.DirectDebits.Select(x => FromDirectDebit(account, x)));
+            Guid shownId = view.ShownAs(account.Id);
+            payments.AddRange(account.StandingOrders.Select(x => FromStandingOrder(shownId, x)));
+            payments.AddRange(account.DirectDebits.Select(x => FromDirectDebit(shownId, x)));
         }
 
         return payments.OrderBy(static x => x.Payee, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -110,14 +112,14 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
     /// <summary>
     /// A standing order without its reference, which can hold an account or customer number.
     /// </summary>
-    /// <param name="account">The account it's on.</param>
+    /// <param name="accountId">The account it's on, as the user sees it.</param>
     /// <param name="standingOrder">The standing order.</param>
-    private static RegularPayment FromStandingOrder(BankAccount account, StandingOrder standingOrder)
+    private static RegularPayment FromStandingOrder(Guid accountId, StandingOrder standingOrder)
     {
         DateTime? nextOn = DateOrNull(standingOrder.NextPaymentDate);
         return new RegularPayment
         {
-            AccountId = account.Id,
+            AccountId = accountId,
             Kind = RegularPaymentKind.StandingOrder,
             Payee = standingOrder.Payee,
             Status = standingOrder.Status,
@@ -133,14 +135,14 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
     /// <summary>
     /// A direct debit.
     /// </summary>
-    /// <param name="account">The account it's on.</param>
+    /// <param name="accountId">The account it's on, as the user sees it.</param>
     /// <param name="directDebit">The direct debit.</param>
-    private static RegularPayment FromDirectDebit(BankAccount account, DirectDebit directDebit)
+    private static RegularPayment FromDirectDebit(Guid accountId, DirectDebit directDebit)
     {
         DateTime? lastPaidOn = DateOrNull(directDebit.PreviousPaymentDate);
         return new RegularPayment
         {
-            AccountId = account.Id,
+            AccountId = accountId,
             Kind = RegularPaymentKind.DirectDebit,
             Payee = directDebit.Name,
             Status = directDebit.Status,

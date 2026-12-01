@@ -66,7 +66,7 @@ public sealed class BudgetTools(IBudgetsService budgetsService,
             ExpectedByNow = status.ExpectedByNow,
             Rollover = budget?.RolloverMode,
             Tags = budget is null ? null : TagsOf(budget, tags),
-            OnAccounts = budget?.AccountNames.Values.ToList(),
+            OnAccounts = budget?.AccountNames.Values.Distinct().ToList(),
             CoversNothing = status.CoversNothing,
             IsHousehold = status.IsHousehold,
             SharedBy = status.SharedBy

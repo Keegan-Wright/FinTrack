@@ -141,6 +141,23 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task AccountReader_RegularPayments_AreOnlyOnTheUsersOwnAccounts()
+    {
+        // Arrange, on Alex's own and on the one Sam shares
+        await Scenario.Do(s => s.BankAccountScenario.WithStandingOrders("alex-current",
+                new StandingOrderDetailsFaker().Generate() with { Payee = "Alex's gym" }))
+            .Do(s => s.BankAccountScenario.WithStandingOrders("sam-joint",
+                new StandingOrderDetailsFaker().Generate() with { Payee = "Sam's landlord" }));
+
+        // Act
+        List<RegularPayment> payments = await new AccountReader(CurrentUserFor(Alex), DbContextFactory,
+            NullLogger<AccountReader>.Instance, Scope(Alex)).GetRegularPaymentsAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(payments.Select(static x => x.Payee)).IsEquivalentTo(["Alex's gym"]);
+    }
+
+    [Test]
     public async Task Transactions_IncludeTheSharedAccounts_NeverThePrivateOnes()
     {
         // Act

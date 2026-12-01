@@ -39,7 +39,8 @@ public class Budget
     public bool CountsTransfersOut { get; init; }
 
     /// <summary>
-    /// The names of its accounts, by id. One missing has been removed, or is no longer shared with its owner.
+    /// The names of its accounts, by id. One the user can't see is named as private. One missing has been removed,
+    /// or is no longer shared with its owner.
     /// </summary>
     [Description("Names of the budget's accounts, by id, missing for one that's been removed")]
     public Dictionary<Guid, string> AccountNames { get; init; } = [];

@@ -126,6 +126,24 @@ public class JointAccountGapsTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task RegularPaymentsOnTheHiddenCopy_AreItsOwnersOnTheShownOne()
+    {
+        // Arrange, the bank gives each of them the joint account's
+        await Scenario.Do(s => s.BankAccountScenario.WithStandingOrders("sam-joint",
+                new StandingOrderDetailsFaker().Generate() with { Payee = "Rent, from Sam's bank" }))
+            .Do(s => s.BankAccountScenario.WithStandingOrders("alex-joint",
+                new StandingOrderDetailsFaker().Generate() with { Payee = "Rent, from Alex's bank" }));
+
+        // Act
+        List<RegularPayment> payments = await new AccountReader(CurrentUserFor(Alex), DbContextFactory,
+            NullLogger<AccountReader>.Instance, Scope(Alex)).GetRegularPaymentsAsync(CancellationToken);
+
+        // Assert, once, on the copy Alex sees
+        await Assert.That(payments.Select(static x => (x.Payee, x.AccountId)))
+            .IsEquivalentTo([("Rent, from Alex's bank", Account("sam-joint"))]);
+    }
+
+    [Test]
     public async Task FilledTransaction_CanBeTaggedByEither()
     {
         // Arrange

@@ -1,7 +1,7 @@
 namespace FinanceTracker.Ai.Tools.Accounts;
 
 /// <summary>
-/// The standing orders and direct debits on the user's accounts, by who they pay.
+/// The standing orders and direct debits on the user's own accounts, by who they pay.
 /// </summary>
 /// <param name="Payments">The payments, at most <see cref="ToolText.MostRows"/>.</param>
 /// <param name="MoreThanShown">Whether there were more than shown.</param>
