@@ -8,8 +8,10 @@ namespace FinanceTracker.Ai.Tools.Budgets;
 /// Tools for the user's budgets.
 /// </summary>
 /// <param name="budgetsService">Reads the budgets, the same as the budgets page.</param>
+/// <param name="classificationService">Reads the tags.</param>
 /// <param name="pageLinks">Makes the links to the pages its results can be checked on.</param>
-public sealed class BudgetTools(IBudgetsService budgetsService, PageLinks pageLinks)
+public sealed class BudgetTools(IBudgetsService budgetsService,
+    IClassificationService classificationService, PageLinks pageLinks)
 {
     /// <summary>
     /// Goes with a month without any budgets.
@@ -25,20 +27,68 @@ public sealed class BudgetTools(IBudgetsService budgetsService, PageLinks pageLi
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("get_budgets")]
     [Description("Shows how each of the user's budgets is doing in a month: what's available, spent and left, " +
-        "and whether spending is on pace.")]
+        "whether spending is on pace, and the tags and accounts it covers.")]
     public async Task<BudgetMonth> GetBudgetsAsync(
         [Description("The year, such as 2026.")] int year,
         [Description("The month, 1 to 12.")] int month,
         CancellationToken cancellationToken = default)
     {
         BudgetMonthOverview overview = await budgetsService.GetMonthAsync(year, month, cancellationToken);
-        List<BudgetSummary> budgets = overview.Budgets
-            .Select(static x => new BudgetSummary(x.Name, x.Available, x.Spent, x.Remaining, x.OnPace))
-            .ToList();
+        Dictionary<Guid, Budget> setUp = [];
+        await foreach (Budget budget in budgetsService.GetBudgetsAsync(cancellationToken))
+        {
+            setUp[budget.Id] = budget;
+        }
+
+        Dictionary<Guid, string> tags = await TagNames.ReadAsync(classificationService, cancellationToken);
+        List<BudgetSummary> budgets =
+            overview.Budgets.ConvertAll(x => ToSummary(x, setUp.GetValueOrDefault(x.BudgetId), tags));
         return new BudgetMonth(overview.Start, overview.End, budgets, overview.Unbudgeted,
             pageLinks.For($"{ToolLinks.Budgets}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"))
         {
             Note = budgets.Count == 0 ? NoBudgets : null
         };
+    }
+
+    /// <summary>
+    /// What a model sees of a budget.
+    /// </summary>
+    /// <param name="status">How it's doing.</param>
+    /// <param name="budget">How it's set up, null when it isn't known.</param>
+    /// <param name="tags">The names of the user's tags by id.</param>
+    private static BudgetSummary ToSummary(BudgetStatus status, Budget? budget,
+        IReadOnlyDictionary<Guid, string> tags) =>
+        new(status.Name, status.Available, status.Spent, status.Remaining, status.OnPace)
+        {
+            Limit = status.Limit,
+            CarriedIn = status.CarriedIn,
+            Pending = status.Pending,
+            ExpectedByNow = status.ExpectedByNow,
+            Rollover = budget?.RolloverMode,
+            Tags = budget is null ? null : TagsOf(budget, tags),
+            OnAccounts = budget?.AccountNames.Values.ToList(),
+            CoversNothing = status.CoversNothing,
+            IsHousehold = status.IsHousehold,
+            SharedBy = status.SharedBy
+        };
+
+    /// <summary>
+    /// The tags a budget covers by name, those that were deleted left out.
+    /// </summary>
+    /// <param name="budget">The budget.</param>
+    /// <param name="tags">The names of the user's tags by id.</param>
+    private static List<string> TagsOf(Budget budget, IReadOnlyDictionary<Guid, string> tags)
+    {
+        List<string> names = [];
+        foreach (Guid id in budget.TagIds)
+        {
+            // Another person's budget brings its own names
+            if ((budget.TagNames.GetValueOrDefault(id) ?? tags.GetValueOrDefault(id)) is { } name)
+            {
+                names.Add(name);
+            }
+        }
+
+        return names;
     }
 }

@@ -14,4 +14,9 @@ public sealed record TransactionSearch(List<TransactionFound> Transactions, bool
     /// The dates it covers in words.
     /// </summary>
     public required string Period { get; init; }
+
+    /// <summary>
+    /// The accounts it's narrowed to, null for all.
+    /// </summary>
+    public List<string>? OnAccounts { get; init; }
 }

@@ -34,7 +34,7 @@ internal static class ArgumentCheck
 
         string takes = known.Count == 0 ? "nothing" : string.Join(", ", known);
         return new ToolRefusal($"{tool} doesn't take {string.Join(" or ", unknown)}, so nothing was looked up. It " +
-                               $"takes {takes}. Call it again with those only, or use another tool.", null, null)
+                               $"takes {takes}. Call it again with those only, or use another tool.")
         {
             UnknownArguments = unknown
         };

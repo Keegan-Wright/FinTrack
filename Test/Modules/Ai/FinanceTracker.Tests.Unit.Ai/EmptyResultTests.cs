@@ -56,6 +56,10 @@ public class EmptyResultTests : AiToolTestBase
         Services.AddSingleton(debts);
         Services.AddSingleton(goals);
         Services.AddSingleton(netWorth);
+        Services.AddSingleton(Substitute.For<IOpenBankingService>());
+        Services.AddSingleton(Substitute.For<ICalendarService>());
+        Services.AddSingleton(Substitute.For<IRulesService>());
+        Services.AddSingleton(Substitute.For<IClassificationService>());
     }
 
     [Test]
@@ -69,6 +73,14 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_debts", "{}", "no debts in FinTrack")]
     [Arguments("get_savings_goals", "{}", "no savings goals in FinTrack")]
     [Arguments("get_net_worth", "{}", "isn't known")]
+    [Arguments("list_accounts", "{}", "no accounts in FinTrack")]
+    [Arguments("list_banks", "{}", "no banks in FinTrack")]
+    [Arguments("list_bills", "{}", "no bills in FinTrack")]
+    [Arguments("get_regular_payments", "{}", "no standing orders or direct debits")]
+    [Arguments("get_balance_history", "{}", "no balances")]
+    [Arguments("get_days", """{"from":"2026-05-01"}""", "nothing on those days")]
+    [Arguments("get_events", "{}", "no events in FinTrack")]
+    [Arguments("get_rules", "{}", "no rules in FinTrack")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

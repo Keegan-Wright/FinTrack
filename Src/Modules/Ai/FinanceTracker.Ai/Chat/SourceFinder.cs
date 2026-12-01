@@ -19,7 +19,10 @@ internal sealed class SourceFinder
     /// The properties holding what was found, or how many transactions there were.
     /// </summary>
     private static readonly HashSet<string> FoundProperties =
-        ["transactions", "groups", "payments", "debts", "goals"];
+    [
+        "transactions", "groups", "payments", "debts", "goals", "accounts", "banks", "balances", "items", "events",
+        "incomes", "rules", "bills", "suggestions"
+    ];
 
     private readonly Dictionary<string, FunctionCallContent> _calls = [];
     private readonly HashSet<(string Name, string Path, string? Details)> _found = [];

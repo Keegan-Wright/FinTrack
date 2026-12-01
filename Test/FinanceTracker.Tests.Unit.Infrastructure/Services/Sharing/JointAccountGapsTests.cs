@@ -12,6 +12,7 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Accounts;
 using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
@@ -107,6 +108,8 @@ public class JointAccountGapsTests : InfrastructureTestBase
         List<Transaction> asSam = await SeenBy(Sam);
         List<Transaction> asAlex = await SeenBy(Alex);
         AccountAndTransactions samsCard = (await Accounts(Sam)).Single();
+        AccountInfo read = (await new AccountReader(CurrentUserFor(Sam), DbContextFactory,
+            NullLogger<AccountReader>.Instance, Scope(Sam)).GetAccountsAsync(CancellationToken)).Single();
         using (Assert.Multiple())
         {
             await Assert.That(asSam.Select(static x => (x.Description, x.AccountName)))
@@ -115,6 +118,8 @@ public class JointAccountGapsTests : InfrastructureTestBase
                 .Satisfy(x => x.IsEqualTo(Account("sam-joint")));
             await Assert.That(asAlex.Select(static x => x.Description)).IsEquivalentTo(["TESCO", "COFFEE", "RENT"]);
             await Assert.That(samsCard.AccountBalance).IsEqualTo(97m);
+            await Assert.That(read.Balance).IsEqualTo(97m);
+            await Assert.That(read.JointWith).IsEqualTo("Alex Smith");
             await Assert.That(samsCard.Transactions!.Select(static x => x.Description))
                 .IsEquivalentTo(["TESCO", "COFFEE", "RENT"]);
         }

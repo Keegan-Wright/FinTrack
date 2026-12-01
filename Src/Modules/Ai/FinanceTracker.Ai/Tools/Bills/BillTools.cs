@@ -35,7 +35,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("get_bills")]
     [Description("Shows the user's bills, subscriptions and standing orders due in a month: what each was " +
-        "expected to cost, what was paid, and which are late.")]
+        "expected to cost, what was paid, and which are late. For the bills themselves use list_bills.")]
     public async Task<BillMonth> GetBillsAsync(
         [Description("The year, such as 2026.")] int year,
         [Description("The month, 1 to 12.")] int month,
@@ -48,7 +48,12 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
             foreach (BillPeriod period in status.Periods)
             {
                 payments.Add(new BillDue(status.Bill.Name, status.Bill.Payee, period.Due, period.Expected,
-                    period.Paid, period.State));
+                    period.Paid, period.State)
+                {
+                    PaidOn = period.PaidOn,
+                    Account = status.Bill.AccountName,
+                    SharedBy = status.Bill.SharedBy
+                });
             }
         }
 
@@ -59,6 +64,41 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         return new BillMonth(overview.Start, overview.End, overview.Committed, overview.Due, overview.Paid,
             soonestFirst, payments.Count == 0 ? NoBillsDue : ToolText.FromBanks,
             pageLinks.For($"{ToolLinks.Bills}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"));
+    }
+
+    /// <summary>
+    /// The user's bills.
+    /// </summary>
+    /// <param name="includeEnded">Whether those that have ended are given too.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    [AiTool("list_bills")]
+    [Description("Lists the user's bills and subscriptions: who each is paid to, from which account, how often, what " +
+        "it costs and when it was last paid. Also payments that look like a subscription but aren't confirmed.")]
+    public async Task<BillList> ListBillsAsync(
+        [Description("Whether to include bills that have ended. Defaults to false.")] bool includeEnded = false,
+        CancellationToken cancellationToken = default)
+    {
+        List<BillFound> bills = [];
+        await foreach (Bill bill in billsService.GetBillsAsync(cancellationToken))
+        {
+            if (bill.EndedOn is null || includeEnded)
+            {
+                bills.Add(new BillFound(bill.Name, bill.Payee, bill.AccountName, bill.Source, bill.Frequency,
+                    bill.ExpectedAmount, bill.MonthlyCost, bill.NextDue, bill.LastPaid, bill.LastPaidOn,
+                    bill.StartsOn, bill.EndedOn, bill.SharedBy));
+            }
+        }
+
+        List<BillSuggested> suggestions = [];
+        await foreach (BillSuggestion suggestion in billsService.GetSuggestionsAsync(cancellationToken))
+        {
+            suggestions.Add(new BillSuggested(suggestion.Name, suggestion.AccountName, suggestion.Frequency,
+                suggestion.Amount, suggestion.NextDue));
+        }
+
+        return new BillList(bills.Take(ToolText.MostRows).ToList(), bills.Count > ToolText.MostRows,
+            bills.Sum(static x => x.MonthlyCost), suggestions.Take(ToolText.MostRows).ToList(),
+            bills.Count == 0 ? ToolText.NoneKept("bills") : ToolText.FromBanks, pageLinks.For(ToolLinks.Bills));
     }
 
     /// <summary>

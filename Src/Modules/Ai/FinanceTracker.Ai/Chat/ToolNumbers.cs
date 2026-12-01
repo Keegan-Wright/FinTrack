@@ -8,7 +8,7 @@ internal static class ToolNumbers
     /// <summary>
     /// The counts.
     /// </summary>
-    private static readonly HashSet<string> Counts = ["transactions"];
+    private static readonly HashSet<string> Counts = ["transactions", "position", "monthsLeft"];
 
     /// <summary>
     /// How the names of percentages end.

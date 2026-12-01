@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Infrastructure.Common.Accounts;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using TUnit.Assertions.Enums;
@@ -12,7 +13,7 @@ namespace FinanceTracker.Tests.Unit.Ai;
 
 public class SpendingToolsTests : AiToolTestBase
 {
-    private static readonly Guid Account = Guid.NewGuid();
+    private static readonly AccountInfo Current = Account("Current", "Example Bank");
 
     private readonly IReportService _reportService = Substitute.For<IReportService>();
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -25,9 +26,7 @@ public class SpendingToolsTests : AiToolTestBase
             .Returns(_ => new[] { "Eating out", "Takeaways", "Restaurants" }
                 .Select(static x => new TransactionTagFilter { Tag = x })
                 .ToAsyncEnumerable());
-        _transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => new[] { new TransactionAccountFilter { AccountId = Account, AccountName = "Current" } }
-                .ToAsyncEnumerable());
+        HasAccounts(Current);
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
     }
@@ -79,18 +78,20 @@ public class SpendingToolsTests : AiToolTestBase
     }
 
     /// <summary>
-    /// What a tool takes for some tags, no more as it refuses anything else.
+    /// What a tool takes for some filters, no more as it refuses anything else.
     /// </summary>
-    private static object Arguments(string tool, string[] tags)
+    private static object Arguments(string tool, string[]? tags = null, string[]? banks = null, string? text = null)
     {
         if (tool == "get_totals")
         {
-            return new { tags };
+            return new { tags, banks, text };
         }
 
         return new
         {
             tags,
+            banks,
+            text,
             firstFrom = "2026-01-01",
             firstTo = "2026-01-31",
             secondFrom = "2026-02-01",
@@ -115,6 +116,108 @@ public class SpendingToolsTests : AiToolTestBase
         await Assert.That(totals.GetProperty("net").GetDecimal()).IsEqualTo(1249.5m);
         await Assert.That(totals.GetProperty("transactions").GetInt32()).IsEqualTo(12);
         await Assert.That(totals.GetProperty("link").GetString()).IsEqualTo("/Reports#from=2026-05-01&to=2026-05-31");
+    }
+
+    [Test]
+    [Arguments("get_totals")]
+    [Arguments("compare_periods")]
+    public async Task Bank_IsTheAccountsWithIt(string tool)
+    {
+        // Arrange, the same name with two banks
+        AccountInfo savings = Account("Savings", "Example Bank UK");
+        AccountInfo elsewhere = Account("Current", "Other Bank");
+        HasAccounts(Current, savings, elsewhere);
+        List<FilterTransactions> filters = [];
+        _reportService.GetSpentInTimePeriodReportAsync(Arg.Do<FilterTransactions>(filters.Add),
+                Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
+        // Act
+        JsonElement result = await CallAsync(tool, Arguments(tool, banks: ["example bank"], text: "Corner Grocer"));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(filters).IsNotEmpty();
+            foreach (FilterTransactions filter in filters)
+            {
+                await Assert.That(filter.AccountIds!).IsEquivalentTo([Current.Id, savings.Id]);
+                await Assert.That(filter.SearchTerm).IsEqualTo("Corner Grocer");
+            }
+
+            await Assert.That(result.GetProperty("link").GetString()).Contains($"account={savings.Id}")
+                .And.Contains("text=Corner%20Grocer").And.DoesNotContain(elsewhere.Id.ToString());
+        }
+    }
+
+    [Test]
+    public async Task GetTotals_SaysTheAccountsAndTextItsNarrowedTo()
+    {
+        // Arrange
+        HasAccounts(Current with { SharedBy = "Jane Doe" });
+
+        // Act
+        JsonElement totals = await CallAsync("get_totals", new { banks = new[] { "Example Bank" }, text = "Grocer" });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(totals.GetProperty("onAccounts")[0].GetString())
+                .IsEqualTo("Current (Example Bank, shared by Jane Doe)");
+            await Assert.That(totals.GetProperty("text").GetString()).IsEqualTo("Grocer");
+        }
+    }
+
+    [Test]
+    [Arguments("get_totals", "Nowhere")]
+    [Arguments("compare_periods", "Nowhere")]
+    // Part of a word isn't the bank
+    [Arguments("get_totals", "Exam")]
+    public async Task UnknownBank_IsRefusedWithTheBanksThereAre(string tool, string bank)
+    {
+        // Act
+        JsonElement refusal = await CallAsync(tool, Arguments(tool, banks: [bank]));
+
+        // Assert
+        _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
+        using (Assert.Multiple())
+        {
+            await Assert.That(refusal.GetProperty("problem").GetString()).Contains($"a bank called {bank},");
+            await Assert.That(refusal.GetProperty("banks")[0].GetString()).IsEqualTo("Example Bank");
+        }
+    }
+
+    [Test]
+    public async Task AccountNotWithTheBank_IsRefusedRatherThanAllAccounts()
+    {
+        // Arrange
+        HasAccounts(Current, Account("Savings", "Other Bank"));
+
+        // Act
+        JsonElement refusal = await CallAsync("get_totals",
+            new { accountIds = new[] { Current.Id }, banks = new[] { "Other Bank" } });
+
+        // Assert
+        _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
+        await Assert.That(refusal.GetProperty("problem").GetString()).Contains("None of those accounts");
+    }
+
+    [Test]
+    public async Task GetSpendingBreakdown_ByAccount_SaysTheBank()
+    {
+        // Arrange
+        _reportService.GetAccountBreakdownReportAsync(
+                Arg.Is<FilterTransactions>(x => x.AccountIds!.Single() == Current.Id), Arg.Any<CancellationToken>())
+            .Returns(new[] { new SpentInAccountReport { AccountId = Current.Id, AccountName = "Current" } }
+                .ToAsyncEnumerable());
+
+        // Act
+        JsonElement breakdown =
+            await CallAsync("get_spending_breakdown", new { by = "Account", banks = new[] { "Example Bank" } });
+
+        // Assert
+        await Assert.That(breakdown.GetProperty("groups")[0].GetProperty("name").GetString())
+            .IsEqualTo("Current (Example Bank)");
     }
 
     [Test]
@@ -150,12 +253,15 @@ public class SpendingToolsTests : AiToolTestBase
 
         // Act
         await CallAsync("get_totals",
-            new { from = "2026-05-01", to = "2026-05-31", accountIds = new[] { Account }, tags = new[] { "Takeaways" } });
+            new
+            {
+                from = "2026-05-01", to = "2026-05-31", accountIds = new[] { Current.Id }, tags = new[] { "Takeaways" }
+            });
 
         // Assert
         await Assert.That(filter!.FromDate).IsEqualTo(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(filter.ToDate).IsEqualTo(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc).AddTicks(-1));
-        await Assert.That(filter.AccountIds!).IsEquivalentTo([Account]);
+        await Assert.That(filter.AccountIds!).IsEquivalentTo([Current.Id]);
         await Assert.That(filter.Tags!).IsEquivalentTo(["Takeaways"]);
     }
 
@@ -176,7 +282,8 @@ public class SpendingToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(byTag.GetProperty("note").GetString()).Contains("Never add them up");
-            await Assert.That(byAccount.TryGetProperty("note", out _)).IsFalse();
+            await Assert.That(byAccount.GetProperty("note").GetString())
+                .Contains("transfers between the user's accounts");
         }
     }
 

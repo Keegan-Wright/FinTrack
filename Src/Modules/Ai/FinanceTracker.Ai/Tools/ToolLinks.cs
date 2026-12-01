@@ -56,11 +56,21 @@ internal static class ToolLinks
     public const string NetWorth = "/NetWorth";
 
     /// <summary>
+    /// The calendar page.
+    /// </summary>
+    public const string Calendar = "/Calendar";
+
+    /// <summary>
+    /// The rules page.
+    /// </summary>
+    public const string Rules = "/Rules";
+
+    /// <summary>
     /// Every page above.
     /// </summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, Accounts, Budgets, Bills, Debts, SavingsGoals,
-        NetWorth
+        NetWorth, Calendar, Rules
     ];
 }

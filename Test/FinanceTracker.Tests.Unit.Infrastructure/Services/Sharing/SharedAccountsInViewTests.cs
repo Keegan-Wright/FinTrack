@@ -12,6 +12,7 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Calendar;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Accounts;
 using FinanceTracker.Infrastructure.Dashboard;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.NetWorth;
@@ -125,6 +126,18 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
             await Assert.That(accounts.Single(static x => x.AccountName == "Joint").Transactions!
                 .Select(static x => x.Description)).IsEquivalentTo(["Groceries"]);
         }
+    }
+
+    [Test]
+    public async Task AccountReader_ReadsTheSharedAccountAndWhoSharesIt_NeverThePrivateOne()
+    {
+        // Act
+        List<AccountInfo> accounts = await new AccountReader(CurrentUserFor(Alex), DbContextFactory,
+            NullLogger<AccountReader>.Instance, Scope(Alex)).GetAccountsAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(accounts.Select(static x => (x.Name, x.SharedBy)))
+            .IsEquivalentTo([("Alex current", null), ("Joint", "Sam Taylor")]);
     }
 
     [Test]

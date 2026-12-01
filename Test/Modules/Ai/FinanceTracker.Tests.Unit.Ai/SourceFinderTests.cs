@@ -21,11 +21,20 @@ public class SourceFinderTests
     [Arguments("compare_periods",
         """{"firstFrom":"2025-01-01","firstTo":"2025-12-31","secondFrom":"2026-01-01","secondTo":"2026-11-29"}""",
         "1 Jan 2025 to 31 Dec 2025 against 1 Jan 2026 to 29 Nov 2026")]
-    [Arguments("get_totals", """{"text":"City Rail","by":"Tag"}""", "all dates")]
+    [Arguments("get_totals", """{"by":"Tag"}""", "all dates")]
     [Arguments("get_spending_breakdown", """{"by":"Tag","tags":["Groceries"]}""", "by tag, all dates")]
     [Arguments("get_bills", """{"year":2026,"month":11}""", "month 11 of 2026")]
     [Arguments("get_upcoming_payments", """{"days":14}""", "next 14 days")]
     [Arguments("get_debts", "{}", null)]
+    [Arguments("get_debts", """{"name":"Car loan"}""", "Car loan")]
+    [Arguments("get_totals", """{"text":"City Rail","banks":["Example Bank"]}""",
+        "\"City Rail\", Example Bank, all dates")]
+    [Arguments("search_transactions", """{"direction":"Out","minAmount":50}""", "money out, 50 or more, all dates")]
+    [Arguments("get_balance_history", "{}", "last 12 months")]
+    [Arguments("get_balance_history", """{"from":"2026-05-03","to":"2026-05-03"}""", "3 May 2026")]
+    [Arguments("get_days", """{"from":"2026-05-03","kinds":["Event"]}""", "event, 3 May 2026")]
+    [Arguments("get_days", """{"from":"2026-05-03","to":"2026-05-09"}""", "3 May 2026 to 9 May 2026")]
+    [Arguments("get_regular_payments", """{"banks":["Example Bank"]}""", "Example Bank")]
     public async Task Find_SaysWhatTheCallAskedFor(string tool, string arguments, string? expected)
     {
         // Arrange
