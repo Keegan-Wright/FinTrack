@@ -35,6 +35,17 @@ public class TransactionFilterLinkTests
     }
 
     [Test]
+    public async Task IsEmpty_NoFilters_IsTrue() =>
+        await Assert.That(TransactionFilterLink.Read("https://fintrack.example.test/Transactions").IsEmpty).IsTrue();
+
+    [Test]
+    [Arguments("https://fintrack.example.test/Transactions#from=2026-05-01")]
+    [Arguments("https://fintrack.example.test/Transactions#tag=Groceries")]
+    [Arguments("https://fintrack.example.test/Transactions#text=Super")]
+    public async Task IsEmpty_AnyFilter_IsFalse(string address) =>
+        await Assert.That(TransactionFilterLink.Read(address).IsEmpty).IsFalse();
+
+    [Test]
     public async Task Write_NoFilters_IsEmpty() =>
         await Assert.That(new TransactionFilterLink().Write()).IsEmpty();
 

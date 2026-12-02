@@ -72,6 +72,39 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Opened_WithoutFilters_LoadsTheLast30Days()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+
+        // Act
+        await RenderPageAsync();
+
+        // Assert, 4 November less 30 days, through to the end of today
+        _transactionsService.Received(1).GetAllTransactionsAsync(
+            Arg.Is<FilterTransactions>(static x =>
+                x.FromDate == new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Utc) &&
+                x.ToDate!.Value.Date == new DateTime(2026, 11, 4)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Link_WithATagOnly_SearchesAllTime()
+    {
+        // Arrange, e.g. from a tag's page, which wants every transaction with it
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Transactions#tag=Groceries");
+
+        // Act
+        await RenderPageAsync();
+
+        // Assert
+        _transactionsService.Received(1).GetAllTransactionsAsync(
+            Arg.Is<FilterTransactions>(static x => x.FromDate == null && x.ToDate == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Link_WithFilters_OpensWithThemChosenAndApplied()
     {
         // Arrange

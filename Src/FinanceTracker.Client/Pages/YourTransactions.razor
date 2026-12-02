@@ -252,8 +252,12 @@
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
-        // Before anything's awaited, the filter bar starts with them
-        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri));
+        // Before anything's awaited, the filter bar starts with them. Opened without any, the last month rather than
+        // years of history, which the date field's Any time brings back
+        TransactionFilterLink link = TransactionFilterLink.Read(NavigationManager.Uri);
+        _filters = link.IsEmpty
+            ? ActiveTransactionFilters.Recent(TimeProvider.GetLocalNow().DateTime)
+            : ActiveTransactionFilters.From(link);
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
     }

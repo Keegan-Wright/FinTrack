@@ -215,7 +215,7 @@ public partial class TransactionActionTests : UiTestBase
         SignedInUser user = await RegisterSeededUserAsync();
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Transactions");
-        await WaitUntilLoadedAsync(page);
+        await ShowAnyTimeAsync(page);
         ILocator rows = page.Locator(".ft-transaction");
         await Assertions.Expect(rows).ToHaveCountAsync(50);
 
@@ -233,7 +233,7 @@ public partial class TransactionActionTests : UiTestBase
         SignedInUser user = await RegisterSeededUserAsync();
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
-        await WaitUntilLoadedAsync(page);
+        await ShowAnyTimeAsync(page);
         await Assertions.Expect(page.GetByText($"1-50 of {SeededTransactionCount}")).ToBeVisibleAsync();
 
         // Act
@@ -243,6 +243,19 @@ public partial class TransactionActionTests : UiTestBase
         await Assertions.Expect(page.GetByText($"51-{SeededTransactionCount} of {SeededTransactionCount}"))
             .ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText(SeededUser.Pay)).ToHaveCountAsync(0);
+    }
+
+    /// <summary>
+    /// Every transaction rather than the last 30 days the page opens on, chosen in the date field and applied as a
+    /// person does.
+    /// </summary>
+    private static async Task ShowAnyTimeAsync(IPage page)
+    {
+        await WaitUntilLoadedAsync(page);
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Choose dates" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+        await Button(page, "Apply").ClickAsync();
+        await WaitUntilLoadedAsync(page);
     }
 
     // The named ones, the three phone payments and the made-up ones

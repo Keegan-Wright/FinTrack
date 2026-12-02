@@ -49,4 +49,5 @@ than against FinTrack itself, so a longer password matters more here.
 
 ## Transactions as a spreadsheet
 
-For just some of your transactions, filter the **Transactions** page to what you want and press **Export CSV**.
+For just some of your transactions, filter the **Transactions** page to what you want and press **Export CSV**. The
+page opens on the last 30 days, so for all of them choose **Any time** under the dates and press **Apply** first.
