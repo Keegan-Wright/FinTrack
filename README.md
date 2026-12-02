@@ -50,7 +50,8 @@ goes and plan what's coming.
 | Background jobs | Quartz.NET |
 | Open banking | TrueLayer |
 | Exports and email | QuestPDF, MailKit |
-| Running locally | .NET Aspire, Mailpit |
+| AI, in the `-ai` image | Ollama, Microsoft.Extensions.AI, OllamaSharp, the MCP C# SDK, Markdig |
+| Running locally | .NET Aspire, Mailpit, Ollama in the AI build |
 | Observability | OpenTelemetry |
 | Tests | TUnit, bUnit, Playwright, WireMock |
 
