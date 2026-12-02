@@ -30,6 +30,7 @@ public abstract class AiServiceTestBase : UnitTestBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
+        ContextFactory.Dispose();
         GC.SuppressFinalize(this);
     }
 

@@ -5,9 +5,28 @@ using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services;
 
-public class ColumnEncryptionServiceTests : UnitTestBase
+public sealed class ColumnEncryptionServiceTests : UnitTestBase, IDisposable
 {
     private readonly ColumnEncryptionService _subject = new(TestEncryptionKeys.Keyring());
+
+    public void Dispose() => _subject.Dispose();
+
+    [Test]
+    public async Task Decrypt_ManyThreadsAtOnce_EachGetsItsOwnValueBack()
+    {
+        // Arrange, each thread reuses its own AES-GCM, sharing one would mix up or fail values
+        List<string> values = Enumerable.Range(0, 200).Select(static x => $"value {x}").ToList();
+        List<string> encrypted = values.Select(_subject.Encrypt).ToList();
+
+        // Act
+        string?[] decrypted = new string?[values.Count * 50];
+        Parallel.For(0, decrypted.Length, new ParallelOptions { MaxDegreeOfParallelism = 16 },
+            index => decrypted[index] = _subject.Decrypt<string>(encrypted[index % values.Count]));
+
+        // Assert
+        await Assert.That(decrypted.Select((value, index) => value == values[index % values.Count]))
+            .DoesNotContain(false);
+    }
 
     [Test]
     public async Task Encrypt_ValidValue_IsPrefixedWithTheCurrentKeyAndHidesThePlaintext()
