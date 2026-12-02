@@ -64,6 +64,10 @@ the browser's calls through `ApiJson.Options` and the server through its JSON op
 Add a new request or response type to `ApiJsonContext`. One left out still works, through reflection, only slower, so
 `ApiJsonContextTests` checks every type the service interfaces send or return is there.
 
+What pages hand from the prerender to the browser with `[PersistentState]` works the same way, through
+`PageStateSerializer` and its own `PageStateJsonContext` in `FinanceTracker.Client/State`. Add a new persisted
+property's type there, `PageStateJsonContextTests` checks every one is.
+
 ## Modules
 
 A module is a feature only some installs want, built into its own variant of the image rather than switched off in every one. Each

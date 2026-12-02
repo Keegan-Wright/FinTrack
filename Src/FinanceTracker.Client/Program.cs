@@ -6,6 +6,7 @@ using FinanceTracker.Client.Api;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Client.Diagnostics;
+using FinanceTracker.Client.State;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -45,6 +46,7 @@ public static partial class Program
         builder.Services.AddAuthorizationCore();
         builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddAuthenticationStateDeserialization();
+        builder.Services.AddPageStateJson();
 
         AddFinanceTrackerServices(builder.Services);
         AddFinanceTrackerValidators(builder.Services);
