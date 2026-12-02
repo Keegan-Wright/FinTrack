@@ -13,9 +13,10 @@ public class AiToolsTests : AiToolTestBase
 
         // Assert
         await Assert.That(names).IsEquivalentTo([
-            "compare_periods", "get_bills", "get_budgets", "get_debts", "get_net_worth", "get_savings_goals",
-            "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts", "list_tags",
-            "search_transactions"
+            "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_days", "get_debts",
+            "get_events", "get_net_worth", "get_pay", "get_regular_payments", "get_rules", "get_savings_goals",
+            "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts",
+            "list_banks", "list_bills", "list_tags", "search_transactions"
         ]);
     }
 
@@ -77,13 +78,13 @@ public class AiToolsTests : AiToolTestBase
     public async Task InvokeAsync_ArgumentItDoesntTake_IsRefusedAndNothingLookedUp()
     {
         // Act, with no services to look anything up with
-        JsonElement result = await CallAsync("get_totals", new { text = "City Rail", from = "2026-06-01" });
+        JsonElement result = await CallAsync("get_totals", new { shop = "City Rail", from = "2026-06-01" });
 
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(result.GetProperty("problem").GetString()).Contains("doesn't take text");
-            await Assert.That(result.GetProperty("unknownArguments")[0].GetString()).IsEqualTo("text");
+            await Assert.That(result.GetProperty("problem").GetString()).Contains("doesn't take shop");
+            await Assert.That(result.GetProperty("unknownArguments")[0].GetString()).IsEqualTo("shop");
         }
     }
 

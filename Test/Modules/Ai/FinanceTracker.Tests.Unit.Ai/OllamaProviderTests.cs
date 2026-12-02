@@ -62,6 +62,29 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
     }
 
     [Test]
+    // Ollama's own, then Jinja, each looking at whether to think
+    [Arguments("{{ if .Think }}<think>{{ end }}", true)]
+    [Arguments("{% if enable_thinking %}<think>{% endif %}", true)]
+    [Arguments("assistant <think>", false)]
+    public async Task GetAbilitiesAsync_ThinkingOnlyCountsWhenItCanBeTurnedOff(string template, bool thinking)
+    {
+        // Arrange
+        _ollama.Answer("/api/show", JsonSerializer.Serialize(new
+        {
+            details = new { },
+            model_info = new { },
+            template,
+            capabilities = new[] { "completion", "tools", "thinking" }
+        }));
+
+        // Act
+        AiModelAbilities abilities = await _ollama.Provider().GetAbilitiesAsync("any", CancellationToken);
+
+        // Assert
+        await Assert.That(abilities.Thinking).IsEqualTo(thinking);
+    }
+
+    [Test]
     public async Task GetAbilitiesAsync_NotInstalled_IsNone()
     {
         // Arrange

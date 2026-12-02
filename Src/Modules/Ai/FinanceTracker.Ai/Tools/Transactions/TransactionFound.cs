@@ -12,4 +12,35 @@ namespace FinanceTracker.Ai.Tools.Transactions;
 /// <param name="Pending">Whether the bank hasn't settled it yet.</param>
 /// <param name="IsTransfer">Whether it's a transfer between the user's own accounts, left out of totals.</param>
 public sealed record TransactionFound(DateOnly Date, string Description, decimal Amount, string Currency,
-    string Account, List<string> Tags, bool Pending, bool IsTransfer);
+    string Account, List<string> Tags, bool Pending, bool IsTransfer)
+{
+    /// <summary>
+    /// The bank the account is with, null when it isn't known.
+    /// </summary>
+    public string? Bank { get; init; }
+
+    /// <summary>
+    /// Who shares the account with the user, null when it's their own.
+    /// </summary>
+    public string? SharedBy { get; init; }
+
+    /// <summary>
+    /// The account or household member a transfer went to or came from, if known.
+    /// </summary>
+    public string? TransferWith { get; init; }
+
+    /// <summary>
+    /// The bill it pays, if any.
+    /// </summary>
+    public string? Bill { get; init; }
+
+    /// <summary>
+    /// The debt it pays off, if any.
+    /// </summary>
+    public string? Debt { get; init; }
+
+    /// <summary>
+    /// The parts it's split into, null when it isn't.
+    /// </summary>
+    public List<SplitFound>? Splits { get; init; }
+}

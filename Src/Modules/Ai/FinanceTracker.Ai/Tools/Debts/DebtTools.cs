@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Infrastructure.Common.Accounts;
 
 namespace FinanceTracker.Ai.Tools.Debts;
 
@@ -8,28 +9,152 @@ namespace FinanceTracker.Ai.Tools.Debts;
 /// Tools for the user's debts.
 /// </summary>
 /// <param name="debtsService">Reads the debts, the same as the debts page.</param>
+/// <param name="accountReader">Reads the accounts, as a card is often taken for a debt.</param>
+/// <param name="timeProvider">The clock, whose time zone the days are in.</param>
 /// <param name="pageLinks">Makes the links to the pages its results can be checked on.</param>
-public sealed class DebtTools(IDebtsService debtsService, PageLinks pageLinks)
+public sealed class DebtTools(IDebtsService debtsService, IAccountReader accountReader, TimeProvider timeProvider,
+    PageLinks pageLinks)
 {
     /// <summary>
-    /// The user's debts.
+    /// How many of a debt's payments a result holds at most.
     /// </summary>
+    public const int MostPayments = 20;
+
+    /// <summary>
+    /// How many of the days a debt's history has a result holds at most.
+    /// </summary>
+    public const int MostMonths = 24;
+
+    /// <summary>
+    /// The user's debts, with more about one of them when it's named.
+    /// </summary>
+    /// <param name="name">The debt to give more about.</param>
+    /// <param name="monthlyPayment">Another amount to pay a month.</param>
     /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The debts, or a <see cref="ToolRefusal"/> for one the user doesn't have.</returns>
     [AiTool("get_debts")]
-    [Description("Lists the user's debts, such as loans and credit cards: what's owed, the interest rate, the " +
-        "monthly payment and whether each is on track to be paid off.")]
-    public async Task<DebtList> GetDebtsAsync(CancellationToken cancellationToken = default)
+    [Description("Lists the debts the user is paying off, such as loans: what's owed, the interest rate, the " +
+        "monthly payment and whether each is on track to be paid off. Given a debt's name it also has its payments, " +
+        "its history, and when paying another amount a month would pay it off. For a bank card's balance and limit " +
+        "use list_accounts.")]
+    public async Task<object> GetDebtsAsync(
+        [Description("A debt's name, for more about it. Leave out for just the list.")] string? name = null,
+        [Description("Another amount to pay towards the named debt a month, such as 300, to see when that would pay " +
+            "it off. Needs name.")]
+        decimal? monthlyPayment = null,
+        CancellationToken cancellationToken = default)
     {
-        List<DebtSummary> debts = [];
+        List<Debt> debts = [];
         await foreach (Debt debt in debtsService.GetDebtsAsync(cancellationToken))
         {
-            debts.Add(new DebtSummary(debt.Name, debt.Lender, debt.Owed, debt.PaidOffPercent, debt.InterestRate,
-                debt.MonthlyPayment, debt.PayOffGoal, debt.OnTrack));
+            debts.Add(debt);
         }
 
-        return new DebtList(debts, debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts))
+        bool isNamed = !string.IsNullOrWhiteSpace(name);
+        if (monthlyPayment is <= 0 || (monthlyPayment is not null && !isNamed))
         {
-            Note = debts.Count == 0 ? ToolText.NoneKept("debts") : null
+            return new ToolRefusal("monthlyPayment has to be more than 0 and needs a debt's name, so nothing was " +
+                                   "looked up. Call again with both.")
+            {
+                Names = debts.ConvertAll(static x => x.Name)
+            };
+        }
+
+        DebtDetails? details = null;
+        if (isNamed)
+        {
+            if (NameMatch.Find(debts, name!, static x => x.Name) is not { } named)
+            {
+                return await RefuseAsync(name!, debts, cancellationToken);
+            }
+
+            details = await DetailsAsync(named, monthlyPayment, cancellationToken);
+        }
+
+        return new DebtList(debts.ConvertAll(ToSummary), debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts))
+        {
+            Note = NoteFor(debts, details),
+            Details = details
         };
+    }
+
+    /// <summary>
+    /// Says no debt has a name, or that it's an account's.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="debts">The debts.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ToolRefusal> RefuseAsync(string name, List<Debt> debts, CancellationToken cancellationToken)
+    {
+        ToolRefusal refusal = NameMatch.Refuse("debt", name, debts.Select(static x => x.Name));
+        List<AccountInfo> accounts = await accountReader.GetAccountsAsync(cancellationToken);
+        if (NameMatch.Find(accounts, name, static x => x.Name) is not { } account)
+        {
+            return refusal;
+        }
+
+        return refusal with
+        {
+            Problem = $"{account.Name} is an account or card rather than a debt, so nothing was looked up. Call " +
+                      "list_accounts for its balance and limit."
+        };
+    }
+
+    /// <summary>
+    /// What to say about the debts, null for nothing.
+    /// </summary>
+    /// <param name="debts">The debts.</param>
+    /// <param name="details">More about one of them, null for none.</param>
+    private static string? NoteFor(List<Debt> debts, DebtDetails? details)
+    {
+        if (debts.Count == 0)
+        {
+            return ToolText.NoneKept("debts");
+        }
+
+        return details is null ? null : ToolText.FromBanks;
+    }
+
+    /// <summary>
+    /// What a model sees of a debt.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    private static DebtSummary ToSummary(Debt debt) => new(debt.Name, debt.Lender, debt.Owed, debt.PaidOffPercent,
+        debt.InterestRate, debt.MonthlyPayment, debt.PayOffGoal, debt.OnTrack)
+    {
+        PaidOffOn = debt.Forecast.PaidOffOn,
+        InterestLeft = debt.Forecast.Interest,
+        FollowsAccount = debt.AccountName,
+        SharedBy = debt.SharedBy
+    };
+
+    /// <summary>
+    /// More about a debt.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    /// <param name="monthlyPayment">Another amount to pay a month, null for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<DebtDetails> DetailsAsync(Debt debt, decimal? monthlyPayment,
+        CancellationToken cancellationToken)
+    {
+        DebtDetail detail = await debtsService.GetDebtAsync(debt.Id, cancellationToken);
+        List<DebtPaymentFound> payments = detail.Payments
+            .Take(MostPayments)
+            .Select(x => new DebtPaymentFound(LocalDay.Of(timeProvider, x.PaidAt), x.Amount, x.AccountName,
+                x.Description))
+            .ToList();
+        List<DebtOwed> history = detail.History
+            .TakeLast(MostMonths)
+            .Select(static x => new DebtOwed(x.On, x.Owed))
+            .ToList();
+        DebtAtPayment? atAnotherPayment = null;
+        if (monthlyPayment is { } payment)
+        {
+            DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, payment, cancellationToken);
+            atAnotherPayment = new DebtAtPayment(payment, forecast.PaidOffOn, forecast.Months, forecast.Interest);
+        }
+
+        return new DebtDetails(debt.Name, debt.StartingBalance, debt.StartedOn, debt.Paid, payments,
+            detail.Payments.Count > MostPayments, history, atAnotherPayment);
     }
 }

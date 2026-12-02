@@ -129,8 +129,9 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
 
     /// <summary>
     /// Where a template looks at whether to think, rather than at the thinking in an earlier message.
+    /// Ollama's own templates and Jinja ones name it differently.
     /// </summary>
-    [GeneratedRegex(@"\.Think\b")]
+    [GeneratedRegex(@"\.Think\b|\benable_thinking\b")]
     private static partial Regex ThinkAskedForRegex();
 
     /// <summary>

@@ -17,6 +17,11 @@ public class RefusalFinderTests
         "Looked for an account that isn't there")]
     [Arguments("""{"text":"City Rail"}""", """{"problem":"No text","unknownArguments":["text"]}""",
         "Totals can't be looked up by text")]
+    [Arguments("""{"banks":["example","Nowhere"]}""", """{"problem":"No bank","banks":["Example Bank"]}""",
+        "Looked for Nowhere, there's no such bank")]
+    [Arguments("""{"name":"boat"}""", """{"problem":"No one","names":["Car loan"]}""",
+        "Looked for boat in totals, it isn't clear which")]
+    [Arguments("{}", """{"problem":"Too many days"}""", "Totals couldn't be looked up that way")]
     [Arguments("""{"tags":["Restaurants"]}""", """{"moneyOut":5,"link":"/Reports"}""", null)]
     public async Task Find_SaysWhatWasRefused(string arguments, string result, string? expected)
     {

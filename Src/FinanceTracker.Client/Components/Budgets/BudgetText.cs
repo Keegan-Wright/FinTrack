@@ -120,12 +120,13 @@ public static class BudgetText
             : null;
 
     /// <summary>
-    /// The names of <paramref name="ids"/> found in <paramref name="names"/>, in order, e.g. <c>Joint, Current</c>.
+    /// The names of <paramref name="ids"/> found in <paramref name="names"/>, in order, each name once,
+    /// e.g. <c>Joint, Current</c>.
     /// </summary>
     /// <param name="ids">The ids.</param>
     /// <param name="names">The names by id.</param>
     private static string Names(IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, string> names) =>
-        string.Join(", ", ids.Where(names.ContainsKey).Select(x => names[x]));
+        string.Join(", ", ids.Where(names.ContainsKey).Select(x => names[x]).Distinct());
 
     /// <summary>
     /// For screen readers, e.g. <c>Groceries, £120.00 of £400.00 spent</c>.

@@ -11,10 +11,9 @@ namespace FinanceTracker.AppHost.Ollama;
 internal static class OllamaExtensions
 {
     /// <summary>
-    /// The models pulled on first start when <c>Ollama:Model</c> doesn't say, small and able to call tools. One thinks
-    /// before it answers and one doesn't.
+    /// The models pulled on first start when <c>Ollama:Model</c> doesn't say, the two the docs recommend.
     /// </summary>
-    private const string DefaultModels = "qwen3:4b,granite4:3b";
+    private const string DefaultModels = "qwen3.5:9b,qwen3.5:4b";
 
     /// <summary>
     /// The tokens a model reads at once when <c>Ollama:ContextLength</c> doesn't say. Ollama's own default is too

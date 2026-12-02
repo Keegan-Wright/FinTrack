@@ -107,7 +107,7 @@ internal static class SourceData
     }
 
     /// <summary>
-    /// A value in words, empty for one that holds others.
+    /// A value in words, those of one that holds others one after another.
     /// </summary>
     /// <param name="name">Its name in the result.</param>
     /// <param name="json">The value.</param>
@@ -119,6 +119,10 @@ internal static class SourceData
         JsonValueKind.String => Text(json.GetString()!),
         JsonValueKind.Array => string.Join(", ", json.EnumerateArray()
             .Select(x => Value(name, x))
+            .Where(static x => x.Length > 0)),
+        JsonValueKind.Object => string.Join(" ", json.EnumerateObject()
+            .Where(static x => !LeftOut.Contains(x.Name))
+            .Select(static x => Value(x.Name, x.Value))
             .Where(static x => x.Length > 0)),
         _ => string.Empty
     };

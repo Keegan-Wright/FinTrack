@@ -7,6 +7,7 @@ using FinanceTracker.Ai.Services;
 using FinanceTracker.Ai.Tools;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Infrastructure.Common.Accounts;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,6 +68,7 @@ public abstract class AiChatTestBase : AiServiceTestBase
             new[] { new Debt { Name = "Car loan", Owed = 4200m, Forecast = new DebtForecast() } }.ToAsyncEnumerable());
         ServiceCollection services = new();
         services.AddSingleton(debts);
+        services.AddSingleton(Substitute.For<IAccountReader>());
         services.AddSingleton<TimeProvider>(_time);
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

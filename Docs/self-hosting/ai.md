@@ -59,7 +59,7 @@ Each user turns AI on for themselves, and it only ever reads their data.
 
    ```sh
    docker compose up -d
-   docker compose exec ollama ollama pull qwen3:4b
+   docker compose exec ollama ollama pull qwen3.5:9b
    ```
 
 5. In FinTrack, open **AI** under **Settings** in the menu and tick the models people can use. None are allowed until
@@ -90,13 +90,25 @@ install Ollama itself rather than its container, which can't use the GPU there.
 
 Only models that can call tools can be ticked, as that's how they read your data. The AI settings page says which can't.
 
-Start with `qwen3:4b`. It thinks before every answer, which takes around 20 seconds on a desktop GPU, and now and then it
-finishes without answering, so ask again. `granite4:3b` answers in about a second, but gets more wrong, often giving a
-confident total for the wrong dates. Larger models haven't been compared.
+Start with `qwen3.5:9b`, or `qwen3.5:4b` on a smaller GPU. Compared on 38 questions asked three times each, on a desktop
+GPU (December 2026):
 
-Models that think before they answer are much slower. Where a model can do both, each chat has a **Think first** switch,
-off to start with. Some always think, e.g. `qwen3:4b`, and have no switch. With thinking off, an answer from a model that
-could have thought shows once it's finished, rather than as it's written.
+| Model | Thinking | Right | Usual answer | GPU memory |
+|---|---|---|---|---|
+| `qwen3.5:9b` | On | 96% | 5 seconds | 6 GB |
+| `qwen3.5:4b` | On | 96% | 4 seconds | 4 GB |
+| `qwen3:4b` | Always | 97% | 13 seconds | |
+| `qwen3.5:4b` | Off | 91% | 1 second | 4 GB |
+| `qwen3.5:9b` | Off | 84% | 1 second | 6 GB |
+| `granite4.2:3b` | Off | 77% | 1 second | 4 GB |
+
+The top three are too close to tell apart. The questions are about made up data, so yours may go differently. Now and
+then a model finishes without answering, so ask again.
+
+Where a model can answer with or without thinking, each chat has a **Think first** switch, on to start with. Turning it
+off is faster, but gets more wrong, often giving a confident total for the wrong dates. Some always think, e.g.
+`qwen3:4b`, and have no switch. With thinking off, an answer from a model that could have thought shows once it's
+finished, rather than as it's written.
 
 A model has to load before its first answer, so that one takes longer. Ollama unloads a model that hasn't been used for
 a while.

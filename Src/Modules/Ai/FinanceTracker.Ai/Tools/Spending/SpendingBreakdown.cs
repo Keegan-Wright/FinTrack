@@ -18,9 +18,14 @@ public sealed record SpendingBreakdown(DateOnly? From, DateOnly? To, SpendingGro
     public string Period => ToolText.Period(From, To);
 
     /// <summary>
-    /// Says that tags overlap, or that nothing matched, null when neither applies.
+    /// Says that tags overlap, that transfers are counted, or that nothing matched.
     /// </summary>
     public string? Note { get; init; }
+
+    /// <summary>
+    /// The accounts it's narrowed to, null for all.
+    /// </summary>
+    public List<string>? OnAccounts { get; init; }
 
     /// <summary>
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.

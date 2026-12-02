@@ -5,30 +5,11 @@ using FinanceTracker.Contracts.Transactions;
 namespace FinanceTracker.Ai.Tools.Lookups;
 
 /// <summary>
-/// Tools that list what the other tools can filter by.
+/// Tools that list the words the other tools can filter by.
 /// </summary>
-/// <param name="transactionsService">Reads the user's accounts and tags.</param>
+/// <param name="transactionsService">Reads the user's tags.</param>
 public sealed class LookupTools(ITransactionsService transactionsService)
 {
-    /// <summary>
-    /// The user's accounts.
-    /// </summary>
-    /// <param name="cancellationToken">Stops the work.</param>
-    [AiTool("list_accounts")]
-    [Description("Lists the user's accounts with their ids. Use it to turn an account name into an id for the " +
-        "other tools.")]
-    public async Task<List<AccountFound>> ListAccountsAsync(CancellationToken cancellationToken)
-    {
-        List<AccountFound> accounts = [];
-        await foreach (TransactionAccountFilter account in transactionsService
-            .GetAccountsForTransactionFiltersAsync(cancellationToken))
-        {
-            accounts.Add(new AccountFound(account.AccountId, account.AccountName));
-        }
-
-        return accounts;
-    }
-
     /// <summary>
     /// The tags on the user's transactions.
     /// </summary>

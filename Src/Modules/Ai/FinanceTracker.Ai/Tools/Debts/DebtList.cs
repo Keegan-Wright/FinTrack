@@ -17,4 +17,9 @@ public sealed record DebtList(List<DebtSummary> Debts, decimal TotalOwed, string
     /// Says that the user keeps none, null when they do.
     /// </summary>
     public string? Note { get; init; }
+
+    /// <summary>
+    /// More about the debt asked for by name, null when none was.
+    /// </summary>
+    public DebtDetails? Details { get; init; }
 }

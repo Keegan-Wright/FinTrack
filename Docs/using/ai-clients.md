@@ -33,8 +33,31 @@ when one's made work the same as for [API tokens](api-tokens.md).
 
 ## What it can read
 
-Your accounts and tags, transactions and searching them, spending totals, breakdowns and comparisons between periods,
-budgets, bills and upcoming payments, debts, savings goals and net worth. Clients are also told today's date and the
-currency your amounts are in, so questions like "this week" use the right days and money is shown in your currency.
+| About | What |
+|---|---|
+| Banks and accounts | Your connected banks and when each needs renewing. Your accounts and cards, with their latest balances and their balances over time. Standing orders and direct debits. |
+| Transactions | Searching them by text, dates, bank, account, tag, amount and direction. Their tags, transfers, splits, and the bill or debt each pays. |
+| Spending | Totals, breakdowns and comparisons between periods, for some banks, accounts, tags or a shop only. |
+| Plans | Budgets and what each covers, bills and subscriptions, debts and their payments, savings goals, net worth. |
+| Days | What happened, or is due, on a day. Your calendar events. Your pay and when it's next expected. |
+| Rules | What each of your rules looks for and does. |
+
+Clients are also told today's date and the currency your amounts are in, so questions like "this week" use the right
+days and money is shown in your currency.
+
+Accounts and anything else shared with you are included, with who shares them. A shared account's bank is only named,
+without when it needs renewing, and its standing orders and direct debits are only there as bills.
+
+**Sort codes, account numbers, IBANs and standing order references are never given as fields of their own.** A card's
+last digits are. Sign-in and security settings, tokens, notifications and other users aren't given at all. Descriptions,
+payees and notes are sent as they are in FinTrack, whatever your bank or you put in them.
+
+You can ask things like:
+
+- "Have I spent money at Corner Grocer on my Example Bank accounts in the last 6 months?"
+- "What was my savings balance at the end of March?"
+- "What's happening next week?"
+- "When would the car loan be paid off at 300 a month?"
+- "Which of my rules adds the Groceries tag?"
 
 Answers link to the FinTrack page each figure comes from, so you can check it.

@@ -33,7 +33,8 @@ public class McpServerTests : McpTestBase
             await Assert.That(tools.Select(static x => x.Name)).IsEquivalentTo([
                 "list_accounts", "list_tags", "get_budgets", "get_totals", "get_spending_breakdown",
                 "compare_periods", "get_bills", "get_upcoming_payments", "get_net_worth", "get_savings_goals",
-                "search_transactions", "get_debts", "get_today"
+                "search_transactions", "get_debts", "get_today", "list_banks", "get_balance_history",
+                "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills"
             ]);
             await Assert.That(tools.All(static x => x.ProtocolTool.Annotations?.ReadOnlyHint == true)).IsTrue();
         }
@@ -48,13 +49,13 @@ public class McpServerTests : McpTestBase
 
         // Act
         CallToolResult result = await client.CallToolAsync("get_totals",
-            new Dictionary<string, object?> { ["text"] = "City Rail" }, cancellationToken: CancellationToken);
+            new Dictionary<string, object?> { ["shop"] = "City Rail" }, cancellationToken: CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(result.IsError).IsTrue();
-            await Assert.That(result.Content.OfType<TextContentBlock>().Single().Text).Contains("doesn't take text");
+            await Assert.That(result.Content.OfType<TextContentBlock>().Single().Text).Contains("doesn't take shop");
         }
     }
 

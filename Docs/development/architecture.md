@@ -88,15 +88,17 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 
 ### How AI answers
 
-- Tools are methods marked `[AiTool]`, over the services in Contracts. The same ones serve the chat and MCP. Each call
-  runs as the signed-in user, and none changes anything.
+- Tools are methods marked `[AiTool]`, over the services in Contracts, and `IAccountReader` in Infrastructure.Common
+  for accounts. The same ones serve the chat and MCP. Each call runs as the signed-in user, and none changes anything.
 - `IAiProvider` is a kind of service models run on, Ollama the only one so far. It lists models, says what each can do,
   and makes the `IChatClient` the chat talks through.
 - `AiChatService` saves the question, builds the prompt with as much of the chat as fits, and streams the answer as
   server-sent events. Messages are stored the same whichever provider they came from.
 - Nothing shown for checking an answer comes from the model. Sources and refused lookups come from its tool calls, and
   `AmountChecker` looks for its amounts in what the tools returned.
-- Tools refuse tags and accounts the user doesn't have, with the ones they do, rather than finding nothing.
+- Tools refuse tags, accounts and banks the user doesn't have, with the ones they do, rather than finding nothing.
+- Every tool's description goes with every question, so a new one leaves less room for the chat. Prefer widening a tool
+  to adding one.
 - Answers are parsed as Markdown and drawn from a short list of plain elements. Never HTML, links or images.
 
 ## Data

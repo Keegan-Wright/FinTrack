@@ -8,7 +8,8 @@ namespace FinanceTracker.Infrastructure.Budgets;
 /// <param name="IsHousehold">Whether it's shared, so counts tagged spending on every account its owner sees.</param>
 /// <param name="TagNames">For someone else's, the names of its tags, by id.</param>
 /// <param name="TagChoices">For someone else's they can change, the tags it can cover, by id.</param>
-/// <param name="AccountNames">The names of its accounts its owner still sees, by id.</param>
+/// <param name="AccountNames">The names of its accounts its owner still sees, by id, those the user can't see named as
+/// private.</param>
 /// <param name="AccountChoices">For someone else's they can change, the accounts it can cover, by id.</param>
 internal sealed record BudgetSharing(
     string? SharedBy,

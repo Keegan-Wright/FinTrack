@@ -120,7 +120,7 @@ else
     private AiModels? _models;
     private bool _modelsFailed;
     private string? _model;
-    private bool _think;
+    private bool _think = true;
     private Guid? _openId;
     private string? _openModel;
     private bool _loaded;
@@ -300,7 +300,7 @@ else
         _listOpen = false;
         _openId = ChatId;
         _openModel = null;
-        _think = false;
+        _think = true;
         if (ChatId is not { } id)
         {
             ChooseModel();

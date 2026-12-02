@@ -10,7 +10,7 @@ namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 /// Asks models questions with known answers and writes how they did, to compare models and changes to the tools and
 /// the prompt. Explicit, so it only runs when asked for, against a real Ollama with the models pulled.
 /// <code>
-/// FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:8b,granite4:3b \
+/// FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3.5:9b,qwen3.5:4b \
 ///   dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
 /// </code>
 /// The report is written to the repository's <c>TestResults</c>, after every answer so stopping early keeps what's done.
@@ -47,7 +47,8 @@ public class AiEvaluationTests : IntegrationTestBase
 
         // Assert, only that every question was asked, how the models did is for the report
         await Assert.That(results).Count().IsEqualTo(
-            EvaluationSettings.Models.Count * EvaluationQuestions.All.Count * EvaluationSettings.Repeats);
+            EvaluationSettings.Models.Count * EvaluationQuestions.All.Sum(static x => 1 + x.FollowUps.Length) *
+            EvaluationSettings.Repeats);
     }
 
     [Test]
@@ -63,7 +64,15 @@ public class AiEvaluationTests : IntegrationTestBase
         EvaluationRunner runner = await RunnerAsync([FakeOllama.BigModel]);
         EvaluationQuestion[] questions =
         [
-            new("right", FakeOllama.DebtsQuestion, new EvaluationExpectation([], ["nothing"])),
+            new("right", FakeOllama.DebtsQuestion, new EvaluationExpectation([], ["nothing"]))
+            {
+                // Right again only when it's asked in the same chat
+                FollowUps =
+                [
+                    new EvaluationQuestion("right, again", FakeOllama.DebtsQuestion,
+                        new EvaluationExpectation([], ["nothing"]))
+                ]
+            },
             new("wrong", "Anything", new EvaluationExpectation([12.34m], [])),
             new("failed", FakeOllama.BrokenQuestion, new EvaluationExpectation([], []))
         ];
@@ -77,11 +86,11 @@ public class AiEvaluationTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(results.Select(static x => x.Outcome)).IsEquivalentTo([
-                EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed,
-                EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed
+                EvaluationOutcome.Right, EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed,
+                EvaluationOutcome.Right, EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed
             ]);
             await Assert.That(report).Contains("| right | 2/2 |");
-            await Assert.That(report).Contains("2 (33%)");
+            await Assert.That(report).Contains("2 (25%)");
         }
     }
 

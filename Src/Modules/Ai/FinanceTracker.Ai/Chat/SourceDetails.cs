@@ -16,7 +16,16 @@ internal static class SourceDetails
         ["get_totals", "get_spending_breakdown", "search_transactions"];
 
     /// <summary>
-    /// The tools that can be narrowed to tags and accounts.
+    /// The tools that can be narrowed to accounts and banks.
+    /// </summary>
+    private static readonly HashSet<string> AccountTools =
+    [
+        "get_totals", "get_spending_breakdown", "compare_periods", "search_transactions", "get_balance_history",
+        "get_regular_payments"
+    ];
+
+    /// <summary>
+    /// The tools that can be narrowed to tags and text.
     /// </summary>
     private static readonly HashSet<string> FilterTools = ["get_totals", "compare_periods", "search_transactions"];
 
@@ -66,26 +75,61 @@ internal static class SourceDetails
             parts.Add($"by {by.ToLowerInvariant()}");
         }
 
-        if (!FilterTools.Contains(tool))
+        if (tool is "get_debts" or "get_savings_goals" && Text(arguments, "name") is { } name)
         {
-            return;
+            parts.Add(name);
         }
 
-        if (arguments.TryGetValue("tags", out JsonElement tags) && tags.ValueKind == JsonValueKind.Array)
+        if (FilterTools.Contains(tool))
         {
-            parts.AddRange(tags.EnumerateArray().Select(static x => x.ToString()));
+            parts.AddRange(Texts(arguments, "tags"));
+            if (Text(arguments, "text") is { } text)
+            {
+                parts.Add($"\"{text}\"");
+            }
         }
 
-        if (tool == "search_transactions" && Text(arguments, "text") is { } text)
+        if (AccountTools.Contains(tool))
         {
-            parts.Add($"\"{text}\"");
+            parts.AddRange(Texts(arguments, "banks"));
+            int count = Texts(arguments, "accountIds").Count;
+            if (count > 0)
+            {
+                parts.Add(count == 1 ? "1 account" : $"{count} accounts");
+            }
         }
 
-        if (arguments.TryGetValue("accountIds", out JsonElement accounts)
-            && accounts.ValueKind == JsonValueKind.Array && accounts.GetArrayLength() > 0)
+        if (tool == "search_transactions")
         {
-            int count = accounts.GetArrayLength();
-            parts.Add(count == 1 ? "1 account" : $"{count} accounts");
+            AddAmounts(parts, arguments);
+        }
+
+        if (tool == "get_days")
+        {
+            parts.AddRange(Texts(arguments, "kinds").Select(static x => x.ToLowerInvariant()));
+        }
+    }
+
+    /// <summary>
+    /// Adds which way the money moved and how much.
+    /// </summary>
+    /// <param name="parts">Takes the parts.</param>
+    /// <param name="arguments">What the call was given.</param>
+    private static void AddAmounts(List<string> parts, Dictionary<string, JsonElement> arguments)
+    {
+        if (Text(arguments, "direction") is { } direction)
+        {
+            parts.Add($"money {direction.ToLowerInvariant()}");
+        }
+
+        if (Text(arguments, "minAmount") is { } least)
+        {
+            parts.Add($"{least} or more");
+        }
+
+        if (Text(arguments, "maxAmount") is { } most)
+        {
+            parts.Add($"{most} or less");
         }
     }
 
@@ -106,6 +150,14 @@ internal static class SourceDetails
             string first = Period(Text(arguments, "firstFrom"), Text(arguments, "firstTo"));
             string second = Period(Text(arguments, "secondFrom"), Text(arguments, "secondTo"));
             parts.Add($"{first} against {second}");
+        }
+        else if (tool == "get_balance_history")
+        {
+            parts.Add(BalancePeriod(Text(arguments, "from"), Text(arguments, "to")));
+        }
+        else if (tool == "get_days" && Text(arguments, "from") is { } day)
+        {
+            parts.Add(Days(day, Text(arguments, "to")));
         }
         else if (tool == "get_bills" && Text(arguments, "month") is { } month && Text(arguments, "year") is { } year)
         {
@@ -143,6 +195,36 @@ internal static class SourceDetails
     }
 
     /// <summary>
+    /// The days from one to another, just the one when they're the same or there's no last.
+    /// </summary>
+    /// <param name="from">The first day as it was given.</param>
+    /// <param name="to">The last day as it was given.</param>
+    private static string Days(string from, string? to)
+    {
+        if (to is null || to == from)
+        {
+            return Day(from) ?? from;
+        }
+
+        return Period(from, to);
+    }
+
+    /// <summary>
+    /// The dates balances cover, the last 12 months of them without a first day.
+    /// </summary>
+    /// <param name="from">The first day as it was given.</param>
+    /// <param name="to">The last day as it was given.</param>
+    private static string BalancePeriod(string? from, string? to)
+    {
+        if (from is not null)
+        {
+            return to is null ? Period(from, null) : Days(from, to);
+        }
+
+        return to is null ? "last 12 months" : $"12 months up to {Day(to) ?? to}";
+    }
+
+    /// <summary>
     /// What a call was given. Values come as JSON once saved, and as whatever the provider made of them before.
     /// </summary>
     /// <param name="call">The call.</param>
@@ -172,5 +254,20 @@ internal static class SourceDetails
 
         string text = value.ToString();
         return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    /// <summary>
+    /// The texts in an argument that's a list, none when it isn't one.
+    /// </summary>
+    /// <param name="arguments">What the call was given.</param>
+    /// <param name="name">The argument.</param>
+    private static List<string> Texts(Dictionary<string, JsonElement> arguments, string name)
+    {
+        if (!arguments.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return value.EnumerateArray().Select(static x => x.ToString()).ToList();
     }
 }

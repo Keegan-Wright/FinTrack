@@ -12,6 +12,7 @@ using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.PayPeriods;
+using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -390,8 +391,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <summary>
-    /// The names of <paramref name="budget"/>'s accounts its owner still sees, by id, as the user knows them where
-    /// they see them too, otherwise as its owner does. One that's been removed, or its owner no longer sees, has none.
+    /// The names of <paramref name="budget"/>'s accounts its owner still sees, by id, as the user knows them. One they
+    /// can't see is named as private. One that's been removed, or its owner no longer sees, has none.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="budget">The budget.</param>
@@ -413,7 +414,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, string> names = [];
         foreach (Guid accountId in budget.AccountIds.Where(owners.ContainsKey))
         {
-            names[accountId] = users.GetValueOrDefault(accountId) ?? owners[accountId];
+            names[accountId] = users.GetValueOrDefault(accountId, SharedRules.PrivateAccountName);
         }
 
         return names;
@@ -421,7 +422,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
     /// <summary>
     /// The accounts the user can have <paramref name="budget"/>, someone else's, cover, by id, those both they and its
-    /// owner see, and those it already covers that its owner still sees.
+    /// owner see, and those it already covers that its owner still sees. One they can't see is named as private.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="budget">The budget.</param>
@@ -441,7 +442,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         foreach (Guid accountId in budget.AccountIds.Where(owners.ContainsKey))
         {
-            choices.TryAdd(accountId, owners[accountId]);
+            choices.TryAdd(accountId, SharedRules.PrivateAccountName);
         }
 
         return choices;

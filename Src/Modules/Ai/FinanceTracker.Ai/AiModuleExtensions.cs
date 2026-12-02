@@ -49,6 +49,7 @@ public static class AiModuleExtensions
             AiTools tools = new();
             builder.Services.AddSingleton<IAiTools>(tools);
             builder.Services.AddSingleton<PageLinks>();
+            builder.Services.AddScoped<IFilterCheck, FilterCheck>();
             builder.Services.AddFinTrackMcp(tools);
             builder.Services.AddSingleton<ITokenScopeCheck, AiTokenScopeCheck>();
             return builder;
