@@ -53,15 +53,15 @@
     <PackageVersion Include="OpenTelemetry.Resources.Process" Version="1.21.0-rc.1" />
     <PackageVersion Include="OpenTelemetry.Resources.ProcessRuntime" Version="1.21.0-beta.1" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="Quartz" Version="4.8.1" />
+    <PackageVersion Include="Quartz" Version="4.9.1" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="bunit" Version="2.15.2" />
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.65.1" />
-    <PackageVersion Include="TUnit" Version="1.87.12" />
-    <PackageVersion Include="TUnit.Core" Version="1.87.12" />
-    <PackageVersion Include="TUnit.Aspire" Version="1.87.12" />
-    <PackageVersion Include="WireMock.Net" Version="2.33.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
+    <PackageVersion Include="TUnit" Version="1.90.2" />
+    <PackageVersion Include="TUnit.Core" Version="1.90.2" />
+    <PackageVersion Include="TUnit.Aspire" Version="1.90.2" />
+    <PackageVersion Include="WireMock.Net" Version="2.35.0" />
     <!-- For QueryHelpers in the integration tests, which don't have ASP.NET Core's shared framework -->
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
     <PackageVersion Include="Blazilla" Version="3.0.1" />
