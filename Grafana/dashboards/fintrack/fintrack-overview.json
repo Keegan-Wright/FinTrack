@@ -864,7 +864,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_outcome) (increase(fintrack_sync_connection_duration_seconds_count{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_outcome) (increase(fintrack_sync_connection_duration_seconds_count{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_outcome}}",
           "range": true,
           "instant": false
@@ -972,7 +972,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_transactions_change) (increase(fintrack_sync_transactions_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_transactions_change) (increase(fintrack_sync_transactions_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_transactions_change}}",
           "range": true,
           "instant": false

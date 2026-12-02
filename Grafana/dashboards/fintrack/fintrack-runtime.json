@@ -838,7 +838,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (gc_heap_generation) (increase(dotnet_gc_collections_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (gc_heap_generation) (increase(dotnet_gc_collections_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{gc_heap_generation}}",
           "range": true,
           "instant": false
@@ -991,7 +991,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (error_type) (increase(dotnet_exceptions_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (error_type) (increase(dotnet_exceptions_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{error_type}}",
           "range": true,
           "instant": false
@@ -1898,7 +1898,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (db_collection_name) (increase(fintrack_row_integrity_failed_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (db_collection_name) (increase(fintrack_row_integrity_failed_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{db_collection_name}}",
           "range": true,
           "instant": false

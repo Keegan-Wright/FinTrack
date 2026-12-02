@@ -426,7 +426,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_notification_kind) (increase(fintrack_notifications_raised_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_notification_kind) (increase(fintrack_notifications_raised_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_notification_kind}}",
           "range": true,
           "instant": false
@@ -588,7 +588,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_notification_channel, fintrack_outcome) (increase(fintrack_notifications_delivered_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_notification_channel, fintrack_outcome) (increase(fintrack_notifications_delivered_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_notification_channel}} {{fintrack_outcome}}",
           "range": true,
           "instant": false
@@ -726,7 +726,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_outcome) (increase(fintrack_emails_sent_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_outcome) (increase(fintrack_emails_sent_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_outcome}}",
           "range": true,
           "instant": false
@@ -834,7 +834,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_outcome) (increase(fintrack_notifications_delivered_total{job=\"$service\", fintrack_notification_channel=\"push\"}[$__interval]))",
+          "expr": "sum by (fintrack_outcome) (increase(fintrack_notifications_delivered_total{job=\"$service\", fintrack_notification_channel=\"push\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_outcome}}",
           "range": true,
           "instant": false
@@ -942,7 +942,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(fintrack_push_devices_removed_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum(increase(fintrack_push_devices_removed_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "removed",
           "range": true,
           "instant": false

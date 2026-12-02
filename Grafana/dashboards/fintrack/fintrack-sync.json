@@ -925,7 +925,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_outcome) (increase(fintrack_sync_connection_duration_seconds_count{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_outcome) (increase(fintrack_sync_connection_duration_seconds_count{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_outcome}}",
           "range": true,
           "instant": false
@@ -936,7 +936,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(fintrack_sync_fetches_failed_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum(increase(fintrack_sync_fetches_failed_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "fetches failed",
           "range": true,
           "instant": false
@@ -1059,7 +1059,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_transactions_change) (increase(fintrack_sync_transactions_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_transactions_change) (increase(fintrack_sync_transactions_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_transactions_change}}",
           "range": true,
           "instant": false
@@ -1741,7 +1741,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_transfer_decision) (increase(fintrack_transfers_decisions_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_transfer_decision) (increase(fintrack_transfers_decisions_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_transfer_decision}}",
           "range": true,
           "instant": false
@@ -1864,7 +1864,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (fintrack_bill_change) (increase(fintrack_bills_changes_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum by (fintrack_bill_change) (increase(fintrack_bills_changes_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "{{fintrack_bill_change}}",
           "range": true,
           "instant": false
@@ -1875,7 +1875,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(fintrack_subscriptions_suggested_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum(increase(fintrack_subscriptions_suggested_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "subscription suggested",
           "range": true,
           "instant": false
@@ -2013,7 +2013,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(fintrack_rules_transactions_changed_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum(increase(fintrack_rules_transactions_changed_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "changed by rules",
           "range": true,
           "instant": false
@@ -2024,7 +2024,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(fintrack_bills_transactions_matched_total{job=\"$service\"}[$__interval]))",
+          "expr": "sum(increase(fintrack_bills_transactions_matched_total{job=\"$service\"}[$__rate_interval]))",
           "legendFormat": "bill payments matched",
           "range": true,
           "instant": false
@@ -2340,7 +2340,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum(increase(resilience_polly_strategy_events_total{job=\"$service\", event_name=\"OnRetry\"}[$__interval]))",
+          "expr": "sum(increase(resilience_polly_strategy_events_total{job=\"$service\", event_name=\"OnRetry\"}[$__rate_interval]))",
           "legendFormat": "retries",
           "range": true,
           "instant": false
