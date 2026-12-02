@@ -23,8 +23,8 @@ public static class EvaluationSettings
     public const string RepeatsVariable = "FINTRACK_EVAL_REPEATS";
 
     /// <summary>
-    /// The variable giving whether models that can think do so before they answer, <c>true</c> or <c>false</c>, off
-    /// when it isn't set.
+    /// The variable giving whether models that can think do so before they answer, <c>true</c> or <c>false</c>, on
+    /// when it isn't set as chats start with it on.
     /// </summary>
     public const string ThinkVariable = "FINTRACK_EVAL_THINK";
 
@@ -36,12 +36,12 @@ public static class EvaluationSettings
     /// <summary>
     /// Whether models that can think do so before they answer.
     /// </summary>
-    public static bool Think => bool.Parse(Value(ThinkVariable) ?? "false");
+    public static bool Think => bool.Parse(Value(ThinkVariable) ?? "true");
 
     /// <summary>
     /// The models to ask.
     /// </summary>
-    public static IReadOnlyList<string> Models => (Value(ModelsVariable) ?? "qwen3:4b,granite4:3b")
+    public static IReadOnlyList<string> Models => (Value(ModelsVariable) ?? "qwen3.5:9b,qwen3.5:4b")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>

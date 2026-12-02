@@ -48,8 +48,8 @@ Below that are the model, when it answered, how long it took and how many tokens
 Whoever runs FinTrack chooses the models you can use. Pick your usual one on **Your profile**. With more than one, you
 can change it for any question beside the **Ask** button.
 
-**Think first** has the model think before it answers. It's slower, and can help with harder questions. It's kept with
-each chat, off to start with, and only shows for models that can do either.
+**Think first** has the model think before it answers. Turn it off for faster answers that are more often wrong. It's
+kept with each chat, on to start with, and only shows for models that can do either.
 
 ## Your chats
 

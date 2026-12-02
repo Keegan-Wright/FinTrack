@@ -65,8 +65,8 @@ The AI build has its own output folders, `bin/ai` and `obj/ai` in each project.
 
 ### Ollama
 
-The AI build runs Ollama beside FinTrack, keeps its models in a volume, pulls `qwen3:4b` and `granite4:3b` on first
-start (about 4.6 GB) and passes its address to FinTrack as `OLLAMA_ENDPOINT`. It runs on your GPU when it finds one:
+The AI build runs Ollama beside FinTrack, keeps its models in a volume, pulls `qwen3.5:9b` and `qwen3.5:4b` on first
+start (about 10 GB) and passes its address to FinTrack as `OLLAMA_ENDPOINT`. It runs on your GPU when it finds one:
 
 - NVIDIA on Linux, with the NVIDIA Container Toolkit, or on Windows with Docker Desktop's WSL 2 engine.
 - AMD on Linux, through ROCm.
@@ -78,7 +78,7 @@ Change it with these AppHost settings, in user secrets or as environment variabl
 | Setting | Does |
 |---|---|
 | `Ollama:Gpu` | `nvidia`, `amd` or `none`, instead of looking. `none` when a card's found but Docker can't use it. |
-| `Ollama:Model` | The models to pull, separated by commas, `qwen3:4b,granite4:3b` when not set. Add `qwen3:8b` for better answers. |
+| `Ollama:Model` | The models to pull, separated by commas, `qwen3.5:9b,qwen3.5:4b` when not set. |
 | `Ollama:Endpoint` | An Ollama you run yourself, e.g. `http://localhost:11434`. No container starts. |
 | `Ollama:Port` | `11434` unless set, Ollama's usual port, so other tools on this machine, e.g. a chat app, can reach it. |
 | `Ollama:ContextLength` | How many tokens a model reads at once, `16384` unless set. Ollama's own default is too small for the tools, it cuts the start of the prompt. |

@@ -89,7 +89,7 @@ change to the tools or the prompt does. It only runs when asked for, needs the A
 models pulled:
 
 ```sh
-FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:4b,granite4:3b \
+FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3.5:9b,qwen3.5:4b \
   dotnet test --project Test/FinanceTracker.Tests.Integration -- \
   --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
 ```
@@ -97,9 +97,9 @@ FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:4b,granit
 | Variable | Does |
 |---|---|
 | `FINTRACK_EVAL_OLLAMA` | The Ollama to ask. |
-| `FINTRACK_EVAL_MODELS` | The models, separated by commas, `qwen3:4b,granite4:3b` when not set. |
+| `FINTRACK_EVAL_MODELS` | The models, separated by commas, `qwen3.5:9b,qwen3.5:4b` when not set. |
 | `FINTRACK_EVAL_REPEATS` | How many times to ask each question, `3` when not set. Answers vary from one run to the next. |
-| `FINTRACK_EVAL_THINK` | `true` to have models that can think do so before they answer, off when not set. Models that always think do so either way. |
+| `FINTRACK_EVAL_THINK` | `false` to have models that can think not do so before they answer, on when not set as chats start with it on. Models that always think do so either way. |
 
 The report goes to `TestResults/ai-evaluation-<date>.md`, after every answer, so stopping early keeps what's done. It quotes
 every wrong answer, and right ones with amounts that aren't in the data the model looked up.

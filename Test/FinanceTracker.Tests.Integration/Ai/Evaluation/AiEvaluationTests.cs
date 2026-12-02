@@ -10,7 +10,7 @@ namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 /// Asks models questions with known answers and writes how they did, to compare models and changes to the tools and
 /// the prompt. Explicit, so it only runs when asked for, against a real Ollama with the models pulled.
 /// <code>
-/// FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3:8b,granite4:3b \
+/// FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3.5:9b,qwen3.5:4b \
 ///   dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
 /// </code>
 /// The report is written to the repository's <c>TestResults</c>, after every answer so stopping early keeps what's done.
