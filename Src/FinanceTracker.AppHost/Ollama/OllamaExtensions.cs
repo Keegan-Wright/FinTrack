@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Dotnet;
 using Microsoft.Extensions.Configuration;
@@ -74,10 +75,36 @@ internal static class OllamaExtensions
             foreach (string model in models.Split(',',
                          StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                ollama.AddModel(model);
+                ollama.AddModel(ResourceNameFor(model), model);
             }
 
             return finTrack.WithEnvironment("OLLAMA_ENDPOINT", ollama.GetEndpoint("http"));
         }
+    }
+
+    /// <summary>
+    /// The model's resource name, its tag included, e.g. <c>ollama-qwen3-5-9b</c> for <c>qwen3.5:9b</c>. The toolkit's
+    /// own name leaves the tag out, so two sizes of one model would clash.
+    /// </summary>
+    /// <remarks>
+    /// Aspire takes letters, digits and single hyphens, so anything else becomes one hyphen.
+    /// </remarks>
+    /// <param name="model">The model, as Ollama names it.</param>
+    private static string ResourceNameFor(string model)
+    {
+        StringBuilder name = new("ollama-");
+        foreach (char character in model)
+        {
+            if (char.IsAsciiLetterOrDigit(character))
+            {
+                name.Append(char.ToLowerInvariant(character));
+            }
+            else if (name[^1] != '-')
+            {
+                name.Append('-');
+            }
+        }
+
+        return name.ToString().TrimEnd('-');
     }
 }

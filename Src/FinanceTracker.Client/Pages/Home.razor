@@ -154,27 +154,27 @@
         YourPay pay = await PayPeriodsService.GetYourPayAsync(cancellationToken);
         (DateTime fromDate, DateTime toDate) = GetPresetRange(preset, pay.CurrentPeriod);
 
-        var spent = await DashboardService.GetSpentInTimePeriod(fromDate, toDate, cancellationToken);
-
         var periodDays = (toDate.Date - fromDate.Date).Days + 1;
-        var previous = await DashboardService.GetSpentInTimePeriod(fromDate.AddDays(-periodDays), fromDate, cancellationToken);
-
-        var upcomingPayments = await DashboardService.GetUpcomingPaymentsAsync(8, cancellationToken).ToListAsync(cancellationToken);
-        var accounts = await AccountService.GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken);
-        var savingsGoals = await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken);
-
         // Always this month's budgets whatever the range, the pay period's when the months follow pay
         DateOnly month = pay.CurrentPeriod.Month;
-        var budgets = await BudgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
-        var netWorth = await NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(fromDate), cancellationToken);
 
-        decimal yearlyHouseholdIncome = 0;
-        await foreach (var member in HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken))
-        {
-            yearlyHouseholdIncome += member.YearlyIncome ?? 0m;
-        }
+        var spentTask = DashboardService.GetSpentInTimePeriod(fromDate, toDate, cancellationToken);
+        var previousTask = DashboardService.GetSpentInTimePeriod(fromDate.AddDays(-periodDays), fromDate, cancellationToken);
+        var upcomingPaymentsTask = DashboardService.GetUpcomingPaymentsAsync(8, cancellationToken).ToListAsync(cancellationToken).AsTask();
+        var accountsTask = AccountService.GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken).AsTask();
+        var savingsGoalsTask = SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask();
+        var budgetsTask = BudgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
+        var netWorthTask = NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(fromDate), cancellationToken);
+        var householdIncomeTask = LoadYearlyHouseholdIncomeAsync(cancellationToken);
+        var chartTask = LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
 
-        (List<Transaction> transactions, string? chartNote) = await LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
+        await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
+            netWorthTask, householdIncomeTask, chartTask);
+
+        var spent = await spentTask;
+        var previous = await previousTask;
+        var accounts = await accountsTask;
+        (List<Transaction> transactions, string? chartNote) = await chartTask;
 
         return new DashboardData
         {
@@ -186,15 +186,30 @@
             TrendIn = CalculateTrendPercentage(spent.TotalIn, previous.TotalIn),
             TrendOut = CalculateTrendPercentage(Math.Abs(spent.TotalOut), Math.Abs(previous.TotalOut)),
             TotalBalance = accounts.Sum(x => x.AccountBalance),
-            HouseholdIncome = HouseholdIncomeInRange.For(yearlyHouseholdIncome, preset, DateOnly.FromDateTime(toDate)),
+            HouseholdIncome = HouseholdIncomeInRange.For(await householdIncomeTask, preset, DateOnly.FromDateTime(toDate)),
             Transactions = transactions,
             ChartNote = chartNote,
-            UpcomingPayments = upcomingPayments,
+            UpcomingPayments = await upcomingPaymentsTask,
             Accounts = accounts,
-            SavingsGoals = savingsGoals,
-            Budgets = budgets,
-            NetWorth = netWorth
+            SavingsGoals = await savingsGoalsTask,
+            Budgets = await budgetsTask,
+            NetWorth = await netWorthTask
         };
+    }
+
+    /// <summary>
+    /// The household's yearly income, what its members earn together.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<decimal> LoadYearlyHouseholdIncomeAsync(CancellationToken cancellationToken)
+    {
+        decimal yearlyHouseholdIncome = 0;
+        await foreach (var member in HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken))
+        {
+            yearlyHouseholdIncome += member.YearlyIncome ?? 0m;
+        }
+
+        return yearlyHouseholdIncome;
     }
 
     /// <summary>

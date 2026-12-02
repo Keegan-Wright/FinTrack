@@ -46,6 +46,58 @@ public class AccountServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAccountsAndMostRecentTransactionsAsync_OlderThanTheFirstLook_StillFound()
+    {
+        // Arrange, the everyday account has enough this month, the savings account's are a year and years back
+        DateTime now = DateTime.UtcNow;
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("everyday", "bank"))
+            .Do(s => s.BankAccountScenario.WithAccount("savings", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("today", "everyday",
+                new TransactionDetailsFaker().Generate() with { Description = "Today", OccurredAt = now }))
+            .Do(s => s.TransactionScenario.WithTransaction("yesterday", "everyday",
+                new TransactionDetailsFaker().Generate() with { Description = "Yesterday", OccurredAt = now.AddDays(-1) }))
+            .Do(s => s.TransactionScenario.WithTransaction("last year", "savings",
+                new TransactionDetailsFaker().Generate() with { Description = "Last year", OccurredAt = now.AddDays(-300) }))
+            .Do(s => s.TransactionScenario.WithTransaction("years ago", "savings",
+                new TransactionDetailsFaker().Generate() with { Description = "Years ago", OccurredAt = now.AddDays(-1000) }));
+
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        List<AccountAndTransactions> accounts = await subject
+            .GetAccountsAndMostRecentTransactionsAsync(2, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        Guid savingsId = Scenario.AccountMappings["savings"];
+        await Assert.That(string.Join(",",
+                accounts.Single(x => x.AccountId == savingsId).Transactions!.Select(x => x.Description)))
+            .IsEqualTo("Last year,Years ago");
+    }
+
+    [Test]
+    public async Task GetAccountsAndMostRecentTransactionsAsync_NoneWanted_ReadsNone()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("one", "main"));
+
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        List<AccountAndTransactions> accounts = await subject
+            .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(accounts.Single().Transactions!.Count).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task GetAccountsAndMostRecentTransactionsAsync_AtTheSameTime_OrderedByIdNewestFirst()
     {
         // Arrange, Postgres returns rows in no set order, so a tie mustn't shuffle between loads
