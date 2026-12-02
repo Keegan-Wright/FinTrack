@@ -77,7 +77,8 @@ public sealed class NotificationsApiClient : INotificationsService
     public async Task<NotificationSettings> ChangeSettingsAsync(ChangeNotificationSettings settings,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PutAsJsonAsync(Settings, settings, cancellationToken);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(Settings, settings, ApiJson.Options,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
@@ -87,7 +88,7 @@ public sealed class NotificationsApiClient : INotificationsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{Settings}/alerts", alerts, cancellationToken);
+            await _http.PutAsJsonAsync($"{Settings}/alerts", alerts, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
@@ -99,7 +100,8 @@ public sealed class NotificationsApiClient : INotificationsService
     /// <inheritdoc/>
     public async Task<WebhookChange> SetWebhookAsync(SetWebhook webhook, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PutAsJsonAsync(Webhook, webhook, cancellationToken);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(Webhook, webhook, ApiJson.Options,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<WebhookChange>(cancellationToken);
     }

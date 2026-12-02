@@ -55,6 +55,15 @@ public class SplitTransactionValidator : AbstractValidator<SplitTransaction>
 
 Each app then calls the generated `AddFinanceTrackerServices` and `AddFinanceTrackerValidators` in its `Program.cs`.
 
+## API JSON
+
+The API's JSON code is written as AOT `ApiJsonContext` in `FinanceTracker.Contracts.Api` lists what the API sends and receives, and both ends use it,
+the browser's calls through `ApiJson.Options` and the server through its JSON options. The AI module has its own,
+`AiJsonContext`.
+
+Add a new request or response type to `ApiJsonContext`. One left out still works, through reflection, only slower, so
+`ApiJsonContextTests` checks every type the service interfaces send or return is there.
+
 ## Modules
 
 A module is a feature only some installs want, built into its own variant of the image rather than switched off in every one. Each

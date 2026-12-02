@@ -63,7 +63,8 @@ public sealed class PasskeyApiClient : IPasskeyService
     private async Task<PasskeyChange?> SendAsync<T>(HttpMethod method, string uri, T request,
         CancellationToken cancellationToken)
     {
-        using HttpRequestMessage message = new(method, uri) { Content = JsonContent.Create(request) };
+        using HttpRequestMessage message = new(method, uri) { Content = JsonContent.Create(request,
+            options: ApiJson.Options) };
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {

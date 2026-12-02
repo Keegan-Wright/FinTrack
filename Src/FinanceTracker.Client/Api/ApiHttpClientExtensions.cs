@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Api;
 
 namespace FinanceTracker.Client.Api;
 
@@ -30,7 +31,8 @@ public static class ApiHttpClientExtensions
         /// <param name="cancellationToken">Stops the work.</param>
         public IAsyncEnumerable<T> PostStreamAsync<TBody, T>(string path, TBody body,
             CancellationToken cancellationToken) =>
-            http.StreamAsync<T>(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) },
+            http.StreamAsync<T>(new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body,
+                options: ApiJson.Options) },
                 cancellationToken);
 
         /// <summary>
@@ -42,7 +44,8 @@ public static class ApiHttpClientExtensions
         /// <exception cref="HttpRequestException">The API didn't answer with success.</exception>
         public async Task<T> PostReadAsync<TBody, T>(string path, TBody body, CancellationToken cancellationToken)
         {
-            using HttpResponseMessage response = await http.PostAsJsonAsync(path, body, cancellationToken);
+            using HttpResponseMessage response = await http.PostAsJsonAsync(path, body, ApiJson.Options,
+                cancellationToken);
             response.EnsureSuccessStatusCode();
             return await response.ReadRequiredJsonAsync<T>(cancellationToken);
         }
@@ -80,7 +83,8 @@ public static class ApiHttpClientExtensions
                     HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
 
-                await foreach (T? item in response.Content.ReadFromJsonAsAsyncEnumerable<T>(cancellationToken))
+                await foreach (T? item in response.Content.ReadFromJsonAsAsyncEnumerable<T>(ApiJson.Options,
+                    cancellationToken))
                 {
                     if (item is not null)
                     {
@@ -148,7 +152,8 @@ public static class ApiHttpClientExtensions
             string fallback = $"{response.RequestMessage?.RequestUri} was refused by one of the rules.";
             try
             {
-                JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(ApiJson.Options,
+                    cancellationToken);
                 if (problem.ValueKind == JsonValueKind.Object &&
                     problem.TryGetProperty("detail", out JsonElement detail) &&
                     detail.ValueKind == JsonValueKind.String &&
@@ -170,7 +175,7 @@ public static class ApiHttpClientExtensions
         /// </summary>
         /// <param name="cancellationToken">Stops the work.</param>
         public async Task<T> ReadRequiredJsonAsync<T>(CancellationToken cancellationToken) =>
-            await response.Content.ReadFromJsonAsync<T>(cancellationToken)
+            await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, cancellationToken)
             ?? throw new InvalidOperationException($"{response.RequestMessage?.RequestUri} returned no body.");
     }
 }

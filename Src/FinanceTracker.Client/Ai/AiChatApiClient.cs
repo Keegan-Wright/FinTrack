@@ -26,14 +26,14 @@ public sealed class AiChatApiClient : IAiChatService
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, AiRoutes.Chat);
-        request.Content = JsonContent.Create(ask);
+        request.Content = JsonContent.Create(ask, options: AiJson.Options);
         using HttpResponseMessage response = await _http.SendAsync(request,
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         SseParser<AiChatUpdate?> parser = SseParser.Create(stream,
-            static (_, data) => JsonSerializer.Deserialize<AiChatUpdate>(data, JsonSerializerOptions.Web));
+            static (_, data) => JsonSerializer.Deserialize<AiChatUpdate>(data, AiJson.Options));
         await foreach (SseItem<AiChatUpdate?> item in parser.EnumerateAsync(cancellationToken))
         {
             if (item.Data is { } update)

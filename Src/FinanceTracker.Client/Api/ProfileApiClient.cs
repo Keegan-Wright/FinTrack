@@ -115,7 +115,8 @@ public sealed class ProfileApiClient : IProfileService
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<TwoFactorChange?> PostAsync<T>(string uri, T request, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(uri, request, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(uri, request, ApiJson.Options,
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
@@ -134,7 +135,8 @@ public sealed class ProfileApiClient : IProfileService
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<ProfileChange?> PutAsync<T>(string uri, T change, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PutAsJsonAsync(uri, change, cancellationToken);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(uri, change, ApiJson.Options,
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;

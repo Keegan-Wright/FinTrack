@@ -29,7 +29,7 @@ public sealed class ExportsApiClient : IExportsService
         ArgumentNullException.ThrowIfNull(destination);
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Exports}/transactions", filter,
-            cancellationToken);
+            ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -41,7 +41,7 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpRequestMessage request = new(HttpMethod.Post, $"{ApiRoutes.Exports}/backup")
         {
-            Content = JsonContent.Create(backup)
+            Content = JsonContent.Create(backup, options: ApiJson.Options)
         };
 
         using HttpResponseMessage response =
@@ -78,7 +78,7 @@ public sealed class ExportsApiClient : IExportsService
         ArgumentNullException.ThrowIfNull(destination);
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Exports}/report", report,
-            cancellationToken);
+            ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }

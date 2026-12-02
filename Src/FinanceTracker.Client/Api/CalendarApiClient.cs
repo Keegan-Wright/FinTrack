@@ -40,7 +40,8 @@ public sealed class CalendarApiClient : ICalendarService
     public async Task<CalendarEvent> AddEventAsync(SaveCalendarEvent calendarEvent,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(Events, calendarEvent, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(Events, calendarEvent, ApiJson.Options,
+            cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, calendarEvent.Title, cancellationToken);
         return await response.ReadRequiredJsonAsync<CalendarEvent>(cancellationToken);
     }
@@ -50,7 +51,7 @@ public sealed class CalendarApiClient : ICalendarService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{Events}/{id}", calendarEvent, cancellationToken);
+            await _http.PutAsJsonAsync($"{Events}/{id}", calendarEvent, ApiJson.Options, cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, calendarEvent.Title, cancellationToken);
         return await response.ReadRequiredJsonAsync<CalendarEvent>(cancellationToken);
     }

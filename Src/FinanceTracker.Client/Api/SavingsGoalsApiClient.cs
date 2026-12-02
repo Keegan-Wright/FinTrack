@@ -53,7 +53,7 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
     public async Task<SavingsGoal> AddSavingsGoalAsync(SaveSavingsGoal goal, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PostAsJsonAsync(ApiRoutes.SavingsGoals, goal, cancellationToken);
+            await _http.PostAsJsonAsync(ApiRoutes.SavingsGoals, goal, ApiJson.Options, cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, goal.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<SavingsGoal>(cancellationToken);
     }
@@ -63,7 +63,7 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.SavingsGoals}/{id}", goal, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.SavingsGoals}/{id}", goal, ApiJson.Options, cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, goal.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<SavingsGoal>(cancellationToken);
     }

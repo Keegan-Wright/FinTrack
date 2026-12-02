@@ -19,7 +19,8 @@ public sealed class AiConversationApiClient : IAiConversationService
 
     /// <inheritdoc/>
     public async Task<List<AiConversationSummary>> GetConversationsAsync(CancellationToken cancellationToken) =>
-        (await _http.GetFromJsonAsync<List<AiConversationSummary>>(AiRoutes.Conversations, cancellationToken))!;
+        (await _http.GetFromJsonAsync<List<AiConversationSummary>>(AiRoutes.Conversations, AiJson.Options,
+            cancellationToken))!;
 
     /// <inheritdoc/>
     public async Task<AiConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken)
@@ -31,14 +32,15 @@ public sealed class AiConversationApiClient : IAiConversationService
         }
 
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<AiConversation>(cancellationToken);
+        return await response.Content.ReadFromJsonAsync<AiConversation>(AiJson.Options, cancellationToken);
     }
 
     /// <inheritdoc/>
     public async Task<bool> RenameConversationAsync(Guid id, RenameAiConversation rename,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PutAsJsonAsync(Path(id), rename, cancellationToken);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(Path(id), rename, AiJson.Options,
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return false;

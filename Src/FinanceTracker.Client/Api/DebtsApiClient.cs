@@ -41,7 +41,8 @@ public sealed class DebtsApiClient : IDebtsService
     /// <inheritdoc/>
     public async Task<Debt> AddDebtAsync(SaveDebt debt, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Debts, debt, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Debts, debt, ApiJson.Options,
+            cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.Debt, debt.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<Debt>(cancellationToken);
     }
@@ -50,7 +51,7 @@ public sealed class DebtsApiClient : IDebtsService
     public async Task<Debt> UpdateDebtAsync(Guid id, SaveDebt debt, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/{id}", debt, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/{id}", debt, ApiJson.Options, cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.Debt, debt.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<Debt>(cancellationToken);
     }
@@ -84,7 +85,8 @@ public sealed class DebtsApiClient : IDebtsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/payments/{transactionId}", payment, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/payments/{transactionId}", payment, ApiJson.Options,
+                cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }

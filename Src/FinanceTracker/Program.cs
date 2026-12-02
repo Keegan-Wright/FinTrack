@@ -9,6 +9,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Components;
 using FinanceTracker.Components.Account;
+using FinanceTracker.Contracts.Api;
 using FinanceTracker.Extensions;
 using FinanceTracker.WebApp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -42,6 +43,9 @@ public partial class Program
                 options.SerializationCallback = BrowserAuthenticationState.SerializeAsync);
 
         builder.Services.AddSignalR();
+
+        builder.Services.ConfigureHttpJsonOptions(options => ApiJson.AddGenerated(options.SerializerOptions));
+
         builder.Services.AddCascadingValue(_ => new ApplicationState());
 
         builder.Services.AddSingleton<AppUpdate>();

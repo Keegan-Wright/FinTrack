@@ -49,7 +49,8 @@ public sealed class BillsApiClient : IBillsService
     /// <inheritdoc/>
     public async Task<Bill> AddBillAsync(SaveBill bill, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Bills, bill, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Bills, bill, ApiJson.Options,
+            cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
@@ -58,7 +59,7 @@ public sealed class BillsApiClient : IBillsService
     public async Task<Bill> UpdateBillAsync(Guid id, SaveBill bill, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/{id}", bill, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/{id}", bill, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
@@ -88,7 +89,8 @@ public sealed class BillsApiClient : IBillsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/payments/{transactionId}", payment, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/payments/{transactionId}", payment, ApiJson.Options,
+                cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
@@ -128,7 +130,8 @@ public sealed class BillsApiClient : IBillsService
     private static async Task<string> CoveringBillNameAsync(HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        using JsonDocument problem = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken)
+        using JsonDocument problem = await response.Content.ReadFromJsonAsync<JsonDocument>(ApiJson.Options,
+            cancellationToken)
                                      ?? throw new InvalidOperationException("The API's 409 had no body.");
 
         if (problem.RootElement.TryGetProperty(AlreadyABillException.BillNameField, out JsonElement billName) &&

@@ -49,7 +49,8 @@ public sealed class BudgetsApiClient : IBudgetsService
     /// <inheritdoc/>
     public async Task<Budget> AddBudgetAsync(SaveBudget budget, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Budgets, budget, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Budgets, budget, ApiJson.Options,
+            cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
@@ -58,7 +59,7 @@ public sealed class BudgetsApiClient : IBudgetsService
     public async Task<Budget> UpdateBudgetAsync(Guid id, SaveBudget budget, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Budgets}/{id}", budget, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Budgets}/{id}", budget, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
