@@ -111,6 +111,24 @@ signed in on both. The server calls are always timed on the tests' app.
 
 Don't build or use the machine for much else while it runs, or the times will be off.
 
+### Benchmarks
+
+`Test/FinanceTracker.Benchmarks` measures the server's side more closely with [BenchmarkDotNet](https://benchmarkdotnet.org):
+time and memory per call for the heaviest service calls (accounts, budgets, reports, transactions), decrypting a value,
+the API's JSON and the dashboard's chart points. It needs Docker. It starts a throwaway Postgres and seeds it once with
+the same made up user as the test above, sized by `FINTRACK_PERF_TRANSACTIONS`.
+
+```sh
+dotnet run -c Release --project Test/FinanceTracker.Benchmarks -- --filter '*'
+```
+
+Anything after `--` goes to BenchmarkDotNet, e.g. `--filter '*Budget*'` for one class or `--job short` for a quicker,
+rougher run. A full run takes a while. BenchmarkDotNet's Markdown, HTML and CSV reports go to
+`TestResults/benchmarks-<date>/results`.
+
+The benchmarks run on the server's .NET, not in the browser. The chart points and JSON reading compare one version of
+the code with another, not how long they take on a phone.
+
 ## Evaluating AI models
 
 A test asks models questions with known answers, over made up data on a fixed day, to compare models or see what a

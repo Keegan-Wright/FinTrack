@@ -101,6 +101,9 @@
   </Folder>
   <Folder Name="/Tests/" />
   <Project Path="Src/FinanceTracker.Infrastructure.Migrations/FinanceTracker.Infrastructure.Migrations.csproj" />
+  <Folder Name="/Tests/Benchmarks/">
+    <Project Path="Test/FinanceTracker.Benchmarks/FinanceTracker.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/Tests/Integration/">
     <Project Path="Test/FinanceTracker.Tests.Integration/FinanceTracker.Tests.Integration.csproj" />
   </Folder>
