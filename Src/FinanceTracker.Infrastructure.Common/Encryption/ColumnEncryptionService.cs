@@ -14,7 +14,7 @@ namespace FinanceTracker.Infrastructure.Common.Encryption;
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Singleton<IColumnEncryptionService>]
-public sealed class ColumnEncryptionService : IColumnEncryptionService, IDisposable
+public class ColumnEncryptionService : IColumnEncryptionService
 {
     /// <summary>
     /// The AES-GCM nonce's size, in bytes.
@@ -37,14 +37,6 @@ public sealed class ColumnEncryptionService : IColumnEncryptionService, IDisposa
     private readonly Dictionary<int, byte[]> _encryptionKeys;
     private readonly byte[] _blindIndexKey;
     private readonly Dictionary<int, byte[]> _rowIntegrityKeys;
-
-    /// <summary>
-    /// One AES-GCM per key for each thread, reused rather than made for every value, which costs about as much again
-    /// as the decryption itself. One can't be used by two threads at once, so each thread has its own. They aren't
-    /// tracked, so once the thread pool retires a thread its copy of the key is garbage, wiped when it's collected,
-    /// rather than kept until the app stops.
-    /// </summary>
-    private readonly ThreadLocal<Dictionary<int, AesGcm>> _aesByThread = new(static () => []);
 
     /// <param name="encryptionConfiguration">The keyring.</param>
     public ColumnEncryptionService(EncryptionConfiguration encryptionConfiguration)
@@ -103,7 +95,8 @@ public sealed class ColumnEncryptionService : IColumnEncryptionService, IDisposa
         RandomNumberGenerator.Fill(nonce);
         try
         {
-            AesFor(CurrentKeyId, _encryptionKeys[CurrentKeyId]).Encrypt(nonce, plainBytes, cipherBytes, tag);
+            using AesGcm aes = new(_encryptionKeys[CurrentKeyId], TagSize);
+            aes.Encrypt(nonce, plainBytes, cipherBytes, tag);
         }
         finally
         {
@@ -156,7 +149,8 @@ public sealed class ColumnEncryptionService : IColumnEncryptionService, IDisposa
         byte[] plainBytes = new byte[cipherLength];
         try
         {
-            AesFor(keyId, key).Decrypt(
+            using AesGcm aes = new(key, TagSize);
+            aes.Decrypt(
                 payload.AsSpan(0, NonceSize),
                 payload.AsSpan(NonceSize, cipherLength),
                 payload.AsSpan(NonceSize + cipherLength, TagSize),
@@ -218,28 +212,6 @@ public sealed class ColumnEncryptionService : IColumnEncryptionService, IDisposa
         }
 
         return CryptographicOperations.FixedTimeEquals(given, HMACSHA256.HashData(key, content));
-    }
-
-    /// <summary>
-    /// Lets go of the threads' AES-GCMs when the app stops, wiped as they're collected.
-    /// </summary>
-    public void Dispose() => _aesByThread.Dispose();
-
-    /// <summary>
-    /// This thread's AES-GCM for <paramref name="keyId"/>, made the first time it's needed.
-    /// </summary>
-    /// <param name="keyId">The key's id in the keyring.</param>
-    /// <param name="key">The derived encryption key.</param>
-    private AesGcm AesFor(int keyId, byte[] key)
-    {
-        Dictionary<int, AesGcm> byKey = _aesByThread.Value!;
-        if (!byKey.TryGetValue(keyId, out AesGcm? aes))
-        {
-            aes = new AesGcm(key, TagSize);
-            byKey[keyId] = aes;
-        }
-
-        return aes;
     }
 
     /// <summary>
