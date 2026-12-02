@@ -17,7 +17,9 @@ namespace FinanceTracker.Tests.Integration.Performance;
 ///   --treenode-filter '/*/*/PerformanceTests/Pages_AreTimed'
 /// </code>
 /// The report is written to the repository's <c>TestResults</c>. With <c>FINTRACK_PERF_PROFILE=true</c> each page's
-/// CPU is profiled too, see <see cref="BrowserProfile"/>.
+/// CPU is profiled too, see <see cref="BrowserProfile"/>. With <c>FINTRACK_PERF_IMAGE</c> naming a built Docker image,
+/// e.g. one with <c>--build-arg FINTRACK_WASM_AOT=true</c>, the pages are timed on it, see
+/// <see cref="PerformanceImage"/>. The calls are always timed on the tests' app.
 /// </summary>
 public class PerformanceTests : UiTestBase
 {
@@ -44,7 +46,11 @@ public class PerformanceTests : UiTestBase
             results.Add(await TimeAsync(http, call));
         }
 
-        IPage page = await OpenAsync(ScreenSize.Desktop, user);
+        // The pages on a built image when one's named, e.g. to compare the browser app compiled ahead of time
+        await using PerformanceImage? image = PerformanceSettings.Image is { } imageName
+            ? await PerformanceImage.StartAsync(imageName, App, CancellationToken)
+            : null;
+        IPage page = await OpenAsync(ScreenSize.Desktop, user, address: image?.Address);
         ICDPSession cdp = await page.Context.NewCDPSessionAsync(page);
         await cdp.SendAsync("Emulation.setCPUThrottlingRate",
             new Dictionary<string, object> { ["rate"] = PerformanceSettings.CpuSlowdown });
@@ -61,7 +67,7 @@ public class PerformanceTests : UiTestBase
         // Assert, only that everything was timed, what it took is for the report
         await File.WriteAllTextAsync(Path.Combine(folder, $"performance-{stamp}.md"),
             PerformanceReport.Write(results, pages, profiles, PerformanceSettings.Transactions, PerformanceSettings.Runs,
-                PerformanceSettings.CpuSlowdown));
+                PerformanceSettings.CpuSlowdown, PerformanceSettings.Image));
         await Assert.That(results).Count().IsEqualTo(Calls(NowFor(user)).Count);
         await Assert.That(pages).Count().IsEqualTo(Pages.Count);
     }

@@ -29,6 +29,12 @@ public static class PerformanceSettings
     public const string ProfileVariable = "FINTRACK_PERF_PROFILE";
 
     /// <summary>
+    /// The variable naming a built Docker image to time the pages on instead, e.g. <c>fintrack:perf-aot</c>, see
+    /// <see cref="PerformanceImage"/>.
+    /// </summary>
+    public const string ImageVariable = "FINTRACK_PERF_IMAGE";
+
+    /// <summary>
     /// How many transactions the made up history has, 10,000 when not set.
     /// </summary>
     public static int Transactions => Number(TransactionsVariable, 10_000);
@@ -46,8 +52,16 @@ public static class PerformanceSettings
     /// <summary>
     /// Whether each page's CPU is profiled too, off when not set.
     /// </summary>
-    public static bool Profile =>
-        bool.TryParse(Environment.GetEnvironmentVariable(ProfileVariable), out bool profile) && profile;
+    public static bool Profile => Flag(ProfileVariable);
+
+    /// <summary>
+    /// The Docker image to time the pages on, null for the app the tests run.
+    /// </summary>
+    public static string? Image =>
+        Environment.GetEnvironmentVariable(ImageVariable) is { Length: > 0 } image ? image : null;
+
+    private static bool Flag(string variable) =>
+        bool.TryParse(Environment.GetEnvironmentVariable(variable), out bool value) && value;
 
     private static int Number(string variable, int fallback)
     {

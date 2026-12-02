@@ -66,8 +66,9 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
   file. The few shared files that wire it in, such as each `Program.cs`, use `#if FINTRACK_AI`.
 - The client's router, layout and slots only know `IClientModules`, which loads the modules built in. It's
   `AiModuleLoader` in the AI build and `NoClientModules`, which does nothing, in the plain one.
-- The module's browser assembly is lazy loaded, after the app has started. The app can't refer to its types, so a
-  module shows its components in the app's slots instead, the app bar, the menu, the menu's Settings group and Your
+- The module's browser assembly is lazy loaded, after the app has started, except in the images, see
+  [WebAssembly AOT](#webassembly-aot). The app can't refer to its types, so a module shows its components in the app's
+  slots instead, the app bar, the menu, the menu's Settings group and Your
   profile. A component marked `[ModuleSlot(ModuleSlots.AppBar)]` shows wherever the app has a
   `<ModuleSlot Name="@ModuleSlots.AppBar"/>`. The module loads too late to register services, so the app registers
   what its components inject, in `FinanceTracker.Client/Ai`.
@@ -114,3 +115,15 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 
 Quartz runs the scheduled work, such as bank syncs, notifications and daily balance snapshots. Jobs are stored in
 Postgres, and admins can see and run them from the Automation page.
+
+## WebAssembly AOT
+
+The images compile the browser app ahead of time (`FinTrackWasmAot=true` in the Dockerfile), rather than having .NET
+interpret it in the browser. Every page faster. Roughly doubles the initial download.
+
+- It needs the `wasm-tools` workload, which the Dockerfile installs with Python for its compiler. Local builds and the
+  Aspire AppHost don't use it, as the workload's build tasks can't run in the AppHost's build. Where the workload is
+  installed, the client's project file keeps it out of builds without AOT.
+- A lazy loaded assembly isn't compiled ahead of time, and the runtime fails as it starts if one's loaded alongside the
+  compiled app. So with AOT the AI module's assembly is part of the app from the start, and `AiModuleLoader` loads it
+  by name, under `#if FINTRACK_WASM_AOT`.

@@ -51,6 +51,12 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
     public Uri WebBaseAddress { get; private set; } = null!;
 
     /// <summary>
+    /// The test database's connection string, for another copy of the app to share it, see
+    /// <c>PerformanceImage</c>.
+    /// </summary>
+    public string DatabaseConnectionString { get; private set; } = null!;
+
+    /// <summary>
     /// The mail catcher the app sends notification emails to, see <see cref="MailCatcher"/>.
     /// </summary>
     public MailCatcher Mail { get; private set; } = null!;
@@ -142,6 +148,7 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         Mail = new MailCatcher(App.GetEndpoint(FinTrackResources.Mail, "http"));
 
         string? connectionString = await GetConnectionStringAsync(FinTrackResources.Database);
+        DatabaseConnectionString = connectionString!;
 
         // Seeding and asserting needs few connections, leaving the rest to the app
         NpgsqlConnectionStringBuilder connection = new(connectionString) { MaxPoolSize = TestMaxPoolSize };

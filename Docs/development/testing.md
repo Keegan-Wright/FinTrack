@@ -82,6 +82,35 @@ dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter
 
 The images are saved to `Docs/images`. Run it again when a page they show changes.
 
+## Performance
+
+A test times what the heaviest pages ask the server for, and each page in Chromium with its CPU slowed to about a mid
+range phone's, for a made up user with three years of history. It only runs when asked for, to compare a change with
+before it:
+
+```sh
+dotnet test --project Test/FinanceTracker.Tests.Integration -c Release -- \
+  --treenode-filter '/*/*/PerformanceTests/Pages_AreTimed'
+```
+
+| Variable | Does |
+|---|---|
+| `FINTRACK_PERF_TRANSACTIONS` | How many transactions the user has, `10000` when not set. |
+| `FINTRACK_PERF_RUNS` | How many times each call and page is timed after a warm up, `5` when not set. Use more, e.g. `15`, to tell a small change from noise. |
+| `FINTRACK_PERF_CPU_SLOWDOWN` | How many times slower the browser's CPU runs, `4` when not set. |
+| `FINTRACK_PERF_PROFILE` | `true` to profile each page's CPU too. The report sums where the time went by script, and a `.cpuprofile` per page opens in the browser's developer tools. |
+| `FINTRACK_PERF_IMAGE` | A built image to time the pages on, e.g. `fintrack:perf`, rather than the app the tests build. |
+
+The report goes to `TestResults/performance-<date>.md`. Each page is timed to when it's shown, when the app runs in the
+browser and when nothing on it is still loading.
+
+Time pages on an image. The app the tests build isn't trimmed or compiled ahead of time, so its pages are a lot slower
+than the published ones. Build one with `docker build -f Src/Dockerfile -t fintrack:perf .`, then set
+`FINTRACK_PERF_IMAGE=fintrack:perf`. The image runs beside the tests' app, sharing its database, so the made up user is
+signed in on both. The server calls are always timed on the tests' app.
+
+Don't build or use the machine for much else while it runs, or the times will be off.
+
 ## Evaluating AI models
 
 A test asks models questions with known answers, over made up data on a fixed day, to compare models or see what a

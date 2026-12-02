@@ -9,13 +9,17 @@ namespace FinanceTracker.Tests.Integration.Performance;
 public static class PerformanceReport
 {
     public static string Write(IReadOnlyList<PerformanceResult> results, IReadOnlyList<PageTiming> pages,
-        IReadOnlyList<PageProfile> profiles, int transactions, int runs, int slowdown)
+        IReadOnlyList<PageProfile> profiles, int transactions, int runs, int slowdown, string? image)
     {
         StringBuilder report = new();
         report.AppendLine("# Performance").AppendLine();
+        string browserApp = image is null
+            ? "Pages on the app the tests build."
+            : $"Pages on the image {image}.";
         report.AppendLine(CultureInfo.InvariantCulture,
             $"{transactions:N0} made up transactions over three years. Each timed {runs} times after a warm up. " +
-            $"Pages in Chromium with its CPU {slowdown} times slower, each a full load with the app cached.");
+            $"Pages in Chromium with its CPU {slowdown} times slower, each a full load with the app cached. " +
+            $"{browserApp}");
         report.AppendLine();
         report.AppendLine("| Page | What | Median | Slowest | Size |");
         report.AppendLine("|---|---|---|---|---|");
