@@ -133,6 +133,9 @@ interpret it in the browser. Every page faster. Roughly doubles the initial down
 - It needs the `wasm-tools` workload, which the Dockerfile installs with Python for its compiler. Local builds and the
   Aspire AppHost don't use it, as the workload's build tasks can't run in the AppHost's build. Where the workload is
   installed, the client's project file keeps it out of builds without AOT.
+- The server is compiled ahead of time too, with ReadyToRun (`FinTrackReadyToRun=true` in the Dockerfile). It starts
+  about a quarter faster with less memory, for a bigger image. It's switched on in `FinanceTracker.csproj` only, as
+  the browser app can't have it.
 - A lazy loaded assembly isn't compiled ahead of time, and the runtime fails as it starts if one's loaded alongside the
   compiled app. So with AOT the AI module's assembly is part of the app from the start, and `AiModuleLoader` loads it
   by name, under `#if FINTRACK_WASM_AOT`.

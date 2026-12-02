@@ -90,6 +90,8 @@ See [Monitoring](monitoring.md).
 |---|---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | Where to send logs, traces and metrics, e.g. `http://otel-lgtm:4317`. |
 | `PYROSCOPE_SERVER_ADDRESS` | No | Where to send profiles, once profiling is turned on. |
+| `OTEL_TRACES_SAMPLER` | No | Keep only some traces, e.g. `parentbased_traceidratio`. Every trace when not set. |
+| `OTEL_TRACES_SAMPLER_ARG` | No | The share kept, e.g. `0.25` for a quarter. |
 
 ## AI
 

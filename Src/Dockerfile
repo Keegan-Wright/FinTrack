@@ -33,8 +33,9 @@ COPY ["Src/Generators/FinanceTracker.Generated.Shared/FinanceTracker.Generated.S
 COPY ["Src/Modules/Ai/FinanceTracker.Ai/FinanceTracker.Ai.csproj", "Src/Modules/Ai/FinanceTracker.Ai/"]
 COPY ["Src/Modules/Ai/FinanceTracker.Ai.Client/FinanceTracker.Ai.Client.csproj", "Src/Modules/Ai/FinanceTracker.Ai.Client/"]
 COPY ["Src/Modules/Ai/FinanceTracker.Ai.Contracts/FinanceTracker.Ai.Contracts.csproj", "Src/Modules/Ai/FinanceTracker.Ai.Contracts/"]
+
 RUN dotnet restore "Src/FinanceTracker/FinanceTracker.csproj" -a $TARGETARCH -p:FinTrackAi=$FINTRACK_AI \
-    -p:FinTrackWasmAot=true
+    -p:FinTrackWasmAot=true -p:FinTrackReadyToRun=true
 
 COPY ["Src/", "Src/"]
 
@@ -73,7 +74,8 @@ ARG SOURCE_REVISION=
 ARG FINTRACK_AI=false
 RUN dotnet publish "Src/FinanceTracker/FinanceTracker.csproj" -c $BUILD_CONFIGURATION -a $TARGETARCH --no-restore \
     -o /app/publish /p:UseAppHost=false /p:Version=${VERSION#v} /p:SourceRevisionId=$SOURCE_REVISION \
-    /p:FinTrackAi=$FINTRACK_AI /p:FinTrackWasmAot=true
+    /p:FinTrackAi=$FINTRACK_AI /p:FinTrackWasmAot=true \
+    /p:FinTrackReadyToRun=true
 
 FROM base AS final
 WORKDIR /app
