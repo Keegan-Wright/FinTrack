@@ -209,47 +209,76 @@ public partial class TransactionActionTests : UiTestBase
     }
 
     [Test]
-    public async Task ShowMore_OnAPhone_ShowsTheRest()
+    public async Task ScrollingToTheEnd_OnAPhone_LoadsTheNextPage()
     {
-        // Arrange, more than the list's 50 to a go
+        // Arrange
         SignedInUser user = await RegisterSeededUserAsync();
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Transactions");
-        await WaitUntilLoadedAsync(page);
-        ILocator rows = page.Locator(".ft-transaction");
-        await Assertions.Expect(rows).ToHaveCountAsync(50);
+        await ShowAnyTimeAsync(page);
+        await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Pay }))
+            .ToBeVisibleAsync();
 
         // Act
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = ShowMore() }).ClickAsync();
+        await page.RunAndWaitForResponseAsync(
+            () => page.EvaluateAsync("() => window.scrollTo(0, document.documentElement.scrollHeight)"),
+            IsSecondPage);
+        await page.EvaluateAsync("() => window.scrollTo(0, document.documentElement.scrollHeight)");
 
-        // Assert
-        await Assertions.Expect(rows).ToHaveCountAsync(SeededTransactionCount);
+        // Assert, the oldest drawn and the newest let go of
+        await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Phone }).Last)
+            .ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Pay }))
+            .ToHaveCountAsync(0);
+        await Assert.That(BrowserErrors).IsEmpty();
     }
 
     [Test]
-    public async Task NextPage_OnADesktop_ShowsTheNextTransactions()
+    public async Task ScrollingToTheEnd_OnADesktop_LoadsTheNextPage()
     {
         // Arrange
         SignedInUser user = await RegisterSeededUserAsync();
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
-        await WaitUntilLoadedAsync(page);
-        await Assertions.Expect(page.GetByText($"1-50 of {SeededTransactionCount}")).ToBeVisibleAsync();
+        await ShowAnyTimeAsync(page);
+        ILocator grid = page.Locator(".ft-transactions-grid .mud-table-container");
+        await Assertions.Expect(grid.GetByText(SeededUser.Pay)).ToBeVisibleAsync();
 
         // Act
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Next page" }).ClickAsync();
+        await page.RunAndWaitForResponseAsync(() => grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)"),
+            IsSecondPage);
+        await grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)");
 
-        // Assert, the grid's 50 to a page, the newest on the first
-        await Assertions.Expect(page.GetByText($"51-{SeededTransactionCount} of {SeededTransactionCount}"))
-            .ToBeVisibleAsync();
-        await Assertions.Expect(page.GetByText(SeededUser.Pay)).ToHaveCountAsync(0);
+        // Assert, the oldest drawn and the newest let go of
+        await Assertions.Expect(grid.GetByText(SeededUser.Phone).Last).ToBeVisibleAsync();
+        await Assertions.Expect(grid.GetByText(SeededUser.Pay)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".ft-transaction-position")).ToHaveTextAsync(EndOfAll());
+        await Assert.That(BrowserErrors).IsEmpty();
     }
 
-    // The named ones, the three phone payments and the made-up ones
-    private const int SeededTransactionCount = 7 + 3 + SeededUser.ExtraTransactions;
+    /// <summary>
+    /// Whether the response is for the second page of transactions, the one past the first 50.
+    /// </summary>
+    private static bool IsSecondPage(IResponse response) =>
+        response.Url.EndsWith("/api/transactions/page", StringComparison.Ordinal) &&
+        response.Request.PostData?.Contains("\"page\":1,", StringComparison.Ordinal) == true;
 
-    [GeneratedRegex(@"^Show \d+ more$")]
-    private static partial Regex ShowMore();
+    /// <summary>
+    /// Every transaction rather than the last 30 days the page opens on, chosen in the date field and applied as a
+    /// person does.
+    /// </summary>
+    private static async Task ShowAnyTimeAsync(IPage page)
+    {
+        await WaitUntilLoadedAsync(page);
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Choose dates" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+        await Button(page, "Apply").ClickAsync();
+        await WaitUntilLoadedAsync(page);
+    }
+
+    // Where the grid's scrolled to, at the end of every transaction there is
+    [GeneratedRegex(@"–(\d+) of \1$")]
+    private static partial Regex EndOfAll();
 
     [GeneratedRegex("^1 ")]
     private static partial Regex OneChosen();

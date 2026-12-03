@@ -64,7 +64,7 @@ public sealed class SharingApiClient : ISharingService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
-            $"{ApiRoutes.SharingLinks}/{linkId}/shares/accounts", request, cancellationToken);
+            $"{ApiRoutes.SharingLinks}/{linkId}/shares/accounts", request, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
@@ -74,7 +74,7 @@ public sealed class SharingApiClient : ISharingService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
-            $"{ApiRoutes.SharingLinks}/{linkId}/shares/items", request, cancellationToken);
+            $"{ApiRoutes.SharingLinks}/{linkId}/shares/items", request, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
@@ -84,7 +84,7 @@ public sealed class SharingApiClient : ISharingService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
-            $"{ApiRoutes.SharingLinks}/{linkId}/joint-accounts", request, cancellationToken);
+            $"{ApiRoutes.SharingLinks}/{linkId}/joint-accounts", request, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
@@ -111,7 +111,7 @@ public sealed class SharingApiClient : ISharingService
     public async Task<SharingView> ChangeViewAsync(ChangeSharingView request, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync(ApiRoutes.SharingView, request, cancellationToken);
+            await _http.PutAsJsonAsync(ApiRoutes.SharingView, request, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<SharingView>(cancellationToken);
     }

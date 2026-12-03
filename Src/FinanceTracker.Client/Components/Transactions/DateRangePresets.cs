@@ -17,6 +17,7 @@ public static class DateRangePresets
         DateTime monthStart = new(day.Year, day.Month, 1);
         return
         [
+            ("Last 30 days", new DateRange(day.AddDays(-ActiveTransactionFilters.RecentDays), day)),
             ("This month", new DateRange(monthStart, day)),
             ("Last month", new DateRange(monthStart.AddMonths(-1), monthStart.AddDays(-1))),
             ("Last 3 months", new DateRange(day.AddMonths(-3), day)),

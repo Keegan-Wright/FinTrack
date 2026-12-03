@@ -37,7 +37,7 @@ public sealed class PayPeriodsApiClient : IPayPeriodsService
     public async Task<YourPay> ChooseAsync(ChooseIncome income, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.PayPeriods}/pay", income, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.PayPeriods}/pay", income, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<YourPay>(cancellationToken);
     }

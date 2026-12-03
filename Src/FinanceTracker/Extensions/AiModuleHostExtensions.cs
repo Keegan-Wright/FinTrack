@@ -22,8 +22,10 @@ public static class AiModuleHostExtensions
             builder.AddFinTrackAi(builder.Configuration.GetFinTrackDatabaseConnectionString());
             builder.Services.AddScoped<LazyAssemblyLoader>();
             builder.Services.AddScoped<IClientModules, AiModuleLoader>();
-            // The module's components can render on the server, e.g. on an AI page it prerenders
+
             builder.Services.AddScoped<AiStatusState>();
+
+            builder.Services.ConfigureHttpJsonOptions(options => AiJson.AddGenerated(options.SerializerOptions));
             return builder;
         }
     }

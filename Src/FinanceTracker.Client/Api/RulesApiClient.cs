@@ -36,7 +36,8 @@ public sealed class RulesApiClient : IRulesService
     /// <inheritdoc/>
     public async Task<Rule> AddRuleAsync(SaveRule rule, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Rules, rule, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Rules, rule, ApiJson.Options,
+            cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Rule>(cancellationToken);
     }
@@ -45,7 +46,7 @@ public sealed class RulesApiClient : IRulesService
     public async Task<Rule> UpdateRuleAsync(Guid id, SaveRule rule, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/{id}", rule, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/{id}", rule, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Rule>(cancellationToken);
     }
@@ -54,7 +55,7 @@ public sealed class RulesApiClient : IRulesService
     public async Task ReorderRulesAsync(ReorderRules order, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/order", order, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/order", order, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -62,7 +63,8 @@ public sealed class RulesApiClient : IRulesService
     public async Task<RulePreview> PreviewRuleAsync(Guid? id, SaveRule rule, CancellationToken cancellationToken)
     {
         string path = id is { } ruleId ? $"{ApiRoutes.Rules}/{ruleId}/preview" : $"{ApiRoutes.Rules}/preview";
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(path, rule, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(path, rule, ApiJson.Options,
+            cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<RulePreview>(cancellationToken);
     }

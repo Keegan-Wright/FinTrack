@@ -41,7 +41,7 @@ public sealed class ClassificationApiClient : IClassificationService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PostAsJsonAsync(ApiRoutes.Classifications, classification, cancellationToken);
+            await _http.PostAsJsonAsync(ApiRoutes.Classifications, classification, ApiJson.Options, cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.Tag, classification.Tag, cancellationToken);
         return await response.ReadRequiredJsonAsync<Classification>(cancellationToken);
     }
@@ -51,7 +51,8 @@ public sealed class ClassificationApiClient : IClassificationService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Classifications}/{id}", request, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Classifications}/{id}", request, ApiJson.Options,
+                cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.Tag, request.Tag, cancellationToken);
         return await response.ReadRequiredJsonAsync<Classification>(cancellationToken);
     }
@@ -61,7 +62,7 @@ public sealed class ClassificationApiClient : IClassificationService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Classifications}/transactions",
-            model, cancellationToken);
+            model, ApiJson.Options, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
     }
 

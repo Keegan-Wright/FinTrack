@@ -39,7 +39,7 @@ public static class PrivateTransfers
         /// whose other half isn't known.
         /// </summary>
         /// <param name="transaction">The transaction.</param>
-        public bool IsPrivateTransfer(BankTransaction transaction)
+        public bool IsPrivateTransfer(ITransactionFacts transaction)
         {
             ArgumentNullException.ThrowIfNull(transaction);
             if (SharedTransfer(view, transaction) is not { PartnerAccountId: { } partnerAccountId })
@@ -57,7 +57,7 @@ public static class PrivateTransfers
         /// calls a transfer is hidden too, there's no telling them apart.
         /// </summary>
         /// <param name="transaction">The transaction.</param>
-        public bool IsPossiblePrivateTransfer(BankTransaction transaction)
+        public bool IsPossiblePrivateTransfer(ITransactionFacts transaction)
         {
             ArgumentNullException.ThrowIfNull(transaction);
             if (SharedTransfer(view, transaction) is not { PartnerAccountId: null, PartnerHouseholdMemberId: null })
@@ -73,7 +73,7 @@ public static class PrivateTransfers
         /// transfer</see> or a <see cref="IsPossiblePrivateTransfer">possible one</see>.
         /// </summary>
         /// <param name="transaction">The transaction.</param>
-        public string DescriptionOf(BankTransaction transaction)
+        public string DescriptionOf(ITransactionFacts transaction)
         {
             bool moneyOut = transaction.Amount < 0;
             if (view.IsPrivateTransfer(transaction))
@@ -97,7 +97,7 @@ public static class PrivateTransfers
     /// </summary>
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="transaction">The transaction.</param>
-    private static TransferInfo? SharedTransfer(AccountsInView view, BankTransaction transaction)
+    private static TransferInfo? SharedTransfer(AccountsInView view, ITransactionFacts transaction)
     {
         bool othersFillingCopy = transaction.UserId != view.UserId &&
                                  view.FillingAccounts.ContainsKey(transaction.AccountId);

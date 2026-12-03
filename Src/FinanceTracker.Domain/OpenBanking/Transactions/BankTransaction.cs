@@ -12,7 +12,7 @@ namespace FinanceTracker.Domain.OpenBanking.Transactions;
 /// <summary>
 /// A transaction on a <see cref="BankAccount"/>. Its own aggregate as the set is unbounded.
 /// </summary>
-public sealed class BankTransaction : AggregateRoot, IBelongsToAccount
+public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransactionFacts
 {
     /// <summary>
     /// The bank's category for a card purchase, see <see cref="IsRefund"/>.
@@ -162,7 +162,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount
     /// The bank's classifications less the hidden ones, what's shown, filtered on and reported.
     /// </summary>
     public IEnumerable<string> VisibleProviderClassifications =>
-        _providerClassifications.Where(x => FindHidden(x) is null);
+        HiddenClassification.Visible(_providerClassifications, _hiddenClassifications);
 
     /// <summary>
     /// <see cref="CustomClassification"/>s applied by the user or by rules, see <see cref="RuleTags"/> for which.

@@ -24,7 +24,7 @@ public sealed class ClientErrorsApiClient : IClientErrorsService
     public async Task ReportAsync(ClientError error, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PostAsJsonAsync(ApiRoutes.ClientErrors, error, cancellationToken);
+            await _http.PostAsJsonAsync(ApiRoutes.ClientErrors, error, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 }

@@ -37,7 +37,8 @@ public sealed class PushApiClient : IPushService
     /// <inheritdoc/>
     public async Task<PushDeviceAdded> AddDeviceAsync(AddPushDevice device, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(Devices, device, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(Devices, device, ApiJson.Options,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<PushDeviceAdded>(cancellationToken);
     }
@@ -60,7 +61,7 @@ public sealed class PushApiClient : IPushService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync($"{ApiRoutes.Push}/lock-screen", lockScreen, cancellationToken);
+            await _http.PutAsJsonAsync($"{ApiRoutes.Push}/lock-screen", lockScreen, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<PushSettings>(cancellationToken);
     }

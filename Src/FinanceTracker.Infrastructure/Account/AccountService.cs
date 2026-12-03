@@ -8,6 +8,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -56,12 +57,8 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
             .AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
 
-        // Encrypted timestamps sort by ciphertext in SQL, so the most recent are picked after decryption. A hidden
-        // copy's filling a joint account's gap are the shown copy's
-        ILookup<Guid, BankTransaction> transactions = (await context.BankTransactions.InView(view)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken))
-            .ToLookup(x => view.ShownAs(x.AccountId));
+        ILookup<Guid, BankTransaction> transactions =
+            await NewestTransactionsAsync(context, view, accounts, transactionsToReturn, cancellationToken);
 
         // A joint account whose shown copy has stopped syncing has the hidden copy's balance
         Dictionary<Guid, AccountBalance?> gapBalances =
@@ -96,5 +93,65 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                     }).ToImmutableList()
             };
         }
+    }
+
+    /// <summary>
+    /// How far back each look for the newest transactions goes, in days, before looking at everything. Most accounts
+    /// have enough in the first, so the years before it aren't read and decrypted.
+    /// </summary>
+    private static readonly int[] LookBackDays = [35, 400];
+
+    /// <summary>
+    /// At least the newest <paramref name="count"/> transactions of each account in view, by the account they're shown
+    /// as. A hidden copy's filling a joint account's gap are the shown copy's. Nothing when none are wanted.
+    /// </summary>
+    /// <remarks>
+    /// Encrypted timestamps sort by ciphertext in SQL, so the newest are picked after decryption. Each look goes
+    /// further back through the day index, see <see cref="LookBackDays"/>, until every account has enough or there's
+    /// no more to read.
+    /// </remarks>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="view">The accounts in the user's view.</param>
+    /// <param name="accounts">The accounts shown.</param>
+    /// <param name="count">How many each account needs.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<ILookup<Guid, BankTransaction>> NewestTransactionsAsync(FinanceTrackerContext context,
+        AccountsInView view, List<BankAccount> accounts, int count, CancellationToken cancellationToken)
+    {
+        if (count <= 0)
+        {
+            return Array.Empty<BankTransaction>().ToLookup(static x => x.AccountId);
+        }
+
+        DateTime now = context.TimeProvider.GetUtcNow().UtcDateTime;
+        foreach (int days in LookBackDays)
+        {
+            ILookup<Guid, BankTransaction> recent =
+                await TransactionsInViewAsync(context, view, now.AddDays(-days), cancellationToken);
+            if (accounts.All(account => recent[account.Id].Count() >= count))
+            {
+                return recent;
+            }
+        }
+
+        return await TransactionsInViewAsync(context, view, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// The transactions in view from <paramref name="from"/>, all of them when it's null, by the account they're
+    /// shown as.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="view">The accounts in the user's view.</param>
+    /// <param name="from">The first day, null for all of them.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<ILookup<Guid, BankTransaction>> TransactionsInViewAsync(FinanceTrackerContext context,
+        AccountsInView view, DateTime? from, CancellationToken cancellationToken)
+    {
+        List<BankTransaction> transactions = await context.BankTransactions.InView(view)
+            .WhereEncryptedDayWithin(x => x.OccurredAt, from, null, context)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return transactions.ToLookup(x => view.ShownAs(x.AccountId));
     }
 }

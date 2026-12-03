@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
+using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 
 namespace FinanceTracker.Infrastructure.Budgets;
 
@@ -70,7 +71,6 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
-        List<DomainBudget> budgets = running.Select(static x => x.Item).ToList();
         Dictionary<Guid, BudgetSpending> spending =
             await SpendingAsync(context, running, sharing, target, calendar, cancellationToken);
 
@@ -82,11 +82,11 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        // What's left unbudgeted is theirs, from their own spending and budgets
+        // What's left unbudgeted is theirs, from their own spending and budgets. It's only the month's, so no budget
+        // is passed to reach further back
         List<DomainBudget> own = running.Where(static x => x.IsOwn).Select(static x => x.Item).ToList();
         List<BankTransaction> ownSpending =
-            await LoadTransactionsAsync(context, OwnTransactions(context), budgets, target, calendar,
-                cancellationToken);
+            await LoadTransactionsAsync(context, OwnTransactions(context), [], target, calendar, cancellationToken);
 
         PayPeriod period = calendar.Named(target.Year, target.Month);
         return new BudgetMonthOverview
@@ -217,9 +217,9 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <summary>
-    /// <paramref name="source"/>'s transactions from the start of the earliest running budget's first period to the
-    /// end of <paramref name="target"/>'s, a day either side for time zones. Dates are encrypted, so this narrows by
-    /// their day index.
+    /// <paramref name="source"/>'s transactions from the start of the earliest carrying budget's first period, see
+    /// <see cref="FirstMonthNeeded"/>, to the end of <paramref name="target"/>'s, a day either side for time zones.
+    /// Dates are encrypted, so this narrows by their day index.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="source">Whose transactions, the budget's owner.</param>
@@ -231,15 +231,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         IQueryable<BankTransaction> source, List<DomainBudget> running, BudgetMonth target, PayCalendar calendar,
         CancellationToken cancellationToken)
     {
-        BudgetMonth first = target;
-        foreach (DomainBudget budget in running)
-        {
-            if (budget.FirstMonth < first)
-            {
-                first = budget.FirstMonth;
-            }
-        }
-
+        BudgetMonth first = FirstMonthNeeded(running, target);
         DateOnly start = calendar.Named(first.Year, first.Month).Start;
         DateOnly end = calendar.Named(target.Year, target.Month).End;
         DateTime from = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
@@ -249,6 +241,27 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .WhereEncryptedDayBetween(x => x.OccurredAt, from, to, context)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The first month whose spending <paramref name="target"/> needs. A budget carrying what's left over needs every
+    /// month from its first, one that starts afresh each month only <paramref name="target"/>, so years of history
+    /// aren't read for it.
+    /// </summary>
+    /// <param name="running">The budgets running.</param>
+    /// <param name="target">The month to work out.</param>
+    private static BudgetMonth FirstMonthNeeded(List<DomainBudget> running, BudgetMonth target)
+    {
+        BudgetMonth first = target;
+        foreach (DomainBudget budget in running)
+        {
+            if (budget.RolloverMode != DomainRolloverMode.None && budget.FirstMonth < first)
+            {
+                first = budget.FirstMonth;
+            }
+        }
+
+        return first;
     }
 
     /// <summary>

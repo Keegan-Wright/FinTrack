@@ -32,7 +32,7 @@ curl -H "Authorization: Bearer ftk_..." https://fintrack.example.com/api/budgets
 A token works on these parts of the API, to read only:
 
 - Accounts and their balances, `api/accounts`
-- Transactions, including searching them, `api/transactions`
+- Transactions, searching them all at once or a page at a time, `api/transactions`
 - Budgets, bills, debts, savings goals and calendar events
 - Tags, pay periods, net worth, the dashboard's figures and the reports
 

@@ -14,7 +14,10 @@ namespace FinanceTracker.Infrastructure.Migrations.Migrations;
 [DbContext(typeof(FinanceTrackerContext))]
 partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 {
-    public override string LastMigrationId => "20261123201401_ComplexTypes";
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261203111813_QuartzSchema49";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1618,6 +1621,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .IsRequired()
                             .HasColumnType("text")
                             .HasColumnName("BillPayment_Source");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "DebtPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.DebtPayment#DebtPayment", b1 =>
@@ -1638,6 +1643,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .IsRequired()
                             .HasColumnType("text")
                             .HasColumnName("DebtPayment_Source");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Metadata", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.Metadata#TransactionMetadata", b1 =>
@@ -1705,6 +1712,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .IsRequired()
                             .HasColumnType("text")
                             .HasColumnName("Transfer_Source");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_hiddenClassifications", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction._hiddenClassifications#HiddenClassification", b1 =>
@@ -1716,6 +1725,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.Property<Guid?>("RuleId");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
 
                         b1
                             .ToJson("HiddenClassifications")
@@ -1729,6 +1740,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<Guid>("ClassificationId");
 
                         b1.Property<Guid>("RuleId");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
 
                         b1
                             .ToJson("RuleTags")

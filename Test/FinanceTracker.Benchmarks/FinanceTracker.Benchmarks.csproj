@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Run by hand, not part of the test runs -->
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <!-- The shared test project brings TUnit, which would otherwise make the entry point a test runner's -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <!-- BenchmarkDotNet generates a project per run in .bdn, which isn't part of this one -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);.bdn/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet"/>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"/>
+    <PackageReference Include="Testcontainers.PostgreSql"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Src\FinanceTracker.Client\FinanceTracker.Client.csproj"/>
+    <ProjectReference Include="..\..\Src\FinanceTracker.Infrastructure.Migrations\FinanceTracker.Infrastructure.Migrations.csproj"/>
+    <ProjectReference Include="..\FinanceTracker.Tests.Unit.Shared\FinanceTracker.Tests.Unit.Shared.csproj"/>
+  </ItemGroup>
+
+  <!-- The same made up user as the page benchmark, so both measure the same history -->
+  <ItemGroup>
+    <Compile Include="..\FinanceTracker.Tests.Integration\Ui\SeededUser.cs" Link="Shared\SeededUser.cs"/>
+    <Compile Include="..\FinanceTracker.Tests.Integration\Performance\PerformanceUser.cs" Link="Shared\PerformanceUser.cs"/>
+    <Compile Include="..\FinanceTracker.Tests.Integration\Performance\PerformanceSettings.cs" Link="Shared\PerformanceSettings.cs"/>
+    <Compile Include="..\FinanceTracker.Tests.Integration\RepositoryFolder.cs" Link="Shared\RepositoryFolder.cs"/>
+  </ItemGroup>
+
+</Project>

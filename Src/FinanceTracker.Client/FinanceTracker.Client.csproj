@@ -15,6 +15,17 @@
     <FinTrackServiceDestination>Client</FinTrackServiceDestination>
   </PropertyGroup>
 
+
+  <PropertyGroup Condition="'$(FinTrackWasmAot)' == 'true'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <DefineConstants>$(DefineConstants);FINTRACK_WASM_AOT</DefineConstants>
+  </PropertyGroup>
+
+
+  <PropertyGroup Condition="'$(FinTrackWasmAot)' != 'true'">
+    <UsingBrowserRuntimeWorkload>false</UsingBrowserRuntimeWorkload>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Extensions.MudBlazor.StaticInput"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization"/>
@@ -27,10 +38,13 @@
     <PackageReference Include="Blazor-ApexCharts"/>
   </ItemGroup>
 
-  <!-- The AI module's pages, only with FinTrackAi=true. -->
+  <!-- The AI module's pages, only with FinTrackAi=true. Loaded when first needed, except with AOT, where the runtime
+       fails as it starts if code it didn't compile is loaded later, see AiModuleLoader -->
   <ItemGroup Condition="'$(FinTrackAi)' == 'true'">
     <ProjectReference Include="..\Modules\Ai\FinanceTracker.Ai.Client\FinanceTracker.Ai.Client.csproj"/>
     <ProjectReference Include="..\Modules\Ai\FinanceTracker.Ai.Contracts\FinanceTracker.Ai.Contracts.csproj"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(FinTrackAi)' == 'true' and '$(FinTrackWasmAot)' != 'true'">
     <BlazorWebAssemblyLazyLoad Include="FinanceTracker.Ai.Client.wasm"/>
     <BlazorWebAssemblyLazyLoad Include="Markdig.wasm"/>
   </ItemGroup>

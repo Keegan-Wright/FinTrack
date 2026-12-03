@@ -32,7 +32,8 @@ public sealed class TokensApiClient : ITokensService
     /// <inheritdoc/>
     public async Task<TokenCreation?> CreateAsync(CreateToken request, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Tokens, request, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Tokens, request, ApiJson.Options,
+            cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;

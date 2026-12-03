@@ -43,6 +43,10 @@ It doesn't catch:
   for anything.
 - **An older copy of a whole row put back**, for example from a backup. Its tag was valid then and still is.
 - **Deleted rows.**
+- **Transactions read in part.** Checking a tag needs every column, which is too slow over years of history. So
+  reports' totals, and which transactions match the filters and in what order, come from only the columns they need,
+  unchecked. Each transaction shown in a list or a report's breakdown is still loaded whole and checked. A changed row
+  can shift a total or a list's order without being caught, but not show changed details.
 - **The users table itself**, which ASP.NET Identity writes often. Users' authenticator keys, recovery codes and
   passkeys are covered.
 

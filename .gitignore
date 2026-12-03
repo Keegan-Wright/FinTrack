@@ -12,6 +12,8 @@ aspire-output/
 
 # Test run output: TUnit/MTP reports (.trx, .html, .json) and coverage
 TestResults/
+# BenchmarkDotNet's generated projects, made while the benchmarks run
+.bdn/
 *.trx
 coverage*.xml
 coverage*.json

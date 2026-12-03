@@ -103,7 +103,7 @@ public sealed class SavingsGoal : AggregateRoot
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
     /// <param name="timeZone">Where the user is, so a transaction falls on the day it was where they are.</param>
-    public bool Counts(BankTransaction transaction, TimeZoneInfo timeZone)
+    public bool Counts(ITransactionFacts transaction, TimeZoneInfo timeZone)
     {
         ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(timeZone);

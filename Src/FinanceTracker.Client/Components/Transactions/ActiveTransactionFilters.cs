@@ -34,6 +34,18 @@ public sealed record ActiveTransactionFilters(
     public static ActiveTransactionFilters None { get; } = new([], [], [], [], [], null, string.Empty, [], [], []);
 
     /// <summary>
+    /// How many days back the transactions page starts, rather than loading years of history every visit.
+    /// </summary>
+    public const int RecentDays = 30;
+
+    /// <summary>
+    /// The last <see cref="RecentDays"/> days up to <paramref name="today"/>, what the transactions page starts with.
+    /// </summary>
+    /// <param name="today">Today, where the user is.</param>
+    public static ActiveTransactionFilters Recent(DateTime today) =>
+        None with { DateRange = new DateRange(today.Date.AddDays(-RecentDays), today.Date) };
+
+    /// <summary>
     /// The filters a link opens the page with.
     /// </summary>
     /// <param name="link">The link's filters.</param>

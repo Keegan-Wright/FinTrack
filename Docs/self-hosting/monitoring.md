@@ -21,6 +21,15 @@ Structured, and linked to their traces.
 - Questions to AI models, with how long they took and how many tokens, in the [AI](ai.md) image.
 - Bank syncs, broken down by connection, account and card, with what each one changed.
 
+Every trace is kept. To keep a share of them, e.g. on a small server, set OpenTelemetry's own sampler settings:
+
+```yaml
+OTEL_TRACES_SAMPLER: parentbased_traceidratio
+OTEL_TRACES_SAMPLER_ARG: "0.25"
+```
+
+That keeps a quarter of traces.
+
 ### Metrics
 
 FinTrack's own, on the `FinanceTracker` meter.

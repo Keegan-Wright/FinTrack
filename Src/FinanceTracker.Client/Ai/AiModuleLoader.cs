@@ -1,9 +1,19 @@
 using System.Reflection;
 using FinanceTracker.Client.Common.Modules;
+#if !FINTRACK_WASM_AOT
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
+#endif
 
 namespace FinanceTracker.Client.Ai;
 
+#if FINTRACK_WASM_AOT
+/// <summary>
+/// Loads the AI module's browser assembly once, for its pages and the components it shows in the app's slots. Only
+/// built with FinTrackAi=true. Compiled ahead of time, the browser already has it, see
+/// <see cref="LoadModuleAssemblyAsync"/>.
+/// </summary>
+public sealed class AiModuleLoader : IClientModules
+#else
 /// <summary>
 /// Loads the AI module's browser assembly once, for its pages and the components it shows in the app's slots. Only
 /// built with FinTrackAi=true. On the server, while prerendering, the assembly is already there and loading just finds
@@ -11,6 +21,7 @@ namespace FinanceTracker.Client.Ai;
 /// </summary>
 /// <param name="lazyAssemblyLoader">Fetches assemblies the browser didn't load at start.</param>
 public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : IClientModules
+#endif
 {
     /// <summary>
     /// The module's browser assembly, as the browser fetches it.
@@ -87,11 +98,30 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : ICli
     /// </summary>
     private async Task<Assembly> LoadOnceAsync()
     {
-        IEnumerable<Assembly> loaded = await lazyAssemblyLoader.LoadAssembliesAsync(
-            [AssemblyFile, MarkdownAssemblyFile]);
         string name = Path.GetFileNameWithoutExtension(AssemblyFile);
-        Assembly = loaded.Single(x => x.GetName().Name == name);
+        Assembly = await LoadModuleAssemblyAsync(name);
         Loaded?.Invoke();
         return Assembly;
     }
+
+#if FINTRACK_WASM_AOT
+    /// <summary>
+    /// The assembly by <paramref name="name"/>. Compiled ahead of time with the app, the runtime fails as it starts if
+    /// code it didn't compile is loaded later, so the browser already has it and nothing is fetched.
+    /// </summary>
+    /// <param name="name">The assembly's name.</param>
+    private static Task<Assembly> LoadModuleAssemblyAsync(string name) =>
+        Task.FromResult(Assembly.Load(new AssemblyName(name)));
+#else
+    /// <summary>
+    /// Fetches the assembly by <paramref name="name"/>, and what reads Markdown with it, then loads them.
+    /// </summary>
+    /// <param name="name">The assembly's name.</param>
+    private async Task<Assembly> LoadModuleAssemblyAsync(string name)
+    {
+        IEnumerable<Assembly> loaded = await lazyAssemblyLoader.LoadAssembliesAsync(
+            [AssemblyFile, MarkdownAssemblyFile]);
+        return loaded.Single(x => x.GetName().Name == name);
+    }
+#endif
 }

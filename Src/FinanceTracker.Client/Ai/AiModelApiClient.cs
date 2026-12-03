@@ -17,15 +17,15 @@ public sealed class AiModelApiClient : IAiModelService
 
     /// <inheritdoc/>
     public async Task<AiModels> GetModelsAsync(CancellationToken cancellationToken) =>
-        (await _http.GetFromJsonAsync<AiModels>(AiRoutes.Models, cancellationToken))!;
+        (await _http.GetFromJsonAsync<AiModels>(AiRoutes.Models, AiJson.Options, cancellationToken))!;
 
     /// <inheritdoc/>
     public async Task<AiModels> ChangeModelAsync(ChangeAiModel change, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync(AiRoutes.ChosenModel, change, cancellationToken);
+            await _http.PutAsJsonAsync(AiRoutes.ChosenModel, change, AiJson.Options, cancellationToken);
 
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<AiModels>(cancellationToken))!;
+        return (await response.Content.ReadFromJsonAsync<AiModels>(AiJson.Options, cancellationToken))!;
     }
 }

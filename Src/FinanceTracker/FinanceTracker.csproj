@@ -15,6 +15,9 @@
     <!-- Brings in Blazor's own scripts (_framework/blazor.web.js). The SDK otherwise decides from whether .razor files
          are present when restoring, and the Dockerfile restores from the project files alone -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+
+    <!-- Set here rather than as a build property, which would reach the browser app too -->
+    <PublishReadyToRun Condition="'$(FinTrackReadyToRun)' == 'true'">true</PublishReadyToRun>
   </PropertyGroup>
 
 

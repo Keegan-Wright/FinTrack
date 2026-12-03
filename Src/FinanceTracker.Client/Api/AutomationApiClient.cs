@@ -61,7 +61,8 @@ public sealed class AutomationApiClient : IAutomationService
         ArgumentNullException.ThrowIfNull(request);
 
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
-            $"{ApiRoutes.AutomationJobs}/{Uri.EscapeDataString(request.Function)}", request, cancellationToken);
+            $"{ApiRoutes.AutomationJobs}/{Uri.EscapeDataString(request.Function)}", request, ApiJson.Options,
+                cancellationToken);
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             throw new ArgumentException($"The schedule for {request.Function} can't be saved as it is",

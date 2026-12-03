@@ -115,7 +115,7 @@ internal sealed record TransactionCriteria(
     /// <param name="customTags">The user's tag names, by id.</param>
     /// <param name="view">What the user sees, so a search only finds a description they'd be shown, see
     /// <see cref="PrivateTransfers"/>.</param>
-    public bool MatchesClientFilters(BankTransaction transaction, IReadOnlyDictionary<Guid, string> customTags,
+    public bool MatchesClientFilters(ITransactionFacts transaction, IReadOnlyDictionary<Guid, string> customTags,
         AccountsInView view)
     {
         if (Types is { Count: > 0 } &&
@@ -159,7 +159,7 @@ internal sealed record TransactionCriteria(
     /// <param name="transaction">The transaction.</param>
     /// <param name="customTags">The user's tag names, by id.</param>
     public static IEnumerable<string>
-        GetTags(BankTransaction transaction, IReadOnlyDictionary<Guid, string> customTags) =>
+        GetTags(ITransactionFacts transaction, IReadOnlyDictionary<Guid, string> customTags) =>
         transaction.VisibleProviderClassifications.Concat(transaction.CustomClassificationIds
             .Select(id => customTags.GetValueOrDefault(id))
             .OfType<string>());

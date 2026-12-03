@@ -7,6 +7,10 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 # true builds the AI module in, for the image's -ai tags. The plain image leaves it out entirely
 ARG FINTRACK_AI=false
+# The browser app is compiled ahead of time (WebAssembly AOT), about a quarter faster on every page for twice the
+# download. It needs the wasm-tools workload, and Python for its Emscripten compiler
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/* \
+    && dotnet workload install wasm-tools
 WORKDIR /src
 COPY ["Directory.Packages.props", "Directory.Build.props", "Directory.Build.targets", ".editorconfig", "global.json", "./"]
 
@@ -29,7 +33,9 @@ COPY ["Src/Generators/FinanceTracker.Generated.Shared/FinanceTracker.Generated.S
 COPY ["Src/Modules/Ai/FinanceTracker.Ai/FinanceTracker.Ai.csproj", "Src/Modules/Ai/FinanceTracker.Ai/"]
 COPY ["Src/Modules/Ai/FinanceTracker.Ai.Client/FinanceTracker.Ai.Client.csproj", "Src/Modules/Ai/FinanceTracker.Ai.Client/"]
 COPY ["Src/Modules/Ai/FinanceTracker.Ai.Contracts/FinanceTracker.Ai.Contracts.csproj", "Src/Modules/Ai/FinanceTracker.Ai.Contracts/"]
-RUN dotnet restore "Src/FinanceTracker/FinanceTracker.csproj" -a $TARGETARCH -p:FinTrackAi=$FINTRACK_AI
+
+RUN dotnet restore "Src/FinanceTracker/FinanceTracker.csproj" -a $TARGETARCH -p:FinTrackAi=$FINTRACK_AI \
+    -p:FinTrackWasmAot=true -p:FinTrackReadyToRun=true
 
 COPY ["Src/", "Src/"]
 
@@ -68,7 +74,8 @@ ARG SOURCE_REVISION=
 ARG FINTRACK_AI=false
 RUN dotnet publish "Src/FinanceTracker/FinanceTracker.csproj" -c $BUILD_CONFIGURATION -a $TARGETARCH --no-restore \
     -o /app/publish /p:UseAppHost=false /p:Version=${VERSION#v} /p:SourceRevisionId=$SOURCE_REVISION \
-    /p:FinTrackAi=$FINTRACK_AI
+    /p:FinTrackAi=$FINTRACK_AI /p:FinTrackWasmAot=true \
+    /p:FinTrackReadyToRun=true
 
 FROM base AS final
 WORKDIR /app

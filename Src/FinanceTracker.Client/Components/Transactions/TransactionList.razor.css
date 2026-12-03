@@ -47,8 +47,7 @@
     align-items: flex-end;
 }
 
-.ft-transaction-list__more {
-    display: flex;
-    justify-content: center;
-    padding-top: 8px;
+/* Stands in for a row while it loads, about as tall as one */
+.ft-transaction-list__placeholder {
+    min-height: 72px;
 }

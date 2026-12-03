@@ -82,6 +82,77 @@ dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter
 
 The images are saved to `Docs/images`. Run it again when a page they show changes.
 
+## Performance
+
+A test times what the heaviest pages ask the server for, and each page in Chromium with its CPU slowed to about a mid
+range phone's, for a made up user with three years of history. It only runs when asked for, to compare a change with
+before it:
+
+```sh
+dotnet test --project Test/FinanceTracker.Tests.Integration -c Release -- \
+  --treenode-filter '/*/*/PerformanceTests/Pages_AreTimed'
+```
+
+| Variable | Does |
+|---|---|
+| `FINTRACK_PERF_TRANSACTIONS` | How many transactions the user has, `10000` when not set. |
+| `FINTRACK_PERF_RUNS` | How many times each call and page is timed after a warm up, `5` when not set. Use more, e.g. `15`, to tell a small change from noise. |
+| `FINTRACK_PERF_CPU_SLOWDOWN` | How many times slower the browser's CPU runs, `4` when not set. |
+| `FINTRACK_PERF_PROFILE` | `true` to profile each page's CPU too. The report sums where the time went by script, and a `.cpuprofile` per page opens in the browser's developer tools. |
+| `FINTRACK_PERF_IMAGE` | A built image to time the pages on, e.g. `fintrack:perf`, rather than the app the tests build. |
+
+The report goes to `TestResults/performance-<date>.md`. Each page is timed to when it's shown, when the app runs in the
+browser and when nothing on it is still loading.
+
+Time pages on an image. The app the tests build isn't trimmed or compiled ahead of time, so its pages are a lot slower
+than the published ones. Build one with `docker build -f Src/Dockerfile -t fintrack:perf .`, then set
+`FINTRACK_PERF_IMAGE=fintrack:perf`. The image runs beside the tests' app, sharing its database, so the made up user is
+signed in on both. The server calls are always timed on the tests' app.
+
+Don't build or use the machine for much else while it runs, or the times will be off.
+
+### A whole session
+
+A second test clicks through a normal session for a user with a long, busy history: opening the app, the transactions
+over the last 30 days and any time, scrolling to the end, a search, tagging a transaction, then reports, budgets,
+accounts, net worth and back to the dashboard. Each step is timed in the browser, with what the app ran in Postgres for it. On an
+image it also gets the app's CPU time and memory from Docker.
+
+```sh
+FINTRACK_PERF_IMAGE=fintrack:perf dotnet test --project Test/FinanceTracker.Tests.Integration -c Release -- \
+  --treenode-filter '/*/*/SessionTests/Session_IsMeasured'
+```
+
+| Variable | Does |
+|---|---|
+| `FINTRACK_PERF_SESSION_TRANSACTIONS` | How many transactions the user has, `100000` when not set. |
+| `FINTRACK_PERF_SESSION_YEARS` | How many years their history goes back, `10` when not set. |
+| `FINTRACK_PERF_SESSION_ACCOUNTS` | How many accounts they have, `8` when not set. |
+| `FINTRACK_PERF_SESSION_RUNS` | How many times the session is timed after a warm up, `3` when not set. |
+
+`FINTRACK_PERF_CPU_SLOWDOWN` and `FINTRACK_PERF_IMAGE` work as above. The report goes to
+`TestResults/session-<date>.md`, with a `.cpuprofile` for each step from one more run. For a quick check that every
+step still works, use a small history, e.g.
+`FINTRACK_PERF_SESSION_TRANSACTIONS=2000 FINTRACK_PERF_SESSION_YEARS=1 FINTRACK_PERF_SESSION_RUNS=1`.
+
+### Benchmarks
+
+`Test/FinanceTracker.Benchmarks` measures the server's side more closely with [BenchmarkDotNet](https://benchmarkdotnet.org):
+time and memory per call for the heaviest service calls (accounts, budgets, reports, transactions), decrypting a value,
+the API's JSON and the dashboard's chart points. It needs Docker. It starts a throwaway Postgres and seeds it once with
+the same made up user as the test above, sized by `FINTRACK_PERF_TRANSACTIONS`.
+
+```sh
+dotnet run -c Release --project Test/FinanceTracker.Benchmarks -- --filter '*'
+```
+
+Anything after `--` goes to BenchmarkDotNet, e.g. `--filter '*Budget*'` for one class or `--job short` for a quicker,
+rougher run. A full run takes a while. BenchmarkDotNet's Markdown, HTML and CSV reports go to
+`TestResults/benchmarks-<date>/results`.
+
+The benchmarks run on the server's .NET, not in the browser. The chart points and JSON reading compare one version of
+the code with another, not how long they take on a phone.
+
 ## Evaluating AI models
 
 A test asks models questions with known answers, over made up data on a fixed day, to compare models or see what a

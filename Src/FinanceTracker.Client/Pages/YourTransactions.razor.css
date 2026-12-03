@@ -1,0 +1,46 @@
+/* Fixed widths, so the columns stay put as rows are drawn and let go of while the grid scrolls, rather than each
+   draw sizing them to what's in view. The description takes what's left. Narrower than this it scrolls sideways */
+.ft-transactions ::deep table {
+    table-layout: fixed;
+    min-width: 900px;
+}
+
+.ft-transactions ::deep .ft-transactions__date {
+    width: 10%;
+}
+
+.ft-transactions ::deep .ft-transactions__counts-as {
+    width: 12%;
+}
+
+.ft-transactions ::deep .ft-transactions__account {
+    width: 13%;
+}
+
+.ft-transactions ::deep .ft-transactions__category {
+    width: 11%;
+}
+
+.ft-transactions ::deep .ft-transactions__tags {
+    width: 17%;
+}
+
+.ft-transactions ::deep .ft-transactions__amount {
+    width: 9%;
+}
+
+.ft-transactions ::deep .ft-transactions__actions {
+    width: 56px;
+}
+
+/* With nothing matching the grid is only its headings, the message under them, rather than an empty scroll area */
+.ft-transactions--empty ::deep .mud-table-container {
+    min-height: 0;
+}
+
+/* Which rows are in view, under the grid's right edge where a pager's page numbers were */
+.ft-transaction-position {
+    min-height: 1.5em;
+    padding: 4px 8px 0;
+    text-align: end;
+}

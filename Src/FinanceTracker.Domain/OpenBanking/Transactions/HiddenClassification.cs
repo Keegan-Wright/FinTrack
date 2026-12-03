@@ -12,4 +12,23 @@ public sealed record HiddenClassification(string Classification, Guid? RuleId)
     /// Whether the user hid it, which no rule changes.
     /// </summary>
     public bool HiddenByUser => RuleId is null;
+
+    /// <summary>
+    /// The bank's <paramref name="classifications"/> less those <paramref name="hidden"/>, casing ignored. A
+    /// transaction from before hiding existed has no hidden list at all, read on its own that's null rather than empty.
+    /// </summary>
+    /// <param name="classifications">The bank's classifications.</param>
+    /// <param name="hidden">Those hidden.</param>
+    public static IEnumerable<string> Visible(IEnumerable<string> classifications,
+        IReadOnlyList<HiddenClassification>? hidden)
+    {
+        ArgumentNullException.ThrowIfNull(classifications);
+        if (hidden is not { Count: > 0 })
+        {
+            return classifications;
+        }
+
+        return classifications.Where(classification => !hidden.Any(x =>
+            string.Equals(x.Classification, classification, StringComparison.OrdinalIgnoreCase)));
+    }
 }

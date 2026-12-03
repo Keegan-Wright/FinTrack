@@ -7,8 +7,10 @@ using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Common.Modules;
+using FinanceTracker.Client.State;
 using FinanceTracker.Components;
 using FinanceTracker.Components.Account;
+using FinanceTracker.Contracts.Api;
 using FinanceTracker.Extensions;
 using FinanceTracker.WebApp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -40,8 +42,12 @@ public partial class Program
             .AddInteractiveWebAssemblyComponents()
             .AddAuthenticationStateSerialization(options =>
                 options.SerializationCallback = BrowserAuthenticationState.SerializeAsync);
+        builder.Services.AddPageStateJson();
 
         builder.Services.AddSignalR();
+
+        builder.Services.ConfigureHttpJsonOptions(options => ApiJson.AddGenerated(options.SerializerOptions));
+
         builder.Services.AddCascadingValue(_ => new ApplicationState());
 
         builder.Services.AddSingleton<AppUpdate>();

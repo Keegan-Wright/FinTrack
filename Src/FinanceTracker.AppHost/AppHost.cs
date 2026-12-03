@@ -44,6 +44,8 @@ IResourceBuilder<ParameterResource> openBankingPublicIpAddress =
 // e.g. for the tests
 int? postgresPort = builder.ExecutionContext.IsRunMode ? builder.Configuration.GetValue<int?>("Postgres:Port") : null;
 IResourceBuilder<PostgresServerResource> postgres = builder.AddPostgres(FinTrackResources.Postgres, port: postgresPort)
+    // Counts each statement's runs and time, as the compose file's does, read by the session benchmark
+    .WithArgs("-c", "shared_preload_libraries=pg_stat_statements")
     .WithDataVolume(isReadOnly: false)
     .PublishAsDockerComposeService((resource, service) => { service.Restart = "unless-stopped"; });
 

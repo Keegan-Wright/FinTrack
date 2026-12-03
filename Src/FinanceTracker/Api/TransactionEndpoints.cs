@@ -29,6 +29,13 @@ public static class TransactionEndpoints
                 service.GetAllTransactionsAsync(request, cancellationToken))
                 .ReadsOnly();
 
+            // A page at a time, for a list too long to send whole
+            transactions.MapPost("page", async Task<Ok<TransactionPage>> (TransactionPageRequest request,
+                    ITransactionsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetTransactionPageAsync(request, cancellationToken)))
+                .Validated<TransactionPageRequest>()
+                .ReadsOnly();
+
             transactions.MapPost("{id:guid}/bank-classifications/hide", async Task<Ok<Transaction>> (Guid id,
                         ChangeBankClassification request, ITransactionsService service,
                         CancellationToken cancellationToken) =>

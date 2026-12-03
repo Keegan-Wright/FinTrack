@@ -41,6 +41,12 @@ public sealed record TransactionFilterLink
     public string? Text { get; init; }
 
     /// <summary>
+    /// Whether the link filters by nothing, as when the page is opened from the menu.
+    /// </summary>
+    public bool IsEmpty =>
+        From is null && To is null && AccountIds.Count == 0 && Tags.Count == 0 && string.IsNullOrWhiteSpace(Text);
+
+    /// <summary>
     /// The filters in an address, none when it has none. Anything that can't be read is left out.
     /// </summary>
     /// <param name="address">The address.</param>

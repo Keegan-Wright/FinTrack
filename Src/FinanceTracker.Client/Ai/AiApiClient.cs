@@ -18,13 +18,14 @@ public sealed class AiApiClient : IAiService
 
     /// <inheritdoc/>
     public async Task<AiStatus> GetStatusAsync(CancellationToken cancellationToken) =>
-        (await _http.GetFromJsonAsync<AiStatus>(AiRoutes.Status, cancellationToken))!;
+        (await _http.GetFromJsonAsync<AiStatus>(AiRoutes.Status, AiJson.Options, cancellationToken))!;
 
     /// <inheritdoc/>
     public async Task<AiStatus> ChangeOptInAsync(ChangeAiOptIn change, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PutAsJsonAsync(AiRoutes.OptIn, change, cancellationToken);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(AiRoutes.OptIn, change, AiJson.Options,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<AiStatus>(cancellationToken))!;
+        return (await response.Content.ReadFromJsonAsync<AiStatus>(AiJson.Options, cancellationToken))!;
     }
 }

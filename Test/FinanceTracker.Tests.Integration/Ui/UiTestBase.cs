@@ -44,13 +44,15 @@ public abstract class UiTestBase : IntegrationTestBase
     /// <summary>
     /// A page on <paramref name="screen"/>, signed in as <paramref name="user"/>, or signed out when null. Signs in
     /// with the cookies the user's client signed in with, so tests that aren't about signing in skip the form. The
-    /// app follows the system's light or dark setting, <paramref name="dark"/> here.
+    /// app follows the system's light or dark setting, <paramref name="dark"/> here. <paramref name="address"/> is
+    /// another copy of the app sharing the tests' database, the tests' own when null.
     /// </summary>
-    protected async Task<IPage> OpenAsync(ScreenSize screen, SignedInUser? user = null, bool dark = false)
+    protected async Task<IPage> OpenAsync(ScreenSize screen, SignedInUser? user = null, bool dark = false,
+        Uri? address = null)
     {
         _context = await Browsers.Browser.NewContextAsync(new BrowserNewContextOptions
         {
-            BaseURL = App.WebBaseAddress.ToString(),
+            BaseURL = (address ?? App.WebBaseAddress).ToString(),
             // The app is served with the local ASP.NET development certificate, which may not be trusted
             IgnoreHTTPSErrors = true,
             ViewportSize = new ViewportSize { Width = screen.Width, Height = screen.Height },

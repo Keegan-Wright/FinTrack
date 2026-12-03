@@ -31,6 +31,16 @@ public sealed class TransactionsApiClient : ITransactionsService
             filterTransactions, cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<TransactionPage> GetTransactionPageAsync(TransactionPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Transactions}/page", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TransactionPage>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task<Transaction> HideBankClassificationAsync(Guid transactionId, ChangeBankClassification request,
         CancellationToken cancellationToken) =>
         ChangeBankClassificationAsync(transactionId, "hide", request, cancellationToken);
@@ -51,7 +61,8 @@ public sealed class TransactionsApiClient : ITransactionsService
         ChangeBankClassification request, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
-            $"{ApiRoutes.Transactions}/{transactionId}/bank-classifications/{change}", request, cancellationToken);
+            $"{ApiRoutes.Transactions}/{transactionId}/bank-classifications/{change}", request, ApiJson.Options,
+                cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
@@ -61,7 +72,7 @@ public sealed class TransactionsApiClient : ITransactionsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.PutAsJsonAsync(Splits(transactionId), request, cancellationToken);
+            await _http.PutAsJsonAsync(Splits(transactionId), request, ApiJson.Options, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new CannotSplitTransactionException(await ReasonAsync(response, cancellationToken));
@@ -92,7 +103,8 @@ public sealed class TransactionsApiClient : ITransactionsService
     /// <param name="cancellationToken">Stops the work.</param>
     private static async Task<string> ReasonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        using JsonDocument? problem = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken);
+        using JsonDocument? problem = await response.Content.ReadFromJsonAsync<JsonDocument>(ApiJson.Options,
+            cancellationToken);
         if (problem is not null && problem.RootElement.TryGetProperty("detail", out JsonElement detail) &&
             detail.GetString() is { } reason)
         {

@@ -920,6 +920,135 @@ public class TransactionsServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task GetTransactionPageAsync_SecondPage_ReturnsTheNextNewestWithHowManyMatch()
+    {
+        // Arrange
+        DateTime now = DateTime.UtcNow;
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("1", "main", Details("1", now)))
+            .Do(s => s.TransactionScenario.WithTransaction("2", "main", Details("2", now.AddDays(-1))))
+            .Do(s => s.TransactionScenario.WithTransaction("3", "main", Details("3", now.AddDays(-2))))
+            .Do(s => s.TransactionScenario.WithTransaction("4", "main", Details("4", now.AddDays(-3))))
+            .Do(s => s.TransactionScenario.WithTransaction("5", "main", Details("5", now.AddDays(-4))));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        TransactionPage page = await subject.GetTransactionPageAsync(
+            new TransactionPageRequest { Page = 1, PageSize = 2 }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(string.Join(",", page.Transactions.Select(x => x.Description))).IsEqualTo("3,4");
+            await Assert.That(page.TotalCount).IsEqualTo(5);
+        }
+    }
+
+    [Test]
+    public async Task GetTransactionPageAsync_PastTheLastPage_ReturnsNoneWithHowManyMatch()
+    {
+        // Arrange
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("only", "main", Details("Only")));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        TransactionPage page = await subject.GetTransactionPageAsync(
+            new TransactionPageRequest { Page = 3, PageSize = 50 }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(page.Transactions).IsEmpty();
+            await Assert.That(page.TotalCount).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task GetTransactionPageAsync_Filtered_CountsOnlyThoseMatching()
+    {
+        // Arrange
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("coffee", "main", Details("Coffee Shop")))
+            .Do(s => s.TransactionScenario.WithTransaction("more-coffee", "main", Details("Coffee Cart")))
+            .Do(s => s.TransactionScenario.WithTransaction("salary", "main", Details("Salary")));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        TransactionPage page = await subject.GetTransactionPageAsync(new TransactionPageRequest
+        {
+            Filter = new FilterTransactions { SearchTerm = "coffee" }, PageSize = 1
+        }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(page.Transactions).Count().IsEqualTo(1);
+            await Assert.That(page.Transactions[0].Description).StartsWith("Coffee");
+            await Assert.That(page.TotalCount).IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task GetTransactionPageAsync_SortedByAmount_TiesNewestFirst()
+    {
+        // Arrange
+        DateTime now = DateTime.UtcNow;
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("big", "main",
+                Details("Big", now.AddDays(-3)) with { Amount = -90m }))
+            .Do(s => s.TransactionScenario.WithTransaction("small-old", "main",
+                Details("Small old", now.AddDays(-2)) with { Amount = -5m }))
+            .Do(s => s.TransactionScenario.WithTransaction("small-new", "main",
+                Details("Small new", now) with { Amount = -5m }))
+            .Do(s => s.TransactionScenario.WithTransaction("in", "main",
+                Details("In", now.AddDays(-1)) with { Amount = 20m }));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        TransactionPage page = await subject.GetTransactionPageAsync(new TransactionPageRequest
+        {
+            Sorts = [new TransactionSort { Column = TransactionSortColumn.Amount }]
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(string.Join(",", page.Transactions.Select(x => x.Description)))
+            .IsEqualTo("Big,Small new,Small old,In");
+    }
+
+    [Test]
+    public async Task GetTransactionPageAsync_SortedByAccountThenDescriptionDescending_SortsByEachInTurn()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("zulu", "bank", Named("Zulu")))
+            .Do(s => s.BankAccountScenario.WithAccount("alpha", "bank", Named("Alpha")))
+            .Do(s => s.TransactionScenario.WithTransaction("zulu-a", "zulu", Details("A")))
+            .Do(s => s.TransactionScenario.WithTransaction("zulu-b", "zulu", Details("B")))
+            .Do(s => s.TransactionScenario.WithTransaction("alpha-c", "alpha", Details("C")));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        TransactionPage page = await subject.GetTransactionPageAsync(new TransactionPageRequest
+        {
+            Sorts =
+            [
+                new TransactionSort { Column = TransactionSortColumn.Account },
+                new TransactionSort { Column = TransactionSortColumn.Description, Descending = true }
+            ]
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(string.Join(",", page.Transactions.Select(x => x.Description))).IsEqualTo("C,B,A");
+    }
+
     private Task<TestingScenario> SeedSupermarketAsync() =>
         SeedAccountAsync()
             .Do(s => s.ClassificationScenario.WithClassification("groceries", Username, "Groceries"))
@@ -1011,6 +1140,9 @@ public class TransactionsServiceTests : InfrastructureTestBase
         {
             Description = description, OccurredAt = occurredAt ?? DateTime.UtcNow
         };
+
+    private static Func<Guid, Guid, BankAccount> Named(string name) => (userId, connectionId) =>
+        new BankAccount(userId, connectionId, $"acc-{name}", "TRANSACTION", name, "GBP", BankAccountKind.Account);
 
     private Task<List<Transaction>> GetAllAsync(TransactionsService subject, FilterTransactions filter) =>
         subject.GetAllTransactionsAsync(filter, CancellationToken).ToListAsync(CancellationToken).AsTask();
