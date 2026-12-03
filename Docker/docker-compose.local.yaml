@@ -5,6 +5,9 @@
 #   docker compose -f Docker/docker-compose.yaml -f Docker/docker-compose.local.yaml down
 #
 # Paths resolve from this folder (Docker/), so the build context is the repository root.
+#
+# Built as the published image is, see Src/Dockerfile: the browser app compiled ahead of time (WebAssembly AOT) and
+# trimmed, the server with ReadyToRun. The first build takes a few minutes for the AOT compile.
 services:
   fintrackweb:
     image: "fintrack:local"
