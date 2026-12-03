@@ -208,7 +208,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Arrange
         HouseholdMember partner = await Household(Alex).AddHouseholdMemberAsync(new AddHouseholdMember
         {
-            FirstName = "My", LastName = "Partner", YearlyIncome = 30_000m
+            FirstName = "My", LastName = "Partner", MonthlyIncome = 30_000m
         }, CancellationToken);
 
         // Act
@@ -221,7 +221,7 @@ public class PlanningSharingTests : InfrastructureTestBase
             .ToListAsync(CancellationToken)).Single();
         using (Assert.Multiple())
         {
-            await Assert.That((linked.FirstName, linked.LastName, linked.LinkedUsername, linked.YearlyIncome))
+            await Assert.That((linked.FirstName, linked.LastName, linked.LinkedUsername, linked.MonthlyIncome))
                 .IsEqualTo(("Sam", "Taylor", (string?)Sam, (decimal?)30_000m));
             await Assert.That((after.FirstName, after.LinkedUserId)).IsEqualTo(("Sam", (Guid?)null));
         }
@@ -232,7 +232,7 @@ public class PlanningSharingTests : InfrastructureTestBase
     {
         HouseholdMember partner = await Household(Alex).AddHouseholdMemberAsync(new AddHouseholdMember
         {
-            FirstName = "My", LastName = "Partner", YearlyIncome = 0m
+            FirstName = "My", LastName = "Partner", MonthlyIncome = 0m
         }, CancellationToken);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Household(Alex).LinkHouseholdMemberAsync(

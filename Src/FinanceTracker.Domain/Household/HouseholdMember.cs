@@ -23,11 +23,11 @@ public sealed class HouseholdMember : AggregateRoot
     /// <param name="userId">The user whose household they're in.</param>
     /// <param name="firstName">Their first name.</param>
     /// <param name="lastName">Their last name.</param>
-    /// <param name="yearlyIncome">What they earn a year, null when not given.</param>
-    public HouseholdMember(Guid userId, string firstName, string lastName, decimal? yearlyIncome) : base(userId)
+    /// <param name="monthlyIncome">What they earn a month, null when not given.</param>
+    public HouseholdMember(Guid userId, string firstName, string lastName, decimal? monthlyIncome) : base(userId)
     {
         Rename(firstName, lastName);
-        ChangeYearlyIncome(yearlyIncome);
+        ChangeMonthlyIncome(monthlyIncome);
     }
 
     /// <summary>
@@ -41,9 +41,9 @@ public sealed class HouseholdMember : AggregateRoot
     public string LastName { get; private set; }
 
     /// <summary>
-    /// What the member earns a year, null when not given.
+    /// What the member earns a month, null when not given.
     /// </summary>
-    public decimal? YearlyIncome { get; private set; }
+    public decimal? MonthlyIncome { get; private set; }
 
     /// <summary>
     /// The FinTrack user the member is, once the owner links them, someone they're linked with. Linking gives the
@@ -102,17 +102,17 @@ public sealed class HouseholdMember : AggregateRoot
     public void UnlinkUser() => LinkedUserId = null;
 
     /// <summary>
-    /// Changes what they earn a year.
+    /// Changes what they earn a month.
     /// </summary>
-    /// <param name="yearlyIncome">What they earn, null when not given.</param>
-    public void ChangeYearlyIncome(decimal? yearlyIncome)
+    /// <param name="monthlyIncome">What they earn, null when not given.</param>
+    public void ChangeMonthlyIncome(decimal? monthlyIncome)
     {
-        if (yearlyIncome.HasValue)
+        if (monthlyIncome.HasValue)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(yearlyIncome.Value, nameof(yearlyIncome));
+            ArgumentOutOfRangeException.ThrowIfNegative(monthlyIncome.Value, nameof(monthlyIncome));
         }
 
-        YearlyIncome = yearlyIncome;
+        MonthlyIncome = monthlyIncome;
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ public class DashboardDataTests
         DashboardData data = new()
         {
             Preset = DashboardRangePreset.ThisMonth,
-            HouseholdIncome = HouseholdIncomeInRange.For(36_000m, DashboardRangePreset.ThisMonth,
+            HouseholdIncome = HouseholdIncomeInRange.For(3_000m, DashboardRangePreset.ThisMonth,
                 new DateOnly(2026, 11, 6))
         };
 

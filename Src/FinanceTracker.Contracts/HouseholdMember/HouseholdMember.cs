@@ -23,9 +23,9 @@ public class HouseholdMember
     public required string LastName { get; init; }
 
     /// <summary>
-    /// What the member earns a year, null when not given.
+    /// What the member takes home a month, null when not given.
     /// </summary>
-    public decimal? YearlyIncome { get; init; }
+    public decimal? MonthlyIncome { get; init; }
 
     /// <summary>
     /// How the member appears in transaction descriptions.

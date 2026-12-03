@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203111813_QuartzSchema49";
+    public override string LastMigrationId => "20261203134048_HouseholdMonthlyIncome";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -477,6 +477,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("LinkedUserId")
                     .HasColumnType("uuid");
 
+                b.Property<string>("MonthlyIncome")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("NameKeyBlindIndex")
                     .IsRequired()
                     .HasColumnType("text")
@@ -498,11 +502,6 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
-
-                b.Property<string>("YearlyIncome")
-                    .HasColumnType("text")
-                    .HasColumnName("Income")
-                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_linkedAccounts", "FinanceTracker.Domain.Household.HouseholdMember._linkedAccounts#AccountIdentifier", b1 =>
                     {

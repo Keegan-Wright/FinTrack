@@ -60,7 +60,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         await EnsureNameIsFreeAsync(context, categoryToAdd.FirstName, categoryToAdd.LastName, null,
             cancellationToken);
         Domain.Household.HouseholdMember householdMember = new(UserId, categoryToAdd.FirstName,
-            categoryToAdd.LastName, categoryToAdd.YearlyIncome);
+            categoryToAdd.LastName, categoryToAdd.MonthlyIncome);
 
         context.HouseholdMembers.Add(householdMember);
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Person,
@@ -83,7 +83,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         await EnsureNameIsFreeAsync(context, request.FirstName, request.LastName, id, cancellationToken);
         householdMember.Rename(request.FirstName, request.LastName);
-        householdMember.ChangeYearlyIncome(request.YearlyIncome);
+        householdMember.ChangeMonthlyIncome(request.MonthlyIncome);
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Person,
             FullName(request.FirstName, request.LastName), cancellationToken);
         Logger.LogChanged(UserId, "updated", "household member", id);
@@ -250,7 +250,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         Id = householdMember.Id,
         FirstName = householdMember.FirstName,
         LastName = householdMember.LastName,
-        YearlyIncome = householdMember.YearlyIncome,
+        MonthlyIncome = householdMember.MonthlyIncome,
         PayeeNames = householdMember.PayeeNames.ToList(),
         LinkedAccounts = householdMember.LinkedAccounts
             .Select(static x => new LinkedAccount

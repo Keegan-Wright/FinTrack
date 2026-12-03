@@ -17,7 +17,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
         {
             FirstName = "Test",
             LastName = "User",
-            YearlyIncome = 100M
+            MonthlyIncome = 100M
         };
 
         // Act
@@ -39,7 +39,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
         {
             FirstName = "Test",
             LastName = "User",
-            YearlyIncome = 0M
+            MonthlyIncome = 0M
         };
 
         // Act
@@ -61,7 +61,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
         {
             FirstName = string.Empty,
             LastName = string.Empty,
-            YearlyIncome = -1M
+            MonthlyIncome = -1M
         };
 
         // Act
@@ -82,8 +82,8 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
                     .ErrorMessage).IsEqualTo("Last Name is required");
 
             await Assert
-                .That(result.Errors.First(x => x.PropertyName == nameof(AddHouseholdMember.YearlyIncome))
-                    .ErrorMessage).IsEqualTo("Yearly income must be 0 or more");
+                .That(result.Errors.First(x => x.PropertyName == nameof(AddHouseholdMember.MonthlyIncome))
+                    .ErrorMessage).IsEqualTo("Monthly income must be 0 or more");
         }
     }
 }

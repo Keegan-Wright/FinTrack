@@ -57,10 +57,10 @@ public class DashboardKpisTests : ComponentTestBase
     [Test]
     public async Task Render_HouseholdIncome_SetsTheRangesShareAgainstItsMoneyOut()
     {
-        // Arrange, 36,000 a year is 3,000 for this month
+        // Arrange, 3,000 a month for this month
         using CultureScope culture = new();
         HouseholdIncomeInRange? income =
-            HouseholdIncomeInRange.For(36_000m, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
+            HouseholdIncomeInRange.For(3_000m, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
 
         // Act
         IRenderedComponent<DashboardKpis> cut = Render<DashboardKpis>(p => p

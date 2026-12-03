@@ -1,7 +1,6 @@
 @page "/HouseholdMembers"
 @* Adds the people in the user's household and their incomes, and how to recognise money moved to or from them. A
    member can be marked as someone the user is linked with, taking their name. *@
-@using FinanceTracker.Client.Components.Dashboard
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.HouseholdMember
@@ -53,11 +52,10 @@
                         }
                     </div>
                     <div class="ft-list__end">
-                        @if (member.YearlyIncome is { } yearly)
+                        @if (member.MonthlyIncome is { } monthly)
                         {
-                            <MoneyText Value="@yearly" Typo="Typo.body1"/>
-                            <MudText Typo="Typo.caption"
-                                     Class="mud-text-secondary d-block">@MonthlyText(yearly)</MudText>
+                            <MoneyText Value="@monthly" Typo="Typo.body1"/>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">a month</MudText>
                         }
                         else
                         {
@@ -139,23 +137,16 @@
     private static string PeopleText(int count) => count == 1 ? "1 person" : $"{count} people";
 
     /// <summary>
-    /// What the household earns together, a year and a month.
+    /// What the household takes home together a month.
     /// </summary>
     private string CombinedIncomeText
     {
         get
         {
-            decimal yearly = Members?.Sum(static x => x.YearlyIncome ?? 0) ?? 0;
-            return $"{CurrencyFormatter.Format(yearly)} a year combined, " +
-                   $"{CurrencyFormatter.Format(HouseholdIncomeInRange.Monthly(yearly))} a month";
+            decimal monthly = Members?.Sum(static x => x.MonthlyIncome ?? 0) ?? 0;
+            return $"{CurrencyFormatter.Format(monthly)} a month combined";
         }
     }
-
-    /// <summary>
-    /// A yearly income, as shown beside it, with what it is a month.
-    /// </summary>
-    internal static string MonthlyText(decimal yearly) =>
-        $"a year · {CurrencyFormatter.Format(HouseholdIncomeInRange.Monthly(yearly))} a month";
 
     /// <summary>
     /// Whether money to or from <paramref name="member"/> is recognised, labelling the income shown beside it.
@@ -277,7 +268,7 @@
         {
             FirstName = entered.FirstName,
             LastName = entered.LastName,
-            YearlyIncome = entered.YearlyIncome
+            MonthlyIncome = entered.MonthlyIncome
         };
 
         try

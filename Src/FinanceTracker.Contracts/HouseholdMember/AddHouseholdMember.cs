@@ -20,8 +20,8 @@ public class AddHouseholdMember
     public required string LastName { get; set; }
 
     /// <summary>
-    /// What the member earns a year, 0 or more. The dashboard works out its share for the range it shows.
+    /// What the member takes home a month, 0 or more. The dashboard works out its share for the range it shows.
     /// </summary>
-    [Description("Yearly income of the household member")]
-    public required decimal YearlyIncome { get; set; }
+    [Description("Monthly take home income of the household member")]
+    public required decimal MonthlyIncome { get; set; }
 }
