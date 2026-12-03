@@ -35,9 +35,49 @@ public static class PerformanceSettings
     public const string ImageVariable = "FINTRACK_PERF_IMAGE";
 
     /// <summary>
+    /// The variable giving how many transactions the session's heavy user has.
+    /// </summary>
+    public const string SessionTransactionsVariable = "FINTRACK_PERF_SESSION_TRANSACTIONS";
+
+    /// <summary>
+    /// The variable giving how many years the session's heavy user's history goes back.
+    /// </summary>
+    public const string SessionYearsVariable = "FINTRACK_PERF_SESSION_YEARS";
+
+    /// <summary>
+    /// The variable giving how many accounts the session's heavy user has.
+    /// </summary>
+    public const string SessionAccountsVariable = "FINTRACK_PERF_SESSION_ACCOUNTS";
+
+    /// <summary>
+    /// The variable giving how many times the session is timed.
+    /// </summary>
+    public const string SessionRunsVariable = "FINTRACK_PERF_SESSION_RUNS";
+
+    /// <summary>
     /// How many transactions the made up history has, 10,000 when not set.
     /// </summary>
     public static int Transactions => Number(TransactionsVariable, 10_000);
+
+    /// <summary>
+    /// How many transactions the session's heavy user has, 100,000 when not set.
+    /// </summary>
+    public static int SessionTransactions => Number(SessionTransactionsVariable, 100_000);
+
+    /// <summary>
+    /// How many years the session's heavy user's history goes back, 10 when not set.
+    /// </summary>
+    public static int SessionYears => Number(SessionYearsVariable, 10);
+
+    /// <summary>
+    /// How many accounts the session's heavy user has, 8 when not set, at least 2.
+    /// </summary>
+    public static int SessionAccounts => Math.Max(2, Number(SessionAccountsVariable, 8));
+
+    /// <summary>
+    /// How many times the session is timed, 3 when not set. A first run before them warms up.
+    /// </summary>
+    public static int SessionRuns => Number(SessionRunsVariable, 3);
 
     /// <summary>
     /// How many times each call and page is timed, 5 when not set. The first of each isn't counted, it warms up.

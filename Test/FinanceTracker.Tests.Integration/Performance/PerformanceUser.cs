@@ -77,7 +77,7 @@ public static class PerformanceUser
             LongBudget, [], [scenario.AccountMappings[Card]], 250m, BudgetMonth.Of(today.AddYears(-2)),
             RolloverMode.CarryBoth)));
         await AddBalancesAsync(contexts, scenario.UserMappings[username],
-            accounts.Select(x => scenario.AccountMappings[x]).ToList(), today);
+            accounts.Select(x => scenario.AccountMappings[x]).ToList(), today, Days);
     }
 
     /// <summary>
@@ -112,12 +112,13 @@ public static class PerformanceUser
     }
 
     /// <summary>
-    /// Every account's balance at the end of every day, and the net worth they make, as the nightly snapshot keeps.
+    /// Every account's balance at the end of each of the last <paramref name="dayCount"/> days, and the net worth
+    /// they make, as the nightly snapshot keeps.
     /// </summary>
-    private static async Task AddBalancesAsync(IDbContextFactory<FinanceTrackerContext> contexts, Guid user,
-        List<Guid> accounts, DateOnly today)
+    public static async Task AddBalancesAsync(IDbContextFactory<FinanceTrackerContext> contexts, Guid user,
+        List<Guid> accounts, DateOnly today, int dayCount)
     {
-        foreach (DateOnly[] days in Enumerable.Range(0, Days).Select(i => today.AddDays(i - Days)).Chunk(200))
+        foreach (DateOnly[] days in Enumerable.Range(0, dayCount).Select(i => today.AddDays(i - dayCount)).Chunk(200))
         {
             await using FinanceTrackerContext context = await contexts.CreateDbContextAsync();
             foreach (DateOnly day in days)

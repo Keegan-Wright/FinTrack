@@ -111,6 +111,30 @@ signed in on both. The server calls are always timed on the tests' app.
 
 Don't build or use the machine for much else while it runs, or the times will be off.
 
+### A whole session
+
+A second test clicks through a normal session for a user with a long, busy history: opening the app, the transactions
+over the last 30 days and any time, the next page, a search, tagging a transaction, then reports, budgets, accounts, net
+worth and back to the dashboard. Each step is timed in the browser, with what the app ran in Postgres for it. On an
+image it also gets the app's CPU time and memory from Docker.
+
+```sh
+FINTRACK_PERF_IMAGE=fintrack:perf dotnet test --project Test/FinanceTracker.Tests.Integration -c Release -- \
+  --treenode-filter '/*/*/SessionTests/Session_IsMeasured'
+```
+
+| Variable | Does |
+|---|---|
+| `FINTRACK_PERF_SESSION_TRANSACTIONS` | How many transactions the user has, `100000` when not set. |
+| `FINTRACK_PERF_SESSION_YEARS` | How many years their history goes back, `10` when not set. |
+| `FINTRACK_PERF_SESSION_ACCOUNTS` | How many accounts they have, `8` when not set. |
+| `FINTRACK_PERF_SESSION_RUNS` | How many times the session is timed after a warm up, `3` when not set. |
+
+`FINTRACK_PERF_CPU_SLOWDOWN` and `FINTRACK_PERF_IMAGE` work as above. The report goes to
+`TestResults/session-<date>.md`, with a `.cpuprofile` for each step from one more run. For a quick check that every
+step still works, use a small history, e.g.
+`FINTRACK_PERF_SESSION_TRANSACTIONS=2000 FINTRACK_PERF_SESSION_YEARS=1 FINTRACK_PERF_SESSION_RUNS=1`.
+
 ### Benchmarks
 
 `Test/FinanceTracker.Benchmarks` measures the server's side more closely with [BenchmarkDotNet](https://benchmarkdotnet.org):

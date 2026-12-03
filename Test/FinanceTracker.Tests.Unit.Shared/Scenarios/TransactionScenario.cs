@@ -60,6 +60,31 @@ public sealed class TransactionScenario : ScenarioBuilder
         });
 
     /// <summary>
+    /// Imports each of <paramref name="transactions"/> into the account, unnamed, tagged by its owner.
+    /// </summary>
+    /// <param name="accountName">The account, by its scenario name.</param>
+    /// <param name="transactions">What the provider reports for each, and its tag.</param>
+    public Task<TestingScenario> WithTaggedTransactions(string accountName,
+        IEnumerable<TaggedTransaction> transactions) =>
+        PersistAsync(async context =>
+        {
+            BankAccount account = await LoadAccountAsync(context, accountName);
+            Dictionary<Guid, CustomClassification> tags = await context.CustomClassifications
+                .Where(x => x.UserId == account.UserId)
+                .ToDictionaryAsync(x => x.Id, Scenario.CancellationToken);
+            foreach (TaggedTransaction tagged in transactions)
+            {
+                BankTransaction transaction = BankTransaction.Import(account, tagged.Details);
+                if (tagged.Tag is { } tag)
+                {
+                    transaction.Classify(tags[Scenario.ClassificationMappings[tag]], account.UserId);
+                }
+
+                context.BankTransactions.Add(transaction);
+            }
+        });
+
+    /// <summary>
     /// Records the transaction as a payment of the bill, as the user choosing it does.
     /// </summary>
     /// <param name="transactionName">The transaction, by its scenario name.</param>

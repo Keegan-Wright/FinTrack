@@ -29,10 +29,15 @@ public abstract class IntegrationTestBase
 
     protected TestingScenario Scenario { get; private set; } = null!;
 
+    /// <summary>
+    /// How long the test has before its <see cref="CancellationToken"/> stops it.
+    /// </summary>
+    protected virtual TimeSpan Timeout => TestTimeouts.IntegrationTest;
+
     [Before(Test)]
     public void BaseIntegrationSetup()
     {
-        CancellationTokenSource = new CancellationTokenSource(TestTimeouts.IntegrationTest);
+        CancellationTokenSource = new CancellationTokenSource(Timeout);
         Scenario = new TestingScenario(DbContextFactory, CancellationToken);
     }
 

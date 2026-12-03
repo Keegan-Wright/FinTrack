@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Tests.Integration.OpenBanking;
 using FinanceTracker.Tests.Unit.Shared;
@@ -19,6 +20,8 @@ public sealed class PerformanceImage : IAsyncDisposable
     /// How long the image has to start answering.
     /// </summary>
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(2);
+
+    private const string DockerSocket = "/var/run/docker.sock";
 
     private readonly string _containerName;
 
@@ -77,6 +80,36 @@ public sealed class PerformanceImage : IAsyncDisposable
         }
 
         return started;
+    }
+
+    /// <summary>
+    /// The CPU time the container has used since it started and the memory it uses now, as <c>docker stats</c> counts
+    /// it. Read from Docker's API, as the image has no shell to read them in.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public async Task<ServerUsage> UsageAsync(CancellationToken cancellationToken)
+    {
+        using HttpClient docker = new(new SocketsHttpHandler
+        {
+            ConnectCallback = static async (_, token) =>
+            {
+                Socket socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                await socket.ConnectAsync(new UnixDomainSocketEndPoint(DockerSocket), token);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+        });
+        using JsonDocument stats = JsonDocument.Parse(await docker.GetStringAsync(
+            $"http://docker/containers/{_containerName}/stats?stream=false&one-shot=true", cancellationToken));
+        JsonElement root = stats.RootElement;
+        long cpuNanoseconds = root.GetProperty("cpu_stats").GetProperty("cpu_usage").GetProperty("total_usage")
+            .GetInt64();
+        JsonElement memory = root.GetProperty("memory_stats");
+        long inactiveFile = memory.TryGetProperty("stats", out JsonElement detail) &&
+                            detail.TryGetProperty("inactive_file", out JsonElement inactive)
+            ? inactive.GetInt64()
+            : 0;
+        return new ServerUsage(TimeSpan.FromMicroseconds(cpuNanoseconds / 1000.0),
+            memory.GetProperty("usage").GetInt64() - inactiveFile);
     }
 
     /// <summary>
