@@ -113,6 +113,45 @@ public class TransactionDataApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task TransactionPage_IsFilteredAndCounted()
+    {
+        // Arrange
+        SignedInUser user = await SeedUserAsync();
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+
+        // Act
+        TransactionPage page = await service.GetTransactionPageAsync(new TransactionPageRequest
+        {
+            Filter = new FilterTransactions { Types = ["debit"] },
+            Sorts = [new TransactionSort { Column = TransactionSortColumn.Amount }]
+        }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(page.TotalCount).IsEqualTo(1);
+            await Assert.That(page.Transactions.Single().Amount).IsEqualTo(-3.50m);
+            await Assert.That(page.Transactions.Single().Tags).Contains("Groceries");
+        }
+    }
+
+    [Test]
+    public async Task TransactionPage_TooBig_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await SeedUserAsync();
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+
+        // Act
+        HttpRequestException? refused = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.GetTransactionPageAsync(
+                new TransactionPageRequest { PageSize = TransactionPageRequest.MaxPageSize + 1 }, CancellationToken));
+
+        // Assert
+        await Assert.That(refused!.StatusCode).IsEqualTo(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task TransactionFilters_ListTheUsersValues()
     {
         // Arrange

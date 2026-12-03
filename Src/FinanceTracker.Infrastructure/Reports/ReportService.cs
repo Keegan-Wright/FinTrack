@@ -46,7 +46,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
-        (List<BankTransaction> openBankingTransactions, Dictionary<Guid, string> customTags) =
+        (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken);
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
@@ -114,7 +114,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
-        (List<BankTransaction> openBankingTransactions, Dictionary<Guid, string> customTags) =
+        (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken);
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
@@ -187,7 +187,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
-        (List<BankTransaction> openBankingTransactions, Dictionary<Guid, string> customTags) =
+        (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken, includeTransfers: true);
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
@@ -267,7 +267,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     /// <param name="transaction">The transaction.</param>
     /// <param name="tags">The tags the report is about.</param>
     /// <param name="customTags">The user's tag names, by id.</param>
-    private static ReportAmount Matching(BankTransaction transaction, IReadOnlyCollection<string>? tags,
+    private static ReportAmount Matching(ITransactionFacts transaction, IReadOnlyCollection<string>? tags,
         IReadOnlyDictionary<Guid, string> customTags)
     {
         ReportAmount whole = new(transaction.AccountId, transaction.OccurredAt, transaction.Amount);
@@ -304,7 +304,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     /// <param name="includeTransfers">Whether transfers between the user's own accounts or within their household are
     /// kept, for the account breakdown, which shows an account's own money in and out. The other reports are income
     /// and spending, so leave them out.</param>
-    private async Task<(List<BankTransaction> Transactions, Dictionary<Guid, string> CustomTags)>
+    private async Task<(List<ITransactionFacts> Transactions, Dictionary<Guid, string> CustomTags)>
         GetTransactionsForReportAsync(FilterTransactions request, FinanceTrackerContext context,
             CancellationToken cancellationToken, bool includeTransfers = false)
     {
@@ -315,16 +315,14 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         // A shared transaction's tags are its owner's, so theirs are named too
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
 
-        List<BankTransaction> transactions = await criteria
-            .ApplyServerFilters(context.BankTransactions.InView(view), context, view)
-            .AsNoTracking()
+        // Only the columns reports need, so the rest aren't decrypted. Category and timestamps are encrypted, so
+        // filter and sort after decryption
+        List<TransactionFacts> transactions = await TransactionFacts
+            .Read(criteria.ApplyServerFilters(context.BankTransactions.InView(view), context, view))
             .ToListAsync(cancellationToken);
 
-        // Category and timestamps are encrypted, so filter and sort after decryption
-        return (transactions
+        return (TransactionOrder.Newest(transactions
             .Where(x => includeTransfers || x.CountsAsIncomeOrSpending)
-            .Where(x => criteria.MatchesClientFilters(x, customTags, view))
-            .OrderByDescending(static x => x.OccurredAt)
-            .ToList(), customTags);
+            .Where(x => criteria.MatchesClientFilters(x, customTags, view))), customTags);
     }
 }

@@ -59,7 +59,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(debtsService);
         Services.AddSingleton(goalsService);
 
-        // A desktop window, where the grid with its row menus shows rather than the phone list
+        // The window's size, set by each test, see ResizeAsync
         IBrowserViewportService viewport = Substitute.For<IBrowserViewportService>();
         viewport.SubscribeAsync(Arg.Any<IBrowserViewportObserver>(), Arg.Any<bool>())
             .Returns(call =>
@@ -67,6 +67,9 @@ public class YourTransactionsPageTests : ComponentTestBase
                 _viewportObservers.Add(call.Arg<IBrowserViewportObserver>());
                 return Task.CompletedTask;
             });
+        // MudHidden asks whether the window is at the breakpoint it hides at, only phones are here
+        viewport.IsBreakpointWithinReferenceSizeAsync(Arg.Any<Breakpoint>(), Arg.Any<Breakpoint>())
+            .Returns(static call => call.ArgAt<Breakpoint>(0) == call.ArgAt<Breakpoint>(1));
         Services.AddSingleton(viewport);
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
@@ -81,11 +84,69 @@ public class YourTransactionsPageTests : ComponentTestBase
         await RenderPageAsync();
 
         // Assert, 4 November less 30 days, through to the end of today
-        _transactionsService.Received(1).GetAllTransactionsAsync(
-            Arg.Is<FilterTransactions>(static x =>
-                x.FromDate == new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Utc) &&
-                x.ToDate!.Value.Date == new DateTime(2026, 11, 4)),
+        await _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x =>
+                x.Filter.FromDate == new DateTime(2026, 10, 5, 0, 0, 0, DateTimeKind.Utc) &&
+                x.Filter.ToDate!.Value.Date == new DateTime(2026, 11, 4) && x.Page == 0 && x.Sorts.Count == 0),
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Phone_LoadsAPageThenTheNextOnRequest()
+    {
+        // Arrange, 55 match, the server sends 50 then the last 5
+        List<Transaction> all = Enumerable.Range(0, 55)
+            .Select(static x => TransactionListTests.Transaction($"Shop {x}", -1m))
+            .ToList();
+        _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                TransactionPageRequest request = call.Arg<TransactionPageRequest>();
+                return new TransactionPage
+                {
+                    Transactions = all.Skip(request.Page * request.PageSize).Take(request.PageSize).ToList(),
+                    TotalCount = all.Count
+                };
+            });
+        IRenderedComponent<YourTransactions> cut = Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
+        await ResizeAsync(cut, Breakpoint.Xs, 390);
+        cut.WaitForState(() => cut.FindAll(".ft-transaction").Count == 50);
+
+        // Act
+        await cut.Find(".ft-transaction-list__more button").ClickAsync(new());
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-transaction").Count == 55);
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("55 transactions");
+            await Assert.That(cut.FindAll(".ft-transaction-list__more")).IsEmpty();
+            await _transactionsService.Received(1).GetTransactionPageAsync(
+                Arg.Is<TransactionPageRequest>(static x => x.Page == 1 && x.PageSize == 50),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Grid_SortedByAColumn_AsksTheServerSortedSo()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        _transactionsService.ClearReceivedCalls();
+
+        // Act
+        AngleSharp.Dom.IElement header = cut.FindAll(".sortable-column-header")
+            .Single(static x => x.TextContent.Trim() == "Description");
+        await header.ClickAsync(new());
+
+        // Assert
+        cut.WaitForAssertion(() => _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x =>
+                x.Page == 0 && x.Sorts.Count == 1 && x.Sorts[0].Column == TransactionSortColumn.Description &&
+                !x.Sorts[0].Descending),
+            Arg.Any<CancellationToken>()));
+        await Assert.That(cut.Markup).Contains("Actions for Supermarket");
     }
 
     [Test]
@@ -99,8 +160,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         await RenderPageAsync();
 
         // Assert
-        _transactionsService.Received(1).GetAllTransactionsAsync(
-            Arg.Is<FilterTransactions>(static x => x.FromDate == null && x.ToDate == null),
+        await _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x => x.Filter.FromDate == null && x.Filter.ToDate == null),
             Arg.Any<CancellationToken>());
     }
 
@@ -116,9 +177,11 @@ public class YourTransactionsPageTests : ComponentTestBase
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
 
         // Assert
-        _transactionsService.Received(1).GetAllTransactionsAsync(
-            Arg.Is<FilterTransactions>(static x => x.Tags!.Single() == "Groceries" && x.SearchTerm == "Super"
-                && x.FromDate == new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
+        await _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x => x.Filter.Tags!.Single() == "Groceries" &&
+                                                       x.Filter.SearchTerm == "Super" &&
+                                                       x.Filter.FromDate ==
+                                                       new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             Arg.Any<CancellationToken>());
         await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
             .IsEqualTo("Super");
@@ -332,12 +395,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions']").GetAttribute("value") == "Super");
         await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
-        _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(new[]
-            {
-                TransactionListTests.Transaction("Supermarket", -100m),
-                TransactionListTests.Transaction("Supermarket petrol", -40m)
-            }.ToAsyncEnumerable());
+        Show(TransactionListTests.Transaction("Supermarket", -100m),
+            TransactionListTests.Transaction("Supermarket petrol", -40m));
         _transactionsService.ClearReceivedCalls();
 
         // Act
@@ -347,8 +406,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket petrol"));
         using (Assert.Multiple())
         {
-            _transactionsService.Received(1).GetAllTransactionsAsync(
-                Arg.Is<FilterTransactions>(x => x.SearchTerm == "Super"), Arg.Any<CancellationToken>());
+            await _transactionsService.Received(1).GetTransactionPageAsync(
+                Arg.Is<TransactionPageRequest>(x => x.Filter.SearchTerm == "Super"), Arg.Any<CancellationToken>());
             _transactionsService.Received(1).GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>());
             await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
                 .IsEqualTo("Super");
@@ -358,25 +417,36 @@ public class YourTransactionsPageTests : ComponentTestBase
     private static string Remaining(IRenderedComponent<MudDialogProvider> dialogs) =>
         dialogs.Find(".ft-split__remaining").TextContent.Trim();
 
-    private void Show(Transaction transaction) =>
-        _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { transaction }.ToAsyncEnumerable());
+    /// <summary>
+    /// Every page the server's asked for has <paramref name="transactions"/>, and that's all that match.
+    /// </summary>
+    private void Show(params Transaction[] transactions) =>
+        _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new TransactionPage { Transactions = transactions, TotalCount = transactions.Length });
 
+    /// <summary>
+    /// The page in a desktop width window, once the grid's loaded its first page.
+    /// </summary>
     private async Task<IRenderedComponent<YourTransactions>> RenderPageAsync()
     {
-        IRenderedComponent<YourTransactions> cut =
-            Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
+        IRenderedComponent<YourTransactions> cut = Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
+        await ResizeAsync(cut, Breakpoint.Lg, 1280);
         cut.WaitForState(() => cut.Markup.Contains("1 transaction"));
-
-        // The window is desktop width
-        BrowserViewportEventArgs desktop = new(Guid.NewGuid(), new BrowserWindowSize { Width = 1280, Height = 800 },
-            Breakpoint.Lg, isImmediate: true);
-        foreach (IBrowserViewportObserver observer in _viewportObservers.ToList())
-        {
-            await cut.InvokeAsync(() => observer.NotifyBrowserViewportChangeAsync(desktop));
-        }
-
         cut.WaitForElement("[aria-label='Actions for Supermarket']");
         return cut;
+    }
+
+    /// <summary>
+    /// The window changes to <paramref name="width"/>, at <paramref name="breakpoint"/>, which shows the grid or the
+    /// phone list.
+    /// </summary>
+    private async Task ResizeAsync(IRenderedComponent<YourTransactions> cut, Breakpoint breakpoint, int width)
+    {
+        BrowserViewportEventArgs resized = new(Guid.NewGuid(), new BrowserWindowSize { Width = width, Height = 800 },
+            breakpoint, isImmediate: true);
+        foreach (IBrowserViewportObserver observer in _viewportObservers.ToList())
+        {
+            await cut.InvokeAsync(() => observer.NotifyBrowserViewportChangeAsync(resized));
+        }
     }
 }

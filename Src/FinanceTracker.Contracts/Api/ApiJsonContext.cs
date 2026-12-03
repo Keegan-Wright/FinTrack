@@ -105,6 +105,8 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Transactions.Transaction>))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionAccountFilter))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionCategoryFilter))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionPage))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionPageRequest))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionProviderFilter))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionTagFilter))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.TransactionTypeFilter))]

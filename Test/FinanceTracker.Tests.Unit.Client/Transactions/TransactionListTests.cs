@@ -28,15 +28,17 @@ public class TransactionListTests : ComponentTestBase
     }
 
     [Test]
-    public async Task Render_MoreThanAPage_ShowsAPageThenMoreOnRequest()
+    public async Task Render_MoreToLoad_OffersTheNextPage()
     {
-        // Arrange
-        List<Transaction> transactions = Enumerable.Range(0, TransactionList.PageSize + 5)
+        // Arrange, a page loaded of 55
+        List<Transaction> transactions = Enumerable.Range(0, TransactionList.PageSize)
             .Select(static x => Transaction($"Transaction {x}", -1m))
             .ToList();
-        IRenderedComponent<TransactionList>
-            cut = Render<TransactionList>(p => p.Add(x => x.Transactions, transactions));
-        int firstPage = cut.FindAll(".ft-transaction").Count;
+        int asked = 0;
+        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
+            .Add(x => x.Transactions, transactions)
+            .Add(x => x.TotalCount, TransactionList.PageSize + 5)
+            .Add(x => x.OnShowMore, () => asked++));
 
         // Act
         cut.Find(".ft-transaction-list__more button").Click();
@@ -44,10 +46,22 @@ public class TransactionListTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(firstPage).IsEqualTo(TransactionList.PageSize);
-            await Assert.That(cut.FindAll(".ft-transaction")).Count().IsEqualTo(transactions.Count);
-            await Assert.That(cut.FindAll(".ft-transaction-list__more")).IsEmpty();
+            await Assert.That(cut.FindAll(".ft-transaction")).Count().IsEqualTo(TransactionList.PageSize);
+            await Assert.That(cut.Find(".ft-transaction-list__more").TextContent.Trim()).IsEqualTo("Show 5 more");
+            await Assert.That(asked).IsEqualTo(1);
         }
+    }
+
+    [Test]
+    public async Task Render_AllLoaded_OffersNoMore()
+    {
+        // Act
+        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
+            .Add(x => x.Transactions, [Transaction("Coffee", -3.5m)])
+            .Add(x => x.TotalCount, 1));
+
+        // Assert
+        await Assert.That(cut.FindAll(".ft-transaction-list__more")).IsEmpty();
     }
 
     [Test]

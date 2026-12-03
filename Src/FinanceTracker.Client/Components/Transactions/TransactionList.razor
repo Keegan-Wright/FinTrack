@@ -1,6 +1,6 @@
 @* Transactions as a compact list for phones, where a grid stacks every column into a tall card, what it was, where and
-   when, what it pays or counts towards, how it counts and the amount. Tapping one opens the rest. Shows a page at a
-   time. *@
+   when, what it pays or counts towards, how it counts and the amount. Tapping one opens the rest. Shows what's loaded,
+   a page at a time, and asks for the next. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.Transactions
 
@@ -11,7 +11,7 @@
 else
 {
     <div class="ft-list">
-        @foreach (var transaction in Transactions.Take(_shown))
+        @foreach (var transaction in Transactions)
         {
             @* The description is the row's one button, stretched over the whole row so a tap anywhere opens it. The row
                itself isn't a button, as the chips' links inside it would be nested in it (WCAG 4.1.2). *@
@@ -35,11 +35,11 @@ else
         }
     </div>
 
-    @if (_shown < Transactions.Count)
+    @if (Transactions.Count < TotalCount)
     {
         <div class="ft-transaction-list__more">
-            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ShowMore">
-                Show @Math.Min(PageSize, Transactions.Count - _shown) more
+            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@OnShowMore">
+                Show @Math.Min(PageSize, TotalCount - Transactions.Count) more
             </MudButton>
         </div>
     }
@@ -48,16 +48,24 @@ else
 @code {
 
     /// <summary>
-    /// Transactions shown at first, and added each time more are asked for.
+    /// Transactions loaded at first, and added each time more are asked for.
     /// </summary>
     internal const int PageSize = 50;
 
-    private int _shown = PageSize;
-
     /// <summary>
-    /// Newest first, as the transactions page lists them.
+    /// Those loaded so far, newest first, as the transactions page lists them.
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyList<Transaction> Transactions { get; set; }
+
+    /// <summary>
+    /// How many match in all, more are offered until they're all loaded.
+    /// </summary>
+    [Parameter] public int TotalCount { get; set; }
+
+    /// <summary>
+    /// The user asked for the next page.
+    /// </summary>
+    [Parameter] public EventCallback OnShowMore { get; set; }
 
     /// <summary>
     /// The user tapped a transaction.
@@ -73,10 +81,5 @@ else
                        transaction.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
         return transaction.Pending ? $"{where} · Pending" : where;
     }
-
-    /// <summary>
-    /// Shows another page of transactions.
-    /// </summary>
-    private void ShowMore() => _shown += PageSize;
 
 }

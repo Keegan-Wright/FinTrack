@@ -19,6 +19,14 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// One page of the user's transactions matching the request's filter, sorted as it asks, with how many match in
+    /// all. Validate the request with <see cref="Validation.TransactionPageRequestValidator"/> first.
+    /// </summary>
+    /// <param name="request">The filter, page and sorting.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<TransactionPage> GetTransactionPageAsync(TransactionPageRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Hides one of the bank's classifications on one of the user's transactions, leaving it out of its tags, the
     /// filters and reports. No rule shows it again. Validate the request with
     /// <see cref="Validation.ChangeBankClassificationValidator"/> first.

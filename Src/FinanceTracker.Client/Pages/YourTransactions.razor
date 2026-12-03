@@ -1,6 +1,6 @@
 @page "/Transactions"
-@* Every transaction, filterable, with custom classifications applied from here and whether each is a transfer decided. A grid on larger screens, a compact list with a details dialog on phones. Loads in the browser only, the list is too big to
-   send twice. *@
+@* Every transaction, filterable, with custom classifications applied from here and whether each is a transfer decided. A grid on larger screens, a compact list with a details dialog on phones. Each loads a page at a time from the
+   server, in the browser only, as a long history is too big to send whole. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
 @using FinanceTracker.Client.Extensions
@@ -56,156 +56,158 @@
 </PageHeader>
 
 <LoadingFrame Loading="@_loading" Message="Fetching every last penny" MinHeight="320" Cover="false">
-    @if (!_loading)
-    {
-        @* A grid stacks every column into a tall card on a phone, so phones get a compact list instead *@
-        <MudHidden Breakpoint="Breakpoint.Xs" Invert="true">
+    @* A grid stacks every column into a tall card on a phone, so phones get a compact list instead. Each loads its
+       first page once it's shown, the grid by itself and the list when its MudHidden says it's shown *@
+    <MudHidden Breakpoint="Breakpoint.Xs" Invert="true" HiddenChanged="@PhoneListHiddenChangedAsync">
+        @if (!_loading || _listTransactions.Count > 0)
+        {
             <Section>
-                <TransactionList Transactions="@_transactions" OnSelect="@ShowDetailsAsync"/>
+                <TransactionList Transactions="@_listTransactions" TotalCount="@(_totalCount ?? 0)"
+                                 OnShowMore="@LoadMoreAsync" OnSelect="@ShowDetailsAsync"/>
             </Section>
-        </MudHidden>
+        }
+    </MudHidden>
 
-        <MudHidden Breakpoint="Breakpoint.Xs">
-            <MudDataGrid T="Transaction" Items="_transactions"
-                         SortMode="SortMode.Multiple"
-                         Filterable="false"
-                         Hideable="true"
-                         Hover="true"
-                         Dense="true"
-                         Elevation="0"
-                         Outlined="true"
-                         RowsPerPage="50"
-                         FixedHeader="true"
-                         Class="ft-grid">
-                <NoRecordsContent>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">No transactions match these filters.</MudText>
-                </NoRecordsContent>
-                <Columns>
-                    <PropertyColumn Property="x => x.TransactionTime" Title="Date" Sortable="true">
-                        <CellTemplate>
-                            <span class="ft-money">
-                                @context.Item.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)
-                            </span>
-                        </CellTemplate>
-                    </PropertyColumn>
-                    <PropertyColumn Property="x => x.Description" Title="Description" Sortable="true">
-                        <CellTemplate>
-                            <span>@context.Item.Description</span>
-                            @if (context.Item.Pending)
+    <MudHidden Breakpoint="Breakpoint.Xs">
+        <MudDataGrid @ref="_grid" T="Transaction" ServerData="@LoadGridPageAsync"
+                     SortMode="SortMode.Multiple"
+                     Filterable="false"
+                     Hideable="true"
+                     Hover="true"
+                     Dense="true"
+                     Elevation="0"
+                     Outlined="true"
+                     RowsPerPage="50"
+                     FixedHeader="true"
+                     Class="ft-grid">
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">No transactions match these filters.</MudText>
+            </NoRecordsContent>
+            <Columns>
+                <PropertyColumn Property="x => x.TransactionTime" Title="Date" Sortable="true">
+                    <CellTemplate>
+                        <span class="ft-money">
+                            @context.Item.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)
+                        </span>
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.Description" Title="Description" Sortable="true">
+                    <CellTemplate>
+                        <span>@context.Item.Description</span>
+                        @if (context.Item.Pending)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+                                     Class="ml-2">Pending
+                            </MudChip>
+                        }
+                    </CellTemplate>
+                </PropertyColumn>
+                <TemplateColumn T="Transaction" Title="Counts as" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.Transfer is { } transfer && context.Item.IsReadOnly)
+                        {
+                            <span class="mud-text-secondary">@TransferText.Label(transfer)</span>
+                        }
+                        else if (context.Item.Transfer is { } ownTransfer)
+                        {
+                            <TransferChip Transfer="@ownTransfer" SharedBy="@context.Item.SharedBy"
+                                          OnAction="@(action => DecideTransferAsync(context.Item, action))"/>
+                        }
+                        else
+                        {
+                            <span class="mud-text-secondary">@TransferText.CountsAs(context.Item)</span>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.AccountName" Title="Account" Sortable="true">
+                    <CellTemplate>
+                        <span class="mud-text-secondary">@context.Item.AccountName</span>
+                        @if (context.Item.SharedBy is { } sharedBy)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Shared
+                                by @sharedBy</MudText>
+                        }
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="x => x.TransactionCategory" Title="Category" Sortable="true">
+                    <CellTemplate>
+                        <span
+                            class="mud-text-secondary">@DisplayText.ToTitle(context.Item.TransactionCategory)</span>
+                    </CellTemplate>
+                </PropertyColumn>
+                <TemplateColumn Title="Tagged and linked" Sortable="false">
+                    <CellTemplate>
+                        <TransactionChipList Transaction="@context.Item"/>
+                    </CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="x => x.Amount" Title="Amount" Sortable="true"
+                                HeaderClass="ft-grid__amount" CellClass="ft-grid__amount">
+                    <CellTemplate>
+                        <MoneyText Value="@context.Item.Amount" Signed="true"/>
+                    </CellTemplate>
+                </PropertyColumn>
+                <TemplateColumn Title="" Sortable="false" Hideable="false" CellClass="ft-grid__actions">
+                    <CellTemplate>
+                        @* One menu, so what rules add later joins it rather than another button per row *@
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                 AriaLabel="@($"Actions for {context.Item.Description}")">
+                            @* Another person's transaction they haven't let the user change, so only its details *@
+                            @if (!context.Item.IsReadOnly)
                             {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                                         Class="ml-2">Pending
-                                </MudChip>
-                            }
-                        </CellTemplate>
-                    </PropertyColumn>
-                    <TemplateColumn T="Transaction" Title="Counts as" Sortable="true" SortBy="@CountsAs">
-                        <CellTemplate>
-                            @if (context.Item.Transfer is { } transfer && context.Item.IsReadOnly)
-                            {
-                                <span class="mud-text-secondary">@TransferText.Label(transfer)</span>
-                            }
-                            else if (context.Item.Transfer is { } ownTransfer)
-                            {
-                                <TransferChip Transfer="@ownTransfer" SharedBy="@context.Item.SharedBy"
-                                              OnAction="@(action => DecideTransferAsync(context.Item, action))"/>
-                            }
-                            else
-                            {
-                                <span class="mud-text-secondary">@TransferText.CountsAs(context.Item)</span>
-                            }
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <PropertyColumn Property="x => x.AccountName" Title="Account" Sortable="true">
-                        <CellTemplate>
-                            <span class="mud-text-secondary">@context.Item.AccountName</span>
-                            @if (context.Item.SharedBy is { } sharedBy)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Shared
-                                    by @sharedBy</MudText>
-                            }
-                        </CellTemplate>
-                    </PropertyColumn>
-                    <PropertyColumn Property="x => x.TransactionCategory" Title="Category" Sortable="true">
-                        <CellTemplate>
-                            <span
-                                class="mud-text-secondary">@DisplayText.ToTitle(context.Item.TransactionCategory)</span>
-                        </CellTemplate>
-                    </PropertyColumn>
-                    <TemplateColumn Title="Tagged and linked" Sortable="false">
-                        <CellTemplate>
-                            <TransactionChipList Transaction="@context.Item"/>
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <PropertyColumn Property="x => x.Amount" Title="Amount" Sortable="true"
-                                    HeaderClass="ft-grid__amount" CellClass="ft-grid__amount">
-                        <CellTemplate>
-                            <MoneyText Value="@context.Item.Amount" Signed="true"/>
-                        </CellTemplate>
-                    </PropertyColumn>
-                    <TemplateColumn Title="" Sortable="false" Hideable="false" CellClass="ft-grid__actions">
-                        <CellTemplate>
-                            @* One menu, so what rules add later joins it rather than another button per row *@
-                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
-                                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
-                                     AriaLabel="@($"Actions for {context.Item.Description}")">
-                                @* Another person's transaction they haven't let the user change, so only its details *@
-                                @if (!context.Item.IsReadOnly)
+                                @* A split transaction's tags are its parts' *@
+                                @if (context.Item.Splits.Count == 0)
                                 {
-                                    @* A split transaction's tags are its parts' *@
-                                    @if (context.Item.Splits.Count == 0)
-                                    {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.Sell"
-                                                     OnClick="@(() => AddClassificationsAsync(context.Item))">Add tags
-                                        </MudMenuItem>
-                                    }
-
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
-                                                 Disabled="@context.Item.Pending"
-                                                 OnClick="@(() => SplitAsync(context.Item))">
-                                        @SplitText.ActionLabel(context.Item)
-                                    </MudMenuItem>
-                                    @if (context.Item.Splits.Count > 0)
-                                    {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.MergeType"
-                                                     OnClick="@(() => UnsplitAsync(context.Item))">Remove split
-                                        </MudMenuItem>
-                                    }
-
-                                    @foreach (var action in TransferText.Actions(context.Item.Transfer))
-                                    {
-                                        <MudMenuItem Icon="@TransferText.ActionIcon(action)"
-                                                     OnClick="@(() => DecideTransferAsync(context.Item, action))">
-                                            @TransferText.ActionLabel(action)
-                                        </MudMenuItem>
-                                    }
-
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.EventRepeat"
-                                                 OnClick="@(() => PayBillAsync(context.Item))">Pays a bill
-                                    </MudMenuItem>
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.CreditScore"
-                                                 OnClick="@(() => PayDebtAsync(context.Item))">Pays off a debt
-                                    </MudMenuItem>
-                                    @* Their rules run on any account they can change, a shared one too *@
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
-                                                 OnClick="@(() => CreateRuleFrom(context.Item))">
-                                        Create rule from this
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Sell"
+                                                 OnClick="@(() => AddClassificationsAsync(context.Item))">Add tags
                                     </MudMenuItem>
                                 }
-                                <MudMenuItem Icon="@Icons.Material.Outlined.Info"
-                                             OnClick="@(() => ShowDetailsAsync(context.Item))">
-                                    Details and bank classifications
+
+                                <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
+                                             Disabled="@context.Item.Pending"
+                                             OnClick="@(() => SplitAsync(context.Item))">
+                                    @SplitText.ActionLabel(context.Item)
                                 </MudMenuItem>
-                            </MudMenu>
-                        </CellTemplate>
-                    </TemplateColumn>
-                </Columns>
-                <PagerContent>
-                    <MudDataGridPager T="Transaction"/>
-                </PagerContent>
-            </MudDataGrid>
-        </MudHidden>
-    }
+                                @if (context.Item.Splits.Count > 0)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.MergeType"
+                                                 OnClick="@(() => UnsplitAsync(context.Item))">Remove split
+                                    </MudMenuItem>
+                                }
+
+                                @foreach (var action in TransferText.Actions(context.Item.Transfer))
+                                {
+                                    <MudMenuItem Icon="@TransferText.ActionIcon(action)"
+                                                 OnClick="@(() => DecideTransferAsync(context.Item, action))">
+                                        @TransferText.ActionLabel(action)
+                                    </MudMenuItem>
+                                }
+
+                                <MudMenuItem Icon="@Icons.Material.Outlined.EventRepeat"
+                                             OnClick="@(() => PayBillAsync(context.Item))">Pays a bill
+                                </MudMenuItem>
+                                <MudMenuItem Icon="@Icons.Material.Outlined.CreditScore"
+                                             OnClick="@(() => PayDebtAsync(context.Item))">Pays off a debt
+                                </MudMenuItem>
+                                @* Their rules run on any account they can change, a shared one too *@
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
+                                             OnClick="@(() => CreateRuleFrom(context.Item))">
+                                    Create rule from this
+                                </MudMenuItem>
+                            }
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Info"
+                                         OnClick="@(() => ShowDetailsAsync(context.Item))">
+                                Details and bank classifications
+                            </MudMenuItem>
+                        </MudMenu>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <PagerContent>
+                <MudDataGridPager T="Transaction"/>
+            </PagerContent>
+        </MudDataGrid>
+    </MudHidden>
 </LoadingFrame>
 
 @code {
@@ -216,7 +218,30 @@
     [PersistentState]
     public TransactionFilterOptions? FilterOptions { get; set; }
 
-    private readonly List<Transaction> _transactions = [];
+    /// <summary>
+    /// The grid, once it's shown.
+    /// </summary>
+    private MudDataGrid<Transaction>? _grid;
+
+    /// <summary>
+    /// The grid's page.
+    /// </summary>
+    private readonly List<Transaction> _gridTransactions = [];
+
+    /// <summary>
+    /// The phone list's pages so far.
+    /// </summary>
+    private readonly List<Transaction> _listTransactions = [];
+
+    /// <summary>
+    /// How many transactions match, null until a page has loaded.
+    /// </summary>
+    private int? _totalCount;
+
+    /// <summary>
+    /// Whether the phone list is shown rather than the grid.
+    /// </summary>
+    private bool _phoneListShown;
 
     /// <summary>
     /// What the list was last searched with, so a refresh after a sync shows the same.
@@ -225,7 +250,6 @@
 
     private bool _loading = true;
     private bool _exporting;
-    private bool _loaded;
 
     /// <summary>
     /// The filter options, none until loaded.
@@ -239,13 +263,13 @@
     {
         get
         {
-            if (_loading)
+            if (_totalCount is not { } count)
             {
                 return "Everything in and out of your accounts";
             }
 
-            string word = _transactions.Count == 1 ? "transaction" : "transactions";
-            return $"{_transactions.Count:n0} {word}";
+            string word = count == 1 ? "transaction" : "transactions";
+            return $"{count:n0} {word}";
         }
     }
 
@@ -274,10 +298,7 @@
         }
 
         FilterOptions = await LoadFilterOptionsAsync(PageCancellation);
-        List<Transaction> transactions = await FetchAsync(_filters);
-
-        _transactions.Clear();
-        _transactions.AddRange(transactions);
+        await ReloadAsync(fromFirstPage: false);
     }
 
     /// <summary>
@@ -288,34 +309,156 @@
         TransactionFilterOptions.LoadAsync(TransactionsService, BillsService, DebtsService, SavingsGoalsService,
             cancellationToken);
 
-    /// <inheritdoc/>
-    protected override async Task OnParametersSetAsync()
-    {
-        // The prerender shows the spinner, the browser loads the list once it's interactive
-        if (RendererInfo.IsInteractive && !_loaded)
-        {
-            _loaded = true;
-            await SearchTransactionsAsync(_filters);
-        }
-    }
-
     /// <summary>
-    /// Loads the transactions matching the filters.
+    /// Shows the transactions matching <paramref name="filters"/>, from the first page.
     /// </summary>
     /// <param name="filters">The filters.</param>
     private async Task SearchTransactionsAsync(ActiveTransactionFilters filters)
     {
         _filters = filters;
-        _loading = true;
-        _transactions.Clear();
+        await ReloadAsync(fromFirstPage: true);
+    }
 
-        await foreach (var transaction in TransactionsService.GetAllTransactionsAsync(filters.ToRequest(TimeProvider.LocalTimeZone), PageCancellation))
+    /// <summary>
+    /// Loads again whichever of the grid or the phone list is shown. Neither shown yet, it loads itself once it is.
+    /// </summary>
+    /// <param name="fromFirstPage">Whether the grid goes back to its first page, as for new filters, or stays on
+    /// the one it's on. The phone list always starts again.</param>
+    private async Task ReloadAsync(bool fromFirstPage)
+    {
+        if (_phoneListShown)
         {
-            _transactions.Add(transaction);
+            await LoadListFromStartAsync();
+            return;
         }
 
-        _loading = false;
+        if (_grid is null)
+        {
+            return;
+        }
+
+        // Going to the first page loads it
+        if (fromFirstPage && _grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(Page.First);
+            return;
+        }
+
+        await _grid.ReloadServerData();
     }
+
+    /// <summary>
+    /// The page the grid asks for, sorted as it's sorted.
+    /// </summary>
+    /// <param name="state">The grid's page and sorting.</param>
+    /// <param name="cancellationToken">Stops the work, e.g. when the grid asks for another page first.</param>
+    private async Task<GridData<Transaction>> LoadGridPageAsync(GridState<Transaction> state,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource both =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, PageCancellation);
+        TransactionPage page = await FetchPageAsync(state.Page, state.PageSize, SortsOf(state), both.Token);
+        _gridTransactions.Clear();
+        _gridTransactions.AddRange(page.Transactions);
+        return new GridData<Transaction> { Items = _gridTransactions, TotalItems = page.TotalCount };
+    }
+
+    /// <summary>
+    /// Loads the phone list's first page when it's shown, e.g. on a phone or when the window narrows.
+    /// </summary>
+    /// <param name="hidden">Whether it's hidden now.</param>
+    private async Task PhoneListHiddenChangedAsync(bool hidden)
+    {
+        _phoneListShown = !hidden;
+        if (_phoneListShown)
+        {
+            await LoadListFromStartAsync();
+        }
+    }
+
+    /// <summary>
+    /// The phone list's first page, in place of what it had.
+    /// </summary>
+    private async Task LoadListFromStartAsync()
+    {
+        _listTransactions.Clear();
+        _totalCount = null;
+        await LoadMoreAsync();
+    }
+
+    /// <summary>
+    /// The phone list's next page, newest first.
+    /// </summary>
+    private async Task LoadMoreAsync()
+    {
+        int page = _listTransactions.Count / TransactionList.PageSize;
+        TransactionPage result = await FetchPageAsync(page, TransactionList.PageSize, [], PageCancellation);
+        _listTransactions.AddRange(result.Transactions);
+    }
+
+    /// <summary>
+    /// One page of the transactions matching the filters, counting how many match.
+    /// </summary>
+    /// <param name="page">The page, from 0.</param>
+    /// <param name="pageSize">How many a page has.</param>
+    /// <param name="sorts">How they're sorted, newest first when there are none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<TransactionPage> FetchPageAsync(int page, int pageSize, IReadOnlyList<TransactionSort> sorts,
+        CancellationToken cancellationToken)
+    {
+        _loading = true;
+        StateHasChanged();
+        try
+        {
+            TransactionPageRequest request = new()
+            {
+                Filter = _filters.ToRequest(TimeProvider.LocalTimeZone),
+                Page = page,
+                PageSize = pageSize,
+                Sorts = sorts
+            };
+            TransactionPage result = await TransactionsService.GetTransactionPageAsync(request, cancellationToken);
+            _totalCount = result.TotalCount;
+            return result;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// The grid's sorting as the server takes it, the first sorted by first. Columns it can't sort by are left out.
+    /// </summary>
+    /// <param name="state">The grid's page and sorting.</param>
+    private static List<TransactionSort> SortsOf(GridState<Transaction> state)
+    {
+        List<TransactionSort> sorts = [];
+        foreach (SortDefinition<Transaction> definition in state.SortDefinitions.OrderBy(static x => x.Index))
+        {
+            if (SortColumnOf(definition.SortBy) is { } column)
+            {
+                sorts.Add(new TransactionSort { Column = column, Descending = definition.Descending });
+            }
+        }
+
+        return sorts;
+    }
+
+    /// <summary>
+    /// What the server sorts by for one of the grid's columns, null for one it can't.
+    /// </summary>
+    /// <param name="property">The column's property.</param>
+    private static TransactionSortColumn? SortColumnOf(string property) => property switch
+    {
+        nameof(Transaction.TransactionTime) => TransactionSortColumn.Date,
+        nameof(Transaction.Description) => TransactionSortColumn.Description,
+        nameof(Transaction.AccountName) => TransactionSortColumn.Account,
+        nameof(Transaction.TransactionCategory) => TransactionSortColumn.Category,
+        nameof(Transaction.Amount) => TransactionSortColumn.Amount,
+        _ => null
+    };
 
     /// <summary>
     /// Saves what the filters show as a CSV file.
@@ -335,19 +478,6 @@
             _exporting = false;
         }
     }
-
-    /// <summary>
-    /// Loads the transactions matching <paramref name="filters"/>.
-    /// </summary>
-    /// <param name="filters">The filters.</param>
-    private Task<List<Transaction>> FetchAsync(ActiveTransactionFilters filters) =>
-        TransactionsService.GetAllTransactionsAsync(filters.ToRequest(TimeProvider.LocalTimeZone), PageCancellation).ToListAsync(PageCancellation).AsTask();
-
-    /// <summary>
-    /// How it counts, for the grid's column.
-    /// </summary>
-    /// <param name="transaction">The transaction.</param>
-    private static object CountsAs(Transaction transaction) => TransferText.CountsAs(transaction);
 
     /// <summary>
     /// Shows everything about a transaction in the dialog.
@@ -403,11 +533,7 @@
             // The decision can change the other half too, swap in each that's listed
             foreach (var updated in changed)
             {
-                var index = _transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
-                if (index >= 0)
-                {
-                    _transactions[index] = updated;
-                }
+                Replace(updated);
             }
 
             await RefreshTransfersToReviewAsync(TransfersService);
@@ -451,11 +577,7 @@
                     PageCancellation);
             }
 
-            int index = _transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
-            if (index >= 0)
-            {
-                _transactions[index] = updated;
-            }
+            Replace(updated);
 
             StateHasChanged();
             return updated;
@@ -493,11 +615,7 @@
             Transaction updated = await BillsService.PayBillAsync(transaction.TransactionId, (PayBill)result.Data!,
                 PageCancellation);
 
-            int index = _transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
-            if (index >= 0)
-            {
-                _transactions[index] = updated;
-            }
+            Replace(updated);
 
             Snackbar.Add(updated.Bill?.BillName is { } name ? $"It pays {name} now" : "It pays no bill now",
                 Severity.Success);
@@ -538,11 +656,7 @@
             Transaction updated = await DebtsService.PayDebtAsync(transaction.TransactionId, (PayDebt)result.Data!,
                 PageCancellation);
 
-            int index = _transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
-            if (index >= 0)
-            {
-                _transactions[index] = updated;
-            }
+            Replace(updated);
 
             Snackbar.Add(updated.Debt?.DebtName is { } name ? $"It pays off {name} now" : "It pays off no debt now",
                 Severity.Success);
@@ -629,15 +743,26 @@
     }
 
     /// <summary>
-    /// Swaps a transaction in the list for its new version.
+    /// Swaps a transaction in the grid's page and the phone list for its new version.
     /// </summary>
     /// <param name="updated">As it is now.</param>
     private void Replace(Transaction updated)
     {
-        int index = _transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
+        ReplaceIn(_gridTransactions, updated);
+        ReplaceIn(_listTransactions, updated);
+    }
+
+    /// <summary>
+    /// Swaps a transaction in <paramref name="transactions"/> for its new version, when it's there.
+    /// </summary>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="updated">As it is now.</param>
+    private static void ReplaceIn(List<Transaction> transactions, Transaction updated)
+    {
+        int index = transactions.FindIndex(x => x.TransactionId == updated.TransactionId);
         if (index >= 0)
         {
-            _transactions[index] = updated;
+            transactions[index] = updated;
         }
     }
 

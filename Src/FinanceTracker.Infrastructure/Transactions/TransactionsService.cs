@@ -45,34 +45,100 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
-        TransactionCriteria criteria = await TransactionCriteria.From(filterTransactions)
-            .WithSavingsGoalsAsync(context, UserId, _timeProvider.LocalTimeZone, cancellationToken);
 
         // A shared transaction's tags are its owner's, so theirs are named too. Only those on transactions in view
         // ever show
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
-
-        List<BankTransaction> transactions = await criteria
-            .ApplyServerFilters(context.BankTransactions.InView(view), context, view)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        // Encrypted timestamps sort by ciphertext in SQL, order after decryption. Postgres returns rows in no set
-        // order, so transactions at the same time are ordered by id too, or the list could shuffle between loads
-        List<BankTransaction> matching = transactions
-            .Where(x => criteria.MatchesClientFilters(x, customTags, view))
-            .OrderByDescending(static x => x.OccurredAt)
-            .ThenByDescending(static x => x.Id)
-            .ToList();
+        List<TransactionFacts> matching =
+            await MatchingAsync(context, view, filterTransactions, customTags, cancellationToken);
+        List<BankTransaction> transactions =
+            await LoadInOrderAsync(context, view, TransactionOrder.Newest(matching), cancellationToken);
 
         TransactionMapper mapper =
-            await TransactionMapper.LoadAsync(context, view, customTags, matching,
+            await TransactionMapper.LoadAsync(context, view, customTags, transactions,
                 _timeProvider.LocalTimeZone, cancellationToken);
 
-        foreach (BankTransaction transaction in matching)
+        foreach (BankTransaction transaction in transactions)
         {
             yield return mapper.ToContract(transaction);
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task<TransactionPage> GetTransactionPageAsync(TransactionPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+        List<TransactionFacts> matching =
+            await MatchingAsync(context, view, request.Filter, customTags, cancellationToken);
+
+        Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(view)
+            .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+        IEnumerable<ITransactionFacts> page = TransactionOrder.Sort(matching, request.Sorts, view, accountNames)
+            .Skip(request.Page * request.PageSize)
+            .Take(request.PageSize);
+        List<BankTransaction> transactions = await LoadInOrderAsync(context, view, page, cancellationToken);
+
+        TransactionMapper mapper =
+            await TransactionMapper.LoadAsync(context, view, customTags, transactions,
+                _timeProvider.LocalTimeZone, cancellationToken);
+
+        return new TransactionPage
+        {
+            Transactions = transactions.Select(mapper.ToContract).ToList(), TotalCount = matching.Count
+        };
+    }
+
+    /// <summary>
+    /// The facts of every transaction in view matching <paramref name="filter"/>, in no set order. Only the columns
+    /// the filters need are read, so the rest aren't decrypted for transactions that aren't shown.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="view">What the user sees.</param>
+    /// <param name="filter">The filters.</param>
+    /// <param name="customTags">The tags' names, by id.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<TransactionFacts>> MatchingAsync(FinanceTrackerContext context, AccountsInView view,
+        FilterTransactions filter, Dictionary<Guid, string> customTags, CancellationToken cancellationToken)
+    {
+        TransactionCriteria criteria = await TransactionCriteria.From(filter)
+            .WithSavingsGoalsAsync(context, UserId, _timeProvider.LocalTimeZone, cancellationToken);
+
+        List<TransactionFacts> facts = await TransactionFacts
+            .Read(criteria.ApplyServerFilters(context.BankTransactions.InView(view), context, view))
+            .ToListAsync(cancellationToken);
+
+        return facts.Where(x => criteria.MatchesClientFilters(x, customTags, view)).ToList();
+    }
+
+    /// <summary>
+    /// The whole transactions for <paramref name="ordered"/>, in the same order, their rows' integrity checked as
+    /// they're read.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="view">What the user sees, checked again so only those in it are read.</param>
+    /// <param name="ordered">Which transactions, in order.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<List<BankTransaction>> LoadInOrderAsync(FinanceTrackerContext context,
+        AccountsInView view, IEnumerable<ITransactionFacts> ordered, CancellationToken cancellationToken)
+    {
+        List<Guid> ids = ordered.Select(static x => x.Id).ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        Dictionary<Guid, BankTransaction> byId = await context.BankTransactions.InView(view)
+            .Where(x => ids.Contains(x.Id))
+            .AsNoTracking()
+            .ToDictionaryAsync(static x => x.Id, cancellationToken);
+
+        return ids.Select(byId.GetValueOrDefault).OfType<BankTransaction>().ToList();
     }
 
     /// <inheritdoc/>
@@ -203,24 +269,6 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         return mapper.ToContract(transaction);
     }
 
-    /// <summary>
-    /// The classifications not among <paramref name="hidden"/>. A transaction from before hiding existed has no hidden
-    /// list at all, and projected on its own that comes back null rather than empty.
-    /// </summary>
-    /// <param name="classifications">The bank's classifications.</param>
-    /// <param name="hidden">Those hidden.</param>
-    private static IEnumerable<string> VisibleClassifications(IEnumerable<string> classifications,
-        IReadOnlyList<HiddenClassification>? hidden)
-    {
-        if (hidden is not { Count: > 0 })
-        {
-            return classifications;
-        }
-
-        return classifications.Where(classification => !hidden.Any(x =>
-            string.Equals(x.Classification, classification, StringComparison.OrdinalIgnoreCase)));
-    }
-
     /// <inheritdoc/>
     public async IAsyncEnumerable<TransactionAccountFilter> GetAccountsForTransactionFiltersAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -323,7 +371,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             .ToListAsync(cancellationToken);
 
         List<string> providerTags = materialisedClassifications
-            .SelectMany(static x => VisibleClassifications(x.ProviderClassifications, x.HiddenClassifications))
+            .SelectMany(static x => HiddenClassification.Visible(x.ProviderClassifications, x.HiddenClassifications))
             .Distinct()
             .ToList();
 

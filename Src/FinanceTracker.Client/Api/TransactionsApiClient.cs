@@ -31,6 +31,16 @@ public sealed class TransactionsApiClient : ITransactionsService
             filterTransactions, cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<TransactionPage> GetTransactionPageAsync(TransactionPageRequest request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Transactions}/page", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TransactionPage>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task<Transaction> HideBankClassificationAsync(Guid transactionId, ChangeBankClassification request,
         CancellationToken cancellationToken) =>
         ChangeBankClassificationAsync(transactionId, "hide", request, cancellationToken);
