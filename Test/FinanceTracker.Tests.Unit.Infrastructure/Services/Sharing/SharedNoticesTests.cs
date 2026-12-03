@@ -222,7 +222,7 @@ public class SharedNoticesTests : InfrastructureTestBase
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("to-sam", "alex-everyday", toSam));
         HouseholdMember partner = await Household(Alex).AddHouseholdMemberAsync(new AddHouseholdMember
         {
-            FirstName = "My", LastName = "Partner", YearlyIncome = 0m
+            FirstName = "My", LastName = "Partner", MonthlyIncome = 0m
         }, CancellationToken);
 
         // Act

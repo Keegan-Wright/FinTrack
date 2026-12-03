@@ -165,7 +165,7 @@
         var savingsGoalsTask = SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask();
         var budgetsTask = BudgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
         var netWorthTask = NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(fromDate), cancellationToken);
-        var householdIncomeTask = LoadYearlyHouseholdIncomeAsync(cancellationToken);
+        var householdIncomeTask = LoadMonthlyHouseholdIncomeAsync(cancellationToken);
         var chartTask = LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
 
         await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
@@ -198,18 +198,18 @@
     }
 
     /// <summary>
-    /// The household's yearly income, what its members earn together.
+    /// The household's monthly income, what its members take home together.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<decimal> LoadYearlyHouseholdIncomeAsync(CancellationToken cancellationToken)
+    private async Task<decimal> LoadMonthlyHouseholdIncomeAsync(CancellationToken cancellationToken)
     {
-        decimal yearlyHouseholdIncome = 0;
+        decimal monthlyHouseholdIncome = 0;
         await foreach (var member in HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken))
         {
-            yearlyHouseholdIncome += member.YearlyIncome ?? 0m;
+            monthlyHouseholdIncome += member.MonthlyIncome ?? 0m;
         }
 
-        return yearlyHouseholdIncome;
+        return monthlyHouseholdIncome;
     }
 
     /// <summary>

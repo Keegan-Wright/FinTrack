@@ -25,7 +25,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         Id = Guid.NewGuid(),
         FirstName = "Jane",
         LastName = "Smith",
-        YearlyIncome = 24_000m
+        MonthlyIncome = 2_000m
     };
 
     private readonly ApplicationState _applicationState = new();
@@ -71,7 +71,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
                 Arg.Any<CancellationToken>())
             .Returns(new HouseholdMember
             {
-                Id = _partner.Id, FirstName = "Sam", LastName = "Taylor", YearlyIncome = 24_000m,
+                Id = _partner.Id, FirstName = "Sam", LastName = "Taylor", MonthlyIncome = 2_000m,
                 LinkedUserId = Guid.NewGuid(), LinkedUsername = "sam"
             });
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
@@ -100,7 +100,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         _householdMemberService.UpdateHouseholdMemberAsync(_partner.Id, Arg.Any<UpdateHouseholdMember>(),
                 Arg.Any<CancellationToken>())
             .Returns(new HouseholdMember
-                { Id = _partner.Id, FirstName = "Jane", LastName = "Smith", YearlyIncome = 2500m });
+                { Id = _partner.Id, FirstName = "Jane", LastName = "Smith", MonthlyIncome = 2500m });
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<HouseholdMembers>
@@ -108,7 +108,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
 
         // Act
         Task choosing = await RowMenu.StartAsync(cut, popovers, "Jane Smith", "Edit");
-        Field(dialogs, "Yearly income").Input("2500");
+        Field(dialogs, "Monthly income").Input("2500");
         await RowMenu.ConfirmAsync(dialogs, "OK");
         await choosing;
         cut.WaitForState(() => cut.Markup.Contains("£2,500.00"));
@@ -118,14 +118,14 @@ public class HouseholdMembersPageTests : ComponentTestBase
         {
             await _householdMemberService.Received(1).UpdateHouseholdMemberAsync(_partner.Id,
                 Arg.Is<UpdateHouseholdMember>(x => x.FirstName == "Jane" && x.LastName == "Smith" &&
-                                                   x.YearlyIncome == 2500m),
+                                                   x.MonthlyIncome == 2500m),
                 Arg.Any<CancellationToken>());
             await Assert.That(cut.Markup).Contains("£2,500.00");
         }
     }
 
     [Test]
-    public async Task Render_TheirYearlyIncome_ShowsWhatItIsAMonthAndTheHouseholdsTogether()
+    public async Task Render_TheirMonthlyIncome_ShowsItAndTheHouseholdsTogether()
     {
         // Arrange
         using CultureScope culture = new();
@@ -138,9 +138,8 @@ public class HouseholdMembersPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("Jane Smith", StringComparison.Ordinal));
         using (Assert.Multiple())
         {
-            await Assert.That(cut.Markup).Contains("£24,000.00");
-            await Assert.That(cut.Markup).Contains("a year · £2,000.00 a month");
-            await Assert.That(cut.Markup).Contains("1 person · £24,000.00 a year combined, £2,000.00 a month");
+            await Assert.That(cut.Markup).Contains("£2,000.00");
+            await Assert.That(cut.Markup).Contains("1 person · £2,000.00 a month combined");
         }
     }
 

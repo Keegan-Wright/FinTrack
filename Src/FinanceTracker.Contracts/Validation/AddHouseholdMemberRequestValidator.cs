@@ -23,7 +23,7 @@ public class AddHouseholdMemberRequestValidator : AbstractValidator<AddHousehold
         RuleFor(x => x.LastName)
             .NotEmpty().WithMessage("Last Name is required");
 
-        RuleFor(x => x.YearlyIncome)
-            .GreaterThanOrEqualTo(0).WithMessage("Yearly income must be 0 or more");
+        RuleFor(x => x.MonthlyIncome)
+            .GreaterThanOrEqualTo(0).WithMessage("Monthly income must be 0 or more");
     }
 }
