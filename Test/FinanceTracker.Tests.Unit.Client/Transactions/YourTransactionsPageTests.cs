@@ -1,6 +1,7 @@
 using Bunit;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
@@ -92,9 +93,9 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
-    public async Task Phone_LoadsAPageThenTheNextOnRequest()
+    public async Task Phone_LoadsTheFirstPageOnceShown()
     {
-        // Arrange, 55 match, the server sends 50 then the last 5
+        // Arrange, 55 match
         List<Transaction> all = Enumerable.Range(0, 55)
             .Select(static x => TransactionListTests.Transaction($"Shop {x}", -1m))
             .ToList();
@@ -108,21 +109,19 @@ public class YourTransactionsPageTests : ComponentTestBase
                     TotalCount = all.Count
                 };
             });
-        IRenderedComponent<YourTransactions> cut = Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
-        await ResizeAsync(cut, Breakpoint.Xs, 390);
-        cut.WaitForState(() => cut.FindAll(".ft-transaction").Count == 50);
 
         // Act
-        await cut.Find(".ft-transaction-list__more button").ClickAsync(new());
+        IRenderedComponent<YourTransactions> cut = Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
+        await ResizeAsync(cut, Breakpoint.Xs, 390);
 
         // Assert
-        cut.WaitForState(() => cut.FindAll(".ft-transaction").Count == 55);
+        cut.WaitForElement(".ft-transaction");
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("55 transactions");
-            await Assert.That(cut.FindAll(".ft-transaction-list__more")).IsEmpty();
-            await _transactionsService.Received(1).GetTransactionPageAsync(
-                Arg.Is<TransactionPageRequest>(static x => x.Page == 1 && x.PageSize == 50),
+            await Assert.That(cut.Find(".ft-transaction").TextContent).Contains("Shop 0");
+            await _transactionsService.Received().GetTransactionPageAsync(
+                Arg.Is<TransactionPageRequest>(static x => x.Page == 0 && x.PageSize == TransactionPages.PageSize),
                 Arg.Any<CancellationToken>());
         }
     }

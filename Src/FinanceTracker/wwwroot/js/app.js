@@ -34,10 +34,57 @@ async function ftDownloadFile(fileName, contentType, streamReference) {
     URL.revokeObjectURL(url);
 }
 
+// Scrolls the element matching the selector back to its start, e.g. the transactions grid for new filters, which
+// otherwise stays scrolled down a list that's changed under it (YourTransactions.razor).
+function ftScrollToTop(selector) {
+    document.querySelector(selector)?.scrollTo({top: 0});
+}
+
+// Says which rows of the transactions grid are in view, 1,201–1,214 of 12,345, under it, in place of a pager's page
+// numbers (YourTransactions.razor). Each row carries its position among every match as --ft-row. Worked out here as the
+// grid scrolls, as asking .NET would redraw the grid each time. Kept as it was while only loading rows are in view.
+function ftShowGridPosition() {
+    const output = document.querySelector(".ft-transaction-position");
+    if (!output) {
+        return;
+    }
+
+    const total = Number(output.dataset.total);
+    const grid = document.querySelector(".ft-transactions-grid .mud-table-container");
+    if (!grid || !total) {
+        output.textContent = "";
+        return;
+    }
+
+    const view = grid.getBoundingClientRect();
+    const headings = grid.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    let first = null;
+    let last = null;
+    for (const row of grid.querySelectorAll("tbody tr")) {
+        const position = row.style.getPropertyValue("--ft-row");
+        const box = row.getBoundingClientRect();
+        if (position === "" || box.bottom <= view.top + headings || box.top >= view.bottom) {
+            continue;
+        }
+
+        const index = Number(position);
+        first = first === null ? index : Math.min(first, index);
+        last = last === null ? index : Math.max(last, index);
+    }
+
+    if (first === null) {
+        return;
+    }
+
+    const number = new Intl.NumberFormat(output.dataset.culture || undefined);
+    output.textContent = `${number.format(first + 1)}–${number.format(last + 1)} of ${number.format(total)}`;
+}
+
 // Supports the sticky page header (PageHeader.razor, PageHeader.razor.css):
 // - marks the page as scrolled so the header can tighten, see .ft-scrolled. The gap between the two thresholds stops
 //   it flickering when the header's change in height moves the page.
 // - measures where the header ends as --ft-header-bottom, so tables can fill the space under it, see .ft-grid.
+// - keeps the transactions grid's line saying which rows are in view up to date, see ftShowGridPosition.
 (() => {
     const root = document.documentElement;
     let queued = false;
@@ -78,6 +125,8 @@ async function ftDownloadFile(fileName, contentType, streamReference) {
             }
             measure();
         }
+
+        ftShowGridPosition();
     };
 
     const queue = () => {
@@ -88,6 +137,8 @@ async function ftDownloadFile(fileName, contentType, streamReference) {
     };
 
     window.addEventListener("scroll", queue, {passive: true});
+    // Elements' own scrolling too, e.g. the transactions grid's, which doesn't reach the window
+    document.addEventListener("scroll", queue, {passive: true, capture: true});
     new MutationObserver(queue).observe(document.body, {childList: true, subtree: true});
     update();
 })();

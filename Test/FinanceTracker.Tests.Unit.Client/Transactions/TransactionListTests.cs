@@ -14,10 +14,10 @@ public class TransactionListTests : ComponentTestBase
 
         // Act
         IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
-            .Add(x => x.Transactions, [Transaction("Coffee", -3.5m, pending: true)]));
+            .Add(x => x.Load, LoadFrom([Transaction("Coffee", -3.5m, pending: true)])));
 
         // Assert
-        string row = cut.Find(".ft-transaction").TextContent;
+        string row = cut.WaitForElement(".ft-transaction").TextContent;
 
         using (Assert.Multiple())
         {
@@ -28,40 +28,41 @@ public class TransactionListTests : ComponentTestBase
     }
 
     [Test]
-    public async Task Render_MoreToLoad_OffersTheNextPage()
+    public async Task Render_AsksForTheRowsItDraws_FromTheFirst()
     {
-        // Arrange, a page loaded of 55
-        List<Transaction> transactions = Enumerable.Range(0, TransactionList.PageSize)
-            .Select(static x => Transaction($"Transaction {x}", -1m))
-            .ToList();
-        int asked = 0;
-        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
-            .Add(x => x.Transactions, transactions)
-            .Add(x => x.TotalCount, TransactionList.PageSize + 5)
-            .Add(x => x.OnShowMore, () => asked++));
+        // Arrange
+        List<(int Start, int Count)> asked = [];
+        List<Transaction> transactions = [Transaction("Coffee", -3.5m), Transaction("Lunch", -8m)];
 
         // Act
-        cut.Find(".ft-transaction-list__more button").Click();
+        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
+            .Add(x => x.Load, (start, count, cancellationToken) =>
+            {
+                asked.Add((start, count));
+                return LoadFrom(transactions)(start, count, cancellationToken);
+            }));
 
         // Assert
-        using (Assert.Multiple())
-        {
-            await Assert.That(cut.FindAll(".ft-transaction")).Count().IsEqualTo(TransactionList.PageSize);
-            await Assert.That(cut.Find(".ft-transaction-list__more").TextContent.Trim()).IsEqualTo("Show 5 more");
-            await Assert.That(asked).IsEqualTo(1);
-        }
+        cut.WaitForState(() => cut.FindAll(".ft-transaction").Count == 2);
+        await Assert.That(asked[0].Start).IsEqualTo(0);
     }
 
     [Test]
-    public async Task Render_AllLoaded_OffersNoMore()
+    public async Task Refresh_AsksAgain()
     {
-        // Act
+        // Arrange
+        List<Transaction> transactions = [Transaction("Coffee", -3.5m)];
         IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
-            .Add(x => x.Transactions, [Transaction("Coffee", -3.5m)])
-            .Add(x => x.TotalCount, 1));
+            .Add(x => x.Load, LoadFrom(transactions)));
+        cut.WaitForElement(".ft-transaction");
+        transactions[0] = Transaction("Tea", -2m);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.RefreshAsync());
 
         // Assert
-        await Assert.That(cut.FindAll(".ft-transaction-list__more")).IsEmpty();
+        cut.WaitForState(() => cut.Find(".ft-transaction").TextContent.Contains("Tea"));
+        await Assert.That(cut.Find(".ft-transaction").TextContent).Contains("Tea");
     }
 
     [Test]
@@ -71,11 +72,11 @@ public class TransactionListTests : ComponentTestBase
         Transaction coffee = Transaction("Coffee", -3.5m);
         Transaction? selected = null;
         IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
-            .Add(x => x.Transactions, [coffee])
+            .Add(x => x.Load, LoadFrom([coffee]))
             .Add(x => x.OnSelect, (Transaction x) => selected = x));
 
         // Act
-        cut.Find(".ft-transaction__open").Click();
+        cut.WaitForElement(".ft-transaction__open").Click();
 
         // Assert
         await Assert.That(selected).IsSameReferenceAs(coffee);
@@ -85,11 +86,21 @@ public class TransactionListTests : ComponentTestBase
     public async Task Render_None_SaysSo()
     {
         // Act
-        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p.Add(x => x.Transactions, []));
+        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p.Add(x => x.Load, LoadFrom([])));
 
         // Assert
-        await Assert.That(cut.Markup).Contains("No transactions match these filters.");
+        cut.WaitForState(() => cut.Markup.Contains("No transactions match these filters."));
+        await Assert.That(cut.FindAll(".ft-transaction")).IsEmpty();
     }
+
+    /// <summary>
+    /// Loads from <paramref name="transactions"/> as the server would, the asked for part and how many in all.
+    /// </summary>
+    private static Func<int, int, CancellationToken, Task<TransactionPage>> LoadFrom(
+        List<Transaction> transactions) => (start, count, _) => Task.FromResult(new TransactionPage
+    {
+        Transactions = transactions.Skip(start).Take(count).ToList(), TotalCount = transactions.Count
+    });
 
     internal static Transaction Transaction(string description, decimal amount, bool pending = false,
         TransactionTransfer? transfer = null, string category = "PURCHASE", TransactionBill? bill = null,

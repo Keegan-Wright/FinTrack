@@ -114,8 +114,8 @@ Don't build or use the machine for much else while it runs, or the times will be
 ### A whole session
 
 A second test clicks through a normal session for a user with a long, busy history: opening the app, the transactions
-over the last 30 days and any time, the next page, a search, tagging a transaction, then reports, budgets, accounts, net
-worth and back to the dashboard. Each step is timed in the browser, with what the app ran in Postgres for it. On an
+over the last 30 days and any time, scrolling to the end, a search, tagging a transaction, then reports, budgets,
+accounts, net worth and back to the dashboard. Each step is timed in the browser, with what the app ran in Postgres for it. On an
 image it also gets the app's CPU time and memory from Docker.
 
 ```sh

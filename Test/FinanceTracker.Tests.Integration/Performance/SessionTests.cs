@@ -89,7 +89,7 @@ public class SessionTests : UiTestBase
         new("Dashboard, opening the app", OpenAppAsync),
         new("Transactions, last 30 days", (page, _) => NavigateAsync(page, "Transactions", "/Transactions")),
         new("Transactions, any time", AnyTimeAsync),
-        new("Transactions, next page", NextPageAsync),
+        new("Transactions, scrolling on", ScrollOnAsync),
         new("Transactions, searching all time", SearchAsync),
         new("Tagging a transaction", TagAsync),
         new("Reports", (page, _) => NavigateAsync(page, "Reports", "/Reports")),
@@ -143,9 +143,14 @@ public class SessionTests : UiTestBase
         await SettledAsync(page);
     }
 
-    private static async Task NextPageAsync(IPage page, int run)
+    /// <summary>
+    /// Scrolls the grid to its end, which loads the last page of the whole history.
+    /// </summary>
+    private static async Task ScrollOnAsync(IPage page, int run)
     {
-        await Button(page, "Next page").ClickAsync();
+        ILocator grid = page.Locator(".ft-transactions-grid .mud-table-container");
+        await page.RunAndWaitForResponseAsync(() => grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)"),
+            static x => x.Url.EndsWith("/api/transactions/page", StringComparison.Ordinal));
         await SettledAsync(page);
     }
 
