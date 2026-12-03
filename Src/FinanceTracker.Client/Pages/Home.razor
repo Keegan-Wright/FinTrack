@@ -19,6 +19,7 @@
 @inject IHouseholdMemberService HouseholdMemberService
 @inject INetWorthService NetWorthService
 @inject IPayPeriodsService PayPeriodsService
+@inject IPaydayAllocationService PaydayAllocationService
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Dashboard</PageTitle>
@@ -39,6 +40,12 @@
                        TransactionCount="@View.Transactions.Count" TotalBalance="@View.TotalBalance"
                        HouseholdIncome="@View.HouseholdIncome"/>
     </MudItem>
+    @if (View.PaydayAllocation is { IsSetUp: true, Payday: not null } allocation)
+    {
+        <MudItem xs="12">
+            <PaydayAllocationCard Allocation="@allocation"/>
+        </MudItem>
+    }
     <MudItem xs="12" lg="8">
         <CashflowChart Transactions="@View.Transactions" FromDate="@View.FromDate" ToDate="@View.ToDate"
                        Note="@View.ChartNote"/>
@@ -167,9 +174,10 @@
         var netWorthTask = NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(fromDate), cancellationToken);
         var householdIncomeTask = LoadMonthlyHouseholdIncomeAsync(cancellationToken);
         var chartTask = LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
+        var paydayAllocationTask = PaydayAllocationService.GetAllocationAsync(cancellationToken);
 
         await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
-            netWorthTask, householdIncomeTask, chartTask);
+            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask);
 
         var spent = await spentTask;
         var previous = await previousTask;
@@ -193,7 +201,8 @@
             Accounts = accounts,
             SavingsGoals = await savingsGoalsTask,
             Budgets = await budgetsTask,
-            NetWorth = await netWorthTask
+            NetWorth = await netWorthTask,
+            PaydayAllocation = await paydayAllocationTask
         };
     }
 

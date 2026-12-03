@@ -25,10 +25,14 @@ public sealed class PaydayAllocation : AggregateRoot
     /// <param name="accountId">The account the money arrives in.</param>
     /// <param name="basis">What's shared out.</param>
     /// <param name="fixedAmount">The amount for <see cref="AllocationBasis.FixedAmount"/>, otherwise null.</param>
-    /// <exception cref="DomainRuleException">The basis and amount don't fit together.</exception>
-    public PaydayAllocation(Guid userId, Guid accountId, AllocationBasis basis, decimal? fixedAmount) : base(userId)
+    /// <param name="fromAccountId">The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>,
+    /// otherwise null.</param>
+    /// <exception cref="DomainRuleException">The basis doesn't fit with the amount or the account it comes
+    /// from.</exception>
+    public PaydayAllocation(Guid userId, Guid accountId, AllocationBasis basis, decimal? fixedAmount,
+        Guid? fromAccountId = null) : base(userId)
     {
-        ChangeSource(accountId, basis, fixedAmount);
+        ChangeSource(accountId, basis, fixedAmount, fromAccountId);
     }
 
     /// <summary>
@@ -47,6 +51,11 @@ public sealed class PaydayAllocation : AggregateRoot
     public decimal? FixedAmount { get; private set; }
 
     /// <summary>
+    /// The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>, otherwise null.
+    /// </summary>
+    public Guid? FromAccountId { get; private set; }
+
+    /// <summary>
     /// The lines, in the order they're filled.
     /// </summary>
     public IReadOnlyList<AllocationLine> Lines => _lines.AsReadOnly();
@@ -57,8 +66,12 @@ public sealed class PaydayAllocation : AggregateRoot
     /// <param name="accountId">The account the money arrives in.</param>
     /// <param name="basis">What's shared out.</param>
     /// <param name="fixedAmount">The amount for <see cref="AllocationBasis.FixedAmount"/>, ignored otherwise.</param>
-    /// <exception cref="DomainRuleException">A fixed amount isn't more than 0.</exception>
-    public void ChangeSource(Guid accountId, AllocationBasis basis, decimal? fixedAmount)
+    /// <param name="fromAccountId">The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>,
+    /// ignored otherwise.</param>
+    /// <exception cref="DomainRuleException">A fixed amount isn't more than 0, or money moved in has no other account
+    /// to come from.</exception>
+    public void ChangeSource(Guid accountId, AllocationBasis basis, decimal? fixedAmount,
+        Guid? fromAccountId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
         if (!Enum.IsDefined(basis))
@@ -71,12 +84,24 @@ public sealed class PaydayAllocation : AggregateRoot
             throw new DomainRuleException("A fixed amount must be more than 0");
         }
 
+        bool movedInFromElsewhere = fromAccountId is { } from && from != Guid.Empty && from != accountId;
+        if (basis == AllocationBasis.MovedIn && !movedInFromElsewhere)
+        {
+            throw new DomainRuleException("Choose another account the money is moved in from");
+        }
+
         AccountId = accountId;
         Basis = basis;
         FixedAmount = null;
+        FromAccountId = null;
         if (basis == AllocationBasis.FixedAmount)
         {
             FixedAmount = fixedAmount;
+        }
+
+        if (basis == AllocationBasis.MovedIn)
+        {
+            FromAccountId = fromAccountId;
         }
     }
 
@@ -128,6 +153,12 @@ public sealed class PaydayAllocation : AggregateRoot
         if (AccountId == mergedAccountId)
         {
             AccountId = intoAccountId;
+            moved = true;
+        }
+
+        if (FromAccountId == mergedAccountId)
+        {
+            FromAccountId = intoAccountId;
             moved = true;
         }
 

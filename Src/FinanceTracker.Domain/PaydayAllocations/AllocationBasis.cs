@@ -18,5 +18,11 @@ public enum AllocationBasis
     /// <summary>
     /// Everything paid into the account on payday.
     /// </summary>
-    AllMoneyIn = 3
+    AllMoneyIn = 3,
+
+    /// <summary>
+    /// Money moved into the account from another of the user's accounts this pay period, e.g. what's left once the
+    /// bills are kept back in a joint account.
+    /// </summary>
+    MovedIn = 4
 }

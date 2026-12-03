@@ -8,9 +8,10 @@ namespace FinanceTracker.Contracts.PaydayAllocations;
 public class YourPaydayAllocation
 {
     /// <summary>
-    /// Whether the user has set one up. Nothing else is filled in until they have.
+    /// Whether the user has set one up. Until they have, the rest is a suggestion from their pay, budgets, goals,
+    /// debts and bills, to accept or change.
     /// </summary>
-    [Description("Whether an allocation is set up")]
+    [Description("Whether an allocation is set up, otherwise the rest is a suggestion")]
     public bool IsSetUp { get; init; }
 
     /// <summary>
@@ -44,14 +45,26 @@ public class YourPaydayAllocation
     public decimal? FixedAmount { get; init; }
 
     /// <summary>
+    /// The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>.
+    /// </summary>
+    [Description("The account the money is moved in from, only for money moved in")]
+    public Guid? FromAccountId { get; init; }
+
+    /// <summary>
+    /// The account the money is moved in from by name, empty when there's none or it's gone.
+    /// </summary>
+    [Description("The name of the account the money is moved in from, empty when there's none or it's gone")]
+    public string FromAccountName { get; init; } = string.Empty;
+
+    /// <summary>
     /// The lines, in the order they're filled.
     /// </summary>
     [Description("The lines, in the order they're filled")]
     public List<PaydayAllocationLine> Lines { get; init; } = [];
 
     /// <summary>
-    /// This payday worked out, null until one is set up.
+    /// This payday worked out, null when there's no account yet to work it out for.
     /// </summary>
-    [Description("This payday worked out, null until one is set up")]
+    [Description("This payday worked out, null when there's no account yet")]
     public AllocatedPayday? Payday { get; init; }
 }

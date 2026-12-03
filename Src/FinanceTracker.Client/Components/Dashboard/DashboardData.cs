@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Transactions;
 
@@ -96,6 +97,11 @@ public sealed class DashboardData
     /// Net worth over the range, null until loaded.
     /// </summary>
     public NetWorthHistory? NetWorth { get; init; }
+
+    /// <summary>
+    /// The user's payday allocation, or the one suggested when they haven't set one up.
+    /// </summary>
+    public YourPaydayAllocation? PaydayAllocation { get; init; }
 
     /// <summary>
     /// Money in less money out over the range.

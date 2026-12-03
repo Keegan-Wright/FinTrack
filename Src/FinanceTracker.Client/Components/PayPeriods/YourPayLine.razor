@@ -10,17 +10,20 @@
         <div class="ft-your-pay__actions">
             @if (Pay.FollowsPay)
             {
-                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@OnChooseIncome">
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.SwapHoriz" OnClick="@OnChooseIncome">
                     Choose another income
                 </MudButton>
-                <MudButton Variant="Variant.Text" Size="Size.Small"
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.CalendarMonth"
                            OnClick="@(() => OnUsePayPeriods.InvokeAsync(false))">
                     Use calendar months
                 </MudButton>
             }
             else
             {
-                <MudButton Variant="Variant.Text" Size="Size.Small"
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Payments"
                            OnClick="@(() => OnUsePayPeriods.InvokeAsync(true))">
                     Use pay periods
                 </MudButton>

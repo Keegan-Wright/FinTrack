@@ -1,8 +1,13 @@
 using FinanceTracker.Contracts.Account;
+using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.SavingsGoals;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.NetWorth;
@@ -16,6 +21,7 @@ using FinanceTracker.Infrastructure.Common.Accounts;
 using FinanceTracker.Infrastructure.Dashboard;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.NetWorth;
+using FinanceTracker.Infrastructure.PaydayAllocations;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.Reports;
 using FinanceTracker.Infrastructure.SavingsGoals;
@@ -27,6 +33,7 @@ using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using NotificationKind = FinanceTracker.Domain.Notifications.NotificationKind;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Sharing;
@@ -183,6 +190,29 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
             await Assert.That(accounts.Select(static x => x.AccountName)).IsEquivalentTo(["Alex current", "Joint"]);
             await Assert.That(categories.Select(static x => x.TransactionCategory)).DoesNotContain("Gifts");
         }
+    }
+
+    [Test]
+    public async Task JustMine_PaydayAllocationStillOffersSharedAccounts()
+    {
+        // Arrange, the switch is for what's shown, the allocation's a setting
+        await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
+        IBudgetsService budgets = Substitute.For<IBudgetsService>();
+        budgets.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
+        ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
+        goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+        IDebtsService debts = Substitute.For<IDebtsService>();
+        debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
+        PaydayAllocationService allocation = new(CurrentUserFor(Alex), DbContextFactory,
+            NullLogger<PaydayAllocationService>.Instance, new FixedTimeProvider(Now), Scope(Alex), budgets, goals,
+            debts, Substitute.For<IBillsService>());
+
+        // Act
+        PaydayAllocationChoices choices = await allocation.GetChoicesAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(choices.Accounts.Select(static x => x.Id))
+            .IsEquivalentTo([Account("alex-current"), Account("sam-joint")]);
     }
 
     [Test]

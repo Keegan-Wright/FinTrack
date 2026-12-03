@@ -23,9 +23,11 @@
     <MudText Typo="Typo.caption" Class="mud-text-secondary">@TransferText.Reason(Pair.First.Transfer!)</MudText>
     <div class="ft-review__actions">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Check"
                    OnClick="@(() => OnDecide.InvokeAsync(TransferAction.MarkAsTransfer))">It's a transfer
         </MudButton>
-        <MudButton Variant="Variant.Text" Size="Size.Small"
+        <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Close"
                    OnClick="@(() => OnDecide.InvokeAsync(TransferAction.NotATransfer))">Not a transfer
         </MudButton>
     </div>

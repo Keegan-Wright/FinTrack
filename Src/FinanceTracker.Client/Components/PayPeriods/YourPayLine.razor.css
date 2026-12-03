@@ -5,8 +5,9 @@
     gap: 4px 8px;
 }
 
-.ft-your-pay__text {
-    flex: 1 1 240px;
+/* MudText is its own component, so its class is reached with ::deep. The buttons follow the sentence they act on */
+.ft-your-pay ::deep .ft-your-pay__text {
+    flex: 0 1 auto;
     min-width: 0;
 }
 

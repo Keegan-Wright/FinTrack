@@ -1,4 +1,6 @@
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Generated.Attributes;
+using FinanceTracker.Generated.Enums;
 using FluentValidation;
 
 namespace FinanceTracker.Contracts.Validation;
@@ -7,6 +9,8 @@ namespace FinanceTracker.Contracts.Validation;
 /// Requires a payday allocation line to hold what its kind, destination and amount need, see
 /// <see cref="SavePaydayAllocationValidator"/>.
 /// </summary>
+[InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
+[Scoped<IValidator<PaydayAllocationLine>>]
 public class PaydayAllocationLineValidator : AbstractValidator<PaydayAllocationLine>
 {
     /// <summary>

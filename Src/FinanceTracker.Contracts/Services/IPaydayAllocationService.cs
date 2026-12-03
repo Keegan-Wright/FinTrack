@@ -10,8 +10,14 @@ public interface IPaydayAllocationService
 {
     /// <summary>
     /// The user's allocation, and this payday worked out from their budgets, goals, debts and bills as they stand.
+    /// Until they set one up, one suggested from those instead, worked out too once their pay is known.
     /// </summary>
     Task<YourPaydayAllocation> GetAllocationAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The accounts, budgets, savings goals and debts the user can choose from for their allocation.
+    /// </summary>
+    Task<PaydayAllocationChoices> GetChoicesAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets up the user's allocation, or replaces everything about it. Validate the request with

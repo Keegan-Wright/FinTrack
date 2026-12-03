@@ -1,0 +1,141 @@
+@* Where a payday allocation's money comes from. That's the account it arrives in, and whether it's the user's pay, a
+   set amount they move in, everything paid in on payday, or money moved in from another of their accounts. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.PaydayAllocations
+@using FluentValidation
+@inject IValidator<SavePaydayAllocation> Validator
+
+<DialogBase TResponse="SavePaydayAllocation" Title="Where the money comes from" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-allocation-source-form">
+            <MudSelect T="Guid" Label="The account it arrives in" @bind-Value="_model.AccountId"
+                       For="@(() => _model.AccountId)" ToStringFunc="@AccountName"
+                       Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.AccountId)))">
+                @foreach (PaydayAllocationChoice account in Accounts)
+                {
+                    <MudSelectItem T="Guid" Value="@account.Id">@account.Name</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="AllocationBasis" Label="What's shared out" @bind-Value="_model.Basis"
+                       For="@(() => _model.Basis)" HelperText="@BasisHelperText"
+                       ToStringFunc="@(static x => PaydayAllocationText.BasisName(x))">
+                @foreach (AllocationBasis basis in Enum.GetValues<AllocationBasis>())
+                {
+                    <MudSelectItem T="AllocationBasis" Value="@basis">@PaydayAllocationText.BasisName(basis)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_model.Basis == AllocationBasis.MovedIn)
+            {
+                <MudSelect T="Guid?" Label="The account it's moved in from" @bind-Value="_model.FromAccountId"
+                           For="@(() => _model.FromAccountId)" ToStringFunc="@FromAccountName"
+                           HelperText="Transfers FinTrack matches from this account this pay period"
+                           Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.FromAccountId)))">
+                    @foreach (PaydayAllocationChoice account in Accounts.Where(x => x.Id != _model.AccountId))
+                    {
+                        <MudSelectItem T="Guid?" Value="@account.Id">@account.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_model.Basis == AllocationBasis.FixedAmount)
+            {
+                <MudTextField T="decimal?" @bind-Value="_model.FixedAmount" Label="Amount moved in each payday"
+                              For="@(() => _model.FixedAmount)" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.FixedAmount)))"/>
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The account and basis as they are, null for none yet.
+    /// </summary>
+    [Parameter] public SavePaydayAllocation? Source { get; set; }
+
+    /// <summary>
+    /// The accounts the user sees.
+    /// </summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<PaydayAllocationChoice> Accounts { get; set; }
+
+    private MudForm _form = null!;
+    private SavePaydayAllocation _model = new();
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// What the chosen basis does.
+    /// </summary>
+    private string BasisHelperText => _model.Basis switch
+    {
+        AllocationBasis.FixedAmount => "The same amount each time, e.g. moved over from your main account",
+        AllocationBasis.AllMoneyIn => "Everything paid into the account on payday, last payday's until it arrives",
+        AllocationBasis.MovedIn => "e.g. what's left once bills are kept back in another account, last period's " +
+                                   "until it arrives",
+        _ => "The pay FinTrack found, expected until it arrives"
+    };
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Source is null)
+        {
+            return;
+        }
+
+        _model = new SavePaydayAllocation
+        {
+            AccountId = Source.AccountId,
+            Basis = Source.Basis,
+            FixedAmount = Source.FixedAmount,
+            FromAccountId = Source.FromAccountId
+        };
+    }
+
+    /// <summary>
+    /// An account's name as the picker shows it.
+    /// </summary>
+    /// <param name="accountId">The account.</param>
+    private string? AccountName(Guid accountId) => Accounts.FirstOrDefault(x => x.Id == accountId)?.Name;
+
+    /// <summary>
+    /// The account money is moved in from, as the picker shows it.
+    /// </summary>
+    /// <param name="accountId">The account, null for none.</param>
+    private string? FromAccountName(Guid? accountId) => Accounts.FirstOrDefault(x => x.Id == accountId)?.Name;
+
+    /// <summary>
+    /// What's on screen, with no fixed amount unless that's the basis. The lines are left for the page to add.
+    /// </summary>
+    private async Task<SavePaydayAllocation?> BuildResponseModel()
+    {
+        if (_model.Basis != AllocationBasis.FixedAmount)
+        {
+            _model.FixedAmount = null;
+        }
+
+        if (_model.Basis != AllocationBasis.MovedIn)
+        {
+            _model.FromAccountId = null;
+        }
+
+        await _form.ValidateAsync();
+        FluentValidation.Results.ValidationResult result = await Validator.ValidateAsync(_model);
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

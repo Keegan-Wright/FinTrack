@@ -1,0 +1,348 @@
+@* A new payday allocation line, or one to change. It sets what it's for, where its money goes and how much it
+   gets. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.PaydayAllocations
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<PaydayAllocationLine> Validator
+
+<DialogBase TResponse="PaydayAllocationLine" Title="@(Line is null ? "New line" : "Edit line")"
+            ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-allocation-line-form">
+            <MudSelect T="AllocationLineKind" Label="What it's for" Value="@_model.Kind"
+                       ValueChanged="@KindChanged" For="@(() => _model.Kind)"
+                       ToStringFunc="@(static x => PaydayAllocationText.KindName(x))">
+                @foreach (AllocationLineKind kind in Kinds)
+                {
+                    <MudSelectItem T="AllocationLineKind" Value="@kind">@PaydayAllocationText.KindName(kind)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (Targets is { } targets)
+            {
+                <MudSelect T="Guid?" Label="@PaydayAllocationText.KindName(_model.Kind)" Value="@_model.TargetId"
+                           ValueChanged="@TargetChanged" For="@(() => _model.TargetId)"
+                           ToStringFunc="@(id => NameOf(targets, id))"
+                           Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.TargetId)))">
+                    @foreach (PaydayAllocationChoice target in targets)
+                    {
+                        <MudSelectItem T="Guid?" Value="@target.Id">@target.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (targets.Count == 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@NoneToChoose</MudText>
+                }
+            }
+
+            @if (_model.Kind == AllocationLineKind.Elsewhere)
+            {
+                <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                              HelperText="e.g. Pension top-up" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.Name)))"/>
+            }
+
+            <MudSelect T="AllocationDestination" Label="Where the money goes" @bind-Value="_model.Destination"
+                       For="@(() => _model.Destination)" ToStringFunc="@DestinationName">
+                @foreach (AllocationDestination destination in Enum.GetValues<AllocationDestination>())
+                {
+                    <MudSelectItem T="AllocationDestination" Value="@destination">
+                        @DestinationName(destination)
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_model.Destination == AllocationDestination.Account)
+            {
+                <MudSelect T="Guid?" Label="Account" @bind-Value="_model.DestinationAccountId"
+                           For="@(() => _model.DestinationAccountId)"
+                           ToStringFunc="@(id => NameOf(Choices.Accounts, id))"
+                           HelperText="@AccountHelperText"
+                           Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.DestinationAccountId)))">
+                    @foreach (PaydayAllocationChoice account in OtherAccounts)
+                    {
+                        <MudSelectItem T="Guid?" Value="@account.Id">@account.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_model.Kind != AllocationLineKind.Remainder)
+            {
+                <MudSelect T="AllocationAmount" Label="How much" @bind-Value="_model.Amount"
+                           For="@(() => _model.Amount)" ToStringFunc="@AmountName"
+                           Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.Amount)))">
+                    @foreach (AllocationAmount amount in Amounts)
+                    {
+                        <MudSelectItem T="AllocationAmount" Value="@amount">@AmountName(amount)</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_model.Amount == AllocationAmount.Fixed)
+            {
+                <MudTextField T="decimal?" @bind-Value="_model.Value" Label="Amount" For="@(() => _model.Value)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.Value)))"/>
+            }
+            else if (_model.Amount == AllocationAmount.Percent)
+            {
+                <MudTextField T="decimal?" @bind-Value="_model.Value" Label="Percentage" For="@(() => _model.Value)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.End" AdornmentText="%"
+                              HelperText="@PercentHelperText" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.Value)))"/>
+            }
+
+            @if (_model.Kind == AllocationLineKind.Budget && _model.Amount != AllocationAmount.Fixed)
+            {
+                <MudSwitch T="bool" @bind-Value="_model.FullLimit" Color="Color.Primary"
+                           Label="Ask for the whole limit"/>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Rather than the limit less what's carried over from last month.
+                </MudText>
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The line to change, null for a new one.
+    /// </summary>
+    [Parameter] public PaydayAllocationLine? Line { get; set; }
+
+    /// <summary>
+    /// The accounts, budgets, goals and debts to choose from.
+    /// </summary>
+    [Parameter, EditorRequired] public required PaydayAllocationChoices Choices { get; set; }
+
+    /// <summary>
+    /// The account the money arrives in.
+    /// </summary>
+    [Parameter] public Guid AccountId { get; set; }
+
+    /// <summary>
+    /// The account the money arrives in, as the user knows it.
+    /// </summary>
+    [Parameter, EditorRequired] public required string AccountName { get; set; }
+
+    /// <summary>
+    /// Whether this line can be the one taking what's left, as no other line is.
+    /// </summary>
+    [Parameter] public bool CanTakeWhatsLeft { get; set; }
+
+    private MudForm _form = null!;
+    private PaydayAllocationLine _model = new();
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// The kinds of line to choose from, what's left only when no other line takes it.
+    /// </summary>
+    private IEnumerable<AllocationLineKind> Kinds => Enum.GetValues<AllocationLineKind>()
+        .Where(x => x != AllocationLineKind.Remainder || CanTakeWhatsLeft);
+
+    /// <summary>
+    /// What the chosen kind is for, null for kinds that aren't for a budget, goal or debt.
+    /// </summary>
+    private List<PaydayAllocationChoice>? Targets => _model.Kind switch
+    {
+        AllocationLineKind.Budget => Choices.Budgets,
+        AllocationLineKind.SavingsGoal => Choices.SavingsGoals,
+        AllocationLineKind.Debt => Choices.Debts,
+        _ => null
+    };
+
+    /// <summary>
+    /// Said when there's nothing of the chosen kind.
+    /// </summary>
+    private string NoneToChoose
+    {
+        get
+        {
+            string what = PaydayAllocationText.KindName(_model.Kind).ToLower(CultureInfo.CurrentCulture);
+            return $"You have no {what} to choose yet.";
+        }
+    }
+
+    /// <summary>
+    /// The user's accounts other than the one the money arrives in.
+    /// </summary>
+    private IEnumerable<PaydayAllocationChoice> OtherAccounts => Choices.Accounts.Where(x => x.Id != AccountId);
+
+    /// <summary>
+    /// What the account picker offers, and where the account the money arrives in went.
+    /// </summary>
+    private string AccountHelperText =>
+        $"e.g. a savings account or a card you pay off. To keep it in {AccountName}, choose Stays in {AccountName}";
+
+    /// <summary>
+    /// How the amount can be set. Money going elsewhere has nothing to ask for, so needs its own.
+    /// </summary>
+    private IEnumerable<AllocationAmount> Amounts => Enum.GetValues<AllocationAmount>()
+        .Where(x => x != AllocationAmount.Suggested || _model.Kind != AllocationLineKind.Elsewhere);
+
+    /// <summary>
+    /// What a percentage is of.
+    /// </summary>
+    private string PercentHelperText
+    {
+        get
+        {
+            if (_model.Kind == AllocationLineKind.Elsewhere)
+            {
+                return "Of everything shared out this payday";
+            }
+
+            return "Of what it asks for, e.g. your share of a household budget";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Line is null)
+        {
+            return;
+        }
+
+        _model = new PaydayAllocationLine
+        {
+            Id = Line.Id,
+            Kind = Line.Kind,
+            TargetId = Line.TargetId,
+            Name = Line.Name,
+            Destination = Line.Destination,
+            DestinationAccountId = Line.DestinationAccountId,
+            Amount = Line.Amount,
+            Value = Line.Value,
+            FullLimit = Line.FullLimit
+        };
+    }
+
+    /// <summary>
+    /// Starts the line afresh for another kind, with the amount and destination that kind usually has.
+    /// </summary>
+    /// <param name="kind">The kind chosen.</param>
+    private void KindChanged(AllocationLineKind kind)
+    {
+        _model.Kind = kind;
+        _model.TargetId = null;
+        _model.Name = null;
+        _model.FullLimit = false;
+        _model.Value = null;
+        _model.Amount = AllocationAmount.Suggested;
+        _model.Destination = AllocationDestination.StaysInAccount;
+        _model.DestinationAccountId = null;
+
+        if (kind == AllocationLineKind.Elsewhere)
+        {
+            _model.Amount = AllocationAmount.Fixed;
+            _model.Destination = AllocationDestination.OffFinTrack;
+        }
+    }
+
+    /// <summary>
+    /// Chooses the budget, goal or debt, moving the money to its account when it has one of its own.
+    /// </summary>
+    /// <param name="targetId">The one chosen.</param>
+    private void TargetChanged(Guid? targetId)
+    {
+        _model.TargetId = targetId;
+        Guid? accountId = Targets?.Find(x => x.Id == targetId)?.AccountId;
+        bool canMoveThere = accountId is { } account && account != AccountId &&
+                            Choices.Accounts.Exists(x => x.Id == account);
+        if (canMoveThere)
+        {
+            _model.Destination = AllocationDestination.Account;
+            _model.DestinationAccountId = accountId;
+            return;
+        }
+
+        _model.Destination = AllocationDestination.StaysInAccount;
+        _model.DestinationAccountId = null;
+    }
+
+    /// <summary>
+    /// Where the money goes, as a choice.
+    /// </summary>
+    /// <param name="destination">The destination.</param>
+    private string DestinationName(AllocationDestination destination) => destination switch
+    {
+        AllocationDestination.Account => "Another of your accounts",
+        AllocationDestination.OffFinTrack => "Somewhere FinTrack doesn't see",
+        _ => $"Stays in {AccountName}"
+    };
+
+    /// <summary>
+    /// How much, as a choice.
+    /// </summary>
+    /// <param name="amount">How it's set.</param>
+    private static string AmountName(AllocationAmount amount) => amount switch
+    {
+        AllocationAmount.Fixed => "A set amount",
+        AllocationAmount.Percent => "A percentage",
+        _ => "What it asks for"
+    };
+
+    /// <summary>
+    /// A choice's name, for a picker's text.
+    /// </summary>
+    /// <param name="choices">The choices.</param>
+    /// <param name="id">The one chosen, null for none.</param>
+    private static string? NameOf(List<PaydayAllocationChoice> choices, Guid? id) =>
+        choices.Find(x => x.Id == id)?.Name;
+
+    /// <summary>
+    /// What's on screen, keeping only what the line's kind, destination and amount need.
+    /// </summary>
+    private async Task<PaydayAllocationLine?> BuildResponseModel()
+    {
+        if (Targets is null)
+        {
+            _model.TargetId = null;
+        }
+
+        if (_model.Kind != AllocationLineKind.Elsewhere)
+        {
+            _model.Name = null;
+        }
+
+        if (_model.Destination != AllocationDestination.Account)
+        {
+            _model.DestinationAccountId = null;
+        }
+
+        if (_model.Kind == AllocationLineKind.Remainder)
+        {
+            _model.Amount = AllocationAmount.Suggested;
+        }
+
+        if (_model.Amount == AllocationAmount.Suggested)
+        {
+            _model.Value = null;
+        }
+
+        if (_model.Kind != AllocationLineKind.Budget || _model.Amount == AllocationAmount.Fixed)
+        {
+            _model.FullLimit = false;
+        }
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

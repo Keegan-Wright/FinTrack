@@ -1,0 +1,76 @@
+@* The dashboard's payday allocation. It shows this payday's amount and what each line gets, once the user has set one
+   up. *@
+@using FinanceTracker.Client.Components.PaydayAllocations
+@using FinanceTracker.Contracts.PaydayAllocations
+<Section Title="@PaydayAllocationText.Heading(Payday)" Caption="@PaydayAllocationText.Source(Allocation)">
+    <Actions>
+        <MudButton Href="PaydayAllocation" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small">
+            Payday allocation
+        </MudButton>
+    </Actions>
+    <ChildContent>
+        <div class="ft-payday-card">
+            @foreach (AllocatedPaydayLine line in Shown)
+            {
+                <div @key="line.LineId" class="ft-payday-card__line">
+                    <MudText Typo="Typo.body2" Class="ft-payday-card__name">@NameOf(line)</MudText>
+                    <MoneyText Value="@line.Given"/>
+                    @if (line.ShortBy > 0)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">
+                            @CurrencyFormatter.Format(line.ShortBy) short
+                        </MudText>
+                    }
+                    else if (line.IsMissing)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">Gone, needs changing</MudText>
+                    }
+                </div>
+            }
+        </div>
+        @if (Payday.Lines.Count > MaxShown)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                And @(Payday.Lines.Count - MaxShown) more on the Payday allocation page.
+            </MudText>
+        }
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The most lines shown, the rest are a click away.
+    /// </summary>
+    internal const int MaxShown = 8;
+
+    /// <summary>
+    /// The user's allocation, set up, with this payday worked out.
+    /// </summary>
+    [Parameter, EditorRequired] public required YourPaydayAllocation Allocation { get; set; }
+
+    /// <summary>
+    /// This payday worked out.
+    /// </summary>
+    private AllocatedPayday Payday => Allocation.Payday!;
+
+    /// <summary>
+    /// The lines shown, the first in the order.
+    /// </summary>
+    private IEnumerable<AllocatedPaydayLine> Shown => Payday.Lines.Take(MaxShown);
+
+    /// <summary>
+    /// What a line is called.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    private static string NameOf(AllocatedPaydayLine line)
+    {
+        if (line.Name is { Length: > 0 } name)
+        {
+            return name;
+        }
+
+        return PaydayAllocationText.UnnamedLine(line.Kind);
+    }
+
+}

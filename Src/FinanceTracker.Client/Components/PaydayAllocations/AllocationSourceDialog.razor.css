@@ -1,0 +1,6 @@
+.ft-allocation-source-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: min(440px, 100%);
+}

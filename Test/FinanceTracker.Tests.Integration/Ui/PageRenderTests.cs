@@ -21,6 +21,7 @@ public class PageRenderTests : UiTestBase
         ("/Accounts", "Accounts"),
         ("/Transactions", "Transactions"),
         ("/Calendar", "Calendar"),
+        ("/PaydayAllocation", "Payday allocation"),
         ("/Budgets", "Budgets"),
         ("/Bills", "Bills"),
         ("/Debts", "Debts"),

@@ -5,6 +5,8 @@ using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.PaydayAllocations;
 using FinanceTracker.Infrastructure.PayPeriods;
@@ -42,10 +44,11 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
+        _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
 
     [Test]
-    public async Task GetAllocationAsync_NoneSetUp_SaysSo()
+    public async Task GetAllocationAsync_NoneSetUpAndNoPay_SuggestsLinesForAnAccountToBeChosen()
     {
         // Arrange
         await SeedAsync();
@@ -57,7 +60,63 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(allocation.IsSetUp).IsFalse();
+            await Assert.That(allocation.AccountId).IsEqualTo(Guid.Empty);
             await Assert.That(allocation.Payday).IsNull();
+            await Assert.That(allocation.Lines.Select(static x => (x.Kind, x.TargetId))).IsEquivalentTo(
+                [(AllocationLineKind.Budget, (Guid?)FoodId), (AllocationLineKind.Remainder, null)],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task GetAllocationAsync_NoneSetUpButPayFound_SuggestsOneForThePayWorkedOut()
+    {
+        // Arrange
+        await SeedWithPayAsync();
+        await SyncPayAsync();
+
+        // Act
+        YourPaydayAllocation allocation = await BuildSubject().GetAllocationAsync(CancellationToken);
+
+        // Assert, food 350 less the 50 carried in, the rest left
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.IsSetUp).IsFalse();
+            await Assert.That(allocation.AccountId).IsEqualTo(Scenario.AccountMappings["main"]);
+            await Assert.That(allocation.Basis).IsEqualTo(AllocationBasis.Pay);
+            await Assert.That(allocation.Payday!.Amount).IsEqualTo(2_400m);
+            await Assert.That(allocation.Payday.Lines.Select(static x => x.Given))
+                .IsEquivalentTo([300m, 2_100m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(allocation.Payday.Lines.Select(static x => x.LineId))
+                .IsEquivalentTo(allocation.Lines.Select(static x => x.Id));
+            await Assert.That(await context.PaydayAllocations.AnyAsync(CancellationToken)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task GetChoicesAsync_GivesTheirAccountsBudgetsGoalsAndDebts()
+    {
+        // Arrange
+        await SeedAsync().Do(s => s.BankAccountScenario.WithAccount("saver", "bank"));
+        Guid saverId = Scenario.AccountMappings["saver"];
+        Guid holidayId = Guid.NewGuid();
+        _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
+        {
+            new SavingsGoal { Id = holidayId, Name = "Holiday", AccountId = saverId }
+        }.ToAsyncEnumerable());
+
+        // Act
+        PaydayAllocationChoices choices = await BuildSubject().GetChoicesAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(choices.Accounts.Select(static x => x.Id))
+                .IsEquivalentTo([Scenario.AccountMappings["main"], saverId]);
+            await Assert.That(choices.Budgets.Select(static x => x.Name)).IsEquivalentTo(["Food"]);
+            await Assert.That(choices.SavingsGoals.Single().AccountId).IsEqualTo(saverId);
+            await Assert.That(choices.Debts).IsEmpty();
         }
     }
 
@@ -240,6 +299,66 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAllocationAsync_MovedIn_SharesOutTransfersFromThatAccountThisPeriod()
+    {
+        // Arrange, a calendar month as no pay's been found, with a refund that isn't moved in
+        await SeedMovedInAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("this-month", "main", Pay("FROM JOINT", 1_800m, 11, 2)))
+            .Do(s => s.TransactionScenario.WithTransaction("refund", "main", Pay("SHOP REFUND", 50m, 11, 3)));
+        await MovedInFromJointAsync("this-month");
+        await SaveMovedInAsync();
+
+        // Act
+        YourPaydayAllocation allocation = await BuildSubject().GetAllocationAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.FromAccountId).IsEqualTo(Scenario.AccountMappings["joint"]);
+            await Assert.That(allocation.FromAccountName).IsNotEmpty();
+            await Assert.That(allocation.Payday!.Amount).IsEqualTo(1_800m);
+            await Assert.That(allocation.Payday.IsExpected).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task GetAllocationAsync_MovedInNotYetThisPeriod_ExpectsLastPeriods()
+    {
+        // Arrange
+        await SeedMovedInAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("last-month", "main", Pay("FROM JOINT", 1_700m, 10, 3)));
+        await MovedInFromJointAsync("last-month");
+        await SaveMovedInAsync();
+
+        // Act
+        YourPaydayAllocation allocation = await BuildSubject().GetAllocationAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.Payday!.Amount).IsEqualTo(1_700m);
+            await Assert.That(allocation.Payday.IsExpected).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task SaveAllocationAsync_MovedInFromSomeoneElsesAccount_IsNotFound()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.BankConnectionScenario.WithConnection("other-bank", OtherUsername))
+            .Do(s => s.BankAccountScenario.WithAccount("theirs", "other-bank"));
+
+        // Act, Assert
+        await Assert.That(() => BuildSubject().SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.MovedIn,
+            FromAccountId = Scenario.AccountMappings["theirs"]
+        }, CancellationToken)).Throws<NotFoundException>();
+    }
+
+    [Test]
     public async Task DeleteAllocationAsync_RemovesIt_AndSaysWhenThereWasNone()
     {
         // Arrange
@@ -266,6 +385,30 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         {
             AccountId = Scenario.AccountMappings["main"], Basis = basis, Lines = [Line(AllocationLineKind.Remainder)]
         }, CancellationToken);
+
+    private Task<TestingScenario> SeedMovedInAsync() =>
+        SeedAsync().Do(s => s.BankAccountScenario.WithAccount("joint", "bank"));
+
+    private Task<YourPaydayAllocation> SaveMovedInAsync() =>
+        BuildSubject().SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.MovedIn,
+            FromAccountId = Scenario.AccountMappings["joint"], Lines = [Line(AllocationLineKind.Remainder)]
+        }, CancellationToken);
+
+    /// <summary>
+    /// Marks a transaction into the main account as matched to one out of the joint account.
+    /// </summary>
+    private async Task MovedInFromJointAsync(string transaction)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Guid transactionId = Scenario.TransactionMappings[transaction];
+        BankTransaction movedIn = await context.BankTransactions.SingleAsync(x => x.Id == transactionId,
+            CancellationToken);
+        movedIn.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, partnerTransactionId: null,
+            Scenario.AccountMappings["joint"], Now));
+        await context.SaveChangesAsync(CancellationToken);
+    }
 
     private void BillsDue(Guid accountId, DateOnly due, decimal expected) =>
         _billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())

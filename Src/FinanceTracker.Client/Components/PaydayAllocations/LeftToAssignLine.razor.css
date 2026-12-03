@@ -1,0 +1,12 @@
+/* Like the pay line above it, the button following the sentence */
+.ft-left-to-assign {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.ft-left-to-assign ::deep .ft-left-to-assign__text {
+    flex: 0 1 auto;
+    min-width: 0;
+}

@@ -1,0 +1,21 @@
+@* The Budgets page's line about this payday. It says what's coming in, how much of it the payday allocation gives a
+   job, and what's left to assign. *@
+@using FinanceTracker.Contracts.PaydayAllocations
+
+<div class="ft-left-to-assign">
+    <MudIcon Icon="@Icons.Material.Outlined.CallSplit" Size="Size.Small" Class="mud-text-secondary"/>
+    <MudText Typo="Typo.body2" Class="ft-left-to-assign__text">@PaydayAllocationText.LeftToAssign(Payday)</MudText>
+    <MudButton Href="PaydayAllocation" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+               EndIcon="@Icons.Material.Outlined.ArrowForward">
+        Payday allocation
+    </MudButton>
+</div>
+
+@code {
+
+    /// <summary>
+    /// This payday worked out.
+    /// </summary>
+    [Parameter, EditorRequired] public required AllocatedPayday Payday { get; set; }
+
+}

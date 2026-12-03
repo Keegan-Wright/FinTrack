@@ -26,6 +26,12 @@ public class SavePaydayAllocation
     public decimal? FixedAmount { get; set; }
 
     /// <summary>
+    /// The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>.
+    /// </summary>
+    [Description("The account the money is moved in from, only for money moved in")]
+    public Guid? FromAccountId { get; set; }
+
+    /// <summary>
     /// The lines, in the order they're filled.
     /// </summary>
     [Description("The lines, in the order they're filled")]

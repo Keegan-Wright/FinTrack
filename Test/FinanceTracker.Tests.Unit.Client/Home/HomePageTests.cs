@@ -6,9 +6,11 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
 using FinanceTracker.Tests.Unit.Client.PayPeriods;
 using HomePage = FinanceTracker.Client.Pages.Home;
 using Microsoft.AspNetCore.Components;
@@ -23,6 +25,9 @@ public class HomePageTests : ComponentTestBase
 
     private readonly IDashboardService _dashboardService = Substitute.For<IDashboardService>();
     private readonly IPayPeriodsService _payPeriodsService = Substitute.For<IPayPeriodsService>();
+
+    private readonly IPaydayAllocationService _paydayAllocationService =
+        Substitute.For<IPaydayAllocationService>();
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
     private readonly ApplicationState _applicationState = new();
 
@@ -60,6 +65,8 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(goalsService);
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
+        Services.AddSingleton(_paydayAllocationService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
         Services.AddSingleton(netWorthService);
@@ -85,6 +92,40 @@ public class HomePageTests : ComponentTestBase
                 Arg.Any<CancellationToken>());
             await _budgetsService.Received(1).GetMonthAsync(2026, 11, Arg.Any<CancellationToken>());
         }
+    }
+
+    [Test]
+    public async Task Render_PaydayAllocationSetUp_ShowsWhatEachLineGets()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocations.SetUp());
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Payday 1 November · £2,400.00 to share out");
+            await Assert.That(cut.Markup).Contains("Bills due before next payday");
+            await Assert.That(cut.Markup).Contains("£1,600.00");
+        }
+    }
+
+    [Test]
+    public async Task Render_OnlyASuggestedPaydayAllocation_LeavesTheCardOff()
+    {
+        // Arrange
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocations.Suggested());
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("Bills due before next payday");
     }
 
     [Test]

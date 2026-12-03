@@ -3,9 +3,11 @@
    the user's pay is picked up (IPayPeriodsService), otherwise it's the calendar month. The current month shows the
    pace and can be changed, earlier months are as they were. *@
 @using FinanceTracker.Client.Components.Budgets
+@using FinanceTracker.Client.Components.PaydayAllocations
 @using FinanceTracker.Client.Components.PayPeriods
 @using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.PaydayAllocations
 @using FinanceTracker.Contracts.PayPeriods
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -13,6 +15,7 @@
 @attribute [Authorize]
 @inject IBudgetsService BudgetsService
 @inject IPayPeriodsService PayPeriodsService
+@inject IPaydayAllocationService PaydayAllocationService
 @inject IClassificationService ClassificationService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -31,6 +34,12 @@
     @if (Pay is not null)
     {
         <YourPayLine Pay="@Pay" OnChooseIncome="@ChooseIncomeAsync" OnUsePayPeriods="@UsePayPeriodsAsync"/>
+    }
+
+    @* This payday is this month's, so only beside it *@
+    @if (Overview?.IsCurrent == true && PaydayAllocation is { IsSetUp: true, Payday: { } payday })
+    {
+        <LeftToAssignLine Payday="@payday"/>
     }
 
     <Section>
@@ -118,6 +127,12 @@
     public YourPay? Pay { get; set; }
 
     /// <summary>
+    /// The user's payday allocation, for what's left to assign this payday.
+    /// </summary>
+    [PersistentState]
+    public YourPaydayAllocation? PaydayAllocation { get; set; }
+
+    /// <summary>
     /// The month today's period is named after, which is the next calendar month once a late month pay is in.
     /// </summary>
     private DateOnly CurrentMonth
@@ -180,19 +195,28 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Pay = await LoadOnceAsync(Pay, "Loading your budgets", PayPeriodsService.GetYourPayAsync);
         DateOnly month = LinkedMonth ?? CurrentMonth;
+
         Overview = await LoadOnceAsync(Overview, "Loading your budgets", cancellationToken =>
             BudgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken));
+
         BudgetList = await LoadOnceAsync(BudgetList, "Loading your budgets", cancellationToken =>
             BudgetsService.GetBudgetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
         Tags = await LoadOnceAsync(Tags, "Loading your budgets", cancellationToken =>
             // Only their own, tags shared with them are for their transactions, not rules, budgets or goals yet
             ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+
+
         Accounts = await LoadOnceAsync(Accounts, "Loading your budgets", cancellationToken =>
             BudgetsService.GetAccountsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
+        PaydayAllocation = await LoadOnceAsync(PaydayAllocation, "Loading your budgets",
+            PaydayAllocationService.GetAllocationAsync);
     }
 
     /// <summary>
@@ -202,6 +226,7 @@
     {
         // A sync can pick up the pay
         Pay = await PayPeriodsService.GetYourPayAsync(PageCancellation);
+        PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
         DateOnly month = Month;
         BudgetMonthOverview overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
 
@@ -294,6 +319,7 @@
             Pay = await change();
             DateOnly month = CurrentMonth;
             Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
+            PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }
         catch (InvalidOperationException)
@@ -405,6 +431,8 @@
             DateOnly month = Month;
             Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
             BudgetList = await BudgetsService.GetBudgetsAsync(PageCancellation).ToListAsync(PageCancellation);
+            // A budget's limit is what its payday allocation line asks for
+            PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }
         catch (InvalidOperationException)

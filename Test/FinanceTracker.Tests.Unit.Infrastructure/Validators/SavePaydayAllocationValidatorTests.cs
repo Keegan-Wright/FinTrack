@@ -64,4 +64,21 @@ public class SavePaydayAllocationValidatorTests : UnitTestBase
             "A percentage must be more than 0 and no more than 100"
         ]);
     }
+
+    [Test]
+    public async Task ValidateAsync_MovedInFromTheSameAccount_SaysToChooseAnother()
+    {
+        // Arrange
+        Guid accountId = Guid.NewGuid();
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(new SavePaydayAllocation
+        {
+            AccountId = accountId, Basis = AllocationBasis.MovedIn, FromAccountId = accountId
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["Choose another account the money is moved in from"]);
+    }
 }

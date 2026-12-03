@@ -1,0 +1,565 @@
+@page "/PaydayAllocation"
+@* How each payday's money is shared out over the user's budgets, goals, debts, bills and places FinTrack doesn't see,
+   top line first (IPaydayAllocationService). Until they set one up, a suggested start to use and change. *@
+@using FinanceTracker.Client.Components.PaydayAllocations
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.PaydayAllocations
+@using FinanceTracker.Contracts.Validation
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IPaydayAllocationService PaydayAllocationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Payday allocation</PageTitle>
+<PageHeader Title="Payday allocation" Subtitle="How each payday's money is shared out, the top line first">
+    <Actions>
+        @if (Allocation?.IsSetUp == true)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                       Disabled="@(Allocation.Lines.Count >= SavePaydayAllocationValidator.MaximumLines)"
+                       OnClick="@AddLineAsync">Add line
+            </MudButton>
+        }
+    </Actions>
+</PageHeader>
+
+@if (Allocation is not null)
+{
+    <div class="ft-stack">
+        @if (!Allocation.IsSetUp)
+        {
+            <Section Title="A suggested start"
+                     Caption="From your pay, budgets, goals and bills. Use it, then change anything you like">
+                <Actions>
+                    <div class="ft-allocation-actions">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSourceAsync">
+                            Where it comes from
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@UseSuggestionAsync">
+                            Use this
+                        </MudButton>
+                    </div>
+                </Actions>
+                <ChildContent>
+                    @if (Allocation.Payday is { } suggested)
+                    {
+                        <MudText Typo="Typo.subtitle1">@PaydayAllocationText.Heading(suggested)</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @PaydayAllocationText.Source(Allocation)
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Your pay hasn't been found yet, so you'll choose the account the money arrives in.
+                        </MudText>
+                    }
+                    @LineList(editable: false)
+                    @Footer
+                </ChildContent>
+            </Section>
+        }
+        else
+        {
+            @if (Allocation.IsAccountMissing)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">
+                    The account your money arrives in is gone, disconnected or no longer shared. Choose another
+                    with Where it comes from.
+                </MudAlert>
+            }
+
+            <Section Title="@Title" Caption="@PaydayAllocationText.Source(Allocation)">
+                <Actions>
+                    <div class="ft-allocation-actions">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSourceAsync">
+                            Where it comes from
+                        </MudButton>
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                 AriaLabel="More actions">
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@DeleteAsync">
+                                Delete allocation
+                            </MudMenuItem>
+                        </MudMenu>
+                    </div>
+                </Actions>
+                <ChildContent>
+                    @if (Allocation.Lines.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            No lines yet. Add one for each place your money goes, the most important first.
+                        </MudText>
+                    }
+                    @LineList(editable: true)
+                    @Footer
+                </ChildContent>
+            </Section>
+        }
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The user's allocation, or the one suggested, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public YourPaydayAllocation? Allocation { get; set; }
+
+    /// <summary>
+    /// The accounts, budgets, goals and debts to choose from.
+    /// </summary>
+    [PersistentState]
+    public PaydayAllocationChoices? Choices { get; set; }
+
+    /// <summary>
+    /// The section's title, this payday and what's shared out.
+    /// </summary>
+    private string Title
+    {
+        get
+        {
+            if (Allocation?.Payday is { } payday)
+            {
+                return PaydayAllocationText.Heading(payday);
+            }
+
+            return "Payday allocation";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Allocation = await LoadOnceAsync(Allocation, "Loading your payday allocation",
+            cancellationToken => PaydayAllocationService.GetAllocationAsync(cancellationToken));
+        Choices = await LoadOnceAsync(Choices, "Loading your payday allocation",
+            cancellationToken => PaydayAllocationService.GetChoicesAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// This payday again with what the sync brought in, and anything new to choose.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Allocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
+        Choices = await PaydayAllocationService.GetChoicesAsync(PageCancellation);
+    }
+
+    /// <summary>
+    /// The lines in order, with what each gets this payday.
+    /// </summary>
+    /// <param name="editable">Whether they can be moved, changed and removed.</param>
+    private RenderFragment LineList(bool editable) => __builder =>
+    {
+        if (Allocation is null or { Lines.Count: 0 })
+        {
+            return;
+        }
+
+        <div class="ft-list">
+            @for (int index = 0; index < Allocation.Lines.Count; index++)
+            {
+                int at = index;
+                PaydayAllocationLine line = Allocation.Lines[at];
+                AllocatedPaydayLine? allocated = Allocation.Payday?.Lines.Find(x => x.LineId == line.Id);
+                <AllocationLineRow @key="@($"{at}-{line.Id}")" Number="@(at + 1)" Line="@line" Allocated="@allocated"
+                                   Name="@NameOf(line, allocated)" Destination="@DestinationOf(line, allocated)"
+                                   Editable="@editable" IsFirst="@(at == 0)"
+                                   IsLast="@(at == Allocation.Lines.Count - 1)"
+                                   OnUp="@(() => MoveAsync(at, -1))" OnDown="@(() => MoveAsync(at, 1))"
+                                   OnEdit="@(() => EditLineAsync(at))" OnDelete="@(() => RemoveLineAsync(at))"/>
+            }
+        </div>
+    };
+
+    /// <summary>
+    /// What's left to assign, or how short the money is of what the lines ask.
+    /// </summary>
+    private RenderFragment Footer => __builder =>
+    {
+        if (Allocation?.Payday is not { } payday)
+        {
+            return;
+        }
+
+        if (payday.ShortBy > 0)
+        {
+            <div class="ft-list__line ft-allocation-footer">
+                <MudText Typo="Typo.body2">Short of what the lines ask</MudText>
+                <MoneyText Value="@payday.ShortBy" Color="Color.Warning"/>
+            </div>
+        }
+        else if (payday.Left > 0)
+        {
+            <div class="ft-list__line ft-allocation-footer">
+                <MudText Typo="Typo.body2">Left to assign</MudText>
+                <MoneyText Value="@payday.Left"/>
+            </div>
+        }
+    };
+
+    /// <summary>
+    /// What a line is called. That's its budget's, goal's or debt's name, its own, or what its kind is called.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="allocated">The line worked out, null when there's nothing to work it out for yet.</param>
+    private string NameOf(PaydayAllocationLine line, AllocatedPaydayLine? allocated)
+    {
+        if (allocated?.Name is { Length: > 0 } worked)
+        {
+            return worked;
+        }
+
+        if (line.Name is { Length: > 0 } own)
+        {
+            return own;
+        }
+
+        if (ChoiceName(line) is { } chosen)
+        {
+            return chosen;
+        }
+
+        return PaydayAllocationText.UnnamedLine(line.Kind);
+    }
+
+    /// <summary>
+    /// The name of a line's budget, goal or debt from those the user can choose, null when it has none or it's gone.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    private string? ChoiceName(PaydayAllocationLine line)
+    {
+        if (Choices is null || line.TargetId is not { } targetId)
+        {
+            return null;
+        }
+
+        List<PaydayAllocationChoice> choices = line.Kind switch
+        {
+            AllocationLineKind.Budget => Choices.Budgets,
+            AllocationLineKind.SavingsGoal => Choices.SavingsGoals,
+            AllocationLineKind.Debt => Choices.Debts,
+            _ => []
+        };
+
+        return choices.Find(x => x.Id == targetId)?.Name;
+    }
+
+    /// <summary>
+    /// Where a line's money goes, e.g. <c>To Holiday saver</c>.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="allocated">The line worked out, null when there's nothing to work it out for yet.</param>
+    private string DestinationOf(PaydayAllocationLine line, AllocatedPaydayLine? allocated)
+    {
+        string? accountName = allocated?.DestinationAccountName;
+        if (accountName is null && line.DestinationAccountId is { } accountId)
+        {
+            accountName = Choices?.Accounts.Find(x => x.Id == accountId)?.Name;
+        }
+
+        string arrivesIn = "the account it arrives in";
+        if (Allocation is { AccountName.Length: > 0 })
+        {
+            arrivesIn = Allocation.AccountName;
+        }
+
+        return PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+    }
+
+    /// <summary>
+    /// Takes up the suggested allocation, asking which account the money arrives in when that isn't known.
+    /// </summary>
+    private async Task UseSuggestionAsync()
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        SavePaydayAllocation allocation = Current(Allocation.Lines);
+        if (allocation.AccountId == Guid.Empty || Allocation.IsAccountMissing)
+        {
+            SavePaydayAllocation? source = await ShowSourceDialogAsync(allocation);
+            if (source is null)
+            {
+                return;
+            }
+
+            source.Lines = allocation.Lines;
+            allocation = source;
+        }
+
+        await SaveAsync("Payday allocation set up", allocation);
+    }
+
+    /// <summary>
+    /// Changes the account the money arrives in and what's shared out. For the suggestion, that sets it up with the
+    /// suggested lines.
+    /// </summary>
+    private async Task ChangeSourceAsync()
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        SavePaydayAllocation current = Current(Allocation.Lines);
+        SavePaydayAllocation? source = await ShowSourceDialogAsync(current);
+        if (source is null)
+        {
+            return;
+        }
+
+        source.Lines = current.Lines;
+        string done = "Payday allocation saved";
+        if (!Allocation.IsSetUp)
+        {
+            done = "Payday allocation set up";
+        }
+
+        await SaveAsync(done, source);
+    }
+
+    /// <summary>
+    /// Adds a line from the dialog, above the one taking what's left as that's always filled last.
+    /// </summary>
+    private async Task AddLineAsync()
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        PaydayAllocationLine? line = await ShowLineDialogAsync(null);
+        if (line is null)
+        {
+            return;
+        }
+
+        List<PaydayAllocationLine> lines = [.. Allocation.Lines];
+        int whatsLeft = lines.FindIndex(static x => x.Kind == AllocationLineKind.Remainder);
+        if (whatsLeft >= 0)
+        {
+            lines.Insert(whatsLeft, line);
+        }
+        else
+        {
+            lines.Add(line);
+        }
+
+        await SaveAsync("Line added", Current(lines));
+    }
+
+    /// <summary>
+    /// Changes a line in the dialog.
+    /// </summary>
+    /// <param name="index">Its place in the order.</param>
+    private async Task EditLineAsync(int index)
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        PaydayAllocationLine? line = await ShowLineDialogAsync(Allocation.Lines[index]);
+        if (line is null)
+        {
+            return;
+        }
+
+        List<PaydayAllocationLine> lines = [.. Allocation.Lines];
+        lines[index] = line;
+        await SaveAsync("Line saved", Current(lines));
+    }
+
+    /// <summary>
+    /// Removes a line once the user confirms.
+    /// </summary>
+    /// <param name="index">Its place in the order.</param>
+    private async Task RemoveLineAsync(int index)
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        PaydayAllocationLine line = Allocation.Lines[index];
+        AllocatedPaydayLine? allocated = Allocation.Payday?.Lines.Find(x => x.LineId == line.Id);
+        string name = NameOf(line, allocated);
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {name}?",
+            "Only the line goes, your budgets, goals, debts and accounts stay as they are.", yesText: "Remove",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        List<PaydayAllocationLine> lines = [.. Allocation.Lines];
+        lines.RemoveAt(index);
+        await SaveAsync($"{name} removed", Current(lines));
+    }
+
+    /// <summary>
+    /// Moves a line up or down one.
+    /// </summary>
+    /// <param name="index">Its place in the order.</param>
+    /// <param name="by">-1 for up, 1 for down.</param>
+    private async Task MoveAsync(int index, int by)
+    {
+        if (Allocation is null)
+        {
+            return;
+        }
+
+        int to = index + by;
+        if (to < 0 || to >= Allocation.Lines.Count)
+        {
+            return;
+        }
+
+        List<PaydayAllocationLine> lines = [.. Allocation.Lines];
+        (lines[index], lines[to]) = (lines[to], lines[index]);
+        await SaveAsync(done: null, Current(lines));
+    }
+
+    /// <summary>
+    /// Deletes the allocation once the user confirms, leaving the suggested start in its place.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete your payday allocation?",
+            "Its lines go, your budgets, goals, debts and accounts stay as they are.", yesText: "Delete",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Deleting");
+            await PaydayAllocationService.DeleteAllocationAsync(PageCancellation);
+            Allocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
+            Snackbar.Add("Payday allocation deleted", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// The allocation as it is, with <paramref name="lines"/> in place of its lines.
+    /// </summary>
+    /// <param name="lines">The lines.</param>
+    private SavePaydayAllocation Current(List<PaydayAllocationLine> lines) => new()
+    {
+        AccountId = Allocation?.AccountId ?? Guid.Empty,
+        Basis = Allocation?.Basis ?? AllocationBasis.Pay,
+        FixedAmount = Allocation?.FixedAmount,
+        FromAccountId = Allocation?.FromAccountId,
+        Lines = [.. lines]
+    };
+
+    /// <returns>The account and basis chosen, null when the user cancelled.</returns>
+    private async Task<SavePaydayAllocation?> ShowSourceDialogAsync(SavePaydayAllocation current)
+    {
+        SavePaydayAllocation? source = null;
+        if (current.AccountId != Guid.Empty && Allocation?.IsAccountMissing != true)
+        {
+            source = current;
+        }
+
+        DialogParameters<AllocationSourceDialog> parameters = new()
+        {
+            { x => x.Source, source },
+            { x => x.Accounts, Choices?.Accounts ?? [] }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<AllocationSourceDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return (SavePaydayAllocation)result.Data!;
+    }
+
+    /// <returns>The line as the user left it, null when they cancelled.</returns>
+    private async Task<PaydayAllocationLine?> ShowLineDialogAsync(PaydayAllocationLine? line)
+    {
+        bool otherTakesWhatsLeft = Allocation?.Lines
+            .Exists(x => x.Kind == AllocationLineKind.Remainder && x != line) == true;
+
+        DialogParameters<AllocationLineDialog> parameters = new()
+        {
+            { x => x.Line, line },
+            { x => x.Choices, Choices ?? new PaydayAllocationChoices() },
+            { x => x.AccountId, Allocation?.AccountId ?? Guid.Empty },
+            { x => x.AccountName, PaydayAllocationText.AccountName(Allocation!) },
+            { x => x.CanTakeWhatsLeft, !otherTakesWhatsLeft }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<AllocationLineDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return (PaydayAllocationLine)result.Data!;
+    }
+
+    /// <summary>
+    /// Saves the allocation and shows it worked out again.
+    /// </summary>
+    /// <param name="done">What's said once saved, null to say nothing.</param>
+    /// <param name="allocation">Everything about the allocation.</param>
+    private async Task SaveAsync(string? done, SavePaydayAllocation allocation)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Allocation = await PaydayAllocationService.SaveAllocationAsync(allocation, PageCancellation);
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("An account, budget, goal or debt in it can't be used any more, choose another",
+                Severity.Error);
+            Choices = await PaydayAllocationService.GetChoicesAsync(PageCancellation);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

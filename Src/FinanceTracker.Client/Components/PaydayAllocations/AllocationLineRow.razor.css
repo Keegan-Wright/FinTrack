@@ -1,0 +1,35 @@
+/* On a phone the amount and buttons wrap under the line's name rather than squeezing it */
+.ft-allocation-line {
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.ft-allocation-line ::deep .ft-allocation-line__number {
+    flex: 0 0 1.5em;
+    padding-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ft-allocation-line__main {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.ft-allocation-line ::deep .ft-allocation-line__name {
+    overflow-wrap: anywhere;
+}
+
+.ft-allocation-line__amount {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 2px;
+}
+
+.ft-allocation-line__actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+}

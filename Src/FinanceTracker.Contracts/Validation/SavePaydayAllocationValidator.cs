@@ -6,8 +6,8 @@ using FluentValidation;
 namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
-/// Requires an account, a fixed amount over 0 when that's the basis, at most 50 lines with one taking what's left,
-/// and each line to hold what its kind, destination and amount need.
+/// Requires an account, a fixed amount over 0 or another account to move money in from when that's the basis, at
+/// most 50 lines with one taking what's left, and each line to hold what its kind, destination and amount need.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SavePaydayAllocation>>]
@@ -32,6 +32,10 @@ public class SavePaydayAllocationValidator : AbstractValidator<SavePaydayAllocat
             .NotNull().WithMessage("A fixed amount must be more than 0")
             .When(static x => x.Basis == AllocationBasis.FixedAmount);
 
+        RuleFor(x => x.FromAccountId)
+            .NotNull().WithMessage("Choose another account the money is moved in from")
+            .NotEqual(x => x.AccountId).WithMessage("Choose another account the money is moved in from")
+            .When(static x => x.Basis == AllocationBasis.MovedIn);
         RuleFor(x => x.Lines)
             .Must(static x => x.Count <= MaximumLines)
             .WithMessage($"An allocation can have at most {MaximumLines} lines");

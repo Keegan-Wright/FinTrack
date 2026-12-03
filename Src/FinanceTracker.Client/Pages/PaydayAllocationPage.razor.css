@@ -1,0 +1,14 @@
+/* Under the lines, split from them like another row */
+.ft-allocation-footer {
+    padding-top: 10px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* A section's buttons kept together on the right, wrapping under each other on a phone */
+.ft-allocation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+}

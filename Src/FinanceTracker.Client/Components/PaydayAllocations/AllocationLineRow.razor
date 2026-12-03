@@ -1,0 +1,128 @@
+@* One line of the user's payday allocation. It shows what it's for, where its money goes, and what it gets this
+   payday, with buttons to move it up or down, as dragging doesn't work well on phones. *@
+@using FinanceTracker.Contracts.PaydayAllocations
+
+<div class="ft-list__row ft-allocation-line">
+    <MudText Typo="Typo.body2" Class="ft-allocation-line__number mud-text-secondary">@Number</MudText>
+    <div class="ft-allocation-line__main">
+        <MudText Typo="Typo.body1" Class="ft-allocation-line__name">@Name</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Details</MudText>
+        @if (Allocated?.IsMissing == true)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning">@PaydayAllocationText.Missing(Line.Kind)</MudText>
+        }
+    </div>
+    @if (Allocated is not null)
+    {
+        <div class="ft-allocation-line__amount">
+            <MoneyText Value="@Allocated.Given"/>
+            @if (Allocated.ShortBy > 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning">
+                    @CurrencyFormatter.Format(Allocated.ShortBy) short
+                </MudText>
+            }
+        </div>
+    }
+    @if (Editable)
+    {
+        <div class="ft-allocation-line__actions">
+            <MudIconButton Icon="@Icons.Material.Outlined.ArrowUpward" Size="Size.Small" Disabled="@IsFirst"
+                           OnClick="@OnUp" aria-label="@($"Move {Name} up")"/>
+            <MudIconButton Icon="@Icons.Material.Outlined.ArrowDownward" Size="Size.Small" Disabled="@IsLast"
+                           OnClick="@OnDown" aria-label="@($"Move {Name} down")"/>
+            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                     AriaLabel="@($"Actions for {Name}")">
+                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Remove</MudMenuItem>
+            </MudMenu>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// Its place in the order, from 1.
+    /// </summary>
+    [Parameter] public int Number { get; set; }
+
+    /// <summary>
+    /// The line as set up.
+    /// </summary>
+    [Parameter, EditorRequired] public required PaydayAllocationLine Line { get; set; }
+
+    /// <summary>
+    /// The line worked out for this payday, null when there's nothing to work it out for yet.
+    /// </summary>
+    [Parameter] public AllocatedPaydayLine? Allocated { get; set; }
+
+    /// <summary>
+    /// What it's called.
+    /// </summary>
+    [Parameter, EditorRequired] public required string Name { get; set; }
+
+    /// <summary>
+    /// Where its money goes, e.g. <c>Stays in Current account</c>.
+    /// </summary>
+    [Parameter, EditorRequired] public required string Destination { get; set; }
+
+    /// <summary>
+    /// Whether it can be moved, changed and removed.
+    /// </summary>
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>
+    /// Whether it's first, so can't move up.
+    /// </summary>
+    [Parameter] public bool IsFirst { get; set; }
+
+    /// <summary>
+    /// Whether it's last, so can't move down.
+    /// </summary>
+    [Parameter] public bool IsLast { get; set; }
+
+    /// <summary>
+    /// Called to move it up one.
+    /// </summary>
+    [Parameter] public EventCallback OnUp { get; set; }
+
+    /// <summary>
+    /// Called to move it down one.
+    /// </summary>
+    [Parameter] public EventCallback OnDown { get; set; }
+
+    /// <summary>
+    /// Called to change it.
+    /// </summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    /// <summary>
+    /// Called to remove it.
+    /// </summary>
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Its kind, where its money goes, and how its amount is set when that isn't what it asks for.
+    /// </summary>
+    private string Details
+    {
+        get
+        {
+            List<string> parts = [PaydayAllocationText.KindName(Line.Kind), Destination];
+            if (PaydayAllocationText.AmountSetting(Line) is { } setting)
+            {
+                parts.Add(setting);
+            }
+
+            if (Line.FullLimit)
+            {
+                parts.Add("whole limit");
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+}

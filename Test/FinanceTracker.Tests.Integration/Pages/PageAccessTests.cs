@@ -17,6 +17,7 @@ public class PageAccessTests : IntegrationTestBase
         $"/Debts/{Guid.NewGuid()}",
         "/HouseholdMembers",
         "/NetWorth",
+        "/PaydayAllocation",
         "/ProviderSetup",
         "/Reports",
         "/Reports/accounts",

@@ -50,6 +50,65 @@ public class PaydayAllocationTests
     }
 
     [Test]
+    public async Task New_MovedInFromAnotherAccount_KeepsThatAccount()
+    {
+        // Act
+        PaydayAllocation allocation = new(UserId, Current, AllocationBasis.MovedIn, fixedAmount: null, Saver);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.Basis).IsEqualTo(AllocationBasis.MovedIn);
+            await Assert.That(allocation.FromAccountId).IsEqualTo(Saver);
+        }
+    }
+
+    [Test]
+    public async Task New_MovedInWithoutAnotherAccount_Throws()
+    {
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(() => new PaydayAllocation(UserId, Current, AllocationBasis.MovedIn, null))
+                .Throws<DomainRuleException>();
+            await Assert.That(() => new PaydayAllocation(UserId, Current, AllocationBasis.MovedIn, null, Current))
+                .Throws<DomainRuleException>();
+        }
+    }
+
+    [Test]
+    public async Task ChangeSource_FromMovedIn_DropsTheAccountItCameFrom()
+    {
+        // Arrange
+        PaydayAllocation allocation = new(UserId, Current, AllocationBasis.MovedIn, fixedAmount: null, Saver);
+
+        // Act
+        allocation.ChangeSource(Current, AllocationBasis.AllMoneyIn, null, Saver);
+
+        // Assert
+        await Assert.That(allocation.FromAccountId).IsNull();
+    }
+
+    [Test]
+    public async Task MoveAccount_TheAccountMovedInFrom_MovesIt()
+    {
+        // Arrange
+        Guid hidden = Guid.NewGuid();
+        Guid shown = Guid.NewGuid();
+        PaydayAllocation allocation = new(UserId, Current, AllocationBasis.MovedIn, fixedAmount: null, hidden);
+
+        // Act
+        bool moved = allocation.MoveAccount(hidden, shown);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved).IsTrue();
+            await Assert.That(allocation.FromAccountId).IsEqualTo(shown);
+        }
+    }
+
+    [Test]
     public async Task ReplaceLines_KeepsThemInOrder()
     {
         // Arrange

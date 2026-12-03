@@ -26,6 +26,10 @@ public static class PaydayAllocationEndpoints
                     CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.GetAllocationAsync(cancellationToken)));
 
+            allocation.MapGet("choices", async Task<Ok<PaydayAllocationChoices>> (IPaydayAllocationService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetChoicesAsync(cancellationToken)));
+
             allocation.MapPut(string.Empty, async Task<Ok<YourPaydayAllocation>> (SavePaydayAllocation request,
                         IPaydayAllocationService service, CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.SaveAllocationAsync(request, cancellationToken)))

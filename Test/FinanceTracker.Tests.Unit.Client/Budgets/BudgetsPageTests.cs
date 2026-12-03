@@ -4,8 +4,10 @@ using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
 using FinanceTracker.Tests.Unit.Client.PayPeriods;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,9 @@ public class BudgetsPageTests : ComponentTestBase
 
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
     private readonly IPayPeriodsService _payPeriodsService = Substitute.For<IPayPeriodsService>();
+
+    private readonly IPaydayAllocationService _paydayAllocationService =
+        Substitute.For<IPaydayAllocationService>();
     private readonly ApplicationState _applicationState = new();
 
     public BudgetsPageTests()
@@ -31,6 +36,8 @@ public class BudgetsPageTests : ComponentTestBase
 
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
+        Services.AddSingleton(_paydayAllocationService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 3));
         Services.AddSingleton(classificationService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
@@ -59,6 +66,38 @@ public class BudgetsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Spent with no budget");
             await Assert.That(cut.FindAll("[aria-label='Actions for Groceries']")).Count().IsEqualTo(1);
         }
+    }
+
+    [Test]
+    public async Task Render_PaydayAllocationSetUp_SaysWhatsLeftToAssignThisMonthOnly()
+    {
+        // Arrange, £2,400 in, £800 to bills and food, £1,600 to what's left
+        using CultureScope culture = new();
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocations.SetUp());
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+        string thisMonth = cut.Markup;
+
+        // Act
+        cut.Find("button[aria-label='Previous month']").Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(thisMonth)
+                .Contains("£2,400.00 coming in this payday, £800.00 assigned, £1,600.00 left to assign.");
+            await Assert.That(cut.Markup).DoesNotContain("coming in this payday");
+        }
+    }
+
+    [Test]
+    public async Task Render_NoPaydayAllocation_SaysNothingAboutIt()
+    {
+        // Act
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("coming in this payday");
     }
 
     [Test]
