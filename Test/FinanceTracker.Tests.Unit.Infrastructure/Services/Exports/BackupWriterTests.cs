@@ -9,6 +9,7 @@ using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
@@ -29,7 +30,7 @@ public class BackupWriterTests : UnitTestBase
     [
         "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "debts.json",
         "savings-goals.json", "rules.json", "tags.json", "calendar-events.json", "household.json", "pay.json",
-        "net-worth.json", "balance-history.json"
+        "payday-allocation.json", "net-worth.json", "balance-history.json"
     ];
 
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -216,13 +217,15 @@ public class BackupWriterTests : UnitTestBase
             .Returns(_ => AsyncEnumerable.Empty<HouseholdMember>());
         IPayPeriodsService pay = Substitute.For<IPayPeriodsService>();
         pay.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns((YourPay)null!);
+        IPaydayAllocationService allocation = Substitute.For<IPaydayAllocationService>();
+        allocation.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
         INetWorthService netWorth = Substitute.For<INetWorthService>();
         netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
         netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, calendar,
-            household, pay, netWorth, new FixedTimeProvider(Now), sections);
+            household, pay, allocation, netWorth, new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

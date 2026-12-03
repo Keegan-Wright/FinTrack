@@ -13,6 +13,7 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
@@ -129,6 +130,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Users' pay.
     /// </summary>
     public DbSet<PaySchedule> PaySchedules { get; private set; }
+
+    /// <summary>
+    /// How each user shares out their payday, one each.
+    /// </summary>
+    public DbSet<PaydayAllocation> PaydayAllocations { get; private set; }
 
     /// <summary>
     /// Users' debts.

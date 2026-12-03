@@ -2,6 +2,7 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Sharing;
 using Microsoft.EntityFrameworkCore;
 
@@ -253,6 +254,7 @@ internal static class JointAccounts
         await CopyAnnotationsAsync(context, link, hidden.Id, shown.Id, withSplits: false, now, cancellationToken);
         await ClearTransfersAsync(context, hidden.Id, cancellationToken);
         await MoveBudgetsAsync(context, hidden.Id, shown.Id, cancellationToken);
+        await MovePaydayAllocationsAsync(context, hidden.Id, shown.Id, cancellationToken);
 
         JointAccount joint = new(userId, link.Id, shown.Id, hidden.Id, now);
         context.JointAccounts.Add(joint);
@@ -275,6 +277,23 @@ internal static class JointAccounts
                      .ToListAsync(cancellationToken))
         {
             budget.MoveAccount(hiddenId, shownId);
+        }
+    }
+
+    /// <summary>
+    /// Has payday allocations using the copy being hidden, as where money arrives or goes, use the shown copy,
+    /// whoever's they are. One per user and their lines are stored together, so every allocation is read.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="hiddenId">The copy being hidden.</param>
+    /// <param name="shownId">The copy shown.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task MovePaydayAllocationsAsync(FinanceTrackerContext context, Guid hiddenId, Guid shownId,
+        CancellationToken cancellationToken)
+    {
+        foreach (PaydayAllocation allocation in await context.PaydayAllocations.ToListAsync(cancellationToken))
+        {
+            allocation.MoveAccount(hiddenId, shownId);
         }
     }
 

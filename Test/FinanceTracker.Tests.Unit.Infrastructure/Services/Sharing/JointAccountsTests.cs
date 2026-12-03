@@ -9,6 +9,7 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Budgets;
@@ -185,6 +186,37 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             await Assert.That(budget.AccountIds).IsEquivalentTo([Account("sam-joint")]);
             await Assert.That(overview.Budgets.Single().Spent).IsEqualTo(40m);
+        }
+    }
+
+    [Test]
+    public async Task Merging_MovesAPaydayAllocationOnTheHiddenCopyToTheShownOne()
+    {
+        // Arrange, Alex's pay arrives in their copy and a line moves money to it too
+        await ShareSamsJointAsync();
+        await using (FinanceTrackerContext seeding = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            PaydayAllocation allocation = new(Scenario.UserMappings[Alex], Account("alex-joint"),
+                AllocationBasis.Pay, fixedAmount: null);
+            allocation.ReplaceLines([
+                new AllocationLine(Guid.NewGuid(), AllocationLineKind.Remainder, TargetId: null, Name: null,
+                    AllocationDestination.Account, Account("alex-joint"), AllocationAmount.Suggested, Value: null,
+                    FullLimit: false)
+            ]);
+            seeding.PaydayAllocations.Add(allocation);
+            await seeding.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await MergeAsync();
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        PaydayAllocation moved = await context.PaydayAllocations.AsNoTracking().SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved.AccountId).IsEqualTo(Account("sam-joint"));
+            await Assert.That(moved.Lines.Single().DestinationAccountId).IsEqualTo(Account("sam-joint"));
         }
     }
 

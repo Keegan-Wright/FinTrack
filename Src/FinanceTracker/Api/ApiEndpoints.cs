@@ -46,6 +46,7 @@ public static class ApiEndpoints
                 .MapNotificationEndpoints()
                 .MapOpenBankingEndpoints()
                 .MapPayPeriodEndpoints()
+                .MapPaydayAllocationEndpoints()
                 .MapPushEndpoints()
                 .MapProfileEndpoints()
                 .MapPasskeyEndpoints()

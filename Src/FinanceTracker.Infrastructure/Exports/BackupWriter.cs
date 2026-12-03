@@ -33,6 +33,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly ICalendarService _calendarService;
     private readonly IHouseholdMemberService _householdMemberService;
     private readonly IPayPeriodsService _payPeriodsService;
+    private readonly IPaydayAllocationService _paydayAllocationService;
     private readonly INetWorthService _netWorthService;
     private readonly TimeProvider _timeProvider;
     private readonly IEnumerable<IBackupSection> _sections;
@@ -48,6 +49,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="calendarService">Gives the calendar.</param>
     /// <param name="householdMemberService">Gives the household members.</param>
     /// <param name="payPeriodsService">Gives the user's pay.</param>
+    /// <param name="paydayAllocationService">Gives the user's payday allocation.</param>
     /// <param name="netWorthService">Gives net worth.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="sections">The modules' own data, each in its own file.</param>
@@ -56,7 +58,7 @@ public sealed class BackupWriter : IBackupWriter
         ISavingsGoalsService savingsGoalsService, IRulesService rulesService,
         IClassificationService classificationService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
-        INetWorthService netWorthService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
+        IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;
@@ -69,6 +71,7 @@ public sealed class BackupWriter : IBackupWriter
         _calendarService = calendarService;
         _householdMemberService = householdMemberService;
         _payPeriodsService = payPeriodsService;
+        _paydayAllocationService = paydayAllocationService;
         _netWorthService = netWorthService;
         _timeProvider = timeProvider;
         _sections = sections;
@@ -134,6 +137,9 @@ public sealed class BackupWriter : IBackupWriter
 
         files["pay.json"] = await WriteOneAsync(zip, "pay.json",
             await _payPeriodsService.GetYourPayAsync(cancellationToken), cancellationToken);
+
+        files["payday-allocation.json"] = await WriteOneAsync(zip, "payday-allocation.json",
+            await _paydayAllocationService.GetAllocationAsync(cancellationToken), cancellationToken);
 
         // From the first snapshot, history that can't be rebuilt once the bank no longer sends those transactions
         files["net-worth.json"] = await WriteOneAsync(zip, "net-worth.json",

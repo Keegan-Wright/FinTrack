@@ -1,0 +1,231 @@
+using FinanceTracker.Domain.Common;
+
+namespace FinanceTracker.Domain.PaydayAllocations;
+
+/// <summary>
+/// How the user shares out each payday's money over budgets, savings goals, debts, bills and places FinTrack doesn't
+/// see, in the order they want them filled. One per user, worked out each payday by
+/// <see cref="PaydayAllocationCalculator"/>.
+/// </summary>
+public sealed class PaydayAllocation : AggregateRoot
+{
+    /// <summary>
+    /// The most lines one can have.
+    /// </summary>
+    public const int MaximumLines = 50;
+
+    private readonly List<AllocationLine> _lines = [];
+
+    [Obsolete("EF Use Only")]
+    private PaydayAllocation()
+    {
+    }
+
+    /// <param name="userId">The user it belongs to.</param>
+    /// <param name="accountId">The account the money arrives in.</param>
+    /// <param name="basis">What's shared out.</param>
+    /// <param name="fixedAmount">The amount for <see cref="AllocationBasis.FixedAmount"/>, otherwise null.</param>
+    /// <exception cref="DomainRuleException">The basis and amount don't fit together.</exception>
+    public PaydayAllocation(Guid userId, Guid accountId, AllocationBasis basis, decimal? fixedAmount) : base(userId)
+    {
+        ChangeSource(accountId, basis, fixedAmount);
+    }
+
+    /// <summary>
+    /// The account the money arrives in.
+    /// </summary>
+    public Guid AccountId { get; private set; }
+
+    /// <summary>
+    /// What's shared out.
+    /// </summary>
+    public AllocationBasis Basis { get; private set; }
+
+    /// <summary>
+    /// The amount moved in each payday, for <see cref="AllocationBasis.FixedAmount"/>, otherwise null.
+    /// </summary>
+    public decimal? FixedAmount { get; private set; }
+
+    /// <summary>
+    /// The lines, in the order they're filled.
+    /// </summary>
+    public IReadOnlyList<AllocationLine> Lines => _lines.AsReadOnly();
+
+    /// <summary>
+    /// Changes where the money arrives and what's shared out.
+    /// </summary>
+    /// <param name="accountId">The account the money arrives in.</param>
+    /// <param name="basis">What's shared out.</param>
+    /// <param name="fixedAmount">The amount for <see cref="AllocationBasis.FixedAmount"/>, ignored otherwise.</param>
+    /// <exception cref="DomainRuleException">A fixed amount isn't more than 0.</exception>
+    public void ChangeSource(Guid accountId, AllocationBasis basis, decimal? fixedAmount)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
+        if (!Enum.IsDefined(basis))
+        {
+            throw new ArgumentOutOfRangeException(nameof(basis), basis, "Not a basis");
+        }
+
+        if (basis == AllocationBasis.FixedAmount && fixedAmount is not > 0)
+        {
+            throw new DomainRuleException("A fixed amount must be more than 0");
+        }
+
+        AccountId = accountId;
+        Basis = basis;
+        FixedAmount = null;
+        if (basis == AllocationBasis.FixedAmount)
+        {
+            FixedAmount = fixedAmount;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the lines, in the order given. A new line, one with an empty id, is given its id here.
+    /// </summary>
+    /// <param name="lines">The new lines.</param>
+    /// <exception cref="DomainRuleException">A line doesn't make sense, there's more than one remainder, two lines
+    /// share an id, or there are too many.</exception>
+    public void ReplaceLines(IEnumerable<AllocationLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        List<AllocationLine> replacing = [.. lines.Select(WithId)];
+
+        if (replacing.Count > MaximumLines)
+        {
+            throw new DomainRuleException($"An allocation can have at most {MaximumLines} lines");
+        }
+
+        if (replacing.Count(static x => x.Kind == AllocationLineKind.Remainder) > 1)
+        {
+            throw new DomainRuleException("Only one line can take what's left");
+        }
+
+        if (replacing.DistinctBy(static x => x.Id).Count() != replacing.Count)
+        {
+            throw new DomainRuleException("Each line needs its own id");
+        }
+
+        foreach (AllocationLine line in replacing)
+        {
+            EnsureMakesSense(line);
+        }
+
+        _lines.Clear();
+        _lines.AddRange(replacing);
+    }
+
+    /// <summary>
+    /// Has the allocation use <paramref name="intoAccountId"/> wherever it used
+    /// <paramref name="mergedAccountId"/>, as the merged copy of a joint account is hidden.
+    /// </summary>
+    /// <param name="mergedAccountId">The account going away.</param>
+    /// <param name="intoAccountId">The account taking its place.</param>
+    /// <returns>Whether anything changed.</returns>
+    public bool MoveAccount(Guid mergedAccountId, Guid intoAccountId)
+    {
+        bool moved = false;
+        if (AccountId == mergedAccountId)
+        {
+            AccountId = intoAccountId;
+            moved = true;
+        }
+
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            if (_lines[i].DestinationAccountId == mergedAccountId)
+            {
+                _lines[i] = _lines[i] with { DestinationAccountId = intoAccountId };
+                moved = true;
+            }
+        }
+
+        return moved;
+    }
+
+    /// <summary>
+    /// <paramref name="line"/>, given an id ordered by when it was made when it's new.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    private static AllocationLine WithId(AllocationLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (line.Id != Guid.Empty)
+        {
+            return line;
+        }
+
+        return line with { Id = Guid.CreateVersion7() };
+    }
+
+    /// <summary>
+    /// Checks one line holds what its kind, destination and amount need.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <exception cref="DomainRuleException">It doesn't.</exception>
+    private static void EnsureMakesSense(AllocationLine line)
+    {
+        if (!Enum.IsDefined(line.Kind) || !Enum.IsDefined(line.Destination) ||
+            !Enum.IsDefined(line.Amount))
+        {
+            throw new DomainRuleException("A line needs a kind, a destination and an amount");
+        }
+
+        bool pointsAtSomething = line.Kind is AllocationLineKind.Budget or AllocationLineKind.SavingsGoal
+            or AllocationLineKind.Debt;
+        if (pointsAtSomething && line.TargetId is null)
+        {
+            throw new DomainRuleException("Choose what the line is for");
+        }
+
+        if (!pointsAtSomething && line.TargetId is not null)
+        {
+            throw new DomainRuleException("Only budget, goal and debt lines are for something");
+        }
+
+        if (line.Kind == AllocationLineKind.Elsewhere && string.IsNullOrWhiteSpace(line.Name))
+        {
+            throw new DomainRuleException("Name where the money goes");
+        }
+
+        if (line.Destination == AllocationDestination.Account && line.DestinationAccountId is null)
+        {
+            throw new DomainRuleException("Choose the account the money goes to");
+        }
+
+        if (line.Destination != AllocationDestination.Account && line.DestinationAccountId is not null)
+        {
+            throw new DomainRuleException("Only a line going to an account names one");
+        }
+
+        EnsureAmountMakesSense(line);
+    }
+
+    /// <summary>
+    /// Checks a line's amount fits its kind.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <exception cref="DomainRuleException">It doesn't.</exception>
+    private static void EnsureAmountMakesSense(AllocationLine line)
+    {
+        if (line.Kind == AllocationLineKind.Remainder && line.Amount != AllocationAmount.Suggested)
+        {
+            throw new DomainRuleException("The line taking what's left can't have an amount of its own");
+        }
+
+        if (line.Kind == AllocationLineKind.Elsewhere && line.Amount == AllocationAmount.Suggested)
+        {
+            throw new DomainRuleException("Give an amount or a percentage for money going elsewhere");
+        }
+
+        switch (line.Amount)
+        {
+            case AllocationAmount.Fixed when line.Value is not >= 0:
+                throw new DomainRuleException("An amount must be 0 or more");
+            case AllocationAmount.Percent when line.Value is not (> 0 and <= 100):
+                throw new DomainRuleException("A percentage must be more than 0 and no more than 100");
+            case AllocationAmount.Suggested when line.Value is not null:
+                throw new DomainRuleException("Only a set amount or a percentage has a value");
+        }
+    }
+}
