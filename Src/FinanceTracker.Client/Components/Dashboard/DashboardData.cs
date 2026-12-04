@@ -104,6 +104,11 @@ public sealed class DashboardData
     public YourPaydayAllocation? PaydayAllocation { get; init; }
 
     /// <summary>
+    /// What's safe to spend until payday, from the cash flow forecast, null until loaded.
+    /// </summary>
+    public SafeToSpend? SafeToSpend { get; init; }
+
+    /// <summary>
     /// Money in less money out over the range.
     /// </summary>
     [JsonIgnore]

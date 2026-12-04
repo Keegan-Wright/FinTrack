@@ -127,6 +127,11 @@ public static class ApiRoutes
     public const string NetWorth = "api/net-worth";
 
     /// <summary>
+    /// <see cref="Services.IForecastService"/>.
+    /// </summary>
+    public const string Forecast = "api/forecast";
+
+    /// <summary>
     /// <see cref="Services.IPayPeriodsService"/>.
     /// </summary>
     public const string PayPeriods = "api/pay-periods";

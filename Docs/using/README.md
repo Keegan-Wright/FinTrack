@@ -2,6 +2,7 @@
 
 - [Getting started](getting-started.md). Connecting your bank, and what happens next.
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
+- [Cash flow forecast](cash-flow-forecast.md). Your balance day by day ahead, and what's safe to spend until payday.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.
 - [Reading your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications.

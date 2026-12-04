@@ -13,8 +13,8 @@ public class AiToolsTests : AiToolTestBase
 
         // Assert
         await Assert.That(names).IsEquivalentTo([
-            "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_days", "get_debts",
-            "get_events", "get_net_worth", "get_pay", "get_payday_allocation", "get_regular_payments", "get_rules", "get_savings_goals",
+            "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_cash_flow_forecast", "get_days",
+            "get_debts", "get_events", "get_net_worth", "get_pay", "get_payday_allocation", "get_regular_payments", "get_rules", "get_savings_goals",
             "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts",
             "list_banks", "list_bills", "list_tags", "search_transactions"
         ]);

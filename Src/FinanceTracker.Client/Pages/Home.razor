@@ -1,7 +1,7 @@
 @page "/"
-@* The dashboard in/out KPIs, cash flow, top spending, accounts, upcoming payments, this month's budgets and savings
-   goals, for a chosen date range. "This month" is the pay period once the user's pay is picked up
-   (IPayPeriodsService), so it starts on pay day rather than the 1st. *@
+@* The dashboard in/out KPIs, safe to spend until payday, cash flow, top spending, accounts, upcoming payments, this
+   month's budgets and savings goals, for a chosen date range. "This month" is the pay period once the user's pay is
+   picked up (IPayPeriodsService), so it starts on pay day rather than the 1st. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dashboard
 @using FinanceTracker.Contracts.Auth
@@ -20,6 +20,7 @@
 @inject INetWorthService NetWorthService
 @inject IPayPeriodsService PayPeriodsService
 @inject IPaydayAllocationService PaydayAllocationService
+@inject IForecastService ForecastService
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Dashboard</PageTitle>
@@ -39,6 +40,9 @@
         <DashboardKpis Spent="@View.Spent" TrendIn="@View.TrendIn" TrendOut="@View.TrendOut" Net="@View.Net"
                        TransactionCount="@View.Transactions.Count" TotalBalance="@View.TotalBalance"
                        HouseholdIncome="@View.HouseholdIncome"/>
+    </MudItem>
+    <MudItem xs="12">
+        <SafeToSpendCard Forecast="@View.SafeToSpend"/>
     </MudItem>
     @* Until every line's money has moved, then it's done with till next payday *@
     @if (View.PaydayAllocation is { IsSetUp: true, Payday.IsDone: false } allocation)
@@ -176,9 +180,10 @@
         var householdIncomeTask = LoadMonthlyHouseholdIncomeAsync(cancellationToken);
         var chartTask = LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
         var paydayAllocationTask = PaydayAllocationService.GetAllocationAsync(cancellationToken);
+        var forecastTask = ForecastService.GetForecastAsync(cancellationToken);
 
         await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
-            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask);
+            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask, forecastTask);
 
         var spent = await spentTask;
         var previous = await previousTask;
@@ -203,7 +208,8 @@
             SavingsGoals = await savingsGoalsTask,
             Budgets = await budgetsTask,
             NetWorth = await netWorthTask,
-            PaydayAllocation = await paydayAllocationTask
+            PaydayAllocation = await paydayAllocationTask,
+            SafeToSpend = SafeToSpend.From(await forecastTask)
         };
     }
 
