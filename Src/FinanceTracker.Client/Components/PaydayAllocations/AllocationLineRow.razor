@@ -1,12 +1,28 @@
 @* One line of the user's payday allocation. It shows what it's for, where its money goes, and what it gets this
-   payday, with buttons to move it up or down, as dragging doesn't work well on phones. *@
+   payday, with buttons to move it up or down, as dragging doesn't work well on phones. Once set up, a line with money
+   to move has a box to tick it off, ticked for it when FinTrack sees the money move. *@
 @using FinanceTracker.Contracts.PaydayAllocations
 
 <div class="ft-list__row ft-allocation-line">
-    <MudText Typo="Typo.body2" Class="ft-allocation-line__number mud-text-secondary">@Number</MudText>
+    @if (CanTick)
+    {
+        <div class="ft-allocation-line__tick">
+            <MudCheckBox T="bool" Value="@PaydayAllocationText.IsDone(Allocated!)" ValueChanged="@OnTick"
+                         Size="Size.Small" Color="Color.Success" Dense="true"
+                         aria-label="@($"{Name}, money moved")"/>
+        </div>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="ft-allocation-line__number mud-text-secondary">@Number</MudText>
+    }
     <div class="ft-allocation-line__main">
         <MudText Typo="Typo.body1" Class="ft-allocation-line__name">@Name</MudText>
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@Details</MudText>
+        @if (Allocated is not null && PaydayAllocationText.Progress(Allocated) is { } progress)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Success">@progress</MudText>
+        }
         @if (Allocated?.IsMissing == true)
         {
             <MudText Typo="Typo.caption" Color="Color.Warning">@PaydayAllocationText.Missing(Line.Kind)</MudText>
@@ -16,6 +32,10 @@
     {
         <div class="ft-allocation-line__amount">
             <MoneyText Value="@Allocated.Given"/>
+            @if (Allocated.AmountThisMonth is not null)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">this payday</MudText>
+            }
             @if (Allocated.ShortBy > 0)
             {
                 <MudText Typo="Typo.caption" Color="Color.Warning">
@@ -35,6 +55,18 @@
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Name}")">
                 <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                @if (CanChangeThisPayday)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.EditCalendar" OnClick="@OnChangeAmount">
+                        Change this payday's amount
+                    </MudMenuItem>
+                }
+                @if (Allocated?.AmountThisMonth is not null)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Undo" OnClick="@OnUseOwnAmount">
+                        Use the line's own amount
+                    </MudMenuItem>
+                }
                 <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Remove</MudMenuItem>
             </MudMenu>
         </div>
@@ -102,6 +134,32 @@
     /// Called to remove it.
     /// </summary>
     [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Called with whether its money has moved when the user ticks or unticks it.
+    /// </summary>
+    [Parameter] public EventCallback<bool> OnTick { get; set; }
+
+    /// <summary>
+    /// Called to set an amount for this payday alone.
+    /// </summary>
+    [Parameter] public EventCallback OnChangeAmount { get; set; }
+
+    /// <summary>
+    /// Called to go back to the line's own amount this payday.
+    /// </summary>
+    [Parameter] public EventCallback OnUseOwnAmount { get; set; }
+
+    /// <summary>
+    /// Whether it can be ticked off, set up with money to move this payday.
+    /// </summary>
+    private bool CanTick => Editable && Allocated is not null &&
+                            Allocated.Progress != AllocationLineProgress.NothingToMove;
+
+    /// <summary>
+    /// Whether it can have an amount for this payday, every line set up but the one taking what's left.
+    /// </summary>
+    private bool CanChangeThisPayday => Allocated is not null && Line.Kind != AllocationLineKind.Remainder;
 
     /// <summary>
     /// Its kind, where its money goes, and how its amount is set when that isn't what it asks for.

@@ -282,7 +282,7 @@ internal static class JointAccounts
 
     /// <summary>
     /// Has payday allocations using the copy being hidden, as where money arrives or goes, use the shown copy,
-    /// whoever's they are. One per user and their lines are stored together, so every allocation is read.
+    /// whoever's they are, and their paydays records. Lines are stored together, so every one is read.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="hiddenId">The copy being hidden.</param>
@@ -294,6 +294,11 @@ internal static class JointAccounts
         foreach (PaydayAllocation allocation in await context.PaydayAllocations.ToListAsync(cancellationToken))
         {
             allocation.MoveAccount(hiddenId, shownId);
+        }
+
+        foreach (PaydayAllocationMonth month in await context.PaydayAllocationMonths.ToListAsync(cancellationToken))
+        {
+            month.MoveAccount(hiddenId, shownId);
         }
     }
 

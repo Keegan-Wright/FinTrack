@@ -1,0 +1,394 @@
+using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Persistence;
+using Microsoft.EntityFrameworkCore;
+using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
+
+namespace FinanceTracker.Infrastructure.PaydayAllocations;
+
+/// <summary>
+/// Works out a payday allocation for the current payday. It finds the amount, what the lines are for and the money
+/// that left the account, then keeps the payday's record up to date, see <see cref="PaydayAllocationMonth"/>. Shared
+/// by <see cref="PaydayAllocationService"/> and <see cref="PaydayAllocationSyncService"/>.
+/// </summary>
+internal sealed class PaydayAllocationWorkings
+{
+    private readonly Guid _userId;
+    private readonly TimeProvider _timeProvider;
+    private readonly IBudgetsService _budgetsService;
+    private readonly ISavingsGoalsService _savingsGoalsService;
+    private readonly IDebtsService _debtsService;
+    private readonly IBillsService _billsService;
+
+    /// <param name="userId">The user whose allocation it is.</param>
+    /// <param name="timeProvider">Today.</param>
+    /// <param name="budgetsService">The user's budgets.</param>
+    /// <param name="savingsGoalsService">The user's savings goals.</param>
+    /// <param name="debtsService">The user's debts.</param>
+    /// <param name="billsService">The user's bills.</param>
+    public PaydayAllocationWorkings(Guid userId, TimeProvider timeProvider, IBudgetsService budgetsService,
+        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService)
+    {
+        _userId = userId;
+        _timeProvider = timeProvider;
+        _budgetsService = budgetsService;
+        _savingsGoalsService = savingsGoalsService;
+        _debtsService = debtsService;
+        _billsService = billsService;
+    }
+
+    /// <summary>
+    /// Works <paramref name="allocation"/> out for the current payday, bringing the payday's record up to date as
+    /// <paramref name="recordUse"/> says.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="recordUse">What to do with the payday's record.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public async Task<WorkedOutPayday> WorkOutAsync(FinanceTrackerContext context, PaydayAllocation allocation,
+        PaydayRecordUse recordUse, CancellationToken cancellationToken)
+    {
+        PaySchedule? schedule = await context.PaySchedules.OwnedBy(_userId).AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        DateOnly today = _timeProvider.Today;
+        PayCalendar calendar = schedule?.Calendar(today) ?? PayCalendar.CalendarMonths;
+        PayPeriod period = calendar.Containing(today);
+
+        PaydayAmount amount = await AmountAsync(context, allocation, schedule, calendar, period, cancellationToken);
+        AllocationTargets targets = await TargetsAsync(allocation, period, cancellationToken);
+
+        PaydayAllocationMonth? month = await MonthAsync(context, period, recordUse, cancellationToken);
+        List<AllocationMoneyOut> moneyOut = [];
+        if (month is not null)
+        {
+            moneyOut = await MoneyOutAsync(context, allocation.AccountId, period, cancellationToken);
+        }
+
+        AllocationResult result = PaydayAllocationCalculator.Allocate(amount.Amount, allocation.Lines, targets);
+        WorkedOutPayday worked = new(period, amount, targets, moneyOut, result, month);
+        return Rework(allocation, worked);
+    }
+
+    /// <summary>
+    /// Works the lines out again from what was found, e.g. after an amount for this payday changed, then brings the
+    /// payday's record up to date.
+    /// </summary>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="worked">What was found.</param>
+    public static WorkedOutPayday Rework(PaydayAllocation allocation, WorkedOutPayday worked)
+    {
+        if (worked.Month is not { } month)
+        {
+            return worked;
+        }
+
+        AllocationResult result = PaydayAllocationCalculator.Allocate(worked.Amount.Amount, allocation.Lines,
+            worked.Targets, month.AmountsThisMonth());
+        month.Refresh(result, worked.Amount.IsExpected);
+        month.TickOffBy(worked.MoneyOut);
+        return worked with { Result = result };
+    }
+
+    /// <summary>
+    /// The record of the payday starting <paramref name="period"/>, a new one when there's none yet.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="period">The pay period.</param>
+    /// <param name="recordUse">What to do with it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PaydayAllocationMonth?> MonthAsync(FinanceTrackerContext context, PayPeriod period,
+        PaydayRecordUse recordUse, CancellationToken cancellationToken)
+    {
+        if (recordUse == PaydayRecordUse.None)
+        {
+            return null;
+        }
+
+        IQueryable<PaydayAllocationMonth> months = context.PaydayAllocationMonths.OwnedBy(_userId)
+            .WhereEncryptedEquals(x => x.Key, PaydayAllocationMonth.KeyFor(period.Start), context);
+        if (recordUse == PaydayRecordUse.Read)
+        {
+            months = months.AsNoTracking();
+        }
+
+        PaydayAllocationMonth? month = await months.SingleOrDefaultAsync(cancellationToken);
+        if (month is not null)
+        {
+            return month;
+        }
+
+        month = new PaydayAllocationMonth(_userId, period.Start, period.End.AddDays(1));
+        if (recordUse == PaydayRecordUse.Track)
+        {
+            context.PaydayAllocationMonths.Add(month);
+        }
+
+        return month;
+    }
+
+    /// <summary>
+    /// The settled money that left <paramref name="accountId"/> during <paramref name="period"/>, with the account
+    /// it was moved to when it's a transfer.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="period">The pay period.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<AllocationMoneyOut>> MoneyOutAsync(FinanceTrackerContext context, Guid accountId,
+        PayPeriod period, CancellationToken cancellationToken)
+    {
+        List<BankTransaction> settled =
+            await SettledAsync(context, accountId, period.Start, period.End.AddDays(1), cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
+        return [.. settled.Where(static x => x.Amount < 0).Select(x => new AllocationMoneyOut(x.Id, -x.Amount,
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(x.OccurredAt, timeZone)), MovedTo(x)))];
+    }
+
+    /// <summary>
+    /// The user's own account <paramref name="transaction"/> moved money to, null when it isn't a transfer.
+    /// </summary>
+    /// <param name="transaction">Money that left an account.</param>
+    private static Guid? MovedTo(BankTransaction transaction)
+    {
+        if (transaction.Transfer is { Decision: TransferDecision.Transfer } transfer)
+        {
+            return transfer.PartnerAccountId;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What's shared out this payday, by the allocation's basis.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="schedule">The user's pay, null when none has been found.</param>
+    /// <param name="calendar">The user's periods.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PaydayAmount> AmountAsync(FinanceTrackerContext context, PaydayAllocation allocation,
+        PaySchedule? schedule, PayCalendar calendar, PayPeriod period, CancellationToken cancellationToken)
+    {
+        switch (allocation.Basis)
+        {
+            case AllocationBasis.FixedAmount:
+                return new PaydayAmount(allocation.FixedAmount ?? 0, IsExpected: false);
+            case AllocationBasis.AllMoneyIn:
+                return await MoneyInOnPaydayAsync(context, allocation.AccountId, calendar, period, cancellationToken);
+            case AllocationBasis.MovedIn:
+                return await MovedInAsync(context, allocation, calendar, period, cancellationToken);
+            default:
+                return PayAmount(schedule, period);
+        }
+    }
+
+    /// <summary>
+    /// The user's pay. Its latest amount, expected until a pay day falls in this period.
+    /// </summary>
+    /// <param name="schedule">The user's pay, null when none has been found.</param>
+    /// <param name="period">The period today is in.</param>
+    private static PaydayAmount PayAmount(PaySchedule? schedule, PayPeriod period)
+    {
+        if (schedule is null || schedule.IsOff)
+        {
+            return new PaydayAmount(0, IsExpected: true);
+        }
+
+        bool seen = schedule.PayDays.Any(period.Contains);
+        return new PaydayAmount(schedule.Amount, IsExpected: !seen);
+    }
+
+    /// <summary>
+    /// Everything paid into the account on payday, settled, or what came in on the payday before until this one's
+    /// arrives.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account the money arrives in.</param>
+    /// <param name="calendar">The user's periods.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PaydayAmount> MoneyInOnPaydayAsync(FinanceTrackerContext context, Guid accountId,
+        PayCalendar calendar, PayPeriod period, CancellationToken cancellationToken)
+    {
+        decimal moneyIn = await MoneyInOnAsync(context, accountId, period.Start, cancellationToken);
+
+        if (moneyIn > 0)
+        {
+            return new PaydayAmount(moneyIn, IsExpected: false);
+        }
+
+        PayPeriod before = calendar.Containing(period.Start.AddDays(-1));
+        decimal lastTime = await MoneyInOnAsync(context, accountId, before.Start, cancellationToken);
+        return new PaydayAmount(lastTime, IsExpected: true);
+    }
+
+    /// <summary>
+    /// The settled money moved into the account from the allocation's other account this period, by the transfers
+    /// matched between them, or what was moved in the period before until this period's arrives.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="calendar">The user's periods.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PaydayAmount> MovedInAsync(FinanceTrackerContext context, PaydayAllocation allocation,
+        PayCalendar calendar, PayPeriod period, CancellationToken cancellationToken)
+    {
+        decimal movedIn = await MovedInDuringAsync(context, allocation, period, cancellationToken);
+
+        if (movedIn > 0)
+        {
+            return new PaydayAmount(movedIn, IsExpected: false);
+        }
+
+        PayPeriod before = calendar.Containing(period.Start.AddDays(-1));
+        decimal lastTime = await MovedInDuringAsync(context, allocation, before, cancellationToken);
+        return new PaydayAmount(lastTime, IsExpected: true);
+    }
+
+    /// <summary>
+    /// The settled money moved into the allocation's account from its other account during a period, where the user
+    /// is.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="period">The period.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<decimal> MovedInDuringAsync(FinanceTrackerContext context, PaydayAllocation allocation,
+        PayPeriod period, CancellationToken cancellationToken)
+    {
+        List<BankTransaction> moneyIn = await SettledMoneyInAsync(context, allocation.AccountId, period.Start,
+            period.End.AddDays(1), cancellationToken);
+
+        return moneyIn
+            .Where(x => x.Transfer is { Decision: TransferDecision.Transfer } transfer &&
+                        transfer.PartnerAccountId == allocation.FromAccountId)
+            .Sum(static x => x.Amount);
+    }
+
+    /// <summary>
+    /// The settled money paid into an account from one day up to another, where the user is.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="from">The first day.</param>
+    /// <param name="until">The day after the last.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<BankTransaction>> SettledMoneyInAsync(FinanceTrackerContext context, Guid accountId,
+        DateOnly from, DateOnly until, CancellationToken cancellationToken)
+    {
+        List<BankTransaction> settled = await SettledAsync(context, accountId, from, until, cancellationToken);
+        return [.. settled.Where(static x => x.Amount > 0)];
+    }
+
+    /// <summary>
+    /// The settled transactions of an account from one day up to another, where the user is.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="from">The first day.</param>
+    /// <param name="until">The day after the last.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<BankTransaction>> SettledAsync(FinanceTrackerContext context, Guid accountId,
+        DateOnly from, DateOnly until, CancellationToken cancellationToken)
+    {
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        DateTime fromUtc = TimeZoneInfo.ConvertTimeToUtc(from.ToDateTime(TimeOnly.MinValue), timeZone);
+        DateTime untilUtc = TimeZoneInfo.ConvertTimeToUtc(until.ToDateTime(TimeOnly.MinValue), timeZone);
+
+        // The day index is by UTC day, so a day either side, then narrowed to the user's days
+        List<BankTransaction> transactions = await context.BankTransactions
+            .Where(x => x.AccountId == accountId)
+            .WhereEncryptedDayWithin(x => x.OccurredAt, fromUtc.AddDays(-1), untilUtc.AddDays(1), context)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return [.. transactions.Where(x => x.OccurredAt >= fromUtc && x.OccurredAt < untilUtc && !x.IsPending)];
+    }
+
+    /// <summary>
+    /// The settled money paid into an account on a day where the user is.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="day">The day.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<decimal> MoneyInOnAsync(FinanceTrackerContext context, Guid accountId, DateOnly day,
+        CancellationToken cancellationToken)
+    {
+        List<BankTransaction> moneyIn =
+            await SettledMoneyInAsync(context, accountId, day, day.AddDays(1), cancellationToken);
+        return moneyIn.Sum(static x => x.Amount);
+    }
+
+    /// <summary>
+    /// The budgets, goals, debts and bills due that the allocation's lines can be for, as they stand this period.
+    /// </summary>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<AllocationTargets> TargetsAsync(PaydayAllocation allocation, PayPeriod period,
+        CancellationToken cancellationToken)
+    {
+        HashSet<AllocationLineKind> kinds = [.. allocation.Lines.Select(static x => x.Kind)];
+
+        Dictionary<Guid, AllocationBudget> budgets = [];
+        if (kinds.Contains(AllocationLineKind.Budget))
+        {
+            Contracts.Budgets.BudgetMonthOverview month =
+                await _budgetsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
+            budgets = month.Budgets.ToDictionary(static x => x.BudgetId,
+                static x => new AllocationBudget(x.BudgetId, x.Name, x.Limit, x.CarriedIn));
+        }
+
+        Dictionary<Guid, AllocationGoal> goals = [];
+        if (kinds.Contains(AllocationLineKind.SavingsGoal))
+        {
+            goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToDictionaryAsync(
+                static x => x.Id,
+                static x => new AllocationGoal(x.Id, x.Name, x.MonthlyContribution,
+                    IsReached: x.Target > 0 && x.Saved >= x.Target),
+                cancellationToken: cancellationToken);
+        }
+
+        Dictionary<Guid, AllocationDebt> debts = [];
+        if (kinds.Contains(AllocationLineKind.Debt))
+        {
+            debts = await _debtsService.GetDebtsAsync(cancellationToken).ToDictionaryAsync(static x => x.Id,
+                static x => new AllocationDebt(x.Id, x.Name, x.MonthlyPayment, x.Owed),
+                cancellationToken: cancellationToken);
+        }
+
+        decimal billsDue = 0;
+        if (kinds.Contains(AllocationLineKind.Bills))
+        {
+            billsDue = await BillsDueAsync(allocation.AccountId, period, cancellationToken);
+        }
+
+        return new AllocationTargets(budgets, goals, debts, billsDue);
+    }
+
+    /// <summary>
+    /// What's still to pay of the bills due from the account this period.
+    /// </summary>
+    /// <param name="accountId">The account the money arrives in.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<decimal> BillsDueAsync(Guid accountId, PayPeriod period, CancellationToken cancellationToken)
+    {
+        Contracts.Bills.BillMonthOverview month =
+            await _billsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
+
+        return month.Bills
+            .Where(x => x.Bill.AccountId == accountId)
+            .SelectMany(static x => x.Periods)
+            .Where(x => period.Contains(x.Due))
+            .Sum(static x => Math.Max(x.Expected - x.Paid, 0));
+    }
+}

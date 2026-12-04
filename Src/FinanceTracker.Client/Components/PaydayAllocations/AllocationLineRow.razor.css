@@ -10,6 +10,12 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* The box sits where the number would, a touch up so it lines up with the name */
+.ft-allocation-line__tick {
+    flex: 0 0 auto;
+    margin: -6px 0 -6px -6px;
+}
+
 .ft-allocation-line__main {
     flex: 1 1 200px;
     min-width: 0;

@@ -199,4 +199,51 @@ public static class PaydayAllocationText
 
         return $"{comingIn}, {CurrencyFormatter.Format(assigned)} assigned, {CurrencyFormatter.Format(left)} left to assign.";
     }
+
+    /// <summary>
+    /// How far a line has got, e.g. <c>Seen moving on 2 Nov</c>, null while it's waiting or has nothing to move.
+    /// </summary>
+    /// <param name="line">The line worked out.</param>
+    public static string? Progress(AllocatedPaydayLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        string day = string.Empty;
+        if (line.DoneOn is { } doneOn)
+        {
+            day = $" on {doneOn.ToString("d MMM", CultureInfo.CurrentCulture)}";
+        }
+
+        return line.Progress switch
+        {
+            AllocationLineProgress.Seen => $"Seen moving{day}",
+            AllocationLineProgress.ByHand => $"Ticked off{day}",
+            _ => null
+        };
+    }
+
+    /// <summary>
+    /// Whether a line's money has moved, seen or ticked off.
+    /// </summary>
+    /// <param name="line">The line worked out.</param>
+    public static bool IsDone(AllocatedPaydayLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.Progress is AllocationLineProgress.Seen or AllocationLineProgress.ByHand;
+    }
+
+    /// <summary>
+    /// How many lines still have money to move, e.g. <c>2 lines to move</c>, or that it's all moved.
+    /// </summary>
+    /// <param name="payday">This payday worked out.</param>
+    public static string ToMove(AllocatedPayday payday)
+    {
+        ArgumentNullException.ThrowIfNull(payday);
+        int waiting = payday.Lines.Count(static x => x.Progress == AllocationLineProgress.Waiting);
+        return waiting switch
+        {
+            0 => "All moved",
+            1 => "1 line to move",
+            _ => $"{waiting} lines to move"
+        };
+    }
 }

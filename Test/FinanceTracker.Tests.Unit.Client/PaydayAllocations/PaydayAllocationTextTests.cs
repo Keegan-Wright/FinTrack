@@ -120,4 +120,39 @@ public class PaydayAllocationTextTests
         await Assert.That(PaydayAllocationText.AmountSetting(new PaydayAllocationLine { Amount = amount, Value = value }))
             .IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments(AllocationLineProgress.Seen, "Seen moving on 2 Nov")]
+    [Arguments(AllocationLineProgress.ByHand, "Ticked off on 2 Nov")]
+    [Arguments(AllocationLineProgress.Waiting, null)]
+    [Arguments(AllocationLineProgress.NothingToMove, null)]
+    public async Task Progress_SaysHowFarTheLineHasGot(AllocationLineProgress progress, string? expected)
+    {
+        // Arrange
+        using CultureScope culture = new();
+        AllocatedPaydayLine line = new() { Progress = progress, DoneOn = new DateOnly(2026, 11, 2) };
+
+        // Act & Assert
+        await Assert.That(PaydayAllocationText.Progress(line)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(0, "All moved")]
+    [Arguments(1, "1 line to move")]
+    [Arguments(3, "3 lines to move")]
+    public async Task ToMove_CountsTheLinesWaiting(int waiting, string expected)
+    {
+        // Arrange, a line staying put is never counted
+        AllocatedPayday payday = new()
+        {
+            Lines =
+            [
+                .. Enumerable.Range(0, waiting).Select(static _ => new AllocatedPaydayLine()),
+                new AllocatedPaydayLine { Progress = AllocationLineProgress.NothingToMove }
+            ]
+        };
+
+        // Act & Assert
+        await Assert.That(PaydayAllocationText.ToMove(payday)).IsEqualTo(expected);
+    }
 }

@@ -88,6 +88,7 @@ internal static class YourPaydayAllocations
         Destination = toAccount is null ? AllocationDestination.StaysInAccount : AllocationDestination.Account,
         DestinationAccountName = toAccount,
         Asked = given,
-        Given = given
+        Given = given,
+        Progress = toAccount is null ? AllocationLineProgress.NothingToMove : AllocationLineProgress.Waiting
     };
 }

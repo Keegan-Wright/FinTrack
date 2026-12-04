@@ -43,14 +43,17 @@ internal static class PaydayAllocationMapper
     /// </summary>
     /// <param name="line">The worked out line.</param>
     /// <param name="accountNames">The user's accounts' names, by id.</param>
+    /// <param name="month">This payday's record, which says how far the line has got, null for a suggestion.</param>
     public static AllocatedPaydayLine ToContract(Allocations.AllocatedLine line,
-        IReadOnlyDictionary<Guid, string> accountNames)
+        IReadOnlyDictionary<Guid, string> accountNames, Allocations.PaydayAllocationMonth? month)
     {
         string? destinationAccountName = null;
         if (line.Line.DestinationAccountId is { } accountId)
         {
             destinationAccountName = accountNames.GetValueOrDefault(accountId);
         }
+
+        Allocations.AllocationMonthLine? record = month?.Lines.FirstOrDefault(x => x.LineId == line.Line.Id);
 
         return new AllocatedPaydayLine
         {
@@ -62,7 +65,10 @@ internal static class PaydayAllocationMapper
             Asked = line.Asked,
             Given = line.Given,
             ShortBy = line.ShortBy,
-            IsMissing = line.IsMissing
+            IsMissing = line.IsMissing,
+            AmountThisMonth = record?.AmountThisMonth,
+            Progress = Progress(record),
+            DoneOn = record?.DoneOn
         };
     }
 
@@ -78,5 +84,19 @@ internal static class PaydayAllocationMapper
         }
 
         return name.Trim();
+    }
+
+    /// <summary>
+    /// How far a line has got as the API sends it, waiting when there's no record of it.
+    /// </summary>
+    /// <param name="record">The line's record this payday.</param>
+    private static AllocationLineProgress Progress(Allocations.AllocationMonthLine? record)
+    {
+        if (record is null)
+        {
+            return AllocationLineProgress.Waiting;
+        }
+
+        return (AllocationLineProgress)record.Progress;
     }
 }

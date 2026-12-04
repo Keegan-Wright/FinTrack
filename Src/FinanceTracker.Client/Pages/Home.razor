@@ -40,7 +40,8 @@
                        TransactionCount="@View.Transactions.Count" TotalBalance="@View.TotalBalance"
                        HouseholdIncome="@View.HouseholdIncome"/>
     </MudItem>
-    @if (View.PaydayAllocation is { IsSetUp: true, Payday: not null } allocation)
+    @* Until every line's money has moved, then it's done with till next payday *@
+    @if (View.PaydayAllocation is { IsSetUp: true, Payday.IsDone: false } allocation)
     {
         <MudItem xs="12">
             <PaydayAllocationCard Allocation="@allocation"/>

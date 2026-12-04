@@ -51,4 +51,24 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     /// <inheritdoc/>
     public Task<bool> DeleteAllocationAsync(CancellationToken cancellationToken) =>
         _http.DeleteIfFoundAsync(ApiRoutes.PaydayAllocation, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<YourPaydayAllocation> TickLineAsync(Guid lineId, TickPaydayLine tick,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.PaydayAllocation}/lines/{lineId}/tick", tick, ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<YourPaydayAllocation> ChangeLineAmountAsync(Guid lineId, ChangePaydayLineAmount change,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.PaydayAllocation}/lines/{lineId}/amount", change, ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
+    }
 }

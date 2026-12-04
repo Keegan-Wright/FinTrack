@@ -12,8 +12,10 @@ public static class PaydayAllocationCalculator
     /// <param name="amount">What there is to share out, 0 or more.</param>
     /// <param name="lines">The lines, in the order they're filled.</param>
     /// <param name="targets">The budgets, goals, debts and bills the lines can be for.</param>
+    /// <param name="amountsThisMonth">Amounts set for this payday alone, by line, used in place of what the line asks.
+    /// </param>
     public static AllocationResult Allocate(decimal amount, IReadOnlyList<AllocationLine> lines,
-        AllocationTargets targets)
+        AllocationTargets targets, IReadOnlyDictionary<Guid, decimal>? amountsThisMonth = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentNullException.ThrowIfNull(lines);
@@ -26,6 +28,12 @@ public static class PaydayAllocationCalculator
         foreach (AllocationLine line in lines.Where(static x => x.Kind != AllocationLineKind.Remainder))
         {
             Ask ask = AskFor(line, amount, targets);
+
+            if (amountsThisMonth is not null && amountsThisMonth.TryGetValue(line.Id, out decimal thisMonth))
+            {
+                ask = ask with { Amount = Pennies(Math.Max(thisMonth, 0)) };
+            }
+
             decimal given = Math.Min(ask.Amount, remaining);
             remaining -= given;
             allocated.Add(new AllocatedLine(line, ask.Name, ask.Amount, given, ask.IsMissing));

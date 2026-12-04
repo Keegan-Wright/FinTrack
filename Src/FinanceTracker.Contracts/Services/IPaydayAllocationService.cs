@@ -34,4 +34,27 @@ public interface IPaydayAllocationService
     /// </summary>
     /// <returns>Whether there was one.</returns>
     Task<bool> DeleteAllocationAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ticks a line of this payday's allocation off, or unticks it so what's seen no longer ticks it.
+    /// </summary>
+    /// <param name="lineId">The line.</param>
+    /// <param name="tick">Whether it's done.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The allocation, worked out for this payday.</returns>
+    /// <exception cref="NotFoundException">There's no allocation set up, or it has no such line.</exception>
+    /// <exception cref="RuleBrokenException">The line has no money to move.</exception>
+    Task<YourPaydayAllocation> TickLineAsync(Guid lineId, TickPaydayLine tick, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets an amount for a line for this payday alone, or clears it.
+    /// </summary>
+    /// <param name="lineId">The line.</param>
+    /// <param name="change">The amount.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The allocation, worked out for this payday.</returns>
+    /// <exception cref="NotFoundException">There's no allocation set up, or it has no such line.</exception>
+    /// <exception cref="RuleBrokenException">The line takes what's left, so can't have an amount.</exception>
+    Task<YourPaydayAllocation> ChangeLineAmountAsync(Guid lineId, ChangePaydayLineAmount change,
+        CancellationToken cancellationToken);
 }

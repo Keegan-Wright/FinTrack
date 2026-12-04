@@ -123,4 +123,6 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.YourPaydayAllocation))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.SavePaydayAllocation))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.PaydayAllocationChoices))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.TickPaydayLine))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.ChangePaydayLineAmount))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

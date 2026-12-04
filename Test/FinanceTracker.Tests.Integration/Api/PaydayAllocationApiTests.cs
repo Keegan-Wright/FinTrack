@@ -56,6 +56,66 @@ public class PaydayAllocationApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task ThisPayday_LinesCanBeTickedAndGivenAnAmount()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await SeedAccountAsync(user, "main");
+        IPaydayAllocationService service = ApiFor(user).Get<IPaydayAllocationService>();
+        YourPaydayAllocation saved = await service.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"],
+            Basis = AllocationBasis.FixedAmount,
+            FixedAmount = 1_000m,
+            Lines =
+            [
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Rent", Destination = AllocationDestination.OffFinTrack,
+                    Amount = AllocationAmount.Fixed, Value = 650m
+                },
+                new PaydayAllocationLine { Kind = AllocationLineKind.Remainder }
+            ]
+        }, CancellationToken);
+        Guid rentId = saved.Lines[0].Id;
+
+        // Act
+        await service.TickLineAsync(rentId, new TickPaydayLine { IsDone = true }, CancellationToken);
+        YourPaydayAllocation changed = await service.ChangeLineAmountAsync(rentId,
+            new ChangePaydayLineAmount { Amount = 600m }, CancellationToken);
+
+        // Assert
+        AllocatedPaydayLine rent = changed.Payday!.Lines[0];
+        using (Assert.Multiple())
+        {
+            await Assert.That(rent.Progress).IsEqualTo(AllocationLineProgress.ByHand);
+            await Assert.That(rent.Given).IsEqualTo(600m);
+            await Assert.That(changed.Payday.IsDone).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ThisPayday_AmountBelowZero_IsABadRequest_AndNothingSetUp_IsNotFound()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IPaydayAllocationService service = ApiFor(user).Get<IPaydayAllocationService>();
+
+        // Act
+        HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.ChangeLineAmountAsync(Guid.NewGuid(), new ChangePaydayLineAmount { Amount = -1m },
+                CancellationToken));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+            await Assert.That(() => service.TickLineAsync(Guid.NewGuid(), new TickPaydayLine { IsDone = true },
+                CancellationToken)).Throws<NotFoundException>();
+        }
+    }
+
+    [Test]
     public async Task SaveAllocation_SomeoneElsesAccount_IsNotFound()
     {
         // Arrange

@@ -40,6 +40,17 @@ public static class PaydayAllocationEndpoints
                 service.DeleteAllocationAsync(cancellationToken))
                 .NotFoundWhenNone();
 
+            allocation.MapPut("lines/{lineId:guid}/tick", async Task<Ok<YourPaydayAllocation>> (Guid lineId,
+                        TickPaydayLine request, IPaydayAllocationService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.TickLineAsync(lineId, request, cancellationToken)));
+
+            allocation.MapPut("lines/{lineId:guid}/amount", async Task<Ok<YourPaydayAllocation>> (Guid lineId,
+                        ChangePaydayLineAmount request, IPaydayAllocationService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeLineAmountAsync(lineId, request, cancellationToken)))
+                .Validated<ChangePaydayLineAmount>();
+
             return api;
         }
     }

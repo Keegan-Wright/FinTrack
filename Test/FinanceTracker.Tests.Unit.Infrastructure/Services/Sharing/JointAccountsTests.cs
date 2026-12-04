@@ -190,9 +190,9 @@ public class JointAccountsTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task Merging_MovesAPaydayAllocationOnTheHiddenCopyToTheShownOne()
+    public async Task Merging_MovesAPaydayAllocationAndItsRecordsOnTheHiddenCopyToTheShownOne()
     {
-        // Arrange, Alex's pay arrives in their copy and a line moves money to it too
+        // Arrange, Alex's pay arrives in their copy and a line moves money to it too, this payday's record as well
         await ShareSamsJointAsync();
         await using (FinanceTrackerContext seeding = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
@@ -204,6 +204,12 @@ public class JointAccountsTests : InfrastructureTestBase
                     FullLimit: false)
             ]);
             seeding.PaydayAllocations.Add(allocation);
+
+            PaydayAllocationMonth month = new(Scenario.UserMappings[Alex], new DateOnly(2026, 3, 1),
+                new DateOnly(2026, 4, 1));
+            month.Refresh(new AllocationResult(100m,
+                [new AllocatedLine(allocation.Lines[0], Name: null, 100m, 100m, IsMissing: false)]), isExpected: false);
+            seeding.PaydayAllocationMonths.Add(month);
             await seeding.SaveChangesAsync(CancellationToken);
         }
 
@@ -217,6 +223,8 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             await Assert.That(moved.AccountId).IsEqualTo(Account("sam-joint"));
             await Assert.That(moved.Lines.Single().DestinationAccountId).IsEqualTo(Account("sam-joint"));
+            await Assert.That((await context.PaydayAllocationMonths.AsNoTracking().SingleAsync(CancellationToken))
+                .Lines.Single().DestinationAccountId).IsEqualTo(Account("sam-joint"));
         }
     }
 

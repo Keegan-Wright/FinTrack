@@ -115,6 +115,31 @@ public class HomePageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_PaydayAllocationAllMoved_LeavesTheCardOff()
+    {
+        // Arrange
+        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        AllocatedPayday payday = allocation.Payday!;
+        YourPaydayAllocation done = new()
+        {
+            IsSetUp = true, AccountId = allocation.AccountId, AccountName = allocation.AccountName,
+            Lines = allocation.Lines,
+            Payday = new AllocatedPayday
+            {
+                PayDay = payday.PayDay, NextPayDay = payday.NextPayDay, Amount = payday.Amount,
+                Lines = payday.Lines, IsDone = true
+            }
+        };
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(done);
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("to share out");
+    }
+
+    [Test]
     public async Task Render_OnlyASuggestedPaydayAllocation_LeavesTheCardOff()
     {
         // Arrange

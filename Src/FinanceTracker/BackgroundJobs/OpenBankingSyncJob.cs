@@ -10,6 +10,7 @@ using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.OpenBanking;
 using FinanceTracker.Infrastructure.OpenBanking.Balances;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
+using FinanceTracker.Infrastructure.PaydayAllocations;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
@@ -143,6 +144,10 @@ public abstract class OpenBankingSyncJob
 
             // After transfers, so money moved from the user's own accounts isn't taken as pay
             await RunAsOwnerAsync<IPaySyncService>(userId, "Sync pay", x => x.SyncAsync(cancellationToken));
+
+            // After transfers, bills and pay, so it sees where money went, what's due and when payday is
+            await RunAsOwnerAsync<IPaydayAllocationSyncService>(userId, "Refresh payday allocation",
+                x => x.RefreshAsync(cancellationToken));
 
             // After the rules, so net worth counts the debt payments they linked
             await RunAsOwnerAsync<IBalanceSnapshotService>(userId, "Snapshot balances",

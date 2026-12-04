@@ -32,7 +32,7 @@ public class AllocatedPayday
     public bool IsExpected { get; init; }
 
     /// <summary>
-    /// Each line
+    /// Each line.
     /// </summary>
     [Description("Each line")]
     public List<AllocatedPaydayLine> Lines { get; init; } = [];
@@ -48,4 +48,10 @@ public class AllocatedPayday
     /// </summary>
     [Description("How much more the lines ask than there is")]
     public decimal ShortBy { get; init; }
+
+    /// <summary>
+    /// Whether every line's money has moved, or has nothing to move. Always false for a suggestion.
+    /// </summary>
+    [Description("Whether every line is done")]
+    public bool IsDone { get; init; }
 }

@@ -1,0 +1,62 @@
+@* An amount for one line for this payday alone, e.g. less for food in a quiet month. Later paydays use the line's
+   own again. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.PaydayAllocations
+@using FluentValidation
+@inject IValidator<ChangePaydayLineAmount> Validator
+
+<DialogBase TResponse="ChangePaydayLineAmount" Title="@($"{Name} this payday")" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <div class="ft-payday-line-amount">
+                <MudTextField T="decimal?" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true" Required="true"
+                              RequiredError="Enter an amount" HelperText="@HelperText"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ChangePaydayLineAmount.Amount)))"/>
+            </div>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// What the line's called.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Name { get; set; }
+
+    /// <summary>
+    /// What it gets this payday now.
+    /// </summary>
+    [Parameter] public decimal Given { get; set; }
+
+    private ChangePaydayLineAmount _model = new();
+    private MudForm _form = null!;
+
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Says it's for this payday alone.
+    /// </summary>
+    private static string HelperText => "Just for this payday. Later paydays go back to the line's own amount";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new ChangePaydayLineAmount { Amount = Given };
+
+    /// <summary>
+    /// The amount once it's filled in, null to keep the dialog open.
+    /// </summary>
+    private async Task<ChangePaydayLineAmount?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

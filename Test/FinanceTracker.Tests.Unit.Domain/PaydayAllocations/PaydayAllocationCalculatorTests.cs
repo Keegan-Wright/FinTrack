@@ -231,6 +231,26 @@ public class PaydayAllocationCalculatorTests
         }
     }
 
+    [Test]
+    public async Task Allocate_AmountThisMonth_AsksForThatInstead()
+    {
+        // Arrange, food set to 200 for this payday alone
+        AllocationLine food = Budget(Food.Id);
+        AllocationLine[] lines = [food, Goal(Holiday.Id)];
+        Dictionary<Guid, decimal> thisMonth = new() { [food.Id] = 200m };
+
+        // Act
+        AllocationResult result = PaydayAllocationCalculator.Allocate(1_000m, lines, Targets, thisMonth);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Lines[0].Asked).IsEqualTo(200m);
+            await Assert.That(result.Lines[0].Name).IsEqualTo("Food");
+            await Assert.That(result.Left).IsEqualTo(650m);
+        }
+    }
+
     private static AllocationLine Budget(Guid budgetId) =>
         Line(AllocationLineKind.Budget) with { TargetId = budgetId };
 

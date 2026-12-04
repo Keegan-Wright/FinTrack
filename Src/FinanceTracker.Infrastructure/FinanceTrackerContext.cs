@@ -137,6 +137,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<PaydayAllocation> PaydayAllocations { get; private set; }
 
     /// <summary>
+    /// Each payday's allocation, as it stood and how far it got.
+    /// </summary>
+    public DbSet<PaydayAllocationMonth> PaydayAllocationMonths { get; private set; }
+
+    /// <summary>
     /// Users' debts.
     /// </summary>
     public DbSet<Debt> Debts { get; private set; }

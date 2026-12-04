@@ -96,6 +96,13 @@
                             No lines yet. Add one for each place your money goes, the most important first.
                         </MudText>
                     }
+                    @if (Allocation.Payday is { } payday &&
+                         payday.Lines.Exists(static x => x.Progress != AllocationLineProgress.NothingToMove))
+                    {
+                        <MudText Typo="Typo.body2" Color="@(payday.IsDone ? Color.Success : Color.Default)">
+                            @PaydayAllocationText.ToMove(payday)
+                        </MudText>
+                    }
                     @LineList(editable: true)
                     @Footer
                 </ChildContent>
@@ -175,7 +182,10 @@
                                    Editable="@editable" IsFirst="@(at == 0)"
                                    IsLast="@(at == Allocation.Lines.Count - 1)"
                                    OnUp="@(() => MoveAsync(at, -1))" OnDown="@(() => MoveAsync(at, 1))"
-                                   OnEdit="@(() => EditLineAsync(at))" OnDelete="@(() => RemoveLineAsync(at))"/>
+                                   OnEdit="@(() => EditLineAsync(at))" OnDelete="@(() => RemoveLineAsync(at))"
+                                   OnTick="@(done => TickAsync(line.Id, done))"
+                                   OnChangeAmount="@(() => ChangeAmountAsync(line, allocated!))"
+                                   OnUseOwnAmount="@(() => UseOwnAmountAsync(line.Id))"/>
             }
         </div>
     };
@@ -429,6 +439,84 @@
         List<PaydayAllocationLine> lines = [.. Allocation.Lines];
         (lines[index], lines[to]) = (lines[to], lines[index]);
         await SaveAsync(done: null, Current(lines));
+    }
+
+    /// <summary>
+    /// Ticks a line off this payday, or unticks it.
+    /// </summary>
+    /// <param name="lineId">The line.</param>
+    /// <param name="done">Whether its money has moved.</param>
+    private Task TickAsync(Guid lineId, bool done) =>
+        ChangePaydayAsync(null, cancellationToken => PaydayAllocationService.TickLineAsync(lineId,
+            new TickPaydayLine { IsDone = done }, cancellationToken));
+
+    /// <summary>
+    /// Sets an amount for a line for this payday alone, from the dialog.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="allocated">The line worked out for this payday.</param>
+    private async Task ChangeAmountAsync(PaydayAllocationLine line, AllocatedPaydayLine allocated)
+    {
+        DialogParameters<PaydayLineAmountDialog> parameters = new()
+        {
+            { x => x.Name, NameOf(line, allocated) },
+            { x => x.Given, allocated.Given }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<PaydayLineAmountDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ChangePaydayLineAmount change = (ChangePaydayLineAmount)result.Data!;
+        await ChangePaydayAsync("Amount changed for this payday",
+            cancellationToken => PaydayAllocationService.ChangeLineAmountAsync(line.Id, change, cancellationToken));
+    }
+
+    /// <summary>
+    /// Goes back to a line's own amount this payday.
+    /// </summary>
+    /// <param name="lineId">The line.</param>
+    private Task UseOwnAmountAsync(Guid lineId) =>
+        ChangePaydayAsync("Back to the line's own amount", cancellationToken =>
+            PaydayAllocationService.ChangeLineAmountAsync(lineId, new ChangePaydayLineAmount(), cancellationToken));
+
+    /// <summary>
+    /// Changes this payday and shows it worked out again.
+    /// </summary>
+    /// <param name="done">What's said once saved, null to say nothing.</param>
+    /// <param name="change">Makes the change.</param>
+    private async Task ChangePaydayAsync(string? done,
+        Func<CancellationToken, Task<YourPaydayAllocation>> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Allocation = await change(PageCancellation);
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That line has changed, here's how it stands now", Severity.Warning);
+            Allocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 @* The dashboard's payday allocation. It shows this payday's amount and what each line gets, once the user has set one
-   up. *@
+   up, and which lines' money has moved. Home hides it once they all have. *@
 @using FinanceTracker.Client.Components.PaydayAllocations
 @using FinanceTracker.Contracts.PaydayAllocations
 <Section Title="@PaydayAllocationText.Heading(Payday)" Caption="@PaydayAllocationText.Source(Allocation)">
@@ -24,6 +24,10 @@
                     else if (line.IsMissing)
                     {
                         <MudText Typo="Typo.caption" Color="Color.Warning">Gone, needs changing</MudText>
+                    }
+                    else if (PaydayAllocationText.IsDone(line))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Success">Moved</MudText>
                     }
                 </div>
             }

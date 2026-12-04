@@ -26,6 +26,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         AddBunitPersistentComponentState();
         Services.AddScoped<IValidator<SavePaydayAllocation>, SavePaydayAllocationValidator>();
         Services.AddScoped<IValidator<PaydayAllocationLine>, PaydayAllocationLineValidator>();
+        Services.AddScoped<IValidator<ChangePaydayLineAmount>, ChangePaydayLineAmountValidator>();
         Services.AddSingleton(_paydayAllocationService);
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
@@ -33,6 +34,121 @@ public class PaydayAllocationPageTests : ComponentTestBase
             .Returns(YourPaydayAllocations.Choices());
         _paydayAllocationService.SaveAllocationAsync(Arg.Any<SavePaydayAllocation>(), Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
+        _paydayAllocationService.TickLineAsync(Arg.Any<Guid>(), Arg.Any<TickPaydayLine>(),
+                Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocations.SetUp());
+        _paydayAllocationService.ChangeLineAmountAsync(Arg.Any<Guid>(), Arg.Any<ChangePaydayLineAmount>(),
+                Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocations.SetUp());
+    }
+
+    [Test]
+    public async Task Render_SetUp_TicksOnlyLinesWithMoneyToMove()
+    {
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert, bills and food stay put, what's left goes to the saver
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.FindAll(".ft-allocation-line__tick input[type=checkbox]").Count).IsEqualTo(1);
+            await Assert.That(cut.Markup).Contains("1 line to move");
+        }
+    }
+
+    [Test]
+    public async Task Tick_SendsTheLineDone()
+    {
+        // Arrange
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find(".ft-allocation-line__tick input[type=checkbox]").Change(true));
+
+        // Assert
+        await _paydayAllocationService.Received(1).TickLineAsync(YourPaydayAllocations.RestLineId,
+            Arg.Is<TickPaydayLine>(static x => x.IsDone), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Render_SeenMoving_SaysWhenAndThatItsAllMoved()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        AllocatedPaydayLine rest = allocation.Payday!.Lines[2];
+        allocation.Payday.Lines[2] = new AllocatedPaydayLine
+        {
+            LineId = rest.LineId, Kind = rest.Kind, Destination = rest.Destination,
+            DestinationAccountName = rest.DestinationAccountName, Asked = rest.Asked, Given = rest.Given,
+            Progress = AllocationLineProgress.Seen, DoneOn = new DateOnly(2026, 11, 2)
+        };
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
+
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Seen moving on 2 Nov");
+            await Assert.That(cut.Markup).Contains("All moved");
+            await Assert.That(cut.Find(".ft-allocation-line__tick input[type=checkbox]").HasAttribute("checked"))
+                .IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ChangeThisPaydaysAmount_SendsItForThatLine()
+    {
+        // Arrange
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Act
+        Task changing = await RowMenu.StartAsync(cut, popovers, "Food", "Change this payday's amount");
+        Field(dialogs, "Amount").Input("250");
+        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
+            .ClickAsync(new MouseEventArgs());
+        await changing;
+
+        // Assert
+        await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocations.FoodLineId,
+            Arg.Is<ChangePaydayLineAmount>(static x => x.Amount == 250m), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UseTheLinesOwnAmount_OnlyOfferedOnceChanged_ClearsIt()
+    {
+        // Arrange
+        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        AllocatedPaydayLine food = allocation.Payday!.Lines[1];
+        allocation.Payday.Lines[1] = new AllocatedPaydayLine
+        {
+            LineId = food.LineId, Kind = food.Kind, Name = food.Name, Destination = food.Destination,
+            Asked = 250m, Given = 250m, AmountThisMonth = 250m, Progress = food.Progress
+        };
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+        List<string> amounts = cut.FindAll(".ft-allocation-line__amount")
+            .Select(static x => x.TextContent).ToList();
+        IReadOnlyList<(string Text, bool Disabled)> billsItems =
+            await RowMenu.ItemsAsync(cut, popovers, "Bills due before next payday");
+
+        // Act
+        await RowMenu.ChooseAsync(cut, popovers, "Food", "Use the line's own amount");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(billsItems.Select(static x => x.Text)).DoesNotContain("Use the line's own amount");
+            await Assert.That(amounts[0]).DoesNotContain("this payday");
+            await Assert.That(amounts[1]).Contains("this payday");
+            await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocations.FoodLineId,
+                Arg.Is<ChangePaydayLineAmount>(static x => x.Amount == null), Arg.Any<CancellationToken>());
+        }
     }
 
     [Test]

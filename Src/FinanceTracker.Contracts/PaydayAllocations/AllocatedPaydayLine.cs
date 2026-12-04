@@ -60,4 +60,22 @@ public class AllocatedPaydayLine
     /// </summary>
     [Description("Whether what the line is for is gone")]
     public bool IsMissing { get; init; }
+
+    /// <summary>
+    /// An amount the user set for this payday alone, null when it uses the line's own.
+    /// </summary>
+    [Description("An amount set for this payday alone, null when the line's own is used")]
+    public decimal? AmountThisMonth { get; init; }
+
+    /// <summary>
+    /// How far it's got.
+    /// </summary>
+    [Description("How far the line has got")]
+    public AllocationLineProgress Progress { get; init; } = AllocationLineProgress.Waiting;
+
+    /// <summary>
+    /// The day its money was seen moving or it was ticked off.
+    /// </summary>
+    [Description("The day the line's money was seen moving or it was ticked off")]
+    public DateOnly? DoneOn { get; init; }
 }
