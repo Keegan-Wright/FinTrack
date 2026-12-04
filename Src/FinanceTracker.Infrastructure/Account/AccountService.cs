@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
@@ -52,6 +53,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
 
         // The connections behind the accounts in view, a shared account's being its owner's
         List<Guid> connectionIds = accounts.Select(static x => x.ConnectionId).Distinct().ToList();
+
         Dictionary<Guid, BankConnection> connections = await context.BankConnections
             .Where(x => connectionIds.Contains(x.Id))
             .AsNoTracking()
@@ -64,9 +66,15 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
         Dictionary<Guid, AccountBalance?> gapBalances =
             await JointAccountGaps.OpenGapBalancesAsync(context, view, cancellationToken);
 
+        Dictionary<Guid, decimal> pendingOut = await PendingMoneyOut.ByAccountAsync(context, view, cancellationToken);
+
         foreach (BankAccount account in accounts)
         {
             AccountBalance? balance = gapBalances.GetValueOrDefault(account.Id) ?? account.Balance;
+
+            decimal pending = pendingOut.GetValueOrDefault(account.Id);
+            decimal afterPending = balance is null ? -pending : PendingBalance.AfterPending(balance, pending);
+
             yield return new AccountAndTransactions
             {
                 AccountId = account.Id,
@@ -76,6 +84,8 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                 JointWith = jointWith.GetValueOrDefault(account.Id),
                 AccountType = account.AccountType,
                 AvailableBalance = balance?.Available ?? 0,
+                PendingOut = pending,
+                BalanceAfterPending = afterPending,
                 CardEnding = account.Card.PartialNumber,
                 CreditLimit = balance?.CreditLimit,
                 ProviderName = connections[account.ConnectionId].Name,

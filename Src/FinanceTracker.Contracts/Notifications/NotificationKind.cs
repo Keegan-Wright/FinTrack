@@ -51,7 +51,8 @@ public enum NotificationKind
     LargeTransaction = 8,
 
     /// <summary>
-    /// An account's available balance went below the amount the user set for it.
+    /// An account's balance, less money still pending out, went below the amount the user set for it. For a card, the
+    /// credit left.
     /// </summary>
     LowBalance = 9,
 

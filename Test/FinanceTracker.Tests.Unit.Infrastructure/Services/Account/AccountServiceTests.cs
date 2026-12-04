@@ -246,6 +246,63 @@ public class AccountServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAccountsAndMostRecentTransactionsAsync_PendingMoneyOut_TakenOffTheBalanceAfterPending()
+    {
+        // Arrange, £500 with £40 and £10 pending out and £200 pending in, which isn't counted until it settles
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.BankAccountScenario.WithBalance("main", new AccountBalance(1500m, 500m, DateTime.UtcNow)))
+            .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
+                new TransactionDetailsFaker().Generate() with { IsPending = true, Amount = -40m }))
+            .Do(s => s.TransactionScenario.WithTransaction("cafe", "main",
+                new TransactionDetailsFaker().Generate() with { IsPending = true, Amount = -10m }))
+            .Do(s => s.TransactionScenario.WithTransaction("refund", "main",
+                new TransactionDetailsFaker().Generate() with { IsPending = true, Amount = 200m }))
+            .Do(s => s.TransactionScenario.WithTransaction("settled", "main",
+                new TransactionDetailsFaker().Generate() with { IsPending = false, Amount = -75m }));
+
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        AccountAndTransactions account = (await subject
+            .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.PendingOut).IsEqualTo(50m);
+            await Assert.That(account.BalanceAfterPending).IsEqualTo(450m);
+            await Assert.That(account.AvailableBalance).IsEqualTo(1500m);
+        }
+    }
+
+    [Test]
+    public async Task GetAccountsAndMostRecentTransactionsAsync_NothingPending_BalanceAfterPendingIsTheBalance()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.BankAccountScenario.WithBalance("main", new AccountBalance(90m, 100m, DateTime.UtcNow)));
+
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        AccountAndTransactions account = (await subject
+            .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.PendingOut).IsEqualTo(0m);
+            await Assert.That(account.BalanceAfterPending).IsEqualTo(100m);
+        }
+    }
+
+    [Test]
     public async Task GetAccountsAndMostRecentTransactionsAsync_GroupsTransactionsByAccount()
     {
         // Arrange

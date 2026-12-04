@@ -63,6 +63,19 @@ public class AccountAndTransactions
     public required decimal AvailableBalance { get; init; }
 
     /// <summary>
+    /// The money still pending out of it, as a positive amount, 0 when nothing is pending.
+    /// </summary>
+    [Description("Money still pending out of the account, as a positive amount")]
+    public decimal PendingOut { get; init; }
+
+    /// <summary>
+    /// <see cref="AccountBalance"/> less <see cref="PendingOut"/>, what's left once pending payments go. Pending money
+    /// in isn't added until it settles.
+    /// </summary>
+    [Description("The balance less money still pending out")]
+    public decimal BalanceAfterPending { get; init; }
+
+    /// <summary>
     /// A card's last digits, null for an account or when the bank doesn't say.
     /// </summary>
     [Description("Last digits of the card number, for cards")]

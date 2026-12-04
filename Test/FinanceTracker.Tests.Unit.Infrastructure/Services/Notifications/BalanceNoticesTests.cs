@@ -3,6 +3,7 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Tests.Unit.Shared;
+using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -40,7 +41,51 @@ public class BalanceNoticesTests : InfrastructureTestBase
         // Assert
         await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance,
             $"low-balance:{AccountId:N}:{Now:yyyyMMddHHmmss}", "Everyday is below £100.00", "Everyday is running low",
-            "Its available balance is £42.50.", BalanceNotices.AccountsLink, Arg.Any<CancellationToken>());
+            "Its balance after pending payments is £42.50.", BalanceNotices.AccountsLink, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_PendingPaymentsTakeItBelow_SaysTheBalanceAfterThem()
+    {
+        // Arrange, £150 with £60 pending out, and an overdraft making £1,150 available
+        using CultureScope culture = new();
+        await WatchAsync(100m);
+        await Scenario.Do(s => s.BankAccountScenario.WithBalance(Account, new AccountBalance(1150m, 150m, Now)))
+            .Do(s => s.TransactionScenario.WithTransaction("pending", Account,
+                new TransactionDetailsFaker().Generate() with { IsPending = true, Amount = -60m }));
+
+        // Act
+        await NotifyAsync(Now);
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance, Arg.Any<string>(),
+            "Everyday is below £100.00", Arg.Any<string>(), "Its balance after pending payments is £90.00.",
+            BalanceNotices.AccountsLink, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_Card_IsWatchedByItsCreditLeft()
+    {
+        // Arrange, £80 of credit left on a card owing £920
+        using CultureScope culture = new();
+        await Scenario.Do(s => s.BankAccountScenario.WithAccount("card", "bank", static (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "card-1", "CREDIT_CARD", "Card", "GBP", BankAccountKind.Card)))
+            .Do(s => s.BankAccountScenario.WithBalance("card", new AccountBalance(80m, -920m, Now, 1000m)));
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            NotificationSettings settings = new(Scenario.UserMappings[Username]);
+            settings.WatchBalances(new Dictionary<Guid, decimal> { [Scenario.AccountMappings["card"]] = 100m });
+            context.NotificationSettings.Add(settings);
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await NotifyAsync(Now);
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance, Arg.Any<string>(),
+            "Card is below £100.00", Arg.Any<string>(), "Its credit left is £80.00.", BalanceNotices.AccountsLink,
+            Arg.Any<CancellationToken>());
     }
 
     [Test]

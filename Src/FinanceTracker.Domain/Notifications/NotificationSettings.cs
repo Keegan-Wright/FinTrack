@@ -258,10 +258,10 @@ public sealed class NotificationSettings : AggregateRoot
     }
 
     /// <summary>
-    /// Records <paramref name="accountId"/>'s available balance, when they watch it.
+    /// Records <paramref name="accountId"/>'s balance, when they watch it.
     /// </summary>
     /// <param name="accountId">The account.</param>
-    /// <param name="available">Its available balance.</param>
+    /// <param name="available">Its balance after pending, or for a card the credit left.</param>
     /// <param name="now">The time now, in UTC.</param>
     /// <returns>Whether it has just gone below what they set, which is when to tell them. Staying below says nothing
     /// more until it's been back above.</returns>

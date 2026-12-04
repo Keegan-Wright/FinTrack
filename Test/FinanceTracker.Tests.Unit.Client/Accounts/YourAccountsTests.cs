@@ -116,6 +116,36 @@ public class YourAccountsTests : ComponentTestBase
         }
     }
 
+    [Test]
+    public async Task Render_MoneyPendingOut_ShowsTheBalanceAfterPending()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Accounts(Account(500m, pendingOut: 40m));
+
+        // Act
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("£460.00"));
+        await Assert.That(cut.Markup).Contains("After pending");
+    }
+
+    [Test]
+    public async Task Render_NothingPending_HasNoBalanceAfterPending()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Accounts(Account(500m));
+
+        // Act
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("£500.00"));
+        await Assert.That(cut.Markup).DoesNotContain("After pending");
+    }
+
     private void Accounts(params AccountAndTransactions[] accounts) =>
         _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
             .Returns(_ => accounts.ToAsyncEnumerable());
@@ -138,7 +168,8 @@ public class YourAccountsTests : ComponentTestBase
             .Select(static x => x.TextContent.Trim()).ToList();
 
     private static AccountAndTransactions Account(decimal balance, string name = "Current",
-        string provider = "Bank one", string? sharedBy = null, string? jointWith = null) => new()
+        string provider = "Bank one", string? sharedBy = null, string? jointWith = null,
+        decimal pendingOut = 0m) => new()
     {
         SharedBy = sharedBy,
         JointWith = jointWith,
@@ -148,7 +179,9 @@ public class YourAccountsTests : ComponentTestBase
         Logo = [],
         AccountType = "TRANSACTION",
         AccountBalance = balance,
-        AvailableBalance = balance
+        AvailableBalance = balance,
+        PendingOut = pendingOut,
+        BalanceAfterPending = balance - pendingOut
     };
 
     [Test]
