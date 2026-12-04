@@ -9,6 +9,7 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
@@ -293,6 +294,16 @@ public class McpIsolationTests : McpTestBase
             new AccountBalance(amount, amount, Now.UtcDateTime), BalanceSnapshotSource.Synced, isStale: false);
         context.BalanceSnapshots.Add(snapshot);
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user.UserId, Today.AddDays(-1), [snapshot]));
+
+        PaydayAllocation allocation = new(user.UserId, Scenario.AccountMappings[account], AllocationBasis.FixedAmount,
+            amount);
+        allocation.ReplaceLines(
+        [
+            new AllocationLine(Guid.Empty, AllocationLineKind.Elsewhere, TargetId: null, Name: $"{mark} pension",
+                AllocationDestination.OffFinTrack, DestinationAccountId: null, AllocationAmount.Fixed, Value: 10m,
+                FullLimit: false)
+        ]);
+        context.PaydayAllocations.Add(allocation);
         await context.SaveChangesAsync(CancellationToken);
     }
 }

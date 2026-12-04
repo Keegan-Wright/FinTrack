@@ -78,5 +78,10 @@ public enum NotificationKind
     /// <summary>
     /// One of their API tokens expires within a week, or has expired, so whatever uses it stops working.
     /// </summary>
-    ApiTokenExpiring = 14
+    ApiTokenExpiring = 14,
+
+    /// <summary>
+    /// Payday's money has arrived and their payday allocation has lines to move, said once each payday.
+    /// </summary>
+    PaydayAllocationReady = 15
 }

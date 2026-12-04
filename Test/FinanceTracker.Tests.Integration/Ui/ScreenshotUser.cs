@@ -1,5 +1,6 @@
 using Bogus;
 using System.Text;
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.NetWorth;
@@ -8,6 +9,7 @@ using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Rules;
+using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +42,11 @@ public static class ScreenshotUser
     /// The account shared with a partner, by its scenario name in <see cref="TestingScenario.AccountMappings"/>.
     /// </summary>
     public const string BillsAccount = "Bills account";
+
+    /// <summary>
+    /// The payday allocation's line moving money to the saver, which the screenshot ticks off.
+    /// </summary>
+    public const string RainyDayLine = "Rainy day fund";
 
     private const string Current = "Everyday account";
     private const string Savings = "Rainy day saver";
@@ -126,6 +133,54 @@ public static class ScreenshotUser
         };
         await AddBalanceHistoryAsync(scenario, username, start, today, now, byAccount, dbContextFactory);
         await AddCoffeeRuleAsync(scenario, username, dbContextFactory);
+    }
+
+    /// <summary>
+    /// A holiday goal saved in the holiday saver, and a payday allocation sharing out £2,200 moved into the everyday
+    /// account. Its lines are the bills, rent, the rainy day fund, the holiday, a pension top-up and what's left.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <returns>The allocation, to save as the user.</returns>
+    public static async Task<SavePaydayAllocation> PaydayAllocationAsync(TestingScenario scenario, string username)
+    {
+        const string holiday = "Holiday";
+        await scenario.Do(s => s.SavingsGoalScenario.WithSavingsGoal(holiday, username, userId =>
+            new SavingsGoal(userId, holiday, HolidaySaverBalance, 150m, 2500m, null)));
+
+        return new SavePaydayAllocation
+        {
+            AccountId = scenario.AccountMappings[Current],
+            Basis = AllocationBasis.FixedAmount,
+            FixedAmount = 2200m,
+            Lines =
+            [
+                new PaydayAllocationLine { Kind = AllocationLineKind.Bills },
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Rent", Amount = AllocationAmount.Fixed,
+                    Value = 950m
+                },
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = RainyDayLine, Amount = AllocationAmount.Fixed,
+                    Value = ToSavingsEachMonth, Destination = AllocationDestination.Account,
+                    DestinationAccountId = scenario.AccountMappings[Savings]
+                },
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.SavingsGoal, TargetId = scenario.SavingsGoalMappings[holiday],
+                    Destination = AllocationDestination.Account,
+                    DestinationAccountId = scenario.AccountMappings[HolidaySaver]
+                },
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Pension top-up", Amount = AllocationAmount.Percent,
+                    Value = 5m, Destination = AllocationDestination.OffFinTrack
+                },
+                new PaydayAllocationLine { Kind = AllocationLineKind.Remainder }
+            ]
+        };
     }
 
     /// <summary>

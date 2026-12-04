@@ -21,6 +21,11 @@
     min-width: 0;
 }
 
+/* Captions render inline, so each is put on its own line under the name: what it is, how far it's got, what's gone */
+.ft-allocation-line__main ::deep .mud-typography-caption {
+    display: block;
+}
+
 .ft-allocation-line ::deep .ft-allocation-line__name {
     overflow-wrap: anywhere;
 }

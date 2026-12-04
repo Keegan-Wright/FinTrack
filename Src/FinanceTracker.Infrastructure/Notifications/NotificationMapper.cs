@@ -50,6 +50,7 @@ public static class NotificationMapper
         DomainKind.JointAccount => ContractKind.JointAccount,
         DomainKind.SharingChanged => ContractKind.SharingChanged,
         DomainKind.ApiTokenExpiring => ContractKind.ApiTokenExpiring,
+        DomainKind.PaydayAllocationReady => ContractKind.PaydayAllocationReady,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -74,6 +75,7 @@ public static class NotificationMapper
         ContractKind.JointAccount => DomainKind.JointAccount,
         ContractKind.SharingChanged => DomainKind.SharingChanged,
         ContractKind.ApiTokenExpiring => DomainKind.ApiTokenExpiring,
+        ContractKind.PaydayAllocationReady => DomainKind.PaydayAllocationReady,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

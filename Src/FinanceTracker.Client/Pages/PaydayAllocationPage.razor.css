@@ -12,3 +12,18 @@
     align-items: center;
     gap: 8px;
 }
+
+.ft-allocation-actions ::deep .mud-button-root {
+    white-space: nowrap;
+}
+
+/* On a phone the buttons take a row of their own under the heading rather than squeezing it */
+@media (max-width: 599.98px) {
+    .ft-stack ::deep .ft-section__header {
+        flex-wrap: wrap;
+    }
+
+    .ft-allocation-actions {
+        flex: 1 1 100%;
+    }
+}

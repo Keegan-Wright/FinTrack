@@ -66,11 +66,16 @@ internal static class ToolLinks
     public const string Rules = "/Rules";
 
     /// <summary>
+    /// The payday allocation page.
+    /// </summary>
+    public const string PaydayAllocation = "/PaydayAllocation";
+
+    /// <summary>
     /// Every page above.
     /// </summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, Accounts, Budgets, Bills, Debts, SavingsGoals,
-        NetWorth, Calendar, Rules
+        NetWorth, Calendar, Rules, PaydayAllocation
     ];
 }

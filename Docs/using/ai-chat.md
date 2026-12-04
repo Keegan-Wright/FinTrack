@@ -21,7 +21,7 @@ worked out, and **Stop** ends it.
 - Name a bank, an account or a shop to narrow it down, e.g. "at Corner Grocer on my Example Bank accounts". The start of
   a bank's name is enough.
 - You can ask about your banks, accounts and balances, transactions, bills, budgets, debts, savings goals, net worth,
-  calendar, pay and rules. [What it can read](ai-clients.md#what-it-can-read) is the same as for AI clients.
+  calendar, pay, payday allocation and rules. [What it can read](ai-clients.md#what-it-can-read) is the same as for AI clients.
 - You can have one answer on its way at a time. Moving to another chat stops it, and what had arrived is kept.
 
 ![A question answered, with what it was worked out from](../images/ai-chat-desktop.png)

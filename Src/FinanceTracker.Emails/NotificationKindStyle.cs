@@ -29,6 +29,7 @@ public static class NotificationKindStyle
         NotificationKind.JointAccount => "Sharing",
         NotificationKind.SharingChanged => "Sharing",
         NotificationKind.ApiTokenExpiring => "API tokens",
+        NotificationKind.PaydayAllocationReady => "Payday",
         _ => "Notification"
     };
 
@@ -54,6 +55,7 @@ public static class NotificationKindStyle
         NotificationKind.JointAccount => LightPalette.Primary,
         NotificationKind.SharingChanged => LightPalette.Primary,
         NotificationKind.ApiTokenExpiring => LightPalette.Warning,
+        NotificationKind.PaydayAllocationReady => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

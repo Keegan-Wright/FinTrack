@@ -34,7 +34,8 @@ public class McpServerTests : McpTestBase
                 "list_accounts", "list_tags", "get_budgets", "get_totals", "get_spending_breakdown",
                 "compare_periods", "get_bills", "get_upcoming_payments", "get_net_worth", "get_savings_goals",
                 "search_transactions", "get_debts", "get_today", "list_banks", "get_balance_history",
-                "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills"
+                "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills",
+                "get_payday_allocation"
             ]);
             await Assert.That(tools.All(static x => x.ProtocolTool.Annotations?.ReadOnlyHint == true)).IsTrue();
         }

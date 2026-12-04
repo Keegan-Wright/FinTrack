@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Tokens;
@@ -224,6 +225,32 @@ public class ScreenshotTests : UiTestBase
         await Assertions.Expect(page.Locator(".ft-tokens__row")).ToHaveCountAsync(2);
         await page.WaitForTimeoutAsync(500);
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"api-tokens-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task PaydayAllocation_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the payday allocation docs, a payday shared out with one line ticked off
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPaydayAllocationService paydayAllocations = ApiFor(user).Get<IPaydayAllocationService>();
+        YourPaydayAllocation saved = await paydayAllocations.SaveAllocationAsync(
+            await ScreenshotUser.PaydayAllocationAsync(Scenario, user.Username), CancellationToken);
+        Guid rainyDay = saved.Lines.Single(static x => x.Name == ScreenshotUser.RainyDayLine).Id;
+        await paydayAllocations.TickLineAsync(rainyDay, new TickPaydayLine { IsDone = true }, CancellationToken);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/PaydayAllocation");
+        await page.GetByText(ScreenshotUser.RainyDayLine, new PageGetByTextOptions { Exact = true }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"payday-allocation-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert

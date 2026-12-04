@@ -34,6 +34,7 @@ public static class NotificationKindText
         NotificationKind.JointAccount => "A joint account being merged or split",
         NotificationKind.SharingChanged => "Someone changing what they share with you",
         NotificationKind.ApiTokenExpiring => "An API token expiring",
+        NotificationKind.PaydayAllocationReady => "Payday money arriving, with allocation lines to move",
         _ => kind.ToString()
     };
 
@@ -58,6 +59,7 @@ public static class NotificationKindText
         NotificationKind.JointAccount => Icons.Material.Outlined.JoinInner,
         NotificationKind.SharingChanged => Icons.Material.Outlined.Share,
         NotificationKind.ApiTokenExpiring => Icons.Material.Outlined.Key,
+        NotificationKind.PaydayAllocationReady => Icons.Material.Outlined.CallSplit,
         _ => Icons.Material.Outlined.Notifications
     };
 }
