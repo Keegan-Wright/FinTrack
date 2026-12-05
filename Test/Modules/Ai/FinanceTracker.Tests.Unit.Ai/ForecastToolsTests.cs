@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -20,6 +21,7 @@ public class ForecastToolsTests : AiToolTestBase
     public async Task Forecast_GivesSafeToSpendAndTheDaysWithMoneyUntilPayday()
     {
         // Arrange, food spread every day, the card paid on the 6th, pay on the 8th
+        using CultureScope culture = new("en-GB");
         Returns(Forecast(Today.AddDays(4), Day(0, 980m, Food()), Day(1, 960m, Food()),
             Day(2, 760m, Food(), new ForecastDayItem
             {

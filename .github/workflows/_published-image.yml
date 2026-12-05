@@ -36,6 +36,7 @@ jobs:
         run: docker build -f Src/Dockerfile -t fintrack:ci .
 
       - name: Start the image
+        id: start-image
         uses: ./.github/actions/start-image
 
       - name: Published Image Tests
@@ -45,8 +46,9 @@ jobs:
           dotnet test --project Test/FinanceTracker.Tests.Integration -c Release --no-build
           -- --treenode-filter "/*/FinanceTracker.Tests.Integration.Image/*/*"
 
+      # Only once the image was started, so an earlier failure isn't buried under a missing container's error
       - name: Image logs
-        if: failure()
+        if: failure() && steps.start-image.outcome != 'skipped'
         run: docker logs fintrack-ci-web
 
       - name: Upload HTML Test Report
