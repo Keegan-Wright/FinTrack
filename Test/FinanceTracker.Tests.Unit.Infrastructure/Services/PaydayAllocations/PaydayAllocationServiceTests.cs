@@ -242,6 +242,55 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task SaveAllocationAsync_BudgetsGoneSinceSaved_StillSavesSoALineCanBeRemoved()
+    {
+        // Arrange, two budget lines saved, then both budgets gone
+        await SeedAsync();
+        Guid birthdaysId = Guid.NewGuid();
+        _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
+        {
+            new Budget { Id = FoodId, Name = "Food" }, new Budget { Id = birthdaysId, Name = "Birthdays" }
+        }.ToAsyncEnumerable());
+        PaydayAllocationService subject = BuildSubject();
+        YourPaydayAllocation first = await subject.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay,
+            Lines = [BudgetLine(FoodId), BudgetLine(birthdaysId)]
+        }, CancellationToken);
+        _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Budget>());
+
+        // Act, the birthdays line removed, the food line kept though its budget is gone too
+        YourPaydayAllocation second = await subject.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay,
+            Lines = [BudgetLine(FoodId, first.Lines[0].Id)]
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(second.Lines.Select(static x => x.TargetId)).IsEquivalentTo([(Guid?)FoodId]);
+    }
+
+    [Test]
+    public async Task SaveAllocationAsync_NewLineForABudgetTheyDontSee_IsStillNotFound()
+    {
+        // Arrange
+        await SeedAsync();
+        PaydayAllocationService subject = BuildSubject();
+        await subject.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay, Lines = [BudgetLine(FoodId)]
+        }, CancellationToken);
+
+        // Act, Assert
+        await Assert.That(() => subject.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay,
+            Lines = [BudgetLine(FoodId), BudgetLine(Guid.NewGuid())]
+        }, CancellationToken)).Throws<NotFoundException>();
+    }
+
+    [Test]
     public async Task GetAllocationAsync_PayThisPeriodSeen_SharesOutThePay()
     {
         // Arrange, paid 30 October, so the period runs from then

@@ -116,11 +116,11 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        await EnsureTheUserSeesAsync(context, allocation, cancellationToken);
-        List<AllocationLine> lines = [.. allocation.Lines.Select(PaydayAllocationMapper.ToDomain)];
-
         PaydayAllocation? saved = await context.PaydayAllocations.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+        await EnsureTheUserSeesAsync(context, allocation, saved, cancellationToken);
+        List<AllocationLine> lines = [.. allocation.Lines.Select(PaydayAllocationMapper.ToDomain)];
+
         if (saved is null)
         {
             saved = new PaydayAllocation(UserId, allocation.AccountId, (AllocationBasis)allocation.Basis,
@@ -275,14 +275,17 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         [.. choices.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)];
 
     /// <summary>
-    /// Checks the account, every destination account and every line's budget, goal or debt is one the user sees.
+    /// Checks the account, every destination account and every line's budget, goal or debt is one the user sees. A
+    /// line can keep a budget, goal or debt it was already saved with that has since gone, so the others can still be
+    /// changed and that line removed.
     /// </summary>
     /// <param name="context">The context to read through.</param>
     /// <param name="allocation">The allocation being saved.</param>
+    /// <param name="saved">The allocation as saved before, null for a first save.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">One isn't.</exception>
     private async Task EnsureTheUserSeesAsync(FinanceTrackerContext context, SavePaydayAllocation allocation,
-        CancellationToken cancellationToken)
+        PaydayAllocation? saved, CancellationToken cancellationToken)
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
         if (!view.Contains(allocation.AccountId))
@@ -303,32 +306,52 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             }
         }
 
-        await EnsureTargetsAsync(allocation.Lines, ContractLineKind.Budget, "budget",
+        HashSet<Guid> alreadySaved = SavedTargets(saved);
+
+        await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.Budget, "budget",
             () => _budgetsService.GetBudgetsAsync(cancellationToken).Select(static x => x.Id), cancellationToken);
 
-        await EnsureTargetsAsync(allocation.Lines, ContractLineKind.SavingsGoal, "savings goal",
+        await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.SavingsGoal, "savings goal",
             () => _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).Select(static x => x.Id),
             cancellationToken);
 
-        await EnsureTargetsAsync(allocation.Lines, ContractLineKind.Debt, "debt",
+        await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.Debt, "debt",
             () => _debtsService.GetDebtsAsync(cancellationToken).Select(static x => x.Id), cancellationToken);
     }
 
     /// <summary>
-    /// Checks every line of <paramref name="kind"/> is for one of the user's, only reading them when there's such a
-    /// line.
+    /// The budgets, goals and debts the allocation's lines were saved with, none for a first save.
+    /// </summary>
+    /// <param name="saved">The allocation as saved before, null for none.</param>
+    private static HashSet<Guid> SavedTargets(PaydayAllocation? saved)
+    {
+        if (saved is null)
+        {
+            return [];
+        }
+
+        return [.. saved.Lines.Where(static x => x.TargetId is not null).Select(static x => x.TargetId!.Value)];
+    }
+
+    /// <summary>
+    /// Checks every line of <paramref name="kind"/> is for one of the user's, or one it was already saved with, only
+    /// reading them when there's a line for another.
     /// </summary>
     /// <param name="lines">The lines being saved.</param>
+    /// <param name="alreadySaved">The budgets, goals and debts the lines were saved with before, kept even once gone.
+    /// </param>
     /// <param name="kind">The kind of line to check.</param>
     /// <param name="what">What the kind is for, for the message.</param>
     /// <param name="visibleIds">The ids of those the user sees.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">A line is for one they don't see.</exception>
-    private static async Task EnsureTargetsAsync(List<PaydayAllocationLine> lines, ContractLineKind kind, string what,
-        Func<IAsyncEnumerable<Guid>> visibleIds, CancellationToken cancellationToken)
+    private static async Task EnsureTargetsAsync(List<PaydayAllocationLine> lines, HashSet<Guid> alreadySaved,
+        ContractLineKind kind, string what, Func<IAsyncEnumerable<Guid>> visibleIds,
+        CancellationToken cancellationToken)
     {
         List<Guid> wanted = [.. lines.Where(x => x.Kind == kind && x.TargetId is not null)
-            .Select(static x => x.TargetId!.Value)];
+            .Select(static x => x.TargetId!.Value)
+            .Where(x => !alreadySaved.Contains(x))];
         if (wanted.Count == 0)
         {
             return;
