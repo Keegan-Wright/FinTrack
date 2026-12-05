@@ -1,0 +1,346 @@
+@* A what if change to add, or one to edit. What to try, then what it needs. That's the bill, goal or debt it's for, an
+   amount and a day. Only kinds there's something to change for are offered. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Forecasting
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<ScenarioChange> Validator
+
+<DialogBase TResponse="ScenarioChange" Title="@(Change is null ? "Add a change" : "Edit the change")"
+            ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-scenario-change">
+            <MudSelect T="ScenarioChangeKind" Value="@_model.Kind" ValueChanged="@ChangeKind" Label="What if"
+                       ToStringFunc="@WhatIfText.KindName" For="@(() => _model.Kind)">
+                @foreach (ScenarioChangeKind kind in OfferedKinds)
+                {
+                    <MudSelectItem T="ScenarioChangeKind" Value="@kind">@WhatIfText.KindName(kind)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (TargetsFor(_model.Kind) is { } targets)
+            {
+                <MudSelect T="Guid?" @bind-Value="_model.TargetId" Label="@TargetLabel" For="@(() => _model.TargetId)"
+                           ToStringFunc="@TargetName"
+                           Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.TargetId)))">
+                    @foreach (WhatIfChoice target in targets)
+                    {
+                        <MudSelectItem T="Guid?" Value="@target.Id">@target.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_model.Kind is ScenarioChangeKind.OneOffSpend or ScenarioChangeKind.NewBill
+                 or ScenarioChangeKind.TakeLoan)
+            {
+                <MudTextField T="string" @bind-Value="_model.Name" Label="What it's for" For="@(() => _model.Name)"
+                              HelperText="@NameHelp" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Name)))"/>
+            }
+
+            @if (_model.Kind != ScenarioChangeKind.CancelBill)
+            {
+                <MudTextField T="decimal" @bind-Value="_model.Amount" Label="@AmountLabel" For="@(() => _model.Amount)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true" HelperText="@AmountHelp"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Amount)))"/>
+            }
+
+            @if (_model.Kind == ScenarioChangeKind.NewBill)
+            {
+                <MudSelect T="BillFrequency?" @bind-Value="_model.Frequency" Label="How often"
+                           For="@(() => _model.Frequency)" ToStringFunc="@FrequencyName"
+                           Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Frequency)))">
+                    @foreach (BillFrequency frequency in Enum.GetValues<BillFrequency>())
+                    {
+                        <MudSelectItem T="BillFrequency?" Value="@frequency">
+                            @BillText.FrequencyName(frequency)
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            @if (_model.Kind == ScenarioChangeKind.TakeLoan)
+            {
+                <MudSelect T="bool" Value="@(_model.ArrivesInAccount == true)" ValueChanged="@ChangeWhereItGoes"
+                           Label="Where the money goes" ToStringFunc="@WhereItGoes">
+                    <MudSelectItem T="bool" Value="false">@WhereItGoes(false)</MudSelectItem>
+                    <MudSelectItem T="bool" Value="true">@WhereItGoes(true)</MudSelectItem>
+                </MudSelect>
+                <MudTextField T="decimal?" @bind-Value="_model.Deposit" Label="Deposit" For="@(() => _model.Deposit)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true"
+                              HelperText="Paid from your spending account on the day, optional"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Deposit)))"/>
+                <MudTextField T="decimal?" @bind-Value="_model.Repayment" Label="Repayment each month"
+                              For="@(() => _model.Repayment)" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
+                              HelperText="What the lender quotes, interest included, out of your spending account"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Repayment)))"/>
+                <MudNumericField T="int?" @bind-Value="_model.Months" Label="For how many months"
+                                 For="@(() => _model.Months)" Min="1" Max="@ScenarioChangeValidator.MaximumMonths"
+                                 HelperText="The first repayment's a month after it arrives" Immediate="true"
+                                 Validation="@(Validator.ValidateValue(_model, nameof(ScenarioChange.Months)))"/>
+            }
+
+            @if (HasDay(_model.Kind))
+            {
+                <MudDatePicker @bind-Date="_on" Label="@DayLabel" MinDate="@Choices.Today.ToDateTime(TimeOnly.MinValue)"
+                               MaxDate="@Choices.Until.ToDateTime(TimeOnly.MinValue)"/>
+                @foreach (string error in ErrorsFor(nameof(ScenarioChange.On)))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+                }
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The change to edit, null for a new one.
+    /// </summary>
+    [Parameter] public ScenarioChange? Change { get; set; }
+
+    /// <summary>
+    /// What a change can be for.
+    /// </summary>
+    [Parameter] [EditorRequired] public required WhatIfChoices Choices { get; set; }
+
+    private MudForm _form = null!;
+    private ScenarioChange _model = new();
+    private DateTime? _on;
+    private List<ValidationFailure> _errors = [];
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// The kinds there's something to change for, and the change's own kind.
+    /// </summary>
+    private IEnumerable<ScenarioChangeKind> OfferedKinds =>
+        WhatIfText.Kinds.Where(x => x == _model.Kind || IsOffered(x));
+
+    private string TargetLabel => _model.Kind switch
+    {
+        ScenarioChangeKind.CancelBill => "Bill",
+        ScenarioChangeKind.MoreToGoal => "Savings goal",
+        _ => "Debt"
+    };
+
+    private string AmountLabel => _model.Kind switch
+    {
+        ScenarioChangeKind.ChangePay => "Pay",
+        ScenarioChangeKind.OneOffSpend => "Amount",
+        ScenarioChangeKind.NewBill => "Each payment",
+        ScenarioChangeKind.TakeLoan => "Borrowing",
+        _ => "More each month"
+    };
+
+    private string AmountHelp => _model.Kind switch
+    {
+        ScenarioChangeKind.ChangePay => "What you'd be paid each payday",
+        ScenarioChangeKind.TakeLoan when _model.ArrivesInAccount == true => "Arrives in your spending account",
+        ScenarioChangeKind.TakeLoan => "What's borrowed, the deposit not included",
+        ScenarioChangeKind.MoreToGoal => "On top of what you put towards it now, out of your spending account",
+        ScenarioChangeKind.MoreToDebt => "On top of what you pay now, out of your spending account",
+        _ => "Comes out of your spending account"
+    };
+
+    private string DayLabel => _model.Kind switch
+    {
+        ScenarioChangeKind.ChangePay => "From",
+        ScenarioChangeKind.NewBill => "First payment",
+        ScenarioChangeKind.TakeLoan => "Taken out on",
+        _ => "On"
+    };
+
+    private string NameHelp => _model.Kind switch
+    {
+        ScenarioChangeKind.NewBill => "e.g. Gym, optional",
+        ScenarioChangeKind.TakeLoan => "e.g. Car loan, optional",
+        _ => "e.g. New sofa, optional"
+    };
+
+    /// <summary>
+    /// Where a loan's money goes, as the picker shows it.
+    /// </summary>
+    /// <param name="arrivesInAccount">Whether it arrives in the spending account.</param>
+    private static string WhereItGoes(bool arrivesInAccount) => arrivesInAccount
+        ? "Into my spending account, e.g. a personal loan"
+        : "Straight to the seller, e.g. car finance";
+
+    /// <summary>
+    /// Changes where a loan's money goes.
+    /// </summary>
+    /// <param name="arrivesInAccount">Whether it arrives in the spending account.</param>
+    private void ChangeWhereItGoes(bool arrivesInAccount) => _model.ArrivesInAccount = arrivesInAccount;
+
+    /// <summary>
+    /// Whether a kind happens from a day.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    private static bool HasDay(ScenarioChangeKind kind) =>
+        kind is ScenarioChangeKind.ChangePay or ScenarioChangeKind.OneOffSpend or ScenarioChangeKind.NewBill
+            or ScenarioChangeKind.TakeLoan;
+
+    /// <summary>
+    /// How often, as the picker shows it.
+    /// </summary>
+    /// <param name="frequency">How often, null for not chosen.</param>
+    private static string FrequencyName(BillFrequency? frequency) =>
+        frequency is { } chosen ? BillText.FrequencyName(chosen) : string.Empty;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Change is null)
+        {
+            ScenarioChangeKind first = WhatIfText.Kinds.FirstOrDefault(IsOffered, ScenarioChangeKind.OneOffSpend);
+            _model = new ScenarioChange { Kind = first };
+            _on = Choices.Today.ToDateTime(TimeOnly.MinValue);
+            return;
+        }
+
+        _model = new ScenarioChange
+        {
+            Kind = Change.Kind,
+            TargetId = Change.TargetId,
+            Amount = Change.Amount,
+            On = Change.On,
+            Name = Change.Name,
+            Frequency = Change.Frequency,
+            Repayment = Change.Repayment,
+            Months = Change.Months,
+            Deposit = Change.Deposit,
+            ArrivesInAccount = Change.ArrivesInAccount
+        };
+        _on = Change.On?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    /// <summary>
+    /// Whether there's something to change for a kind.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    private bool IsOffered(ScenarioChangeKind kind) => kind switch
+    {
+        ScenarioChangeKind.CancelBill => Choices.Bills.Count > 0,
+        ScenarioChangeKind.ChangePay => Choices.HasPay,
+        ScenarioChangeKind.MoreToGoal => Choices.Goals.Count > 0,
+        ScenarioChangeKind.MoreToDebt => Choices.Debts.Count > 0,
+        _ => true
+    };
+
+    /// <summary>
+    /// The bills, goals or debts a kind picks from, null for one that doesn't pick.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    private IReadOnlyList<WhatIfChoice>? TargetsFor(ScenarioChangeKind kind) => kind switch
+    {
+        ScenarioChangeKind.CancelBill => Choices.Bills,
+        ScenarioChangeKind.MoreToGoal => Choices.Goals,
+        ScenarioChangeKind.MoreToDebt => Choices.Debts,
+        _ => null
+    };
+
+    /// <summary>
+    /// Starts the change again as another kind.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    private void ChangeKind(ScenarioChangeKind kind)
+    {
+        if (kind == _model.Kind)
+        {
+            return;
+        }
+
+        _model = new ScenarioChange { Kind = kind };
+        if (kind == ScenarioChangeKind.NewBill)
+        {
+            _model.Frequency = BillFrequency.Monthly;
+        }
+
+        _errors = [];
+    }
+
+    /// <summary>
+    /// A bill, goal or debt's name as the picker shows it, or the name the change kept when it's gone.
+    /// </summary>
+    /// <param name="id">Its id.</param>
+    private string TargetName(Guid? id)
+    {
+        if (id is null)
+        {
+            return string.Empty;
+        }
+
+        WhatIfChoice? found = TargetsFor(_model.Kind)?.FirstOrDefault(x => x.Id == id);
+        return found?.Name ?? _model.Name ?? string.Empty;
+    }
+
+    /// <summary>
+    /// The validation errors for one field.
+    /// </summary>
+    /// <param name="propertyName">The field's property name.</param>
+    private IEnumerable<string> ErrorsFor(string propertyName) => _errors
+        .Where(x => x.PropertyName == propertyName)
+        .Select(static x => x.ErrorMessage);
+
+    /// <summary>
+    /// The change once it's valid, named after its bill, goal or debt, null to keep the dialog open.
+    /// </summary>
+    private async Task<ScenarioChange?> BuildResponse()
+    {
+        _model.On = HasDay(_model.Kind) && _on is { } on ? DateOnly.FromDateTime(on) : null;
+        if (_model.Kind != ScenarioChangeKind.NewBill)
+        {
+            _model.Frequency = null;
+        }
+
+        if (_model.Kind == ScenarioChangeKind.TakeLoan)
+        {
+            _model.ArrivesInAccount ??= false;
+        }
+        else
+        {
+            _model.Repayment = null;
+            _model.Months = null;
+            _model.Deposit = null;
+            _model.ArrivesInAccount = null;
+        }
+        if (_model.Kind == ScenarioChangeKind.CancelBill)
+        {
+            _model.Amount = 0;
+        }
+
+        if (TargetsFor(_model.Kind) is not null)
+        {
+            _model.Name = TargetName(_model.TargetId);
+        }
+
+        if (_model.Kind == ScenarioChangeKind.ChangePay)
+        {
+            _model.Name = null;
+        }
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        _errors = [.. result.Errors];
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

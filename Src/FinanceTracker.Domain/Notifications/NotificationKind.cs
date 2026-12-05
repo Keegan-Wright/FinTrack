@@ -52,7 +52,8 @@ public enum NotificationKind
     LargeTransaction = 8,
 
     /// <summary>
-    /// An account's available balance went below the amount the user set for it.
+    /// An account's balance, less money still pending out, went below the amount the user set for it. For a card, the
+    /// credit left.
     /// </summary>
     LowBalance = 9,
 
@@ -84,5 +85,15 @@ public enum NotificationKind
     /// <summary>
     /// Payday's money has arrived and their payday allocation has lines to move, said once each payday.
     /// </summary>
-    PaydayAllocationReady = 15
+    PaydayAllocationReady = 15,
+
+    /// <summary>
+    /// Their cash flow forecast goes below nothing before payday, said once each time it goes below.
+    /// </summary>
+    ForecastBelowZero = 16,
+
+    /// <summary>
+    /// A budget's spending this month is on pace to go over what it has, said once a month a few days in.
+    /// </summary>
+    BudgetGoingOver = 17
 }

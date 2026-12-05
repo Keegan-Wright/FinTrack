@@ -1,0 +1,120 @@
+@* A what if's figures as they are and with its changes, side by side. Safe to spend, the lowest points, the surplus a
+   month, and when each savings goal is reached and each debt paid off. *@
+@using FinanceTracker.Contracts.Forecasting
+
+<div class="ft-whatif-compare" role="table" aria-label="Your forecast now and with the changes">
+    <div class="ft-whatif-compare__row ft-whatif-compare__head" role="row">
+        <span role="columnheader"></span>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary" role="columnheader">Now</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary" role="columnheader">With changes</MudText>
+    </div>
+
+    <div class="ft-whatif-compare__row" role="row">
+        <MudText Typo="Typo.body2" role="rowheader">Safe to spend a day</MudText>
+        <div role="cell"><MoneyText Value="@Result.Before.SafeToSpendPerDay"/></div>
+        <div role="cell"><MoneyText Value="@Result.After.SafeToSpendPerDay"/></div>
+    </div>
+    <div class="ft-whatif-compare__row" role="row">
+        <MudText Typo="Typo.body2" role="rowheader">Lowest before payday</MudText>
+        <div role="cell">
+            <MoneyText Value="@Result.Before.LowestBeforePayday" Signed="true"/>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @ForecastText.Day(Result.Before.LowestBeforePaydayOn)
+            </MudText>
+        </div>
+        <div role="cell">
+            <MoneyText Value="@Result.After.LowestBeforePayday" Signed="true"/>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @ForecastText.Day(Result.After.LowestBeforePaydayOn)
+            </MudText>
+        </div>
+    </div>
+    <div class="ft-whatif-compare__row" role="row">
+        <MudText Typo="Typo.body2" role="rowheader">Lowest in 3 months</MudText>
+        <div role="cell">
+            <MoneyText Value="@Result.Before.LowestAhead" Signed="true"/>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @ForecastText.Day(Result.Before.LowestAheadOn)
+            </MudText>
+        </div>
+        <div role="cell">
+            <MoneyText Value="@Result.After.LowestAhead" Signed="true"/>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @ForecastText.Day(Result.After.LowestAheadOn)
+            </MudText>
+        </div>
+    </div>
+    <div class="ft-whatif-compare__row" role="row">
+        <MudText Typo="Typo.body2" role="rowheader">Surplus a month</MudText>
+        <div role="cell"><MoneyText Value="@Result.Before.SurplusPerMonth" Signed="true"/></div>
+        <div role="cell"><MoneyText Value="@Result.After.SurplusPerMonth" Signed="true"/></div>
+    </div>
+
+    @foreach (WhatIfGoal goal in Result.Goals)
+    {
+        <div class="ft-whatif-compare__row" role="row">
+            <div role="rowheader">
+                <MudText Typo="Typo.body2" Class="text-truncate">@goal.Name</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Savings goal reached</MudText>
+            </div>
+            <MudText Typo="Typo.body2" role="cell">@GoalMonth(goal, goal.ReachedBy)</MudText>
+            <div role="cell">
+                <MudText Typo="Typo.body2">@GoalMonth(goal, goal.ReachedByAfter)</MudText>
+                @if (WhatIfText.Sooner(goal.ReachedBy, goal.ReachedByAfter) is { } sooner)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Success">@sooner</MudText>
+                }
+            </div>
+        </div>
+    }
+
+    @foreach (WhatIfDebt debt in Result.Debts)
+    {
+        <div class="ft-whatif-compare__row" role="row">
+            <div role="rowheader">
+                <MudText Typo="Typo.body2" Class="text-truncate">@debt.Name</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Debt paid off</MudText>
+            </div>
+            <MudText Typo="Typo.body2" role="cell">
+                @(debt.IsNew ? "Not taken out" : WhatIfText.Month(debt.PaidOffOn, "Never"))
+            </MudText>
+            <div role="cell">
+                <MudText Typo="Typo.body2">@WhatIfText.Month(debt.PaidOffOnAfter, "Never")</MudText>
+                @if (WhatIfText.Sooner(debt.PaidOffOn, debt.PaidOffOnAfter) is { } sooner)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Success">@sooner</MudText>
+                }
+                @if (debt.IsNew && debt.InterestAfter is > 0 and var interest)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @CurrencyFormatter.Format(interest) in interest
+                    </MudText>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The what if's result.
+    /// </summary>
+    [Parameter] [EditorRequired] public required WhatIfResult Result { get; set; }
+
+    /// <summary>
+    /// When a goal is reached, or that it already has been or isn't saved towards.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    /// <param name="reachedBy">When it's reached, null when it never is.</param>
+    private static string GoalMonth(WhatIfGoal goal, DateOnly? reachedBy)
+    {
+        if (goal.Reached)
+        {
+            return "Reached";
+        }
+
+        return WhatIfText.Month(reachedBy, "Not saving towards it");
+    }
+
+}

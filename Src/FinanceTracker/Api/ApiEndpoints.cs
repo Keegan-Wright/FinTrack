@@ -56,6 +56,7 @@ public static class ApiEndpoints
                 .MapTokenEndpoints()
                 .MapSharingEndpoints()
                 .MapNetWorthEndpoints()
+                .MapForecastEndpoints()
                 .MapTransactionEndpoints()
                 .MapTransferEndpoints()
                 .MapUsersEndpoints();

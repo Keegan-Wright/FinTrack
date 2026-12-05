@@ -1,0 +1,94 @@
+@* The dashboard's safe to spend, what can be spent each day until payday on top of everything forecast, and the
+   lowest the balance gets before then. Red when it goes below nothing. *@
+@using System.Globalization
+<Section Title="Safe to spend" Caption="@Caption" Class="h-100">
+    <Actions>
+        @if (Forecast is { HasAccounts: true })
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Href="Forecast"
+                       EndIcon="@Icons.Material.Outlined.ChevronRight">See the forecast
+            </MudButton>
+        }
+    </Actions>
+    <ChildContent>
+    @if (Forecast is not { HasAccounts: true } forecast)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Connect a bank account to see what's safe to spend until payday.
+        </MudText>
+    }
+    else
+    {
+        <div class="ft-safe-to-spend">
+            <div class="ft-safe-to-spend__figure">
+                <MoneyText Value="@forecast.PerDay" Typo="Typo.h5" Color="@FigureColor"/>
+                <MudText Typo="Typo.body2" Inline="true" Class="mud-text-secondary">a day</MudText>
+            </div>
+            <div class="ft-safe-to-spend__lowest">
+                <MudText Typo="Typo.body2" Color="@LowestColor">
+                    Lowest @CurrencyFormatter.Format(forecast.LowestBalance) on @DayText(forecast.LowestOn)
+                </MudText>
+                @if (forecast.GoesBelowZero)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">
+                        Your balance is forecast to go below @CurrencyFormatter.Format(0) before @EndText(forecast).
+                    </MudText>
+                }
+            </div>
+        </div>
+    }
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The forecast's summary, null until loaded.
+    /// </summary>
+    [Parameter] public SafeToSpend? Forecast { get; set; }
+
+    /// <summary>
+    /// What it runs until, e.g. <c>Until payday on Thu 25 Dec</c>, null until loaded.
+    /// </summary>
+    private string? Caption
+    {
+        get
+        {
+            if (Forecast is not { HasAccounts: true } forecast)
+            {
+                return null;
+            }
+
+            if (forecast.NextPayday is { } payday)
+            {
+                return $"Until payday on {DayText(payday)}";
+            }
+
+            return $"Until the end of {forecast.Until.ToString("MMMM", CultureInfo.CurrentCulture)}";
+        }
+    }
+
+    /// <summary>
+    /// Red when the balance goes below nothing, otherwise the default.
+    /// </summary>
+    private Color? FigureColor => Forecast is { GoesBelowZero: true } ? Color.Error : null;
+
+    /// <summary>
+    /// Red when the lowest point is below nothing, otherwise the default.
+    /// </summary>
+    private Color LowestColor => Forecast is { GoesBelowZero: true } ? Color.Error : Color.Default;
+
+    /// <summary>
+    /// A day as the card shows it, e.g. <c>Thu 25 Dec</c>.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static string DayText(DateOnly day) => day.ToString("ddd d MMM", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// What the forecast runs to, <c>payday</c> or <c>the end of the month</c>.
+    /// </summary>
+    /// <param name="forecast">The forecast's summary.</param>
+    private static string EndText(SafeToSpend forecast) =>
+        forecast.NextPayday is null ? "the end of the month" : "payday";
+
+}

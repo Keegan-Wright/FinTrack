@@ -1,0 +1,24 @@
+.ft-whatif {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Add, save and the saved what if's menu share a line, wrapping on a phone */
+.ft-whatif__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* The saved what ifs beside the title, narrow enough to sit beside it on a phone */
+.ft-whatif__saved {
+    min-width: 200px;
+    max-width: 280px;
+}
+
+/* The change's text is MudText's own element, reached from the panel's */
+.ft-whatif ::deep .ft-whatif__gone {
+    text-decoration: line-through;
+}

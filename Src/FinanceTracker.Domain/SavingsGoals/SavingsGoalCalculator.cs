@@ -158,15 +158,26 @@ public static class SavingsGoalCalculator
     /// <param name="goal">The goal to work out.</param>
     /// <param name="saved">What's saved now.</param>
     /// <param name="today">Today where the user is.</param>
-    private static DateOnly? ReachedBy(SavingsGoal goal, decimal saved, DateOnly today)
+    private static DateOnly? ReachedBy(SavingsGoal goal, decimal saved, DateOnly today) =>
+        ReachedBy(goal.Target, saved, goal.MonthlyContribution, today);
+
+    /// <summary>
+    /// When saving <paramref name="monthlyContribution"/> from next month on reaches <paramref name="target"/>, the
+    /// first of that month. Null without a target or contribution, or once it's reached.
+    /// </summary>
+    /// <param name="target">The goal's target.</param>
+    /// <param name="saved">What's saved now.</param>
+    /// <param name="monthlyContribution">What's saved each month.</param>
+    /// <param name="today">Today where the user is.</param>
+    public static DateOnly? ReachedBy(decimal target, decimal saved, decimal monthlyContribution, DateOnly today)
     {
-        decimal toGo = goal.Target - saved;
-        if (goal.Target <= 0 || goal.MonthlyContribution <= 0 || toGo <= 0)
+        decimal toGo = target - saved;
+        if (target <= 0 || monthlyContribution <= 0 || toGo <= 0)
         {
             return null;
         }
 
-        int months = (int)Math.Ceiling(toGo / goal.MonthlyContribution);
+        int months = (int)Math.Ceiling(toGo / monthlyContribution);
         DateOnly firstOfMonth = new(today.Year, today.Month, 1);
         return firstOfMonth.AddMonths(months);
     }

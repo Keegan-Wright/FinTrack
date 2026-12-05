@@ -74,6 +74,19 @@ public class BudgetStatus
     public bool OnPace { get; init; }
 
     /// <summary>
+    /// What spending at the pace so far comes to by the end of the month.
+    /// </summary>
+    [Description("What spending at the pace so far comes to by the end of the month")]
+    public decimal OnPaceFor { get; init; }
+
+    /// <summary>
+    /// Whether the pace so far goes over what's available by the end of the month, while it isn't over yet. Only once
+    /// a few days in, so a big spend at the start doesn't count as a pace.
+    /// </summary>
+    [Description("Whether the pace so far goes over what's available by the end of the month")]
+    public bool GoingOver { get; init; }
+
+    /// <summary>
     /// The first and last name of whoever shares it with the user, null when it's their own.
     /// </summary>
     [Description("Who shares the budget with the user, empty when it's their own")]

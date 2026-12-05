@@ -129,6 +129,21 @@ public class BudgetTextTests
     }
 
     [Test]
+    public async Task GoingOver_SaysWhatItsOnPaceFor()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetStatus status = new() { Name = "Groceries", OnPaceFor = 455m, GoingOver = true };
+
+        // Act & Assert
+        await Assert.That(BudgetText.GoingOver(status)).IsEqualTo("On pace for £455.00");
+    }
+
+    [Test]
+    public async Task GoingOver_NotGoingOver_IsNull() =>
+        await Assert.That(BudgetText.GoingOver(new BudgetStatus { Name = "Groceries", OnPaceFor = 380m })).IsNull();
+
+    [Test]
     [Arguments(50, "Includes £50.00 carried over")]
     [Arguments(-30, "£30.00 less for last month's overspend")]
     [Arguments(0, null)]

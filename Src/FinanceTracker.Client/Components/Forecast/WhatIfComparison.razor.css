@@ -1,0 +1,30 @@
+.ft-whatif-compare {
+    display: flex;
+    flex-direction: column;
+}
+
+/* What's compared, then now and with changes, each row's figures lining up */
+.ft-whatif-compare__row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: start;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.ft-whatif-compare__row:last-child {
+    border-bottom: none;
+}
+
+.ft-whatif-compare__head {
+    padding-top: 0;
+}
+
+/* A phone keeps the three columns, with the name taking less */
+@media (max-width: 599.98px) {
+    .ft-whatif-compare__row {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+        gap: 4px 8px;
+    }
+}

@@ -68,6 +68,7 @@ jobs:
         run: docker build -f Src/Dockerfile --build-arg ${{ matrix.build-arg }}=true -t fintrack:ci .
 
       - name: Start the image
+        id: start-image
         uses: ./.github/actions/start-image
 
       - name: Published Image Tests
@@ -78,7 +79,7 @@ jobs:
           -- --treenode-filter "/*/FinanceTracker.Tests.Integration.Image/*/*"
 
       - name: Image logs
-        if: failure()
+        if: failure() && steps.start-image.outcome != 'skipped'
         run: docker logs fintrack-ci-web
 
       - name: Upload HTML Test Report

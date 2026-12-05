@@ -71,11 +71,21 @@ internal static class ToolLinks
     public const string PaydayAllocation = "/PaydayAllocation";
 
     /// <summary>
+    /// The cash flow forecast page.
+    /// </summary>
+    public const string Forecast = "/Forecast";
+
+    /// <summary>
+    /// The dashboard, the app's home page. Last in <see cref="All"/>, as every path ends the same way it does.
+    /// </summary>
+    public const string Dashboard = "/";
+
+    /// <summary>
     /// Every page above.
     /// </summary>
     public static IReadOnlyList<string> All { get; } =
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, Accounts, Budgets, Bills, Debts, SavingsGoals,
-        NetWorth, Calendar, Rules, PaydayAllocation
+        NetWorth, Calendar, Rules, PaydayAllocation, Forecast, Dashboard
     ];
 }

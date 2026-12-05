@@ -4,6 +4,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
@@ -29,6 +30,7 @@ public class HomePageTests : ComponentTestBase
     private readonly IPaydayAllocationService _paydayAllocationService =
         Substitute.For<IPaydayAllocationService>();
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
+    private readonly IForecastService _forecastService = Substitute.For<IForecastService>();
     private readonly ApplicationState _applicationState = new();
 
     public HomePageTests()
@@ -67,6 +69,8 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(_payPeriodsService);
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
         Services.AddSingleton(_paydayAllocationService);
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast());
+        Services.AddSingleton(_forecastService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
         Services.AddSingleton(netWorthService);
@@ -91,6 +95,35 @@ public class HomePageTests : ComponentTestBase
             await _dashboardService.Received(1).GetSpentInTimePeriod(new DateTime(2026, 10, 30), Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>());
             await _budgetsService.Received(1).GetMonthAsync(2026, 11, Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Render_ForecastFound_ShowsWhatsSafeToSpendUntilPayday()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
+        {
+            Accounts = [new ForecastAccount { AccountId = Guid.NewGuid(), Name = "Current" }],
+            NextPayday = new DateOnly(2026, 11, 27),
+            SpendUntil = new DateOnly(2026, 11, 26),
+            SafeToSpendPerDay = 24m,
+            LowestBalance = 5_212m,
+            LowestOn = new DateOnly(2026, 11, 21),
+            LowestSpendableBalance = 212m,
+            LowestSpendableOn = new DateOnly(2026, 11, 21)
+        });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Safe to spend");
+            await Assert.That(cut.Markup).Contains("£24.00");
+            await Assert.That(cut.Markup).Contains("Lowest £212.00 on Sat 21 Nov");
         }
     }
 

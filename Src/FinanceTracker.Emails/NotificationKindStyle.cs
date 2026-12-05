@@ -30,6 +30,8 @@ public static class NotificationKindStyle
         NotificationKind.SharingChanged => "Sharing",
         NotificationKind.ApiTokenExpiring => "API tokens",
         NotificationKind.PaydayAllocationReady => "Payday",
+        NotificationKind.ForecastBelowZero => "Forecast",
+        NotificationKind.BudgetGoingOver => "Budgets",
         _ => "Notification"
     };
 
@@ -56,6 +58,8 @@ public static class NotificationKindStyle
         NotificationKind.SharingChanged => LightPalette.Primary,
         NotificationKind.ApiTokenExpiring => LightPalette.Warning,
         NotificationKind.PaydayAllocationReady => LightPalette.Primary,
+        NotificationKind.ForecastBelowZero => LightPalette.Warning,
+        NotificationKind.BudgetGoingOver => LightPalette.Warning,
         _ => LightPalette.Primary
     };
 }

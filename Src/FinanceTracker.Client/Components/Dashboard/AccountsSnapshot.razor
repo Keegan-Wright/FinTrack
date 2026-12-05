@@ -1,5 +1,5 @@
-@* The dashboard's accounts, one row each with its balance, the available balance when it differs, and the latest
-   transaction. *@
+@* The dashboard's accounts, one row each with its balance, the latest transaction, and under the balance what's left
+   after pending payments while any are pending, otherwise the available balance when it differs. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.Account
 <Section Title="Accounts" Caption="Balances and latest activity" Class="h-100">
@@ -26,7 +26,13 @@
                         </div>
                         <div class="ft-list__end">
                             <MoneyText Value="@a.AccountBalance" Typo="Typo.body1"/>
-                            @if (a.AvailableBalance != a.AccountBalance)
+                            @if (a.PendingOut > 0)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
+                                    @CurrencyFormatter.Format(a.BalanceAfterPending) after pending
+                                </MudText>
+                            }
+                            else if (a.AvailableBalance != a.AccountBalance)
                             {
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
                                     @CurrencyFormatter.Format(a.AvailableBalance) available

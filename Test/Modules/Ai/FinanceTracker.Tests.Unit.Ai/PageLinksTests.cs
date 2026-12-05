@@ -40,6 +40,7 @@ public class PageLinksTests
     [Arguments("https://fintrack.example.test/Reports/tags#from=2026-05-01&tag=A", "/Reports/tags#from=2026-05-01&tag=A")]
     [Arguments("/Bills?month=2026-05", "/Bills?month=2026-05")]
     [Arguments("/Debts", "/Debts")]
+    [Arguments("https://fintrack.example.test/", "/")]
     [Arguments("https://elsewhere.example.test/Stolen#x=/Debts", null)]
     public async Task PathOf_KeepsWhatThePageOpensWith(string link, string? expected) =>
         await Assert.That(PageLinks.PathOf(link)).IsEqualTo(expected);

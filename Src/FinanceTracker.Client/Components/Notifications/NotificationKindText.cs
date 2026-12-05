@@ -35,6 +35,8 @@ public static class NotificationKindText
         NotificationKind.SharingChanged => "Someone changing what they share with you",
         NotificationKind.ApiTokenExpiring => "An API token expiring",
         NotificationKind.PaydayAllocationReady => "Payday money arriving, with allocation lines to move",
+        NotificationKind.ForecastBelowZero => "Your balance forecast to go below zero before payday",
+        NotificationKind.BudgetGoingOver => "A budget on pace to go over",
         _ => kind.ToString()
     };
 
@@ -60,6 +62,8 @@ public static class NotificationKindText
         NotificationKind.SharingChanged => Icons.Material.Outlined.Share,
         NotificationKind.ApiTokenExpiring => Icons.Material.Outlined.Key,
         NotificationKind.PaydayAllocationReady => Icons.Material.Outlined.CallSplit,
+        NotificationKind.ForecastBelowZero => Icons.Material.Outlined.TrendingDown,
+        NotificationKind.BudgetGoingOver => Icons.Material.Outlined.Speed,
         _ => Icons.Material.Outlined.Notifications
     };
 }

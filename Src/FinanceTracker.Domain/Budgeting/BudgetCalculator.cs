@@ -57,9 +57,12 @@ public static class BudgetCalculator
         decimal limit = budget.LimitFor(month)!.Value;
         List<BankTransaction> inMonth = byMonth.GetValueOrDefault(month, []);
 
+        PayPeriod period = calendar.Named(month.Year, month.Month);
+        int daysIn = DaysIn(period, today);
+
         return new BudgetMonthResult(month, limit, carriedIn, Spent(amountOf, byMonth, month),
             -inMonth.Where(static x => x.IsPending).Sum(amountOf),
-            ExpectedByNow(limit + carriedIn, month, today, calendar));
+            Math.Round((limit + carriedIn) * daysIn / period.Days, 2), daysIn, period.Days);
     }
 
     /// <summary>
@@ -162,27 +165,14 @@ public static class BudgetCalculator
     }
 
     /// <summary>
-    /// A straight line through the period, by day 15 of 30, half of <paramref name="available"/>.
+    /// How many of <paramref name="period"/>'s days have begun by <paramref name="today"/>, today included, all of them
+    /// once it's over and none before it starts.
     /// </summary>
-    /// <param name="available">What the budget allows for the period.</param>
-    /// <param name="month">The month to work out.</param>
+    /// <param name="period">The period.</param>
     /// <param name="today">Today where the user is.</param>
-    /// <param name="calendar">The user's periods.</param>
-    private static decimal ExpectedByNow(decimal available, BudgetMonth month, DateOnly today, PayCalendar calendar)
+    private static int DaysIn(PayPeriod period, DateOnly today)
     {
-        BudgetMonth current = MonthOf(today, calendar);
-        if (month < current)
-        {
-            return available;
-        }
-
-        if (month > current)
-        {
-            return 0;
-        }
-
-        PayPeriod period = calendar.Named(month.Year, month.Month);
         int daysIn = today.DayNumber - period.Start.DayNumber + 1;
-        return Math.Round(available * daysIn / period.Days, 2);
+        return Math.Clamp(daysIn, 0, period.Days);
     }
 }

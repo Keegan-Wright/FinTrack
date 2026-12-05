@@ -52,7 +52,9 @@ internal static class BudgetMapper
         Pending = result.Pending,
         Remaining = result.Remaining,
         ExpectedByNow = result.ExpectedByNow,
-        OnPace = result.OnPace
+        OnPace = result.OnPace,
+        OnPaceFor = result.OnPaceFor,
+        GoingOver = result.GoingOver
     };
 
     public static DomainRolloverMode ToDomain(RolloverMode rolloverMode) =>

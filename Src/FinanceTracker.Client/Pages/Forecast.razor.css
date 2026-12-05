@@ -1,0 +1,23 @@
+/* The view picker beside the chart's title, narrow enough to sit beside it on a phone. It's MudSelect's own element,
+   so reached from the page's */
+.ft-stack ::deep .ft-forecast__view {
+    min-width: 180px;
+    max-width: 240px;
+}
+
+/* Each day with money in or out, its date and closing balance over its lines */
+.ft-forecast__days {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ft-forecast__day-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}

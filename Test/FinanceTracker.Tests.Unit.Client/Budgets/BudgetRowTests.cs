@@ -35,6 +35,36 @@ public class BudgetRowTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_GoingOver_SaysWhatItsOnPaceForInsteadOfThePace()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetStatus status = new()
+        {
+            Name = "Groceries",
+            Limit = 400m,
+            Available = 400m,
+            Spent = 300m,
+            Remaining = 100m,
+            ExpectedByNow = 200m,
+            OnPaceFor = 450m,
+            GoingOver = true
+        };
+
+        // Act
+        IRenderedComponent<BudgetRow> cut = Render<BudgetRow>(p => p
+            .Add(x => x.Status, status)
+            .Add(x => x.ShowPace, true));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("On pace for £450.00");
+            await Assert.That(cut.Markup).DoesNotContain("ahead of pace");
+        }
+    }
+
+    [Test]
     public async Task Render_PastMonth_HasNoPaceOrButtons()
     {
         // Act

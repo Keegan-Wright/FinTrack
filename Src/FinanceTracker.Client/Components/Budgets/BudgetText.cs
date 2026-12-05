@@ -40,6 +40,21 @@ public static class BudgetText
     }
 
     /// <summary>
+    /// e.g. <c>On pace for £455.00</c> when spending at its pace so far goes over by the end of the month, null when
+    /// it doesn't or is already over.
+    /// </summary>
+    /// <param name="status">The budget's status.</param>
+    public static string? GoingOver(BudgetStatus status)
+    {
+        if (!status.GoingOver)
+        {
+            return null;
+        }
+
+        return $"On pace for {CurrencyFormatter.Format(status.OnPaceFor)}";
+    }
+
+    /// <summary>
     /// What came in from the month before, null when nothing did.
     /// </summary>
     /// <param name="status">The budget's status.</param>

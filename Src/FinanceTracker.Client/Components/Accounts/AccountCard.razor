@@ -1,4 +1,5 @@
-@* One account's balances, its last 90 days and newest transactions, on the accounts page. *@
+@* One account's balances, its last 90 days and newest transactions, on the accounts page. The balance after
+   pending shows while money is still pending out. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts.Account
@@ -30,6 +31,13 @@
                 <div class="ft-label">Balance</div>
                 <MoneyText Value="@Account.AccountBalance" Typo="Typo.h5"/>
             </div>
+            @if (Account.PendingOut > 0)
+            {
+                <div>
+                    <div class="ft-label">After pending</div>
+                    <MoneyText Value="@Account.BalanceAfterPending" Typo="Typo.h6"/>
+                </div>
+            }
             @if (Account.AvailableBalance != Account.AccountBalance)
             {
                 <div>
