@@ -95,6 +95,12 @@ public sealed class SmtpMailSender : IMailSender
             resource.ContentId = image.ContentId;
         }
 
+        foreach (MailAttachment attachment in message.Attachments)
+        {
+            body.Attachments.Add(attachment.FileName, attachment.Content.ToArray(),
+                ContentType.Parse(attachment.ContentType));
+        }
+
         mime.Body = body.ToMessageBody();
         return mime;
     }

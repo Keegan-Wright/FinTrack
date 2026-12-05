@@ -1,0 +1,43 @@
+/* The tax year's dates and the calendar or tax year switch, on the section's right */
+.ft-year-review__kind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+}
+
+.ft-year-review__picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ft-year-review__picker ::deep .ft-year-review__label {
+    min-width: 4em;
+    text-align: center;
+}
+
+.ft-year-review__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Two sections side by side once there's room, stacked on phones and tablets */
+.ft-year-review__pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+@media (min-width: 960px) {
+    .ft-year-review__pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Small toggle items only pad by a few pixels, which crowds the words against the edges */
+.ft-year-review__kind ::deep .mud-toggle-item-size-small {
+    padding: 4px 12px;
+}

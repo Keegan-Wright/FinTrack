@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using FinanceTracker.Ai.Chat;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
+using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Ai.Providers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -30,6 +31,7 @@ public static class AiChatEndpoints
         public RouteGroupBuilder MapAiChatEndpoints()
         {
             api.MapPost(AiRoutes.Chat, AskAsync);
+            api.MapPost(AiRoutes.ReviewSummary, WriteReviewSummaryAsync);
 
             api.MapGet(AiRoutes.Conversations, ([FromServices] IAiConversationService service,
                     CancellationToken cancellationToken) =>
@@ -44,6 +46,40 @@ public static class AiChatEndpoints
             api.MapDelete($"{AiRoutes.Conversations}/{{id:guid}}", DeleteAsync);
 
             return api;
+        }
+    }
+
+    /// <summary>
+    /// Writes a summary of a review, see <see cref="IAiReviewSummaryService"/>. It's 400 for a month that doesn't
+    /// exist, 403 when AI isn't turned on, 409 when they already have an answer on its way and 503 when the provider
+    /// can't be reached.
+    /// </summary>
+    /// <param name="write">Which review.</param>
+    /// <param name="aiReviewSummaryService">Writes it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Results<Ok<AiReviewSummary>, ProblemHttpResult>> WriteReviewSummaryAsync(
+        WriteReviewSummary write, [FromServices] IAiReviewSummaryService aiReviewSummaryService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return TypedResults.Ok(await aiReviewSummaryService.WriteAsync(write, cancellationToken));
+        }
+        catch (ArgumentException ex)
+        {
+            return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (AiTurnedOffException ex)
+        {
+            return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (AiBusyException ex)
+        {
+            return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (AiProviderUnavailableException ex)
+        {
+            return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }
 

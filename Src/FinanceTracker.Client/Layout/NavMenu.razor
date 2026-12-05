@@ -37,6 +37,12 @@
         </MudNavLink>
         <MudNavLink Href="Reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">Reports
         </MudNavLink>
+        <MudNavLink Href="MonthlyReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EventNote">
+            Monthly review
+        </MudNavLink>
+        <MudNavLink Href="YearInReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.DateRange">
+            Year in review
+        </MudNavLink>
 
         @* Only while there's something to review, or the user is on the page clearing the last of it *@
         @if (ShowTransfersReview || ShowSubscriptionsReview)

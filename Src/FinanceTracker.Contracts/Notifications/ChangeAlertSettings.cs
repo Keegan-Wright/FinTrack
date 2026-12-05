@@ -22,6 +22,11 @@ public sealed class ChangeAlertSettings
     public int BillReminderDays { get; set; }
 
     /// <summary>
+    /// Whether the year in review follows the UK tax year from 6 April, rather than the calendar year.
+    /// </summary>
+    public bool YearInReviewByTaxYear { get; set; }
+
+    /// <summary>
     /// Tell them about money going out over this, null for never.
     /// </summary>
     public decimal? LargeTransactionOver { get; set; }

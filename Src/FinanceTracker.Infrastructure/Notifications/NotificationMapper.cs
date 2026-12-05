@@ -56,6 +56,8 @@ public static class NotificationMapper
         DomainKind.YearlyBillRenews => ContractKind.YearlyBillRenews,
         DomainKind.TrialEnds => ContractKind.TrialEnds,
         DomainKind.ContractEnds => ContractKind.ContractEnds,
+        DomainKind.MonthlyReview => ContractKind.MonthlyReview,
+        DomainKind.YearInReview => ContractKind.YearInReview,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -86,6 +88,8 @@ public static class NotificationMapper
         ContractKind.YearlyBillRenews => DomainKind.YearlyBillRenews,
         ContractKind.TrialEnds => DomainKind.TrialEnds,
         ContractKind.ContractEnds => DomainKind.ContractEnds,
+        ContractKind.MonthlyReview => DomainKind.MonthlyReview,
+        ContractKind.YearInReview => DomainKind.YearInReview,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

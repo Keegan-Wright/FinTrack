@@ -58,12 +58,46 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     /// <inheritdoc/>
     public Task<bool> NotifyAsync(NotificationKind kind, string key, string title, string message, string? link,
         CancellationToken cancellationToken) =>
-        RaiseAsync(kind, key, title, null, message, link, cancellationToken);
+        RaiseAsync(kind, key, title, null, message, link, null, cancellationToken);
 
     /// <inheritdoc/>
     public Task<bool> NotifyWithAmountsAsync(NotificationKind kind, string key, string title,
         string titleWithoutAmounts, string message, string? link, CancellationToken cancellationToken) =>
-        RaiseAsync(kind, key, title, titleWithoutAmounts, message, link, cancellationToken);
+        RaiseAsync(kind, key, title, titleWithoutAmounts, message, link, null, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<bool> NotifyWithExtrasAsync(NotificationKind kind, string key, string title,
+        string titleWithoutAmounts, string message, string? link, NotificationExtras extras,
+        CancellationToken cancellationToken) =>
+        RaiseAsync(kind, key, title, titleWithoutAmounts, message, link, extras, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<bool> IsWantedAsync(NotificationKind kind, string key, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        if (await context.Notifications.OwnedBy(UserId).AnyAsync(x => x.Key == key, cancellationToken))
+        {
+            return false;
+        }
+
+        NotificationSettings? settings = await context.NotificationSettings.OwnedBy(UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (NotificationSettings.IsInAppFor(settings, kind) || (settings is not null && settings.IsWebhooked(kind)))
+        {
+            return true;
+        }
+
+        if (await AddressIfEmailedAsync(context, settings, kind, cancellationToken) is not null)
+        {
+            return true;
+        }
+
+        List<PushDevice> devices = await DevicesIfPushedAsync(context, settings, kind, cancellationToken);
+        return devices.Count > 0;
+    }
 
     /// <summary>
     /// Raises it and sends it on, see <see cref="INotifier"/>.
@@ -74,9 +108,10 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     /// <param name="titleWithoutAmounts">Its heading without the money, null when it says none.</param>
     /// <param name="message">What it says.</param>
     /// <param name="link">Where in the app to deal with it, null for nowhere.</param>
+    /// <param name="extras">What it carries beside its message, null for nothing.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<bool> RaiseAsync(NotificationKind kind, string key, string title, string? titleWithoutAmounts,
-        string message, string? link, CancellationToken cancellationToken)
+        string message, string? link, NotificationExtras? extras, CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
@@ -126,7 +161,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
             await _notificationPublisher.NotificationAddedAsync(UserId);
         }
 
-        await SendOnAsync(context, settings, notification, address, webhooked, cancellationToken);
+        await SendOnAsync(context, settings, notification, address, webhooked, extras, cancellationToken);
         if (devices.Count > 0)
         {
             bool showAmounts = settings?.ShowAmountsOnLockScreen == true;
@@ -233,13 +268,15 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     /// <param name="notification">The notification.</param>
     /// <param name="address">Where to email it, null when it isn't emailed.</param>
     /// <param name="webhooked">Whether to post it to their webhook.</param>
+    /// <param name="extras">What it carries beside its message, null for nothing.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task SendOnAsync(FinanceTrackerContext context, NotificationSettings? settings,
-        Notification notification, string? address, bool webhooked, CancellationToken cancellationToken)
+        Notification notification, string? address, bool webhooked, NotificationExtras? extras,
+        CancellationToken cancellationToken)
     {
         if (address is not null)
         {
-            string? emailFailure = await EmailAsync(notification, address, cancellationToken);
+            string? emailFailure = await EmailAsync(notification, address, extras, cancellationToken);
             _metrics.NotificationEmailed(succeeded: emailFailure is null);
             settings ??= AddSettings(context);
             settings.RecordEmail(_timeProvider.UtcNow, emailFailure);
@@ -248,7 +285,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         // Only settings with a webhook post, see NotifyAsync
         if (webhooked && settings is not null)
         {
-            string? webhookFailure = await PostAsync(settings, notification, cancellationToken);
+            string? webhookFailure = await PostAsync(settings, notification, extras, cancellationToken);
             _metrics.NotificationPostedToWebhook(succeeded: webhookFailure is null);
             settings.RecordWebhook(_timeProvider.UtcNow, webhookFailure);
         }
@@ -300,14 +337,15 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
 
     /// <param name="notification">The notification.</param>
     /// <param name="address">Where to email it.</param>
+    /// <param name="extras">Figures and files for the email, null for none.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>Null when it was sent, otherwise why not.</returns>
-    private async Task<string?> EmailAsync(Notification notification, string address,
+    private async Task<string?> EmailAsync(Notification notification, string address, NotificationExtras? extras,
         CancellationToken cancellationToken)
     {
         try
         {
-            await _mailSender.SendAsync(await _notificationEmails.ForAsync(notification, address), cancellationToken);
+            await _mailSender.SendAsync(await _notificationEmails.ForAsync(notification, address, extras), cancellationToken);
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -321,13 +359,14 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     /// <param name="notification">The notification.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>Null when it was delivered, otherwise why not.</returns>
+    /// <param name="extras">Data for the webhook's body, null for none.</param>
     private async Task<string?> PostAsync(NotificationSettings settings, Notification notification,
-        CancellationToken cancellationToken)
+        NotificationExtras? extras, CancellationToken cancellationToken)
     {
         try
         {
             await _webhookSender.SendAsync(settings.WebhookUrl!, settings.WebhookSecret!,
-                WebhookPayload.For(notification, _publicAddress), cancellationToken);
+                WebhookPayload.For(notification, _publicAddress) with { Data = extras?.Data }, cancellationToken);
             return null;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

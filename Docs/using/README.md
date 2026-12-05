@@ -4,6 +4,7 @@
 - [Bills and yearly costs](bills-and-yearly-costs.md). What bills cost a year, their price changes, and putting money
   aside for what comes round quarterly or yearly.
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
+- [Monthly review](monthly-review.md). A look back at each month and year, and having it sent to you.
 - [Cash flow forecast](cash-flow-forecast.md). Your balance day by day ahead, and what's safe to spend until payday.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.

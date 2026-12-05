@@ -44,6 +44,12 @@ public sealed record WebhookPayload(
     };
 
     /// <summary>
+    /// What the notification carries for whatever reads it, e.g. a monthly review's figures, left out when null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Data { get; init; }
+
+    /// <summary>
     /// The body for a notification.
     /// </summary>
     /// <param name="notification">The notification.</param>

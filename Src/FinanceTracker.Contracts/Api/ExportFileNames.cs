@@ -23,6 +23,29 @@ public static class ExportFileNames
     public static string Statement(int year, int month) => $"fintrack-statement-{year:D4}-{month:D2}.pdf";
 
     /// <summary>
+    /// e.g. <c>fintrack-review-2026-10.pdf</c>, a monthly review.
+    /// </summary>
+    /// <param name="year">The year.</param>
+    /// <param name="month">The month the review is named after.</param>
+    public static string Review(int year, int month) => $"fintrack-review-{year:D4}-{month:D2}.pdf";
+
+    /// <summary>
+    /// e.g. <c>fintrack-review-2026.pdf</c> for a calendar year, or <c>fintrack-review-2026-2027-tax-year.pdf</c>
+    /// for the tax year starting in 2026.
+    /// </summary>
+    /// <param name="year">The year, the year it starts in for a tax year.</param>
+    /// <param name="taxYear">Whether it's the tax year.</param>
+    public static string YearReview(int year, bool taxYear)
+    {
+        if (taxYear)
+        {
+            return $"fintrack-review-{year:D4}-{year + 1:D4}-tax-year.pdf";
+        }
+
+        return $"fintrack-review-{year:D4}.pdf";
+    }
+
+    /// <summary>
     /// e.g. <c>fintrack-report-by-tag-2026-11-04.pdf</c>.
     /// </summary>
     public static string Report(ReportBreakdown breakdown, DateTimeOffset now)

@@ -1,0 +1,31 @@
+.ft-review__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Two sections side by side once there's room, stacked on phones and tablets */
+.ft-review__pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+@media (min-width: 960px) {
+    .ft-review__pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+::deep .ft-review__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+::deep .ft-review__untagged {
+    align-items: center;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}

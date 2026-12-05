@@ -44,6 +44,19 @@ public class NotificationSettingsTests
     }
 
     [Test]
+    public async Task ChangeYearInReview_ByTaxYear_FollowsTheTaxYear()
+    {
+        // Arrange
+        NotificationSettings settings = new(Guid.NewGuid());
+
+        // Act
+        settings.ChangeYearInReview(byTaxYear: true);
+
+        // Assert
+        await Assert.That(settings.YearInReviewByTaxYear).IsTrue();
+    }
+
+    [Test]
     public async Task RecordEmail_SentThenFailed_KeepsTheLatest()
     {
         // Arrange
@@ -220,6 +233,7 @@ public class NotificationSettingsTests
         using (Assert.Multiple())
         {
             await Assert.That(settings.InApp).IsEquivalentTo(Enum.GetValues<NotificationKind>());
+            await Assert.That(settings.YearInReviewByTaxYear).IsFalse();
             await Assert.That(settings.BudgetWarningPercent).IsEqualTo(80);
             await Assert.That(settings.BillReminderDays).IsEqualTo(3);
             await Assert.That(settings.LargeTransactionOver).IsNull();

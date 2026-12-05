@@ -1,0 +1,153 @@
+@* A short summary of the review shown, written by AI when the user asks, once they can use the chat. The model is
+   given the review's figures only, never transactions. Written afresh each time, nothing is kept. *@
+@using System.Net
+@using FinanceTracker.Ai.Contracts.Reviews
+@inherits AiStatusComponent
+@attribute [ModuleSlot(ModuleSlots.Review)]
+@inject IAiReviewSummaryService AiReviewSummaryService
+
+@if (CanChat)
+{
+    <Section Title="Summary" Caption="Written by AI from this review's figures, so check it against them">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.AutoAwesome"
+                       Disabled="@_writing" OnClick="@WriteAsync">
+                @ButtonText
+            </MudButton>
+        </Actions>
+        <ChildContent>
+            @if (_writing)
+            {
+                <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="Writing your summary"/>
+            }
+            else if (_failure is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@_failure</MudText>
+            }
+            else if (_summary is not null)
+            {
+                <MudText Typo="Typo.body1">@_summary.Text</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">Written by @_summary.Model</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    AI can sum up this review in a few sentences. It only sees the figures, not your transactions.
+                </MudText>
+            }
+        </ChildContent>
+    </Section>
+}
+
+@code {
+
+    /// <inheritdoc cref="ReviewSlot.Year"/>
+    [Parameter]
+    public int Year { get; set; }
+
+    /// <inheritdoc cref="ReviewSlot.Month"/>
+    [Parameter]
+    public int Month { get; set; }
+
+    /// <inheritdoc cref="ReviewSlot.TaxYear"/>
+    [Parameter]
+    public bool TaxYear { get; set; }
+
+    /// <summary>
+    /// What was written for the review shown, null until asked.
+    /// </summary>
+    private AiReviewSummary? _summary;
+
+    /// <summary>
+    /// Why the last summary couldn't be written, null when it was.
+    /// </summary>
+    private string? _failure;
+
+    /// <summary>
+    /// Whether a summary is being written. Not a save, so the page isn't blocked while it's written.
+    /// </summary>
+    private bool _writing;
+
+    /// <summary>
+    /// The review the summary is of, so moving to another clears it.
+    /// </summary>
+    private (int Year, int Month, bool TaxYear) _shown;
+
+    /// <summary>
+    /// The button's words, depending on whether there's a summary already.
+    /// </summary>
+    private string ButtonText
+    {
+        get
+        {
+            if (_writing)
+            {
+                return "Writing your summary";
+            }
+
+            if (_summary is null)
+            {
+                return "Write a summary";
+            }
+
+            return "Write it again";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        (int Year, int Month, bool TaxYear) review = (Year, Month, TaxYear);
+        if (review == _shown)
+        {
+            return;
+        }
+
+        _shown = review;
+        _summary = null;
+        _failure = null;
+    }
+
+    /// <summary>
+    /// Asks AI for a summary of the review shown.
+    /// </summary>
+    private async Task WriteAsync()
+    {
+        (int Year, int Month, bool TaxYear) review = _shown;
+        _writing = true;
+        _failure = null;
+        try
+        {
+            AiReviewSummary summary = await AiReviewSummaryService.WriteAsync(
+                new WriteReviewSummary { Year = review.Year, Month = review.Month, TaxYear = review.TaxYear },
+                CancellationToken.None);
+
+            // Only if the user is still on the same review
+            if (review == _shown)
+            {
+                _summary = summary;
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            _failure = FailureText(ex.StatusCode);
+        }
+        finally
+        {
+            _writing = false;
+        }
+    }
+
+    /// <summary>
+    /// What's said when a summary couldn't be written.
+    /// </summary>
+    /// <param name="status">What the server said.</param>
+    private static string FailureText(HttpStatusCode? status) => status switch
+    {
+        HttpStatusCode.Conflict => "AI is still answering something else. Try again once it's done.",
+        HttpStatusCode.ServiceUnavailable => "AI couldn't be reached. Try again later.",
+        HttpStatusCode.Forbidden => "AI is turned off, so it can't write a summary.",
+        _ => "Couldn't write a summary. Try again."
+    };
+
+}

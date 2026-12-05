@@ -157,6 +157,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         DomainNotificationSettings stored = await FindOrAddSettingsAsync(context, cancellationToken);
 
         stored.ChangeAlerts(alerts.BudgetWarningPercent, alerts.BillReminderDays, alerts.LargeTransactionOver);
+        stored.ChangeYearInReview(alerts.YearInReviewByTaxYear);
         stored.WatchBalances(await BelowByAccountAsync(context, alerts.LowBalance, cancellationToken));
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "changed", "alerts");
@@ -423,6 +424,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             HasPushDevices = await context.PushDevices.OwnedBy(UserId).AnyAsync(cancellationToken),
             BudgetWarningPercent = settings.BudgetWarningPercent,
             BillReminderDays = settings.BillReminderDays,
+            YearInReviewByTaxYear = settings.YearInReviewByTaxYear,
             LargeTransactionOver = settings.LargeTransactionOver,
             LowBalance = await LowBalanceAsync(context, settings, cancellationToken)
         };

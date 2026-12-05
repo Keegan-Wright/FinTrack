@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205130109_BillPriceHistoryAndYearlyCosts";
+    public override string LastMigrationId => "20261205153614_MonthlyReview";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1054,6 +1054,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("WebhookUrl")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<bool>("YearInReviewByTaxYear")
+                    .HasColumnType("boolean");
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_lowBalanceAlerts", "FinanceTracker.Domain.Notifications.NotificationSettings._lowBalanceAlerts#LowBalanceAlert", b1 =>
                     {

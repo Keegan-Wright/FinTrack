@@ -2,9 +2,11 @@ using FinanceTracker.Ai.Backup;
 using FinanceTracker.Ai.Chat;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
+using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Ai.Mcp;
 using FinanceTracker.Ai.Persistence;
 using FinanceTracker.Ai.Providers.Ollama;
+using FinanceTracker.Ai.Reviews;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Ai.Tools;
 using FinanceTracker.Infrastructure.Common.Encryption;
@@ -39,6 +41,7 @@ public static class AiModuleExtensions
             builder.Services.AddScoped<IAiModelSettingsService, AiModelSettingsService>();
             builder.Services.AddScoped<IAiConversationService, AiConversationService>();
             builder.Services.AddScoped<IAiChatService, AiChatService>();
+            builder.Services.AddScoped<IAiReviewSummaryService, AiReviewSummaryService>();
             builder.Services.AddScoped<IConversationService, ConversationService>();
             builder.Services.AddSingleton<IAnswersInProgress, AnswersInProgress>();
             builder.Services.AddOpenTelemetry()

@@ -47,6 +47,19 @@ public static class ExportEndpoints
                 TypedResults.Stream(stream => service.WriteStatementAsync(year, month, stream, cancellationToken),
                     "application/pdf", ExportFileNames.Statement(year, month)));
 
+            // The monthly review as a PDF, see IExportsService.WriteReviewAsync
+            exports.MapGet("review/{year:int:range(2000,2100)}/{month:int:range(1,12)}", (int year, int month,
+                    IExportsService exportsService, CancellationToken cancellationToken) =>
+                TypedResults.Stream(stream => exportsService.WriteReviewAsync(year, month, stream, cancellationToken),
+                    "application/pdf", ExportFileNames.Review(year, month)));
+
+            // The year in review as a PDF, see IExportsService.WriteYearReviewAsync
+            exports.MapGet("year-review/{year:int:range(2000,2100)}", (int year, bool? taxYear,
+                    IExportsService exportsService, CancellationToken cancellationToken) =>
+                TypedResults.Stream(stream => exportsService.WriteYearReviewAsync(year, taxYear == true, stream,
+                        cancellationToken),
+                    "application/pdf", ExportFileNames.YearReview(year, taxYear == true)));
+
             // A PDF of the reports page's breakdown for its filters, POST as the filters go in the body
             exports.MapPost("report", (ExportReport request, IExportsService service, TimeProvider timeProvider,
                     CancellationToken cancellationToken) =>

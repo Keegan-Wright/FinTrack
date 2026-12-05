@@ -5,6 +5,18 @@
         <p style="@EmailStyles.Eyebrow color: @Accent;">@Label</p>
         <h1 style="@EmailStyles.Heading">@Title</h1>
         <p style="@EmailStyles.Body">@Message</p>
+        @if (Figures is { Count: > 0 })
+        {
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 16px;">
+                @foreach (EmailFigure figure in Figures)
+                {
+                    <tr>
+                        <td style="@EmailStyles.FigureLabel">@figure.Label</td>
+                        <td style="@EmailStyles.FigureValue">@figure.Value</td>
+                    </tr>
+                }
+            </table>
+        }
         @if (Link is null)
         {
             <p style="@EmailStyles.Body margin-bottom: 0;">Open FinTrack to see it.</p>
@@ -51,6 +63,12 @@
     /// </summary>
     [Parameter]
     public Uri? Link { get; set; }
+
+    /// <summary>
+    /// Figures listed under the message, e.g. a review's, null for none.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<EmailFigure>? Figures { get; set; }
 
     /// <inheritdoc cref="EmailFooter.Settings"/>
     [Parameter]

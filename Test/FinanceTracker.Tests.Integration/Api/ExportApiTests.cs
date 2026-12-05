@@ -210,6 +210,43 @@ public class ExportApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task Review_IsAPdf()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
+            .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
+                new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP" }));
+        IExportsService service = ApiFor(user).Get<IExportsService>();
+        DateTime now = DateTime.UtcNow;
+        using MemoryStream pdf = new();
+
+        // Act
+        await service.WriteReviewAsync(now.Year, now.Month, pdf, CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(pdf.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task YearReview_IsAPdf(bool taxYear)
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IExportsService service = ApiFor(user).Get<IExportsService>();
+        using MemoryStream pdf = new();
+
+        // Act
+        await service.WriteYearReviewAsync(DateTime.Now.Year, taxYear, pdf, CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(pdf.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
+    [Test]
     [Arguments(ReportBreakdown.OverTime)]
     [Arguments(ReportBreakdown.ByAccount)]
     [Arguments(ReportBreakdown.ByTag)]

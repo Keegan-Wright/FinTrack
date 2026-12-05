@@ -24,4 +24,10 @@ public static class ModuleSlots
     /// Your profile, after the app's own sections.
     /// </summary>
     public const string Profile = "Profile";
+
+    /// <summary>
+    /// The monthly review and year in review, under the period's heading. Given the period, see
+    /// <see cref="ReviewSlot"/>.
+    /// </summary>
+    public const string Review = "Review";
 }

@@ -35,6 +35,8 @@ public static class NotificationKindStyle
         NotificationKind.YearlyBillRenews => "Bills",
         NotificationKind.TrialEnds => "Bills",
         NotificationKind.ContractEnds => "Bills",
+        NotificationKind.MonthlyReview => "Monthly review",
+        NotificationKind.YearInReview => "Year in review",
         _ => "Notification"
     };
 
@@ -66,6 +68,8 @@ public static class NotificationKindStyle
         NotificationKind.YearlyBillRenews => LightPalette.Primary,
         NotificationKind.TrialEnds => LightPalette.Warning,
         NotificationKind.ContractEnds => LightPalette.Primary,
+        NotificationKind.MonthlyReview => LightPalette.Primary,
+        NotificationKind.YearInReview => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

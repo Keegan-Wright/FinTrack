@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinanceTracker.Ai.Contracts.Chat;
+using FinanceTracker.Ai.Contracts.Reviews;
 
 namespace FinanceTracker.Ai.Contracts;
 
@@ -19,4 +20,6 @@ namespace FinanceTracker.Ai.Contracts;
 [JsonSerializable(typeof(RenameAiConversation))]
 [JsonSerializable(typeof(AskAi))]
 [JsonSerializable(typeof(AiChatUpdate))]
+[JsonSerializable(typeof(WriteReviewSummary))]
+[JsonSerializable(typeof(AiReviewSummary))]
 public sealed partial class AiJsonContext : JsonSerializerContext;

@@ -163,6 +163,11 @@ public static class ApiRoutes
     public const string Reports = "api/reports";
 
     /// <summary>
+    /// <see cref="Services.IReviewService"/>.
+    /// </summary>
+    public const string Reviews = "api/reviews";
+
+    /// <summary>
     /// <see cref="Services.IRulesService"/>.
     /// </summary>
     public const string Rules = "api/rules";

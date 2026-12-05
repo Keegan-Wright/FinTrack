@@ -40,6 +40,8 @@ public static class NotificationKindText
         NotificationKind.YearlyBillRenews => "A yearly bill renewing in 2 weeks",
         NotificationKind.TrialEnds => "A free trial ending in 2 days",
         NotificationKind.ContractEnds => "A contract ending in 5 weeks",
+        NotificationKind.MonthlyReview => "Your monthly review, once a month ends",
+        NotificationKind.YearInReview => "Your year in review, once a year ends",
         _ => kind.ToString()
     };
 
@@ -70,6 +72,8 @@ public static class NotificationKindText
         NotificationKind.YearlyBillRenews => Icons.Material.Outlined.EventRepeat,
         NotificationKind.TrialEnds => Icons.Material.Outlined.HourglassBottom,
         NotificationKind.ContractEnds => Icons.Material.Outlined.Handshake,
+        NotificationKind.MonthlyReview => Icons.Material.Outlined.EventNote,
+        NotificationKind.YearInReview => Icons.Material.Outlined.EventNote,
         _ => Icons.Material.Outlined.Notifications
     };
 }

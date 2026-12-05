@@ -2,6 +2,7 @@ using Bunit;
 #if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
+using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Client.Ai;
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
 #endif
@@ -53,6 +54,7 @@ public abstract class ComponentTestBase : BunitContext
         Services.AddSingleton(Substitute.For<IAiModelSettingsService>());
         Services.AddSingleton(Substitute.For<IAiConversationService>());
         Services.AddSingleton(Substitute.For<IAiChatService>());
+        Services.AddSingleton(Substitute.For<IAiReviewSummaryService>());
 #endif
         Services.TryAddSingleton<IClientModules, NoClientModules>();
     }

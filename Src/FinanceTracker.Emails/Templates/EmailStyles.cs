@@ -62,6 +62,20 @@ public static class EmailStyles
         $"{Font} margin: 0; font-size: 13px; line-height: 1.5; color: {LightPalette.TextSecondary};";
 
     /// <summary>
+    /// A figure's label in the list under the message.
+    /// </summary>
+    public static string FigureLabel { get; } =
+        $"{Font} padding: 6px 12px 6px 0; font-size: 15px; color: {LightPalette.TextSecondary}; " +
+        $"border-bottom: 1px solid {LightPalette.Divider};";
+
+    /// <summary>
+    /// A figure's value in the list under the message.
+    /// </summary>
+    public static string FigureValue { get; } =
+        $"{Font} padding: 6px 0; font-size: 15px; font-weight: 600; text-align: right; " +
+        $"color: {LightPalette.TextPrimary}; border-bottom: 1px solid {LightPalette.Divider};";
+
+    /// <summary>
     /// A link in the text.
     /// </summary>
     public static string Link { get; } = $"color: {LightPalette.Primary}; text-decoration: underline;";
