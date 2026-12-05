@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
@@ -295,6 +297,48 @@ public class ScreenshotTests : UiTestBase
         await page.WaitForTimeoutAsync(500);
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"yearly-costs-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task BudgetMoves_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the budgets docs, coffee tagged by the rule, with money moved in from a treats budget
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        ApiSession api = ApiFor(user);
+        await api.Get<IRulesService>().ApplyRuleToExistingAsync(Scenario.RuleMappings[ScreenshotUser.RuleName],
+            CancellationToken);
+        Classification coffeeTag = await api.Get<IClassificationService>()
+            .GetAllCustomClassificationsAsync(CancellationToken)
+            .SingleAsync(static x => x.Tag == "Coffee", CancellationToken);
+        Classification treatsTag = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Treats" }, CancellationToken);
+        IBudgetsService budgets = api.Get<IBudgetsService>();
+        Budget coffee = await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "Coffee", TagIds = [coffeeTag.ClassificationId], MonthlyLimit = 30m
+        }, CancellationToken);
+        Budget treats = await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "Treats", TagIds = [treatsTag.ClassificationId], MonthlyLimit = 60m
+        }, CancellationToken);
+        await budgets.MoveMoneyAsync(new MoveBudgetMoney
+        {
+            FromBudgetId = treats.Id, ToBudgetId = coffee.Id, Amount = 20m, Note = "More coffee than planned"
+        }, CancellationToken);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Budgets");
+        await page.GetByText("Treats to Coffee").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"budget-moves-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert

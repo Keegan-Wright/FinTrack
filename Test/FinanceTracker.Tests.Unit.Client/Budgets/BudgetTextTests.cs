@@ -177,4 +177,44 @@ public class BudgetTextTests
             ExpectedByNow = expected,
             OnPace = spent <= expected
         };
+
+    [Test]
+    [Arguments(30, "Includes £30.00 moved in")]
+    [Arguments(-30, "£30.00 moved out")]
+    public async Task Moved_SaysWhichWay(int moved, string expected)
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        // Act & Assert
+        await Assert.That(BudgetText.Moved(new BudgetStatus { Name = "Groceries", Moved = moved }))
+            .IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Moved_NothingMoved_SaysNothing() =>
+        await Assert.That(BudgetText.Moved(new BudgetStatus { Name = "Groceries" })).IsNull();
+
+    [Test]
+    public async Task MoveDetail_SaysWhenWhyAndWho()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetMove move = new()
+        {
+            FromBudgetName = "Fun",
+            ToBudgetName = "Groceries",
+            Amount = 30m,
+            Note = "Food shop ran over",
+            MovedAt = new DateTime(2026, 3, 3, 12, 0, 0, DateTimeKind.Utc),
+            MovedBy = "Jane Doe"
+        };
+
+        // Act & Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(BudgetText.MoveTitle(move)).IsEqualTo("Fun to Groceries");
+            await Assert.That(BudgetText.MoveDetail(move)).IsEqualTo("3 Mar · Food shop ran over · by Jane Doe");
+        }
+    }
 }

@@ -110,6 +110,10 @@ public sealed class BackupWriter : IBackupWriter
             _budgetsService.GetBudgetsAsync(cancellationToken).Where(static x => x.SharedBy is null),
             cancellationToken);
 
+        // Money moved to or from their own budgets
+        files["budget-moves.json"] = await WriteListAsync(zip, "budget-moves.json",
+            _budgetsService.GetMovesAsync(cancellationToken), cancellationToken);
+
         // Their own, not those someone else shares with them
         files["debts.json"] = await WriteListAsync(zip, "debts.json",
             _debtsService.GetDebtsAsync(cancellationToken).Where(static x => x.SharedBy is null),

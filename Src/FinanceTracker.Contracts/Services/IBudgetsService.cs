@@ -51,7 +51,28 @@ public interface IBudgetsService
     Task<Budget> UpdateBudgetAsync(Guid id, SaveBudget budget, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Deletes one of the user's budgets. Its transactions keep their tags.
+    /// Every move to or from the user's own budgets, newest first.
+    /// </summary>
+    IAsyncEnumerable<BudgetMove> GetMovesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves money from one budget to another in the current month. Both must be running and the user's to change.
+    /// Validate the request with <see cref="Validation.MoveBudgetMoneyValidator"/> first.
+    /// </summary>
+    /// <returns>The move as stored.</returns>
+    /// <exception cref="NotFoundException">The user can't see or change one of the budgets.</exception>
+    /// <exception cref="InvalidOperationException">One of the budgets hadn't started by this month.</exception>
+    Task<BudgetMove> MoveMoneyAsync(MoveBudgetMoney move, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Undoes a move made in the current month, so both budgets have what they had before it.
+    /// </summary>
+    /// <exception cref="NotFoundException">There's no move with <paramref name="id"/> the user can undo.</exception>
+    Task UndoMoveAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes one of the user's budgets. Its transactions keep their tags, and money moved to or from it goes with
+    /// it, so the other budgets' months are as if it was never moved.
     /// </summary>
     /// <exception cref="NotFoundException">The user has no budget with <paramref name="id"/>.</exception>
     Task DeleteBudgetAsync(Guid id, CancellationToken cancellationToken);

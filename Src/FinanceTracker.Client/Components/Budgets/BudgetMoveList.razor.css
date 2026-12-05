@@ -1,0 +1,5 @@
+/* Budget names and notes can be long, so they wrap rather than pushing the amount and undo off a phone screen */
+.ft-list__main ::deep .ft-move__title,
+.ft-list__main ::deep .ft-move__detail {
+    overflow-wrap: anywhere;
+}

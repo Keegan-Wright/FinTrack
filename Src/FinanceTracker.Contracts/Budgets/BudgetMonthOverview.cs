@@ -40,6 +40,12 @@ public class BudgetMonthOverview
     public List<BudgetStatus> Budgets { get; init; } = [];
 
     /// <summary>
+    /// Money moved between the budgets that month, newest first.
+    /// </summary>
+    [Description("Money moved between the budgets that month, newest first")]
+    public List<BudgetMove> Moves { get; init; } = [];
+
+    /// <summary>
     /// Money out that month that no budget covers, less card refunds (money in the bank calls a purchase), never
     /// below 0.
     /// </summary>

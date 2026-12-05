@@ -118,6 +118,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<Budget> Budgets { get; private set; }
 
     /// <summary>
+    /// Money moved between budgets' months.
+    /// </summary>
+    public DbSet<BudgetMove> BudgetMoves { get; private set; }
+
+    /// <summary>
     /// Users' bills.
     /// </summary>
     public DbSet<Bill> Bills { get; private set; }

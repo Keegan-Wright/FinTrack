@@ -17,7 +17,9 @@ using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
+using BudgetMove = FinanceTracker.Contracts.Budgets.BudgetMove;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
+using DomainBudgetMove = FinanceTracker.Domain.Budgeting.BudgetMove;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 
 namespace FinanceTracker.Infrastructure.Budgets;
@@ -63,7 +65,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         // Their own and those shared with them, in their own pay periods
-        List<VisibleItem<DomainBudget>> running = (await VisibleAsync(context, cancellationToken))
+        List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
+        List<VisibleItem<DomainBudget>> running = visible
             .Where(x => x.Item.FirstMonth <= target)
             .ToList();
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, running, cancellationToken);
@@ -74,10 +77,14 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, BudgetSpending> spending =
             await SpendingAsync(context, running, sharing, target, calendar, cancellationToken);
 
+        // Every move to or from them, whoever made it and wherever it went, as each is part of what a budget has
+        List<DomainBudgetMove> moves =
+            await MovesOfAsync(context, running.Select(static x => x.Item.Id).ToList(), cancellationToken);
+
         List<BudgetStatus> statuses = running
             .Select(x => BudgetMapper.ToContract(x.Item,
                 BudgetCalculator.ForMonth(x.Item, spending[x.Item.Id].Transactions, target, timeZone, today,
-                    calendar, spending[x.Item.Id].ShownCopies)!,
+                    calendar, spending[x.Item.Id].ShownCopies, moves)!,
                 sharing[x.Item.Id]))
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -89,13 +96,21 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             await LoadTransactionsAsync(context, OwnTransactions(context), [], target, calendar, cancellationToken);
 
         PayPeriod period = calendar.Named(target.Year, target.Month);
+        bool isCurrent = target == BudgetCalculator.MonthOf(today, calendar);
+        List<DomainBudgetMove> movesThisMonth = moves
+            .Where(x => x.Month == target)
+            .OrderByDescending(static x => x.Created)
+            .ToList();
+
         return new BudgetMonthOverview
         {
             Month = target.FirstDay,
             Start = period.Start,
             End = period.End,
-            IsCurrent = target == BudgetCalculator.MonthOf(today, calendar),
+            IsCurrent = isCurrent,
             Budgets = statuses,
+            Moves = await MovesToContractAsync(context, movesThisMonth, visible, target, isCurrent,
+                cancellationToken),
             Unbudgeted = BudgetCalculator.Unbudgeted(own, ownSpending, target, timeZone, calendar)
         };
     }
@@ -204,6 +219,80 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <inheritdoc/>
+    public async IAsyncEnumerable<BudgetMove> GetMovesAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
+        List<Guid> own = visible.Where(static x => x.IsOwn).Select(static x => x.Item.Id).ToList();
+
+        List<DomainBudgetMove> moves = (await MovesOfAsync(context, own, cancellationToken))
+            .OrderByDescending(static x => x.Created)
+            .ToList();
+
+        BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
+
+        foreach (BudgetMove move in await MovesToContractAsync(context, moves, visible, currentMonth,
+                     isCurrent: true, cancellationToken))
+        {
+            yield return move;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<BudgetMove> MoveMoneyAsync(MoveBudgetMoney move, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Both theirs to change, so a shared budget only moves money for those it's shared with to change
+        List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
+        VisibleItem<DomainBudget> from = ChangeableIn(visible, move.FromBudgetId);
+        VisibleItem<DomainBudget> to = ChangeableIn(visible, move.ToBudgetId);
+
+        // Only this month, the months before stay as they were
+        BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
+        if (from.Item.FirstMonth > currentMonth || to.Item.FirstMonth > currentMonth)
+        {
+            throw new DomainRuleException("Money can only be moved between budgets that have started.");
+        }
+
+        DomainBudgetMove added = new(UserId, currentMonth, from.Item.Id, to.Item.Id, move.Amount, move.Note);
+        context.BudgetMoves.Add(added);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        Logger.LogChanged(UserId, "created", "budget move", added.Id);
+
+        List<BudgetMove> moved = await MovesToContractAsync(context, [added], visible, currentMonth,
+            isCurrent: true, cancellationToken);
+
+        return moved.Single();
+    }
+
+    /// <inheritdoc/>
+    public async Task UndoMoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        DomainBudgetMove? move = await context.BudgetMoves.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
+        BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
+
+        if (move is null || !CanUndo(move, visible.ToDictionary(static x => x.Item.Id), currentMonth, isCurrent: true))
+        {
+            throw new NotFoundException($"No budget move {id} the user can undo was found.");
+        }
+
+        context.BudgetMoves.Remove(move);
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "deleted", "budget move", id);
+    }
+
+    /// <inheritdoc/>
     public async Task DeleteBudgetAsync(Guid id, CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
@@ -214,6 +303,125 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         context.Budgets.Remove(budget);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "budget", id);
+    }
+
+    /// <summary>
+    /// The name a move gives a budget the user can't see.
+    /// </summary>
+    internal const string HiddenBudgetName = "Another budget";
+
+    /// <summary>
+    /// Every move to or from <paramref name="budgetIds"/>, whoever made it.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="budgetIds">The budgets.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static Task<List<DomainBudgetMove>> MovesOfAsync(FinanceTrackerContext context, List<Guid> budgetIds,
+        CancellationToken cancellationToken) =>
+        context.BudgetMoves.AsNoTracking()
+            .Where(x => budgetIds.Contains(x.FromBudgetId) || budgetIds.Contains(x.ToBudgetId))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// <paramref name="moves"/> as the user sees them, in the order given. A budget they can't see is named as
+    /// <see cref="HiddenBudgetName"/>, and someone else's move says whose.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="moves">The moves.</param>
+    /// <param name="visible">Every budget the user sees.</param>
+    /// <param name="currentMonth">The current month, the only one whose moves can be undone.</param>
+    /// <param name="isCurrent">Whether the moves can be from the current month, false for an earlier or later one's.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<BudgetMove>> MovesToContractAsync(FinanceTrackerContext context,
+        List<DomainBudgetMove> moves, List<VisibleItem<DomainBudget>> visible, BudgetMonth currentMonth,
+        bool isCurrent, CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, VisibleItem<DomainBudget>> byId = visible.ToDictionary(static x => x.Item.Id);
+        List<Guid> others = moves.Select(static x => x.UserId).Where(x => x != UserId).Distinct().ToList();
+        Dictionary<Guid, string> names = [];
+        if (others.Count > 0)
+        {
+            names = (await context.Users.AsNoTracking()
+                    .Where(x => others.Contains(x.Id))
+                    .ToListAsync(cancellationToken))
+                .ToDictionary(static x => x.Id, PersonNames.Full);
+        }
+
+        return moves.Select(x => new BudgetMove
+            {
+                Id = x.Id,
+                Month = x.MonthStart,
+                FromBudgetId = x.FromBudgetId,
+                FromBudgetName = NameOf(byId, x.FromBudgetId),
+                ToBudgetId = x.ToBudgetId,
+                ToBudgetName = NameOf(byId, x.ToBudgetId),
+                Amount = x.Amount,
+                Note = x.Note,
+                MovedAt = DateTime.SpecifyKind(x.Created, DateTimeKind.Utc),
+                MovedBy = x.UserId == UserId ? null : names.GetValueOrDefault(x.UserId),
+                CanUndo = CanUndo(x, byId, currentMonth, isCurrent)
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// What budget <paramref name="budgetId"/> is called, or <see cref="HiddenBudgetName"/> when the user can't see
+    /// it.
+    /// </summary>
+    /// <param name="visible">Every budget the user sees, by id.</param>
+    /// <param name="budgetId">The budget.</param>
+    private static string NameOf(Dictionary<Guid, VisibleItem<DomainBudget>> visible, Guid budgetId)
+    {
+        if (visible.TryGetValue(budgetId, out VisibleItem<DomainBudget>? budget))
+        {
+            return budget.Item.Name;
+        }
+
+        return HiddenBudgetName;
+    }
+
+    /// <summary>
+    /// Whether the user can undo <paramref name="move"/>. It's in the current month, and both its budgets are theirs to
+    /// change.
+    /// </summary>
+    /// <param name="move">The move.</param>
+    /// <param name="visible">Every budget the user sees, by id.</param>
+    /// <param name="currentMonth">The current month.</param>
+    /// <param name="isCurrent">Whether moves of the current month are being looked at at all.</param>
+    private static bool CanUndo(DomainBudgetMove move, Dictionary<Guid, VisibleItem<DomainBudget>> visible,
+        BudgetMonth currentMonth, bool isCurrent)
+    {
+        if (!isCurrent || move.Month != currentMonth)
+        {
+            return false;
+        }
+
+        return CanChange(visible, move.FromBudgetId) && CanChange(visible, move.ToBudgetId);
+    }
+
+    /// <summary>
+    /// Whether budget <paramref name="budgetId"/> is one the user sees and can change.
+    /// </summary>
+    /// <param name="visible">Every budget the user sees, by id.</param>
+    /// <param name="budgetId">The budget.</param>
+    private static bool CanChange(Dictionary<Guid, VisibleItem<DomainBudget>> visible, Guid budgetId) =>
+        visible.TryGetValue(budgetId, out VisibleItem<DomainBudget>? budget) && budget.CanChange;
+
+    /// <summary>
+    /// Budget <paramref name="budgetId"/> from <paramref name="visible"/>, when the user can change it.
+    /// </summary>
+    /// <param name="visible">Every budget the user sees.</param>
+    /// <param name="budgetId">The budget.</param>
+    /// <exception cref="NotFoundException">They can't see it, or can't change it.</exception>
+    private static VisibleItem<DomainBudget> ChangeableIn(List<VisibleItem<DomainBudget>> visible, Guid budgetId)
+    {
+        VisibleItem<DomainBudget>? budget = visible.SingleOrDefault(x => x.Item.Id == budgetId);
+        if (budget is null || !budget.CanChange)
+        {
+            throw new NotFoundException($"No budget {budgetId} the user can see or change was found.");
+        }
+
+        return budget;
     }
 
     /// <summary>

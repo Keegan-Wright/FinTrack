@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205153614_MonthlyReview";
+    public override string LastMigrationId => "20261205231150_BudgetMoves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -308,6 +308,62 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("Budgets");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Budgeting.BudgetMove", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Amount")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("FromBudgetId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("MonthStart")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("ToBudgetId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FromBudgetId");
+
+                b.HasIndex("ToBudgetId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("BudgetMoves");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -2953,6 +3009,27 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Budgeting.Budget", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Budgeting.BudgetMove", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Budgeting.Budget", null)
+                    .WithMany()
+                    .HasForeignKey("FromBudgetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Budgeting.Budget", null)
+                    .WithMany()
+                    .HasForeignKey("ToBudgetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

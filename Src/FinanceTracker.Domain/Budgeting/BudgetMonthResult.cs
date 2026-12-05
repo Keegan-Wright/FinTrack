@@ -30,9 +30,15 @@ public sealed record BudgetMonthResult(
     public const int PaceSettlesAfterDays = 5;
 
     /// <summary>
-    /// What can be spent this month, the limit and what was carried in.
+    /// Money moved to it this month less money moved from it, see <see cref="BudgetMove"/>. Negative when more went out
+    /// than came in.
     /// </summary>
-    public decimal Available => Limit + CarriedIn;
+    public decimal Moved { get; init; }
+
+    /// <summary>
+    /// What can be spent this month, the limit, what was carried in and what was moved.
+    /// </summary>
+    public decimal Available => Limit + CarriedIn + Moved;
 
     /// <summary>
     /// What's left, negative when overspent.

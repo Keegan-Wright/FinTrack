@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Classifications;
@@ -136,6 +137,62 @@ public class PlanningSharingTests : InfrastructureTestBase
                 CancellationToken));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Budgets(Alex).DeleteBudgetAsync(budget.Id, CancellationToken));
+        }
+    }
+
+    [Test]
+    public async Task ASharedBudget_ReadOnly_AlexCantMoveMoneyToOrFromIt()
+    {
+        // Arrange
+        Budget sams = await Budgets(Sam).AddBudgetAsync(new SaveBudget
+        {
+            Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m
+        }, CancellationToken);
+        Budget alexs = await Budgets(Alex).AddBudgetAsync(new SaveBudget
+        {
+            Name = "Fun", TagIds = [Tag("alex-food")], MonthlyLimit = 100m
+        }, CancellationToken);
+        await ShareAsync(SharedItemKind.Budget, sams.Id, ShareMode.ReadOnly);
+
+        // Act & Assert
+        using (Assert.Multiple())
+        {
+            await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Alex).MoveMoneyAsync(
+                new MoveBudgetMoney { FromBudgetId = alexs.Id, ToBudgetId = sams.Id, Amount = 20m },
+                CancellationToken));
+            await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Alex).MoveMoneyAsync(
+                new MoveBudgetMoney { FromBudgetId = sams.Id, ToBudgetId = alexs.Id, Amount = 20m },
+                CancellationToken));
+        }
+    }
+
+    [Test]
+    public async Task ASharedBudget_ChangesAllowed_AlexMovesMoneyToIt_AndSamSeesWhoFromAnotherBudget()
+    {
+        // Arrange
+        Budget sams = await Budgets(Sam).AddBudgetAsync(new SaveBudget
+        {
+            Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m
+        }, CancellationToken);
+        Budget alexs = await Budgets(Alex).AddBudgetAsync(new SaveBudget
+        {
+            Name = "Fun", TagIds = [Tag("alex-food")], MonthlyLimit = 100m
+        }, CancellationToken);
+        await ShareAsync(SharedItemKind.Budget, sams.Id, ShareMode.AllowChanges);
+
+        // Act
+        await Budgets(Alex).MoveMoneyAsync(
+            new MoveBudgetMoney { FromBudgetId = alexs.Id, ToBudgetId = sams.Id, Amount = 20m }, CancellationToken);
+
+        // Assert, Sam doesn't see Alex's Fun budget, so neither its name nor undoing the move
+        BudgetMonthOverview asSam = await ThisMonthAsync(Sam);
+        BudgetMove move = asSam.Moves.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(asSam.Budgets.Single().Available).IsEqualTo(420m);
+            await Assert.That((move.FromBudgetName, move.ToBudgetName, move.MovedBy, move.CanUndo))
+                .IsEqualTo(("Another budget", "Groceries", (string?)"Alex Smith", false));
+            await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Sam).UndoMoveAsync(move.Id, CancellationToken));
         }
     }
 

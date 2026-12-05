@@ -7,12 +7,26 @@
     <div class="ft-budget__line">
         <MudText Typo="Typo.body2" Class="ft-budget__name">@Status.Name</MudText>
         <MudText Typo="Typo.body2" Class="ft-money" Color="@RemainingColor">@BudgetText.Remaining(Status)</MudText>
+        @if (CanCover)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.SwapHoriz"
+                       OnClick="@(() => OnMove.InvokeAsync(-Status.Remaining))"
+                       aria-label="@($"Cover from another budget for {Status.Name}")">Cover from
+            </MudButton>
+        }
         @if (Editable && Status.CanChange)
         {
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Status.Name}")">
                 <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                @if (CanMove)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.SwapHoriz" OnClick="@(() => OnMove.InvokeAsync(0m))">
+                        Move money
+                    </MudMenuItem>
+                }
                 @* Only its owner deletes it *@
                 @if (Status.SharedBy is null)
                 {
@@ -67,6 +81,10 @@
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary">@carried</MudText>
         }
+        @if (BudgetText.Moved(Status) is { } moved)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@moved</MudText>
+        }
     </div>
 </div>
 
@@ -106,6 +124,22 @@
     /// Called when the user asks to delete it.
     /// </summary>
     [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Whether there are other budgets to move money from, this month's that the user can change.
+    /// </summary>
+    [Parameter] public bool CanMove { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to move money to it, with how much to start with, what covers the overspend for
+    /// <c>Cover from</c>, 0 otherwise.
+    /// </summary>
+    [Parameter] public EventCallback<decimal> OnMove { get; set; }
+
+    /// <summary>
+    /// Whether to offer covering its overspend from another budget.
+    /// </summary>
+    private bool CanCover => Editable && Status.CanChange && CanMove && Status.Remaining < 0;
 
     /// <summary>
     /// Red when overspent.

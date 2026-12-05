@@ -74,6 +74,51 @@ public static class BudgetText
     }
 
     /// <summary>
+    /// e.g. <c>Includes £30.00 moved in</c> or <c>£30.00 moved out</c>, null when nothing was moved this month.
+    /// </summary>
+    /// <param name="status">The budget's status.</param>
+    public static string? Moved(BudgetStatus status)
+    {
+        if (status.Moved > 0)
+        {
+            return $"Includes {CurrencyFormatter.Format(status.Moved)} moved in";
+        }
+
+        if (status.Moved < 0)
+        {
+            return $"{CurrencyFormatter.Format(-status.Moved)} moved out";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// e.g. <c>Fun to Groceries</c>.
+    /// </summary>
+    /// <param name="move">The move.</param>
+    public static string MoveTitle(BudgetMove move) => $"{move.FromBudgetName} to {move.ToBudgetName}";
+
+    /// <summary>
+    /// When and why, and who when it wasn't the user, e.g. <c>3 Nov · Food shop ran over · Jane Doe</c>.
+    /// </summary>
+    /// <param name="move">The move.</param>
+    public static string MoveDetail(BudgetMove move)
+    {
+        List<string> parts = [move.MovedAt.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)];
+        if (move.Note is { } note)
+        {
+            parts.Add(note);
+        }
+
+        if (move.MovedBy is { } movedBy)
+        {
+            parts.Add($"by {movedBy}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
     /// How much of what's spent is pending, null when none is.
     /// </summary>
     /// <param name="status">The budget's status.</param>

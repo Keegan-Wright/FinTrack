@@ -23,10 +23,12 @@ public static class BudgetCalculator
     /// <param name="shownCopies">The hidden copies of merged joint accounts in the transactions, by hidden copy, each
     /// with its shown copy. A hidden copy's transactions there fill gaps in the shown one, so count as its. None when
     /// there are none.</param>
+    /// <param name="moves">Money moved to and from the budget, see <see cref="BudgetMove"/>. Each month's is added to or
+    /// taken from what it has, and rolls over with the rest. None when there are none.</param>
     /// <returns>Null before the budget's first month.</returns>
     public static BudgetMonthResult? ForMonth(Budget budget, IEnumerable<BankTransaction> transactions,
         BudgetMonth month, TimeZoneInfo timeZone, DateOnly today, PayCalendar calendar,
-        IReadOnlyDictionary<Guid, Guid>? shownCopies = null)
+        IReadOnlyDictionary<Guid, Guid>? shownCopies = null, IEnumerable<BudgetMove>? moves = null)
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(transactions);
@@ -47,14 +49,20 @@ public static class BudgetCalculator
             .Where(x => x.Key >= budget.FirstMonth && x.Key <= month)
             .ToDictionary(static x => x.Key, static x => x.ToList());
 
+        Dictionary<BudgetMonth, decimal> movedByMonth = (moves ?? [])
+            .GroupBy(static x => x.Month)
+            .ToDictionary(static x => x.Key, x => x.Sum(move => move.ChangeTo(budget.Id)));
+
         decimal carriedIn = 0;
         for (BudgetMonth current = budget.FirstMonth; current < month; current = current.Next)
         {
-            decimal remaining = budget.LimitFor(current)!.Value + carriedIn - Spent(amountOf, byMonth, current);
+            decimal remaining = budget.LimitFor(current)!.Value + carriedIn + movedByMonth.GetValueOrDefault(current) -
+                                Spent(amountOf, byMonth, current);
             carriedIn = CarryOver(budget.RolloverMode, remaining);
         }
 
         decimal limit = budget.LimitFor(month)!.Value;
+        decimal moved = movedByMonth.GetValueOrDefault(month);
         List<BankTransaction> inMonth = byMonth.GetValueOrDefault(month, []);
 
         PayPeriod period = calendar.Named(month.Year, month.Month);
@@ -62,7 +70,10 @@ public static class BudgetCalculator
 
         return new BudgetMonthResult(month, limit, carriedIn, Spent(amountOf, byMonth, month),
             -inMonth.Where(static x => x.IsPending).Sum(amountOf),
-            Math.Round((limit + carriedIn) * daysIn / period.Days, 2), daysIn, period.Days);
+            Math.Round((limit + carriedIn + moved) * daysIn / period.Days, 2), daysIn, period.Days)
+        {
+            Moved = moved
+        };
     }
 
     /// <summary>
