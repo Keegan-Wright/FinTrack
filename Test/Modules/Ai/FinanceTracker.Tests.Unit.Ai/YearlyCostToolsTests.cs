@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.YearlyCosts;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -16,6 +17,7 @@ public class YearlyCostToolsTests : AiToolTestBase
     public async Task YearlyCosts_GivesEachWithWhatToPutAsideAndTheTotal()
     {
         // Arrange
+        using CultureScope culture = new("en-GB");
         _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>()).Returns(new Contracts.YearlyCosts.YearlyCosts
         {
             SetAsidePerMonth = 387.83m,
