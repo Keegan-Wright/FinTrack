@@ -600,7 +600,9 @@ public class BackgroundSyncTests : IntegrationTestBase
         await RunUserSyncAsync(user);
 
         // Assert
+        // The reviews are left out. A sync sends one in the week after a month or year ends, whenever the test runs
         List<Notification> told = await notifications.GetNotificationsAsync(50, CancellationToken)
+            .Where(static x => x.Kind is not (NotificationKind.MonthlyReview or NotificationKind.YearInReview))
             .ToListAsync(CancellationToken);
         using (Assert.Multiple())
         {
