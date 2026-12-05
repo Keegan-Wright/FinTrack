@@ -78,7 +78,7 @@
                  SubscriptionsToReview="@ApplicationState.SubscriptionsToReview"
                  ConnectionsToRenew="@ApplicationState.ConnectionsToRenew"
                  UnreadNotifications="@ApplicationState.UnreadNotifications"/>
-        <MudSpacer/>
+        @* The menu takes the room left and scrolls its sections, so the sync status stays in view below it *@
         @if (BackgroundSyncTime != null || ApplicationState.Syncing)
         {
             <div class="ft-sync-status">

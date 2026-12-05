@@ -15,6 +15,7 @@ public class NavMenuTests : ComponentTestBase
     {
         _authorization = AddAuthorization();
         _authorization.SetAuthorized("someone");
+        SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
     [Test]
@@ -26,17 +27,86 @@ public class NavMenuTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(Headings(cut)).IsEquivalentTo(["Money", "Planning", "Insights", "To review", "Manage"],
+            await Assert.That(Headings(cut)).IsEquivalentTo(["To review", "Money", "Planning", "Insights", "Settings"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
-            await Assert.That(LinksUnder(cut, "Insights")).IsEquivalentTo(["NetWorth", "Reports", "MonthlyReview", "YearInReview"],
-                TUnit.Assertions.Enums.CollectionOrdering.Matching);
-            await Assert.That(LinksUnder(cut, "Manage"))
+            await Assert.That(LinksUnder(cut, "Money"))
                 .IsEquivalentTo([
-                        "ProviderSetup", NavMenu.NotificationsPath, NavMenu.NotificationSettingsPath,
-                        "HouseholdMembers", "Sharing", "Classifications", "Rules", "YourData", "ApiTokens"
+                        "Accounts", "Transactions", "Budgets", "SavingsGoals", "Bills", "Debts", "Classifications",
+                        "Rules", "Calendar"
+                    ],
+                    TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(LinksUnder(cut, "Planning")).IsEquivalentTo(["Forecast", "PaydayAllocation"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(LinksUnder(cut, "Insights"))
+                .IsEquivalentTo(["NetWorth", "Reports", "MonthlyReview", "YearInReview"],
+                    TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(LinksUnder(cut, "Settings"))
+                .IsEquivalentTo([
+                        "ProviderSetup", "HouseholdMembers", "Sharing", NavMenu.NotificationsPath,
+                        NavMenu.NotificationSettingsPath, "YourData", "ApiTokens"
                     ],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
+    }
+
+    [Test]
+    public async Task Render_DashboardAndReviews_PinnedAboveTheSections()
+    {
+        // Act
+        IRenderedComponent<NavMenu> cut = RenderMenu(transfers: 1, subscriptions: 0);
+
+        // Assert
+        await Assert.That(cut.FindAll(".ft-nav__pinned a.mud-nav-link").Select(static x => x.GetAttribute("href") ?? string.Empty))
+            .IsEquivalentTo(["", NavMenu.TransfersReviewPath], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task SectionHeading_Clicked_ClosesItAndTheBrowserRemembers()
+    {
+        // Arrange
+        IRenderedComponent<NavMenu> cut = RenderMenu(transfers: 0, subscriptions: 0);
+
+        // Act
+        await cut.InvokeAsync(() => SectionToggle(cut, NavMenu.PlanningSection).Click());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(SectionToggle(cut, NavMenu.PlanningSection).GetAttribute("aria-expanded"))
+                .IsEqualTo("false");
+            await Assert.That(cut.FindAll("a[href='Forecast']")).IsEmpty();
+            await Assert.That(cut.FindAll("a[href='Accounts']").Count).IsEqualTo(1);
+            await Assert.That(JSInterop.Invocations["ftRememberClosedNavSections"].Single().Arguments)
+                .IsEquivalentTo(new object?[] { new[] { NavMenu.PlanningSection } });
+        }
+    }
+
+    [Test]
+    public async Task SectionHeading_ClickedTwice_OpensItAgain()
+    {
+        // Arrange
+        IRenderedComponent<NavMenu> cut = RenderMenu(transfers: 0, subscriptions: 0);
+        await cut.InvokeAsync(() => SectionToggle(cut, NavMenu.MoneySection).Click());
+
+        // Act
+        await cut.InvokeAsync(() => SectionToggle(cut, NavMenu.MoneySection).Click());
+
+        // Assert
+        await Assert.That(cut.FindAll("a[href='Accounts']").Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Render_SectionsClosedBefore_StayClosed()
+    {
+        // Arrange
+        JSInterop.Setup<string[]>("ftClosedNavSections").SetResult([NavMenu.InsightsSection]);
+
+        // Act
+        IRenderedComponent<NavMenu> cut = RenderMenu(transfers: 0, subscriptions: 0);
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll("a[href='NetWorth']").Count == 0);
+        await Assert.That(cut.FindAll("a[href='Accounts']").Count).IsEqualTo(1);
     }
 
     [Test]
@@ -140,7 +210,7 @@ public class NavMenuTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(Headings(cut).Contains("Settings")).IsEqualTo(admin);
+            await Assert.That(Headings(cut).Contains(NavMenu.AdminSettingsSection)).IsEqualTo(admin);
             await Assert.That(cut.FindAll("a[href='Automation']").Count).IsEqualTo(admin ? 1 : 0);
         }
     }
@@ -149,6 +219,9 @@ public class NavMenuTests : ComponentTestBase
         Render<NavMenu>(p => p
             .Add(x => x.TransfersToReview, transfers)
             .Add(x => x.SubscriptionsToReview, subscriptions));
+
+    private static AngleSharp.Dom.IElement SectionToggle(IRenderedComponent<NavMenu> cut, string section) =>
+        cut.FindAll(".ft-nav-section__toggle").Single(x => x.TextContent.Trim() == section);
 
     private static List<string> Headings(IRenderedComponent<NavMenu> cut) =>
         cut.FindAll(".ft-nav__heading").Select(static x => x.TextContent.Trim()).ToList();

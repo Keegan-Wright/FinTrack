@@ -1,5 +1,27 @@
-/* Group headings, MudBlazor's overline type */
-.ft-nav__heading {
+/* The pinned links at the top, the sections scrolling below them when they don't fit. The layout pins the sync
+   status underneath */
+.ft-nav {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.ft-nav__pinned {
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.ft-nav__sections {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 8px;
+}
+
+/* Section headings, MudBlazor's overline type. Reaches into NavSection, whose headings are buttons */
+.ft-nav ::deep .ft-nav__heading {
     padding: 16px 16px 4px;
     color: var(--mud-palette-text-secondary);
     font-size: .75rem;

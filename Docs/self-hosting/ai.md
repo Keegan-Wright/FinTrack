@@ -62,8 +62,8 @@ Each user turns AI on for themselves, and it only ever reads their data.
    docker compose exec ollama ollama pull qwen3.5:9b
    ```
 
-5. In FinTrack, open **AI** under **Settings** in the menu and tick the models people can use. None are allowed until
-   you do.
+5. In FinTrack, open **AI** under **Admin settings** in the menu and tick the models people can use. None are allowed
+   until you do.
 6. Each user turns on **Use AI** on **Your profile**.
 
 ![Choosing the models people can use](../images/ai-settings-desktop.png)
