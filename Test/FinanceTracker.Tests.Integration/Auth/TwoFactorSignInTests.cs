@@ -146,9 +146,10 @@ public class TwoFactorSignInTests : IntegrationTestBase
         string key = (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
         await TurnOnAsync(profile, key);
 
-        // Act
+        // Act, a code from too far back, which only gets older while it's sent. One from too far ahead comes within
+        // the drift if the step turns over before it's checked
         bool signedIn = await SignInWithCodeAsync(user,
-            AuthenticatorApp.Code(key, stepsFromNow: AuthenticatorSettings.AllowedDriftSteps + 1));
+            AuthenticatorApp.Code(key, stepsFromNow: -(AuthenticatorSettings.AllowedDriftSteps + 1)));
 
         // Assert
         await Assert.That(signedIn).IsFalse();

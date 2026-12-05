@@ -287,7 +287,13 @@ public class McpIsolationTests : McpTestBase
                     [new RuleCondition(RuleField.Description, RuleOperator.Contains, mark)],
                     [RuleAction.MarkNotATransfer()])))
             .Do(s => s.CalendarEventScenario.WithEvent($"{mark} event", user.Username, userId =>
-                new CalendarEvent(userId, $"{mark} event", Today.AddDays(3), EventRecurrence.None)));
+                new CalendarEvent(userId, $"{mark} event", Today.AddDays(3), EventRecurrence.None)))
+            .Do(s => s.CalendarEventScenario.WithEvent($"{mark} yearly cost", user.Username, userId =>
+            {
+                CalendarEvent yearly = new(userId, $"{mark} yearly cost", Today.AddDays(40), EventRecurrence.Yearly);
+                yearly.SetSavingsTarget(120m);
+                return yearly;
+            }));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BalanceSnapshot snapshot = new(user.UserId, Scenario.AccountMappings[account], Today.AddDays(-1),
