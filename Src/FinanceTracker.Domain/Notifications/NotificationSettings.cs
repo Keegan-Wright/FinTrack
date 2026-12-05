@@ -139,6 +139,12 @@ public sealed class NotificationSettings : AggregateRoot
     public int BillReminderDays { get; private set; }
 
     /// <summary>
+    /// Whether the year in review covers the UK tax year, sent on 6 April, rather than the calendar year, sent on
+    /// 1 January.
+    /// </summary>
+    public bool YearInReviewByTaxYear { get; private set; }
+
+    /// <summary>
     /// Tell them about money going out over this, null when they don't want to hear about large transactions.
     /// </summary>
     public decimal? LargeTransactionOver { get; private set; }
@@ -229,6 +235,12 @@ public sealed class NotificationSettings : AggregateRoot
         BillReminderDays = billReminderDays;
         LargeTransactionOver = largeTransactionOver;
     }
+
+    /// <summary>
+    /// Changes which year the year in review covers.
+    /// </summary>
+    /// <param name="byTaxYear">Whether it's the UK tax year rather than the calendar year.</param>
+    public void ChangeYearInReview(bool byTaxYear) => YearInReviewByTaxYear = byTaxYear;
 
     /// <summary>
     /// Watches the accounts in <paramref name="belowByAccount"/> from now on and no others. An account whose amount

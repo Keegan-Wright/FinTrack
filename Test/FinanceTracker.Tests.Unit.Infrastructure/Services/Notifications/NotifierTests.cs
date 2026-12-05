@@ -1,4 +1,6 @@
+using System.Text.Json;
 using FinanceTracker.Domain.Notifications;
+using FinanceTracker.Emails;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Domain.Identity;
@@ -523,6 +525,104 @@ public class NotifierTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task NotifyWithExtras_Emailed_AttachesTheFilesAndListsTheFigures()
+    {
+        // Arrange
+        await GivenSettingsAsync(static x => x.EmailOnly([NotificationKind.MonthlyReview]));
+
+        // Act
+        bool raised = await NotifyReviewAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(raised).IsTrue();
+            await _mailSender.Received(1).SendAsync(
+                Arg.Is<MailMessage>(x => x.Attachments.Count == 1 && x.Attachments[0].FileName == "review.pdf" &&
+                                         x.Html.Contains("Money in") && x.Text.Contains("Money in: £2,400.00")),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task NotifyWithExtras_Webhooked_PostsTheData()
+    {
+        // Arrange
+        await GivenSettingsAsync(static x =>
+        {
+            x.SetWebhook("https://hooks.example.test/fintrack", "secret");
+            x.WebhookOnly([NotificationKind.MonthlyReview]);
+        });
+
+        // Act
+        await NotifyReviewAsync();
+
+        // Assert
+        await _webhookSender.Received(1).SendAsync("https://hooks.example.test/fintrack", "secret",
+            Arg.Is<WebhookPayload>(x => x.Data.HasValue && x.Data.Value.GetProperty("moneyIn").GetDecimal() == 2400m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task NotifyWithExtras_TurnedOffEverywhere_SendsNothing()
+    {
+        // Arrange
+        await GivenSettingsAsync(static x =>
+        {
+            x.ShowInAppOnly([]);
+            x.EmailOnly([]);
+            x.WebhookOnly([]);
+            x.PushOnly([]);
+        });
+
+        // Act
+        bool raised = await NotifyReviewAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(raised).IsFalse();
+            await _mailSender.DidNotReceiveWithAnyArgs().SendAsync(null!, CancellationToken.None);
+        }
+    }
+
+    [Test]
+    public async Task IsWanted_TurnedOffEverywhere_IsFalse()
+    {
+        // Arrange
+        await GivenSettingsAsync(static x =>
+        {
+            x.ShowInAppOnly([]);
+            x.EmailOnly([]);
+            x.WebhookOnly([]);
+            x.PushOnly([]);
+        });
+
+        // Act, Assert
+        await Assert.That(await Subject().IsWantedAsync(NotificationKind.MonthlyReview, "monthly-review:20261001",
+            CancellationToken)).IsFalse();
+    }
+
+    [Test]
+    public async Task IsWanted_NeverChangedAndNotRaisedYet_IsTrue()
+    {
+        // Act, Assert
+        await Assert.That(await Subject().IsWantedAsync(NotificationKind.MonthlyReview, "monthly-review:20261001",
+            CancellationToken)).IsTrue();
+    }
+
+    [Test]
+    public async Task IsWanted_AlreadyRaised_IsFalse()
+    {
+        // Arrange
+        await Notify("consent-ended:a");
+
+        // Act, Assert
+        await Assert.That(await Subject().IsWantedAsync(NotificationKind.ConsentEnded, "consent-ended:a",
+            CancellationToken)).IsFalse();
+    }
+
     private async Task GivenSettingsAsync(Action<NotificationSettings> change)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
@@ -535,6 +635,20 @@ public class NotifierTests : InfrastructureTestBase
     private Task<bool> Notify(string key, ILogger<Notifier>? logger = null, FinTrackMetrics? metrics = null) =>
         Subject(logger, metrics).NotifyAsync(NotificationKind.ConsentEnded, key, "Bank access has ended",
             "FinTrack can no longer sync Bank.", "ProviderSetup", CancellationToken);
+
+    private Task<bool> NotifyReviewAsync()
+    {
+        NotificationExtras extras = new()
+        {
+            Figures = [new EmailFigure("Money in", "£2,400.00")],
+            Attachments = [new MailAttachment("review.pdf", "application/pdf", "%PDF-"u8.ToArray())],
+            Data = JsonSerializer.SerializeToElement(new { moneyIn = 2400m })
+        };
+
+        return Subject().NotifyWithExtrasAsync(NotificationKind.MonthlyReview, "monthly-review:20261001",
+            "October: £20.00 under budget", "Your October review is ready", "£2,400.00 came in.", "MonthlyReview",
+            extras, CancellationToken);
+    }
 
     private Task<bool> NotifyBudgetNearAsync(FinTrackMetrics? metrics = null) =>
         Subject(metrics: metrics).NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, "budget-near:a",

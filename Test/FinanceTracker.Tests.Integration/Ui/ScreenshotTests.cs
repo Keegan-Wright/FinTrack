@@ -301,6 +301,48 @@ public class ScreenshotTests : UiTestBase
         await Assert.That(File.Exists(file)).IsTrue();
     }
 
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task MonthlyReview_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the monthly review docs, the month just ended
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/MonthlyReview");
+        await page.Locator(".ft-review__pair").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"monthly-review-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task YearInReview_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the monthly review docs, the year so far
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/YearInReview");
+        await page.Locator(".ft-year-review__pair").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"year-in-review-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
     /// <summary>
     /// Links <paramref name="user"/> with a partner, who accepts, and shares the bills account with them.
     /// </summary>

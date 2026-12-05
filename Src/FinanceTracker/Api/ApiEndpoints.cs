@@ -58,6 +58,7 @@ public static class ApiEndpoints
                 .MapNetWorthEndpoints()
                 .MapForecastEndpoints()
                 .MapYearlyCostEndpoints()
+                .MapReviewEndpoints()
                 .MapTransactionEndpoints()
                 .MapTransferEndpoints()
                 .MapUsersEndpoints();

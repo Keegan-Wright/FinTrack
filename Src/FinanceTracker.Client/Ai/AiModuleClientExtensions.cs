@@ -1,5 +1,6 @@
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
+using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Client.Common.Modules;
 
 namespace FinanceTracker.Client.Ai;
@@ -22,6 +23,7 @@ public static class AiModuleClientExtensions
             services.AddSingleton<IAiModelSettingsService, AiModelSettingsApiClient>();
             services.AddSingleton<IAiConversationService, AiConversationApiClient>();
             services.AddSingleton<IAiChatService, AiChatApiClient>();
+            services.AddSingleton<IAiReviewSummaryService, AiReviewSummaryApiClient>();
             services.AddSingleton<AiStatusState>();
             return services;
         }

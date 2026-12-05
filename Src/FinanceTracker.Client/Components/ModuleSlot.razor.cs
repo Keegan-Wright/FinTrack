@@ -17,6 +17,12 @@ public partial class ModuleSlot : IDisposable
     public required string Name { get; set; }
 
     /// <summary>
+    /// What the place gives each component, by parameter name, e.g. <see cref="ReviewSlot"/>. Null for none.
+    /// </summary>
+    [Parameter]
+    public IDictionary<string, object>? Parameters { get; set; }
+
+    /// <summary>
     /// Loads the modules built in and finds their components.
     /// </summary>
     [Inject]

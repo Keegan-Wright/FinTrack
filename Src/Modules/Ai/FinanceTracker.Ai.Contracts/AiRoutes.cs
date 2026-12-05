@@ -39,4 +39,9 @@ public static class AiRoutes
     /// The signed in user's conversations.
     /// </summary>
     public const string Conversations = "api/ai/conversations";
+
+    /// <summary>
+    /// A summary of a review, see <see cref="Reviews.IAiReviewSummaryService"/>.
+    /// </summary>
+    public const string ReviewSummary = "api/ai/review-summary";
 }

@@ -13,7 +13,8 @@ public interface INotificationEmails
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="to">Who it's sent to.</param>
-    Task<MailMessage> ForAsync(Notification notification, string to);
+    /// <param name="extras">Figures listed under the message and files sent with it, null for none.</param>
+    Task<MailMessage> ForAsync(Notification notification, string to, NotificationExtras? extras = null);
 
     /// <summary>
     /// The email the Notifications page sends to show email works.

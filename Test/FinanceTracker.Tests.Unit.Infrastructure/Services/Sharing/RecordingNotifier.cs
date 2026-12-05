@@ -30,4 +30,12 @@ internal sealed class RecordingNotifier : INotifier
     public Task<bool> NotifyWithAmountsAsync(NotificationKind kind, string key, string title,
         string titleWithoutAmounts, string message, string? link, CancellationToken cancellationToken) =>
         NotifyAsync(kind, key, title, message, link, cancellationToken);
+
+    public Task<bool> NotifyWithExtrasAsync(NotificationKind kind, string key, string title,
+        string titleWithoutAmounts, string message, string? link, NotificationExtras extras,
+        CancellationToken cancellationToken) =>
+        NotifyAsync(kind, key, title, message, link, cancellationToken);
+
+    public Task<bool> IsWantedAsync(NotificationKind kind, string key, CancellationToken cancellationToken) =>
+        Task.FromResult(true);
 }

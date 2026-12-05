@@ -1,0 +1,407 @@
+@page "/MonthlyReview"
+@* A look back at a month, from pay to pay once the user's pay is followed (IPayPeriodsService). What came in and went
+   out against the month before and the average, what's worth a look, how budgets, goals, debts and net worth did,
+   bills that changed, the biggest spending and the payday allocation. Opens on the month just ended. *@
+@using FinanceTracker.Client.Common.Modules
+@using FinanceTracker.Client.Components.Budgets
+@using FinanceTracker.Client.Components.PayPeriods
+@using FinanceTracker.Client.Components.Reviews
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.Budgets
+@using FinanceTracker.Contracts.PayPeriods
+@using FinanceTracker.Contracts.Reviews
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IReviewService ReviewService
+@inject IPayPeriodsService PayPeriodsService
+@inject IExportsService ExportsService
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Monthly review</PageTitle>
+<PageHeader Title="Monthly review" Subtitle="A look back at each month, and what's worth a look">
+    <Actions>
+        <div class="ft-review__actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
+                       Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
+                @(_downloading ? "Preparing your review" : "Download PDF")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.DateRange"
+                       Href="YearInReview">Year in review
+            </MudButton>
+        </div>
+    </Actions>
+</PageHeader>
+
+<div class="ft-stack">
+    <Section>
+        <TitleContent>
+            <MonthPicker Month="@Month" Latest="@CurrentMonth" MonthChanged="@ShowMonthAsync"/>
+        </TitleContent>
+        <Actions>
+            @if (PeriodCaption is { } caption)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@caption</MudText>
+            }
+        </Actions>
+        <ChildContent>
+            @if (Review is { IsCurrent: true })
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    This month isn't over yet, so these are its figures so far.
+                </MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Worked out now, so it reflects any changes since, such as retagging.
+                </MudText>
+            }
+        </ChildContent>
+    </Section>
+
+    @if (Review is not null)
+    {
+        <ModuleSlot Name="@ModuleSlots.Review" Parameters="@SlotParameters"/>
+
+        <StatStrip>
+            <Stat Label="Money in" Value="@Review.MoneyIn">@ReviewWording.Compared(Review.PreviousIn, Review.AverageIn)</Stat>
+            <Stat Label="Money out" Value="@Review.MoneyOut">
+                @ReviewWording.Compared(Review.PreviousOut, Review.AverageOut)
+            </Stat>
+            <Stat Label="Left over" Value="@(Review.MoneyIn - Review.MoneyOut)" Signed="true">
+                Money in less money out
+            </Stat>
+            @if (Review.NetWorthEnd is { } netWorth)
+            {
+                <Stat Label="Net worth" Value="@netWorth">
+                    @(ReviewWording.NetWorthChange(Review.NetWorthStart, Review.NetWorthEnd) ?? "No history from the start")
+                </Stat>
+            }
+        </StatStrip>
+
+        <Section Title="Worth a look" Caption="Spending well away from your 6 month average">
+            <ChildContent>
+                @if (Review.WorthALook.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Nothing stood out. Your spending was close to usual.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-list">
+                        @foreach (ReviewHighlight highlight in Review.WorthALook)
+                        {
+                            <div class="ft-list__row" @key="highlight.Category">
+                                <MudIcon Icon="@HighlightIcon(highlight)" Size="Size.Small" aria-hidden="true"/>
+                                <MudText Typo="Typo.body2">@ReviewWording.Highlight(highlight)</MudText>
+                            </div>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </Section>
+
+        <div class="ft-review__pair">
+            <Section Title="Budgets" Caption="@BudgetsCaption">
+                <ChildContent>
+                    @if (Review.Budgets.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No budgets yet.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewBudget budget in Review.Budgets)
+                            {
+                                <div class="ft-list__row" @key="budget.BudgetId">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2">@budget.Name</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @ReviewWording.BudgetSpent(budget)
+                                        </MudText>
+                                    </div>
+                                    <MudText Typo="Typo.body2" Class="@LeftClass(budget.Left)">
+                                        @ReviewWording.BudgetLeft(budget)
+                                    </MudText>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+
+            <Section Title="Savings goals and debts">
+                <ChildContent>
+                    @if (Review.Goals.Count == 0 && Review.Debts.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No savings goals or debts yet.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewGoal goal in Review.Goals)
+                            {
+                                <div class="ft-list__row" @key="goal.SavingsGoalId">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2">@goal.Name</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @ReviewWording.Goal(goal)
+                                        </MudText>
+                                    </div>
+                                    @if (goal.Reached)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Reached</MudChip>
+                                    }
+                                </div>
+                            }
+                            @foreach (ReviewDebt debt in Review.Debts)
+                            {
+                                <div class="ft-list__row" @key="debt.DebtId">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2">@debt.Name</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @ReviewWording.Debt(debt)
+                                        </MudText>
+                                    </div>
+                                    @if (debt.Cleared)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Paid off</MudChip>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+        </div>
+
+        <div class="ft-review__pair">
+            <Section Title="Biggest spending" Caption="The five biggest amounts spent">
+                <ChildContent>
+                    @if (Review.Biggest.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No spending this month.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewTransaction transaction in Review.Biggest)
+                            {
+                                <div class="ft-list__row" @key="transaction.TransactionId">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2" Class="ft-review__name">
+                                            @transaction.Description
+                                        </MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @Spent(transaction)
+                                        </MudText>
+                                    </div>
+                                    <MoneyText Value="@(-transaction.Amount)"/>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (Review.Untagged is > 0)
+                    {
+                        <div class="ft-list__line ft-review__untagged">
+                            <MudText Typo="Typo.body2">@ReviewWording.Untagged(Review.Untagged.Value)</MudText>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       Href="Transactions">Tag them
+                            </MudButton>
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+
+            <Section Title="Bills" Caption="Bills that started, changed price or ended">
+                <ChildContent>
+                    @if (Review.Bills.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No changes to your bills.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewBillChange change in Review.Bills)
+                            {
+                                <div class="ft-list__row" @key="(change.BillId, change.Kind, change.On)">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2">@change.Name</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @ReviewWording.BillChange(change)
+                                        </MudText>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+        </div>
+
+        @if (Review.Payday.Count > 0)
+        {
+            <Section Title="Payday allocation" Caption="@ReviewText.FollowedCount(Review.Payday)">
+                <ChildContent>
+                    <div class="ft-list">
+                        @foreach (ReviewPaydayLine line in Review.Payday)
+                        {
+                            <div class="ft-list__row">
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2">@ReviewText.PaydayLine(line)</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @ReviewText.Followed(line.Progress)
+                                    </MudText>
+                                </div>
+                                <MoneyText Value="@line.Given"/>
+                            </div>
+                        }
+                    </div>
+                </ChildContent>
+            </Section>
+        }
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The month shown, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public MonthlyReview? Review { get; set; }
+
+    /// <summary>
+    /// The user's pay, which their months run between.
+    /// </summary>
+    [PersistentState]
+    public YourPay? Pay { get; set; }
+
+    /// <summary>
+    /// The month in the address, e.g. <c>2026-05</c>, null for the month just ended.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = MonthLink.Name)]
+    private string? MonthInAddress { get; set; }
+
+    /// <summary>
+    /// Whether the PDF is being made.
+    /// </summary>
+    private bool _downloading;
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// The month today's period is named after.
+    /// </summary>
+    private DateOnly CurrentMonth => Pay?.CurrentPeriod.Month ?? new DateOnly(Today.Year, Today.Month, 1);
+
+    /// <summary>
+    /// The month shown.
+    /// </summary>
+    private DateOnly Month => Review?.Month ?? CurrentMonth.AddMonths(-1);
+
+    /// <summary>
+    /// The month's dates, null until loaded or while months are calendar months.
+    /// </summary>
+    private string? PeriodCaption => Review is null
+        ? null
+        : PayText.MonthCaption(Pay, Review.Start, Review.End, ended: false);
+
+    /// <summary>
+    /// e.g. <c>£214.00 under budget</c>, null without budgets.
+    /// </summary>
+    private string? BudgetsCaption => Review is { Budgets.Count: > 0 } ? ReviewWording.BudgetsLeft(Review.BudgetsLeft) : null;
+
+    /// <summary>
+    /// What a module's components in the review are given, the month shown.
+    /// </summary>
+    private Dictionary<string, object> SlotParameters => new()
+    {
+        [ReviewSlot.Year] = Month.Year,
+        [ReviewSlot.Month] = Month.Month,
+        [ReviewSlot.TaxYear] = false
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Pay = await LoadOnceAsync(Pay, "Loading your review", PayPeriodsService.GetYourPayAsync);
+        DateOnly month = MonthLink.Read(MonthInAddress, CurrentMonth) ?? CurrentMonth.AddMonths(-1);
+        Review = await LoadOnceAsync(Review, "Loading your review", cancellationToken =>
+            ReviewService.GetMonthAsync(month.Year, month.Month, cancellationToken));
+    }
+
+    /// <summary>
+    /// Shows another month.
+    /// </summary>
+    /// <param name="month">The month.</param>
+    internal async Task ShowMonthAsync(DateOnly month)
+    {
+        try
+        {
+            SetLoadingState(true, $"Loading {BudgetText.Month(month)}");
+            Review = await ReviewService.GetMonthAsync(month.Year, month.Month, PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't load that month, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Downloads the month's review as a PDF.
+    /// </summary>
+    private async Task DownloadAsync()
+    {
+        DateOnly month = Month;
+        _downloading = true;
+        try
+        {
+            await SaveFileAsync(ExportFileNames.Review(month.Year, month.Month), "application/pdf",
+                (file, cancellationToken) =>
+                    ExportsService.WriteReviewAsync(month.Year, month.Month, file, cancellationToken),
+                "Couldn't make your review, try again");
+        }
+        finally
+        {
+            _downloading = false;
+        }
+    }
+
+    /// <summary>
+    /// e.g. <c>12 Oct · Current account</c>.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private string Spent(ReviewTransaction transaction)
+    {
+        DateTime local = TimeZoneInfo.ConvertTimeFromUtc(transaction.On, TimeProvider.LocalTimeZone);
+        return $"{local:d MMM} · {transaction.AccountName}";
+    }
+
+    /// <summary>
+    /// An arrow up for spending above usual, down for below.
+    /// </summary>
+    /// <param name="highlight">The category's spending against usual.</param>
+    private static string HighlightIcon(ReviewHighlight highlight) => highlight.ThisPeriod >= highlight.Average
+        ? Icons.Material.Outlined.TrendingUp
+        : Icons.Material.Outlined.TrendingDown;
+
+    /// <summary>
+    /// The colour for what a budget had left, the money out colour once it went over.
+    /// </summary>
+    /// <param name="left">What it had left.</param>
+    private static string LeftClass(decimal left) => left < 0 ? "ft-money ft-money--out" : "ft-money";
+
+}

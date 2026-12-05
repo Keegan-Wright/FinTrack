@@ -41,6 +41,18 @@ public interface IExportsService
     Task WriteStatementAsync(int year, int month, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Writes the monthly review of the period named after <paramref name="month"/> to <paramref name="destination"/>
+    /// as a PDF, see <see cref="IReviewService.GetMonthAsync"/>.
+    /// </summary>
+    Task WriteReviewAsync(int year, int month, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the year in review to <paramref name="destination"/> as a PDF, see
+    /// <see cref="IReviewService.GetYearAsync"/>.
+    /// </summary>
+    Task WriteYearReviewAsync(int year, bool taxYear, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Writes a PDF of the report <paramref name="report"/> asks for to <paramref name="destination"/>: the
     /// breakdown the reports page shows for its filters, with each year's months as a chart and a table.
     /// </summary>

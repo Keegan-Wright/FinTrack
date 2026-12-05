@@ -36,4 +36,27 @@ public interface INotifier
     /// <returns>Whether it was raised now, false when it already was or nowhere wants it.</returns>
     Task<bool> NotifyWithAmountsAsync(NotificationKind kind, string key, string title, string titleWithoutAmounts,
         string message, string? link, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// As <see cref="NotifyWithAmountsAsync"/>, with figures and files for the email and data for the webhook.
+    /// </summary>
+    /// <param name="kind">What it's about.</param>
+    /// <param name="key">Identifies the event, so it's only raised once.</param>
+    /// <param name="title">Its heading.</param>
+    /// <param name="titleWithoutAmounts">Its heading without amounts, for a lock screen.</param>
+    /// <param name="message">What it says.</param>
+    /// <param name="link">Where in FinTrack it's dealt with, null for nowhere.</param>
+    /// <param name="extras">What it carries beside its message.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<bool> NotifyWithExtrasAsync(NotificationKind kind, string key, string title, string titleWithoutAmounts,
+        string message, string? link, NotificationExtras extras, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a notification would be raised, not raised for <paramref name="key"/> yet and turned on somewhere, so
+    /// one that's costly to make isn't made for nothing.
+    /// </summary>
+    /// <param name="kind">What it's about.</param>
+    /// <param name="key">Identifies the event.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<bool> IsWantedAsync(NotificationKind kind, string key, CancellationToken cancellationToken);
 }

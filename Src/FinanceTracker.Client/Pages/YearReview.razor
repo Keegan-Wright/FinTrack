@@ -1,0 +1,311 @@
+@page "/YearInReview"
+@* A look back at a year, the calendar year or the UK tax year from 6 April. Money in and out month by month, the
+   biggest categories and month, what went on subscriptions, net worth through the year, and the goals reached and
+   debts paid off. Opens on the year so far. *@
+@using FinanceTracker.Client.Common.Modules
+@using FinanceTracker.Client.Components.Reviews
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.Reviews
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IReviewService ReviewService
+@inject IExportsService ExportsService
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Year in review</PageTitle>
+<PageHeader Title="Year in review" Subtitle="A look back at the whole year">
+    <Actions>
+        <div class="ft-year-review__actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
+                       Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
+                @(_downloading ? "Preparing your review" : "Download PDF")
+            </MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.EventNote"
+                       Href="MonthlyReview">Monthly review
+            </MudButton>
+        </div>
+    </Actions>
+</PageHeader>
+
+<div class="ft-stack">
+    <Section>
+        <TitleContent>
+            <div class="ft-year-review__picker">
+                <MudIconButton Icon="@Icons.Material.Outlined.ChevronLeft" Size="Size.Small"
+                               aria-label="Year before" OnClick="@(() => ShowYearAsync(Year - 1))"/>
+                <MudText Typo="Typo.subtitle1" Class="ft-year-review__label">@YearName</MudText>
+                <MudIconButton Icon="@Icons.Material.Outlined.ChevronRight" Size="Size.Small"
+                               aria-label="Year after" Disabled="@(Year >= LatestYear)"
+                               OnClick="@(() => ShowYearAsync(Year + 1))"/>
+            </div>
+        </TitleContent>
+        <Actions>
+            <div class="ft-year-review__kind">
+                @if (Review is { IsTaxYear: true })
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@YearReviewText.Dates(Review)</MudText>
+                }
+                <MudToggleGroup T="bool" Value="@TaxYear" ValueChanged="@ShowKindAsync" Size="Size.Small"
+                                Color="Color.Primary">
+                    <MudToggleItem Value="false" Text="Calendar year"/>
+                    <MudToggleItem Value="true" Text="Tax year"/>
+                </MudToggleGroup>
+            </div>
+        </Actions>
+        <ChildContent>
+            @if (Review is { IsCurrent: true })
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    This year isn't over yet, so these are its figures so far.
+                </MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Worked out now, so it reflects any changes since, such as retagging.
+                </MudText>
+            }
+        </ChildContent>
+    </Section>
+
+    @if (Review is not null)
+    {
+        <ModuleSlot Name="@ModuleSlots.Review" Parameters="@SlotParameters"/>
+
+        <StatStrip>
+            <Stat Label="Money in" Value="@Review.MoneyIn">@YearReviewText.PerMonth(Review.MoneyIn, Review.Months.Count)</Stat>
+            <Stat Label="Money out" Value="@Review.MoneyOut">@YearReviewText.PerMonth(Review.MoneyOut, Review.Months.Count)</Stat>
+            <Stat Label="Left over" Value="@(Review.MoneyIn - Review.MoneyOut)" Signed="true">
+                Money in less money out
+            </Stat>
+            <Stat Label="Subscriptions" Value="@Review.Subscriptions">Paid on bills by card or added by hand</Stat>
+        </StatStrip>
+
+        <div class="ft-year-review__pair">
+            <Section Title="Month by month" Caption="@YearReviewText.BiggestMonth(Review.BiggestMonth)">
+                <ChildContent>
+                    @if (Review.Months.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing in this year yet.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewMonthTotal month in Review.Months)
+                            {
+                                <div class="ft-list__row" @key="month.Month">
+                                    <MudText Typo="Typo.body2" Class="ft-list__main">@YearReviewText.MonthName(month.Month)</MudText>
+                                    <div class="ft-list__end">
+                                        <MudText Typo="Typo.body2">
+                                            <MoneyText Value="@month.MoneyIn" Inline="true" Class="ft-money--in"/>
+                                            in ·
+                                            <MoneyText Value="@month.MoneyOut" Inline="true" Class="ft-money--out"/>
+                                            out
+                                        </MudText>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+
+            <Section Title="Biggest categories" Caption="Where most of the money went">
+                <ChildContent>
+                    @if (Review.BiggestCategories.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No spending in this year yet.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewCategory category in Review.BiggestCategories)
+                            {
+                                <div class="ft-list__row" @key="category.Category">
+                                    <MudText Typo="Typo.body2" Class="ft-list__main">@category.Category</MudText>
+                                    <MoneyText Value="@category.Spent"/>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+        </div>
+
+        <div class="ft-year-review__pair">
+            <Section Title="Net worth" Caption="@YearReviewText.NetWorthChange(Review.NetWorth)">
+                <ChildContent>
+                    @if (Review.NetWorth.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No net worth history for this year.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (ReviewNetWorthPoint point in Review.NetWorth)
+                            {
+                                <div class="ft-list__row" @key="point.Date">
+                                    <MudText Typo="Typo.body2" Class="ft-list__main">@YearReviewText.MonthName(point.Date)</MudText>
+                                    <MoneyText Value="@point.NetWorth"/>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+
+            <Section Title="Milestones" Caption="Savings goals reached and debts paid off">
+                <ChildContent>
+                    @if (Review.GoalsReached.Count == 0 && Review.DebtsCleared.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No goals reached or debts paid off this year.</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (string goal in Review.GoalsReached)
+                            {
+                                <div class="ft-list__row">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Savings" Size="Size.Small" aria-hidden="true"/>
+                                    <MudText Typo="Typo.body2">@goal reached</MudText>
+                                </div>
+                            }
+                            @foreach (string debt in Review.DebtsCleared)
+                            {
+                                <div class="ft-list__row">
+                                    <MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Size="Size.Small" aria-hidden="true"/>
+                                    <MudText Typo="Typo.body2">@debt paid off</MudText>
+                                </div>
+                            }
+                        </div>
+                    }
+                </ChildContent>
+            </Section>
+        </div>
+    }
+</div>
+
+@code {
+
+    private bool _downloading;
+
+    /// <summary>
+    /// The year shown, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public YearInReview? Review { get; set; }
+
+    /// <summary>
+    /// The year in the address, the year a tax year starts in, null for the year so far.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "year")]
+    private int? YearInAddress { get; set; }
+
+    /// <summary>
+    /// Whether the address asks for the tax year.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "taxYear")]
+    private bool? TaxYearInAddress { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// Whether the year shown is the tax year.
+    /// </summary>
+    private bool TaxYear => Review?.IsTaxYear ?? TaxYearInAddress == true;
+
+    /// <summary>
+    /// The year shown, the year a tax year starts in.
+    /// </summary>
+    private int Year => Review?.Start.Year ?? LatestYear;
+
+    /// <summary>
+    /// The year today is in, of the kind shown.
+    /// </summary>
+    private int LatestYear => YearReviewText.YearContaining(Today, TaxYear);
+
+    /// <summary>
+    /// e.g. <c>2026</c> or <c>2026 to 2027 tax year</c>.
+    /// </summary>
+    private string YearName => Review is null ? Year.ToString(System.Globalization.CultureInfo.CurrentCulture) : ReviewWording.YearName(Review);
+
+    /// <summary>
+    /// What a module's components in the review are given, the year shown.
+    /// </summary>
+    private Dictionary<string, object> SlotParameters => new()
+    {
+        [ReviewSlot.Year] = Year,
+        [ReviewSlot.Month] = 0,
+        [ReviewSlot.TaxYear] = TaxYear
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        bool taxYear = TaxYearInAddress == true;
+        int latest = YearReviewText.YearContaining(Today, taxYear);
+        int year = Math.Min(YearInAddress ?? latest, latest);
+        Review = await LoadOnceAsync(Review, "Loading your year", cancellationToken =>
+            ReviewService.GetYearAsync(year, taxYear, cancellationToken));
+    }
+
+    /// <summary>
+    /// Switches between the calendar year and the tax year, showing the one today is in.
+    /// </summary>
+    /// <param name="taxYear">Whether to show the tax year.</param>
+    private Task ShowKindAsync(bool taxYear) => LoadAsync(YearReviewText.YearContaining(Today, taxYear), taxYear);
+
+    /// <summary>
+    /// Shows another year of the same kind.
+    /// </summary>
+    /// <param name="year">The year, the year a tax year starts in.</param>
+    internal Task ShowYearAsync(int year) => LoadAsync(year, TaxYear);
+
+    /// <summary>
+    /// Loads a year.
+    /// </summary>
+    private async Task LoadAsync(int year, bool taxYear)
+    {
+        try
+        {
+            SetLoadingState(true, "Loading your year");
+            Review = await ReviewService.GetYearAsync(year, taxYear, PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't load that year, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Downloads the year shown as a PDF.
+    /// </summary>
+    private async Task DownloadAsync()
+    {
+        int year = Year;
+        bool taxYear = TaxYear;
+        _downloading = true;
+        try
+        {
+            await SaveFileAsync(ExportFileNames.YearReview(year, taxYear), "application/pdf",
+                (file, cancellationToken) =>
+                    ExportsService.WriteYearReviewAsync(year, taxYear, file, cancellationToken),
+                "Couldn't make your review, try again");
+        }
+        finally
+        {
+            _downloading = false;
+        }
+    }
+}

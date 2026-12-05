@@ -62,6 +62,18 @@
                 </div>
             </div>
 
+            <div class="ft-alerts__row">
+                <div>
+                    <MudText Typo="Typo.subtitle2" HtmlTag="h3">Year in review</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        The year your yearly review covers. The tax year is sent on 6 April, the calendar year on
+                        1 January.
+                    </MudText>
+                </div>
+                <MudSwitch T="bool" @bind-Value="_model.YearInReviewByTaxYear" Color="Color.Primary"
+                           Label="Follow the tax year"/>
+            </div>
+
             <div class="ft-alerts__low">
                 <MudText Typo="Typo.subtitle2" HtmlTag="h3">Low balance</MudText>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
@@ -253,6 +265,7 @@
         {
             BudgetWarningPercent = settings.BudgetWarningPercent,
             BillReminderDays = settings.BillReminderDays,
+            YearInReviewByTaxYear = settings.YearInReviewByTaxYear,
             LargeTransactionOver = settings.LargeTransactionOver,
             LowBalance = watched
         };
@@ -267,6 +280,7 @@
     {
         if (left.BudgetWarningPercent != right.BudgetWarningPercent
             || left.BillReminderDays != right.BillReminderDays
+            || left.YearInReviewByTaxYear != right.YearInReviewByTaxYear
             || left.LargeTransactionOver != right.LargeTransactionOver
             || left.LowBalance.Count != right.LowBalance.Count)
         {

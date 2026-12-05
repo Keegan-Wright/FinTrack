@@ -91,7 +91,7 @@ public class ExportsServiceTests : UnitTestBase
             new StatementPeriods(Substitute.For<ICurrentUser>(),
                 Substitute.For<IDbContextFactory<FinanceTrackerContext>>(), NullLogger<StatementPeriods>.Instance,
                 TimeProvider.System),
-            ReportDocumentBuilderTests.BuildBuilder(),
+            ReportDocumentBuilderTests.BuildBuilder(), Substitute.For<IReviewService>(),
             new FixedTimeProvider(DateTime.UtcNow), Substitute.For<ICurrentUser>(),
             _logger);
 }

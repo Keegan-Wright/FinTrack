@@ -77,6 +77,24 @@ public class AlertsSectionTests : ComponentTestBase
     }
 
     [Test]
+    public async Task YearInReview_FollowTheTaxYear_SavesIt()
+    {
+        // Arrange
+        _notificationsService.ChangeAlertsAsync(Arg.Any<ChangeAlertSettings>(), Arg.Any<CancellationToken>())
+            .Returns(Settings(everydayBelow: null));
+        IRenderedComponent<AlertsSection> cut = RenderSection(Settings(everydayBelow: null));
+
+        // Act
+        await cut.FindAll("label").Single(x => x.TextContent.Contains("Follow the tax year"))
+            .QuerySelector("input[type='checkbox']")!.ChangeAsync(new() { Value = true });
+        await SaveButton(cut).ClickAsync(new());
+
+        // Assert
+        cut.WaitForAssertion(() => _notificationsService.Received(1).ChangeAlertsAsync(
+            Arg.Is<ChangeAlertSettings>(x => x.YearInReviewByTaxYear), Arg.Any<CancellationToken>()));
+    }
+
+    [Test]
     public async Task LargePayments_TurnedOnWithoutAnAmount_AsksForOneWithoutSaving()
     {
         // Arrange

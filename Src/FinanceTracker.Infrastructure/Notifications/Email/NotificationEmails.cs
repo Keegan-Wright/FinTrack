@@ -33,7 +33,7 @@ public sealed class NotificationEmails : INotificationEmails
     }
 
     /// <inheritdoc/>
-    public async Task<MailMessage> ForAsync(Notification notification, string to)
+    public async Task<MailMessage> ForAsync(Notification notification, string to, NotificationExtras? extras = null)
     {
         ArgumentNullException.ThrowIfNull(notification);
 
@@ -47,14 +47,19 @@ public sealed class NotificationEmails : INotificationEmails
             [nameof(NotificationEmailBody.Title)] = notification.Title,
             [nameof(NotificationEmailBody.Message)] = notification.Message,
             [nameof(NotificationEmailBody.Link)] = link,
+            [nameof(NotificationEmailBody.Figures)] = extras?.Figures,
             [nameof(NotificationEmailBody.Settings)] = settings,
             [nameof(NotificationEmailBody.PublicUrl)] = _publicAddress.Url
         });
 
         string action = link is null ? "Open FinTrack to see it." : $"Open it in FinTrack: {link}";
-        string text = $"{notification.Message}\n\n{action}\n\n--\n{TextFooter(settings)}\n";
+        string figures = FiguresAsText(extras);
+        string text = $"{notification.Message}\n\n{figures}{action}\n\n--\n{TextFooter(settings)}\n";
 
-        return new MailMessage(to, notification.Title, text, html) { Images = [EmailBrand.Logo] };
+        return new MailMessage(to, notification.Title, text, html)
+        {
+            Images = [EmailBrand.Logo], Attachments = extras?.Attachments ?? []
+        };
     }
 
     /// <inheritdoc/>
@@ -72,6 +77,21 @@ public sealed class NotificationEmails : INotificationEmails
                       $"chosen.\n\n--\nYou asked for this test from FinTrack. {TextFooter(settings)}\n";
 
         return new MailMessage(to, TestSubject, text, html) { Images = [EmailBrand.Logo] };
+    }
+
+    /// <summary>
+    /// The figures as plain text, a line each with its label then its value. Nothing without figures.
+    /// </summary>
+    /// <param name="extras">What the notification carries beside its message.</param>
+    private static string FiguresAsText(NotificationExtras? extras)
+    {
+        if (extras is not { Figures.Count: > 0 })
+        {
+            return string.Empty;
+        }
+
+        IEnumerable<string> lines = extras.Figures.Select(static x => $"{x.Label}: {x.Value}");
+        return $"{string.Join('\n', lines)}\n\n";
     }
 
     /// <summary>

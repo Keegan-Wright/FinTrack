@@ -77,6 +77,11 @@ public sealed class NotificationSettings
     public required int BillReminderDays { get; init; }
 
     /// <summary>
+    /// Whether the year in review follows the UK tax year from 6 April, rather than the calendar year.
+    /// </summary>
+    public bool YearInReviewByTaxYear { get; init; }
+
+    /// <summary>
     /// Money going out over this is said, null when it never is.
     /// </summary>
     public decimal? LargeTransactionOver { get; init; }

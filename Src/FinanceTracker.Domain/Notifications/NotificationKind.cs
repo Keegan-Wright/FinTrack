@@ -110,5 +110,16 @@ public enum NotificationKind
     /// <summary>
     /// A bill's contract or deal ends in a few weeks, to shop around before it rolls onto a worse rate.
     /// </summary>
-    ContractEnds = 20
+    ContractEnds = 20,
+
+    /// <summary>
+    /// The review of a pay period or month just ended, sent once the first sync after it has brought in its last day.
+    /// Off until the user turns it on.
+    /// </summary>
+    MonthlyReview = 21,
+
+    /// <summary>
+    /// The review of a calendar or tax year just ended. Off until the user turns it on.
+    /// </summary>
+    YearInReview = 22
 }

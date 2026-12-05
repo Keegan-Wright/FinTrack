@@ -35,6 +35,7 @@ goes and plan what's coming.
 - **Payday allocation.** Share out each payday's money over your bills, budgets, goals and more, top line first, ticked off as FinTrack sees it move. See [Payday allocation](Docs/using/payday-allocation.md).
 - **Savings goals and debts.** Track goals against an account or tags, and see when debts will be paid off.
 - **Net worth.** Daily balance history for every account, back-filled from your transactions.
+- **Monthly review.** A look back at each month and year: what stood out, how budgets, goals and debts did, sent to you if you like. See [Monthly review](Docs/using/monthly-review.md).
 - **Reports and exports.** Spending reports, PDF statements and a full backup of your data.
 - **Notifications.** In the app, by email or by webhook, for late bills, budgets, low balances, large payments and more.
 - **Sharing.** Share accounts, tags, rules and bills with your household, and merge a joint account you've both

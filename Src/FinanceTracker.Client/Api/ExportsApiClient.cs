@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Exports;
@@ -68,6 +69,31 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/statement/{year}/{month}",
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteReviewAsync(int year, int month, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/review/{year}/{month}",
+            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteYearReviewAsync(int year, bool taxYear, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        string address = string.Create(CultureInfo.InvariantCulture,
+            $"{ApiRoutes.Exports}/year-review/{year}?taxYear={(taxYear ? "true" : "false")}");
+        using HttpResponseMessage response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }

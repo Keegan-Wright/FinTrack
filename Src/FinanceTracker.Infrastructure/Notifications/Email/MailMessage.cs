@@ -15,4 +15,9 @@ public sealed record MailMessage(string To, string Subject, string Text, string 
     /// Images the HTML shows from inside the email, see <see cref="MailImage"/>.
     /// </summary>
     public IReadOnlyList<MailImage> Images { get; init; } = [];
+
+    /// <summary>
+    /// Files sent with it.
+    /// </summary>
+    public IReadOnlyList<MailAttachment> Attachments { get; init; } = [];
 }
