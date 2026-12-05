@@ -11,12 +11,12 @@ public static class ModuleSlots
     public const string AppBar = "AppBar";
 
     /// <summary>
-    /// The menu, after the app's own pages.
+    /// The menu's Insights section, after the app's own pages.
     /// </summary>
     public const string NavMenu = "NavMenu";
 
     /// <summary>
-    /// The menu's Settings group, which only admins see.
+    /// The menu's Admin settings section, which only admins see.
     /// </summary>
     public const string SettingsNavMenu = "SettingsNavMenu";
 

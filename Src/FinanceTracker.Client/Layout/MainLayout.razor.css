@@ -27,6 +27,7 @@
 
 .ft-sync-status {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
     margin: 8px;
@@ -49,6 +50,7 @@
 
 /* Which build is running, the drawer's last line */
 .ft-version {
+    flex: 0 0 auto;
     padding: 0 20px 12px;
     color: var(--mud-palette-text-secondary);
     font-size: .6875rem;

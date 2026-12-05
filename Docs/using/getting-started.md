@@ -2,7 +2,7 @@
 
 ## Connect your bank
 
-1. Open **Bank connections** from the menu.
+1. Open **Bank connections**, under **Settings** in the menu.
 2. Pick your banks and continue. Your bank's sign in opens in a new tab.
 3. Sign in and approve access. You'll then be shown an access code.
 4. Paste the code into FinTrack.
@@ -13,7 +13,7 @@ You can pick more than one bank in step 2, but each one is approved on its own, 
 
 FinTrack syncs straight away, and your accounts and transactions appear once it's done.
 
-After that it syncs every 4 hours, or press **Sync now** at the top of the page.
+After that it syncs every 4 hours, or press **Sync now** at the bottom of the menu.
 
 Each sync also:
 
@@ -25,6 +25,19 @@ Each sync also:
 - **Spots your pay** once three similar payments have come in, so budgets can follow your pay day.
 - **Records your balances** for net worth, working back through your history for new accounts.
 - **Sends notifications** for anything you've asked to hear about, such as late bills or low balances.
+
+## Finding your way
+
+The menu keeps **Dashboard** at the top, with **To review** below it whenever something's waiting. When your accounts
+last synced, and **Sync now**, stay at the bottom. In between, the pages are grouped:
+
+- **Money.** Accounts, transactions, budgets, savings goals, bills, debts, tags, rules and the calendar.
+- **Planning.** The forecast and payday allocation.
+- **Insights.** Net worth, reports, the monthly review and year in review, and AI where it's turned on.
+- **Settings.** Bank connections, your household, sharing, notifications, your data and API tokens.
+- **Admin settings.** Automation, users and AI settings, for admins only.
+
+Click a group's heading to close it, and again to open it. The menu remembers which you've closed in that browser.
 
 ## Keeping it connected
 

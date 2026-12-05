@@ -1,137 +1,168 @@
-@* The side navigation: money, planning, insights, anything waiting for review, what the user manages, then
-   configuration. *@
+@* The side navigation. The dashboard and anything waiting for review are pinned at the top, then sections that open
+   and close: money, planning, insights, settings, and admin settings for admins. Which are closed is remembered in the
+   browser. *@
 @using FinanceTracker.Contracts.Auth
 @implements IDisposable
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JS
 
 <div class="ft-nav">
-    <MudNavMenu Color="Color.Primary">
-        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard</MudNavLink>
+    <div class="ft-nav__pinned">
+        <MudNavMenu Color="Color.Primary">
+            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Dashboard
+            </MudNavLink>
 
-        <div class="ft-nav__heading">Money</div>
-        <MudNavLink Href="Accounts" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.AccountBalance">Accounts
-        </MudNavLink>
-        <MudNavLink Href="Transactions" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ReceiptLong">
-            Transactions
-        </MudNavLink>
-        <MudNavLink Href="Calendar" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.CalendarMonth">Calendar
-        </MudNavLink>
-
-        <div class="ft-nav__heading">Planning</div>
-        <MudNavLink Href="Forecast" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.QueryStats">Forecast
-        </MudNavLink>
-        <MudNavLink Href="PaydayAllocation" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.CallSplit">
-            Payday allocation
-        </MudNavLink>
-        <MudNavLink Href="Budgets" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.AccountBalanceWallet">
-            Budgets
-        </MudNavLink>
-        <MudNavLink Href="Bills" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EventRepeat">Bills</MudNavLink>
-        <MudNavLink Href="Debts" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.CreditScore">Debts
-        </MudNavLink>
-        <MudNavLink Href="SavingsGoals" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Savings">Savings goals
-        </MudNavLink>
-
-        <div class="ft-nav__heading">Insights</div>
-        <MudNavLink Href="NetWorth" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ShowChart">Net worth
-        </MudNavLink>
-        <MudNavLink Href="Reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">Reports
-        </MudNavLink>
-        <MudNavLink Href="MonthlyReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EventNote">
-            Monthly review
-        </MudNavLink>
-        <MudNavLink Href="YearInReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.DateRange">
-            Year in review
-        </MudNavLink>
-
-        @* Only while there's something to review, or the user is on the page clearing the last of it *@
-        @if (ShowTransfersReview || ShowSubscriptionsReview)
-        {
-            <div class="ft-nav__heading">To review</div>
-            @if (ShowTransfersReview)
+            @* Only while there's something to review, or the user is on the page clearing the last of it *@
+            @if (ShowTransfersReview || ShowSubscriptionsReview)
             {
-                <MudNavLink Href="@TransfersReviewPath" Match="NavLinkMatch.All"
-                            Icon="@Icons.Material.Outlined.FactCheck">
-                    <span class="ft-nav__label">
-                        Transfers
-                        @if (TransfersToReview > 0)
-                        {
-                            <span class="ft-nav__count"
-                                  aria-label="@($"{TransfersToReview} to review")">@TransfersToReview</span>
-                        }
-                    </span>
-                </MudNavLink>
-            }
-
-            @if (ShowSubscriptionsReview)
-            {
-                <MudNavLink Href="@SubscriptionsReviewPath" Match="NavLinkMatch.All"
-                            Icon="@Icons.Material.Outlined.Subscriptions">
-                    <span class="ft-nav__label">
-                        Subscriptions
-                        @if (SubscriptionsToReview > 0)
-                        {
-                            <span class="ft-nav__count"
-                                  aria-label="@($"{SubscriptionsToReview} to review")">@SubscriptionsToReview</span>
-                        }
-                    </span>
-                </MudNavLink>
-            }
-        }
-
-        <div class="ft-nav__heading">Manage</div>
-        <MudNavLink Href="ProviderSetup" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.AccountTree">
-            <span class="ft-nav__label">
-                Bank connections
-                @if (ConnectionsToRenew > 0)
+                <div class="ft-nav__heading">To review</div>
+                @if (ShowTransfersReview)
                 {
-                    <span class="ft-nav__count"
-                          aria-label="@($"{ConnectionsToRenew} to renew")">@ConnectionsToRenew</span>
+                    <MudNavLink Href="@TransfersReviewPath" Match="NavLinkMatch.All"
+                                Icon="@Icons.Material.Outlined.FactCheck">
+                        <span class="ft-nav__label">
+                            Transfers
+                            @if (TransfersToReview > 0)
+                            {
+                                <span class="ft-nav__count"
+                                      aria-label="@($"{TransfersToReview} to review")">@TransfersToReview</span>
+                            }
+                        </span>
+                    </MudNavLink>
                 }
-            </span>
-        </MudNavLink>
-        @* Title as well as TitleContent: MudBlazor names the toggle button from it, so its name holds what it shows *@
-        <MudNavGroup Icon="@Icons.Material.Outlined.Notifications" Title="@NotificationsTitle"
-                     @bind-Expanded="_notificationsOpen">
-            <TitleContent>
-                <span class="ft-nav__label">
-                    Notifications
-                    @if (UnreadNotifications > 0)
-                    {
-                        <span class="ft-nav__count"
-                              aria-label="@($"{UnreadNotifications} unread")">@UnreadNotifications</span>
-                    }
-                </span>
-            </TitleContent>
-            <ChildContent>
-                <MudNavLink Href="@NotificationsPath" Match="NavLinkMatch.All">Recent</MudNavLink>
-                <MudNavLink Href="@NotificationSettingsPath" Match="NavLinkMatch.All">Settings</MudNavLink>
-            </ChildContent>
-        </MudNavGroup>
-        <MudNavLink Href="HouseholdMembers" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.People">Household
-        </MudNavLink>
-        <MudNavLink Href="Sharing" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Handshake">Sharing
-        </MudNavLink>
-        <MudNavLink Href="Classifications" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Sell">Tags
-        </MudNavLink>
-        <MudNavLink Href="Rules" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Rule">Rules</MudNavLink>
-        <MudNavLink Href="YourData" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SaveAlt">Your data
-        </MudNavLink>
-        <MudNavLink Href="ApiTokens" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Key">API tokens
-        </MudNavLink>
 
-        <ModuleSlot Name="@ModuleSlots.NavMenu"/>
+                @if (ShowSubscriptionsReview)
+                {
+                    <MudNavLink Href="@SubscriptionsReviewPath" Match="NavLinkMatch.All"
+                                Icon="@Icons.Material.Outlined.Subscriptions">
+                        <span class="ft-nav__label">
+                            Subscriptions
+                            @if (SubscriptionsToReview > 0)
+                            {
+                                <span class="ft-nav__count"
+                                      aria-label="@($"{SubscriptionsToReview} to review")">@SubscriptionsToReview</span>
+                            }
+                        </span>
+                    </MudNavLink>
+                }
+            }
+        </MudNavMenu>
+    </div>
 
-        @* Configuration, only admins have any so far *@
-        <AuthorizeView Roles="@FinTrackRoles.Admin">
-            <div class="ft-nav__heading">Settings</div>
-            <MudNavLink Href="Automation" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Schedule">Automation
-            </MudNavLink>
-            <MudNavLink Href="Users" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ManageAccounts">Users
-            </MudNavLink>
-            <ModuleSlot Name="@ModuleSlots.SettingsNavMenu"/>
-        </AuthorizeView>
-    </MudNavMenu>
+    <nav class="ft-nav__sections" aria-label="Sections">
+        <MudNavMenu Color="Color.Primary">
+            <NavSection Title="@MoneySection" Open="@IsOpen(MoneySection)"
+                        OpenChanged="@(open => ChangeOpenAsync(MoneySection, open))">
+                <MudNavLink Href="Accounts" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.AccountBalance">
+                    Accounts
+                </MudNavLink>
+                <MudNavLink Href="Transactions" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ReceiptLong">
+                    Transactions
+                </MudNavLink>
+                <MudNavLink Href="Budgets" Match="NavLinkMatch.All"
+                            Icon="@Icons.Material.Outlined.AccountBalanceWallet">
+                    Budgets
+                </MudNavLink>
+                <MudNavLink Href="SavingsGoals" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Savings">
+                    Savings goals
+                </MudNavLink>
+                <MudNavLink Href="Bills" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EventRepeat">Bills
+                </MudNavLink>
+                <MudNavLink Href="Debts" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.CreditScore">Debts
+                </MudNavLink>
+                <MudNavLink Href="Classifications" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Sell">Tags
+                </MudNavLink>
+                <MudNavLink Href="Rules" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Rule">Rules
+                </MudNavLink>
+                <MudNavLink Href="Calendar" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.CalendarMonth">
+                    Calendar
+                </MudNavLink>
+            </NavSection>
+
+            <NavSection Title="@PlanningSection" Open="@IsOpen(PlanningSection)"
+                        OpenChanged="@(open => ChangeOpenAsync(PlanningSection, open))">
+                <MudNavLink Href="Forecast" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.QueryStats">
+                    Forecast
+                </MudNavLink>
+                <MudNavLink Href="PaydayAllocation" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.CallSplit">
+                    Payday allocation
+                </MudNavLink>
+            </NavSection>
+
+            <NavSection Title="@InsightsSection" Open="@IsOpen(InsightsSection)"
+                        OpenChanged="@(open => ChangeOpenAsync(InsightsSection, open))">
+                <MudNavLink Href="NetWorth" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ShowChart">
+                    Net worth
+                </MudNavLink>
+                <MudNavLink Href="Reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Insights">
+                    Reports
+                </MudNavLink>
+                <MudNavLink Href="MonthlyReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.EventNote">
+                    Monthly review
+                </MudNavLink>
+                <MudNavLink Href="YearInReview" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.DateRange">
+                    Year in review
+                </MudNavLink>
+                <ModuleSlot Name="@ModuleSlots.NavMenu"/>
+            </NavSection>
+
+            <NavSection Title="@SettingsSection" Open="@IsOpen(SettingsSection)"
+                        OpenChanged="@(open => ChangeOpenAsync(SettingsSection, open))">
+                <MudNavLink Href="ProviderSetup" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.AccountTree">
+                    <span class="ft-nav__label">
+                        Bank connections
+                        @if (ConnectionsToRenew > 0)
+                        {
+                            <span class="ft-nav__count"
+                                  aria-label="@($"{ConnectionsToRenew} to renew")">@ConnectionsToRenew</span>
+                        }
+                    </span>
+                </MudNavLink>
+                <MudNavLink Href="HouseholdMembers" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.People">
+                    Household
+                </MudNavLink>
+                <MudNavLink Href="Sharing" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Handshake">Sharing
+                </MudNavLink>
+                @* Title as well as TitleContent. MudBlazor names the toggle button from it, so its name holds what it
+                   shows *@
+                <MudNavGroup Icon="@Icons.Material.Outlined.Notifications" Title="@NotificationsTitle"
+                             @bind-Expanded="_notificationsOpen">
+                    <TitleContent>
+                        <span class="ft-nav__label">
+                            Notifications
+                            @if (UnreadNotifications > 0)
+                            {
+                                <span class="ft-nav__count"
+                                      aria-label="@($"{UnreadNotifications} unread")">@UnreadNotifications</span>
+                            }
+                        </span>
+                    </TitleContent>
+                    <ChildContent>
+                        <MudNavLink Href="@NotificationsPath" Match="NavLinkMatch.All">Recent</MudNavLink>
+                        <MudNavLink Href="@NotificationSettingsPath" Match="NavLinkMatch.All">Settings</MudNavLink>
+                    </ChildContent>
+                </MudNavGroup>
+                <MudNavLink Href="YourData" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SaveAlt">Your data
+                </MudNavLink>
+                <MudNavLink Href="ApiTokens" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Key">API tokens
+                </MudNavLink>
+            </NavSection>
+
+            @* The app's configuration, only admins have any so far *@
+            <AuthorizeView Roles="@FinTrackRoles.Admin">
+                <NavSection Title="@AdminSettingsSection" Open="@IsOpen(AdminSettingsSection)"
+                            OpenChanged="@(open => ChangeOpenAsync(AdminSettingsSection, open))">
+                    <MudNavLink Href="Automation" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Schedule">
+                        Automation
+                    </MudNavLink>
+                    <MudNavLink Href="Users" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.ManageAccounts">
+                        Users
+                    </MudNavLink>
+                    <ModuleSlot Name="@ModuleSlots.SettingsNavMenu"/>
+                </NavSection>
+            </AuthorizeView>
+        </MudNavMenu>
+    </nav>
 </div>
 
 @code {
@@ -177,9 +208,87 @@
     internal const string NotificationSettingsPath = "Notifications/Settings";
 
     /// <summary>
+    /// The sections' headings, which are also what the browser remembers them closed by.
+    /// </summary>
+    internal const string MoneySection = "Money";
+    /// <inheritdoc cref="MoneySection"/>
+    internal const string PlanningSection = "Planning";
+    /// <inheritdoc cref="MoneySection"/>
+    internal const string InsightsSection = "Insights";
+    /// <inheritdoc cref="MoneySection"/>
+    internal const string SettingsSection = "Settings";
+    /// <inheritdoc cref="MoneySection"/>
+    internal const string AdminSettingsSection = "Admin settings";
+
+    /// <summary>
     /// Whether the notifications group shows its pages, opened while on one of them.
     /// </summary>
     private bool _notificationsOpen;
+
+    /// <summary>
+    /// The sections the user has closed. All open until the browser says otherwise.
+    /// </summary>
+    private readonly HashSet<string> _closedSections = [];
+
+    /// <summary>
+    /// Whether <paramref name="section"/> shows its links.
+    /// </summary>
+    private bool IsOpen(string section) => !_closedSections.Contains(section);
+
+    /// <summary>
+    /// Opens or closes <paramref name="section"/>, and has the browser remember it.
+    /// </summary>
+    private async Task ChangeOpenAsync(string section, bool open)
+    {
+        if (open)
+        {
+            _closedSections.Remove(section);
+        }
+        else
+        {
+            _closedSections.Add(section);
+        }
+
+        try
+        {
+            // Boxed, as an array on its own would be spread into one argument per section
+            object closed = _closedSections.ToArray();
+            await JS.InvokeVoidAsync("ftRememberClosedNavSections", closed);
+        }
+        catch (JSException)
+        {
+            // Not remembered, it's only closed until the app next loads
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        string[]? closed;
+        try
+        {
+            closed = await JS.InvokeAsync<string[]>("ftClosedNavSections");
+        }
+        catch (JSException)
+        {
+            // Nothing remembered, so they all stay open
+            return;
+        }
+
+        if (closed is not { Length: > 0 })
+        {
+            return;
+        }
+
+        _closedSections.UnionWith(closed);
+        StateHasChanged();
+    }
 
     /// <summary>
     /// The notifications group's name, with the unread count it shows.

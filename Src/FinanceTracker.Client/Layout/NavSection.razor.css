@@ -1,0 +1,22 @@
+/* The heading as a full width button, looking like the menu's other headings with a chevron at its end */
+.ft-nav-section__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ft-nav-section__toggle.ft-nav__heading:hover {
+    color: var(--mud-palette-text-primary);
+}
+
+.ft-nav-section__toggle:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+

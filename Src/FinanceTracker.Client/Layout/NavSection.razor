@@ -1,0 +1,48 @@
+@* One of the menu's sections, its heading a button that opens and closes it. *@
+
+<div class="ft-nav-section">
+    <button type="button" class="ft-nav__heading ft-nav-section__toggle" aria-expanded="@(Open ? "true" : "false")"
+            aria-controls="@ContentId" @onclick="@ToggleAsync">
+        <span>@Title</span>
+        <MudIcon Icon="@(Open ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.ExpandMore)"
+                 Size="Size.Small" aria-hidden="true"/>
+    </button>
+    @if (Open)
+    {
+        <div id="@ContentId">@ChildContent</div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The heading, e.g. <c>Money</c>.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Title { get; set; }
+
+    /// <summary>
+    /// Whether its links show.
+    /// </summary>
+    [Parameter] public bool Open { get; set; } = true;
+
+    /// <summary>
+    /// Called with whether it's open after the heading is clicked.
+    /// </summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>
+    /// Its links.
+    /// </summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// The links' element, which the heading says it controls.
+    /// </summary>
+    private string ContentId => $"ft-nav-{Title.ToLowerInvariant().Replace(' ', '-')}";
+
+    /// <summary>
+    /// Opens or closes it.
+    /// </summary>
+    private Task ToggleAsync() => OpenChanged.InvokeAsync(!Open);
+
+}

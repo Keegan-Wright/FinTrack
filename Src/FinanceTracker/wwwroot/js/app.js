@@ -343,3 +343,20 @@ if ("serviceWorker" in navigator) {
     });
     navigator.serviceWorker.startMessages();
 }
+
+// The menu sections the user has closed, by heading. Empty when none are, or the browser keeps nothing
+function ftClosedNavSections() {
+    try {
+        return JSON.parse(localStorage.getItem("ft-nav-closed") ?? "[]");
+    } catch {
+        return [];
+    }
+}
+
+function ftRememberClosedNavSections(sections) {
+    try {
+        localStorage.setItem("ft-nav-closed", JSON.stringify(sections));
+    } catch {
+        // Not kept, the sections open again when the app next loads
+    }
+}

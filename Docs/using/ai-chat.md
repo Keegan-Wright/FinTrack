@@ -8,8 +8,8 @@ what you can see in FinTrack. It can't change anything or make payments.
 
 ## Turning it on
 
-On **Your profile**, turn on **Use AI**. **AI** then shows in the menu and the app bar. If there's no switch, or **AI**
-doesn't show, chat is off on your install.
+On **Your profile**, turn on **Use AI**. **AI** then shows in the menu, under **Insights**, and the app bar. If there's
+no switch, or **AI** doesn't show, chat is off on your install.
 
 ## Asking
 
