@@ -3,6 +3,7 @@ using CalendarPage = FinanceTracker.Client.Pages.Calendar;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client;
 using FinanceTracker.Contracts.Calendar;
+using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public class CalendarPageTests : ComponentTestBase
     private static readonly DateTime Now = new(2026, 3, 14, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly ICalendarService _calendarService = Substitute.For<ICalendarService>();
+    private readonly IForecastService _forecastService = Substitute.For<IForecastService>();
     private readonly ApplicationState _applicationState = new();
 
     public CalendarPageTests()
@@ -24,7 +26,10 @@ public class CalendarPageTests : ComponentTestBase
         savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SavingsGoal>());
 
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast());
+
         Services.AddSingleton(_calendarService);
+        Services.AddSingleton(_forecastService);
         Services.AddSingleton(savingsGoalsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
     }
@@ -107,6 +112,64 @@ public class CalendarPageTests : ComponentTestBase
             _calendarService.Received(1).GetMonthItemsAsync(3, 2026, Arg.Any<CancellationToken>());
         }
     }
+
+    [Test]
+    public async Task Render_Forecast_ShowsTheBalanceUnderDaysAheadOnly()
+    {
+        // Arrange, today the 14th and the two days after, the 16th below nothing
+        using CultureScope culture = new();
+        Month();
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
+        {
+            Days =
+            [
+                ForecastDay(14, 900m),
+                ForecastDay(15, 812.5m),
+                ForecastDay(16, -20m)
+            ]
+        });
+
+        // Act
+        IRenderedComponent<CalendarPage> cut = RenderPage();
+
+        // Assert
+        List<string> shown = [.. cut.FindAll(".ft-calendar__forecast").Select(static x => x.TextContent.Trim())];
+        using (Assert.Multiple())
+        {
+            await Assert.That(shown).IsEquivalentTo(["£812.50", "-£20.00"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(cut.FindAll(".ft-calendar__forecast.ft-money--out")).Count().IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task SelectDayAhead_SaysItsForecastBalance()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Month();
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
+        {
+            Days = [ForecastDay(14, 900m), ForecastDay(15, 812.5m)]
+        });
+        IRenderedComponent<CalendarPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() =>
+            cut.FindAll("button.ft-calendar__day").Single(x => x.QuerySelector(".ft-calendar__forecast") is not null)
+                .Click());
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("Forecast balance £812.50, savings left out");
+    }
+
+    /// <summary>
+    /// A day of March 2026's forecast, its balance for every account but savings.
+    /// </summary>
+    private static ForecastDay ForecastDay(int day, decimal spendableBalance) => new()
+    {
+        Date = new DateOnly(2026, 3, day), Balance = spendableBalance, SpendableBalance = spendableBalance
+    };
 
     /// <summary>
     /// March 2026, with <paramref name="days"/> in place of the empty days they're on.

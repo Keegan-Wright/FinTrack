@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203195117_PaydayAllocationMonths";
+    public override string LastMigrationId => "20261205123328_ForecastScenarioLoanDeposits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -449,6 +449,126 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Debts");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Forecasting.ForecastScenario", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_changes", "FinanceTracker.Domain.Forecasting.ForecastScenario._changes#ScenarioChange", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Amount")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("ArrivesInAccount")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Deposit")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Frequency")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Months")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Name")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("On")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Repayment")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("TargetId")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("Changes")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("ForecastScenarios");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Forecasting.ForecastSettings", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("BelowZeroSince")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("KeepAtLeast")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("ForecastSettings");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -2821,6 +2941,24 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.SetNull);
 
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Forecasting.ForecastScenario", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Forecasting.ForecastSettings", b =>
+            {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

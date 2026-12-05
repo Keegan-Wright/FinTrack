@@ -1,0 +1,52 @@
+@* A name to save a what if by, or rename one to. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Forecasting
+@using FluentValidation
+@inject IValidator<SaveForecastScenario> Validator
+
+<DialogBase TResponse="string" Title="@Title" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <div class="ft-scenario-name">
+                <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                              HelperText="e.g. Drop two subscriptions" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SaveForecastScenario.Name)))"/>
+            </div>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The dialog's title, e.g. <c>Save the what if</c>.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Title { get; set; }
+
+    /// <summary>
+    /// The name it has now, empty for a new one.
+    /// </summary>
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    private MudForm _form = null!;
+    private SaveForecastScenario _model = new();
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new SaveForecastScenario { Name = Name };
+
+    /// <summary>
+    /// The name once it's valid, trimmed, null to keep the dialog open.
+    /// </summary>
+    private async Task<string?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model.Name.Trim();
+    }
+
+}

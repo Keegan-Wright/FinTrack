@@ -1,6 +1,6 @@
 @* One budget in one month. What it covers, what's spent of what's available, a bar with where a steady pace would
-   be, and what's left. Pace only shows for the current month, and past months can't be edited. A shared one says it's
-   a household budget, and whose. *@
+   be, what's left, and what it's on pace for when that goes over. Pace only shows for the current month, and past
+   months can't be edited. A shared one says it's a household budget, and whose. *@
 @using FinanceTracker.Contracts.Budgets
 
 <div class="ft-budget">
@@ -51,7 +51,11 @@
 
     <div class="ft-budget__details">
         <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">@BudgetText.SpentOf(Status)</MudText>
-        @if (ShowPace)
+        @if (ShowPace && BudgetText.GoingOver(Status) is { } goingOver)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning">@goingOver</MudText>
+        }
+        else if (ShowPace)
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary">@BudgetText.Pace(Status)</MudText>
         }

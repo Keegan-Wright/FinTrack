@@ -160,8 +160,10 @@ public static class CashFlowForecaster
             perDay = Math.Round(spare / window.Count, 2, MidpointRounding.ToZero);
         }
 
+        ForecastDay? belowZero = window.Find(static x => x.SpendableBalance < 0);
+
         return new CashFlowForecast(days, inputs.NextPayday, spendUntil, lowest.Balance, lowest.On,
-            lowestSpendable.SpendableBalance, lowestSpendable.On, perDay);
+            lowestSpendable.SpendableBalance, lowestSpendable.On, perDay, belowZero?.On);
     }
 
     /// <summary>

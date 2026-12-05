@@ -75,6 +75,22 @@
     color: var(--mud-palette-text-secondary);
 }
 
+/* The forecast balance for a day ahead, under what's on it */
+.ft-calendar__forecast {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: .6875rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* Below nothing, in money out's colour over the secondary text above */
+.ft-calendar__forecast.ft-money--out {
+    color: var(--ft-money-out);
+}
+
 .ft-calendar__markers {
     display: flex;
     align-items: center;
@@ -114,7 +130,8 @@
     }
 
     .ft-calendar__net,
-    .ft-calendar__flow {
+    .ft-calendar__flow,
+    .ft-calendar__forecast {
         display: none;
     }
 

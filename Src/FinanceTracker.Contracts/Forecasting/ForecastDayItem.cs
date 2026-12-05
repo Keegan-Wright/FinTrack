@@ -36,4 +36,10 @@ public class ForecastDayItem
     /// </summary>
     [Description("The user's own account the money goes into, null when it leaves their accounts")]
     public Guid? MovedToAccountId { get; init; }
+
+    /// <summary>
+    /// The bill, standing order or direct debit it comes from, so a what if can cancel it. Null for anything else.
+    /// </summary>
+    [Description("The bill, standing order or direct debit it comes from, empty for anything else")]
+    public Guid? SourceId { get; init; }
 }

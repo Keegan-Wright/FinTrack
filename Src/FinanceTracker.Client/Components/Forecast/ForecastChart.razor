@@ -1,0 +1,175 @@
+@* The forecast balance day by day, with a line at nothing and one at payday. Given points to compare with, e.g. the
+   forecast as it is beside a what if, draws them dashed under it with a legend. *@
+@using ApexCharts
+@using FinanceTracker.Design
+
+@if (Points.Count < 2)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Not enough days ahead to draw.</MudText>
+}
+else
+{
+    @* Keyed on the options, which are rebuilt for new data or a dark mode toggle, so the chart redraws with them *@
+    <LoadingFrame Loading="@(!_drawn)" Message="Charting the forecast" MinHeight="@Height">
+        <ApexChart @key="_options" TItem="ForecastChartPoint" Options="@_options" Height="@Height"
+                   OnRendered="@(() => _drawn = true)">
+            <ApexPointSeries TItem="ForecastChartPoint" Items="@Points" Name="@Name" SeriesType="SeriesType.Line"
+                             XValue="@(static p => p.Label)" YValue="@(static p => p.Balance)"/>
+            @if (ComparePoints is not null)
+            {
+                <ApexPointSeries TItem="ForecastChartPoint" Items="@ComparePoints" Name="@CompareName"
+                                 SeriesType="SeriesType.Line" XValue="@(static p => p.Label)"
+                                 YValue="@(static p => p.Balance)"/>
+            }
+        </ApexChart>
+    </LoadingFrame>
+}
+
+@code {
+
+    /// <summary>
+    /// The most date labels on the axis.
+    /// </summary>
+    private const int MaxAxisLabels = 8;
+
+    /// <summary>
+    /// The most date labels on a phone's axis.
+    /// </summary>
+    private const int MaxPhoneAxisLabels = 4;
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// Each day, today first.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<ForecastChartPoint> Points { get; set; }
+
+    /// <summary>
+    /// What the line is called, in the legend when there's one to compare with.
+    /// </summary>
+    [Parameter] public string Name { get; set; } = "Balance";
+
+    /// <summary>
+    /// Points to compare with, drawn dashed, null for none.
+    /// </summary>
+    [Parameter] public IReadOnlyList<ForecastChartPoint>? ComparePoints { get; set; }
+
+    /// <summary>
+    /// What the line compared with is called.
+    /// </summary>
+    [Parameter] public string CompareName { get; set; } = "Now";
+
+    /// <summary>
+    /// The next payday's label on the axis, null without one in the chart.
+    /// </summary>
+    [Parameter] public string? PaydayLabel { get; set; }
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    [Parameter] public int Height { get; set; } = 300;
+
+    private ApexChartOptions<ForecastChartPoint> _options = new();
+    private IReadOnlyList<ForecastChartPoint>? _builtFrom;
+    private IReadOnlyList<ForecastChartPoint>? _builtCompare;
+    private bool? _optionsDarkMode;
+    private bool _drawn;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_builtFrom, Points) && ReferenceEquals(_builtCompare, ComparePoints) &&
+            _optionsDarkMode == IsDarkMode)
+        {
+            return;
+        }
+
+        _builtFrom = Points;
+        _builtCompare = ComparePoints;
+        _optionsDarkMode = IsDarkMode;
+        _options = CreateOptions();
+        _drawn = false;
+    }
+
+    /// <summary>
+    /// The chart's options, the line at nothing in money out's colour and payday in the theme's.
+    /// </summary>
+    private ApexChartOptions<ForecastChartPoint> CreateOptions()
+    {
+        var options = ChartDefaults.Create<ForecastChartPoint>(IsDarkMode);
+        options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
+        options.Legend = new Legend { Show = false };
+        options.Stroke = new Stroke { Width = 2, Curve = Curve.Stepline };
+        if (ComparePoints is not null)
+        {
+            string primary = IsDarkMode ? DarkPalette.Primary : LightPalette.Primary;
+            options.Colors = [primary, ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
+            options.Legend = new Legend { Show = true, Position = LegendPosition.Top };
+            options.Stroke = new Stroke { Width = 2, Curve = Curve.Stepline, DashArray = new List<int> { 0, 4 } };
+        }
+
+        options.Markers = new Markers { Size = 0 };
+        options.Xaxis = new XAxis
+        {
+            TickAmount = Math.Min(Points.Count, MaxAxisLabels),
+            Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
+        };
+        options.Annotations = new Annotations
+        {
+            Yaxis =
+            [
+                new AnnotationsYAxis
+                {
+                    Y = 0,
+                    BorderColor = ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode),
+                    StrokeDashArray = 4
+                }
+            ],
+            Xaxis = PaydayAnnotations()
+        };
+        options.Responsive =
+        [
+            new Responsive<ForecastChartPoint>
+            {
+                Breakpoint = ChartDefaults.PhoneBreakpoint,
+                Options = new ApexChartOptions<ForecastChartPoint>
+                {
+                    Xaxis = ChartDefaults.PhoneXAxis(Math.Min(Points.Count, MaxPhoneAxisLabels))
+                }
+            }
+        ];
+        return options;
+    }
+
+    /// <summary>
+    /// A line at payday labelled <c>Payday</c>, none without one in the chart.
+    /// </summary>
+    private List<AnnotationsXAxis> PaydayAnnotations()
+    {
+        if (PaydayLabel is null || !Points.Any(x => x.Label == PaydayLabel))
+        {
+            return [];
+        }
+
+        string colour = IsDarkMode ? DarkPalette.Primary : LightPalette.Primary;
+        return
+        [
+            new AnnotationsXAxis
+            {
+                X = PaydayLabel,
+                BorderColor = colour,
+                Label = new Label
+                {
+                    Text = "Payday",
+                    BorderColor = colour,
+                    Style = new Style { Background = colour, Color = LightPalette.LightContrastText }
+                }
+            }
+        ];
+    }
+
+}

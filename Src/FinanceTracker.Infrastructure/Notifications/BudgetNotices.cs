@@ -13,8 +13,8 @@ using Microsoft.Extensions.Logging;
 namespace FinanceTracker.Infrastructure.Notifications;
 
 /// <summary>
-/// Tells the current user when a budget's spending this month reaches the percentage they're warned at, and when it
-/// goes over.
+/// Tells the current user when a budget's spending this month is on pace to go over, when it reaches the percentage
+/// they're warned at, and when it goes over.
 /// </summary>
 /// <remarks>
 /// Works from the Budgets page's own figures for the current month, so what's said matches what's shown. Keyed by
@@ -70,7 +70,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
 
     /// <summary>
     /// Says it's over when it is, otherwise that it's near once it reaches <paramref name="warningPercent"/> of what
-    /// it has. A budget with nothing to spend is only ever over.
+    /// it has, otherwise that it's on pace to go over. A budget with nothing to spend is only ever over.
     /// </summary>
     /// <param name="budget">How the budget is doing.</param>
     /// <param name="month">The month.</param>
@@ -95,6 +95,16 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Key("budget-near", budget, month),
                 $"{name} has {NoticeText.Money(budget.Remaining)} left", $"{name} is nearly used up", spent,
                 BudgetsLink, cancellationToken);
+            return;
+        }
+
+        if (budget.GoingOver)
+        {
+            string over = NoticeText.Money(budget.OnPaceFor - budget.Available);
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, Key("budget-pace", budget, month),
+                $"{name} is on pace for {NoticeText.Money(budget.OnPaceFor)}", $"{name} is on pace to go over",
+                $"{spent} At this pace it'll be {over} over by the end of the month.", BudgetsLink,
+                cancellationToken);
         }
     }
 

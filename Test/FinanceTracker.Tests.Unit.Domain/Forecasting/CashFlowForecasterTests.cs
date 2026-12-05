@@ -247,6 +247,46 @@ public class CashFlowForecasterTests
     }
 
     [Test]
+    public async Task Forecast_GoesBelowZero_SaysTheFirstDayItIs()
+    {
+        // Arrange, rent on the 6th takes it below, a bill on the 7th takes it lower
+        ForecastItem[] items =
+        [
+            new(Today.AddDays(2), CurrentId, -1200m, "Rent", ForecastItemKind.Bill),
+            new(Today.AddDays(3), CurrentId, -100m, "Phone", ForecastItemKind.Bill)
+        ];
+
+        // Act
+        CashFlowForecast forecast = CashFlowForecaster.Forecast(Inputs(Today.AddDays(10), Today.AddDays(5),
+            [Current], items));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forecast.FirstBelowZeroOn).IsEqualTo(Today.AddDays(2));
+            await Assert.That(forecast.LowestSpendableOn).IsEqualTo(Today.AddDays(3));
+        }
+    }
+
+    [Test]
+    public async Task Forecast_BelowZeroOnlyAfterPayday_DoesNotGoBelowZero()
+    {
+        // Arrange
+        ForecastItem[] items = [new(Today.AddDays(6), CurrentId, -5000m, "Holiday", ForecastItemKind.Bill)];
+
+        // Act
+        CashFlowForecast forecast = CashFlowForecaster.Forecast(Inputs(Today.AddDays(10), Today.AddDays(4),
+            [Current], items));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forecast.FirstBelowZeroOn).IsNull();
+            await Assert.That(forecast.GoesBelowZero).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task Forecast_LowestPoint_OnlyLooksUpToPayday()
     {
         // Arrange, a big bill after payday

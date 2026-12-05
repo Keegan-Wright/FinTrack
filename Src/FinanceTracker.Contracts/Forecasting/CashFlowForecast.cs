@@ -63,6 +63,19 @@ public class CashFlowForecast
     public decimal SafeToSpendPerDay { get; init; }
 
     /// <summary>
+    /// The first day up to <see cref="SpendUntil"/> every account but savings together is below nothing, null when it
+    /// never is.
+    /// </summary>
+    [Description("The first day before the next payday the balance without savings is below nothing, if it is")]
+    public DateOnly? FirstBelowZeroOn { get; init; }
+
+    /// <summary>
+    /// What the user wants to keep at least, taken off before safe to spend. 0 for nothing.
+    /// </summary>
+    [Description("What the user wants to keep at least, taken off before safe to spend")]
+    public decimal KeepAtLeast { get; init; }
+
+    /// <summary>
     /// Whether every account but savings together goes below nothing before <see cref="SpendUntil"/>.
     /// </summary>
     [Description("Whether the balance without savings goes below nothing before the next payday")]

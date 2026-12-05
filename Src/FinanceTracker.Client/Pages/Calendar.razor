@@ -1,19 +1,22 @@
 @page "/Calendar"
 @* A month view of the user's transactions, bills, savings goal and debt dates, and their own events
    (ICalendarService). A grid of days with each day's net and markers for what's on, and the chosen day's events,
-   bills, debts, goals and transactions beside it, where events are added, changed and deleted. *@
+   bills, debts, goals and transactions beside it, where events are added, changed and deleted. Days ahead show the
+   cash flow forecast's balance for every account but savings (IForecastService). *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
 @using FinanceTracker.Client.Components.Calendar
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Calendar
+@using FinanceTracker.Contracts.Forecasting
 @using FinanceTracker.Contracts.SavingsGoals
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
 
 @attribute [Authorize]
 @inject ICalendarService CalendarService
+@inject IForecastService ForecastService
 @inject ISavingsGoalsService SavingsGoalsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -85,6 +88,13 @@
                                         {
                                             <span>@CurrencyFormatter.Format(Math.Abs(moneyOut)) out</span>
                                         }
+                                    </span>
+                                }
+                                @if (ForecastFor(date) is { } forecastDay)
+                                {
+                                    <span class="@ForecastClass(forecastDay.SpendableBalance)"
+                                          title="Forecast balance">
+                                        @CurrencyFormatter.Format(forecastDay.SpendableBalance)
                                     </span>
                                 }
                                 <span class="ft-calendar__markers">
@@ -252,6 +262,12 @@
     [PersistentState]
     public List<CalendarItems>? Days { get; set; }
 
+    /// <summary>
+    /// The cash flow forecast, loaded once for every month shown, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public CashFlowForecast? Forecast { get; set; }
+
     private DateTime _selectedDate;
 
     /// <summary>
@@ -309,6 +325,35 @@
         CalendarGrid.LeadingBlanks(MonthStart, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
 
     /// <summary>
+    /// The forecast for a day after today, null for today, days gone and days past the forecast.
+    /// </summary>
+    /// <param name="date">The day.</param>
+    private ForecastDay? ForecastFor(DateTime date)
+    {
+        if (Forecast is null || date <= Today)
+        {
+            return null;
+        }
+
+        DateOnly day = DateOnly.FromDateTime(date);
+        return Forecast.Days.Find(x => x.Date == day);
+    }
+
+    /// <summary>
+    /// A forecast balance's classes, money out's colour when it's below nothing.
+    /// </summary>
+    /// <param name="balance">The forecast balance.</param>
+    private static string ForecastClass(decimal balance)
+    {
+        if (balance < 0)
+        {
+            return "ft-calendar__forecast ft-money ft-money--out";
+        }
+
+        return "ft-calendar__forecast ft-money";
+    }
+
+    /// <summary>
     /// Whether nothing's on the day.
     /// </summary>
     /// <param name="day">The day.</param>
@@ -360,6 +405,11 @@
     {
         get
         {
+            if (ForecastFor(_selectedDate) is { } forecastDay)
+            {
+                return $"Forecast balance {CurrencyFormatter.Format(forecastDay.SpendableBalance)}, savings left out";
+            }
+
             var count = SelectedDay?.Transactions.Count() ?? 0;
             if (count == 0)
                 return string.Empty;
@@ -378,6 +428,7 @@
         await base.OnInitializedAsync();
         Month ??= TimeProvider.GetLocalNow().DateTime;
         Days = await LoadOnceAsync(Days, "Loading your calendar", LoadMonthAsync);
+        Forecast = await LoadOnceAsync(Forecast, "Loading your calendar", ForecastService.GetForecastAsync);
         _selectedDate = DefaultSelectedDate();
     }
 
@@ -388,6 +439,7 @@
     {
         DateTime month = MonthStart;
         List<CalendarItems> days = await LoadMonthAsync(PageCancellation);
+        Forecast = await ForecastService.GetForecastAsync(PageCancellation);
 
         // The user moved to another month meanwhile, which loads that month itself
         if (MonthStart == month)

@@ -24,6 +24,7 @@ public class SafeToSpendCardTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("a day");
             await Assert.That(cut.Markup).Contains("Lowest £212.00 on Mon 21 Dec");
             await Assert.That(cut.Markup).DoesNotContain("below");
+            await Assert.That(cut.FindAll("a[href='Forecast']")).Count().IsEqualTo(1);
         }
     }
 
@@ -72,6 +73,10 @@ public class SafeToSpendCardTests : ComponentTestBase
         IRenderedComponent<SafeToSpendCard> cut = Render<SafeToSpendCard>(p => p.Add(x => x.Forecast, forecast));
 
         // Assert
-        await Assert.That(cut.Markup).Contains("Connect a bank account to see what's safe to spend until payday.");
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Connect a bank account to see what's safe to spend until payday.");
+            await Assert.That(cut.FindAll("a[href='Forecast']")).IsEmpty();
+        }
     }
 }

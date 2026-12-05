@@ -102,9 +102,40 @@ public class BudgetNoticesTests : InfrastructureTestBase
         // Act
         await NotifyAsync();
 
+        // Assert, not near, though on pace to go over
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_OnPaceToGoOver_SaysWhatItsOnPaceFor()
+    {
+        // Arrange, £70 by the 20th of 30 days is on pace for £105
+        using CultureScope culture = new();
+        await SpendAsync(70m);
+
+        // Act
+        await NotifyAsync();
+
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
-            default);
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver,
+            $"budget-pace:{BudgetId:N}:202611", "Groceries is on pace for £105.00", "Groceries is on pace to go over",
+            "£70.00 of £100.00 spent this month. At this pace it'll be £5.00 over by the end of the month.",
+            BudgetNotices.BudgetsLink, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_Near_DoesntAlsoSayItsOnPaceToGoOver()
+    {
+        // Arrange, 85% spent is near and on pace to go over
+        await SpendAsync(85m);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     private Guid BudgetId => Scenario.BudgetMappings["groceries"];

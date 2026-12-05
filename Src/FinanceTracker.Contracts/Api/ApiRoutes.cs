@@ -132,6 +132,11 @@ public static class ApiRoutes
     public const string Forecast = "api/forecast";
 
     /// <summary>
+    /// <see cref="Services.IForecastScenariosService"/>.
+    /// </summary>
+    public const string ForecastScenarios = "api/forecast/scenarios";
+
+    /// <summary>
     /// <see cref="Services.IPayPeriodsService"/>.
     /// </summary>
     public const string PayPeriods = "api/pay-periods";

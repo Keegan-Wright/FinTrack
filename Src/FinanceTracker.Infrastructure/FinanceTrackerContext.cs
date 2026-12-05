@@ -3,6 +3,7 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.NetWorth;
@@ -135,6 +136,16 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// How each user shares out their payday, one each.
     /// </summary>
     public DbSet<PaydayAllocation> PaydayAllocations { get; private set; }
+
+    /// <summary>
+    /// Each user's cash flow forecast settings, one each.
+    /// </summary>
+    public DbSet<ForecastSettings> ForecastSettings { get; private set; }
+
+    /// <summary>
+    /// Each user's what ifs saved by name.
+    /// </summary>
+    public DbSet<ForecastScenario> ForecastScenarios { get; private set; }
 
     /// <summary>
     /// Each payday's allocation, as it stood and how far it got.

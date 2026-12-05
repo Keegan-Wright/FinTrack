@@ -1,0 +1,51 @@
+@* What the user wants to keep at least, taken off before safe to spend so it's never counted as spare. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Forecasting
+@using FluentValidation
+@inject IValidator<ChangeKeepAtLeast> Validator
+
+<DialogBase TResponse="ChangeKeepAtLeast" Title="Keep at least" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <div class="ft-keep-at-least">
+                <MudTextField T="decimal" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true"
+                              HelperText="Safe to spend leaves this much in your spending accounts. 0 keeps nothing back"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ChangeKeepAtLeast.Amount)))"/>
+            </div>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// What's kept now.
+    /// </summary>
+    [Parameter] public decimal Amount { get; set; }
+
+    private ChangeKeepAtLeast _model = new();
+    private MudForm _form = null!;
+
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new ChangeKeepAtLeast { Amount = Amount };
+
+    /// <summary>
+    /// The amount once it's valid, null to keep the dialog open.
+    /// </summary>
+    private async Task<ChangeKeepAtLeast?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

@@ -33,5 +33,10 @@ public enum ForecastItemKind
     /// <summary>
     /// A payday allocation line moving money out of the account it arrives in.
     /// </summary>
-    PaydaySplit = 6
+    PaydaySplit = 6,
+
+    /// <summary>
+    /// A change tried in a what if, e.g. a one-off spend or more paid to a debt.
+    /// </summary>
+    WhatIf = 7
 }

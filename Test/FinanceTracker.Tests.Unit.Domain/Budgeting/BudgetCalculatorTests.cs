@@ -202,6 +202,92 @@ public class BudgetCalculatorTests
     }
 
     [Test]
+    public async Task ForMonth_MidMonth_IsOnPaceForWhatItsPaceComesTo()
+    {
+        // Arrange, £60 spent by the 15th of 31 days
+        Budget budget = Budget(RolloverMode.None);
+
+        // Act
+        BudgetMonthResult result = Calculate(budget, [Tagged(-60m, new DateTime(2026, 3, 10), Shopping)], March);
+
+        // Assert, £124 by the 31st, over the £100
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.DaysIn).IsEqualTo(15);
+            await Assert.That(result.Days).IsEqualTo(31);
+            await Assert.That(result.OnPaceFor).IsEqualTo(124m);
+            await Assert.That(result.GoingOver).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ForMonth_PaceUnderTheLimit_IsntGoingOver()
+    {
+        // Arrange, £40 by the 15th of 31 days
+        Budget budget = Budget(RolloverMode.None);
+
+        // Act
+        BudgetMonthResult result = Calculate(budget, [Tagged(-40m, new DateTime(2026, 3, 10), Shopping)], March);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.OnPaceFor).IsEqualTo(82.67m);
+            await Assert.That(result.GoingOver).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ForMonth_InTheFirstDays_IsntGoingOverYet()
+    {
+        // Arrange, £60 spent on the 2nd of 31 days
+        Budget budget = Budget(RolloverMode.None);
+
+        // Act
+        BudgetMonthResult result = BudgetCalculator.ForMonth(budget,
+            [Tagged(-60m, new DateTime(2026, 3, 2), Shopping)], March, TimeZoneInfo.Utc, new DateOnly(2026, 3, 2),
+            PayCalendar.CalendarMonths)!;
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.OnPaceFor).IsEqualTo(930m);
+            await Assert.That(result.GoingOver).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ForMonth_AlreadyOver_IsntGoingOver()
+    {
+        // Arrange, £120 of £100 already spent
+        Budget budget = Budget(RolloverMode.None);
+
+        // Act
+        BudgetMonthResult result = Calculate(budget, [Tagged(-120m, new DateTime(2026, 3, 10), Shopping)], March);
+
+        // Assert
+        await Assert.That(result.GoingOver).IsFalse();
+    }
+
+    [Test]
+    public async Task ForMonth_PastMonth_IsOnPaceForWhatWasSpent()
+    {
+        // Arrange
+        Budget budget = Budget(RolloverMode.None, from: February);
+
+        // Act
+        BudgetMonthResult result = Calculate(budget, [Tagged(-90m, new DateTime(2026, 2, 10), Shopping)], February);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.DaysIn).IsEqualTo(28);
+            await Assert.That(result.OnPaceFor).IsEqualTo(90m);
+            await Assert.That(result.GoingOver).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task ForMonth_PastMonth_ExpectsAllOfIt() =>
         await Assert.That(Calculate(Budget(RolloverMode.None, from: February), [], February).ExpectedByNow)
             .IsEqualTo(100m);

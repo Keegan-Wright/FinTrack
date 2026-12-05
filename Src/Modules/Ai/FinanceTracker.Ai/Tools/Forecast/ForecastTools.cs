@@ -53,7 +53,7 @@ public sealed class ForecastTools(IForecastService forecastService, PageLinks pa
         CancellationToken cancellationToken = default)
     {
         CashFlowForecast forecast = await forecastService.GetForecastAsync(cancellationToken);
-        string link = pageLinks.For(ToolLinks.Dashboard);
+        string link = pageLinks.For(ToolLinks.Forecast);
         if (forecast.Accounts.Count == 0 || forecast.Days.Count == 0)
         {
             return new ForecastSummary(0, forecast.SpendUntil, 0, forecast.LowestOn, false, [], NoAccounts, link);

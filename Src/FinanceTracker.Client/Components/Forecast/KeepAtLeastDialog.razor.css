@@ -1,0 +1,3 @@
+.ft-keep-at-least {
+    min-width: min(360px, 100%);
+}

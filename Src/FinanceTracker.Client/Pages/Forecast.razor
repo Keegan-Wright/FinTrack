@@ -1,0 +1,265 @@
+@page "/Forecast"
+@* The cash flow forecast (IForecastService). What's safe to spend until payday and the lowest point, the balance day
+   by day for the next 3 months on a chart, what if changes tried against it, and each day's money in and out. Shows
+   every account but savings, every account, or one. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Forecast
+@using FinanceTracker.Contracts.Forecasting
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IForecastService ForecastService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Forecast</PageTitle>
+<PageHeader Title="Forecast" Subtitle="Your balance day by day, from pay, bills and budgets">
+    <Actions>
+        <SharingViewSwitch/>
+    </Actions>
+</PageHeader>
+
+<div class="ft-stack">
+    @if (Data is not { } forecast || forecast.Accounts.Count == 0)
+    {
+        <Section>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Connect a bank account on the Accounts page to see your forecast.
+            </MudText>
+        </Section>
+    }
+    else
+    {
+        @if (forecast.FirstBelowZeroOn is { } belowOn)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">
+                @ForecastText.BelowZero(belowOn, forecast.NextPayday, forecast.SpendUntil)
+            </MudAlert>
+        }
+
+        <StatStrip>
+            <Stat Label="Safe to spend" Value="@forecast.SafeToSpendPerDay"
+                  Color="@(forecast.GoesBelowZero ? Color.Error : null)">
+                A day @ForecastText.Until(forecast.NextPayday, forecast.SpendUntil)
+            </Stat>
+            <Stat Label="Lowest" Value="@forecast.LowestSpendableBalance" Signed="true"
+                  Color="@(forecast.GoesBelowZero ? Color.Error : null)">
+                On @ForecastText.Day(forecast.LowestSpendableOn), savings left out
+            </Stat>
+            <Stat Label="Keep at least" Value="@forecast.KeepAtLeast">
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Edit" OnClick="@ChangeKeepAtLeastAsync">Change
+                </MudButton>
+            </Stat>
+        </StatStrip>
+
+        <Section Title="Balance ahead" Caption="@ChartCaption">
+            <Actions>
+                <MudSelect T="string" Value="@_view" ValueChanged="@ShowView" Label="Show" Dense="true"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="ft-forecast__view">
+                    <MudSelectItem Value="@ForecastViews.Spending">Spending accounts</MudSelectItem>
+                    <MudSelectItem Value="@ForecastViews.Everything">Every account</MudSelectItem>
+                    @foreach (ForecastAccount account in forecast.Accounts)
+                    {
+                        <MudSelectItem Value="@ForecastViews.Account(account.AccountId)">@account.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </Actions>
+            <ChildContent>
+                <ForecastChart Points="@_points" PaydayLabel="@PaydayLabel"/>
+            </ChildContent>
+        </Section>
+
+        <WhatIfPanel Forecast="@forecast"/>
+
+        <Section Title="Day by day" Caption="Budgets' spending is spread over each day, so it's in the balances but not listed">
+            <Actions>
+                @if (!_showAll)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                               OnClick="@(() => _showAll = true)">Show 3 months
+                    </MudButton>
+                }
+            </Actions>
+            <ChildContent>
+                @if (Rows.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Nothing in or out @ForecastText.Until(forecast.NextPayday, forecast.SpendUntil).
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-forecast__days">
+                        @foreach (ForecastDayRow row in Rows)
+                        {
+                            <div class="ft-forecast__day">
+                                <div class="ft-forecast__day-head">
+                                    <MudText Typo="Typo.subtitle2" HtmlTag="h3">@ForecastText.Day(row.Date)</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        Balance <MoneyText Value="@row.Balance" Signed="true" Typo="Typo.caption"
+                                                           Inline="true"/>
+                                    </MudText>
+                                </div>
+                                <div class="ft-list">
+                                    @foreach (ForecastLine line in row.Lines)
+                                    {
+                                        <div class="ft-list__row">
+                                            <MudIcon Icon="@ForecastText.Icon(line.Kind)" Size="Size.Small"
+                                                     Class="mud-text-secondary"/>
+                                            <div class="ft-list__main">
+                                                <MudText Typo="Typo.body2" Class="text-truncate">@line.Name</MudText>
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">
+                                                    @ForecastText.Detail(line)
+                                                </MudText>
+                                            </div>
+                                            <div class="ft-list__end">
+                                                <MoneyText Value="@line.Amount" Signed="true"/>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </Section>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The forecast, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public CashFlowForecast? Data { get; set; }
+
+    private string _view = ForecastViews.Spending;
+    private bool _showAll;
+    private CashFlowForecast? _pointsFrom;
+    private string? _pointsView;
+    private IReadOnlyList<ForecastChartPoint> _points = [];
+
+    /// <summary>
+    /// The days listed in the view, up to payday until the user asks for all 3 months.
+    /// </summary>
+    private IReadOnlyList<ForecastDayRow> Rows
+    {
+        get
+        {
+            if (Data is null || Data.Days.Count == 0)
+            {
+                return [];
+            }
+
+            DateOnly until = _showAll ? Data.Days[^1].Date : Data.SpendUntil;
+            return ForecastViews.Rows(Data, _view, until);
+        }
+    }
+
+    /// <summary>
+    /// What the chart shows, up to when.
+    /// </summary>
+    private string ChartCaption
+    {
+        get
+        {
+            if (Data is null || Data.Days.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            return $"Each day's closing balance, to {ForecastText.Day(Data.Days[^1].Date)}";
+        }
+    }
+
+    /// <summary>
+    /// The next payday as the chart's axis labels it, null without one.
+    /// </summary>
+    private string? PaydayLabel => Data?.NextPayday is { } payday ? Label(payday) : null;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Data = await LoadOnceAsync(Data, "Forecasting your balance", ForecastService.GetForecastAsync);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => BuildPoints();
+
+    /// <summary>
+    /// The forecast again, with the sync's new balances.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Data = await ForecastService.GetForecastAsync(PageCancellation);
+        BuildPoints();
+    }
+
+    /// <summary>
+    /// Shows another view.
+    /// </summary>
+    /// <param name="view">The view, see <see cref="ForecastViews"/>.</param>
+    private void ShowView(string view)
+    {
+        _view = view;
+        BuildPoints();
+    }
+
+    /// <summary>
+    /// Built once per forecast and view, so the chart only redraws when one changes.
+    /// </summary>
+    private void BuildPoints()
+    {
+        if (Data is null || (ReferenceEquals(Data, _pointsFrom) && _pointsView == _view))
+        {
+            return;
+        }
+
+        _pointsFrom = Data;
+        _pointsView = _view;
+        _points = [.. Data.Days.Select(x => new ForecastChartPoint(Label(x.Date), ForecastViews.BalanceOn(x, _view)))];
+    }
+
+    /// <summary>
+    /// Changes what to keep at least in the dialog.
+    /// </summary>
+    private async Task ChangeKeepAtLeastAsync()
+    {
+        DialogParameters<KeepAtLeastDialog> parameters = new() { { x => x.Amount, Data!.KeepAtLeast } };
+        IDialogReference dialog = await DialogService.ShowAsync<KeepAtLeastDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ChangeKeepAtLeast change = (ChangeKeepAtLeast)result.Data!;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Data = await ForecastService.ChangeKeepAtLeastAsync(change, PageCancellation);
+            BuildPoints();
+            Snackbar.Add("Keep at least saved", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// A day as the chart's axis shows it, e.g. <c>25 Dec</c>.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static string Label(DateOnly day) => day.ToString("d MMM", CultureInfo.CurrentCulture);
+
+}

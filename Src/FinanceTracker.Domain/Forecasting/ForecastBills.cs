@@ -20,8 +20,9 @@ public static class ForecastBills
     /// <param name="today">Today where the user is.</param>
     /// <param name="kind">Where it comes from.</param>
     /// <param name="movedTo">The user's own account its payments go into, null when they leave their accounts.</param>
+    /// <param name="sourceId">The bill, standing order or direct debit it is, null when there's none to name.</param>
     public static IEnumerable<ForecastItem> Due(string name, Guid accountId, IEnumerable<BillPeriod> periods,
-        DateOnly today, ForecastItemKind kind, Guid? movedTo)
+        DateOnly today, ForecastItemKind kind, Guid? movedTo, Guid? sourceId = null)
     {
         ArgumentNullException.ThrowIfNull(periods);
 
@@ -38,7 +39,7 @@ public static class ForecastBills
                 on = today;
             }
 
-            yield return new ForecastItem(on, accountId, -period.Expected, name, kind, movedTo);
+            yield return new ForecastItem(on, accountId, -period.Expected, name, kind, movedTo, sourceId);
         }
     }
 

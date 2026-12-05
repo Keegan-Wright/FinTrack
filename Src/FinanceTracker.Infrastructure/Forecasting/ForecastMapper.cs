@@ -16,7 +16,9 @@ internal static class ForecastMapper
     /// </summary>
     /// <param name="forecast">The forecast.</param>
     /// <param name="accounts">The accounts it follows.</param>
-    public static CashFlowForecast ToContract(DomainForecast forecast, IEnumerable<DomainForecastAccount> accounts)
+    /// <param name="keepAtLeast">What the user wants to keep at least.</param>
+    public static CashFlowForecast ToContract(DomainForecast forecast, IEnumerable<DomainForecastAccount> accounts,
+        decimal keepAtLeast)
     {
         ArgumentNullException.ThrowIfNull(forecast);
         ArgumentNullException.ThrowIfNull(accounts);
@@ -33,6 +35,8 @@ internal static class ForecastMapper
             LowestSpendableBalance = forecast.LowestSpendableBalance,
             LowestSpendableOn = forecast.LowestSpendableOn,
             SafeToSpendPerDay = forecast.SafeToSpendPerDay,
+            FirstBelowZeroOn = forecast.FirstBelowZeroOn,
+            KeepAtLeast = keepAtLeast,
             GoesBelowZero = forecast.GoesBelowZero
         };
     }
@@ -61,6 +65,7 @@ internal static class ForecastMapper
         Amount = item.Amount,
         Kind = (ForecastItemKind)item.Kind,
         AccountId = item.AccountId,
-        MovedToAccountId = item.MovedTo
+        MovedToAccountId = item.MovedTo,
+        SourceId = item.SourceId
     };
 }

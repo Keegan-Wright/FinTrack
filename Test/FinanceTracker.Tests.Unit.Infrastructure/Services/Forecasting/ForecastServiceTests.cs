@@ -1,6 +1,8 @@
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -29,9 +31,16 @@ public class ForecastServiceTests : InfrastructureTestBase
 
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
     private readonly IPaydayAllocationService _paydayAllocationService = Substitute.For<IPaydayAllocationService>();
+    private readonly ISavingsGoalsService _savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+    private readonly IDebtsService _debtsService = Substitute.For<IDebtsService>();
+    private readonly List<SavingsGoal> _goals = [];
+    private readonly List<Debt> _debts = [];
 
     public ForecastServiceTests()
     {
+        _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => _goals.ToAsyncEnumerable());
+        _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => _debts.ToAsyncEnumerable());
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
     }
@@ -249,6 +258,220 @@ public class ForecastServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task ChangeKeepAtLeastAsync_SavesItAndTakesItOffSafeToSpend()
+    {
+        // Arrange, no pay, so 1,000 over December's last 28 days, less 160 kept back
+        await SeedAsync();
+
+        // Act
+        CashFlowForecast changed = await BuildSubject()
+            .ChangeKeepAtLeastAsync(new ChangeKeepAtLeast { Amount = 160m }, CancellationToken);
+        CashFlowForecast again = await BuildSubject().GetForecastAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.KeepAtLeast).IsEqualTo(160m);
+            await Assert.That(changed.SafeToSpendPerDay).IsEqualTo(30m);
+            await Assert.That(again.KeepAtLeast).IsEqualTo(160m);
+            await Assert.That(again.SafeToSpendPerDay).IsEqualTo(30m);
+        }
+    }
+
+    [Test]
+    public async Task ChangeKeepAtLeastAsync_ChangedTwice_KeepsOneSetting()
+    {
+        // Arrange
+        await SeedAsync();
+        ForecastService subject = BuildSubject();
+
+        // Act
+        await subject.ChangeKeepAtLeastAsync(new ChangeKeepAtLeast { Amount = 100m }, CancellationToken);
+        CashFlowForecast forecast =
+            await subject.ChangeKeepAtLeastAsync(new ChangeKeepAtLeast { Amount = 0m }, CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(forecast.KeepAtLeast).IsEqualTo(0m);
+            await Assert.That(await context.ForecastSettings.CountAsync(CancellationToken)).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task WhatIfAsync_BillCancelledAndASpendOnce_ComparesWithTheForecastAsItIs()
+    {
+        // Arrange, 50 due on the 10th each month, no pay so safe to spend runs to 31 December
+        await SeedAsync()
+            .Do(s => s.BillScenario.WithBill("phone", Username, "main", static (userId, accountId) =>
+                new Bill(userId, accountId, "Phone", "PHONE CO", BillFrequency.Monthly, 50m,
+                    new DateOnly(2026, 1, 10), BillSource.Manual)));
+        TryWhatIf whatIf = new()
+        {
+            Changes =
+            [
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.CancelBill, TargetId = Scenario.BillMappings["phone"], Name = "Phone"
+                },
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.OneOffSpend, Amount = 200m, On = new DateOnly(2026, 12, 20),
+                    Name = "Sofa"
+                }
+            ]
+        };
+
+        // Act
+        WhatIfResult result = await BuildSubject().WhatIfAsync(whatIf, CancellationToken);
+
+        // Assert
+        ForecastDay billDay = result.Forecast.Days.Single(x => x.Date == new DateOnly(2026, 12, 10));
+        ForecastDay sofaDay = result.Forecast.Days.Single(x => x.Date == new DateOnly(2026, 12, 20));
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Before.LowestBeforePayday).IsEqualTo(950m);
+            await Assert.That(result.After.LowestBeforePayday).IsEqualTo(800m);
+            await Assert.That(result.After.LowestBeforePaydayOn).IsEqualTo(new DateOnly(2026, 12, 20));
+            await Assert.That(billDay.Items).IsEmpty();
+            await Assert.That(sofaDay.Items.Single().Kind).IsEqualTo(ForecastItemKind.WhatIf);
+            await Assert.That(result.Gone).IsEquivalentTo([false, false]);
+        }
+    }
+
+    [Test]
+    public async Task WhatIfAsync_MoreOffADebt_PaysItOffSoonerAndLowersTheSurplus()
+    {
+        // Arrange, 1,200 owed without interest at 100 a month, 100 more tried
+        await SeedAsync();
+        Guid debtId = Guid.NewGuid();
+        _debts.Add(new Debt
+        {
+            Id = debtId, Name = "Car loan", Owed = 1_200m, MonthlyPayment = 100m,
+            Forecast = new FinanceTracker.Contracts.Debts.DebtForecast { PaidOffOn = Today.AddMonths(12) }
+        });
+        TryWhatIf whatIf = new()
+        {
+            Changes =
+            [
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.MoreToDebt, TargetId = debtId, Amount = 100m, Name = "Car loan"
+                }
+            ]
+        };
+
+        // Act
+        WhatIfResult result = await BuildSubject().WhatIfAsync(whatIf, CancellationToken);
+
+        // Assert, without pay it goes on the first of each month
+        WhatIfDebt debt = result.Debts.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(debt.PaidOffOn).IsEqualTo(Today.AddMonths(12));
+            await Assert.That(debt.PaidOffOnAfter).IsEqualTo(Today.AddMonths(6));
+            await Assert.That(result.Forecast.Days.Count(x => x.Items.Any(static i =>
+                i.Kind == ForecastItemKind.WhatIf))).IsEqualTo(3);
+            await Assert.That(result.After.SurplusPerMonth).IsLessThan(result.Before.SurplusPerMonth);
+        }
+    }
+
+    [Test]
+    public async Task WhatIfAsync_MoreToAGoal_ReachesItSooner()
+    {
+        // Arrange, 400 of 1,000 saved at 100 a month, 200 more tried
+        await SeedAsync();
+        Guid goalId = Guid.NewGuid();
+        _goals.Add(new SavingsGoal
+        {
+            Id = goalId, Name = "Holiday", Target = 1_000m, Saved = 400m, MonthlyContribution = 100m
+        });
+        TryWhatIf whatIf = new()
+        {
+            Changes =
+            [
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.MoreToGoal, TargetId = goalId, Amount = 200m, Name = "Holiday"
+                }
+            ]
+        };
+
+        // Act
+        WhatIfResult result = await BuildSubject().WhatIfAsync(whatIf, CancellationToken);
+
+        // Assert
+        WhatIfGoal goal = result.Goals.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(goal.ReachedBy).IsEqualTo(new DateOnly(2027, 6, 1));
+            await Assert.That(goal.ReachedByAfter).IsEqualTo(new DateOnly(2027, 2, 1));
+            await Assert.That(goal.Reached).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task WhatIfAsync_TakeALoan_BringsItInAndListsItAsADebt()
+    {
+        // Arrange, 1,000 now, 3,000 borrowed on the 10th at 300 a month for 12 months
+        await SeedAsync();
+        TryWhatIf whatIf = new()
+        {
+            Changes =
+            [
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.TakeLoan, Amount = 3_000m, On = new DateOnly(2026, 12, 10),
+                    Name = "Car loan", Repayment = 300m, Months = 12, ArrivesInAccount = true
+                }
+            ]
+        };
+
+        // Act
+        WhatIfResult result = await BuildSubject().WhatIfAsync(whatIf, CancellationToken);
+
+        // Assert, repaid on 10 January and February, the forecast ending on 4 March
+        WhatIfDebt loan = result.Debts.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Forecast.Days[^1].Balance).IsEqualTo(1_000m + 3_000m - 600m);
+            await Assert.That(loan.Name).IsEqualTo("Car loan");
+            await Assert.That(loan.IsNew).IsTrue();
+            await Assert.That(loan.PaidOffOnAfter).IsEqualTo(new DateOnly(2027, 12, 10));
+            await Assert.That(loan.InterestAfter).IsEqualTo(600m);
+        }
+    }
+
+    [Test]
+    public async Task WhatIfAsync_GoalGone_ChangesNothingAndSaysSo()
+    {
+        // Arrange
+        await SeedAsync();
+        TryWhatIf whatIf = new()
+        {
+            Changes =
+            [
+                new ScenarioChange
+                {
+                    Kind = ScenarioChangeKind.MoreToGoal, TargetId = Guid.NewGuid(), Amount = 50m, Name = "Gone"
+                }
+            ]
+        };
+
+        // Act
+        WhatIfResult result = await BuildSubject().WhatIfAsync(whatIf, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Gone).IsEquivalentTo([true]);
+            await Assert.That(result.After.SafeToSpendPerDay).IsEqualTo(result.Before.SafeToSpendPerDay);
+            await Assert.That(result.After.SurplusPerMonth).IsEqualTo(result.Before.SurplusPerMonth);
+        }
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
@@ -298,6 +521,7 @@ public class ForecastServiceTests : InfrastructureTestBase
             NullLogger<AccountService>.Instance, accountScope);
 
         return new ForecastService(CurrentUserFor(Username), DbContextFactory, NullLogger<ForecastService>.Instance,
-            new FixedTimeProvider(Now), accountScope, accountService, _budgetsService, _paydayAllocationService);
+            new FixedTimeProvider(Now), accountScope, accountService, _budgetsService, _paydayAllocationService,
+            _savingsGoalsService, _debtsService);
     }
 }

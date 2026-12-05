@@ -51,6 +51,8 @@ public static class NotificationMapper
         DomainKind.SharingChanged => ContractKind.SharingChanged,
         DomainKind.ApiTokenExpiring => ContractKind.ApiTokenExpiring,
         DomainKind.PaydayAllocationReady => ContractKind.PaydayAllocationReady,
+        DomainKind.ForecastBelowZero => ContractKind.ForecastBelowZero,
+        DomainKind.BudgetGoingOver => ContractKind.BudgetGoingOver,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -76,6 +78,8 @@ public static class NotificationMapper
         ContractKind.SharingChanged => DomainKind.SharingChanged,
         ContractKind.ApiTokenExpiring => DomainKind.ApiTokenExpiring,
         ContractKind.PaydayAllocationReady => DomainKind.PaydayAllocationReady,
+        ContractKind.ForecastBelowZero => DomainKind.ForecastBelowZero,
+        ContractKind.BudgetGoingOver => DomainKind.BudgetGoingOver,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

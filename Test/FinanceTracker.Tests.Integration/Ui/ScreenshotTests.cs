@@ -257,6 +257,26 @@ public class ScreenshotTests : UiTestBase
         await Assert.That(File.Exists(file)).IsTrue();
     }
 
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Forecast_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the cash flow forecast docs, the made up user's pay, bills and budgets ahead
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Forecast");
+        await page.Locator(".apexcharts-canvas").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"forecast-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
     /// <summary>
     /// Links <paramref name="user"/> with a partner, who accepts, and shares the bills account with them.
     /// </summary>

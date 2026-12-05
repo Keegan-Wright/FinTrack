@@ -1,0 +1,457 @@
+@* What if. Changes tried on a copy of the forecast, compared with it as it is. Cancel a bill, change pay, put more
+   towards a goal or debt, or spend once. Saved by name to come back to, and nothing real ever changes. A change whose
+   bill, goal or debt has gone says so and changes nothing. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.Forecasting
+@using FinanceTracker.Contracts.SavingsGoals
+@inject IForecastService ForecastService
+@inject IForecastScenariosService ScenariosService
+@inject ISavingsGoalsService SavingsGoalsService
+@inject IDebtsService DebtsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<Section Title="What if" Caption="Try changes on a copy of your forecast, nothing real changes">
+    <Actions>
+        @if (_scenarios.Count > 0)
+        {
+            <div class="ft-whatif__saved">
+                <MudSelect T="Guid?" Value="@_selected?.Id" ValueChanged="@OpenAsync" Label="Saved" Dense="true"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="@ScenarioName">
+                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">New what if</MudSelectItem>
+                    @foreach (ForecastScenario scenario in _scenarios)
+                    {
+                        <MudSelectItem T="Guid?" Value="@scenario.Id">@scenario.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        }
+    </Actions>
+    <ChildContent>
+        <LoadingFrame Loading="@(_choices is null)" Message="Getting your goals and debts" MinHeight="80">
+            <div class="ft-whatif">
+                @if (_changes.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Add a change to see what it does to your forecast, savings goals and debts.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-list">
+                        @for (int i = 0; i < _changes.Count; i++)
+                        {
+                            int index = i;
+                            ScenarioChange change = _changes[index];
+                            <div class="ft-list__row">
+                                <MudIcon Icon="@WhatIfText.Icon(change.Kind)" Size="Size.Small"
+                                         Class="mud-text-secondary"/>
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2" Class="@ChangeClass(index)">
+                                        @WhatIfText.Describe(change)
+                                    </MudText>
+                                    @if (IsGone(index))
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Warning">
+                                            @WhatIfText.Gone(change.Kind)
+                                        </MudText>
+                                    }
+                                </div>
+                                <div class="ft-list__end">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                                   aria-label="@($"Edit {WhatIfText.Describe(change)}")"
+                                                   OnClick="@(() => EditAsync(index))"/>
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small"
+                                                   aria-label="@($"Take out {WhatIfText.Describe(change)}")"
+                                                   OnClick="@(() => RemoveAsync(index))"/>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="ft-whatif__actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Add" OnClick="@AddAsync">Add a change
+                    </MudButton>
+                    @if (_changes.Count > 0)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.Save" OnClick="@SaveAsync">
+                            @(_selected is null ? "Save" : "Save changes")
+                        </MudButton>
+                    }
+                    @if (_selected is not null)
+                    {
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                 AriaLabel="@($"Actions for {_selected.Name}")">
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@RenameAsync">Rename
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.ContentCopy" OnClick="@SaveAsNewAsync">
+                                Save as new
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@DeleteAsync">Delete
+                            </MudMenuItem>
+                        </MudMenu>
+                    }
+                </div>
+
+                @if (_error is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@_error</MudText>
+                }
+                else if (_result is not null && _changes.Count > 0)
+                {
+                    <WhatIfComparison Result="@_result"/>
+                    <ForecastChart Points="@_afterPoints" ComparePoints="@_beforePoints" Name="With changes"
+                                   PaydayLabel="@PaydayLabel" Height="260"/>
+                }
+            </div>
+        </LoadingFrame>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The forecast as it is.
+    /// </summary>
+    [Parameter] [EditorRequired] public required CashFlowForecast Forecast { get; set; }
+
+    /// <summary>
+    /// The shared UI state, whose loading overlay covers the page while this works.
+    /// </summary>
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    private List<ForecastScenario> _scenarios = [];
+    private WhatIfChoices? _choices;
+    private List<WhatIfChoice> _goals = [];
+    private List<WhatIfChoice> _debts = [];
+    private ForecastScenario? _selected;
+    private List<ScenarioChange> _changes = [];
+    private WhatIfResult? _result;
+    private string? _error;
+    private IReadOnlyList<ForecastChartPoint> _beforePoints = [];
+    private IReadOnlyList<ForecastChartPoint> _afterPoints = [];
+    private CashFlowForecast? _choicesFrom;
+
+    /// <summary>
+    /// The next payday as the chart's axis labels it, null without one.
+    /// </summary>
+    private string? PaydayLabel => Forecast.NextPayday is { } payday ? Label(payday) : null;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (_choices is not null && !ReferenceEquals(_choicesFrom, Forecast))
+        {
+            BuildChoices();
+        }
+    }
+
+    /// <summary>
+    /// Gets the saved what ifs, goals and debts once the page is interactive.
+    /// </summary>
+    /// <param name="firstRender">Whether it's the first render.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _scenarios = await ScenariosService.GetScenariosAsync(CancellationToken.None).ToListAsync();
+            List<SavingsGoal> goals = await SavingsGoalsService.GetSavingsGoalsAsync(CancellationToken.None)
+                .ToListAsync();
+            List<Debt> debts = await DebtsService.GetDebtsAsync(CancellationToken.None).ToListAsync();
+
+            _goals = [.. goals.Where(static x => !x.CoversNothing).Select(static x => new WhatIfChoice(x.Id, x.Name))];
+            _debts = [.. debts.Where(static x => x.Owed > 0).Select(static x => new WhatIfChoice(x.Id, x.Name))];
+        }
+        catch (Exception)
+        {
+            _error = "Couldn't get your saved what ifs, goals and debts, reload to try again";
+        }
+
+        BuildChoices();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// What a change can be for, from the forecast and the goals and debts.
+    /// </summary>
+    private void BuildChoices()
+    {
+        _choicesFrom = Forecast;
+        _choices = WhatIfChoices.From(Forecast, _goals, _debts);
+    }
+
+    /// <summary>
+    /// Whether a change's bill, goal or debt has gone in the latest result.
+    /// </summary>
+    /// <param name="index">The change's place.</param>
+    private bool IsGone(int index) => _result is not null && index < _result.Gone.Count && _result.Gone[index];
+
+    /// <summary>
+    /// A gone change is struck through.
+    /// </summary>
+    /// <param name="index">The change's place.</param>
+    private string ChangeClass(int index) => IsGone(index) ? "ft-whatif__gone" : string.Empty;
+
+    /// <summary>
+    /// A saved what if's name as the picker shows it.
+    /// </summary>
+    /// <param name="id">Its id, null for a new one.</param>
+    private string ScenarioName(Guid? id)
+    {
+        if (id is null)
+        {
+            return "New what if";
+        }
+
+        return _scenarios.Find(x => x.Id == id)?.Name ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Opens a saved what if, or starts a new one.
+    /// </summary>
+    /// <param name="id">Its id, null for a new one.</param>
+    private async Task OpenAsync(Guid? id)
+    {
+        _selected = _scenarios.Find(x => x.Id == id);
+        _changes = _selected is null ? [] : [.. _selected.Changes];
+        _result = null;
+        await TryAsync();
+    }
+
+    /// <summary>
+    /// Adds a change from the dialog and tries it.
+    /// </summary>
+    private async Task AddAsync()
+    {
+        if (await ShowChangeDialogAsync(null) is not { } change)
+        {
+            return;
+        }
+
+        _changes.Add(change);
+        await TryAsync();
+    }
+
+    /// <summary>
+    /// Edits a change in the dialog and tries it.
+    /// </summary>
+    /// <param name="index">The change's place.</param>
+    private async Task EditAsync(int index)
+    {
+        if (await ShowChangeDialogAsync(_changes[index]) is not { } change)
+        {
+            return;
+        }
+
+        _changes[index] = change;
+        await TryAsync();
+    }
+
+    /// <summary>
+    /// Takes a change out and tries what's left.
+    /// </summary>
+    /// <param name="index">The change's place.</param>
+    private async Task RemoveAsync(int index)
+    {
+        _changes.RemoveAt(index);
+        await TryAsync();
+    }
+
+    /// <returns>The change entered, null when the user cancelled.</returns>
+    private async Task<ScenarioChange?> ShowChangeDialogAsync(ScenarioChange? change)
+    {
+        DialogParameters<ScenarioChangeDialog> parameters = new()
+        {
+            { x => x.Change, change },
+            { x => x.Choices, _choices! }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<ScenarioChangeDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return (ScenarioChange)result.Data!;
+    }
+
+    /// <summary>
+    /// Forecasts with the changes and compares, nothing when there are none.
+    /// </summary>
+    private async Task TryAsync()
+    {
+        _error = null;
+        if (_changes.Count == 0)
+        {
+            _result = null;
+            return;
+        }
+
+        ApplicationState.ShowLoading("Working it out");
+        try
+        {
+            _result = await ForecastService.WhatIfAsync(new TryWhatIf { Changes = _changes }, CancellationToken.None);
+            _beforePoints = Points(Forecast);
+            _afterPoints = Points(_result.Forecast);
+        }
+        catch (Exception)
+        {
+            _result = null;
+            _error = "Couldn't work that out, try again";
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Saves the open what if's changes, or asks for a name for a new one.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        if (_selected is null)
+        {
+            await SaveAsNewAsync();
+            return;
+        }
+
+        string name = _selected.Name;
+        await SaveWithAsync("Saving", $"{name} saved", () => ScenariosService.UpdateScenarioAsync(_selected.Id,
+            new SaveForecastScenario { Name = name, Changes = _changes }, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Saves the changes as a new what if under a name the user gives.
+    /// </summary>
+    private async Task SaveAsNewAsync()
+    {
+        string suggested = _selected is null ? string.Empty : $"{_selected.Name} (copy)";
+        if (await AskNameAsync("Save the what if", suggested) is not { } name)
+        {
+            return;
+        }
+
+        await SaveWithAsync("Saving", $"{name} saved", () => ScenariosService.AddScenarioAsync(
+            new SaveForecastScenario { Name = name, Changes = _changes }, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Renames the open what if, keeping its saved changes.
+    /// </summary>
+    private async Task RenameAsync()
+    {
+        ForecastScenario selected = _selected!;
+        if (await AskNameAsync($"Rename {selected.Name}", selected.Name) is not { } name)
+        {
+            return;
+        }
+
+        await SaveWithAsync("Saving", $"Renamed to {name}", () => ScenariosService.UpdateScenarioAsync(selected.Id,
+            new SaveForecastScenario { Name = name, Changes = selected.Changes }, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Deletes the open what if once the user confirms, leaving its changes to carry on trying.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        ForecastScenario selected = _selected!;
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {selected.Name}?",
+            "Only the saved what if goes, nothing real changes.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        ApplicationState.ShowLoading("Deleting");
+        try
+        {
+            await ScenariosService.DeleteScenarioAsync(selected.Id, CancellationToken.None);
+            _scenarios.RemoveAll(x => x.Id == selected.Id);
+            _selected = null;
+            Snackbar.Add($"{selected.Name} deleted", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <returns>The name entered, null when the user cancelled.</returns>
+    private async Task<string?> AskNameAsync(string title, string name)
+    {
+        DialogParameters<ScenarioNameDialog> parameters = new()
+        {
+            { x => x.Title, title },
+            { x => x.Name, name }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<ScenarioNameDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return (string)result.Data!;
+    }
+
+    /// <summary>
+    /// Saves a what if, then lists it as saved and opens it.
+    /// </summary>
+    /// <param name="working">What the loading overlay says.</param>
+    /// <param name="done">What the snackbar says once it's saved.</param>
+    /// <param name="save">Saves it.</param>
+    private async Task SaveWithAsync(string working, string done, Func<Task<ForecastScenario>> save)
+    {
+        ApplicationState.ShowLoading(working);
+        try
+        {
+            ForecastScenario saved = await save();
+            _scenarios.RemoveAll(x => x.Id == saved.Id);
+            _scenarios.Add(saved);
+            _scenarios.Sort(static (x, y) => string.Compare(x.Name, y.Name, StringComparison.CurrentCultureIgnoreCase));
+            _selected = saved;
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// The spending accounts' balance each day, as the chart draws it.
+    /// </summary>
+    /// <param name="forecast">The forecast.</param>
+    private static IReadOnlyList<ForecastChartPoint> Points(CashFlowForecast forecast) =>
+        [.. forecast.Days.Select(static x =>
+            new ForecastChartPoint(Label(x.Date), ForecastViews.BalanceOn(x, ForecastViews.Spending)))];
+
+    /// <summary>
+    /// A day as the chart's axis shows it, e.g. <c>25 Dec</c>.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static string Label(DateOnly day) => day.ToString("d MMM", CultureInfo.CurrentCulture);
+
+}

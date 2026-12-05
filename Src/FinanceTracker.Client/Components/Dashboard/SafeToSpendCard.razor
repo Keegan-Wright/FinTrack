@@ -2,6 +2,15 @@
    lowest the balance gets before then. Red when it goes below nothing. *@
 @using System.Globalization
 <Section Title="Safe to spend" Caption="@Caption" Class="h-100">
+    <Actions>
+        @if (Forecast is { HasAccounts: true })
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Href="Forecast"
+                       EndIcon="@Icons.Material.Outlined.ChevronRight">See the forecast
+            </MudButton>
+        }
+    </Actions>
+    <ChildContent>
     @if (Forecast is not { HasAccounts: true } forecast)
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
@@ -28,6 +37,7 @@
             </div>
         </div>
     }
+    </ChildContent>
 </Section>
 
 @code {

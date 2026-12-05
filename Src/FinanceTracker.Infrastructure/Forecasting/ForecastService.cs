@@ -1,12 +1,16 @@
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
+using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Bills;
@@ -15,11 +19,16 @@ using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ContractDebt = FinanceTracker.Contracts.Debts.Debt;
 using ContractForecast = FinanceTracker.Contracts.Forecasting.CashFlowForecast;
 using DomainForecast = FinanceTracker.Domain.Forecasting.CashFlowForecast;
 using ForecastAccount = FinanceTracker.Domain.Forecasting.ForecastAccount;
+using ForecastDay = FinanceTracker.Domain.Forecasting.ForecastDay;
 using ForecastItemKind = FinanceTracker.Domain.Forecasting.ForecastItemKind;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
+using SavingsGoal = FinanceTracker.Contracts.SavingsGoals.SavingsGoal;
+using ScenarioChange = FinanceTracker.Domain.Forecasting.ScenarioChange;
+using ScenarioChangeKind = FinanceTracker.Domain.Forecasting.ScenarioChangeKind;
 
 namespace FinanceTracker.Infrastructure.Forecasting;
 
@@ -28,7 +37,8 @@ namespace FinanceTracker.Infrastructure.Forecasting;
 /// Gathers what <see cref="CashFlowForecaster"/> works from. That's the accounts in the user's view with their
 /// balances less pending, their pay, their bills and any standing orders or direct debits that aren't bills yet,
 /// what's left of their budgets each month and their payday allocation's lines moving money out. Savings goals and debts are only
-/// counted through the payday allocation, as their payments are most often bills already.
+/// counted through the payday allocation, as their payments are most often bills already. A what if forecasts again
+/// from a copy with its changes made, see <see cref="ForecastWhatIf"/>.
 /// </remarks>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IForecastService>]
@@ -44,6 +54,8 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     private readonly IAccountService _accountService;
     private readonly IBudgetsService _budgetsService;
     private readonly IPaydayAllocationService _paydayAllocationService;
+    private readonly ISavingsGoalsService _savingsGoalsService;
+    private readonly IDebtsService _debtsService;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads through.</param>
@@ -53,12 +65,17 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     /// <param name="accountService">Gives the accounts' balances less pending.</param>
     /// <param name="budgetsService">Gives the budgets and their months.</param>
     /// <param name="paydayAllocationService">Gives the payday allocation.</param>
+    /// <param name="savingsGoalsService">Gives the savings goals, for what ifs.</param>
+    /// <param name="debtsService">Gives the debts, for what ifs.</param>
     public ForecastService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<ForecastService> logger,
         TimeProvider timeProvider, IAccountScope accountScope, IAccountService accountService,
-        IBudgetsService budgetsService, IPaydayAllocationService paydayAllocationService)
+        IBudgetsService budgetsService, IPaydayAllocationService paydayAllocationService,
+        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
+        _savingsGoalsService = savingsGoalsService;
+        _debtsService = debtsService;
         _timeProvider = timeProvider;
         _accountScope = accountScope;
         _accountService = accountService;
@@ -68,6 +85,55 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
 
     /// <inheritdoc/>
     public async Task<ContractForecast> GetForecastAsync(CancellationToken cancellationToken)
+    {
+        ForecastGathered gathered = await GatherAsync(cancellationToken);
+        DomainForecast forecast = CashFlowForecaster.Forecast(gathered.Inputs);
+
+        return ForecastMapper.ToContract(forecast, gathered.Inputs.Accounts, gathered.Inputs.Buffer);
+    }
+
+    /// <inheritdoc/>
+    public async Task<WhatIfResult> WhatIfAsync(TryWhatIf whatIf, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(whatIf);
+
+        ForecastGathered gathered = await GatherAsync(cancellationToken);
+        ForecastInputs inputs = gathered.Inputs;
+
+        List<SavingsGoal> goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
+            .ToListAsync(cancellationToken);
+        List<ContractDebt> debts = await _debtsService.GetDebtsAsync(cancellationToken)
+            .ToListAsync(cancellationToken);
+
+        HashSet<Guid> followed = [.. inputs.Accounts.Select(static x => x.Id)];
+        WhatIfContext context = new(MonthlyDays(gathered.Paydays, inputs.Today, inputs.Until),
+            gathered.SpendingAccountId,
+            goals.ToDictionary(static x => x.Id, x => new WhatIfTarget(x.Name, Followed(x.AccountId, followed))),
+            debts.ToDictionary(static x => x.Id, x => new WhatIfTarget(x.Name, Followed(x.AccountId, followed))));
+
+        List<ScenarioChange> changes = [.. whatIf.Changes.Select(ForecastScenarioMapper.ToDomain)];
+        ForecastInputs changed = ForecastWhatIf.Apply(inputs, changes, context);
+
+        DomainForecast before = CashFlowForecaster.Forecast(inputs);
+        DomainForecast after = CashFlowForecaster.Forecast(changed);
+
+        return new WhatIfResult
+        {
+            Before = Summary(inputs, before),
+            After = Summary(changed, after),
+            Forecast = ForecastMapper.ToContract(after, inputs.Accounts, inputs.Buffer),
+            Goals = [.. WhatIfGoals(goals, changes, inputs.Today)],
+            Debts = [.. WhatIfDebts(debts, changes, inputs.Today), .. NewLoans(changes)],
+            Gone = [.. changes.Select(x => ForecastWhatIf.IsGone(x, gathered.BillIds, context))]
+        };
+    }
+
+    /// <summary>
+    /// Everything the forecast works from, today's balances, pay, bills, standing orders and direct debits not yet
+    /// bills, the payday allocation, budgets and what to keep at least.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ForecastGathered> GatherAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
@@ -90,10 +156,11 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         IReadOnlyList<DateOnly> paydays = ForecastPaydays.After(calendar, today, until);
         Guid? payAccountId = PayAccount(schedule, view, paydays);
 
+        HashSet<Guid> billIds = [];
         List<ForecastItem> items = [];
         items.AddRange(PayItems(schedule, view, paydays));
-        items.AddRange(await BillItemsAsync(context, view, today, until, cancellationToken));
-        items.AddRange(await BankListedItemsAsync(context, view, today, until, cancellationToken));
+        items.AddRange(await BillItemsAsync(context, view, today, until, billIds, cancellationToken));
+        items.AddRange(await BankListedItemsAsync(context, view, today, until, billIds, cancellationToken));
         items.AddRange(ForecastPaydaySplit.Items(
             await _paydayAllocationService.GetAllocationAsync(cancellationToken), paydays, today));
 
@@ -103,12 +170,184 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             await BudgetSpreadsAsync(calendar.Containing(today), view, spendingAccountId, today, until,
                 cancellationToken);
 
+        decimal keepAtLeast = await context.ForecastSettings.OwnedBy(UserId).AsNoTracking()
+            .Select(static x => x.KeepAtLeast)
+            .SingleOrDefaultAsync(cancellationToken);
+
         DateOnly? nextPayday = paydays.Count > 0 ? paydays[0] : null;
 
-        DomainForecast forecast = CashFlowForecaster.Forecast(new ForecastInputs(today, until, nextPayday, followed,
-            items, spreads));
+        ForecastInputs inputs = new(today, until, nextPayday, followed, items, spreads, keepAtLeast);
+        return new ForecastGathered(inputs, paydays, spendingAccountId, billIds);
+    }
 
-        return ForecastMapper.ToContract(forecast, followed);
+    /// <summary>
+    /// The days money put towards a goal or debt each month goes in a what if, each payday, or the first of each month
+    /// after today without pay.
+    /// </summary>
+    /// <param name="paydays">The paydays ahead.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="until">The last day forecast.</param>
+    private static IReadOnlyList<DateOnly> MonthlyDays(IReadOnlyList<DateOnly> paydays, DateOnly today,
+        DateOnly until)
+    {
+        if (paydays.Count > 0)
+        {
+            return paydays;
+        }
+
+        List<DateOnly> firsts = [];
+        for (DateOnly first = new DateOnly(today.Year, today.Month, 1).AddMonths(1); first <= until;
+             first = first.AddMonths(1))
+        {
+            firsts.Add(first);
+        }
+
+        return firsts;
+    }
+
+    /// <summary>
+    /// <paramref name="accountId"/> when the forecast follows it, otherwise null.
+    /// </summary>
+    /// <param name="accountId">The account, null for none.</param>
+    /// <param name="followed">The accounts the forecast follows.</param>
+    private static Guid? Followed(Guid? accountId, HashSet<Guid> followed)
+    {
+        if (accountId is { } id && followed.Contains(id))
+        {
+            return id;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The figures a what if compares for one forecast.
+    /// </summary>
+    /// <param name="inputs">What it worked from.</param>
+    /// <param name="forecast">The forecast.</param>
+    private static WhatIfSummary Summary(ForecastInputs inputs, DomainForecast forecast)
+    {
+        ForecastDay lowestAhead = forecast.Days[0];
+        foreach (ForecastDay day in forecast.Days)
+        {
+            if (day.SpendableBalance < lowestAhead.SpendableBalance)
+            {
+                lowestAhead = day;
+            }
+        }
+
+        return new WhatIfSummary
+        {
+            SurplusPerMonth = ForecastSurplus.PerMonth(inputs, forecast),
+            SafeToSpendPerDay = forecast.SafeToSpendPerDay,
+            LowestBeforePayday = forecast.LowestSpendableBalance,
+            LowestBeforePaydayOn = forecast.LowestSpendableOn,
+            LowestAhead = lowestAhead.SpendableBalance,
+            LowestAheadOn = lowestAhead.On
+        };
+    }
+
+    /// <summary>
+    /// Each goal with a target, when it's reached saving its monthly contribution and with what the changes add.
+    /// </summary>
+    /// <param name="goals">The user's savings goals.</param>
+    /// <param name="changes">The changes tried.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static IEnumerable<WhatIfGoal> WhatIfGoals(List<SavingsGoal> goals, List<ScenarioChange> changes,
+        DateOnly today)
+    {
+        foreach (SavingsGoal goal in goals.Where(static x => x.Target > 0 && !x.CoversNothing))
+        {
+            decimal more = MoreEachMonth(changes, ScenarioChangeKind.MoreToGoal, goal.Id);
+            yield return new WhatIfGoal
+            {
+                GoalId = goal.Id,
+                Name = goal.Name,
+                Reached = goal.Saved >= goal.Target,
+                ReachedBy = SavingsGoalCalculator.ReachedBy(goal.Target, goal.Saved, goal.MonthlyContribution, today),
+                ReachedByAfter = SavingsGoalCalculator.ReachedBy(goal.Target, goal.Saved,
+                    goal.MonthlyContribution + more, today)
+            };
+        }
+    }
+
+    /// <summary>
+    /// Each debt still owed, when it's paid off paying its monthly payment and with what the changes add.
+    /// </summary>
+    /// <param name="debts">The user's debts.</param>
+    /// <param name="changes">The changes tried.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static IEnumerable<WhatIfDebt> WhatIfDebts(List<ContractDebt> debts, List<ScenarioChange> changes,
+        DateOnly today)
+    {
+        foreach (ContractDebt debt in debts.Where(static x => x.Owed > 0))
+        {
+            decimal more = MoreEachMonth(changes, ScenarioChangeKind.MoreToDebt, debt.Id);
+            DebtForecast after = DebtCalculator.Forecast(debt.Owed, debt.InterestRate, debt.MonthlyPayment + more,
+                today);
+
+            yield return new WhatIfDebt
+            {
+                DebtId = debt.Id,
+                Name = debt.Name,
+                PaidOffOn = debt.Forecast.PaidOffOn,
+                Interest = debt.Forecast.Interest,
+                PaidOffOnAfter = after.PaidOffOn,
+                InterestAfter = after.Interest
+            };
+        }
+    }
+
+    /// <summary>
+    /// Each loan the changes take out, paid off with its last repayment, its interest what the repayments come to over
+    /// what's borrowed.
+    /// </summary>
+    /// <param name="changes">The changes tried.</param>
+    private static IEnumerable<WhatIfDebt> NewLoans(List<ScenarioChange> changes)
+    {
+        foreach (ScenarioChange loan in changes.Where(static x => x.Kind == ScenarioChangeKind.TakeLoan))
+        {
+            if (loan.On is not { } arrives || loan.Repayment is not { } repayment || loan.Months is not { } months)
+            {
+                continue;
+            }
+
+            yield return new WhatIfDebt
+            {
+                Name = loan.Name ?? "Loan",
+                IsNew = true,
+                PaidOffOnAfter = arrives.AddMonths(months),
+                InterestAfter = Math.Max(0, repayment * months - loan.Amount)
+            };
+        }
+    }
+
+    /// <summary>
+    /// What the changes put towards one goal or debt each month, together.
+    /// </summary>
+    /// <param name="changes">The changes tried.</param>
+    /// <param name="kind">Whether it's a goal or a debt.</param>
+    /// <param name="targetId">The goal or debt.</param>
+    private static decimal MoreEachMonth(List<ScenarioChange> changes, ScenarioChangeKind kind, Guid targetId) =>
+        changes.Where(x => x.Kind == kind && x.TargetId == targetId && x.Amount > 0).Sum(static x => x.Amount);
+
+    /// <inheritdoc/>
+    public async Task<ContractForecast> ChangeKeepAtLeastAsync(ChangeKeepAtLeast change,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        await using (FinanceTrackerContext context =
+                     await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            ForecastSettings settings = await ForecastSettingsFor.UserAsync(context, UserId, cancellationToken);
+            settings.ChangeKeepAtLeast(change.Amount);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        Logger.LogChangedTheir(UserId, "changed what to keep at least in", "forecast");
+
+        return await GetForecastAsync(cancellationToken);
     }
 
     /// <summary>
@@ -154,9 +393,10 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="today">Today where the user is.</param>
     /// <param name="until">The last day forecast.</param>
+    /// <param name="billIds">Gains each bill's id.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<ForecastItem>> BillItemsAsync(FinanceTrackerContext context, AccountsInView view,
-        DateOnly today, DateOnly until, CancellationToken cancellationToken)
+        DateOnly today, DateOnly until, HashSet<Guid> billIds, CancellationToken cancellationToken)
     {
         List<VisibleItem<Bill>> bills = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
 
@@ -170,10 +410,11 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         List<ForecastItem> items = [];
         foreach (Bill bill in bills.Select(static x => x.Item))
         {
+            billIds.Add(bill.Id);
             List<BankTransaction> paid = [.. payments[bill.Id]];
             IReadOnlyList<BillPeriod> periods = BillCalculator.Periods(bill, paid, from, until, timeZone, today);
             items.AddRange(ForecastBills.Due(bill.Name, view.ShownAs(bill.AccountId), periods, today,
-                ForecastItemKind.Bill, MovedTo(paid, view)));
+                ForecastItemKind.Bill, MovedTo(paid, view), bill.Id));
         }
 
         return items;
@@ -203,9 +444,10 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="today">Today where the user is.</param>
     /// <param name="until">The last day forecast.</param>
+    /// <param name="billIds">Gains each standing order and direct debit's id.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<ForecastItem>> BankListedItemsAsync(FinanceTrackerContext context, AccountsInView view,
-        DateOnly today, DateOnly until, CancellationToken cancellationToken)
+        DateOnly today, DateOnly until, HashSet<Guid> billIds, CancellationToken cancellationToken)
     {
         List<BankAccount> accounts = await context.BankAccounts.InView(view)
             .Include(static x => x.StandingOrders)
@@ -235,14 +477,16 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
 
             foreach (StandingOrder standingOrder in account.StandingOrders.Where(x => !billed.Contains(x.Id)))
             {
+                billIds.Add(standingOrder.Id);
                 items.AddRange(AsBill(BillSeeder.FromStandingOrder(account, standingOrder), accountId,
-                    ForecastItemKind.StandingOrder, today, until, timeZone));
+                    ForecastItemKind.StandingOrder, today, until, timeZone, standingOrder.Id));
             }
 
             foreach (DirectDebit directDebit in account.DirectDebits.Where(x => !billed.Contains(x.Id)))
             {
+                billIds.Add(directDebit.Id);
                 items.AddRange(AsBill(BillSeeder.FromDirectDebit(account, directDebit), accountId,
-                    ForecastItemKind.DirectDebit, today, until, timeZone));
+                    ForecastItemKind.DirectDebit, today, until, timeZone, directDebit.Id));
             }
         }
 
@@ -259,8 +503,9 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     /// <param name="today">Today where the user is.</param>
     /// <param name="until">The last day forecast.</param>
     /// <param name="timeZone">Where the user is.</param>
+    /// <param name="sourceId">The standing order or direct debit.</param>
     private static IEnumerable<ForecastItem> AsBill(Bill? bill, Guid accountId, ForecastItemKind kind, DateOnly today,
-        DateOnly until, TimeZoneInfo timeZone)
+        DateOnly until, TimeZoneInfo timeZone, Guid sourceId)
     {
         if (bill is null)
         {
@@ -268,7 +513,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         }
 
         IReadOnlyList<BillPeriod> periods = BillCalculator.Periods(bill, [], today, until, timeZone, today);
-        return ForecastBills.Due(bill.Name, accountId, periods, today, kind, movedTo: null);
+        return ForecastBills.Due(bill.Name, accountId, periods, today, kind, movedTo: null, sourceId);
     }
 
     /// <summary>
