@@ -47,6 +47,38 @@ public static class BillText
         $"{bill.AccountName} · {FrequencyName(bill.Frequency)} · {SourceName(bill.Source)}";
 
     /// <summary>
+    /// e.g. <c>£131.88 a year</c>, null for a yearly bill, whose amount says it already, and one that's ended.
+    /// </summary>
+    /// <param name="bill">The bill.</param>
+    public static string? YearlyCost(Bill bill)
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+        if (bill.Frequency == BillFrequency.Yearly || bill.YearlyCost <= 0)
+        {
+            return null;
+        }
+
+        return $"{CurrencyFormatter.Format(bill.YearlyCost)} a year";
+    }
+
+    /// <summary>
+    /// e.g. <c>1 price change</c> or <c>3 price changes</c>.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    public static string PriceChanges(int count) => count == 1 ? "1 price change" : $"{count} price changes";
+
+    /// <summary>
+    /// e.g. <c>£10.99 → £12.99, March 2026</c>.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    public static string PriceChange(BillPriceChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        string month = change.On.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+        return $"{CurrencyFormatter.Format(change.From)} → {CurrencyFormatter.Format(change.To)}, {month}";
+    }
+
+    /// <summary>
     /// Who said a transaction pays its bill, e.g. <c>Matched by FinTrack</c> or <c>By your rule Rent</c>, or
     /// <c>By Jane Doe's rule Rent</c> for another person's bill.
     /// </summary>

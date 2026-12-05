@@ -187,6 +187,71 @@ public class BillNoticesTests : InfrastructureTestBase
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    public async Task Notify_YearlyBillRenewingInTwoWeeks_SaysToCheckThePrice()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DateOnly renews = Today.AddDays(BillNotices.RenewsDays);
+        await WithBillAsync(renews, BillFrequency.Yearly);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.YearlyBillRenews,
+            $"bill-renews:{BillId:N}:{renews:yyyyMMdd}", "Rent renews in 14 days", "Rent renews in 14 days",
+            "It was £800.00 last time. Check the price or shop around first.", BillNotices.BillsLink,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_YearlyBillRenewingLater_SaysNothingYet()
+    {
+        // Arrange
+        await WithBillAsync(Today.AddDays(BillNotices.RenewsDays + 1), BillFrequency.Yearly);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.YearlyBillRenews, Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_TrialEndingAndContractEnding_SaysBoth()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DateOnly trialEnds = Today.AddDays(BillNotices.TrialDays);
+        DateOnly contractEnds = Today.AddDays(BillNotices.ContractDays);
+        await Scenario.Do(s => s.BillScenario.WithBill(Bill, Username, Account, (userId, accountId) =>
+        {
+            Bill bill = new(userId, accountId, "Rent", "LANDLORD", BillFrequency.Monthly, 800m, Today.AddDays(20),
+                BillSource.Manual);
+            bill.ChangeEndDates(trialEnds, contractEnds);
+            return bill;
+        }));
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.TrialEnds,
+                $"bill-trial:{BillId:N}:{trialEnds:yyyyMMdd}", "Rent's free trial ends in 2 days",
+                "Rent's free trial ends in 2 days",
+                "Then it costs £800.00. Cancel before then if you don't want it.", BillNotices.BillsLink,
+                Arg.Any<CancellationToken>());
+            await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.ContractEnds,
+                $"bill-contract:{BillId:N}:{contractEnds:yyyyMMdd}", $"Rent's contract ends on {contractEnds:d MMMM}",
+                $"Rent's contract ends on {contractEnds:d MMMM}", "Shop around before it rolls onto a new rate.",
+                BillNotices.BillsLink, Arg.Any<CancellationToken>());
+        }
+    }
+
     private Guid BillId => Scenario.BillMappings[Bill];
 
     private string LateKey(DateOnly due) => $"bill-late:{BillId:N}:{due:yyyyMMdd}";

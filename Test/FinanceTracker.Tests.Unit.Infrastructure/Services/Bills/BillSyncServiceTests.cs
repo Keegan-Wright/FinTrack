@@ -118,6 +118,43 @@ public class BillSyncServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task SyncAsync_BillWithPastPayments_WorksItsPriceChangesOutOnce()
+    {
+        // Arrange, a rise in June that stayed, from payments before the matching window
+        await SeedAsync()
+            .Do(s => s.BillScenario.WithBill("streaming", Username, "main", static (userId, accountId) =>
+                new Bill(userId, accountId, "Streaming", "STREAMCO", BillFrequency.Monthly, 9.99m,
+                    new DateOnly(2026, 4, 12), BillSource.Manual)))
+            .Do(s => s.TransactionScenario.WithTransaction("april", "main", Paid("STREAMCO", -9.99m, 4, 12)))
+            .Do(s => s.TransactionScenario.WithTransaction("may", "main", Paid("STREAMCO", -9.99m, 5, 12)))
+            .Do(s => s.TransactionScenario.WithTransaction("june", "main", Paid("STREAMCO", -11.99m, 6, 12)))
+            .Do(s => s.TransactionScenario.WithTransaction("july", "main", Paid("STREAMCO", -11.99m, 7, 12)))
+            .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("STREAMCO", -11.99m, 8, 12)))
+            .Do(s => s.TransactionScenario.WithBillPayment("april", "streaming"))
+            .Do(s => s.TransactionScenario.WithBillPayment("may", "streaming"))
+            .Do(s => s.TransactionScenario.WithBillPayment("june", "streaming"))
+            .Do(s => s.TransactionScenario.WithBillPayment("july", "streaming"))
+            .Do(s => s.TransactionScenario.WithBillPayment("august", "streaming"));
+        BillSyncService subject = BuildSubject();
+
+        // Act, the second sync sees the rise again
+        await subject.SyncAsync(CancellationToken);
+        await subject.SyncAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Bill bill = await context.Bills.SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(bill.PriceHistoryRebuilt).IsTrue();
+            await Assert.That(bill.PriceChanges).IsEquivalentTo([
+                new BillPriceChange(new DateOnly(2026, 6, 12), 9.99m, 11.99m, FromPastPayments: true)
+            ]);
+            await Assert.That(bill.ExpectedOn(new DateOnly(2026, 11, 12))).IsEqualTo(11.99m);
+        }
+    }
+
+    [Test]
     public async Task SyncAsync_RepeatCardPayments_SuggestsASubscription()
     {
         // Arrange

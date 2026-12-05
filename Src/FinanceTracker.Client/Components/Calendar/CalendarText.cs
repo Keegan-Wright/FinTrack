@@ -40,6 +40,16 @@ public static class CalendarText
     public static string Kind(CalendarEventItem calendarEvent) => calendarEvent.IsYearly ? "Every year" : "Event";
 
     /// <summary>
+    /// What ends on the day, <c>Free trial ends</c> or <c>Contract ends</c>.
+    /// </summary>
+    /// <param name="end">The bill's end.</param>
+    public static string BillEnd(CalendarBillEndItem end)
+    {
+        ArgumentNullException.ThrowIfNull(end);
+        return end.Kind == CalendarBillEnd.TrialEnds ? "Free trial ends" : "Contract ends";
+    }
+
+    /// <summary>
     /// What a debt's date is, e.g. <c>Forecast to be paid off</c> or <c>Your goal to pay it off, behind</c>.
     /// </summary>
     /// <param name="debt">The debt.</param>

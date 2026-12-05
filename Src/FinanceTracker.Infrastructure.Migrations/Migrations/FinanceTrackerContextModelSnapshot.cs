@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205123328_ForecastScenarioLoanDeposits";
+    public override string LastMigrationId => "20261205130109_BillPriceHistoryAndYearlyCosts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -38,6 +38,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Anchor")
                     .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("ContractEndsOn")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
@@ -69,11 +73,17 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                b.Property<bool>("PriceHistoryRebuilt")
+                    .HasColumnType("boolean");
+
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
+
+                b.Property<Guid?>("SavingsGoalId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Source")
                     .IsRequired()
@@ -89,6 +99,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<decimal>("TolerancePercent")
                     .HasColumnType("numeric");
+
+                b.Property<string>("TrialEndsOn")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -113,9 +127,36 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .HasColumnType("jsonb");
                     });
 
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_priceChanges", "FinanceTracker.Domain.Bills.Bill._priceChanges#BillPriceChange", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("From")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("FromPastPayments")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("On")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("To")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("PriceChanges")
+                            .HasColumnType("jsonb");
+                    });
+
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("SavingsGoalId");
 
                 b.HasIndex("SourceId")
                     .IsUnique()
@@ -2879,6 +2920,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.SavingsGoals.SavingsGoal", null)
+                    .WithMany()
+                    .HasForeignKey("SavingsGoalId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()

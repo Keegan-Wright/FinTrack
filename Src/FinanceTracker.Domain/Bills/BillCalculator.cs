@@ -64,6 +64,38 @@ public static class BillCalculator
     }
 
     /// <summary>
+    /// What <paramref name="bill"/> costs a year at the amount expected on <paramref name="on"/>, e.g. a monthly
+    /// £10.99 is £131.88. Nothing once it has ended by then.
+    /// </summary>
+    /// <param name="bill">The bill to work out.</param>
+    /// <param name="on">The day to price it on.</param>
+    public static decimal YearlyCost(Bill bill, DateOnly on)
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+
+        if (bill.EndedOn < on)
+        {
+            return 0;
+        }
+
+        return Math.Round(bill.ExpectedOn(on) * TimesAYear(bill.Frequency), 2);
+    }
+
+    /// <summary>
+    /// How many times a year it's due, e.g. 13 for four-weekly.
+    /// </summary>
+    /// <param name="frequency">How often it's due.</param>
+    public static int TimesAYear(BillFrequency frequency) => frequency switch
+    {
+        BillFrequency.Weekly => 52,
+        BillFrequency.Fortnightly => 26,
+        BillFrequency.FourWeekly => 13,
+        BillFrequency.Quarterly => 4,
+        BillFrequency.Yearly => 1,
+        _ => 12
+    };
+
+    /// <summary>
     /// How the period due on <paramref name="due"/> stands, from the payments that paid it.
     /// </summary>
     /// <param name="bill">The bill.</param>

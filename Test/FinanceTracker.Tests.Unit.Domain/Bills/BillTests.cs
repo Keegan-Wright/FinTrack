@@ -1,4 +1,6 @@
 using FinanceTracker.Domain.Bills;
+using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.SavingsGoals;
 
 namespace FinanceTracker.Tests.Unit.Domain.Bills;
 
@@ -250,6 +252,146 @@ public class BillTests
 
         // Act & Assert
         await Assert.That(bill.FollowPrice(paid)).IsFalse();
+    }
+
+    [Test]
+    public async Task FollowPrice_ChangedPeriod_KeepsTheChangeOnTheDayItWasPaid()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+        BillPeriod changed = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
+            new DateOnly(2026, 3, 8), [Guid.NewGuid()]);
+
+        // Act
+        bill.FollowPrice(changed);
+
+        // Assert
+        await Assert.That(bill.PriceChanges).IsEquivalentTo([
+            new BillPriceChange(new DateOnly(2026, 3, 8), 10.99m, 12.99m, FromPastPayments: false)
+        ]);
+    }
+
+    [Test]
+    public async Task FollowBankAmount_NewAmount_KeepsItOnceAsAChange()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), BillSource.StandingOrder,
+            Guid.NewGuid(), amount: 500m);
+
+        // Act, the bank says the same thing on the next sync too
+        bill.FollowBankAmount(525m, new DateOnly(2026, 4, 10));
+        bill.FollowBankAmount(525m, new DateOnly(2026, 4, 10));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(bill.ExpectedOn(new DateOnly(2026, 4, 10))).IsEqualTo(525m);
+            await Assert.That(bill.PriceChanges).IsEquivalentTo([
+                new BillPriceChange(new DateOnly(2026, 4, 10), 500m, 525m, FromPastPayments: false)
+            ]);
+        }
+    }
+
+    [Test]
+    public async Task ChangeAmount_ByTheUser_IsNotAPriceChange()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
+        // Act
+        bill.ChangeAmount(11.99m, new DateOnly(2026, 2, 1));
+
+        // Assert
+        await Assert.That(bill.PriceChanges).IsEmpty();
+    }
+
+    [Test]
+    public async Task RebuildPriceHistory_OnlyOnceAndWithoutRepeatingAChangeAlreadyKept()
+    {
+        // Arrange, the sync kept March's change before the rebuild ran
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+        bill.FollowPrice(new BillPeriod(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
+            new DateOnly(2026, 3, 8), [Guid.NewGuid()]));
+        BillPriceChange earlier = new(new DateOnly(2025, 6, 8), 8.99m, 10.99m, FromPastPayments: true);
+        BillPriceChange same = new(new DateOnly(2026, 3, 8), 10.99m, 12.99m, FromPastPayments: true);
+
+        // Act
+        bool first = bill.RebuildPriceHistory([earlier, same]);
+        bool second = bill.RebuildPriceHistory([new BillPriceChange(new DateOnly(2024, 1, 1), 1m, 2m, true)]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(first).IsTrue();
+            await Assert.That(second).IsFalse();
+            await Assert.That(bill.PriceHistoryRebuilt).IsTrue();
+            await Assert.That(bill.PriceChanges.Select(static x => x.On))
+                .IsEquivalentTo([new DateOnly(2025, 6, 8), new DateOnly(2026, 3, 8)],
+                    TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task LinkSavingsGoal_AimsItAtTheNextPayment()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Yearly, new DateOnly(2026, 3, 21), amount: 640m);
+        SavingsGoal goal = new(UserId, "Car insurance", 0, 0, 0, null);
+
+        // Act
+        bill.LinkSavingsGoal(goal, new DateOnly(2026, 12, 5));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(bill.SavingsGoalId).IsEqualTo(goal.Id);
+            await Assert.That(goal.Target).IsEqualTo(640m);
+            await Assert.That(goal.TargetDate).IsEqualTo(new DateTime(2027, 3, 21));
+        }
+    }
+
+    [Test]
+    public async Task AimGoal_OnceAPaymentIsDue_RollsOnToTheNext()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Quarterly, new DateOnly(2026, 1, 15), amount: 120m);
+        SavingsGoal goal = new(UserId, "Water", 0, 0, 0, null);
+        bill.LinkSavingsGoal(goal, new DateOnly(2026, 4, 1));
+
+        // Act
+        bool unchanged = bill.AimGoal(goal, new DateOnly(2026, 4, 15));
+        bool rolled = bill.AimGoal(goal, new DateOnly(2026, 4, 16));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(unchanged).IsFalse();
+            await Assert.That(rolled).IsTrue();
+            await Assert.That(goal.TargetDate).IsEqualTo(new DateTime(2026, 7, 15));
+        }
+    }
+
+    [Test]
+    public async Task LinkSavingsGoal_AnotherUsersGoal_Throws() =>
+        await Assert.That(() => Build(BillFrequency.Yearly, new DateOnly(2026, 3, 21))
+                .LinkSavingsGoal(new SavingsGoal(Guid.NewGuid(), "Theirs", 0, 0, 0, null), new DateOnly(2026, 1, 1)))
+            .Throws<DomainRuleException>();
+
+    [Test]
+    public async Task ChangeEndDates_KeepsBoth()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10));
+
+        // Act
+        bill.ChangeEndDates(new DateOnly(2026, 2, 1), new DateOnly(2027, 1, 10));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(bill.TrialEndsOn).IsEqualTo(new DateOnly(2026, 2, 1));
+            await Assert.That(bill.ContractEndsOn).IsEqualTo(new DateOnly(2027, 1, 10));
+        }
     }
 
     [Test]

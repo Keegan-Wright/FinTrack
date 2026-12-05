@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +24,8 @@ internal sealed class BillConfiguration : AggregateRootConfiguration<Bill>
         builder.Property(x => x.StartsOn).Encrypted();
         builder.Property(x => x.Anchor).Encrypted();
         builder.Property(x => x.EndedOn).Encrypted();
+        builder.Property(x => x.TrialEndsOn).Encrypted();
+        builder.Property(x => x.ContractEndsOn).Encrypted();
         builder.Ignore(x => x.HasEnded);
         builder.Ignore(x => x.ExpectedAmount);
 
@@ -31,6 +34,21 @@ internal sealed class BillConfiguration : AggregateRootConfiguration<Bill>
             amounts.Property(x => x.From).Encrypted();
             amounts.Property(x => x.Amount).Encrypted();
         });
+
+        builder.ComplexJsonCollection(x => x.PriceChanges, changes =>
+        {
+            changes.Property(x => x.On).Encrypted();
+            changes.Property(x => x.From).Encrypted();
+            changes.Property(x => x.To).Encrypted();
+            changes.Property(x => x.FromPastPayments).Encrypted();
+        });
+
+        // Outlives its goal, it just stops saving in one. Kept in the clear so the daily job can find the bills that
+        // save
+        builder.HasOne<SavingsGoal>()
+            .WithMany()
+            .HasForeignKey(x => x.SavingsGoalId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Goes with its account, like the account's transactions
         builder.HasOne<BankAccount>()

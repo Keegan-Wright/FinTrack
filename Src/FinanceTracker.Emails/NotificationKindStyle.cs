@@ -32,6 +32,9 @@ public static class NotificationKindStyle
         NotificationKind.PaydayAllocationReady => "Payday",
         NotificationKind.ForecastBelowZero => "Forecast",
         NotificationKind.BudgetGoingOver => "Budgets",
+        NotificationKind.YearlyBillRenews => "Bills",
+        NotificationKind.TrialEnds => "Bills",
+        NotificationKind.ContractEnds => "Bills",
         _ => "Notification"
     };
 
@@ -60,6 +63,9 @@ public static class NotificationKindStyle
         NotificationKind.PaydayAllocationReady => LightPalette.Primary,
         NotificationKind.ForecastBelowZero => LightPalette.Warning,
         NotificationKind.BudgetGoingOver => LightPalette.Warning,
+        NotificationKind.YearlyBillRenews => LightPalette.Primary,
+        NotificationKind.TrialEnds => LightPalette.Warning,
+        NotificationKind.ContractEnds => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

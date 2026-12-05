@@ -1,5 +1,6 @@
 @* A new calendar event, or an existing one to change. What it is, when, whether it's every year, notes, and what to
-   save for it in a savings goal the user picks or creates, which can move on to the next year once each passes. *@
+   save for it in a savings goal the user picks or creates, which can move on to the next year once each passes. A
+   new yearly cost from the Bills page starts every year, asking what it costs. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
@@ -9,13 +10,13 @@
 @using FluentValidation.Results
 @inject IValidator<SaveCalendarEvent> Validator
 
-<DialogBase TResponse="SaveCalendarEvent" Title="@(Event is null ? "New event" : $"Edit {Event.Title}")"
+<DialogBase TResponse="SaveCalendarEvent" Title="@DialogTitle"
             ResponseConstructor="BuildResponseModel">
     <Content>
         <MudForm @ref="_form" Model="@_model" class="ft-event-form">
             <MudTextField T="string" @bind-Value="_model.Title" Label="Title" For="@(() => _model.Title)"
                           Validation="@(Validator.ValidateValue(_model, nameof(SaveCalendarEvent.Title)))"
-                          HelperText="e.g. Birthday or Summer trip" Immediate="true"/>
+                          HelperText="@TitleHelp" Immediate="true"/>
 
             <div class="ft-event-form__pair">
                 <MudDatePicker @bind-Date="_date" Label="On"/>
@@ -37,12 +38,12 @@
                 </MudText>
             }
             <div class="ft-event-form__pair">
-                <MudTextField T="decimal?" @bind-Value="_model.SavingsTarget" Label="Save for it"
+                <MudTextField T="decimal?" @bind-Value="_model.SavingsTarget" Label="@SavingsLabel"
                               Disabled="@SavingsLocked"
                               For="@(() => _model.SavingsTarget)" InputMode="@(InputMode.@decimal)"
                               Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Clearable="true"
                               Validation="@(Validator.ValidateValue(_model, nameof(SaveCalendarEvent.SavingsTarget)))"
-                              HelperText="Optional, what you'd like put by" Immediate="true"/>
+                              HelperText="@SavingsHelp" Immediate="true"/>
                 <MudSelect T="string" Label="Savings goal" Value="@_goal" ValueChanged="@OnGoalChanged"
                            Disabled="@SavingsLocked"
                            ToStringFunc="@GoalName" HelperText="Where you're saving for it">
@@ -113,6 +114,11 @@
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyList<SavingsGoal> Goals { get; set; }
 
+    /// <summary>
+    /// Whether a new event is a yearly cost, starting every year and asking what it costs.
+    /// </summary>
+    [Parameter] public bool AsYearlyCost { get; set; }
+
     private MudForm _form = null!;
     private SaveCalendarEvent _model = new();
     private DateTime? _date;
@@ -129,12 +135,46 @@
     /// </summary>
     private bool IsYearly => _model.Recurrence == EventRecurrence.Yearly;
 
+    /// <summary>
+    /// Whether it's a new yearly cost rather than an event.
+    /// </summary>
+    private bool IsNewYearlyCost => Event is null && AsYearlyCost;
+
+    /// <summary>
+    /// e.g. <c>New event</c>, <c>New yearly cost</c> or <c>Edit Birthday</c>.
+    /// </summary>
+    private string DialogTitle
+    {
+        get
+        {
+            if (Event is not null)
+            {
+                return $"Edit {Event.Title}";
+            }
+
+            return AsYearlyCost ? "New yearly cost" : "New event";
+        }
+    }
+
+    private string TitleHelp => IsNewYearlyCost ? "e.g. Car insurance or TV licence" : "e.g. Birthday or Summer trip";
+
+    private string SavingsLabel => IsNewYearlyCost ? "What it costs" : "Save for it";
+
+    private string SavingsHelp => IsNewYearlyCost
+        ? "Put aside a little each month to have it by its date"
+        : "Optional, what you'd like put by";
+
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
         if (Event is null)
         {
             _date = Day.ToDateTime(TimeOnly.MinValue);
+            if (AsYearlyCost)
+            {
+                _model.Recurrence = EventRecurrence.Yearly;
+            }
+
             return;
         }
 

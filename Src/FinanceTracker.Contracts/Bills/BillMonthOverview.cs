@@ -39,6 +39,13 @@ public class BillMonthOverview
     public decimal Committed { get; init; }
 
     /// <summary>
+    /// What the subscriptions running in the month cost a year. Those are bills paid by card, not by standing order or
+    /// direct debit.
+    /// </summary>
+    [Description("What subscriptions, the bills paid by card, cost a year")]
+    public decimal SubscriptionsYearly { get; init; }
+
+    /// <summary>
     /// What the periods due in the month were expected to cost.
     /// </summary>
     [Description("What the periods due in the month were expected to cost")]

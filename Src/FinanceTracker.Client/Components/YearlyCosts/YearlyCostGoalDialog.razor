@@ -1,0 +1,95 @@
+@* The savings goal a yearly bill puts money aside in. None, a new one named after it, or one of the user's goals.
+   Whichever it is, it's aimed at the bill's next payment and moves on to the one after once each is due. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts.SavingsGoals
+@using FinanceTracker.Contracts.YearlyCosts
+
+<DialogBase TResponse="SaveYearlyCostGoal" Title="@($"Save for {Cost.Name}")"
+            ResponseConstructor="BuildResponseModel">
+    <Content>
+        <div class="ft-yearly-goal-form">
+            <MudSelect T="string" Label="Savings goal" @bind-Value="_goal" ToStringFunc="@GoalName"
+                       HelperText="Where you're putting money aside for it">
+                <MudSelectItem T="string" Value="@NoGoal">None</MudSelectItem>
+                <MudSelectItem T="string" Value="@NewGoal">Create a new goal</MudSelectItem>
+                @foreach (SavingsGoal goal in Goals.OrderBy(static x => x.Name))
+                {
+                    <MudSelectItem T="string" Value="@goal.Id.ToString()">@goal.Name</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_goal != NoGoal)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@GoalHelp</MudText>
+            }
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The picker's value for none.
+    /// </summary>
+    private const string NoGoal = "none";
+
+    /// <summary>
+    /// The picker's value for a new goal.
+    /// </summary>
+    private const string NewGoal = "new";
+
+    /// <summary>
+    /// The yearly bill.
+    /// </summary>
+    [Parameter] [EditorRequired] public required YearlyCost Cost { get; set; }
+
+    /// <summary>
+    /// The user's savings goals to pick from.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<SavingsGoal> Goals { get; set; }
+
+    private string _goal = NoGoal;
+
+    /// <summary>
+    /// What happens to the goal, said under the picker.
+    /// </summary>
+    private string GoalHelp => _goal == NewGoal
+        ? "A goal named after it is made, aiming for its next payment by its date."
+        : "The goal aims for its next payment by its date, and moves on to the one after once it's due.";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _goal = Cost.SavingsGoalId?.ToString() ?? NoGoal;
+
+    /// <summary>
+    /// A goal's name as the picker shows it.
+    /// </summary>
+    /// <param name="goal">A goal's id, <see cref="NoGoal"/> or <see cref="NewGoal"/>.</param>
+    private string GoalName(string goal)
+    {
+        if (goal == NoGoal)
+        {
+            return "None";
+        }
+
+        if (goal == NewGoal)
+        {
+            return "Create a new goal";
+        }
+
+        return Goals.FirstOrDefault(x => x.Id.ToString() == goal)?.Name ?? Cost.SavingsGoalName ?? "A goal";
+    }
+
+    /// <summary>
+    /// What was picked.
+    /// </summary>
+    private Task<SaveYearlyCostGoal?> BuildResponseModel()
+    {
+        SaveYearlyCostGoal response = new() { CreateSavingsGoal = _goal == NewGoal };
+        if (Guid.TryParse(_goal, out Guid goalId))
+        {
+            response.SavingsGoalId = goalId;
+        }
+
+        return Task.FromResult<SaveYearlyCostGoal?>(response);
+    }
+
+}

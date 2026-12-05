@@ -37,3 +37,27 @@
 .ft-bill__periods ::deep .mud-chip {
     margin: 0;
 }
+
+/* What it costs a year and its price changes, wrapping under each other on a phone */
+.ft-bill__extra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+}
+
+.ft-bill__history {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 0 12px;
+    list-style: none;
+    border-left: 2px solid var(--mud-palette-divider);
+}
+
+.ft-bill__history li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+}

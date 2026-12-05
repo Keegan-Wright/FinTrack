@@ -251,6 +251,25 @@ public class PaydayAllocationCalculatorTests
         }
     }
 
+    [Test]
+    public async Task Allocate_YearlyCosts_AsksWhatToPutAsideAMonth()
+    {
+        // Arrange
+        AllocationTargets targets = Targets with { YearlyCostsSetAside = 58.25m };
+
+        // Act
+        AllocationResult result = PaydayAllocationCalculator.Allocate(1_000m,
+            [Line(AllocationLineKind.YearlyCosts)], targets);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Lines[0].Asked).IsEqualTo(58.25m);
+            await Assert.That(result.Lines[0].Name).IsNull();
+            await Assert.That(result.Left).IsEqualTo(941.75m);
+        }
+    }
+
     private static AllocationLine Budget(Guid budgetId) =>
         Line(AllocationLineKind.Budget) with { TargetId = budgetId };
 

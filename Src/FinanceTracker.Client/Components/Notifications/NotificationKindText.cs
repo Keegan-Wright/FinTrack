@@ -37,6 +37,9 @@ public static class NotificationKindText
         NotificationKind.PaydayAllocationReady => "Payday money arriving, with allocation lines to move",
         NotificationKind.ForecastBelowZero => "Your balance forecast to go below zero before payday",
         NotificationKind.BudgetGoingOver => "A budget on pace to go over",
+        NotificationKind.YearlyBillRenews => "A yearly bill renewing in 2 weeks",
+        NotificationKind.TrialEnds => "A free trial ending in 2 days",
+        NotificationKind.ContractEnds => "A contract ending in 5 weeks",
         _ => kind.ToString()
     };
 
@@ -64,6 +67,9 @@ public static class NotificationKindText
         NotificationKind.PaydayAllocationReady => Icons.Material.Outlined.CallSplit,
         NotificationKind.ForecastBelowZero => Icons.Material.Outlined.TrendingDown,
         NotificationKind.BudgetGoingOver => Icons.Material.Outlined.Speed,
+        NotificationKind.YearlyBillRenews => Icons.Material.Outlined.EventRepeat,
+        NotificationKind.TrialEnds => Icons.Material.Outlined.HourglassBottom,
+        NotificationKind.ContractEnds => Icons.Material.Outlined.Handshake,
         _ => Icons.Material.Outlined.Notifications
     };
 }

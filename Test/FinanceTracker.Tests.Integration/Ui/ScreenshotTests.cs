@@ -277,6 +277,30 @@ public class ScreenshotTests : UiTestBase
         await Assert.That(File.Exists(file)).IsTrue();
     }
 
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task YearlyCosts_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the bills and yearly costs docs, a raised price shown and the yearly costs below it
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        await ScreenshotUser.YearlyCostsAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Bills");
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "1 price change" }).ClickAsync();
+        await page.Locator(".ft-bill__history").WaitForAsync();
+        await page.Locator(".ft-yearly__list").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"yearly-costs-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
     /// <summary>
     /// Links <paramref name="user"/> with a partner, who accepts, and shares the bills account with them.
     /// </summary>

@@ -197,6 +197,24 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
             return false;
         }
 
+        // The goal is one of their foreign keys, which their integrity tags cover, so they're unlinked here and tagged
+        // again rather than left to the database to clear
+        List<Domain.Calendar.CalendarEvent> events = await context.CalendarEvents
+            .Where(x => x.SavingsGoalId == id)
+            .ToListAsync(cancellationToken);
+        foreach (Domain.Calendar.CalendarEvent calendarEvent in events)
+        {
+            calendarEvent.UnlinkSavingsGoal();
+        }
+
+        List<Domain.Bills.Bill> bills = await context.Bills
+            .Where(x => x.SavingsGoalId == id)
+            .ToListAsync(cancellationToken);
+        foreach (Domain.Bills.Bill bill in bills)
+        {
+            bill.UnlinkSavingsGoal();
+        }
+
         context.SavingsGoals.Remove(savingsGoal);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "savings goal", id);

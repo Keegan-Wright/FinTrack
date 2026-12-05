@@ -15,7 +15,8 @@ namespace FinanceTracker.Infrastructure.Notifications;
 
 /// <summary>
 /// Tells the current user about their bills: one gone unpaid past its due date, one paid a different amount than
-/// expected, and one coming up within the days they asked to be reminded. Those shared with them too, see
+/// expected, one coming up within the days they asked to be reminded, a yearly one renewing soon, and a free trial or
+/// contract ending. Those shared with them too, see
 /// <see cref="SharedBills"/>, by their own settings, whichever view they chose.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
@@ -32,6 +33,21 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
     /// <see cref="NotificationRetention.ReadKeptFor"/>, so a pruned notice isn't raised again.
     /// </summary>
     public const int LookBackDays = 30;
+
+    /// <summary>
+    /// How many days before a yearly bill renews to say so, time to check the price or shop around.
+    /// </summary>
+    public const int RenewsDays = 14;
+
+    /// <summary>
+    /// How many days before a free trial ends to say so, time to cancel before it costs.
+    /// </summary>
+    public const int TrialDays = 2;
+
+    /// <summary>
+    /// How many days before a contract ends to say so, five weeks, time to shop around.
+    /// </summary>
+    public const int ContractDays = 35;
 
     private readonly TimeProvider _timeProvider;
     private readonly INotifier _notifier;
@@ -76,8 +92,65 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             BankAccount? account = accounts.GetValueOrDefault(bill.Item.AccountId);
             await NotifyPastAsync(bill, account, payments, today, timeZone, cancellationToken);
             await RemindAsync(bill, account, payments, reminderDays, today, timeZone, cancellationToken);
+            await NotifyEndingAsync(bill, today, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Says a running yearly bill renews within <see cref="RenewsDays"/>, a free trial ends within
+    /// <see cref="TrialDays"/>, and a contract ends within <see cref="ContractDays"/>. Each once for its date.
+    /// </summary>
+    /// <param name="visible">The bill, as the user sees it.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task NotifyEndingAsync(VisibleItem<Bill> visible, DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        Bill bill = visible.Item;
+        string name = NoticeText.Named(bill.Name, visible.SharedBy);
+
+        if (bill.Frequency == BillFrequency.Yearly && bill.NextDue(today) is { } renews &&
+            IsWithin(renews, today, RenewsDays))
+        {
+            string title = $"{name} renews {NoticeText.DueIn(renews, today)}";
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.YearlyBillRenews, Key("bill-renews", bill, renews),
+                title, title,
+                $"It was {NoticeText.Money(bill.ExpectedOn(renews))} last time. Check the price or shop around first.",
+                BillsLink, cancellationToken);
+        }
+
+        if (bill.HasEnded)
+        {
+            return;
+        }
+
+        if (bill.TrialEndsOn is { } trialEnds && IsWithin(trialEnds, today, TrialDays))
+        {
+            string title = $"{name}'s free trial ends {NoticeText.DueIn(trialEnds, today)}";
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.TrialEnds, Key("bill-trial", bill, trialEnds),
+                title, title,
+                $"Then it costs {NoticeText.Money(bill.ExpectedAmount)}. Cancel before then if you don't want it.",
+                BillsLink, cancellationToken);
+        }
+
+        if (bill.ContractEndsOn is { } contractEnds && IsWithin(contractEnds, today, ContractDays))
+        {
+            // The title says no amount, nor does the message
+            string title = $"{name}'s contract ends on {NoticeText.Day(contractEnds)}";
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.ContractEnds,
+                Key("bill-contract", bill, contractEnds), title, title,
+                "Shop around before it rolls onto a new rate.", BillsLink, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="day"/> is from today to <paramref name="days"/> ahead.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="days">How many days ahead.</param>
+    private static bool IsWithin(DateOnly day, DateOnly today, int days) =>
+        day >= today && day.DayNumber - today.DayNumber <= days;
 
     /// <summary>
     /// Says each recent period that went unpaid or was paid a different amount. Only periods due since the bill was

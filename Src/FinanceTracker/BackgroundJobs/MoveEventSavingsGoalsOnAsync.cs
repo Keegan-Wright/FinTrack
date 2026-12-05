@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
@@ -10,7 +11,8 @@ namespace FinanceTracker.BackgroundJobs;
 
 /// <summary>
 /// Moves on the savings goal of each yearly event that rolls its goal on, once the day it was saving for has
-/// passed, see <see cref="CalendarEvent.MoveGoalOn"/>.
+/// passed, see <see cref="CalendarEvent.MoveGoalOn"/>. Aims each bill's savings goal at its next payment too, so it
+/// rolls on once a payment is due, see <see cref="Bill.AimGoal"/>.
 /// </summary>
 public class MoveEventSavingsGoalsOnAsync : IJob
 {
@@ -45,7 +47,15 @@ public class MoveEventSavingsGoalsOnAsync : IJob
             .Where(static x => x.RollsGoalOn && x.SavingsGoalId != null)
             .ToListAsync(cancellationToken);
 
-        List<Guid> goalIds = rolling.Select(static x => x.SavingsGoalId!.Value).Distinct().ToList();
+        // A bill's goal is kept in the clear for the same reason
+        List<Bill> saving = await dbContext.Bills
+            .Where(static x => x.SavingsGoalId != null)
+            .ToListAsync(cancellationToken);
+
+        List<Guid> goalIds = rolling.Select(static x => x.SavingsGoalId!.Value)
+            .Concat(saving.Select(static x => x.SavingsGoalId!.Value))
+            .Distinct()
+            .ToList();
         Dictionary<Guid, SavingsGoal> goals = await dbContext.SavingsGoals
             .Where(x => goalIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -61,8 +71,18 @@ public class MoveEventSavingsGoalsOnAsync : IJob
             }
         }
 
+        int aimed = 0;
+        foreach (Bill bill in saving)
+        {
+            if (goals.TryGetValue(bill.SavingsGoalId!.Value, out SavingsGoal? goal) && bill.AimGoal(goal, today))
+            {
+                aimed++;
+            }
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         activity?.AddEvent(new ActivityEvent($"Moved on {moved} event savings goals"));
+        activity?.AddEvent(new ActivityEvent($"Aimed {aimed} bill savings goals at their next payment"));
     }
 }

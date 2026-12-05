@@ -94,5 +94,20 @@ public enum NotificationKind
     /// <summary>
     /// A budget's spending this month is on pace to go over what it has, said once a month a few days in.
     /// </summary>
-    BudgetGoingOver = 17
+    BudgetGoingOver = 17,
+
+    /// <summary>
+    /// A yearly bill renews soon, a couple of weeks ahead, to check the price or shop around first.
+    /// </summary>
+    YearlyBillRenews = 18,
+
+    /// <summary>
+    /// A bill's free trial ends in a couple of days, to cancel before it starts costing.
+    /// </summary>
+    TrialEnds = 19,
+
+    /// <summary>
+    /// A bill's contract or deal ends in a few weeks, to shop around before it rolls onto a worse rate.
+    /// </summary>
+    ContractEnds = 20
 }

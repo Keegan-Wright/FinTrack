@@ -1,6 +1,6 @@
 @* A new bill, or an existing one to change. Its name, who it's paid to and from which account, how often and when
-   it's due, and what it costs. A standing order's schedule and amount follow the bank's, so they can't be changed
-   here, and a bill from a standing order or direct debit stays on its account. *@
+   it's due, what it costs, and when a free trial or contract ends. A standing order's schedule and amount follow the
+   bank's, so they can't be changed here, and a bill from a standing order or direct debit stays on its account. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
@@ -71,6 +71,13 @@
                     From your standing order, your bank keeps its schedule and amount up to date.
                 </MudText>
             }
+
+            <div class="ft-bill-form__pair">
+                <MudDatePicker @bind-Date="_trialEndsOn" Label="Free trial ends" Clearable="true"
+                               HelperText="Optional, you're notified 2 days before"/>
+                <MudDatePicker @bind-Date="_contractEndsOn" Label="Contract ends" Clearable="true"
+                               HelperText="Optional, you're notified 5 weeks before to shop around"/>
+            </div>
         </MudForm>
     </Content>
 </DialogBase>
@@ -90,6 +97,8 @@
     private MudForm _form = null!;
     private SaveBill _model = new();
     private DateTime? _nextDue;
+    private DateTime? _trialEndsOn;
+    private DateTime? _contractEndsOn;
     private List<ValidationFailure> _errors = [];
 
     /// <summary>
@@ -157,9 +166,13 @@
             Frequency = Bill.Frequency,
             NextDue = Bill.NextDue ?? Bill.StartsOn,
             ExpectedAmount = Bill.ExpectedAmount,
-            TolerancePercent = Bill.TolerancePercent
+            TolerancePercent = Bill.TolerancePercent,
+            TrialEndsOn = Bill.TrialEndsOn,
+            ContractEndsOn = Bill.ContractEndsOn
         };
         _nextDue = _model.NextDue.ToDateTime(TimeOnly.MinValue);
+        _trialEndsOn = Bill.TrialEndsOn?.ToDateTime(TimeOnly.MinValue);
+        _contractEndsOn = Bill.ContractEndsOn?.ToDateTime(TimeOnly.MinValue);
     }
 
     /// <summary>
@@ -197,6 +210,8 @@
     private async Task<SaveBill?> BuildResponseModel()
     {
         _model.NextDue = _nextDue is { } nextDue ? DateOnly.FromDateTime(nextDue) : default;
+        _model.TrialEndsOn = _trialEndsOn is { } trialEndsOn ? DateOnly.FromDateTime(trialEndsOn) : null;
+        _model.ContractEndsOn = _contractEndsOn is { } contractEndsOn ? DateOnly.FromDateTime(contractEndsOn) : null;
 
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);

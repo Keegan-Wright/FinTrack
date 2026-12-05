@@ -2,6 +2,7 @@ using Bogus;
 using System.Text;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Domain.Bills;
+using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -47,6 +48,11 @@ public static class ScreenshotUser
     /// The payday allocation's line moving money to the saver, which the screenshot ticks off.
     /// </summary>
     public const string RainyDayLine = "Rainy day fund";
+
+    /// <summary>
+    /// The monthly bill whose price went up, see <see cref="YearlyCostsAsync"/>.
+    /// </summary>
+    public const string RaisedBill = "Broadband";
 
     private const string Current = "Everyday account";
     private const string Savings = "Rainy day saver";
@@ -133,6 +139,48 @@ public static class ScreenshotUser
         };
         await AddBalanceHistoryAsync(scenario, username, start, today, now, byAccount, dbContextFactory);
         await AddCoffeeRuleAsync(scenario, username, dbContextFactory);
+    }
+
+    /// <summary>
+    /// Costs that come round yearly. Car insurance paid yearly, last paid a year ago, with a goal saving for its
+    /// renewal, and a TV licence on the
+    /// calendar with an amount. Broadband's price went up from £29.50 to £32.00 four months ago.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="now">The user's now.</param>
+    /// <param name="dbContextFactory">Makes the context the goal is linked and the price change kept through.</param>
+    public static async Task YearlyCostsAsync(TestingScenario scenario, string username, DateTime now,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        const string insurance = "Car insurance";
+        const string lastYear = "Car insurance last year";
+        DateOnly today = DateOnly.FromDateTime(now);
+        DateOnly paidOn = today.AddDays(110).AddYears(-1);
+        await scenario.Do(s => s.BillScenario.WithBill(insurance, username, Current, (userId, accountId) =>
+                new Bill(userId, accountId, insurance, "MOTOR INSURER", BillFrequency.Yearly, 640m, paidOn,
+                    BillSource.Manual)))
+            .Do(s => s.TransactionScenario.WithTransaction(lastYear, Current,
+                Details("MOTOR INSURER", -640m, paidOn, "Bills")))
+            .Do(s => s.TransactionScenario.WithBillPayment(lastYear, insurance))
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal(insurance, username, userId =>
+                new SavingsGoal(userId, insurance, 120m, 0m, 640m, null)))
+            .Do(s => s.CalendarEventScenario.WithEvent("TV licence", username, userId =>
+            {
+                CalendarEvent licence = new(userId, "TV licence", today.AddDays(60), EventRecurrence.Yearly);
+                licence.SetSavingsTarget(174.50m);
+                return licence;
+            }));
+
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        Guid insuranceId = scenario.BillMappings[insurance];
+        Guid raisedId = scenario.BillMappings[RaisedBill];
+        Guid goalId = scenario.SavingsGoalMappings[insurance];
+        Bill insuranceBill = await context.Bills.SingleAsync(x => x.Id == insuranceId);
+        insuranceBill.LinkSavingsGoal(await context.SavingsGoals.SingleAsync(x => x.Id == goalId), today);
+        Bill raised = await context.Bills.SingleAsync(x => x.Id == raisedId);
+        raised.RebuildPriceHistory([new BillPriceChange(today.AddMonths(-4), 29.50m, 32m, FromPastPayments: true)]);
+        await context.SaveChangesAsync();
     }
 
     /// <summary>

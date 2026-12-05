@@ -36,5 +36,10 @@ public enum AllocationLineKind
     /// <summary>
     /// What's left once every other line has its share.
     /// </summary>
-    Remainder = 6
+    Remainder = 6,
+
+    /// <summary>
+    /// What to put aside a month for the costs that come round less often than monthly, e.g. car insurance.
+    /// </summary>
+    YearlyCosts = 7
 }

@@ -1,0 +1,245 @@
+@* Costs that come round less often than monthly, from quarterly and yearly bills and yearly events with an amount.
+   Each with its next date, what to put aside a month to have it by then, and the savings goal doing so. A yearly
+   cost paid by card is added here as a yearly calendar event. Loads once the page is interactive, and again when the
+   page asks after a change to the bills. *@
+@using FinanceTracker.Client.Components.Calendar
+@using FinanceTracker.Contracts.Calendar
+@using FinanceTracker.Contracts.SavingsGoals
+@using FinanceTracker.Contracts.YearlyCosts
+@inject IYearlyCostsService YearlyCostsService
+@inject ISavingsGoalsService SavingsGoalsService
+@inject ICalendarService CalendarService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<Section Title="Yearly costs" Caption="Quarterly and yearly costs, and what to put aside each month to have them">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddAsync">Add a yearly cost
+        </MudButton>
+    </Actions>
+    <ChildContent>
+        @if (_error is not null)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">@_error</MudText>
+        }
+        else if (_costs is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading yearly costs"/>
+        }
+        else if (_costs.Costs.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No quarterly or yearly costs yet. Add one for something paid by card, like car insurance.
+            </MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="ft-money ft-yearly__covers">@YearlyCostText.Covers(_costs)</MudText>
+            <div class="ft-yearly__list">
+                @foreach (YearlyCost cost in _costs.Costs)
+                {
+                    <div class="ft-yearly" @key="cost.SourceId">
+                        <div class="ft-yearly__line">
+                            <MudText Typo="Typo.body2" Class="ft-yearly__name">@cost.Name</MudText>
+                            <MoneyText Value="@cost.Amount"/>
+                            @if (cost.CanChange)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Outlined.Savings" Size="Size.Small"
+                                               aria-label="@($"Savings goal for {cost.Name}")"
+                                               OnClick="@(() => ChooseGoalAsync(cost))"/>
+                            }
+                        </div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @YearlyCostText.Due(cost, Today)
+                        </MudText>
+                        <div class="ft-yearly__details">
+                            <MudText Typo="Typo.caption" Class="ft-money">@YearlyCostText.SetAside(cost)</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@YearlyCostText.Goal(cost)</MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// Today where the user is, for how dates read.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    /// <summary>
+    /// The shared UI state, whose loading overlay covers the page while a change saves.
+    /// </summary>
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    private Contracts.YearlyCosts.YearlyCosts? _costs;
+    private List<SavingsGoal> _goals = [];
+    private string? _error;
+
+    /// <summary>
+    /// Gets the yearly costs once the page is interactive.
+    /// </summary>
+    /// <param name="firstRender">Whether it's the first render.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Gets the yearly costs and goals again, e.g. after a bill changed.
+    /// </summary>
+    public async Task ReloadAsync()
+    {
+        try
+        {
+            _costs = await YearlyCostsService.GetYearlyCostsAsync(CancellationToken.None);
+            _goals = await SavingsGoalsService.GetSavingsGoalsAsync(CancellationToken.None).ToListAsync();
+            _error = null;
+        }
+        catch (Exception)
+        {
+            _error = "Couldn't get your yearly costs, reload to try again";
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Adds a yearly cost paid by card, as a yearly calendar event with what it costs.
+    /// </summary>
+    private async Task AddAsync()
+    {
+        DialogParameters<CalendarEventDialog> parameters = new()
+        {
+            { x => x.Day, Today },
+            { x => x.Goals, _goals },
+            { x => x.AsYearlyCost, true }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<CalendarEventDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        SaveCalendarEvent added = (SaveCalendarEvent)result.Data!;
+        await SaveAsync($"{added.Title} added", () => CalendarService.AddEventAsync(added, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Chooses the savings goal for a cost. A bill's in its own dialog, an event's in the event's.
+    /// </summary>
+    /// <param name="cost">The cost.</param>
+    private async Task ChooseGoalAsync(YearlyCost cost)
+    {
+        if (cost.Source == YearlyCostSource.Bill)
+        {
+            await ChooseBillGoalAsync(cost);
+            return;
+        }
+
+        await EditEventAsync(cost);
+    }
+
+    /// <summary>
+    /// Chooses the savings goal a yearly bill puts money aside in.
+    /// </summary>
+    /// <param name="cost">The bill's cost.</param>
+    private async Task ChooseBillGoalAsync(YearlyCost cost)
+    {
+        DialogParameters<YearlyCostGoalDialog> parameters = new()
+        {
+            { x => x.Cost, cost },
+            { x => x.Goals, _goals }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<YearlyCostGoalDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        SaveYearlyCostGoal goal = (SaveYearlyCostGoal)result.Data!;
+        await SaveAsync($"{cost.Name} saved",
+            () => YearlyCostsService.SetBillGoalAsync(cost.SourceId, goal, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Edits the yearly event a cost comes from, where its goal is chosen.
+    /// </summary>
+    /// <param name="cost">The event's cost.</param>
+    private async Task EditEventAsync(YearlyCost cost)
+    {
+        CalendarEvent? existing;
+        try
+        {
+            existing = await CalendarService.GetEventsAsync(CancellationToken.None)
+                .FirstOrDefaultAsync(x => x.Id == cost.SourceId);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't open that, try again", Severity.Error);
+            return;
+        }
+
+        if (existing is null)
+        {
+            Snackbar.Add("That yearly cost has gone, reload to see what's left", Severity.Warning);
+            return;
+        }
+
+        DialogParameters<CalendarEventDialog> parameters = new()
+        {
+            { x => x.Event, existing },
+            { x => x.Day, existing.Date },
+            { x => x.Goals, _goals }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<CalendarEventDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        SaveCalendarEvent changed = (SaveCalendarEvent)result.Data!;
+        await SaveAsync($"{changed.Title} saved",
+            () => CalendarService.UpdateEventAsync(existing.Id, changed, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Saves a change behind the loading overlay, then gets the yearly costs again.
+    /// </summary>
+    /// <param name="done">What the snackbar says once it's saved.</param>
+    /// <param name="change">Makes the change.</param>
+    private async Task SaveAsync(string done, Func<Task> change)
+    {
+        ApplicationState.ShowLoading("Saving");
+        try
+        {
+            await change();
+            await ReloadAsync();
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+}

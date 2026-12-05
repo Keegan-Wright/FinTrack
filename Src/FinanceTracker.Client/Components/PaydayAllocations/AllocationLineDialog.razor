@@ -37,6 +37,14 @@
                 }
             }
 
+            @if (_model.Kind == AllocationLineKind.YearlyCosts)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    What to put aside a month for your quarterly and yearly costs, as the Bills page works it out.
+                    Move it to the account you save it in.
+                </MudText>
+            }
+
             @if (_model.Kind == AllocationLineKind.Elsewhere)
             {
                 <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"

@@ -31,6 +31,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IDebtsService _debtsService;
     private readonly IBillsService _billsService;
+    private readonly IYearlyCostsService _yearlyCostsService;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
@@ -41,11 +42,13 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     /// <param name="savingsGoalsService">Gives the savings goals.</param>
     /// <param name="debtsService">Gives the debts.</param>
     /// <param name="billsService">Gives the bills due.</param>
+    /// <param name="yearlyCostsService">Gives what to put aside for yearly costs.</param>
     public PaydayAllocationService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
         ILogger<PaydayAllocationService> logger, TimeProvider timeProvider, IAccountScope accountScope,
         IBudgetsService budgetsService, ISavingsGoalsService savingsGoalsService, IDebtsService debtsService,
-        IBillsService billsService) : base(currentUser, financeTrackerContextFactory, logger)
+        IBillsService billsService, IYearlyCostsService yearlyCostsService)
+        : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
         _accountScope = accountScope;
@@ -53,6 +56,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         _savingsGoalsService = savingsGoalsService;
         _debtsService = debtsService;
         _billsService = billsService;
+        _yearlyCostsService = yearlyCostsService;
     }
 
     /// <inheritdoc/>
@@ -419,5 +423,5 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     /// The workings for the user's allocations.
     /// </summary>
     private PaydayAllocationWorkings Workings() => new(UserId, _timeProvider, _budgetsService, _savingsGoalsService,
-        _debtsService, _billsService);
+        _debtsService, _billsService, _yearlyCostsService);
 }

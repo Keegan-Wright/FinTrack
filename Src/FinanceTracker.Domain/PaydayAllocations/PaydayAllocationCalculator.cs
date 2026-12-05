@@ -54,7 +54,7 @@ public static class PaydayAllocationCalculator
     /// What a line asks for, before the money is shared out.
     /// </summary>
     /// <param name="Amount">How much, to the penny.</param>
-    /// <param name="Name">What it's for, null for bills and the remainder.</param>
+    /// <param name="Name">What it's for, null for bills, yearly costs and the remainder.</param>
     /// <param name="IsMissing">Whether its budget, goal or debt is gone.</param>
     private sealed record Ask(decimal Amount, string? Name, bool IsMissing);
 
@@ -116,6 +116,8 @@ public static class PaydayAllocationCalculator
                 return DebtAsk(line, targets);
             case AllocationLineKind.Bills:
                 return new Ask(Math.Max(targets.BillsDue, 0), null, IsMissing: false);
+            case AllocationLineKind.YearlyCosts:
+                return new Ask(Math.Max(targets.YearlyCostsSetAside, 0), null, IsMissing: false);
             default:
                 return new Ask(0, line.Name, IsMissing: false);
         }

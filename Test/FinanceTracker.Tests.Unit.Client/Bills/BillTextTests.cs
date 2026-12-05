@@ -88,6 +88,56 @@ public class BillTextTests
         }
     }
 
+    [Test]
+    public async Task YearlyCost_MonthlyBill_SaysWhatItCostsAYear()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Bill bill = Bill();
+
+        // Act & Assert
+        await Assert.That(BillText.YearlyCost(new Bill
+        {
+            Id = bill.Id, Name = bill.Name, Payee = bill.Payee, AccountName = bill.AccountName,
+            Frequency = BillFrequency.Monthly, YearlyCost = 131.88m
+        })).IsEqualTo("£131.88 a year");
+    }
+
+    [Test]
+    public async Task YearlyCost_YearlyOrEnded_SaysNothing()
+    {
+        // Arrange
+        Bill yearly = new()
+        {
+            Name = "Insurance", Payee = "INSURER", AccountName = "Current", Frequency = BillFrequency.Yearly,
+            YearlyCost = 640m
+        };
+        Bill ended = new() { Name = "Old", Payee = "OLD", AccountName = "Current", YearlyCost = 0 };
+
+        // Act & Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(BillText.YearlyCost(yearly)).IsNull();
+            await Assert.That(BillText.YearlyCost(ended)).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task PriceChange_SaysFromToAndTheMonth()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        // Act
+        string text = BillText.PriceChange(new BillPriceChange
+        {
+            On = new DateOnly(2026, 3, 8), From = 10.99m, To = 12.99m
+        });
+
+        // Assert
+        await Assert.That(text).IsEqualTo("£10.99 → £12.99, March 2026");
+    }
+
     internal static Bill Bill(string name = "Energy", DateOnly? endedOn = null, bool paid = true,
         BillSource source = BillSource.DirectDebit) => new()
     {
