@@ -98,8 +98,14 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         DateOnly first = DateOnly.FromDateTime(startDate);
         DateOnly last = DateOnly.FromDateTime(endDate).AddDays(-1);
 
-        Dictionary<DateOnly, List<CalendarBillItem>> bills = await LoadBillsAsync(context, view, first, last,
-            cancellationToken);
+        List<Bill> visibleBills = (await SharedBills.ForAsync(context, UserId, view, cancellationToken))
+            .Select(static x => x.Item)
+            .ToList();
+
+        Dictionary<DateOnly, List<CalendarBillItem>> bills = await LoadBillsAsync(context, view, visibleBills, first,
+            last, cancellationToken);
+
+        Dictionary<DateOnly, List<CalendarBillEndItem>> billEnds = BillEnds(visibleBills, first, last);
 
         Dictionary<DateOnly, List<CalendarEventItem>> events = await LoadEventsAsync(context, view, first, last,
             cancellationToken);
@@ -119,7 +125,8 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                 Goals = goals.Where(x => x.Key == date).SelectMany(static x => x),
                 Bills = bills.GetValueOrDefault(day, []),
                 Events = events.GetValueOrDefault(day, []),
-                Debts = debts.GetValueOrDefault(day, [])
+                Debts = debts.GetValueOrDefault(day, []),
+                BillEnds = billEnds.GetValueOrDefault(day, [])
             };
 
             yield return response;
@@ -488,21 +495,18 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     }
 
     /// <summary>
-    /// Each bill's periods due from <paramref name="first"/> to <paramref name="last"/>, by the day they're due. Their
-    /// own and those shared with them through <paramref name="view"/>, so Just mine leaves out the shared ones.
+    /// Each bill's periods due from <paramref name="first"/> to <paramref name="last"/>, by the day they're due.
     /// </summary>
     /// <param name="context">The context to work through.</param>
-    /// <param name="view">The accounts the user sees.</param>
+    /// <param name="view">The accounts the user sees, whose transactions pay the bills.</param>
+    /// <param name="bills">Their own bills and those shared with them through <paramref name="view"/>, so Just mine
+    /// leaves out the shared ones.</param>
     /// <param name="first">The first day.</param>
     /// <param name="last">The last day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<Dictionary<DateOnly, List<CalendarBillItem>>> LoadBillsAsync(FinanceTrackerContext context,
-        AccountsInView view, DateOnly first, DateOnly last, CancellationToken cancellationToken)
+        AccountsInView view, List<Bill> bills, DateOnly first, DateOnly last, CancellationToken cancellationToken)
     {
-        List<Bill> bills = (await SharedBills.ForAsync(context, UserId, view, cancellationToken))
-            .Select(static x => x.Item)
-            .ToList();
-
         List<Guid> billIds = bills.Select(static x => x.Id).ToList();
 
         List<BankTransaction> payments = await context.BankTransactions.InView(view).AsNoTracking()
@@ -519,6 +523,37 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                          _timeProvider.LocalTimeZone, today))
             {
                 AddTo(byDay, period.Due, ToItem(bill, period));
+            }
+        }
+
+        return byDay;
+    }
+
+    /// <summary>
+    /// The days from <paramref name="first"/> to <paramref name="last"/> a running bill's free trial or contract ends.
+    /// </summary>
+    /// <param name="bills">The bills the user sees.</param>
+    /// <param name="first">The first day.</param>
+    /// <param name="last">The last day.</param>
+    private static Dictionary<DateOnly, List<CalendarBillEndItem>> BillEnds(List<Bill> bills, DateOnly first,
+        DateOnly last)
+    {
+        Dictionary<DateOnly, List<CalendarBillEndItem>> byDay = [];
+        foreach (Bill bill in bills.Where(static x => !x.HasEnded))
+        {
+            if (bill.TrialEndsOn is { } trialEnds && trialEnds >= first && trialEnds <= last)
+            {
+                AddTo(byDay, trialEnds,
+                    new CalendarBillEndItem { BillId = bill.Id, Name = bill.Name, Kind = CalendarBillEnd.TrialEnds });
+            }
+
+            if (bill.ContractEndsOn is { } contractEnds && contractEnds >= first && contractEnds <= last)
+            {
+                AddTo(byDay, contractEnds,
+                    new CalendarBillEndItem
+                    {
+                        BillId = bill.Id, Name = bill.Name, Kind = CalendarBillEnd.ContractEnds
+                    });
             }
         }
 

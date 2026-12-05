@@ -205,7 +205,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         PaydayAllocationService allocation = new(CurrentUserFor(Alex), DbContextFactory,
             NullLogger<PaydayAllocationService>.Instance, new FixedTimeProvider(Now), Scope(Alex), budgets, goals,
-            debts, Substitute.For<IBillsService>());
+            debts, Substitute.For<IBillsService>(), Substitute.For<IYearlyCostsService>());
 
         // Act
         PaydayAllocationChoices choices = await allocation.GetChoicesAsync(CancellationToken);

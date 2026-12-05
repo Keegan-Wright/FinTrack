@@ -124,6 +124,12 @@
                                         <MudIcon Icon="@Icons.Material.Outlined.CreditScore" Size="Size.Small"
                                                  Color="Color.Success" Class="ft-calendar__icon"/>
                                     }
+                                    @if (day.BillEnds.Any())
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Outlined.HourglassBottom" Size="Size.Small"
+                                                 Color="Color.Warning" Class="ft-calendar__icon"
+                                                 aria-label="A free trial or contract ends"/>
+                                    }
                                 </span>
                             </button>
                         }
@@ -197,6 +203,17 @@
                                     </MudLink>
                                     <MudText Typo="Typo.caption"
                                              Class="mud-text-secondary">@CalendarText.DebtDate(debt)</MudText>
+                                </div>
+                            </div>
+                        }
+                        @foreach (CalendarBillEndItem end in SelectedDay.BillEnds)
+                        {
+                            <div class="ft-list__row">
+                                <MudIcon Icon="@Icons.Material.Outlined.HourglassBottom" Color="Color.Warning"/>
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2" Class="text-truncate">@end.Name</MudText>
+                                    <MudText Typo="Typo.caption"
+                                             Class="mud-text-secondary">@CalendarText.BillEnd(end)</MudText>
                                 </div>
                             </div>
                         }
@@ -358,7 +375,8 @@
     /// </summary>
     /// <param name="day">The day.</param>
     private static bool IsQuiet(CalendarItems day) =>
-        !day.Transactions.Any() && !day.Goals.Any() && !day.Bills.Any() && !day.Events.Any() && !day.Debts.Any();
+        !day.Transactions.Any() && !day.Goals.Any() && !day.Bills.Any() && !day.Events.Any() && !day.Debts.Any() &&
+        !day.BillEnds.Any();
 
     /// <summary>
     /// The colour of the day's most pressing bill late, then a price change, then due, then paid.

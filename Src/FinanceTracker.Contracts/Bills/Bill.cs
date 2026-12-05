@@ -92,6 +92,30 @@ public class Bill
     public decimal MonthlyCost { get; init; }
 
     /// <summary>
+    /// What it costs a year at its expected amount, e.g. a monthly £10.99 is £131.88, 0 once ended.
+    /// </summary>
+    [Description("What the bill costs a year at its expected amount")]
+    public decimal YearlyCost { get; init; }
+
+    /// <summary>
+    /// The times its price changed, oldest first.
+    /// </summary>
+    [Description("The times the bill's price changed, oldest first")]
+    public List<BillPriceChange> PriceChanges { get; init; } = [];
+
+    /// <summary>
+    /// The day a free trial ends and it starts costing, null for none.
+    /// </summary>
+    [Description("The day a free trial ends and the bill starts costing")]
+    public DateOnly? TrialEndsOn { get; init; }
+
+    /// <summary>
+    /// The day its contract or deal ends, null for none.
+    /// </summary>
+    [Description("The day the bill's contract or deal ends")]
+    public DateOnly? ContractEndsOn { get; init; }
+
+    /// <summary>
     /// Its latest payment's amount, null before it's been paid.
     /// </summary>
     [Description("The bill's latest payment, null before it's been paid")]

@@ -53,6 +53,9 @@ public static class NotificationMapper
         DomainKind.PaydayAllocationReady => ContractKind.PaydayAllocationReady,
         DomainKind.ForecastBelowZero => ContractKind.ForecastBelowZero,
         DomainKind.BudgetGoingOver => ContractKind.BudgetGoingOver,
+        DomainKind.YearlyBillRenews => ContractKind.YearlyBillRenews,
+        DomainKind.TrialEnds => ContractKind.TrialEnds,
+        DomainKind.ContractEnds => ContractKind.ContractEnds,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -80,6 +83,9 @@ public static class NotificationMapper
         ContractKind.PaydayAllocationReady => DomainKind.PaydayAllocationReady,
         ContractKind.ForecastBelowZero => DomainKind.ForecastBelowZero,
         ContractKind.BudgetGoingOver => DomainKind.BudgetGoingOver,
+        ContractKind.YearlyBillRenews => DomainKind.YearlyBillRenews,
+        ContractKind.TrialEnds => DomainKind.TrialEnds,
+        ContractKind.ContractEnds => DomainKind.ContractEnds,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

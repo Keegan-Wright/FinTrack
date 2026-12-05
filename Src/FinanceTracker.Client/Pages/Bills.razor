@@ -1,11 +1,13 @@
 @page "/Bills"
 @* What the user is committed to paying, month by month, each month from pay to pay once the user's pay is picked up
    (IPayPeriodsService). Each bill's state in the month, the
-   committed total, and the bills that have ended. Standing orders and direct debits arrive as bills by themselves,
+   committed total, the costs that come round quarterly or yearly with what to put aside for them, and the bills
+   that have ended. Standing orders and direct debits arrive as bills by themselves,
    subscriptions are suggested on the review page. *@
 @using FinanceTracker.Client.Components.Bills
 @using FinanceTracker.Client.Components.Budgets
 @using FinanceTracker.Client.Components.PayPeriods
+@using FinanceTracker.Client.Components.YearlyCosts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.PayPeriods
@@ -47,6 +49,9 @@
             <Stat Label="Committed a month" Value="@Overview.Committed">
                 Every running bill, spread over a month
             </Stat>
+            <Stat Label="Subscriptions a year" Value="@Overview.SubscriptionsYearly">
+                Bills paid by card, not by standing order or direct debit
+            </Stat>
             <Stat Label="@($"Due in {BudgetText.Month(Overview.Month)}")" Value="@Overview.Due">
                 @BillText.PaidOfDue(Overview)
             </Stat>
@@ -82,6 +87,8 @@
             }
         </ChildContent>
     </Section>
+
+    <YearlyCostsSection @ref="_yearlyCosts" Today="@Today"/>
 
     @if (Ended.Count > 0)
     {
@@ -122,6 +129,11 @@
     /// How many repeat payments are suggested as subscriptions, to point to the review page.
     /// </summary>
     private int _suggestionCount;
+
+    /// <summary>
+    /// The yearly costs, loaded again when the bills change.
+    /// </summary>
+    private YearlyCostsSection? _yearlyCosts;
 
     /// <summary>
     /// Today where the user is.
@@ -248,6 +260,8 @@
         {
             Overview = overview;
         }
+
+        await ReloadYearlyCostsAsync();
     }
 
     /// <summary>
@@ -374,6 +388,7 @@
             Overview = await BillsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
             BillList = await BillsService.GetBillsAsync(PageCancellation).ToListAsync(PageCancellation);
             _suggestionCount = await RefreshSubscriptionsToReviewAsync(BillsService);
+            await ReloadYearlyCostsAsync();
             Snackbar.Add(done, Severity.Success);
         }
         catch (NotSupportedException)
@@ -391,6 +406,17 @@
         finally
         {
             SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Gets the yearly costs again, as a bill changing can change them.
+    /// </summary>
+    private async Task ReloadYearlyCostsAsync()
+    {
+        if (_yearlyCosts is not null)
+        {
+            await _yearlyCosts.ReloadAsync();
         }
     }
 

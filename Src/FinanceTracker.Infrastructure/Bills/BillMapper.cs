@@ -10,7 +10,9 @@ using BillState = FinanceTracker.Contracts.Bills.BillState;
 using BillSuggestion = FinanceTracker.Contracts.Bills.BillSuggestion;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using DomainBillFrequency = FinanceTracker.Domain.Bills.BillFrequency;
+using BillPriceChange = FinanceTracker.Contracts.Bills.BillPriceChange;
 using DomainBillPeriod = FinanceTracker.Domain.Bills.BillPeriod;
+using DomainBillPriceChange = FinanceTracker.Domain.Bills.BillPriceChange;
 using DomainBillSource = FinanceTracker.Domain.Bills.BillSource;
 using DomainBillState = FinanceTracker.Domain.Bills.BillState;
 using DomainBillSuggestion = FinanceTracker.Domain.Bills.BillSuggestion;
@@ -52,6 +54,10 @@ internal static class BillMapper
             ExpectedAmount = bill.ExpectedAmount,
             TolerancePercent = bill.TolerancePercent,
             MonthlyCost = MonthlyCost(bill, today),
+            YearlyCost = YearlyCost(bill, today),
+            PriceChanges = bill.PriceChanges.Select(ToContract).ToList(),
+            TrialEndsOn = bill.TrialEndsOn,
+            ContractEndsOn = bill.ContractEndsOn,
             LastPaid = latest is null ? null : -latest.Amount,
             LastPaidOn = latest is null ? null : latest.OccurredAt.LocalDayIn(timeZone),
             FollowsTheBank = bill.Source == DomainBillSource.StandingOrder,
@@ -60,6 +66,18 @@ internal static class BillMapper
             CanChange = canChange
         };
     }
+
+    public static BillPriceChange ToContract(DomainBillPriceChange change) => new()
+    {
+        On = change.On, From = change.From, To = change.To, FromPastPayments = change.FromPastPayments
+    };
+
+    /// <summary>
+    /// Whether a bill is a subscription, paid by card rather than by standing order or direct debit.
+    /// </summary>
+    /// <param name="bill">The bill.</param>
+    public static bool IsSubscription(DomainBill bill) =>
+        bill.Source is DomainBillSource.Detected or DomainBillSource.Manual;
 
     public static BillPeriod ToContract(DomainBillPeriod period) => new()
     {
@@ -111,6 +129,21 @@ internal static class BillMapper
         }
 
         return BillCalculator.MonthlyCost(bill, today);
+    }
+
+    /// <summary>
+    /// Nothing from the day it ends, as nothing more is committed.
+    /// </summary>
+    /// <param name="bill">The bill.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static decimal YearlyCost(DomainBill bill, DateOnly today)
+    {
+        if (bill.EndedOn <= today)
+        {
+            return 0;
+        }
+
+        return BillCalculator.YearlyCost(bill, today);
     }
 
     /// <summary>

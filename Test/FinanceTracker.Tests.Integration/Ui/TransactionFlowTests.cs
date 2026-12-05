@@ -26,13 +26,10 @@ public class TransactionFlowTests : UiTestBase
         await Button(page, "Apply").ClickAsync();
 
         // Assert
+        // Waits for rent to go, as the list can still be changing over when the coffee first shows
         await Assertions.Expect(page.GetByText("COFFEE SHOP").First).ToBeVisibleAsync();
-        using (Assert.Multiple())
-        {
-            await Assert.That(await page.GetByText("RENT", new PageGetByTextOptions { Exact = true }).CountAsync())
-                .IsEqualTo(0);
-            await Assert.That(BrowserErrors).IsEmpty();
-        }
+        await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
+        await Assert.That(BrowserErrors).IsEmpty();
     }
 
     [Test]

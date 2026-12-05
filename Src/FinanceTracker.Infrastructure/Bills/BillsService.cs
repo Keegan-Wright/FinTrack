@@ -108,6 +108,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             End = last,
             IsCurrent = current.Year == year && current.Month == month,
             Committed = shown.Sum(x => BillCalculator.MonthlyCost(x, first)),
+            SubscriptionsYearly = shown.Where(BillMapper.IsSubscription)
+                .Sum(x => BillCalculator.YearlyCost(x, first)),
             Due = statuses.SelectMany(static x => x.Periods).Sum(static x => x.Expected),
             Paid = statuses.SelectMany(static x => x.Periods).Sum(static x => x.Paid),
             Bills = statuses
@@ -159,6 +161,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             DomainBill added = new(UserId, bill.AccountId, bill.Name, bill.Payee,
                 BillMapper.ToDomain(bill.Frequency), bill.ExpectedAmount, bill.NextDue, DomainBillSource.Manual);
             added.ChangeTolerance(bill.TolerancePercent);
+            added.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
 
             context.Bills.Add(added);
             await context.SaveChangesAsync(cancellationToken);
@@ -198,6 +201,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             updated.Reschedule(BillMapper.ToDomain(bill.Frequency), bill.NextDue);
             updated.ChangeAmount(bill.ExpectedAmount, _timeProvider.Today);
             updated.ChangeTolerance(bill.TolerancePercent);
+            updated.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
 
             await context.SaveChangesAsync(cancellationToken);
             Logger.LogChanged(UserId, "updated", "bill", id);

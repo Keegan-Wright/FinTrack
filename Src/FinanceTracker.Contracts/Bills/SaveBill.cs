@@ -48,4 +48,16 @@ public class SaveBill
     /// </summary>
     [Description("How far a payment can be from the expected amount, as a percentage, and still count as paid")]
     public decimal TolerancePercent { get; set; } = 5;
+
+    /// <summary>
+    /// The day a free trial ends and it starts costing, null for none.
+    /// </summary>
+    [Description("The day a free trial ends and the bill starts costing")]
+    public DateOnly? TrialEndsOn { get; set; }
+
+    /// <summary>
+    /// The day its contract or deal ends, null for none.
+    /// </summary>
+    [Description("The day the bill's contract or deal ends")]
+    public DateOnly? ContractEndsOn { get; set; }
 }

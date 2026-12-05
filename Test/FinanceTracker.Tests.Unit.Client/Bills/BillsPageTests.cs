@@ -18,6 +18,7 @@ public class BillsPageTests : ComponentTestBase
 
     private readonly IBillsService _billsService = Substitute.For<IBillsService>();
     private readonly IPayPeriodsService _payPeriodsService = Substitute.For<IPayPeriodsService>();
+    private readonly IYearlyCostsService _yearlyCostsService = Substitute.For<IYearlyCostsService>();
     private readonly ApplicationState _applicationState = new();
 
     public BillsPageTests()
@@ -32,6 +33,15 @@ public class BillsPageTests : ComponentTestBase
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 10));
         Services.AddSingleton(transactionsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+
+        ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
+        goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.SavingsGoals.SavingsGoal>());
+        Services.AddSingleton(goals);
+        Services.AddSingleton(Substitute.For<ICalendarService>());
+        Services.AddSingleton(_yearlyCostsService);
+        _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinanceTracker.Contracts.YearlyCosts.YearlyCosts());
 
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { BillTextTests.Bill() }.ToAsyncEnumerable());
@@ -214,6 +224,41 @@ public class BillsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("November 2026");
             await Assert.That(cut.Markup).Contains("30 Oct – 29 Nov");
             await Assert.That(cut.Markup).DoesNotContain("As it ended");
+        }
+    }
+
+    [Test]
+    public async Task Render_YearlyCosts_SaysWhatToPutAsideForEach()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>()).Returns(
+            new FinanceTracker.Contracts.YearlyCosts.YearlyCosts
+            {
+                SetAsidePerMonth = 213.33m,
+                Costs =
+                [
+                    new FinanceTracker.Contracts.YearlyCosts.YearlyCost
+                    {
+                        Source = FinanceTracker.Contracts.YearlyCosts.YearlyCostSource.Bill,
+                        SourceId = Guid.NewGuid(), Name = "Car insurance", Amount = 640m,
+                        NextOn = new DateOnly(2027, 1, 21), TimesAYear = 1, SetAsidePerMonth = 213.33m,
+                        CanChange = true
+                    }
+                ]
+            });
+
+        // Act
+        IRenderedComponent<BillsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("£213.33 a month covers this by its date"), TestTimeouts.Wait);
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Car insurance");
+            await Assert.That(cut.Markup).Contains("Due 21 Jan 2027 · Yearly");
+            await Assert.That(cut.Markup).Contains("No savings goal");
+            await Assert.That(cut.FindAll("[aria-label='Savings goal for Car insurance']")).Count().IsEqualTo(1);
         }
     }
 

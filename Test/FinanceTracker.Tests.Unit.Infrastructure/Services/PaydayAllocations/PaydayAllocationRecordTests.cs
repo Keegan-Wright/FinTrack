@@ -34,6 +34,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
     private readonly ISavingsGoalsService _savingsGoalsService = Substitute.For<ISavingsGoalsService>();
     private readonly IDebtsService _debtsService = Substitute.For<IDebtsService>();
     private readonly IBillsService _billsService = Substitute.For<IBillsService>();
+    private readonly IYearlyCostsService _yearlyCostsService = Substitute.For<IYearlyCostsService>();
 
     public PaydayAllocationRecordTests()
     {
@@ -294,9 +295,10 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
     private PaydayAllocationService BuildSubject() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<PaydayAllocationService>.Instance,
             new FixedTimeProvider(Now), new AccountScope(CurrentUserFor(Username)), _budgetsService,
-            _savingsGoalsService, _debtsService, _billsService);
+            _savingsGoalsService, _debtsService, _billsService, _yearlyCostsService);
 
     private PaydayAllocationSyncService BuildSync() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<PaydayAllocationSyncService>.Instance,
-            new FixedTimeProvider(Now), _budgetsService, _savingsGoalsService, _debtsService, _billsService);
+            new FixedTimeProvider(Now), _budgetsService, _savingsGoalsService, _debtsService, _billsService,
+            _yearlyCostsService);
 }

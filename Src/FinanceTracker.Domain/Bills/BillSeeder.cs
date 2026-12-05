@@ -170,7 +170,7 @@ public static class BillSeeder
             decimal amount = Math.Abs(standingOrder.NextPaymentAmount);
             if (amount > 0)
             {
-                bill.ChangeAmount(amount, next.Value);
+                bill.FollowBankAmount(amount, next.Value);
             }
         }
 

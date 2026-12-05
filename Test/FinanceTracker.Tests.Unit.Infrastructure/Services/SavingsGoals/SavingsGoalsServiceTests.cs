@@ -223,6 +223,41 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task DeleteSavingsGoalAsync_SavedInByABillAndAnEvent_UnlinksBothSoTheyStillLoad()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal("insurance", Username))
+            .Do(s => s.BillScenario.WithBill("insurance", Username, "main", static (userId, accountId) =>
+                new Domain.Bills.Bill(userId, accountId, "Car insurance", "INSURER", Domain.Bills.BillFrequency.Yearly,
+                    640m, new DateOnly(2026, 6, 1), Domain.Bills.BillSource.Manual)))
+            .Do(s => s.CalendarEventScenario.WithEvent("licence", Username, static userId =>
+                new Domain.Calendar.CalendarEvent(userId, "TV licence", new DateOnly(2026, 2, 1),
+                    Domain.Calendar.EventRecurrence.Yearly)));
+        Guid goalId = Scenario.SavingsGoalMappings["insurance"];
+        await using (FinanceTrackerContext linking = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            DomainSavingsGoal goal = await linking.SavingsGoals.SingleAsync(CancellationToken);
+            (await linking.Bills.SingleAsync(CancellationToken)).LinkSavingsGoal(goal, new DateOnly(2026, 3, 15));
+            (await linking.CalendarEvents.SingleAsync(CancellationToken)).LinkSavingsGoal(goal);
+            await linking.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await BuildSubject(Username).DeleteSavingsGoalAsync(goalId, CancellationToken);
+
+        // Assert, loading checks their integrity tags
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That((await context.Bills.SingleAsync(CancellationToken)).SavingsGoalId).IsNull();
+            await Assert.That((await context.CalendarEvents.SingleAsync(CancellationToken)).SavingsGoalId).IsNull();
+        }
+    }
+
+    [Test]
     public async Task DeleteSavingsGoalAsync_WhenNotFound_ReturnsFalse()
     {
         // Arrange

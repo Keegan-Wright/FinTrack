@@ -33,6 +33,7 @@ line with its up and down arrows.
 | Savings goal | Its monthly amount, nothing once it's reached. |
 | Debt | Its monthly payment. |
 | Bills | The bills due from the account before the next payday. |
+| Yearly costs | What to put aside a month for your quarterly and yearly costs, see [Bills and yearly costs](bills-and-yearly-costs.md). |
 | Somewhere else | A set amount or a percentage of what's shared out, for places FinTrack doesn't see, e.g. a pension top-up. |
 | What's left | Whatever the other lines don't take. Only one line can do this. |
 

@@ -71,6 +71,11 @@ internal static class ForecastPaydaySplit
             return "Bills";
         }
 
+        if (line.Kind == AllocationLineKind.YearlyCosts)
+        {
+            return "Yearly costs";
+        }
+
         return "What's left";
     }
 }

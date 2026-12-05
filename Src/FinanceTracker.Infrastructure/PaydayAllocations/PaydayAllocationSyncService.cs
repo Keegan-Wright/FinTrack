@@ -18,6 +18,7 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IDebtsService _debtsService;
     private readonly IBillsService _billsService;
+    private readonly IYearlyCostsService _yearlyCostsService;
 
     /// <param name="currentUser">The user whose allocation it is.</param>
     /// <param name="financeTrackerContextFactory">Makes contexts.</param>
@@ -27,10 +28,12 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
     /// <param name="savingsGoalsService">The user's savings goals.</param>
     /// <param name="debtsService">The user's debts.</param>
     /// <param name="billsService">The user's bills.</param>
+    /// <param name="yearlyCostsService">Gives what to put aside for yearly costs.</param>
     public PaydayAllocationSyncService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
         ILogger<PaydayAllocationSyncService> logger, TimeProvider timeProvider, IBudgetsService budgetsService,
-        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService)
+        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService,
+        IYearlyCostsService yearlyCostsService)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
@@ -38,6 +41,7 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
         _savingsGoalsService = savingsGoalsService;
         _debtsService = debtsService;
         _billsService = billsService;
+        _yearlyCostsService = yearlyCostsService;
     }
 
     /// <inheritdoc/>
@@ -55,7 +59,7 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
         }
 
         PaydayAllocationWorkings workings = new(UserId, _timeProvider, _budgetsService, _savingsGoalsService,
-            _debtsService, _billsService);
+            _debtsService, _billsService, _yearlyCostsService);
 
         await workings.WorkOutAsync(context, allocation, PaydayRecordUse.Track, cancellationToken);
 

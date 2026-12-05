@@ -141,4 +141,31 @@ public class BillRowTests : ComponentTestBase
             await Assert.That(cut.FindAll("[aria-label='Actions for Energy']")).Count().IsEqualTo(menus);
         }
     }
+
+    [Test]
+    public async Task PriceChanges_ShownWhenAskedNewestFirst()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Bill bill = BillTextTests.Bill("Streaming");
+        bill.PriceChanges.Add(new BillPriceChange
+        {
+            On = new DateOnly(2025, 3, 8), From = 8.99m, To = 10.99m, FromPastPayments = true
+        });
+        bill.PriceChanges.Add(new BillPriceChange { On = new DateOnly(2026, 3, 8), From = 10.99m, To = 12.99m });
+        IRenderedComponent<BillRow> cut = Render<BillRow>(p => p
+            .Add(x => x.Bill, bill)
+            .Add(x => x.Today, Today));
+
+        // Act
+        cut.FindAll("button").Single(static x => x.TextContent.Trim() == "2 price changes").Click();
+
+        // Assert
+        List<string> shown = [.. cut.FindAll(".ft-bill__history li").Select(static x => x.TextContent.Trim())];
+        using (Assert.Multiple())
+        {
+            await Assert.That(shown[0]).StartsWith("£10.99 → £12.99, March 2026");
+            await Assert.That(shown[1]).Contains("From past payments");
+        }
+    }
 }

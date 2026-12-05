@@ -23,6 +23,7 @@ internal sealed class PaydayAllocationWorkings
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IDebtsService _debtsService;
     private readonly IBillsService _billsService;
+    private readonly IYearlyCostsService _yearlyCostsService;
 
     /// <param name="userId">The user whose allocation it is.</param>
     /// <param name="timeProvider">Today.</param>
@@ -30,8 +31,10 @@ internal sealed class PaydayAllocationWorkings
     /// <param name="savingsGoalsService">The user's savings goals.</param>
     /// <param name="debtsService">The user's debts.</param>
     /// <param name="billsService">The user's bills.</param>
+    /// <param name="yearlyCostsService">The user's yearly costs.</param>
     public PaydayAllocationWorkings(Guid userId, TimeProvider timeProvider, IBudgetsService budgetsService,
-        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService)
+        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService,
+        IYearlyCostsService yearlyCostsService)
     {
         _userId = userId;
         _timeProvider = timeProvider;
@@ -39,6 +42,7 @@ internal sealed class PaydayAllocationWorkings
         _savingsGoalsService = savingsGoalsService;
         _debtsService = debtsService;
         _billsService = billsService;
+        _yearlyCostsService = yearlyCostsService;
     }
 
     /// <summary>
@@ -328,7 +332,8 @@ internal sealed class PaydayAllocationWorkings
     }
 
     /// <summary>
-    /// The budgets, goals, debts and bills due that the allocation's lines can be for, as they stand this period.
+    /// The budgets, goals, debts, bills due and yearly costs that the allocation's lines can be for, as they stand this
+    /// period.
     /// </summary>
     /// <param name="allocation">The allocation.</param>
     /// <param name="period">The period today is in.</param>
@@ -371,7 +376,13 @@ internal sealed class PaydayAllocationWorkings
             billsDue = await BillsDueAsync(allocation.AccountId, period, cancellationToken);
         }
 
-        return new AllocationTargets(budgets, goals, debts, billsDue);
+        decimal yearlyCosts = 0;
+        if (kinds.Contains(AllocationLineKind.YearlyCosts))
+        {
+            yearlyCosts = (await _yearlyCostsService.GetYearlyCostsAsync(cancellationToken)).SetAsidePerMonth;
+        }
+
+        return new AllocationTargets(budgets, goals, debts, billsDue, yearlyCosts);
     }
 
     /// <summary>

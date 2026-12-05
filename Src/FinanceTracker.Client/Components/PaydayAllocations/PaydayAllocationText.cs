@@ -20,11 +20,12 @@ public static class PaydayAllocationText
         AllocationLineKind.Debt => "Debt",
         AllocationLineKind.Bills => "Bills",
         AllocationLineKind.Elsewhere => "Somewhere else",
+        AllocationLineKind.YearlyCosts => "Yearly costs",
         _ => "What's left"
     };
 
     /// <summary>
-    /// What a line with no name of its own is called, the bills and what's left.
+    /// What a line with no name of its own is called, the bills, yearly costs and what's left.
     /// </summary>
     /// <param name="kind">The line's kind.</param>
     public static string UnnamedLine(AllocationLineKind kind)

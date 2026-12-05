@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.SavingsGoals;
 
 namespace FinanceTracker.Domain.Bills;
 
@@ -22,6 +23,7 @@ public sealed class Bill : AggregateRoot
     public const decimal DefaultTolerancePercent = 5;
 
     private readonly List<BillAmount> _amounts = [];
+    private readonly List<BillPriceChange> _priceChanges = [];
 
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
@@ -141,6 +143,45 @@ public sealed class Bill : AggregateRoot
     /// What it's expected to cost now.
     /// </summary>
     public decimal ExpectedAmount => _amounts[^1].Amount;
+
+    /// <summary>
+    /// The times its price changed, oldest first. Kept from what a sync sees, see <see cref="FollowPrice"/> and
+    /// <see cref="FollowBankAmount"/>, and once worked out from its past payments, see
+    /// <see cref="RebuildPriceHistory"/>. The user correcting its amount isn't a change.
+    /// </summary>
+    public IReadOnlyList<BillPriceChange> PriceChanges => _priceChanges.AsReadOnly();
+
+    /// <summary>
+    /// Whether its past payments have been gone through for price changes, see <see cref="RebuildPriceHistory"/>.
+    /// </summary>
+    public bool PriceHistoryRebuilt { get; private set; }
+
+    /// <summary>
+    /// The savings goal putting money aside for it, aimed at its next payment, see <see cref="AimGoal"/>. Null for
+    /// none.
+    /// </summary>
+    public Guid? SavingsGoalId { get; private set; }
+
+    /// <summary>
+    /// The day a free trial ends and it starts costing, null for none.
+    /// </summary>
+    public DateOnly? TrialEndsOn { get; private set; }
+
+    /// <summary>
+    /// The day its contract or deal ends, to shop around before it rolls onto a worse rate, null for none.
+    /// </summary>
+    public DateOnly? ContractEndsOn { get; private set; }
+
+    /// <summary>
+    /// Sets when its free trial and its contract end, each null for none.
+    /// </summary>
+    /// <param name="trialEndsOn">The day its free trial ends.</param>
+    /// <param name="contractEndsOn">The day its contract or deal ends.</param>
+    public void ChangeEndDates(DateOnly? trialEndsOn, DateOnly? contractEndsOn)
+    {
+        TrialEndsOn = trialEndsOn;
+        ContractEndsOn = contractEndsOn;
+    }
 
     /// <summary>
     /// Changes what the user calls it.
@@ -264,7 +305,134 @@ public sealed class Bill : AggregateRoot
             return false;
         }
 
-        return ChangeAmount(latest.Paid, latest.Due.AddDays(1));
+        decimal before = ExpectedOn(latest.Due);
+        if (!ChangeAmount(latest.Paid, latest.Due.AddDays(1)))
+        {
+            return false;
+        }
+
+        RecordPriceChange(new BillPriceChange(latest.PaidOn ?? latest.Due, before, latest.Paid, false));
+        return true;
+    }
+
+    /// <summary>
+    /// Follows the amount the bank says its next payment will be, from that payment on, e.g. a standing order's. A new
+    /// amount is kept as a price change.
+    /// </summary>
+    /// <param name="amount">What the bank says it'll cost, more than 0.</param>
+    /// <param name="from">The day the bank says it's next paid.</param>
+    /// <returns>Whether the expected amount changed.</returns>
+    public bool FollowBankAmount(decimal amount, DateOnly from)
+    {
+        decimal before = ExpectedOn(from);
+        if (!ChangeAmount(amount, from))
+        {
+            return false;
+        }
+
+        if (before != amount)
+        {
+            RecordPriceChange(new BillPriceChange(from, before, amount, false));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Adds the price changes worked out from its past payments, once, see <see cref="BillPriceHistory"/>. Those
+    /// already kept stay, and one to a price already kept is kept once, on its earlier day.
+    /// </summary>
+    /// <param name="changes">The changes worked out.</param>
+    /// <returns>Whether it hadn't been rebuilt before.</returns>
+    public bool RebuildPriceHistory(IEnumerable<BillPriceChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (PriceHistoryRebuilt)
+        {
+            return false;
+        }
+
+        foreach (BillPriceChange change in changes)
+        {
+            RecordPriceChange(change);
+        }
+
+        PriceHistoryRebuilt = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps a price change in date order. A change to the price the one before it already moved to says nothing new,
+    /// e.g. one found in past payments that a sync then sees again, so only the earlier is kept.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private void RecordPriceChange(BillPriceChange change)
+    {
+        _priceChanges.Add(change);
+        _priceChanges.Sort(static (left, right) => left.On.CompareTo(right.On));
+
+        for (int index = _priceChanges.Count - 1; index > 0; index--)
+        {
+            if (_priceChanges[index].To == _priceChanges[index - 1].To)
+            {
+                _priceChanges.RemoveAt(index);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts money aside for it in <paramref name="goal"/>, aimed at its next payment.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <exception cref="DomainRuleException">The goal belongs to another user.</exception>
+    public void LinkSavingsGoal(SavingsGoal goal, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        if (goal.UserId != UserId)
+        {
+            throw new DomainRuleException("A bill can only save in its owner's own goals.");
+        }
+
+        SavingsGoalId = goal.Id;
+        AimGoal(goal, today);
+    }
+
+    /// <summary>
+    /// Stops putting money aside for it in a goal. The goal stays as it is.
+    /// </summary>
+    public void UnlinkSavingsGoal() => SavingsGoalId = null;
+
+    /// <summary>
+    /// Aims its goal at its next payment, that payment's amount by its due date. Run each day, so once a payment's
+    /// date passes the goal rolls on to the next, as a yearly event's does.
+    /// </summary>
+    /// <param name="goal">Its savings goal.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <returns>Whether the goal changed.</returns>
+    /// <exception cref="DomainRuleException"><paramref name="goal"/> isn't this bill's.</exception>
+    public bool AimGoal(SavingsGoal goal, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        if (goal.Id != SavingsGoalId)
+        {
+            throw new DomainRuleException("Only the bill's own goal can be aimed at it.");
+        }
+
+        if (NextDue(today) is not { } next)
+        {
+            return false;
+        }
+
+        decimal amount = ExpectedOn(next);
+        DateTime by = next.ToDateTime(TimeOnly.MinValue);
+        if (goal.Target == amount && goal.TargetDate == by)
+        {
+            return false;
+        }
+
+        goal.SetTarget(amount, by);
+        return true;
     }
 
     /// <summary>

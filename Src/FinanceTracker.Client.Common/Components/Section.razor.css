@@ -9,8 +9,10 @@
     color: var(--mud-palette-text-primary);
 }
 
+/* The actions move under the title when both don't fit, rather than squeezing a button's label onto lines */
 .ft-section__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
@@ -19,6 +21,7 @@
 
 .ft-section__heading {
     display: flex;
+    flex: 1 1 200px;
     flex-direction: column;
     min-width: 0;
 }

@@ -1,6 +1,6 @@
 @* One bill. Its name and what it costs, where it's paid from and how often, how each of its periods in the month
-   stands, and when it's next due and was last paid. Someone else's says whose, and only has actions when the user can
-   change it. *@
+   stands, and when it's next due and was last paid. What it costs a year, and its price changes when asked. Someone
+   else's says whose, and only has actions when the user can change it. *@
 @using FinanceTracker.Contracts.Bills
 
 <div class="ft-bill">
@@ -55,6 +55,39 @@
     }
 
     <MudText Typo="Typo.caption" Class="mud-text-secondary">@BillText.Dates(Bill, Today)</MudText>
+
+    @if (BillText.YearlyCost(Bill) is not null || Bill.PriceChanges.Count > 0)
+    {
+        <div class="ft-bill__extra">
+            @if (BillText.YearlyCost(Bill) is { } yearly)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">@yearly</MudText>
+            }
+            @if (Bill.PriceChanges.Count > 0)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" EndIcon="@HistoryIcon"
+                           OnClick="@(() => _showHistory = !_showHistory)" aria-expanded="@HistoryExpanded">
+                    @BillText.PriceChanges(Bill.PriceChanges.Count)
+                </MudButton>
+            }
+        </div>
+    }
+
+    @if (_showHistory)
+    {
+        <ul class="ft-bill__history" aria-label="@($"Price changes of {Bill.Name}")">
+            @foreach (BillPriceChange change in Bill.PriceChanges.OrderByDescending(static x => x.On))
+            {
+                <li>
+                    <MudText Typo="Typo.caption" Class="ft-money">@BillText.PriceChange(change)</MudText>
+                    @if (change.FromPastPayments)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">From past payments</MudText>
+                    }
+                </li>
+            }
+        </ul>
+    }
 </div>
 
 @code {
@@ -98,5 +131,20 @@
     /// Called when the user asks to delete it.
     /// </summary>
     [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Whether its price changes are shown.
+    /// </summary>
+    private bool _showHistory;
+
+    /// <summary>
+    /// Points up while the price changes are shown, down while they're hidden.
+    /// </summary>
+    private string HistoryIcon => _showHistory ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore;
+
+    /// <summary>
+    /// Whether the price changes are shown, as <c>aria-expanded</c> takes it.
+    /// </summary>
+    private string HistoryExpanded => _showHistory ? "true" : "false";
 
 }

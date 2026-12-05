@@ -38,6 +38,8 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.Forecasting.WhatIfResult))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Forecasting.ForecastScenario))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Forecasting.SaveForecastScenario))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.YearlyCosts.YearlyCosts))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.YearlyCosts.SaveYearlyCostGoal))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.ChangeAccountShares))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Notifications.ChangeAlertSettings))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeBankClassification))]

@@ -92,6 +92,7 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
         return line.Kind switch
         {
             AllocationLineKind.Bills => "Bills due before next payday",
+            AllocationLineKind.YearlyCosts => "Put aside for yearly costs",
             AllocationLineKind.Remainder => "What's left",
             _ => line.Kind.ToString()
         };
