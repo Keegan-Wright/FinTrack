@@ -47,6 +47,7 @@ internal static class BudgetMapper
         CoversNothing = budget.CoversNothing,
         Limit = result.Limit,
         CarriedIn = result.CarriedIn,
+        Moved = result.Moved,
         Available = result.Available,
         Spent = result.Spent,
         Pending = result.Pending,

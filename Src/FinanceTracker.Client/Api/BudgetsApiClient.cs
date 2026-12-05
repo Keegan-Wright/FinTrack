@@ -65,6 +65,27 @@ public sealed class BudgetsApiClient : IBudgetsService
     }
 
     /// <inheritdoc/>
+    public IAsyncEnumerable<BudgetMove> GetMovesAsync(CancellationToken cancellationToken) =>
+        _http.GetStreamAsync<BudgetMove>($"{ApiRoutes.Budgets}/moves", cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<BudgetMove> MoveMoneyAsync(MoveBudgetMoney move, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Budgets}/moves", move,
+            ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<BudgetMove>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task UndoMoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.DeleteAsync($"{ApiRoutes.Budgets}/moves/{id}", cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task DeleteBudgetAsync(Guid id, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Budgets}/{id}", cancellationToken);

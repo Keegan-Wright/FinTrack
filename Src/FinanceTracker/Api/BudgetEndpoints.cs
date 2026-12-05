@@ -47,6 +47,21 @@ public static class BudgetEndpoints
                     TypedResults.Ok(await service.UpdateBudgetAsync(id, request, cancellationToken)))
                 .Validated<SaveBudget>();
 
+            budgets.MapGet("moves", (IBudgetsService budgetsService, CancellationToken cancellationToken) =>
+                budgetsService.GetMovesAsync(cancellationToken));
+
+            budgets.MapPost("moves", async Task<Ok<BudgetMove>> (MoveBudgetMoney request,
+                        IBudgetsService budgetsService, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await budgetsService.MoveMoneyAsync(request, cancellationToken)))
+                .Validated<MoveBudgetMoney>();
+
+            budgets.MapDelete("moves/{id:guid}", async Task<NoContent> (Guid id, IBudgetsService budgetsService,
+                CancellationToken cancellationToken) =>
+            {
+                await budgetsService.UndoMoveAsync(id, cancellationToken);
+                return TypedResults.NoContent();
+            });
+
             budgets.MapDelete("{id:guid}", async Task<NoContent> (Guid id, IBudgetsService service,
                 CancellationToken cancellationToken) =>
             {

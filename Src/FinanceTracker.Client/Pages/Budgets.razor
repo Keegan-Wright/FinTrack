@@ -3,6 +3,7 @@
    the user's pay is picked up (IPayPeriodsService), otherwise it's the calendar month. The current month shows the
    pace and can be changed, earlier months are as they were. *@
 @using FinanceTracker.Client.Components.Budgets
+@using FinanceTracker.Contracts
 @using FinanceTracker.Client.Components.PaydayAllocations
 @using FinanceTracker.Client.Components.PayPeriods
 @using FinanceTracker.Contracts.Budgets
@@ -65,12 +66,21 @@
                         <BudgetRow @key="status.BudgetId" Status="@status" ShowPace="@Overview.IsCurrent"
                                    Budget="@BudgetList?.Find(x => x.Id == status.BudgetId)" TagNames="@TagNames"
                                    Editable="@Overview.IsCurrent" OnEdit="@(() => EditAsync(status.BudgetId))"
-                                   OnDelete="@(() => DeleteAsync(status))"/>
+                                   OnDelete="@(() => DeleteAsync(status))"
+                                   CanMove="@(MoveSources(status).Count > 0)"
+                                   OnMove="@(amount => MoveMoneyAsync(status, amount))"/>
                     }
                 </div>
             }
         </ChildContent>
     </Section>
+
+    @if (Overview is { Moves.Count: > 0 })
+    {
+        <Section Title="Money moved" Caption="Between budgets this month, their limits stay as set">
+            <BudgetMoveList Moves="@Overview.Moves" OnUndo="@UndoMoveAsync"/>
+        </Section>
+    }
 
     @if (Overview is not null)
     {
@@ -387,6 +397,102 @@
 
         await SaveAsync($"{status.Name} deleted",
             () => BudgetsService.DeleteBudgetAsync(status.BudgetId, PageCancellation));
+    }
+
+    /// <summary>
+    /// The budgets money can move to <paramref name="to"/> from, this month's others the user can change.
+    /// </summary>
+    /// <param name="to">The budget it would go to.</param>
+    private List<BudgetStatus> MoveSources(BudgetStatus to)
+    {
+        if (Overview is not { IsCurrent: true })
+        {
+            return [];
+        }
+
+        return Overview.Budgets.Where(x => x.CanChange && x.BudgetId != to.BudgetId).ToList();
+    }
+
+    /// <summary>
+    /// Moves money to a budget from another one the user picks.
+    /// </summary>
+    /// <param name="to">The budget it goes to.</param>
+    /// <param name="amount">How much to start with, 0 for none.</param>
+    private async Task MoveMoneyAsync(BudgetStatus to, decimal amount)
+    {
+        DialogParameters<MoveMoneyDialog> parameters = new()
+        {
+            { x => x.To, to },
+            { x => x.From, MoveSources(to) },
+            { x => x.Amount, amount }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<MoveMoneyDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        var move = (MoveBudgetMoney)result.Data!;
+        await ChangeMovesAsync($"Money moved to {to.Name}",
+            () => BudgetsService.MoveMoneyAsync(move, PageCancellation));
+    }
+
+    /// <summary>
+    /// Undoes a move once the user confirms.
+    /// </summary>
+    /// <param name="move">The move.</param>
+    private async Task UndoMoveAsync(BudgetMove move)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Undo this move?",
+            $"{CurrencyFormatter.Format(move.Amount)} goes back from {move.ToBudgetName} to {move.FromBudgetName}.",
+            yesText: "Undo", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeMovesAsync("Move undone", () => BudgetsService.UndoMoveAsync(move.Id, PageCancellation));
+    }
+
+    /// <summary>
+    /// Moves or undoes, then reloads the month so both budgets show it.
+    /// </summary>
+    private async Task ChangeMovesAsync(string done, Func<Task> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await change();
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("One of those budgets has changed or gone, here's how they stand now", Severity.Warning);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+
+        try
+        {
+            DateOnly month = Month;
+            Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't load your budgets, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
     }
 
     /// <returns>What the user entered, null when they cancelled.</returns>

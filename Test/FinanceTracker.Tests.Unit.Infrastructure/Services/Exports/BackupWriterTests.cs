@@ -28,7 +28,8 @@ public class BackupWriterTests : UnitTestBase
 
     private static readonly string[] Files =
     [
-        "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "debts.json",
+        "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "budget-moves.json",
+        "debts.json",
         "savings-goals.json", "rules.json", "tags.json", "calendar-events.json", "household.json", "pay.json",
         "payday-allocation.json", "net-worth.json", "balance-history.json"
     ];
@@ -201,6 +202,7 @@ public class BackupWriterTests : UnitTestBase
         bills.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
         budgets.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
+        budgets.GetMovesAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<BudgetMove>());
         IDebtsService debts = Substitute.For<IDebtsService>();
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();

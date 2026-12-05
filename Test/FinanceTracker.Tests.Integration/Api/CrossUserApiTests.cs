@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FinanceTracker.Contracts.Bills;
+using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
@@ -89,6 +90,12 @@ public class CrossUserApiTests : IntegrationTestBase
                 .GetBudgetAsync(ids.BudgetMappings[SeededUser.Budget], ct),
             ["Delete a budget"] = static (api, ids, ct) => api.Get<IBudgetsService>()
                 .DeleteBudgetAsync(ids.BudgetMappings[SeededUser.Budget], ct),
+            ["Move money from a budget"] = static (api, ids, ct) => api.Get<IBudgetsService>()
+                .MoveMoneyAsync(new MoveBudgetMoney
+                {
+                    FromBudgetId = ids.BudgetMappings[SeededUser.Budget], ToBudgetId = Guid.CreateVersion7(),
+                    Amount = 10m
+                }, ct),
             ["Delete a person"] = static async (api, ids, ct) => RefusedUnlessDone(
                 await api.Get<IHouseholdMemberService>()
                     .DeleteHouseholdMemberAsync(ids.HouseholdMemberMappings[SeededUser.MemberFirstName], ct)),

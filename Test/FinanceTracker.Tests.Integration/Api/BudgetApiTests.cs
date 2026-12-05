@@ -58,6 +58,60 @@ public class BudgetApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task MoveMoney_ShowsInBothBudgetsAndTheMonth_ThenUndone()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        IBudgetsService service = api.Get<IBudgetsService>();
+        Classification shopping = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+        Budget groceries = await service.AddBudgetAsync(Groceries(shopping, 400m), CancellationToken);
+        SaveBudget fun = Groceries(shopping, 100m);
+        fun.Name = "Fun";
+        Budget funBudget = await service.AddBudgetAsync(fun, CancellationToken);
+        DateTime now = DateTime.Now;
+
+        // Act
+        BudgetMove move = await service.MoveMoneyAsync(new MoveBudgetMoney
+        {
+            FromBudgetId = funBudget.Id, ToBudgetId = groceries.Id, Amount = 25m, Note = "Food shop ran over"
+        }, CancellationToken);
+        BudgetMonthOverview moved = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
+        List<BudgetMove> allMoves = await service.GetMovesAsync(CancellationToken).ToListAsync(CancellationToken);
+        await service.UndoMoveAsync(move.Id, CancellationToken);
+        BudgetMonthOverview undone = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved.Budgets.Single(static x => x.Name == "Groceries").Available).IsEqualTo(425m);
+            await Assert.That(moved.Budgets.Single(static x => x.Name == "Fun").Available).IsEqualTo(75m);
+            await Assert.That(moved.Moves.Single().Note).IsEqualTo("Food shop ran over");
+            await Assert.That(allMoves.Single().Id).IsEqualTo(move.Id);
+            await Assert.That(undone.Moves).IsEmpty();
+            await Assert.That(undone.Budgets.Single(static x => x.Name == "Groceries").Available).IsEqualTo(400m);
+        }
+    }
+
+    [Test]
+    public async Task MoveMoney_ToTheSameBudget_IsABadRequest()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IBudgetsService service = ApiFor(user).Get<IBudgetsService>();
+        Guid budgetId = Guid.CreateVersion7();
+
+        // Act
+        HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.MoveMoneyAsync(new MoveBudgetMoney { FromBudgetId = budgetId, ToBudgetId = budgetId, Amount = 5m },
+                CancellationToken));
+
+        // Assert
+        await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task GetBudget_OfAnotherUser_ThrowsAsTheServiceDoes()
     {
         // Arrange

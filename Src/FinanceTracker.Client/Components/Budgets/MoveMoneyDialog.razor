@@ -1,0 +1,119 @@
+@* Money moved to one budget from another this month, how much and why. The limits stay as set, the money is added to
+   this budget's month and taken from the other's. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Budgets
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<MoveBudgetMoney> Validator
+
+<DialogBase TResponse="MoveBudgetMoney" Title="@($"Move money to {To.Name}")" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-move-form">
+            <MudSelect T="Guid" Label="From" @bind-Value="_model.FromBudgetId" For="@(() => _model.FromBudgetId)"
+                       ToStringFunc="@NameOf"
+                       Validation="@(Validator.ValidateValue(_model, nameof(MoveBudgetMoney.FromBudgetId)))"
+                       HelperText="The budget it's taken from this month">
+                @foreach (BudgetStatus from in From)
+                {
+                    <MudSelectItem T="Guid" Value="@from.BudgetId">
+                        @from.Name · @BudgetText.Remaining(from)
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudTextField T="decimal" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                          InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                          AdornmentText="@CurrencySymbol"
+                          Validation="@(Validator.ValidateValue(_model, nameof(MoveBudgetMoney.Amount)))"
+                          HelperText="@AmountHelp" Immediate="true"/>
+
+            <MudTextField T="string" @bind-Value="_model.Note" Label="Note" For="@(() => _model.Note)"
+                          MaxLength="@MoveBudgetMoneyValidator.MostNoteLength"
+                          Validation="@(Validator.ValidateValue(_model, nameof(MoveBudgetMoney.Note)))"
+                          HelperText="Optional, e.g. Food shop ran over" Immediate="true"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The budget the money goes to.
+    /// </summary>
+    [Parameter] [EditorRequired] public required BudgetStatus To { get; set; }
+
+    /// <summary>
+    /// The budgets it can come from, this month's others the user can change.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<BudgetStatus> From { get; set; }
+
+    /// <summary>
+    /// How much to start with, e.g. what covers an overspend. 0 leaves it to the user.
+    /// </summary>
+    [Parameter] public decimal Amount { get; set; }
+
+    private MudForm _form = null!;
+    private MoveBudgetMoney _model = new();
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on the amount field.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// The help under the amount, what the chosen budget has left when there's one.
+    /// </summary>
+    private string AmountHelp
+    {
+        get
+        {
+            BudgetStatus? from = From.FirstOrDefault(x => x.BudgetId == _model.FromBudgetId);
+            if (from is null)
+            {
+                return "How much to move";
+            }
+
+            return $"{from.Name} has {BudgetText.Remaining(from)}";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        // The one with most left is the likeliest to give
+        Guid fromBudgetId = From.OrderByDescending(static x => x.Remaining).Select(static x => x.BudgetId)
+            .FirstOrDefault();
+
+        _model = new MoveBudgetMoney
+        {
+            FromBudgetId = fromBudgetId,
+            ToBudgetId = To.BudgetId,
+            Amount = Amount
+        };
+    }
+
+    /// <summary>
+    /// The chosen budget's name, for the picker's text.
+    /// </summary>
+    private string NameOf(Guid budgetId) =>
+        From.FirstOrDefault(x => x.BudgetId == budgetId)?.Name ?? string.Empty;
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<MoveBudgetMoney?> BuildResponseModel()
+    {
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

@@ -7,8 +7,10 @@ using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Validation;
 using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
 using FinanceTracker.Tests.Unit.Client.PayPeriods;
+using FluentValidation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -41,6 +43,7 @@ public class BudgetsPageTests : ComponentTestBase
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 3));
         Services.AddSingleton(classificationService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+        Services.AddSingleton<IValidator<MoveBudgetMoney>>(new MoveBudgetMoneyValidator());
 
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Budget>());
         _budgetsService.GetAccountsAsync(Arg.Any<CancellationToken>())
@@ -223,6 +226,105 @@ public class BudgetsPageTests : ComponentTestBase
         await Assert.That(cut.Markup).Contains("From pay to pay: ACME LTD");
     }
 
+    [Test]
+    public async Task CoverFrom_MovesTheOverspendFromTheBudgetWithMostLeft()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetMonthOverview overview = TwoBudgets(groceriesRemaining: -30m);
+        _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>()).Returns(overview);
+        Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("[aria-label='Cover from another budget for Groceries']")
+            .Click());
+        await dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK")
+            .ClickAsync(new MouseEventArgs());
+
+        // Assert
+        cut.WaitForAssertion(() => _budgetsService.Received(1).MoveMoneyAsync(
+            Arg.Is<MoveBudgetMoney>(x => x.FromBudgetId == overview.Budgets[1].BudgetId &&
+                                         x.ToBudgetId == overview.Budgets[0].BudgetId && x.Amount == 30m),
+            Arg.Any<CancellationToken>()));
+        await Assert.That(snackbars.Markup).Contains("Money moved to Groceries");
+    }
+
+    [Test]
+    public async Task Render_NotOverspent_OffersNoCover()
+    {
+        // Arrange
+        _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>())
+            .Returns(TwoBudgets(groceriesRemaining: 30m));
+
+        // Act
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.FindAll("button").Select(static x => x.TextContent.Trim())).DoesNotContain("Cover from");
+    }
+
+    [Test]
+    public async Task Render_OnlyOneBudget_OffersNoMove()
+    {
+        // Arrange
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Groceries");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).DoesNotContain("Move money");
+    }
+
+    [Test]
+    public async Task Undo_Confirmed_UndoesTheMoveAndShowsTheMonthAgain()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetMonthOverview overview = TwoBudgets(groceriesRemaining: 0m);
+        BudgetMove move = Moved(overview, canUndo: true);
+        overview.Moves.Add(move);
+        _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>()).Returns(overview);
+        Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("[aria-label='Undo Fun to Groceries']").Click());
+        await RowMenu.ConfirmAsync(dialogs, "Undo");
+
+        // Assert
+        cut.WaitForAssertion(() => _budgetsService.Received(1).UndoMoveAsync(move.Id, Arg.Any<CancellationToken>()));
+        await Assert.That(snackbars.Markup).Contains("Move undone");
+    }
+
+    [Test]
+    public async Task Render_AMoveThatCantBeUndone_ListsItWithoutUndo()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        BudgetMonthOverview overview = TwoBudgets(groceriesRemaining: 0m);
+        overview.Moves.Add(Moved(overview, canUndo: false));
+        _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>()).Returns(overview);
+
+        // Act
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Money moved");
+            await Assert.That(cut.Markup).Contains("Fun to Groceries");
+            await Assert.That(cut.Markup).Contains("Food shop ran over");
+            await Assert.That(cut.FindAll("[aria-label='Undo Fun to Groceries']")).IsEmpty();
+        }
+    }
+
     private void PaidFromPayToPay()
     {
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.FromPayToPay());
@@ -257,5 +359,44 @@ public class BudgetsPageTests : ComponentTestBase
                 OnPace = true
             }
         ]
+    };
+
+    /// <summary>
+    /// Groceries with <paramref name="groceriesRemaining"/> left, and Fun with £50 left, both £100 a month.
+    /// </summary>
+    private static BudgetMonthOverview TwoBudgets(decimal groceriesRemaining) => new()
+    {
+        Month = new DateOnly(2026, 3, 1),
+        IsCurrent = true,
+        Budgets =
+        [
+            new BudgetStatus
+            {
+                BudgetId = Guid.NewGuid(), Name = "Groceries", Limit = 100m, Available = 100m,
+                Spent = 100m - groceriesRemaining, Remaining = groceriesRemaining, OnPace = true
+            },
+            new BudgetStatus
+            {
+                BudgetId = Guid.NewGuid(), Name = "Fun", Limit = 100m, Available = 100m, Spent = 50m,
+                Remaining = 50m, OnPace = true
+            }
+        ]
+    };
+
+    /// <summary>
+    /// £30 moved from Fun to Groceries.
+    /// </summary>
+    private static BudgetMove Moved(BudgetMonthOverview overview, bool canUndo) => new()
+    {
+        Id = Guid.NewGuid(),
+        Month = overview.Month,
+        FromBudgetId = overview.Budgets[1].BudgetId,
+        FromBudgetName = "Fun",
+        ToBudgetId = overview.Budgets[0].BudgetId,
+        ToBudgetName = "Groceries",
+        Amount = 30m,
+        Note = "Food shop ran over",
+        MovedAt = Now,
+        CanUndo = canUndo
     };
 }

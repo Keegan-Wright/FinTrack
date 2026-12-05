@@ -38,7 +38,14 @@ public class BudgetStatus
     public decimal CarriedIn { get; init; }
 
     /// <summary>
-    /// What can be spent this month, the limit and what was carried in.
+    /// Money moved to it this month less money moved from it, negative when more went out, see
+    /// <see cref="BudgetMove"/>.
+    /// </summary>
+    [Description("Money moved to the budget this month less money moved from it")]
+    public decimal Moved { get; init; }
+
+    /// <summary>
+    /// What can be spent this month, the limit, what was carried in and what was moved.
     /// </summary>
     [Description("What can be spent this month")]
     public decimal Available { get; init; }

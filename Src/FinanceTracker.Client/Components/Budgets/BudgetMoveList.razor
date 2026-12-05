@@ -1,0 +1,40 @@
+@* Money moved between budgets in one month, newest first, each with what it was for. One made this month can be
+   undone while both budgets are the user's to change. *@
+@using FinanceTracker.Contracts.Budgets
+
+<div class="ft-list">
+    @foreach (BudgetMove move in Moves)
+    {
+        <div @key="move.Id" class="ft-list__row">
+            <MudIcon Icon="@Icons.Material.Outlined.SwapHoriz" aria-hidden="true"/>
+            <div class="ft-list__main">
+                <MudText Typo="Typo.body2" Class="ft-move__title">@BudgetText.MoveTitle(move)</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-move__detail">
+                    @BudgetText.MoveDetail(move)
+                </MudText>
+            </div>
+            <MudText Typo="Typo.body2" Class="ft-money ft-list__end">@CurrencyFormatter.Format(move.Amount)</MudText>
+            @if (move.CanUndo)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Undo" OnClick="@(() => OnUndo.InvokeAsync(move))"
+                           aria-label="@($"Undo {BudgetText.MoveTitle(move)}")">Undo
+                </MudButton>
+            }
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The month's moves, newest first.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<BudgetMove> Moves { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to undo a move.
+    /// </summary>
+    [Parameter] public EventCallback<BudgetMove> OnUndo { get; set; }
+
+}
