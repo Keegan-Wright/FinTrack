@@ -55,6 +55,8 @@ public class CrossUserApiTests : IntegrationTestBase
                 }, ct),
             ["Rename a tag"] = static (api, ids, ct) => api.Get<IClassificationService>()
                 .RenameCustomClassificationAsync(Tag(ids), new RenameClassification { Tag = "Taken" }, ct),
+            ["Group a tag"] = static (api, ids, ct) => api.Get<IClassificationService>()
+                .ChangeTagGroupAsync(Tag(ids), new ChangeTagGroup { Group = TagGroup.Want }, ct),
             ["Delete a tag"] = static (api, ids, ct) => api.Get<IClassificationService>()
                 .RemoveCustomClassificationAsync(Tag(ids), ct),
             ["Get a bill"] = static (api, ids, ct) => api.Get<IBillsService>().GetBillAsync(Bill(ids), ct),

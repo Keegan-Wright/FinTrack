@@ -34,4 +34,15 @@ public sealed class CustomClassification : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(tag);
         Tag = tag;
     }
+
+    /// <summary>
+    /// Which of needs, wants and savings its money counts towards, null for none.
+    /// </summary>
+    public TagGroup? Group { get; private set; }
+
+    /// <summary>
+    /// Puts it in a group, or in none.
+    /// </summary>
+    /// <param name="group">The group, null for none.</param>
+    public void ChangeGroup(TagGroup? group) => Group = group;
 }

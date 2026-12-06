@@ -58,6 +58,37 @@ public sealed class ClassificationApiClient : IClassificationService
     }
 
     /// <inheritdoc/>
+    public async Task<Classification> ChangeTagGroupAsync(Guid id, ChangeTagGroup request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.PutAsJsonAsync($"{ApiRoutes.Classifications}/{id}/group", request, ApiJson.Options,
+                cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<Classification>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<TagGroupSplit> GetTagGroupSplitAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.GetAsync($"{ApiRoutes.Classifications}/split", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TagGroupSplit>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<TagGroupSplit> ChangeTagGroupSplitAsync(TagGroupSplit request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.PutAsJsonAsync($"{ApiRoutes.Classifications}/split", request, ApiJson.Options,
+                cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TagGroupSplit>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task AddCustomClassificationsToTransactionAsync(AddCustomClassificationsToTransaction model,
         CancellationToken cancellationToken)
     {

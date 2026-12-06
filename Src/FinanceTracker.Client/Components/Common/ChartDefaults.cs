@@ -91,6 +91,21 @@ public static class ChartDefaults
     ];
 
     /// <summary>
+    /// Needs, wants and savings, then the rest in the neutral text colour, the series order the needs and wants chart
+    /// uses, see <see cref="GroupColours"/>.
+    /// </summary>
+    /// <param name="isDarkMode">Whether the dark theme is on.</param>
+    public static List<string> Groups(bool isDarkMode)
+    {
+        if (isDarkMode)
+        {
+            return [GroupColours.DarkNeed, GroupColours.DarkWant, GroupColours.DarkSavings, DarkPalette.TextSecondary];
+        }
+
+        return [GroupColours.LightNeed, GroupColours.LightWant, GroupColours.LightSavings, LightPalette.TextSecondary];
+    }
+
+    /// <summary>
     /// The colour of a chart's grid lines, the theme's default line colour.
     /// </summary>
     /// <param name="isDarkMode">Whether the dark theme is on.</param>

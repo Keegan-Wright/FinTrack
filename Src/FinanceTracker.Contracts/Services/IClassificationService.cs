@@ -41,6 +41,27 @@ public interface IClassificationService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Puts one of the user's custom classifications in a group, or in none, for the needs, wants and savings view.
+    /// The same classifications as <see cref="RenameCustomClassificationAsync"/> can be changed.
+    /// </summary>
+    /// <returns>The classification as stored.</returns>
+    /// <exception cref="NotFoundException">The user has no classification with <paramref name="id"/> they can
+    /// change.</exception>
+    Task<Classification> ChangeTagGroupAsync(Guid id, ChangeTagGroup request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The share of money in the user aims to put towards needs, wants and savings, 50/30/20 until they change it.
+    /// </summary>
+    Task<TagGroupSplit> GetTagGroupSplitAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Changes the share of money in the user aims to put towards needs, wants and savings. Validate the request
+    /// with <see cref="Validation.TagGroupSplitValidator"/> first.
+    /// </summary>
+    /// <returns>The split as stored.</returns>
+    Task<TagGroupSplit> ChangeTagGroupSplitAsync(TagGroupSplit request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Applies classifications to one of the user's transactions. Classifications the user doesn't own are
     /// skipped, ones already applied are left as they are. Validate the request with
     /// <see cref="Validation.AddCustomClassificationsToTransactionRequestValidator"/> first.

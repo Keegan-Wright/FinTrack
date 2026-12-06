@@ -71,6 +71,63 @@ public class ClassificationApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task ChangeTagGroup_IsSavedAndListed()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IClassificationService service = ApiFor(user).Get<IClassificationService>();
+        Classification added = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Rent" },
+            CancellationToken);
+
+        // Act
+        Classification changed = await service.ChangeTagGroupAsync(added.ClassificationId,
+            new ChangeTagGroup { Group = TagGroup.Need }, CancellationToken);
+        List<Classification> listed = await service.GetAllCustomClassificationsAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.Group).IsEqualTo(TagGroup.Need);
+            await Assert.That(listed.Single().Group).IsEqualTo(TagGroup.Need);
+        }
+    }
+
+    [Test]
+    public async Task TagGroupSplit_IsSavedAndRead()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IClassificationService service = ApiFor(user).Get<IClassificationService>();
+
+        // Act
+        TagGroupSplit before = await service.GetTagGroupSplitAsync(CancellationToken);
+        await service.ChangeTagGroupSplitAsync(new TagGroupSplit { Needs = 40, Wants = 40, Savings = 20 },
+            CancellationToken);
+        TagGroupSplit after = await service.GetTagGroupSplitAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That((before.Needs, before.Wants, before.Savings)).IsEqualTo((50, 30, 20));
+            await Assert.That((after.Needs, after.Wants, after.Savings)).IsEqualTo((40, 40, 20));
+        }
+    }
+
+    [Test]
+    public async Task TagGroupSplit_NotAddingUpTo100_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IClassificationService service = ApiFor(user).Get<IClassificationService>();
+
+        // Act and assert
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.ChangeTagGroupSplitAsync(
+            new TagGroupSplit { Needs = 50, Wants = 50, Savings = 50 }, CancellationToken));
+        await Assert.That((await service.GetTagGroupSplitAsync(CancellationToken)).Needs).IsEqualTo(50);
+    }
+
+    [Test]
     public async Task AddCustomClassification_ThatTheyAlreadyHave_ThrowsAsTheServiceDoes()
     {
         // Arrange

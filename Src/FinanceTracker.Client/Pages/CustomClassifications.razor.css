@@ -1,0 +1,5 @@
+/* Wide enough for "Savings" and the clear button, so a long tag name truncates instead */
+.tag-group {
+    flex: 0 0 9.5rem;
+    width: 9.5rem;
+}

@@ -43,6 +43,21 @@ public static class ClassificationEndpoints
                 .Validated<RenameClassification>()
                 .ConflictWhenNameTaken();
 
+            classifications.MapPut("{id:guid}/group", async Task<Ok<Classification>> (Guid id,
+                        ChangeTagGroup request, IClassificationService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeTagGroupAsync(id, request, cancellationToken)))
+                .Validated<ChangeTagGroup>();
+
+            classifications.MapGet("split", async Task<Ok<TagGroupSplit>> (IClassificationService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetTagGroupSplitAsync(cancellationToken)));
+
+            classifications.MapPut("split", async Task<Ok<TagGroupSplit>> (TagGroupSplit request,
+                        IClassificationService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeTagGroupSplitAsync(request, cancellationToken)))
+                .Validated<TagGroupSplit>();
+
             classifications.MapPost("transactions", async Task<NoContent> (
                     AddCustomClassificationsToTransaction request, IClassificationService service,
                     CancellationToken cancellationToken) =>

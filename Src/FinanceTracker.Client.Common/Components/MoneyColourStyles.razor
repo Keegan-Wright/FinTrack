@@ -1,11 +1,14 @@
-@* The money colours from FinanceTracker.Design as CSS variables for the mode the app is in, so stylesheets and
-   components colour money as the charts do without the values being written twice. Rendered by the layout, which
-   knows the mode, as MudBlazor's theme provider renders its palette. *@
+@* The money and group colours from FinanceTracker.Design as CSS variables for the mode the app is in, so
+   stylesheets and components colour them as the charts do without the values being written twice. Rendered by the
+   layout, which knows the mode, as MudBlazor's theme provider renders its palette. *@
 <style>
     :root {
         --ft-money-in: @(Dark ? MoneyColours.DarkMoneyIn : MoneyColours.LightMoneyIn);
         --ft-money-out: @(Dark ? MoneyColours.DarkMoneyOut : MoneyColours.LightMoneyOut);
         --ft-money-neutral: @(Dark ? MoneyColours.DarkNeutral : MoneyColours.LightNeutral);
+        --ft-group-need: @(Dark ? GroupColours.DarkNeed : GroupColours.LightNeed);
+        --ft-group-want: @(Dark ? GroupColours.DarkWant : GroupColours.LightWant);
+        --ft-group-savings: @(Dark ? GroupColours.DarkSavings : GroupColours.LightSavings);
     }
 </style>
 

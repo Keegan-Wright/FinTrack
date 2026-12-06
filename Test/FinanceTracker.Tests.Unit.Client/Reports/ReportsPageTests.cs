@@ -6,7 +6,9 @@ using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
@@ -24,6 +26,7 @@ public class ReportsPageTests : ComponentTestBase
 {
     private readonly IReportService _reportService = Substitute.For<IReportService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
+    private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
     private readonly ApplicationState _applicationState = new();
 
     public ReportsPageTests()
@@ -61,6 +64,9 @@ public class ReportsPageTests : ComponentTestBase
 
         Services.AddSingleton(_reportService);
         Services.AddSingleton(_exportsService);
+        Services.AddSingleton(_classificationService);
+        Services.AddScoped<FluentValidation.IValidator<TagGroupSplit>,
+            FinanceTracker.Contracts.Validation.TagGroupSplitValidator>();
         Services.AddSingleton(transactionsService);
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
@@ -135,6 +141,133 @@ public class ReportsPageTests : ComponentTestBase
         snackbars.WaitForState(() => snackbars.Markup.Contains("Couldn't export your report, try again"));
         await Assert.That(JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile")).IsFalse();
     }
+
+    [Test]
+    public async Task NeedsAndWants_ShowsTheLatestMonthAgainstTheSplit_WithNoPdf()
+    {
+        // Arrange
+        GroupsReturn(Report(hasGroupedTags: true, Month(2026, 10, moneyIn: 2000m, needs: 1100m, wants: 500m,
+            savings: 300m, other: 50m)));
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("groups");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("October 2026");
+            await Assert.That(cut.Markup).Contains("Shares of money in, against your 50/30/20");
+            await Assert.That(cut.Markup).Contains("55% of money in, aiming for 50%");
+            await Assert.That(cut.Markup).Contains("25% of money in, aiming for 30%");
+            await Assert.That(cut.Markup).Contains("15% of money in, aiming for 20%");
+            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+            await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Needs and wants");
+        }
+    }
+
+    [Test]
+    public async Task NeedsAndWants_NoTagsGrouped_PointsToTheTagsPage()
+    {
+        // Arrange
+        GroupsReturn(Report(hasGroupedTags: false, Month(2026, 10, moneyIn: 2000m, other: 300m)));
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("groups");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("None of your tags are in a group yet.");
+            await Assert.That(cut.Find("a[href='/Classifications']").TextContent.Trim()).IsEqualTo("Group your tags");
+        }
+    }
+
+    [Test]
+    public async Task NeedsAndWants_NothingMatches_SaysSo()
+    {
+        // Arrange
+        GroupsReturn(Report(hasGroupedTags: true));
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("groups");
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("No transactions match these filters");
+    }
+
+    [Test]
+    public async Task NeedsAndWants_YourSplit_SavesItAndShowsTheViewAgainstIt()
+    {
+        // Arrange
+        GroupsReturn(Report(hasGroupedTags: true, Month(2026, 10, moneyIn: 2000m, needs: 1000m)));
+        _classificationService.ChangeTagGroupSplitAsync(Arg.Any<TagGroupSplit>(), Arg.Any<CancellationToken>())
+            .Returns(new TagGroupSplit { Needs = 60, Wants = 20, Savings = 20 });
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ReportsPage> cut = RenderPage("groups");
+
+        // Act
+        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Your split")
+            .Click());
+        dialogs.WaitForElements(".mud-dialog input");
+        dialogs.FindAll(".mud-dialog .mud-input-control")
+            .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Needs")
+            .QuerySelector("input")!.Input("60");
+        dialogs.FindAll(".mud-dialog .mud-input-control")
+            .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Wants")
+            .QuerySelector("input")!.Input("20");
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
+            .Click());
+        cut.WaitForState(() => cut.Markup.Contains("against your 60/20/20"));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _classificationService.Received(1).ChangeTagGroupSplitAsync(
+                Arg.Is<TagGroupSplit>(static x => x.Needs == 60 && x.Wants == 20 && x.Savings == 20),
+                Arg.Any<CancellationToken>());
+            await Assert.That(cut.Markup).Contains("50% of money in, aiming for 60%");
+        }
+    }
+
+    [Test]
+    public async Task Tabs_GoToEachViewsAddress()
+    {
+        // Arrange
+        IRenderedComponent<ReportsPage> cut = RenderPage("tags");
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
+        // Act
+        await cut.InvokeAsync(() => cut.FindAll(".mud-tab").Single(static x => x.TextContent.Trim() == "Needs and wants")
+            .Click());
+
+        // Assert
+        await Assert.That(navigation.Uri).EndsWith("/Reports/groups");
+    }
+
+    private void GroupsReturn(TagGroupReport report) =>
+        _reportService.GetTagGroupReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(report);
+
+    private static TagGroupReport Report(bool hasGroupedTags, params TagGroupReportMonth[] months) => new()
+    {
+        Split = new TagGroupSplit { Needs = 50, Wants = 30, Savings = 20 },
+        HasGroupedTags = hasGroupedTags,
+        Months = months
+    };
+
+    private static TagGroupReportMonth Month(int year, int month, decimal moneyIn = 0m, decimal needs = 0m,
+        decimal wants = 0m, decimal savings = 0m, decimal other = 0m) => new()
+    {
+        Year = year,
+        MonthNumber = month,
+        Start = new DateOnly(year, month, 1),
+        End = new DateOnly(year, month, DateTime.DaysInMonth(year, month)),
+        MoneyIn = moneyIn,
+        Needs = needs,
+        Wants = wants,
+        Savings = savings,
+        Other = other
+    };
 
     private IRenderedComponent<ReportsPage> RenderPage(string? breakdown)
     {

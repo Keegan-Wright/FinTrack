@@ -1,5 +1,7 @@
+using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -77,6 +79,40 @@ public class ReportApiTests : IntegrationTestBase
         {
             await Assert.That(shopping.TotalTransactions).IsEqualTo(2);
             await Assert.That(shopping.TotalOut).IsEqualTo(-65.5m);
+        }
+    }
+
+    [Test]
+    public async Task TagGroups_ForAMonth_AddsUpEachGroupAgainstTheirSplit()
+    {
+        // Arrange
+        SignedInUser user = await SeedAsync();
+        ApiSession api = ApiFor(user);
+        IClassificationService tags = api.Get<IClassificationService>();
+        Classification food = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Food" },
+            CancellationToken);
+        await tags.ChangeTagGroupAsync(food.ClassificationId, new ChangeTagGroup { Group = TagGroup.Need },
+            CancellationToken);
+        await tags.AddCustomClassificationsToTransactionAsync(new AddCustomClassificationsToTransaction
+        {
+            TransactionId = Scenario.TransactionMappings["shop"],
+            Classifications = [new SelectedCustomClassification { ClassificationId = food.ClassificationId }]
+        }, CancellationToken);
+        await tags.ChangeTagGroupSplitAsync(new TagGroupSplit { Needs = 60, Wants = 20, Savings = 20 },
+            CancellationToken);
+
+        // Act
+        TagGroupReport report = await api.Get<IReportService>().GetTagGroupReportAsync(October, CancellationToken);
+
+        // Assert
+        TagGroupReportMonth october = report.Months.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(report.HasGroupedTags).IsTrue();
+            await Assert.That((report.Split.Needs, report.Split.Wants, report.Split.Savings)).IsEqualTo((60, 20, 20));
+            await Assert.That(october.MoneyIn).IsEqualTo(1200m);
+            await Assert.That(october.Needs).IsEqualTo(45.5m);
+            await Assert.That(october.Other).IsEqualTo(20m);
         }
     }
 

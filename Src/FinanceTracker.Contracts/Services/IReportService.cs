@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Transactions;
 
@@ -33,4 +34,11 @@ public interface IReportService
     /// </summary>
     IAsyncEnumerable<SpentInAccountReport> GetAccountBreakdownReportAsync(FilterTransactions request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Money in, and what went on needs, wants and savings by the groups the tags are in, for each month, with the
+    /// user's split. A transaction counts once. A split one counts each part by its tag, any other goes in the first
+    /// of need, want and savings its tags are in. Transfers count only towards savings.
+    /// </summary>
+    Task<TagGroupReport> GetTagGroupReportAsync(FilterTransactions request, CancellationToken cancellationToken);
 }

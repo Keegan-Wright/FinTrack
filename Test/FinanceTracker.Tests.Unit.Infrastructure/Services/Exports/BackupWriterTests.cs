@@ -30,7 +30,8 @@ public class BackupWriterTests : UnitTestBase
     [
         "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "budget-moves.json",
         "debts.json",
-        "savings-goals.json", "rules.json", "tags.json", "calendar-events.json", "household.json", "pay.json",
+        "savings-goals.json", "rules.json", "tags.json", "tag-group-split.json",
+        "calendar-events.json", "household.json", "pay.json",
         "payday-allocation.json", "net-worth.json", "balance-history.json"
     ];
 
@@ -212,6 +213,8 @@ public class BackupWriterTests : UnitTestBase
         IClassificationService tags = Substitute.For<IClassificationService>();
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.Classifications.Classification>());
+        tags.GetTagGroupSplitAsync(Arg.Any<CancellationToken>())
+            .Returns(new Contracts.Classifications.TagGroupSplit { Needs = 50, Wants = 30, Savings = 20 });
         ICalendarService calendar = Substitute.For<ICalendarService>();
         calendar.GetEventsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<CalendarEvent>());
         IHouseholdMemberService household = Substitute.For<IHouseholdMemberService>();

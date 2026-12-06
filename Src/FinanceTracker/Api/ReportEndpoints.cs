@@ -1,7 +1,9 @@
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tokens;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace FinanceTracker.Api;
 
@@ -33,6 +35,11 @@ public static class ReportEndpoints
             reports.MapPost("account-breakdown", (FilterTransactions request, IReportService service,
                     CancellationToken cancellationToken) =>
                 service.GetAccountBreakdownReportAsync(request, cancellationToken))
+                .ReadsOnly();
+
+            reports.MapPost("tag-groups", async Task<Ok<TagGroupReport>> (FilterTransactions request,
+                    IReportService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetTagGroupReportAsync(request, cancellationToken)))
                 .ReadsOnly();
 
             return api;

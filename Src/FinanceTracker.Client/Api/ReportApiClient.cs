@@ -1,6 +1,8 @@
+using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -39,4 +41,14 @@ public sealed class ReportApiClient : IReportService
         CancellationToken cancellationToken) =>
         _http.PostStreamAsync<FilterTransactions, SpentInAccountReport>($"{ApiRoutes.Reports}/account-breakdown",
             request, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<TagGroupReport> GetTagGroupReportAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/tag-groups", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TagGroupReport>(cancellationToken);
+    }
 }

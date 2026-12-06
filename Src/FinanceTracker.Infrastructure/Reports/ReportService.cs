@@ -1,13 +1,16 @@
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Sharing;
@@ -257,6 +260,32 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
             yield return rsp;
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task<TagGroupReport> GetTagGroupReportAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Transfers kept, as money moved into savings counts towards it
+        (List<ITransactionFacts> transactions, _) =
+            await GetTransactionsForReportAsync(request, context, cancellationToken, includeTransfers: true);
+
+        PayCalendar calendar =
+            await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
+
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
+        Dictionary<Guid, TagGroup> groups = await TagGroups.LoadAsync(context, view, cancellationToken);
+
+        return new TagGroupReport
+        {
+            Split = await TagGroupSplits.ReadAsync(context, UserId, cancellationToken),
+            HasGroupedTags = groups.Count > 0,
+            Months = TagGroupSums.Months(transactions, groups, calendar, _timeProvider.LocalTimeZone)
+        };
     }
 
     /// <summary>

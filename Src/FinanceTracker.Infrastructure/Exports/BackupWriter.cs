@@ -132,6 +132,9 @@ public sealed class BackupWriter : IBackupWriter
             _classificationService.GetAllCustomClassificationsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null), cancellationToken);
 
+        files["tag-group-split.json"] = await WriteOneAsync(zip, "tag-group-split.json",
+            await _classificationService.GetTagGroupSplitAsync(cancellationToken), cancellationToken);
+
         files["calendar-events.json"] = await WriteListAsync(zip, "calendar-events.json",
             _calendarService.GetEventsAsync(cancellationToken).Where(static x => x.SharedBy is null),
             cancellationToken);

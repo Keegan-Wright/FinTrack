@@ -2,13 +2,15 @@
 @page "/Reports/{BreakdownSlug}"
 
 @* Money in and out for the filtered transactions, over time, by account or by tag (IReportService), drilled into
-   from all time down to a day. *@
+   from all time down to a day. Or needs, wants and savings month by month, against the user's split. *@
 
 @using FinanceTracker.Client.Components.Reports
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Exports
+@using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Groups
 @using FinanceTracker.Contracts.Transactions
 @using FinanceTracker.Client.Components.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -17,6 +19,9 @@
 @attribute [Authorize]
 
 @inject IReportService ReportService
+@inject IClassificationService ClassificationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject ITransactionsService TransactionsService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
@@ -29,20 +34,28 @@
 <PageHeader Title="Reports" Subtitle="Where your money came from and where it went">
     <Actions>
         <SharingViewSwitch/>
-        <MudToggleGroup T="ReportBreakdown" Value="@_breakdown" ValueChanged="@OnBreakdownChanged"
-                        Size="Size.Small" Color="Color.Primary">
-            <MudToggleItem Value="ReportBreakdown.OverTime" Text="Over time"/>
-            <MudToggleItem Value="ReportBreakdown.ByAccount" Text="By account"/>
-            <MudToggleItem Value="ReportBreakdown.ByTag" Text="By tag"/>
-        </MudToggleGroup>
     </Actions>
     <FileActions>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PictureAsPdf"
-                   Disabled="@(_loading || _exporting || !HasTransactions)" OnClick="@ExportAsync">
-            @(_exporting ? "Exporting" : "Export PDF")
-        </MudButton>
+        @* The needs and wants view has no PDF *@
+        @if (Breakdown is not null)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.PictureAsPdf"
+                       Disabled="@(_loading || _exporting || !HasTransactions)" OnClick="@ExportAsync">
+                @(_exporting ? "Exporting" : "Export PDF")
+            </MudButton>
+        }
     </FileActions>
     <ChildContent>
+        @* Tabs as links, each view has its own address. They scroll sideways where they don't fit *@
+        <MudTabs Elevation="0" Rounded="true" Color="Color.Transparent" SliderColor="Color.Primary"
+                 ActiveTabClass="mud-primary-text" MinimumTabWidth="0" TabPanelsClass="d-none"
+                 ActivePanelIndex="@((int)_tab)" ActivePanelIndexChanged="@OnTabChanged">
+            <MudTabPanel Text="Over time"/>
+            <MudTabPanel Text="By account"/>
+            <MudTabPanel Text="By tag"/>
+            <MudTabPanel Text="Needs and wants"/>
+        </MudTabs>
         <TransactionFilters AccountFilterItems="@Filters.Accounts"
                             CategoryFilterItems="@Filters.Categories"
                             ProviderFilterItems="@Filters.Providers"
@@ -59,7 +72,22 @@
 <LoadingFrame Loading="@_loading" Message="@LoadingMessage" MinHeight="320" Cover="false">
     @if (!_loading)
     {
-        if (!_subjects.Any(static x => x.TotalTransactions > 0))
+        if (_tab == ReportTab.NeedsAndWants)
+        {
+            if (HasGroupsToShow)
+            {
+                <TagGroupView Report="@(_groups!)" OnChangeSplit="@ChangeSplitAsync"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No transactions match these filters.
+                    </MudText>
+                </Section>
+            }
+        }
+        else if (!_subjects.Any(static x => x.TotalTransactions > 0))
         {
             <Section>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
@@ -67,7 +95,7 @@
                 </MudText>
             </Section>
         }
-        else if (_breakdown == ReportBreakdown.OverTime)
+        else if (_tab == ReportTab.OverTime)
         {
             <ReportDrilldown Root="@_subjects[0]"/>
         }
@@ -75,7 +103,7 @@
         {
             <MudGrid Spacing="4">
                 <MudItem xs="12" lg="4">
-                    <Section Title="@(_breakdown == ReportBreakdown.ByAccount ? "Accounts" : "Tags")" Class="h-100">
+                    <Section Title="@(_tab == ReportTab.ByAccount ? "Accounts" : "Tags")" Class="h-100">
                         <div class="ft-list ft-list--scroll">
                             @foreach (var subject in _subjects)
                             {
@@ -131,7 +159,7 @@
 @code {
 
     /// <summary>
-    /// The breakdown in the address, <c>accounts</c> or <c>tags</c>, anything else is over time.
+    /// The view in the address, <c>accounts</c>, <c>tags</c> or <c>groups</c>, anything else is over time.
     /// </summary>
     [Parameter] public string? BreakdownSlug { get; set; }
 
@@ -146,8 +174,9 @@
     /// </summary>
     private TransactionFilterOptions Filters => FilterOptions ?? TransactionFilterOptions.None;
 
-    private ReportBreakdown _breakdown;
-    private ReportBreakdown? _loadedBreakdown;
+    private ReportTab _tab;
+    private ReportTab? _loadedTab;
+    private TagGroupReport? _groups;
     private ActiveTransactionFilters _filters = ActiveTransactionFilters.None;
     private List<ReportNode> _subjects = [];
     private ReportNode? _selected;
@@ -158,11 +187,23 @@
     /// <summary>
     /// What's said while the report loads.
     /// </summary>
-    private string LoadingMessage => _breakdown switch
+    private string LoadingMessage => _tab switch
     {
-        ReportBreakdown.ByAccount => "Tallying up each account",
-        ReportBreakdown.ByTag => "Sorting your spending into its tags",
+        ReportTab.ByAccount => "Tallying up each account",
+        ReportTab.ByTag => "Sorting your spending into its tags",
+        ReportTab.NeedsAndWants => "Weighing up needs and wants",
         _ => "Crunching the numbers"
+    };
+
+    /// <summary>
+    /// The breakdown shown, null for the needs and wants view, which isn't one.
+    /// </summary>
+    private ReportBreakdown? Breakdown => _tab switch
+    {
+        ReportTab.OverTime => ReportBreakdown.OverTime,
+        ReportTab.ByAccount => ReportBreakdown.ByAccount,
+        ReportTab.ByTag => ReportBreakdown.ByTag,
+        _ => null
     };
 
     /// <inheritdoc/>
@@ -200,27 +241,35 @@
     /// <inheritdoc/>
     protected override async Task OnParametersSetAsync()
     {
-        _breakdown = BreakdownSlug?.ToLowerInvariant() switch
+        _tab = BreakdownSlug?.ToLowerInvariant() switch
         {
-            "accounts" => ReportBreakdown.ByAccount,
-            "tags" => ReportBreakdown.ByTag,
-            _ => ReportBreakdown.OverTime
+            "accounts" => ReportTab.ByAccount,
+            "tags" => ReportTab.ByTag,
+            "groups" => ReportTab.NeedsAndWants,
+            _ => ReportTab.OverTime
         };
 
-        if (RendererInfo.IsInteractive && _loadedBreakdown != _breakdown)
+        if (RendererInfo.IsInteractive && _loadedTab != _tab)
             await LoadAsync();
     }
 
     /// <summary>
-    /// Goes to the report broken down another way.
+    /// Goes to another view.
     /// </summary>
-    /// <param name="breakdown">How to break it down.</param>
-    private void OnBreakdownChanged(ReportBreakdown breakdown)
+    /// <param name="index">The tab's index, see <see cref="ReportTab"/>.</param>
+    private void OnTabChanged(int index)
     {
-        var slug = breakdown switch
+        var tab = (ReportTab)index;
+        if (tab == _tab)
         {
-            ReportBreakdown.ByAccount => "Reports/accounts",
-            ReportBreakdown.ByTag => "Reports/tags",
+            return;
+        }
+
+        var slug = tab switch
+        {
+            ReportTab.ByAccount => "Reports/accounts",
+            ReportTab.ByTag => "Reports/tags",
+            ReportTab.NeedsAndWants => "Reports/groups",
             _ => "Reports"
         };
         NavigationManager.NavigateTo(slug);
@@ -245,7 +294,7 @@
 
         _loadCts = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
         var cancellationToken = _loadCts.Token;
-        var breakdown = _breakdown;
+        var tab = _tab;
 
         ReportNode? selected = _selected;
         if (!quiet)
@@ -257,17 +306,27 @@
         try
         {
             var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
-            var subjects = breakdown switch
+            if (tab == ReportTab.NeedsAndWants)
             {
-                ReportBreakdown.ByAccount => await ReportService.GetAccountBreakdownReportAsync(request, cancellationToken)
+                _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
+                _subjects = [];
+                _selected = null;
+                _loadedTab = tab;
+                _loading = false;
+                return;
+            }
+
+            var subjects = tab switch
+            {
+                ReportTab.ByAccount => await ReportService.GetAccountBreakdownReportAsync(request, cancellationToken)
                     .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken),
-                ReportBreakdown.ByTag => await ReportService.GetCategoryBreakdownReportAsync(request, cancellationToken)
+                ReportTab.ByTag => await ReportService.GetCategoryBreakdownReportAsync(request, cancellationToken)
                     .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken),
                 _ => await ReportService.GetSpentInTimePeriodReportAsync(request, cancellationToken)
                     .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken)
             };
 
-            if (breakdown == ReportBreakdown.ByAccount)
+            if (tab == ReportTab.ByAccount)
                 subjects.AddRange(ReportTree.EmptyAccounts(subjects, Filters.Accounts, request));
 
             _subjects = subjects
@@ -276,7 +335,7 @@
                 .ThenBy(static x => x.TotalOut)
                 .ToList();
             _selected = Reselect(quiet ? selected : null);
-            _loadedBreakdown = breakdown;
+            _loadedTab = tab;
             _loading = false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -299,6 +358,22 @@
     }
 
     /// <summary>
+    /// Whether the needs and wants view has something to show. That's months, or that no tags are grouped yet.
+    /// </summary>
+    private bool HasGroupsToShow
+    {
+        get
+        {
+            if (_groups is null)
+            {
+                return false;
+            }
+
+            return !_groups.HasGroupedTags || _groups.Months.Count > 0;
+        }
+    }
+
+    /// <summary>
     /// Whether any account or tag has transactions.
     /// </summary>
     private bool HasTransactions => _subjects.Any(static x => x.TotalTransactions > 0);
@@ -308,7 +383,11 @@
     /// </summary>
     private async Task ExportAsync()
     {
-        ReportBreakdown breakdown = _breakdown;
+        if (Breakdown is not { } breakdown)
+        {
+            return;
+        }
+
         ExportReport report = new() { Breakdown = breakdown, Filters = _filters.ToRequest(TimeProvider.LocalTimeZone) };
         _exporting = true;
         try
@@ -320,6 +399,45 @@
         finally
         {
             _exporting = false;
+        }
+    }
+
+    /// <summary>
+    /// Changes the user's split in the dialog, then shows the view against it.
+    /// </summary>
+    private async Task ChangeSplitAsync()
+    {
+        if (_groups is null)
+        {
+            return;
+        }
+
+        DialogParameters<TagGroupSplitDialog> parameters = new() { { x => x.Split, _groups.Split } };
+        IDialogReference dialog = await DialogService.ShowAsync<TagGroupSplitDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving your split");
+            TagGroupSplit split = await ClassificationService.ChangeTagGroupSplitAsync((TagGroupSplit)result.Data!,
+                PageCancellation);
+            _groups = new TagGroupReport
+            {
+                Split = split, HasGroupedTags = _groups.HasGroupedTags, Months = _groups.Months
+            };
+            Snackbar.Add($"Your split is {TagGroupFigures.SplitText(split)} now", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save your split, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
         }
     }
 

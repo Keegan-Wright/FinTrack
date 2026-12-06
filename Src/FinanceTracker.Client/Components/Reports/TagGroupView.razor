@@ -1,0 +1,228 @@
+@* The needs and wants view on the reports page. The latest month's needs, wants and savings as shares of money in
+   against the user's split, then every month's spending by group. *@
+@using ApexCharts
+@using FinanceTracker.Client.Components.Classifications
+@using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Reports.Groups
+
+@if (!Report.HasGroupedTags)
+{
+    <Section Title="Needs, wants and savings">
+        <div class="tag-groups__empty">
+            <MudText Typo="Typo.body2">None of your tags are in a group yet.</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Put each one in needs, wants or savings, and this shows how your money in is shared out.
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary" EndIcon="@Icons.Material.Outlined.ArrowForward"
+                       Href="/Classifications">Group your tags
+            </MudButton>
+        </div>
+    </Section>
+}
+else if (Latest is { } latest)
+{
+    <MudGrid Spacing="4">
+        <MudItem xs="12" lg="5">
+            <Section Title="@TagGroupFigures.MonthName(latest)" Caption="@SplitCaption" Class="h-100">
+                <Actions>
+                    <MudButton Variant="Variant.Outlined" Color="MudBlazor.Color.Primary" Size="MudBlazor.Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Tune" OnClick="@OnChangeSplit">Your split
+                    </MudButton>
+                </Actions>
+                <ChildContent>
+                    <div class="ft-list">
+                        <div class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2">Money in</MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@latest.MoneyIn" Typo="Typo.body1"/>
+                            </div>
+                        </div>
+                        @foreach (TagGroup group in Enum.GetValues<TagGroup>())
+                        {
+                            decimal amount = TagGroupFigures.Amount(latest, group);
+                            int? share = TagGroupFigures.ShareOfMoneyIn(latest, amount);
+                            int aim = TagGroupFigures.Aim(Report.Split, group);
+                            <div class="ft-list__row tag-groups__group">
+                                <span class="@($"tag-groups__swatch tag-groups__swatch--{GroupClass(group)}")"
+                                      aria-hidden="true"></span>
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2">@TagGroupText.Plural(group)</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @ShareText(share, aim)
+                                    </MudText>
+                                    @if (share is { } percent)
+                                    {
+                                        <div class="tag-groups__bar" role="img"
+                                             aria-label="@($"{percent}% of money in, aiming for {aim}%")">
+                                            <span class="@($"tag-groups__fill tag-groups__fill--{GroupClass(group)}")"
+                                                  style="@($"width: {Math.Min(percent, 100)}%")"></span>
+                                            <span class="tag-groups__aim" style="@($"left: {aim}%")"></span>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="ft-list__end">
+                                    <MoneyText Value="@amount" Typo="Typo.body1"/>
+                                </div>
+                            </div>
+                        }
+                        <div class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2">Other spending</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    No tag in a group
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@latest.Other" Typo="Typo.body1"/>
+                            </div>
+                        </div>
+                    </div>
+                </ChildContent>
+            </Section>
+        </MudItem>
+        <MudItem xs="12" lg="7">
+            <Section Title="Month by month" Caption="Spending in each group" Class="h-100">
+                @* Keyed on the options, which are rebuilt for new data or a dark mode toggle, so the chart redraws *@
+                <LoadingFrame Loading="@(!_drawn)" Message="Stacking up each month" MinHeight="@ChartHeight">
+                    <ApexChart @key="_options" TItem="TagGroupReportMonth" Options="@_options" Height="@ChartHeight"
+                               OnRendered="@(() => _drawn = true)">
+                        <ApexPointSeries TItem="TagGroupReportMonth" Items="@Report.Months" Name="Needs"
+                                         SeriesType="SeriesType.Bar" XValue="@TagGroupFigures.ShortMonthName"
+                                         YValue="@(static x => x.Needs)"/>
+                        <ApexPointSeries TItem="TagGroupReportMonth" Items="@Report.Months" Name="Wants"
+                                         SeriesType="SeriesType.Bar" XValue="@TagGroupFigures.ShortMonthName"
+                                         YValue="@(static x => x.Wants)"/>
+                        <ApexPointSeries TItem="TagGroupReportMonth" Items="@Report.Months" Name="Savings"
+                                         SeriesType="SeriesType.Bar" XValue="@TagGroupFigures.ShortMonthName"
+                                         YValue="@(static x => x.Savings)"/>
+                        <ApexPointSeries TItem="TagGroupReportMonth" Items="@Report.Months" Name="Other"
+                                         SeriesType="SeriesType.Bar" XValue="@TagGroupFigures.ShortMonthName"
+                                         YValue="@(static x => x.Other)"/>
+                    </ApexChart>
+                </LoadingFrame>
+            </Section>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    private const int ChartHeight = 320;
+
+    /// <summary>
+    /// The most month labels on the axis, the rest are still in the tooltip.
+    /// </summary>
+    private const int MaxAxisLabels = 12;
+
+    /// <summary>
+    /// The most month labels on a phone's axis.
+    /// </summary>
+    private const int MaxPhoneAxisLabels = 4;
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// The report.
+    /// </summary>
+    [Parameter, EditorRequired] public TagGroupReport Report { get; set; } = null!;
+
+    /// <summary>
+    /// Asks to change the user's split.
+    /// </summary>
+    [Parameter] public EventCallback OnChangeSplit { get; set; }
+
+    private ApexChartOptions<TagGroupReportMonth> _options = new();
+    private TagGroupReport? _builtFrom;
+    private bool? _optionsDarkMode;
+    private bool _drawn;
+
+    /// <summary>
+    /// The newest month, null when there's none.
+    /// </summary>
+    private TagGroupReportMonth? Latest => Report.Months.LastOrDefault();
+
+    /// <summary>
+    /// Under the month's title.
+    /// </summary>
+    private string SplitCaption => $"Shares of money in, against your {TagGroupFigures.SplitText(Report.Split)}";
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_builtFrom, Report) && _optionsDarkMode == IsDarkMode)
+        {
+            return;
+        }
+
+        _builtFrom = Report;
+        _optionsDarkMode = IsDarkMode;
+        _options = CreateOptions();
+        _drawn = false;
+    }
+
+    /// <summary>
+    /// The group's part of a CSS class name.
+    /// </summary>
+    /// <param name="group">The group.</param>
+    private static string GroupClass(TagGroup group) => group.ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// The group's share of money in and what the user aims for.
+    /// </summary>
+    /// <param name="share">Its share in percent, null when nothing came in.</param>
+    /// <param name="aim">What the user aims for, in percent.</param>
+    private static string ShareText(int? share, int aim)
+    {
+        if (share is not { } percent)
+        {
+            return $"No money in this month, aiming for {aim}%";
+        }
+
+        return $"{percent}% of money in, aiming for {aim}%";
+    }
+
+    /// <summary>
+    /// The chart's options, each month's groups stacked.
+    /// </summary>
+    private ApexChartOptions<TagGroupReportMonth> CreateOptions()
+    {
+        ApexChartOptions<TagGroupReportMonth> options = ChartDefaults.Create<TagGroupReportMonth>(IsDarkMode);
+        options.Chart.Stacked = true;
+        options.Colors = ChartDefaults.Groups(IsDarkMode);
+        // Square, so each month's parts meet cleanly
+        options.PlotOptions = new PlotOptions
+        {
+            Bar = new PlotOptionsBar { ColumnWidth = "60%" }
+        };
+        options.Xaxis = new XAxis
+        {
+            TickAmount = Math.Min(Report.Months.Count, MaxAxisLabels),
+            Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
+        };
+
+        // On phones fewer labels fit, and the legend sits better under the chart
+        options.Responsive =
+        [
+            new Responsive<TagGroupReportMonth>
+            {
+                Breakpoint = ChartDefaults.PhoneBreakpoint,
+                Options = new ApexChartOptions<TagGroupReportMonth>
+                {
+                    Xaxis = ChartDefaults.PhoneXAxis(Math.Min(Report.Months.Count, MaxPhoneAxisLabels)),
+                    Legend = new Legend { Position = LegendPosition.Bottom, HorizontalAlign = ApexCharts.Align.Center }
+                }
+            }
+        ];
+        return options;
+    }
+
+}
