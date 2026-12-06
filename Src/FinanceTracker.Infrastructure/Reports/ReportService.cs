@@ -1,18 +1,22 @@
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
+using FinanceTracker.Infrastructure.Reviews;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -288,6 +292,61 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         };
     }
 
+    /// <inheritdoc/>
+    public async Task<CategoryTrendsReport> GetCategoryTrendsAsync(TrendCategories request,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        PayCalendar calendar =
+            await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
+
+        PayPeriod last = ReportRange.Last(request.Filters, calendar, timeZone, _timeProvider.Today);
+        (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
+            await GetTransactionsForReportAsync(ReportRange.ToRead(request.Filters, last, timeZone), context,
+                cancellationToken);
+        List<PayPeriod> months = ReportRange.Months(request.Filters, last, transactions, calendar, timeZone);
+
+        return CategoryTrendLines.Build(months,
+            CategorySpending.ByPeriod(transactions, customTags, calendar, timeZone), request.AverageMonths);
+    }
+
+    /// <inheritdoc/>
+    public async Task<CategoryComparison> GetCategoryComparisonAsync(CompareCategories request,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        PayCalendar calendar =
+            await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
+
+        PayPeriod last = ReportRange.Last(request.Filters, calendar, timeZone, _timeProvider.Today);
+        (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
+            await GetTransactionsForReportAsync(ReportRange.ToRead(request.Filters, last, timeZone), context,
+                cancellationToken);
+        List<PayPeriod> months = ReportRange.Months(request.Filters, last, transactions, calendar, timeZone);
+
+        PayPeriod month = CategoryComparisons.Month(months, request.Month);
+        PayPeriod? against = CategoryComparisons.Against(months, month, request.AgainstMonth);
+
+        // Only the two months, not the ones between
+        List<ITransactionFacts> inEither = transactions
+            .Where(x => IsIn(x, month, timeZone) || (against is { } other && IsIn(x, other, timeZone)))
+            .ToList();
+
+        return CategoryComparisons.Build(months, month, against,
+            CategorySpending.ByPeriod(inEither, customTags, calendar, timeZone),
+            CategorySpending.TotalByPeriod(inEither, request.Filters.Tags, customTags, calendar, timeZone));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="transaction"/> happened in <paramref name="period"/> where the user is.
+    /// </summary>
+    private static bool IsIn(ITransactionFacts transaction, PayPeriod period, TimeZoneInfo timeZone) =>
+        period.Contains(transaction.OccurredAt.LocalDayIn(timeZone));
+
     /// <summary>
     /// What <paramref name="transaction"/> adds to a report about <paramref name="tags"/>, all of it when there are
     /// none. The bank's classifications are on the whole of it, as are the user's tags unless it's split, then only
@@ -296,7 +355,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     /// <param name="transaction">The transaction.</param>
     /// <param name="tags">The tags the report is about.</param>
     /// <param name="customTags">The user's tag names, by id.</param>
-    private static ReportAmount Matching(ITransactionFacts transaction, IReadOnlyCollection<string>? tags,
+    internal static ReportAmount Matching(ITransactionFacts transaction, IReadOnlyCollection<string>? tags,
         IReadOnlyDictionary<Guid, string> customTags)
     {
         ReportAmount whole = new(transaction.AccountId, transaction.OccurredAt, transaction.Amount);

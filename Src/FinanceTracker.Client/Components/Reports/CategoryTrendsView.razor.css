@@ -1,0 +1,4 @@
+/* Wide enough for "12 months" beside the title, or under it on a phone */
+.trends__average {
+    width: 9rem;
+}

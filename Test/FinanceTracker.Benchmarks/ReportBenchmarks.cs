@@ -1,11 +1,13 @@
 using BenchmarkDotNet.Attributes;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Benchmarks;
 
 /// <summary>
-/// Spending by tag, as the reports page asks for it.
+/// Spending by tag, trends and comparisons, as the reports page asks for them.
 /// </summary>
 public class ReportBenchmarks
 {
@@ -21,21 +23,47 @@ public class ReportBenchmarks
     /// This year so far.
     /// </summary>
     [Benchmark(Baseline = true)]
-    public Task<List<SpentInCategoryReport>> ByTagThisYear()
-    {
-        DateTime now = DateTime.UtcNow;
-        FilterTransactions thisYear = new()
-        {
-            FromDate = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc), ToDate = now
-        };
-        return ByTag(thisYear);
-    }
+    public Task<List<SpentInCategoryReport>> ByTagThisYear() => ByTag(ThisYear());
 
     /// <summary>
     /// The whole history.
     /// </summary>
     [Benchmark]
     public Task<List<SpentInCategoryReport>> ByTagEverything() => ByTag(new FilterTransactions());
+
+    /// <summary>
+    /// Each category this year against its average over the 6 months before each month.
+    /// </summary>
+    [Benchmark]
+    public Task<CategoryTrendsReport> TrendsThisYear() =>
+        _services.Reports.GetCategoryTrendsAsync(new TrendCategories { Filters = ThisYear(), AverageMonths = 6 },
+            CancellationToken.None);
+
+    /// <summary>
+    /// Each category over all the history, every month in it.
+    /// </summary>
+    [Benchmark]
+    public Task<CategoryTrendsReport> TrendsEverything() =>
+        _services.Reports.GetCategoryTrendsAsync(new TrendCategories { AverageMonths = 6 }, CancellationToken.None);
+
+    /// <summary>
+    /// The last month against the one before, over all the history, as the compare tab opens with no dates.
+    /// </summary>
+    [Benchmark]
+    public Task<CategoryComparison> CompareEverything() =>
+        _services.Reports.GetCategoryComparisonAsync(new CompareCategories(), CancellationToken.None);
+
+    /// <summary>
+    /// From the start of this year to now.
+    /// </summary>
+    private static FilterTransactions ThisYear()
+    {
+        DateTime now = DateTime.UtcNow;
+        return new FilterTransactions
+        {
+            FromDate = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc), ToDate = now
+        };
+    }
 
     private Task<List<SpentInCategoryReport>> ByTag(FilterTransactions filter) =>
         _services.Reports.GetCategoryBreakdownReportAsync(filter, CancellationToken.None).ToListAsync().AsTask();

@@ -8,11 +8,14 @@ using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -243,6 +246,170 @@ public class ReportsPageTests : ComponentTestBase
         // Assert
         await Assert.That(navigation.Uri).EndsWith("/Reports/groups");
     }
+
+    [Test]
+    public async Task Trends_ListsEachCategoryAgainstItsAverage_AndChartsTheFirst()
+    {
+        // Arrange
+        _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
+            .Returns(new CategoryTrendsReport
+            {
+                AverageMonths = 3,
+                Months = [.. Enumerable.Range(0, 12).Select(static x => Period(new DateOnly(2025, 11, 1).AddMonths(x)))],
+                Categories =
+                [
+                    TrendLine("Eating out", 180m, 130m, 38),
+                    TrendLine("Groceries", 300m, 320m, -6)
+                ]
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("trends");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("October 2026 against average");
+            await Assert.That(cut.Markup).Contains("38% above average");
+            await Assert.That(cut.Markup).Contains("6% below average");
+            await Assert.That(cut.Find(".ft-list__row--selected").TextContent).Contains("Eating out");
+            await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Trends");
+            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Trends_AnotherAverage_ReloadsWithIt()
+    {
+        // Arrange
+        _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
+            .Returns(call => new CategoryTrendsReport
+            {
+                AverageMonths = call.Arg<TrendCategories>().AverageMonths,
+                Months = [Period(new DateOnly(2026, 9, 1)), Period(new DateOnly(2026, 10, 1))],
+                Categories = [TrendLine("Groceries", 300m, 320m, -6, 2)]
+            });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<ReportsPage> cut = RenderPage("trends");
+
+        // Act
+        await cut.FindAll(".mud-input-control")
+            .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Average over")
+            .MouseDownAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .First(static x => x.TextContent.Trim() == "12 months")
+            .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _reportService.Received(1).GetCategoryTrendsAsync(
+                Arg.Is<TrendCategories>(static x => x.AverageMonths == 12), Arg.Any<CancellationToken>());
+            await Assert.That(cut.Markup).Contains("Furthest from the average of the 12 months before first");
+        }
+    }
+
+    [Test]
+    [Arguments(1, "Your dates only cover one month. Choose dates that cover two or more to see trends.")]
+    [Arguments(2, "No spending matches these filters.")]
+    public async Task Trends_NothingToShow_SaysWhy(int months, string expected)
+    {
+        // Arrange
+        _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
+            .Returns(new CategoryTrendsReport
+            {
+                AverageMonths = 3,
+                Months = [.. Enumerable.Range(0, months).Select(static x => Period(new DateOnly(2026, 9, 1).AddMonths(x)))]
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("trends");
+
+        // Assert
+        await Assert.That(cut.Markup).Contains(expected);
+    }
+
+    [Test]
+    public async Task Compare_DatesCoverOneMonth_SaysSo()
+    {
+        // Arrange
+        _reportService.GetCategoryComparisonAsync(Arg.Any<CompareCategories>(), Arg.Any<CancellationToken>())
+            .Returns(new CategoryComparison
+            {
+                Months = [Period(new DateOnly(2026, 10, 1))],
+                Month = Period(new DateOnly(2026, 10, 1)),
+                Total = new CategoryComparisonRow { Category = "Total", Spent = 500m, AgainstSpent = 0m }
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("compare");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Your dates only cover one month.");
+            await Assert.That(cut.FindAll("label").Any(static x => x.TextContent.Trim() == "Against")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Compare_ShowsTheTotalThenEachCategory_AndAnotherMonthCanBeChosen()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _reportService.GetCategoryComparisonAsync(Arg.Any<CompareCategories>(), Arg.Any<CancellationToken>())
+            .Returns(new CategoryComparison
+            {
+                Months = [.. Enumerable.Range(0, 24).Select(static x => Period(new DateOnly(2026, 10, 1).AddMonths(-x)))],
+                Month = Period(new DateOnly(2026, 10, 1)),
+                Against = Period(new DateOnly(2026, 9, 1)),
+                Total = new CategoryComparisonRow { Category = "Total", Spent = 500m, AgainstSpent = 400m },
+                Categories = [new CategoryComparisonRow { Category = "Groceries", Spent = 120m, AgainstSpent = 90m }]
+            });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<ReportsPage> cut = RenderPage("compare");
+
+        // Act
+        string[] rows = [.. cut.FindAll(".ft-list__row .ft-list__main .mud-typography-body2")
+            .Select(static x => x.TextContent.Trim())];
+        await cut.FindAll(".mud-input-control")
+            .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Against")
+            .MouseDownAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .First(static x => x.TextContent.Trim() == "October 2025")
+            .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("October 2026 against September 2026");
+            await Assert.That(rows).IsEquivalentTo(["Total", "Groceries"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(cut.Markup).Contains("£30.00 more, up 33%");
+            await _reportService.Received(1).GetCategoryComparisonAsync(
+                Arg.Is<CompareCategories>(static x => x.Month == new DateOnly(2026, 10, 1)
+                                                      && x.AgainstMonth == new DateOnly(2025, 10, 1)),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    private static ReportPeriod Period(DateOnly month) => new()
+    {
+        Year = month.Year,
+        MonthNumber = month.Month,
+        Start = month,
+        End = month.AddMonths(1).AddDays(-1)
+    };
+
+    private static CategoryTrendLine TrendLine(string category, decimal spent, decimal average, int percent,
+        int months = 12) => new()
+    {
+        Category = category,
+        Spent = [.. Enumerable.Repeat(average, months - 1), spent],
+        Average = [null, .. Enumerable.Repeat<decimal?>(average, months - 1)],
+        Change = spent - average,
+        ChangePercent = percent
+    };
 
     private void GroupsReturn(TagGroupReport report) =>
         _reportService.GetTagGroupReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())

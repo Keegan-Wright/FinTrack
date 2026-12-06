@@ -1,7 +1,9 @@
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Contracts.Services;
@@ -41,4 +43,19 @@ public interface IReportService
     /// of need, want and savings its tags are in. Transfers count only towards savings.
     /// </summary>
     Task<TagGroupReport> GetTagGroupReportAsync(FilterTransactions request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Each category's spending in every month in the filters' dates, against its average over the months before
+    /// each. Without a start they begin with the first transaction, without an end they stop at the month just ended.
+    /// Validate the request with <see cref="Validation.TrendCategoriesValidator"/> first.
+    /// </summary>
+    Task<CategoryTrendsReport> GetCategoryTrendsAsync(TrendCategories request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Spending by category in two months of the filters' dates side by side, which are worked out as for
+    /// <see cref="GetCategoryTrendsAsync"/>. Validate the request with
+    /// <see cref="Validation.CompareCategoriesValidator"/> first.
+    /// </summary>
+    Task<CategoryComparison> GetCategoryComparisonAsync(CompareCategories request,
+        CancellationToken cancellationToken);
 }

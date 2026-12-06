@@ -406,6 +406,40 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task TrendsAndCompare_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's categories
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/trends");
+        await page.GetByText("against average").First.WaitForAsync();
+        await page.Locator(".apexcharts-svg").First.WaitForAsync();
+        // Long enough for the bars to finish growing in
+        await page.WaitForTimeoutAsync(2000);
+        string trendsFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-trends-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = trendsFile, FullPage = true });
+
+        await GoToAsync(page, "/Reports/compare");
+        await page.GetByText("Total").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(300);
+        string compareFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-compare-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = compareFile, FullPage = true });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(File.Exists(trendsFile)).IsTrue();
+            await Assert.That(File.Exists(compareFile)).IsTrue();
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task MonthlyReview_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the monthly review docs, the month just ended

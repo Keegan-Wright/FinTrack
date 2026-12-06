@@ -21,6 +21,16 @@ public enum ReportTab
     ByTag,
 
     /// <summary>
+    /// Each category's last month against its average.
+    /// </summary>
+    Trends,
+
+    /// <summary>
+    /// Spending by category in two months side by side.
+    /// </summary>
+    Compare,
+
+    /// <summary>
     /// Needs, wants and savings against the user's split.
     /// </summary>
     NeedsAndWants

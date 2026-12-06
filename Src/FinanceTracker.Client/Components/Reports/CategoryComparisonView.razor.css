@@ -1,0 +1,16 @@
+/* The two months side by side, narrower on a phone so they still fit */
+.compare__months {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.compare__month {
+    flex: 1 1 9rem;
+    max-width: 11rem;
+}
+
+.compare__total ::deep .mud-typography-body2 {
+    font-weight: 600;
+}

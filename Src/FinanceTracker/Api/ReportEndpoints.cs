@@ -1,5 +1,7 @@
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tokens;
@@ -40,6 +42,18 @@ public static class ReportEndpoints
             reports.MapPost("tag-groups", async Task<Ok<TagGroupReport>> (FilterTransactions request,
                     IReportService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.GetTagGroupReportAsync(request, cancellationToken)))
+                .ReadsOnly();
+
+            reports.MapPost("category-trends", async Task<Ok<CategoryTrendsReport>> (TrendCategories request,
+                        IReportService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetCategoryTrendsAsync(request, cancellationToken)))
+                .Validated<TrendCategories>()
+                .ReadsOnly();
+
+            reports.MapPost("category-comparison", async Task<Ok<CategoryComparison>> (CompareCategories request,
+                        IReportService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetCategoryComparisonAsync(request, cancellationToken)))
+                .Validated<CompareCategories>()
                 .ReadsOnly();
 
             return api;

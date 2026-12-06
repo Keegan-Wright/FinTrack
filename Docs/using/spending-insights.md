@@ -3,6 +3,46 @@
 More ways to look at your spending, on the **Reports** page under Insights. Each view has its own tab, next to
 **Over time**, **By account** and **By tag**, and takes the same filters.
 
+- [Trends](#trends): what's changed against your average.
+- [Compare](#compare): two months side by side.
+- [Needs, wants and savings](#needs-wants-and-savings): your spending against the split you aim for.
+
+## Trends
+
+**Trends** looks for what's changed. Each category's spending in the last month of your dates is set against what
+you usually spend on it, the average of the months before. The ones furthest from their average come first, e.g.
+"Eating out £180.00, 38% above average".
+
+![Trends on the Reports page](../images/spending-trends-desktop.png)
+
+Choose a category to see every month in your dates. Each bar is what you spent that month, and the dashed line its
+average over the months before it, so you can see whether a jump is new or has been building.
+
+- **Average over.** 3, 6 or 12 months, beside the title. It starts at 3, so it's useful with only a few months of
+  history.
+- **Your dates.** Only the months in your dates are shown and averaged. Near the start the average is over fewer
+  months, and the first month has none. With no start date it begins at your first transaction. With no end date it
+  stops at the month just ended, as a month still going would look low.
+- **Categories** are your tags and your bank's categories. A transaction with several counts towards each.
+- **Spending only.** Money back, like a refund, isn't taken off, and moving money between your own accounts is left
+  out.
+- **New spending**, with nothing in the months before, says so instead of a percentage.
+
+## Compare
+
+**Compare** puts two months of your dates side by side, category by category, with the biggest changes first. It
+opens on the last month against the one before. Choose others beside the title. Changing the first month compares it
+with the one before it, then choose another under **Against**, such as the same month a year before. Your dates work
+as on Trends, and need to cover at least two months.
+
+![Comparing two months](../images/spending-compare-desktop.png)
+
+**Total** at the top is all the spending in each month, each transaction counted once whatever its categories. It
+can be less than the categories added up.
+
+On both tabs, a month runs from payday to payday once FinTrack has picked up your pay. Until then it's the calendar
+month.
+
 ## Needs, wants and savings
 
 Each of your tags can count as a need, a want or savings. **Needs and wants** then shows how your money in is shared

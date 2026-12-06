@@ -1,8 +1,10 @@
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -114,6 +116,84 @@ public class ReportApiTests : IntegrationTestBase
             await Assert.That(october.Needs).IsEqualTo(45.5m);
             await Assert.That(october.Other).IsEqualTo(20m);
         }
+    }
+
+    [Test]
+    public async Task CategoryTrends_SeptemberToOctober_ComparesOctoberWithSeptember()
+    {
+        // Arrange
+        SignedInUser user = await SeedAsync();
+        IReportService service = ApiFor(user).Get<IReportService>();
+        TrendCategories request = new()
+        {
+            Filters = new FilterTransactions
+            {
+                FromDate = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), ToDate = October.ToDate
+            },
+            AverageMonths = 6
+        };
+
+        // Act
+        CategoryTrendsReport report = await service.GetCategoryTrendsAsync(request, CancellationToken);
+
+        // Assert, only September is before October in the dates
+        CategoryTrendLine shopping = report.Categories.Single(static x => x.Category == "Shopping");
+        using (Assert.Multiple())
+        {
+            await Assert.That(report.Months.Select(static x => x.MonthNumber)).IsEquivalentTo([9, 10],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(shopping.Spent[^1]).IsEqualTo(65.5m);
+            await Assert.That(shopping.Average[^1]).IsEqualTo(9m);
+        }
+    }
+
+    [Test]
+    public async Task CategoryTrends_AverageOverAYear_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IReportService service = ApiFor(user).Get<IReportService>();
+
+        // Act and assert
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.GetCategoryTrendsAsync(
+            new TrendCategories { AverageMonths = 13 }, CancellationToken));
+    }
+
+    [Test]
+    public async Task CategoryComparison_TwoMonths_PutsThemSideBySide()
+    {
+        // Arrange
+        SignedInUser user = await SeedAsync();
+        IReportService service = ApiFor(user).Get<IReportService>();
+
+        // Act
+        CategoryComparison comparison = await service.GetCategoryComparisonAsync(new CompareCategories
+        {
+            Filters = new FilterTransactions { ToDate = October.ToDate },
+            Month = new DateOnly(2026, 10, 1),
+            AgainstMonth = new DateOnly(2026, 9, 1)
+        }, CancellationToken);
+
+        // Assert
+        CategoryComparisonRow shopping = comparison.Categories.Single(static x => x.Category == "Shopping");
+        using (Assert.Multiple())
+        {
+            await Assert.That((shopping.Spent, shopping.AgainstSpent)).IsEqualTo((65.5m, 9m));
+            await Assert.That((comparison.Total.Spent, comparison.Total.AgainstSpent)).IsEqualTo((65.5m, 9m));
+        }
+    }
+
+    [Test]
+    public async Task CategoryComparison_TheSameMonthTwice_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IReportService service = ApiFor(user).Get<IReportService>();
+
+        // Act and assert
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.GetCategoryComparisonAsync(
+            new CompareCategories { Month = new DateOnly(2026, 10, 1), AgainstMonth = new DateOnly(2026, 10, 1) },
+            CancellationToken));
     }
 
     /// <summary>

@@ -2,7 +2,8 @@
 @page "/Reports/{BreakdownSlug}"
 
 @* Money in and out for the filtered transactions, over time, by account or by tag (IReportService), drilled into
-   from all time down to a day. Or needs, wants and savings month by month, against the user's split. *@
+   from all time down to a day. Or each category against its average, two months side by side, or needs, wants and
+   savings month by month against the user's split. *@
 
 @using FinanceTracker.Client.Components.Reports
 @using FinanceTracker.Client.Extensions
@@ -10,7 +11,9 @@
 @using FinanceTracker.Contracts.Exports
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Compare
 @using FinanceTracker.Contracts.Reports.Groups
+@using FinanceTracker.Contracts.Reports.Trends
 @using FinanceTracker.Contracts.Transactions
 @using FinanceTracker.Client.Components.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -36,7 +39,7 @@
         <SharingViewSwitch/>
     </Actions>
     <FileActions>
-        @* The needs and wants view has no PDF *@
+        @* Only the breakdowns have a PDF *@
         @if (Breakdown is not null)
         {
             <MudButton Variant="Variant.Outlined" Color="Color.Primary"
@@ -54,6 +57,8 @@
             <MudTabPanel Text="Over time"/>
             <MudTabPanel Text="By account"/>
             <MudTabPanel Text="By tag"/>
+            <MudTabPanel Text="Trends"/>
+            <MudTabPanel Text="Compare"/>
             <MudTabPanel Text="Needs and wants"/>
         </MudTabs>
         <TransactionFilters AccountFilterItems="@Filters.Accounts"
@@ -72,7 +77,30 @@
 <LoadingFrame Loading="@_loading" Message="@LoadingMessage" MinHeight="320" Cover="false">
     @if (!_loading)
     {
-        if (_tab == ReportTab.NeedsAndWants)
+        if (_tab == ReportTab.Trends)
+        {
+            if (_trends is { Categories.Count: > 0 })
+            {
+                <CategoryTrendsView Report="@_trends" AverageMonthsChanged="@ChangeAverageMonthsAsync"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @TrendsEmptyText
+                    </MudText>
+                </Section>
+            }
+        }
+        else if (_tab == ReportTab.Compare)
+        {
+            if (_comparison is not null)
+            {
+                <CategoryComparisonView Report="@_comparison" MonthChanged="@ChangeCompareMonthAsync"
+                                        AgainstChanged="@ChangeAgainstMonthAsync"/>
+            }
+        }
+        else if (_tab == ReportTab.NeedsAndWants)
         {
             if (HasGroupsToShow)
             {
@@ -159,7 +187,8 @@
 @code {
 
     /// <summary>
-    /// The view in the address, <c>accounts</c>, <c>tags</c> or <c>groups</c>, anything else is over time.
+    /// The view in the address, <c>accounts</c>, <c>tags</c>, <c>trends</c>, <c>compare</c> or <c>groups</c>, anything
+    /// else is over time.
     /// </summary>
     [Parameter] public string? BreakdownSlug { get; set; }
 
@@ -177,6 +206,11 @@
     private ReportTab _tab;
     private ReportTab? _loadedTab;
     private TagGroupReport? _groups;
+    private CategoryTrendsReport? _trends;
+    private CategoryComparison? _comparison;
+    private DateOnly? _compareMonth;
+    private DateOnly? _againstMonth;
+    private int _averageMonths = new TrendCategories().AverageMonths;
     private ActiveTransactionFilters _filters = ActiveTransactionFilters.None;
     private List<ReportNode> _subjects = [];
     private ReportNode? _selected;
@@ -191,6 +225,8 @@
     {
         ReportTab.ByAccount => "Tallying up each account",
         ReportTab.ByTag => "Sorting your spending into its tags",
+        ReportTab.Trends => "Looking for what's changed",
+        ReportTab.Compare => "Putting the months side by side",
         ReportTab.NeedsAndWants => "Weighing up needs and wants",
         _ => "Crunching the numbers"
     };
@@ -245,6 +281,8 @@
         {
             "accounts" => ReportTab.ByAccount,
             "tags" => ReportTab.ByTag,
+            "trends" => ReportTab.Trends,
+            "compare" => ReportTab.Compare,
             "groups" => ReportTab.NeedsAndWants,
             _ => ReportTab.OverTime
         };
@@ -269,6 +307,8 @@
         {
             ReportTab.ByAccount => "Reports/accounts",
             ReportTab.ByTag => "Reports/tags",
+            ReportTab.Trends => "Reports/trends",
+            ReportTab.Compare => "Reports/compare",
             ReportTab.NeedsAndWants => "Reports/groups",
             _ => "Reports"
         };
@@ -282,6 +322,10 @@
     private async Task ApplyFiltersAsync(ActiveTransactionFilters filters)
     {
         _filters = filters;
+
+        // New dates may not have the months chosen
+        _compareMonth = null;
+        _againstMonth = null;
         await LoadAsync();
     }
 
@@ -306,9 +350,9 @@
         try
         {
             var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
-            if (tab == ReportTab.NeedsAndWants)
+            if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants)
             {
-                _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
+                await LoadViewAsync(tab, request, cancellationToken);
                 _subjects = [];
                 _selected = null;
                 _loadedTab = tab;
@@ -342,6 +386,82 @@
         {
             // Replaced by a newer load, which clears the spinner
         }
+    }
+
+    /// <summary>
+    /// Loads a view that isn't a breakdown.
+    /// </summary>
+    /// <param name="tab">The view.</param>
+    /// <param name="request">The filters.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task LoadViewAsync(ReportTab tab, FilterTransactions request, CancellationToken cancellationToken)
+    {
+        switch (tab)
+        {
+            case ReportTab.Trends:
+                _trends = await ReportService.GetCategoryTrendsAsync(new TrendCategories
+                {
+                    Filters = request, AverageMonths = _averageMonths
+                }, cancellationToken);
+                break;
+            case ReportTab.Compare:
+                _comparison = await ReportService.GetCategoryComparisonAsync(new CompareCategories
+                {
+                    Filters = request, Month = _compareMonth, AgainstMonth = _againstMonth
+                }, cancellationToken);
+                break;
+            default:
+                _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Why trends has nothing to show, too few months or no spending.
+    /// </summary>
+    private string TrendsEmptyText
+    {
+        get
+        {
+            if (_trends is { Months.Count: < 2 })
+            {
+                return "Your dates only cover one month. Choose dates that cover two or more to see trends.";
+            }
+
+            return "No spending matches these filters.";
+        }
+    }
+
+    /// <summary>
+    /// Shows trends against another average.
+    /// </summary>
+    /// <param name="months">How many months before each month its average is over.</param>
+    private async Task ChangeAverageMonthsAsync(int months)
+    {
+        _averageMonths = months;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Compares another month, against the month before it.
+    /// </summary>
+    /// <param name="month">The month, by its first day.</param>
+    private async Task ChangeCompareMonthAsync(DateOnly month)
+    {
+        _compareMonth = month;
+        _againstMonth = null;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Compares with another month.
+    /// </summary>
+    /// <param name="month">The month, by its first day.</param>
+    private async Task ChangeAgainstMonthAsync(DateOnly month)
+    {
+        _compareMonth = new DateOnly(_comparison!.Month.Year, _comparison.Month.MonthNumber, 1);
+        _againstMonth = month;
+        await LoadAsync();
     }
 
     /// <summary>

@@ -7,7 +7,8 @@
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
 - [Monthly review](monthly-review.md). A look back at each month and year, and having it sent to you.
 - [Cash flow forecast](cash-flow-forecast.md). Your balance day by day ahead, and what's safe to spend until payday.
-- [Spending insights](spending-insights.md). How your money in is shared between needs, wants and savings.
+- [Spending insights](spending-insights.md). What has changed against your average, two months side by side, and
+  how your money in is shared between needs, wants and savings.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.
 - [Reading your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications.
