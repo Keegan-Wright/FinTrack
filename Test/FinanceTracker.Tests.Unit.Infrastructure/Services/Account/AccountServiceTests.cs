@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
@@ -360,6 +361,64 @@ public class AccountServiceTests : InfrastructureTestBase
 
         // Assert
         await Assert.That(accounts.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ChangeSavingsAsync_OwnAccount_CountsAsSavings()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("pot", "bank",
+                static (userId, connectionId) => new BankAccount(userId, connectionId, "pot-1", "TRANSACTION", "Pot",
+                    "GBP")));
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        await subject.ChangeSavingsAsync(Scenario.AccountMappings["pot"], new ChangeAccountSavings { IsSavings = true },
+            CancellationToken);
+
+        // Assert
+        AccountAndTransactions pot = (await subject.GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(pot.IsSavings).IsTrue();
+            await Assert.That(pot.CanChangeSavings).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ChangeSavingsAsync_SomeoneElsesAccount_IsNotFound()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
+            .Do(s => s.BankAccountScenario.WithAccount("their-account", "theirs"));
+
+        // Act and assert
+        await Assert.ThrowsAsync<NotFoundException>(() => BuildSubject(Username).ChangeSavingsAsync(
+            Scenario.AccountMappings["their-account"], new ChangeAccountSavings { IsSavings = true },
+            CancellationToken));
+    }
+
+    [Test]
+    public async Task GetAccountsAndMostRecentTransactionsAsync_Card_CantBeMadeSavings()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("card", "bank",
+                static (userId, connectionId) => new BankAccount(userId, connectionId, "card-1", "CREDIT_CARD", "Card",
+                    "GBP")));
+
+        // Act
+        AccountAndTransactions card = (await BuildSubject(Username)
+            .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken).ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        await Assert.That(card.CanChangeSavings).IsFalse();
     }
 
     private AccountService BuildSubject(string username) => new(CurrentUserFor(username), DbContextFactory,

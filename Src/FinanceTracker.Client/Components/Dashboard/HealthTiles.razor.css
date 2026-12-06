@@ -1,0 +1,28 @@
+/* Four across on a wide screen, two on a tablet, one under the other on a phone */
+.health__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 16px;
+}
+
+.health__tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.health__pointers {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.health__pointers li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

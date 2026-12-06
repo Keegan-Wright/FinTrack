@@ -6,6 +6,7 @@ More ways to look at your spending, on the **Reports** page under Insights. Each
 - [Trends](#trends): what's changed against your average.
 - [Compare](#compare): two months side by side.
 - [Needs, wants and savings](#needs-wants-and-savings): your spending against the split you aim for.
+- [Health figures](#health-figures): four figures on the dashboard, and short pointers when one crosses a line.
 
 ## Trends
 
@@ -82,3 +83,52 @@ it's the calendar month.
 ### Your split
 
 **Your split** changes what you aim for. The three have to add up to 100%.
+
+## Health figures
+
+The dashboard's **Health** card shows four figures for the month just ended, each with a small line of its last 12
+months. Runway is as of today. The card shows once there's a finished month with transactions in it.
+
+![The health figures on the dashboard](../images/health-tiles-desktop.png)
+
+- **Savings rate.** What you saved, as a share of money in.
+- **Runway.** How many months the money you can get at would last. That's every account except cards, savings
+  included, after pending payments. It's divided by your average needs over the last 3 months. Until you've put tags
+  in groups, it's divided by all your spending instead.
+- **Fixed against flexible.** How much of your spending went on bills, against everything else.
+- **Debt to income.** What you paid towards your debts, as a share of money in.
+
+They're worked out each time you open the dashboard, over the accounts in view, and nothing about them is stored.
+In a household, each of you sees the figures for what you can see.
+
+### How saving is counted
+
+- **Moving money into a savings account** counts. Money taken back out comes off, so a month can be below nothing.
+  Moving money between two savings accounts doesn't count.
+- **A savings goal that tracks tags** counts its tagged transactions, unless the money went to or from a savings
+  account, as that's counted already.
+- **A goal on a savings account** is counted through the account. A goal you type the amount of isn't counted, as
+  typing a number doesn't move any money.
+- **Money in** leaves out transfers, the same as the reports.
+
+### Savings accounts
+
+FinTrack goes by the account type your bank gives. If it's wrong, for example a pot your bank calls a current
+account, turn on **Savings account** on the account's card on the **Accounts** page, or turn it off. The switch is
+on your own accounts, not cards or accounts shared with you. It also changes what **Safe to spend** leaves out.
+
+![The savings account switch on an account](../images/accounts-desktop.png)
+
+### Pointers
+
+Under the figures, a short note shows when something crosses one of these lines. They say what's so, never what to
+do.
+
+- **Runway under 3 months.**
+- **Saving under 10% of money in.** Or, when it's above that, **saving less than usual 3 months running**, below its
+  average over the 6 months before each.
+- **Debt payments over 36% of money in.**
+- **Bills over 60% of spending.**
+- **A category above its average 3 months running**, at least £20 and a quarter above the average of the 6 months
+  before each. Up to three, the furthest above first.
+

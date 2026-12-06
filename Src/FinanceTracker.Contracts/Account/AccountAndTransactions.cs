@@ -49,6 +49,18 @@ public class AccountAndTransactions
     public required string AccountType { get; init; }
 
     /// <summary>
+    /// Whether it counts as a savings account, as the user chose or else as <see cref="AccountType"/> says.
+    /// </summary>
+    [Description("Whether it counts as a savings account")]
+    public bool IsSavings { get; init; }
+
+    /// <summary>
+    /// Whether the user can change <see cref="IsSavings"/>, only for their own accounts that aren't cards.
+    /// </summary>
+    [Description("Whether the user can change whether it counts as savings")]
+    public bool CanChangeSavings { get; init; }
+
+    /// <summary>
     /// The balance at the last sync, in the account's currency. 0 if the balance hasn't synced. For a card, what's
     /// owed as a negative amount.
     /// </summary>

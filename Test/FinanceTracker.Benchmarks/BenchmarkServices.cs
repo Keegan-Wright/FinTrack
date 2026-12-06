@@ -1,6 +1,8 @@
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Budgets;
+using FinanceTracker.Infrastructure.Health;
+using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Reports;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
@@ -22,7 +24,16 @@ public sealed class BenchmarkServices
             accountScope);
         Transactions = new TransactionsService(user, contexts, NullLogger<TransactionsService>.Instance,
             TimeProvider.System, accountScope);
+        NetWorthService netWorth = new(user, contexts, NullLogger<NetWorthService>.Instance, TimeProvider.System,
+            accountScope);
+        Health = new HealthService(user, contexts, NullLogger<HealthService>.Instance, TimeProvider.System,
+            accountScope, Accounts, netWorth);
     }
+
+    /// <summary>
+    /// Health figures.
+    /// </summary>
+    public HealthService Health { get; }
 
     /// <summary>
     /// Accounts.

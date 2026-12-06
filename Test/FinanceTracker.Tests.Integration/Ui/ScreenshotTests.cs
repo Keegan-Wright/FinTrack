@@ -406,6 +406,29 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task HealthTiles_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's month just ended
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/");
+        ILocator tiles = page.Locator(".ft-section", new PageLocatorOptions { Has = page.GetByText("Savings rate") });
+        await tiles.WaitForAsync();
+        // Long enough for the lines to draw
+        await page.WaitForTimeoutAsync(1500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"health-tiles-{screen.Name.ToLowerInvariant()}.png");
+        await tiles.ScreenshotAsync(new LocatorScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task TrendsAndCompare_AreCaptured(ScreenSize screen)
     {
         // Arrange, for the spending insights docs, the seeded history's categories

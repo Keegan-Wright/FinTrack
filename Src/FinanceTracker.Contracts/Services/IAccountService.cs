@@ -17,4 +17,13 @@ public interface IAccountService
     /// </remarks>
     IAsyncEnumerable<AccountAndTransactions> GetAccountsAndMostRecentTransactionsAsync(
         int transactionsToReturn, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets whether one of the user's own accounts counts as a savings account. Choosing what the bank's type says
+    /// goes back to following it.
+    /// </summary>
+    /// <param name="accountId">The account.</param>
+    /// <param name="request">Whether it's a savings account.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task ChangeSavingsAsync(Guid accountId, ChangeAccountSavings request, CancellationToken cancellationToken);
 }
