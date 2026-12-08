@@ -1,8 +1,7 @@
 using System.Globalization;
 using FinanceTracker.Contracts.Classifications;
-using FinanceTracker.Contracts.Reports.Groups;
 
-namespace FinanceTracker.Client.Components.Reports;
+namespace FinanceTracker.Contracts.Reports.Groups;
 
 /// <summary>
 /// The figures and words the needs and wants view shows for a month.

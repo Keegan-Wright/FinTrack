@@ -10,9 +10,9 @@ namespace FinanceTracker.Contracts.Exports;
 public class ExportReport
 {
     /// <summary>
-    /// Over time, by account or by tag.
+    /// Which report.
     /// </summary>
-    [Description("Over time, by account or by tag")]
+    [Description("Which report")]
     public ReportBreakdown Breakdown { get; init; }
 
     /// <summary>
@@ -20,4 +20,22 @@ public class ExportReport
     /// </summary>
     [Description("The transactions it covers")]
     public FilterTransactions Filters { get; init; } = new();
+
+    /// <summary>
+    /// For trends, how many months before the last the average is over, as the page has it.
+    /// </summary>
+    [Description("For trends, how many months the average is over")]
+    public int AverageMonths { get; init; } = 3;
+
+    /// <summary>
+    /// For compare, any day of the month looked at, null for the latest.
+    /// </summary>
+    [Description("For compare, the month looked at")]
+    public DateOnly? Month { get; init; }
+
+    /// <summary>
+    /// For compare, any day of the month it's set against, null for the one before.
+    /// </summary>
+    [Description("For compare, the month it's set against")]
+    public DateOnly? AgainstMonth { get; init; }
 }

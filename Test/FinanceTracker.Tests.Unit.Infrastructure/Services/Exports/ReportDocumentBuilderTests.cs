@@ -4,8 +4,11 @@ using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -181,6 +184,74 @@ public class ReportDocumentBuilderTests : UnitTestBase
             await Assert.That(report.Filters).IsEmpty();
             await Assert.That(report.From).IsNull();
             await Assert.That(report.To).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task BuildAsync_Trends_AsksForTheAverageChosenAndCoversItsMonths()
+    {
+        // Arrange
+        CategoryTrendsReport trends = OtherReportDocumentTests.Sample(ReportBreakdown.Trends).Trends!;
+        _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
+            .Returns(trends);
+
+        // Act
+        ReportContent report = await BuildBuilder(_reportService, _transactionsService).BuildAsync(
+            new ExportReport { Breakdown = ReportBreakdown.Trends, AverageMonths = 6 }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _reportService.Received(1).GetCategoryTrendsAsync(
+                Arg.Is<TrendCategories>(static x => x.AverageMonths == 6), Arg.Any<CancellationToken>());
+            await Assert.That(report.Trends).IsSameReferenceAs(trends);
+            await Assert.That(report.From).IsEqualTo(new DateOnly(2026, 6, 1));
+            await Assert.That(report.To).IsEqualTo(new DateOnly(2026, 11, 30));
+        }
+    }
+
+    [Test]
+    public async Task BuildAsync_Compare_AsksForTheMonthsChosen()
+    {
+        // Arrange
+        CategoryComparison comparison = OtherReportDocumentTests.Sample(ReportBreakdown.Compare).Comparison!;
+        _reportService.GetCategoryComparisonAsync(Arg.Any<CompareCategories>(), Arg.Any<CancellationToken>())
+            .Returns(comparison);
+        DateOnly month = new(2026, 11, 1);
+        DateOnly against = new(2026, 8, 1);
+
+        // Act
+        ReportContent report = await BuildBuilder(_reportService, _transactionsService).BuildAsync(
+            new ExportReport { Breakdown = ReportBreakdown.Compare, Month = month, AgainstMonth = against },
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _reportService.Received(1).GetCategoryComparisonAsync(
+                Arg.Is<CompareCategories>(x => x.Month == month && x.AgainstMonth == against),
+                Arg.Any<CancellationToken>());
+            await Assert.That(report.Comparison).IsSameReferenceAs(comparison);
+        }
+    }
+
+    [Test]
+    public async Task BuildAsync_Calendar_CoversItsDays()
+    {
+        // Arrange
+        SpendingCalendar calendar = OtherReportDocumentTests.Sample(ReportBreakdown.Calendar).Calendar!;
+        _reportService.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(calendar);
+
+        // Act
+        ReportContent report = await BuildAsync(ReportBreakdown.Calendar);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(report.Calendar).IsSameReferenceAs(calendar);
+            await Assert.That(report.From).IsEqualTo(calendar.From);
+            await Assert.That(report.To).IsEqualTo(calendar.To);
         }
     }
 

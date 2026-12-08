@@ -1,4 +1,9 @@
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports;
+using FinanceTracker.Contracts.Reports.Calendar;
+using FinanceTracker.Contracts.Reports.Compare;
+using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Trends;
 
 namespace FinanceTracker.Infrastructure.Exports.Reports;
 
@@ -6,25 +11,51 @@ namespace FinanceTracker.Infrastructure.Exports.Reports;
 /// Everything on a report PDF, gathered by <see cref="ReportDocumentBuilder"/> and laid out by
 /// <see cref="ReportDocument"/>.
 /// </summary>
-public sealed class ReportContent
+public sealed record ReportContent
 {
     /// <summary>
-    /// What the report is broken down by, over time, by account or by tag.
+    /// Which report it is.
     /// </summary>
     public required ReportBreakdown Breakdown { get; init; }
 
     /// <summary>
-    /// What it's about, most money out first all accounts together over time, or each account or tag.
+    /// Over time, by account or by tag, what it's about, most money out first. All accounts together over time, or
+    /// each account or tag. Empty for the other reports.
     /// </summary>
-    public required IReadOnlyList<ReportRow> Subjects { get; init; }
+    public IReadOnlyList<ReportRow> Subjects { get; init; } = [];
 
     /// <summary>
-    /// The first day the filters cover, null from the start.
+    /// The trends, for <see cref="ReportBreakdown.Trends"/>.
+    /// </summary>
+    public CategoryTrendsReport? Trends { get; init; }
+
+    /// <summary>
+    /// The two months side by side, for <see cref="ReportBreakdown.Compare"/>.
+    /// </summary>
+    public CategoryComparison? Comparison { get; init; }
+
+    /// <summary>
+    /// Needs, wants and savings, for <see cref="ReportBreakdown.NeedsAndWants"/>.
+    /// </summary>
+    public TagGroupReport? Groups { get; init; }
+
+    /// <summary>
+    /// Where the money was spent, for <see cref="ReportBreakdown.Places"/>.
+    /// </summary>
+    public PlacesReport? Places { get; init; }
+
+    /// <summary>
+    /// Spending by day, for <see cref="ReportBreakdown.Calendar"/>.
+    /// </summary>
+    public SpendingCalendar? Calendar { get; init; }
+
+    /// <summary>
+    /// The first day it covers, null from the start.
     /// </summary>
     public DateOnly? From { get; init; }
 
     /// <summary>
-    /// The last day the filters cover, null up to today.
+    /// The last day it covers, null up to today.
     /// </summary>
     public DateOnly? To { get; init; }
 

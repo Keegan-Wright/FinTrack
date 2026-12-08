@@ -26,6 +26,31 @@ internal static class ToolLinks
     public const string ReportByAccount = "/Reports/accounts";
 
     /// <summary>
+    /// The reports page's trends.
+    /// </summary>
+    public const string ReportTrends = "/Reports/trends";
+
+    /// <summary>
+    /// The reports page's two months compared.
+    /// </summary>
+    public const string ReportCompare = "/Reports/compare";
+
+    /// <summary>
+    /// The reports page's needs and wants.
+    /// </summary>
+    public const string ReportGroups = "/Reports/groups";
+
+    /// <summary>
+    /// The reports page's places.
+    /// </summary>
+    public const string ReportPlaces = "/Reports/places";
+
+    /// <summary>
+    /// The reports page's spending by day.
+    /// </summary>
+    public const string ReportCalendar = "/Reports/calendar";
+
+    /// <summary>
     /// The accounts page.
     /// </summary>
     public const string Accounts = "/Accounts";
@@ -90,7 +115,8 @@ internal static class ToolLinks
     /// </summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        Transactions, ReportOverTime, ReportByTag, ReportByAccount, Accounts, Budgets, Bills, Debts, SavingsGoals,
+        Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
+        ReportPlaces, ReportCalendar, Accounts, Budgets, Bills, Debts, SavingsGoals,
         NetWorth, Calendar, Rules, PaydayAllocation, Forecast, MoneyOwed, Dashboard
     ];
 }

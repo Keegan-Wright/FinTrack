@@ -54,6 +54,11 @@ public static class ExportFileNames
         {
             ReportBreakdown.ByAccount => "by-account",
             ReportBreakdown.ByTag => "by-tag",
+            ReportBreakdown.Trends => "trends",
+            ReportBreakdown.Compare => "compare",
+            ReportBreakdown.NeedsAndWants => "needs-and-wants",
+            ReportBreakdown.Places => "places",
+            ReportBreakdown.Calendar => "calendar",
             _ => "over-time"
         };
 

@@ -9,7 +9,8 @@ namespace FinanceTracker.Infrastructure.Exports.Reports;
 
 /// <summary>
 /// Lays a <see cref="ReportContent"/> out as the reports page shows it. Over time, the totals, then each year's
-/// months as a chart and a table. By account or tag: a table of each, then each one's years the same way.
+/// months as a chart and a table. By account or tag, a table of each, then each one's years the same way. The other
+/// reports each have their own section, e.g. <see cref="TrendsReportSection"/>.
 /// </summary>
 public sealed class ReportDocument : FinTrackDocument
 {
@@ -32,6 +33,11 @@ public sealed class ReportDocument : FinTrackDocument
     {
         ReportBreakdown.ByAccount => "Report by account",
         ReportBreakdown.ByTag => "Report by tag",
+        ReportBreakdown.Trends => "Spending trends",
+        ReportBreakdown.Compare => "Months compared",
+        ReportBreakdown.NeedsAndWants => "Needs and wants",
+        ReportBreakdown.Places => "Places",
+        ReportBreakdown.Calendar => "Spending by day",
         _ => "Report over time"
     };
 
@@ -75,6 +81,11 @@ public sealed class ReportDocument : FinTrackDocument
                 column.Item().Component(new NotesPanel("Showing only", _report.Filters));
             }
 
+            if (ComposeOther(column))
+            {
+                return;
+            }
+
             if (_report.Subjects.Count == 0)
             {
                 column.Item().EmptyNote("No transactions match these filters.");
@@ -89,6 +100,34 @@ public sealed class ReportDocument : FinTrackDocument
 
             ComposeBreakdown(column);
         });
+    }
+
+    /// <summary>
+    /// Lays out a report that isn't over time, by account or by tag, with its own section.
+    /// </summary>
+    /// <param name="column">Where it's laid out.</param>
+    /// <returns>Whether it was one of them.</returns>
+    private bool ComposeOther(ColumnDescriptor column)
+    {
+        IComponent? section = _report.Breakdown switch
+        {
+            ReportBreakdown.Trends when _report.Trends is { } trends => new TrendsReportSection(trends),
+            ReportBreakdown.Compare when _report.Comparison is { } comparison =>
+                new ComparisonReportSection(comparison),
+            ReportBreakdown.NeedsAndWants when _report.Groups is { } groups => new NeedsAndWantsReportSection(groups),
+            ReportBreakdown.Places when _report.Places is { } places => new PlacesReportSection(places),
+            ReportBreakdown.Calendar when _report.Calendar is { } calendar =>
+                new SpendingCalendarReportSection(calendar),
+            _ => null
+        };
+
+        if (section is null)
+        {
+            return false;
+        }
+
+        column.Item().Component(section);
+        return true;
     }
 
     /// <summary>

@@ -16,8 +16,9 @@ public class AiToolsTests : AiToolTestBase
             "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_cash_flow_forecast", "get_days",
             "get_debts", "get_events", "get_net_worth", "get_pay", "get_payday_allocation", "get_regular_payments", "get_rules", "get_savings_goals",
             "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts",
-            "get_yearly_costs", "list_banks", "list_bills", "list_tags", "search_transactions", "get_money_owed",
-            "get_unusual_activity"
+            "get_yearly_costs", "list_banks", "list_bills", "list_tags", "search_transactions", "get_trends",
+            "compare_categories", "get_needs_and_wants", "get_places", "get_daily_spending", "get_health",
+            "get_money_owed", "get_unusual_activity"
         ]);
     }
 

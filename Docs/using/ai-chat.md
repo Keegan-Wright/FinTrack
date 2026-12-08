@@ -20,8 +20,9 @@ worked out, and **Stop** ends it.
 - Use your tag names where you can. Without one that fits, a model picks for you, or asks.
 - Name a bank, an account or a shop to narrow it down, e.g. "at Corner Grocer on my Example Bank accounts". The start of
   a bank's name is enough.
-- You can ask about your banks, accounts and balances, transactions, bills, budgets, debts, savings goals, net worth,
-  calendar, pay, payday allocation, cash flow forecast, rules, money owed to you and unusual activity. [What it can read](ai-clients.md#what-it-can-read) is the same as for AI clients.
+- You can ask about your banks, accounts and balances, transactions, spending insights, health figures, bills, budgets,
+  debts, savings goals, net worth, calendar, pay, payday allocation, cash flow forecast, rules, money owed to you and
+  unusual activity. [What it can read](ai-clients.md#what-it-can-read) is the same as for AI clients.
 - You can have one answer on its way at a time. Moving to another chat stops it, and what had arrived is kept.
 
 ![A question answered, with what it was worked out from](../images/ai-chat-desktop.png)

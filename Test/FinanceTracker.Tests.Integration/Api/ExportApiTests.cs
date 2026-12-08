@@ -250,6 +250,11 @@ public class ExportApiTests : IntegrationTestBase
     [Arguments(ReportBreakdown.OverTime)]
     [Arguments(ReportBreakdown.ByAccount)]
     [Arguments(ReportBreakdown.ByTag)]
+    [Arguments(ReportBreakdown.Trends)]
+    [Arguments(ReportBreakdown.Compare)]
+    [Arguments(ReportBreakdown.NeedsAndWants)]
+    [Arguments(ReportBreakdown.Places)]
+    [Arguments(ReportBreakdown.Calendar)]
     public async Task Report_IsAPdf(ReportBreakdown breakdown)
     {
         // Arrange
