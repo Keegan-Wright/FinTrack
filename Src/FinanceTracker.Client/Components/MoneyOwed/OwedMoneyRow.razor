@@ -1,0 +1,91 @@
+@* Money the user expects back. How much, who from, what for, where it's got to, and ticking it off, changing how it
+   came back, or removing it. *@
+@using FinanceTracker.Contracts.MoneyOwed
+
+<div class="ft-owed">
+    <div class="ft-owed__line">
+        <div class="ft-owed__text">
+            <MudText Typo="Typo.body2" Class="text-truncate">@MoneyOwedText.What(Owed)</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">@MoneyOwedText.For(Owed)</MudText>
+            <MudText Typo="Typo.caption" Color="@StateColour" Class="@StateClass">@MoneyOwedText.State(Owed)</MudText>
+        </div>
+        @if (Owed.IsLate)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Late</MudChip>
+        }
+    </div>
+
+    <div class="ft-owed__actions">
+        @if (Owed.BackOn is null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Check" OnClick="@OnTickOff">Got it
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Edit" OnClick="@OnTickOff">Change
+            </MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Delete" OnClick="@OnRemove">Remove
+        </MudButton>
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The money expected back.
+    /// </summary>
+    [Parameter] [EditorRequired] public required OwedMoney Owed { get; set; }
+
+    /// <summary>
+    /// The user ticked it off as back, or wants to change how it came back.
+    /// </summary>
+    [Parameter] public EventCallback OnTickOff { get; set; }
+
+    /// <summary>
+    /// The user chose to stop watching for it.
+    /// </summary>
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    /// <summary>
+    /// Late in the warning colour, back in the success colour.
+    /// </summary>
+    private Color StateColour
+    {
+        get
+        {
+            if (Owed.IsLate)
+            {
+                return Color.Warning;
+            }
+
+            if (Owed.BackOn is not null)
+            {
+                return Color.Success;
+            }
+
+            return Color.Default;
+        }
+    }
+
+    /// <summary>
+    /// Waiting reads as the other captions do.
+    /// </summary>
+    private string? StateClass
+    {
+        get
+        {
+            if (Owed.IsLate || Owed.BackOn is not null)
+            {
+                return null;
+            }
+
+            return "mud-text-secondary";
+        }
+    }
+
+}

@@ -17,7 +17,8 @@ A zip with a file for each kind of data:
 - your accounts, and their balance and net worth history
 - every transaction, with its tags, splits, transfers, and the bills, debts and goals it goes towards
 - your bills, budgets and money moved between them, debts and savings goals
-- your rules, tags and their groups, your needs, wants and savings split, places you renamed, and calendar events
+- your rules, tags and their groups, your needs, wants and savings split, places you renamed, money you expect
+  back, and calendar events
 - your household and your pay
 - your AI chats and choices, in the [AI](../self-hosting/ai.md) image
 

@@ -6,11 +6,13 @@
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Components.MoneyOwed
 @using FinanceTracker.Client.Components.Rules
 @using FinanceTracker.Client.Components.Transactions
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.MoneyOwed
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -24,6 +26,7 @@
 @inject IDialogService DialogService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IMoneyOwedService MoneyOwedService
 @inject ISavingsGoalsService SavingsGoalsService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
@@ -200,6 +203,14 @@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
                                         Create rule from this
+                                    </MudMenuItem>
+                                }
+                                @* The user's own expectation, so a transaction they can't change can have one *@
+                                @if (context.Item.Amount < 0)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.CurrencyExchange"
+                                                 OnClick="@(() => ExpectMoneyBackAsync(context.Item))">
+                                        Expecting money back
                                     </MudMenuItem>
                                 }
                                 <MudMenuItem Icon="@Icons.Material.Outlined.Info"
@@ -560,6 +571,10 @@
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
+            {
+                x => x.OnExpectMoneyBack,
+                EventCallback.Factory.Create(this, () => ExpectMoneyBackAsync(transaction))
+            },
             { x => x.OnSplit, EventCallback.Factory.Create(this, () => SplitAsync(transaction)) },
             { x => x.OnUnsplit, EventCallback.Factory.Create(this, () => UnsplitAsync(transaction)) },
             {
@@ -728,6 +743,36 @@
 
             Snackbar.Add(updated.Debt?.DebtName is { } name ? $"It pays off {name} now" : "It pays off no debt now",
                 Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks how much the user expects back for <paramref name="transaction"/>, who from and by when, then watches for
+    /// it.
+    /// </summary>
+    private async Task ExpectMoneyBackAsync(Transaction transaction)
+    {
+        DialogParameters<ExpectMoneyBackDialog> parameters = new() { { x => x.Transaction, transaction } };
+        IDialogReference dialog = await DialogService.ShowAsync<ExpectMoneyBackDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            OwedMoney owed = await MoneyOwedService.ExpectAsync((ExpectMoneyBack)result.Data!, PageCancellation);
+            Snackbar.Add(MoneyOwedText.Saved(owed), Severity.Success);
         }
         catch (Exception)
         {

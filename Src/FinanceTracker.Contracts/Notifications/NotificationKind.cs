@@ -120,5 +120,38 @@ public enum NotificationKind
     /// <summary>
     /// The review of a calendar or tax year just ended. Off until the user turns it on.
     /// </summary>
-    YearInReview = 22
+    YearInReview = 22,
+
+    /// <summary>
+    /// Two payments with the same amount and description on one account within 2 days, which may be one charged twice.
+    /// Said once for each pair.
+    /// </summary>
+    PossibleDuplicate = 23,
+
+    /// <summary>
+    /// The bank charged a fee or interest, e.g. for going overdrawn. Said once for each charge.
+    /// </summary>
+    BankCharge = 24,
+
+    /// <summary>
+    /// A bill the user ended was paid again after it ended, e.g. a cancelled subscription still charging. Said once for
+    /// each payment.
+    /// </summary>
+    EndedBillCharged = 25,
+
+    /// <summary>
+    /// Money went out over the large payment amount at a place the user has never paid before, said in place of
+    /// <see cref="LargeTransaction"/> for that payment.
+    /// </summary>
+    LargeSpendSomewhereNew = 26,
+
+    /// <summary>
+    /// Money the user expected back for a payment hasn't come in by the day they said, said once for each.
+    /// </summary>
+    MoneyBackLate = 27,
+
+    /// <summary>
+    /// Money the user expected back for a payment came in, said once for each.
+    /// </summary>
+    MoneyCameBack = 28
 }

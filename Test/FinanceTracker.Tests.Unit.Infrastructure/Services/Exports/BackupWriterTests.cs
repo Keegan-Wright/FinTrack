@@ -31,6 +31,7 @@ public class BackupWriterTests : UnitTestBase
         "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "budget-moves.json",
         "debts.json",
         "savings-goals.json", "rules.json", "tags.json", "tag-group-split.json", "place-renames.json",
+        "money-owed.json",
         "calendar-events.json", "household.json", "pay.json",
         "payday-allocation.json", "net-worth.json", "balance-history.json"
     ];
@@ -218,6 +219,9 @@ public class BackupWriterTests : UnitTestBase
         IPlacesService places = Substitute.For<IPlacesService>();
         places.GetRenamedPlacesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.Places.RenamedPlace>());
+        IMoneyOwedService owed = Substitute.For<IMoneyOwedService>();
+        owed.GetOwedAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Contracts.MoneyOwed.OwedMoney>());
         ICalendarService calendar = Substitute.For<ICalendarService>();
         calendar.GetEventsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<CalendarEvent>());
         IHouseholdMemberService household = Substitute.For<IHouseholdMemberService>();
@@ -233,7 +237,7 @@ public class BackupWriterTests : UnitTestBase
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            calendar, household, pay, allocation, netWorth, new FixedTimeProvider(Now), sections);
+            owed, calendar, household, pay, allocation, netWorth, new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

@@ -1,0 +1,27 @@
+.ft-owed {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ft-owed__line {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ft-owed__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ft-owed__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

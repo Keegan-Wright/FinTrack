@@ -37,6 +37,12 @@ public static class NotificationKindStyle
         NotificationKind.ContractEnds => "Bills",
         NotificationKind.MonthlyReview => "Monthly review",
         NotificationKind.YearInReview => "Year in review",
+        NotificationKind.PossibleDuplicate => "Payments",
+        NotificationKind.BankCharge => "Payments",
+        NotificationKind.EndedBillCharged => "Bills",
+        NotificationKind.LargeSpendSomewhereNew => "Payments",
+        NotificationKind.MoneyBackLate => "Money owed",
+        NotificationKind.MoneyCameBack => "Money owed",
         _ => "Notification"
     };
 
@@ -70,6 +76,12 @@ public static class NotificationKindStyle
         NotificationKind.ContractEnds => LightPalette.Primary,
         NotificationKind.MonthlyReview => LightPalette.Primary,
         NotificationKind.YearInReview => LightPalette.Primary,
+        NotificationKind.PossibleDuplicate => LightPalette.Warning,
+        NotificationKind.BankCharge => LightPalette.Warning,
+        NotificationKind.EndedBillCharged => LightPalette.Error,
+        NotificationKind.LargeSpendSomewhereNew => LightPalette.Warning,
+        NotificationKind.MoneyBackLate => LightPalette.Warning,
+        NotificationKind.MoneyCameBack => LightPalette.Success,
         _ => LightPalette.Primary
     };
 }

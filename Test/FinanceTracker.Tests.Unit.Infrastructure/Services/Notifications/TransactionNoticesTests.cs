@@ -98,6 +98,73 @@ public class TransactionNoticesTests : InfrastructureTestBase
             default);
     }
 
+    [Test]
+    public async Task Notify_LargePaymentSomewhereNew_SaysItAsThat()
+    {
+        // Arrange
+        await GivenLargeOverAsync(500m);
+        await WithPaymentAsync("corner shop", -4m, Now.AddDays(-40));
+        await WithPaymentAsync("sofa world", -650m, Now.AddDays(-1));
+        string key = $"large-transaction:{Scenario.TransactionMappings["sofa world"]:N}";
+        _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, key, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew, key,
+                Arg.Any<string>(), "Large payment somewhere new, Sofa World", Arg.Any<string>(),
+                TransactionNotices.TransactionsLink, Arg.Any<CancellationToken>());
+            await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.LargeTransaction,
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Notify_LargePaymentSomewhereYouveBeen_IsJustLarge()
+    {
+        // Arrange
+        await GivenLargeOverAsync(500m);
+        await WithPaymentAsync("sofa world", -20m, Now.AddDays(-40));
+        await WithPaymentAsync("sofa world again", -650m, Now.AddDays(-1), description: "SOFA WORLD");
+        _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(true);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeTransaction, Arg.Any<string>(),
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
+            await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew,
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Notify_SomewhereNewTurnedOff_IsStillSaidAsLarge()
+    {
+        // Arrange, the substitute doesn't want the new kind
+        await GivenLargeOverAsync(500m);
+        await WithPaymentAsync("sofa world", -650m, Now.AddDays(-1));
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeTransaction,
+            $"large-transaction:{Scenario.TransactionMappings["sofa world"]:N}", Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
     private async Task GivenLargeOverAsync(decimal over)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
@@ -108,10 +175,12 @@ public class TransactionNoticesTests : InfrastructureTestBase
         await context.SaveChangesAsync(CancellationToken);
     }
 
-    /// <param name="name">Its name in the scenario, and in capitals what the bank calls it.</param>
+    /// <param name="name">Its name in the scenario, and in capitals what the bank calls it unless
+    /// <paramref name="description"/> says.</param>
     /// <param name="amount">Negative for money out.</param>
+    /// <param name="description">What the bank calls it, when not its name.</param>
     private Task<TestingScenario> WithPaymentAsync(string name, decimal amount, DateTime occurredAt,
-        bool pending = false)
+        bool pending = false, string? description = null)
     {
         TransactionType type = TransactionType.Credit;
         if (amount < 0)
@@ -121,11 +190,13 @@ public class TransactionNoticesTests : InfrastructureTestBase
 
         TransactionDetails details = new TransactionDetailsFaker().Generate() with
         {
-            Description = name.ToUpperInvariant(),
+            Description = description ?? name.ToUpperInvariant(),
             Type = type,
             Amount = amount,
             OccurredAt = occurredAt,
-            IsPending = pending
+            IsPending = pending,
+            Category = "PURCHASE",
+            LabelledAsTransfer = false
         };
 
         return Scenario.Do(s => s.TransactionScenario.WithTransaction(name, Account, details));

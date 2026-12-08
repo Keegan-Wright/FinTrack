@@ -10,6 +10,10 @@
 - [Spending insights](spending-insights.md). What has changed against your average, two months side by side, how
   your money in is shared between needs, wants and savings, where you spend, a calendar of your spending, and the
   dashboard's health figures.
+- [Unusual activity](unusual-activity.md). Notifications for a payment charged twice, a bank charge, a large payment
+  somewhere new, or a bill you ended still charging.
+- [Money owed to you](money-owed.md). Saying you expect money back for a payment, and FinTrack ticking it off when
+  it comes in.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.
 - [Reading your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications.

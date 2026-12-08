@@ -178,6 +178,11 @@ public static class ApiRoutes
     public const string Places = "api/places";
 
     /// <summary>
+    /// Money the user expects back.
+    /// </summary>
+    public const string MoneyOwed = "api/money-owed";
+
+    /// <summary>
     /// <see cref="Services.IRulesService"/>.
     /// </summary>
     public const string Rules = "api/rules";

@@ -144,7 +144,7 @@ public class LeakTests : InfrastructureTestBase
 
         await RunSyncNoticesAsync(Alex);
         await Assert.That(_raised.Select(static x => x.Kind)).Contains(NotificationKind.BillDueSoon)
-            .And.Contains(NotificationKind.LowBalance).And.Contains(NotificationKind.LargeTransaction);
+            .And.Contains(NotificationKind.LowBalance).And.Contains(NotificationKind.LargeSpendSomewhereNew);
     }
 
     /// <summary>
