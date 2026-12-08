@@ -362,6 +362,67 @@ public sealed class Bill : AggregateRoot
     }
 
     /// <summary>
+    /// Takes back the price changes no payment made, and the expected amounts they set. A change stands when the
+    /// period paid on its day paid its new price. One that didn't came from payments added up wrongly, e.g. those made
+    /// before the bill started counted into its first period. Changes with no period paid on their day, such as a
+    /// bank's amount for a coming payment, are left.
+    /// </summary>
+    /// <param name="periods">Its periods from <see cref="StartsOn"/>.</param>
+    /// <returns>Whether any was taken back.</returns>
+    public bool ForgetPriceChangesNotPaid(IReadOnlyList<BillPeriod> periods)
+    {
+        ArgumentNullException.ThrowIfNull(periods);
+
+        bool forgot = false;
+        foreach (BillPriceChange change in _priceChanges.ToList())
+        {
+            BillPeriod? period = periods.FirstOrDefault(x => x.PaidOn == change.On);
+            if (period is null || IsSamePrice(period.Paid, change.To))
+            {
+                continue;
+            }
+
+            _priceChanges.Remove(change);
+            UndoAmount(change, period.Due.AddDays(1));
+            forgot = true;
+        }
+
+        return forgot;
+    }
+
+    /// <summary>
+    /// Puts back what it cost before <paramref name="change"/> where the change set the amount from
+    /// <paramref name="from"/>, then drops amounts that repeat the one before them.
+    /// </summary>
+    /// <param name="change">The change taken back.</param>
+    /// <param name="from">The day a followed price applies from, the day after the period's due date.</param>
+    private void UndoAmount(BillPriceChange change, DateOnly from)
+    {
+        int index = _amounts.FindIndex(x => x.From == from && x.Amount == change.To);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _amounts[index] = _amounts[index] with { Amount = change.From };
+        for (int later = _amounts.Count - 1; later > 0; later--)
+        {
+            if (_amounts[later].Amount == _amounts[later - 1].Amount)
+            {
+                _amounts.RemoveAt(later);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="paid"/> is within <see cref="TolerancePercent"/> of <paramref name="price"/>.
+    /// </summary>
+    /// <param name="paid">What was paid.</param>
+    /// <param name="price">The price.</param>
+    private bool IsSamePrice(decimal paid, decimal price) =>
+        Math.Abs(paid - price) <= price * TolerancePercent / 100;
+
+    /// <summary>
     /// Keeps a price change in date order. A change to the price the one before it already moved to says nothing new,
     /// e.g. one found in past payments that a sync then sees again, so only the earlier is kept.
     /// </summary>
@@ -535,8 +596,10 @@ public sealed class Bill : AggregateRoot
     }
 
     /// <summary>
-    /// The due date a payment on <paramref name="day"/> is for, the closest, the earlier one when it's halfway. Never
-    /// before <see cref="StartsOn"/>.
+    /// The due date a payment on <paramref name="day"/> is for, the closest, the earlier one when it's halfway. A
+    /// payment up to <see cref="BillMatcher.WindowDays"/> before the first due date is for that one. One earlier still
+    /// is for a due date before <see cref="StartsOn"/>, which isn't one of its periods, so payments made before it
+    /// started aren't added up into its first.
     /// </summary>
     /// <param name="day">The day the payment was made.</param>
     public DateOnly NearestDue(DateOnly day)
@@ -551,9 +614,15 @@ public sealed class Bill : AggregateRoot
             nearest = after;
         }
 
-        if (nearest < StartsOn)
+        if (nearest >= StartsOn)
         {
-            return FirstDue();
+            return nearest;
+        }
+
+        DateOnly first = FirstDue();
+        if (first.DayNumber - day.DayNumber <= BillMatcher.WindowDays)
+        {
+            return first;
         }
 
         return nearest;

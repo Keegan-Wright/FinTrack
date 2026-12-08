@@ -30,6 +30,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IRulesService _rulesService;
     private readonly IClassificationService _classificationService;
+    private readonly IPlacesService _placesService;
     private readonly ICalendarService _calendarService;
     private readonly IHouseholdMemberService _householdMemberService;
     private readonly IPayPeriodsService _payPeriodsService;
@@ -46,6 +47,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="savingsGoalsService">Gives the savings goals.</param>
     /// <param name="rulesService">Gives the rules.</param>
     /// <param name="classificationService">Gives the tags.</param>
+    /// <param name="placesService">Gives the places the user renamed.</param>
     /// <param name="calendarService">Gives the calendar.</param>
     /// <param name="householdMemberService">Gives the household members.</param>
     /// <param name="payPeriodsService">Gives the user's pay.</param>
@@ -56,7 +58,7 @@ public sealed class BackupWriter : IBackupWriter
     public BackupWriter(IAccountService accountService, ITransactionsService transactionsService,
         IBillsService billsService, IBudgetsService budgetsService, IDebtsService debtsService,
         ISavingsGoalsService savingsGoalsService, IRulesService rulesService,
-        IClassificationService classificationService, ICalendarService calendarService,
+        IClassificationService classificationService, IPlacesService placesService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
@@ -68,6 +70,7 @@ public sealed class BackupWriter : IBackupWriter
         _savingsGoalsService = savingsGoalsService;
         _rulesService = rulesService;
         _classificationService = classificationService;
+        _placesService = placesService;
         _calendarService = calendarService;
         _householdMemberService = householdMemberService;
         _payPeriodsService = payPeriodsService;
@@ -134,6 +137,9 @@ public sealed class BackupWriter : IBackupWriter
 
         files["tag-group-split.json"] = await WriteOneAsync(zip, "tag-group-split.json",
             await _classificationService.GetTagGroupSplitAsync(cancellationToken), cancellationToken);
+
+        files["place-renames.json"] = await WriteListAsync(zip, "place-renames.json",
+            _placesService.GetRenamedPlacesAsync(cancellationToken), cancellationToken);
 
         files["calendar-events.json"] = await WriteListAsync(zip, "calendar-events.json",
             _calendarService.GetEventsAsync(cancellationToken).Where(static x => x.SharedBy is null),

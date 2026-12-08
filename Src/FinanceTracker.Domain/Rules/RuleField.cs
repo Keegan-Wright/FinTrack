@@ -48,5 +48,10 @@ public enum RuleField
     /// <see cref="TransactionMetadata.MerchantName"/> or <see cref="TransactionMetadata.CounterPartyPreferredName"/>,
     /// whichever the bank sent, text.
     /// </summary>
-    Counterparty = 8
+    Counterparty = 8,
+
+    /// <summary>
+    /// The place it was at, as the rule's owner names it, see <see cref="Places.PlaceNamer"/>, text.
+    /// </summary>
+    Place = 9
 }

@@ -174,7 +174,8 @@ public static class BillMatcher
 
             DateOnly due = bill.NearestDue(day);
             int dayGap = Math.Abs(day.DayNumber - due.DayNumber);
-            if (dayGap > WindowDays || bill.EndedOn < due)
+            // A due date before the bill started isn't one of its periods
+            if (dayGap > WindowDays || due < bill.StartsOn || bill.EndedOn < due)
             {
                 continue;
             }

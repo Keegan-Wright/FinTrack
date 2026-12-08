@@ -4,6 +4,8 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.Places;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Classifications;
@@ -30,6 +32,7 @@ public class ReportsPageTests : ComponentTestBase
     private readonly IReportService _reportService = Substitute.For<IReportService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
     private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
+    private readonly IPlacesService _placesService = Substitute.For<IPlacesService>();
     private readonly ApplicationState _applicationState = new();
 
     public ReportsPageTests()
@@ -68,6 +71,9 @@ public class ReportsPageTests : ComponentTestBase
         Services.AddSingleton(_reportService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_classificationService);
+        Services.AddSingleton(_placesService);
+        Services.AddScoped<FluentValidation.IValidator<RenamePlace>,
+            FinanceTracker.Contracts.Validation.RenamePlaceValidator>();
         Services.AddScoped<FluentValidation.IValidator<TagGroupSplit>,
             FinanceTracker.Contracts.Validation.TagGroupSplitValidator>();
         Services.AddSingleton(transactionsService);
@@ -435,6 +441,160 @@ public class ReportsPageTests : ComponentTestBase
         Savings = savings,
         Other = other
     };
+
+    [Test]
+    public async Task Places_ListsEachPlace_AndShowsTheFirst()
+    {
+        // Arrange
+        PlacesReturn(Place("Corner Shop", 12, 48m), Place("Bean Cafe", 1, 3.5m));
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("places");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Places");
+            await Assert.That(cut.Markup).Contains("12 visits, last on 20 Oct 2026");
+            await Assert.That(cut.Markup).Contains("1 visit, on 20 Oct 2026");
+            await Assert.That(cut.Find(".ft-list__row--selected").TextContent).Contains("Corner Shop");
+            await Assert.That(cut.FindAll("a").Any(static x =>
+                x.GetAttribute("href") == "Rules/new?place=Corner%20Shop")).IsTrue();
+            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Places_Search_ShowsOnlyThoseMatching()
+    {
+        // Arrange
+        PlacesReturn(Place("Corner Shop", 12, 48m), Place("Bean Cafe", 1, 3.5m));
+        IRenderedComponent<ReportsPage> cut = RenderPage("places");
+
+        // Act
+        cut.Find(".ft-search input").Input("bean");
+
+        // Assert
+        await Assert.That(cut.FindAll(".ft-list__row").Select(static x => x.QuerySelector(".text-truncate")!
+            .TextContent.Trim())).IsEquivalentTo(["Bean Cafe"]);
+    }
+
+    [Test]
+    public async Task Places_NoSpending_SaysSo()
+    {
+        // Arrange
+        PlacesReturn();
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("places");
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("No spending matches these filters");
+    }
+
+    [Test]
+    public async Task Places_RenameOrMerge_SavesTheNewName_AndShowsThePlacesAgain()
+    {
+        // Arrange
+        PlacesReturn(Place("Corner Shop", 12, 48m), Place("Bean Cafe", 1, 3.5m));
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ReportsPage> cut = RenderPage("places");
+
+        // Act
+        await cut.InvokeAsync(() => cut.FindAll("button")
+            .Single(static x => x.TextContent.Trim() == "Rename or merge").Click());
+        dialogs.WaitForElements(".mud-dialog input");
+        AngleSharp.Dom.IElement input = dialogs.Find(".mud-dialog input");
+        input.Input("Local shop");
+        input.Blur();
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
+            .Click());
+        cut.WaitForState(() => _placesService.ReceivedCalls().Any());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _placesService.Received(1).RenamePlaceAsync(
+                Arg.Is<RenamePlace>(static x => x.Place == "Corner Shop" && x.Name == "Local shop"),
+                Arg.Any<CancellationToken>());
+            await _reportService.Received(2).GetPlacesAsync(Arg.Any<FilterTransactions>(),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Places_TakeOut_GoesBackToThatBankName()
+    {
+        // Arrange
+        PlaceSummary merged = Place("Corner Shop", 12, 48m, "Corner Shop", "Corner Shop Express");
+        PlacesReturn(merged);
+        IRenderedComponent<ReportsPage> cut = RenderPage("places");
+
+        // Act
+        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Take out")
+            .Click());
+
+        // Assert
+        await _placesService.Received(1).ResetPlaceAsync(
+            Arg.Is<ResetPlace>(static x => x.BankName == "Corner Shop Express"), Arg.Any<CancellationToken>());
+    }
+
+    private void PlacesReturn(params PlaceSummary[] places) =>
+        _reportService.GetPlacesAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new PlacesReport
+            {
+                Months = [Period(new DateOnly(2026, 9, 1)), Period(new DateOnly(2026, 10, 1))],
+                Places = places
+            });
+
+    private static PlaceSummary Place(string name, int visits, decimal spent, params string[] bankNames) => new()
+    {
+        Name = name,
+        Visits = visits,
+        Spent = spent,
+        Average = Math.Round(spent / visits, 2),
+        LastVisit = new DateOnly(2026, 10, 20),
+        Monthly = [spent / 2, spent / 2],
+        BankNames = bankNames.Length > 0 ? bankNames : [name],
+        IsRenamed = bankNames.Length > 1
+    };
+
+    [Test]
+    public async Task Calendar_ShadesEachDay_MarksPaydays_AndCountsDownToTheNext()
+    {
+        // Arrange
+        _reportService.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new SpendingCalendar
+            {
+                From = new DateOnly(2026, 10, 1),
+                To = new DateOnly(2026, 11, 4),
+                Today = new DateOnly(2026, 11, 4),
+                Days =
+                [
+                    new SpendingDay { Date = new DateOnly(2026, 10, 3), Spent = 4m, Payments = 1 },
+                    new SpendingDay { Date = new DateOnly(2026, 10, 10), Spent = 80m, Payments = 3 }
+                ],
+                Paydays = [new DateOnly(2026, 10, 30)],
+                NextPayday = new DateOnly(2026, 11, 27)
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("calendar");
+
+        // Assert
+        AngleSharp.Dom.IElement busy = cut.Find("a[aria-label^='10 October']");
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Calendar");
+            await Assert.That(cut.Markup).Contains("Payday in 23 days, on Friday 27 November");
+            await Assert.That(busy.GetAttribute("aria-label")).IsEqualTo("10 October, £80.00 over 3 payments");
+            await Assert.That(busy.ClassList).Contains("heatmap__day--4");
+            await Assert.That(busy.GetAttribute("href")).IsEqualTo("Transactions#from=2026-10-10&to=2026-10-10");
+            await Assert.That(cut.Find("a[aria-label^='30 October']").ClassList).Contains("heatmap__day--payday");
+            await Assert.That(cut.Find("a[aria-label^='1 October']").ClassList).Contains("heatmap__day--0");
+            await Assert.That(cut.FindAll(".heatmap__month").Count).IsEqualTo(2);
+        }
+    }
 
     private IRenderedComponent<ReportsPage> RenderPage(string? breakdown)
     {

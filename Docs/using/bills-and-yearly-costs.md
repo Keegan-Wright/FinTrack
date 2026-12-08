@@ -27,6 +27,10 @@ When a bill's price changes, it's kept. Press **2 price changes** under a bill t
 
 Changing a bill's amount yourself is a correction, not a price change, so it isn't kept.
 
+Payments you link to a bill from before it started, e.g. a direct debit FinTrack only picked up recently, are kept
+with the bill but aren't counted towards its first payment. A price change that no single payment made is taken back
+at the next sync.
+
 ## Yearly costs
 
 **Yearly costs** lists what comes round less often than monthly, so it doesn't catch you out. For each one you see

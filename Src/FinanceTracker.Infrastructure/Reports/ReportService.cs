@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
@@ -11,11 +13,13 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
+using FinanceTracker.Infrastructure.Places;
 using FinanceTracker.Infrastructure.Reviews;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
@@ -339,6 +343,94 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         return CategoryComparisons.Build(months, month, against,
             CategorySpending.ByPeriod(inEither, customTags, calendar, timeZone),
             CategorySpending.TotalByPeriod(inEither, request.Filters.Tags, customTags, calendar, timeZone));
+    }
+
+    /// <inheritdoc/>
+    public async Task<PlacesReport> GetPlacesAsync(FilterTransactions request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        PayCalendar calendar =
+            await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
+
+        PayPeriod last = ReportRange.Last(request, calendar, timeZone, _timeProvider.Today);
+        (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
+            await GetTransactionsForReportAsync(ReportRange.ToRead(request, last, timeZone), context,
+                cancellationToken);
+        List<PayPeriod> months = ReportRange.Months(request, last, transactions, calendar, timeZone);
+
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        PlaceNamer namer = await PlaceBooks.ForUserAsync(context, UserId, cancellationToken);
+
+        return PlaceSums.Build(months, Spending(transactions, request.Tags, customTags, view, timeZone), namer);
+    }
+
+    /// <inheritdoc/>
+    public async Task<SpendingCalendar> GetSpendingCalendarAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        DateOnly today = _timeProvider.Today;
+        PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+
+        (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
+            await GetTransactionsForReportAsync(request, context, cancellationToken);
+
+        DateOnly? firstDay = null;
+        if (transactions.Count > 0)
+        {
+            firstDay = transactions.Min(static x => x.OccurredAt).LocalDayIn(timeZone);
+        }
+
+        List<(DateOnly Day, decimal Spent)> spending = [];
+        foreach (ITransactionFacts transaction in transactions)
+        {
+            decimal amount = Matching(transaction, request.Tags, customTags).Amount;
+            if (decimal.IsNegative(amount))
+            {
+                spending.Add((transaction.OccurredAt.LocalDayIn(timeZone), -amount));
+            }
+        }
+
+        return SpendingCalendars.Build(request, spending, firstDay, calendar, today, timeZone);
+    }
+
+    /// <summary>
+    /// What was spent, and where, for the Places report. Money moved to an account the user can't see isn't spent at
+    /// a place, and its description is its owner's to see.
+    /// </summary>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="tags">The tags the filters are about.</param>
+    /// <param name="customTags">The user's tag names, by id.</param>
+    /// <param name="view">The accounts in view.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    private static IEnumerable<PlaceSpend> Spending(IEnumerable<ITransactionFacts> transactions,
+        IReadOnlyCollection<string>? tags, IReadOnlyDictionary<Guid, string> customTags, AccountsInView view,
+        TimeZoneInfo timeZone)
+    {
+        foreach (ITransactionFacts transaction in transactions)
+        {
+            if (view.IsPrivateTransfer(transaction) || view.IsPossiblePrivateTransfer(transaction))
+            {
+                continue;
+            }
+
+            decimal amount = Matching(transaction, tags, customTags).Amount;
+            if (!decimal.IsNegative(amount))
+            {
+                continue;
+            }
+
+            yield return new PlaceSpend(transaction.Description, transaction.OccurredAt.LocalDayIn(timeZone),
+                -amount);
+        }
     }
 
     /// <summary>

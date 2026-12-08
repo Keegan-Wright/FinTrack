@@ -1,0 +1,28 @@
+/* Both actions beside the title, or under it on a phone */
+.places__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.places__names {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 16px;
+}
+
+/* The bank's name, with its undo straight after it */
+.places__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.places__name ::deep .places__name-text {
+    flex: 0 1 auto;
+    overflow-wrap: anywhere;
+}

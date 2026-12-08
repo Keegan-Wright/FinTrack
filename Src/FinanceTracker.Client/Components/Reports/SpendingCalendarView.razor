@@ -1,0 +1,124 @@
+@* The calendar view on the reports page. Each day in the filters' dates shaded by what was spent, darker for more,
+   with a key, the paydays marked and how long until the next. A day opens its transactions. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Calendar
+@using FinanceTracker.Contracts.Reports.Calendar
+
+<Section Title="Spending by day" Caption="Darker days are the ones you spent more on">
+    <Actions>
+        @if (SpendingCalendarWords.Countdown(Calendar) is { } countdown)
+        {
+            <span class="heatmap__countdown">
+                <MudIcon Icon="@Icons.Material.Outlined.Payments" Size="Size.Small" Color="Color.Primary"/>
+                <MudText Typo="Typo.body2">@countdown</MudText>
+            </span>
+        }
+    </Actions>
+    <ChildContent>
+        <div class="heatmap__key">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Less</MudText>
+            <span class="heatmap__swatch heatmap__day--0" title="Nothing spent"></span>
+            @for (int level = 1; level <= HeatmapScale.Levels; level++)
+            {
+                <span class="@($"heatmap__swatch heatmap__day--{level}")"
+                      title="@($"Up to {CurrencyFormatter.Format(_scale.Tops[level - 1])}")"></span>
+            }
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">More</MudText>
+            @if (Calendar.Paydays.Count > 0 || Calendar.NextPayday is not null)
+            {
+                <span class="heatmap__swatch heatmap__day--0 heatmap__day--payday" title="Payday"></span>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Payday</MudText>
+            }
+        </div>
+
+        <div class="heatmap__months">
+            @foreach (DateOnly month in SpendingCalendarWords.Months(Calendar))
+            {
+                <div class="heatmap__month">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">
+                        @month.ToString("MMMM yyyy", CultureInfo.CurrentCulture)
+                    </MudText>
+                    <div class="heatmap__grid">
+                        @foreach (string dayName in WeekdayNames)
+                        {
+                            <span class="heatmap__weekday" aria-hidden="true">@dayName</span>
+                        }
+                        @for (int blank = 0; blank < LeadingBlanks(month); blank++)
+                        {
+                            <span class="heatmap__blank"></span>
+                        }
+                        @for (DateOnly date = month; date.Month == month.Month; date = date.AddDays(1))
+                        {
+                            DateOnly day = date;
+                            if (day < Calendar.From || day > Calendar.To)
+                            {
+                                <span class="heatmap__day heatmap__day--outside" aria-hidden="true">@day.Day</span>
+                                continue;
+                            }
+
+                            SpendingDay? spent = _byDay.GetValueOrDefault(day);
+                            bool isPayday = _paydays.Contains(day);
+                            string label = SpendingCalendarWords.DayLabel(day, spent, isPayday);
+                            <a class="@DayClass(day, spent, isPayday)" title="@label"
+                               aria-label="@label" href="@SpendingCalendarWords.TransactionsLink(day)">@day.Day</a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The calendar.
+    /// </summary>
+    [Parameter, EditorRequired] public SpendingCalendar Calendar { get; set; } = null!;
+
+    private Dictionary<DateOnly, SpendingDay> _byDay = [];
+    private HashSet<DateOnly> _paydays = [];
+    private HeatmapScale _scale = new([]);
+
+    /// <summary>
+    /// The weekday headings, in the culture's order.
+    /// </summary>
+    private static IReadOnlyList<string> WeekdayNames =>
+        CalendarGrid.WeekdayNames(CultureInfo.CurrentCulture.DateTimeFormat);
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        _byDay = Calendar.Days.ToDictionary(static x => x.Date);
+        _paydays = [.. Calendar.Paydays];
+        _scale = new HeatmapScale(Calendar.Days.Select(static x => x.Spent));
+    }
+
+    /// <summary>
+    /// The empty cells before the month's first day.
+    /// </summary>
+    /// <param name="month">The month's first day.</param>
+    private static int LeadingBlanks(DateOnly month) =>
+        CalendarGrid.LeadingBlanks(month.ToDateTime(TimeOnly.MinValue),
+            CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+
+    /// <summary>
+    /// A day's classes, its shade, and whether it's payday or today.
+    /// </summary>
+    private string DayClass(DateOnly day, SpendingDay? spent, bool isPayday)
+    {
+        List<string> classes = ["heatmap__day", $"heatmap__day--{_scale.LevelOf(spent?.Spent ?? 0m)}"];
+        if (isPayday)
+        {
+            classes.Add("heatmap__day--payday");
+        }
+
+        if (day == Calendar.Today)
+        {
+            classes.Add("heatmap__day--today");
+        }
+
+        return string.Join(' ', classes);
+    }
+
+}

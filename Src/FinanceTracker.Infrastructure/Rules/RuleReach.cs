@@ -1,5 +1,7 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Infrastructure.Places;
 using Microsoft.EntityFrameworkCore;
 using DomainRule = FinanceTracker.Domain.Rules.Rule;
 
@@ -19,18 +21,25 @@ internal sealed class RuleReach
     /// <param name="othersByAccount">Who else can change each account, by account.</param>
     /// <param name="rulesByPerson">Each person's enabled rules.</param>
     /// <param name="rules">Every rule that may run.</param>
+    /// <param name="places">How each rule's owner names places.</param>
     private RuleReach(ILookup<Guid, Guid> othersByAccount, ILookup<Guid, DomainRule> rulesByPerson,
-        IReadOnlyList<DomainRule> rules)
+        IReadOnlyList<DomainRule> rules, PlaceBook places)
     {
         _othersByAccount = othersByAccount;
         _rulesByPerson = rulesByPerson;
         Rules = rules;
+        Places = places;
     }
 
     /// <summary>
     /// Every enabled rule that reaches one of the transactions.
     /// </summary>
     public IReadOnlyList<DomainRule> Rules { get; }
+
+    /// <summary>
+    /// How each rule's owner names places, for rules that look at the place.
+    /// </summary>
+    public PlaceBook Places { get; }
 
     /// <summary>
     /// The enabled rules that reach <paramref name="transaction"/>.
@@ -92,7 +101,7 @@ internal sealed class RuleReach
             .ToListAsync(cancellationToken);
 
         return new RuleReach(others.ToLookup(static x => x.AccountId, static x => x.Other),
-            rules.ToLookup(static x => x.UserId), rules);
+            rules.ToLookup(static x => x.UserId), rules, await PlaceBooks.ForAsync(context, people, cancellationToken));
     }
 
     /// <summary>

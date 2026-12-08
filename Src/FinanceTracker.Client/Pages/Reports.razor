@@ -2,15 +2,18 @@
 @page "/Reports/{BreakdownSlug}"
 
 @* Money in and out for the filtered transactions, over time, by account or by tag (IReportService), drilled into
-   from all time down to a day. Or each category against its average, two months side by side, or needs, wants and
-   savings month by month against the user's split. *@
+   from all time down to a day. Or each category against its average, two months side by side, needs, wants and
+   savings month by month against the user's split, where the user spends, place by place, or each day shaded by
+   what was spent. *@
 
 @using FinanceTracker.Client.Components.Reports
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Exports
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Places
 @using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Calendar
 @using FinanceTracker.Contracts.Reports.Compare
 @using FinanceTracker.Contracts.Reports.Groups
 @using FinanceTracker.Contracts.Reports.Trends
@@ -23,6 +26,7 @@
 
 @inject IReportService ReportService
 @inject IClassificationService ClassificationService
+@inject IPlacesService PlacesService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject ITransactionsService TransactionsService
@@ -60,6 +64,8 @@
             <MudTabPanel Text="Trends"/>
             <MudTabPanel Text="Compare"/>
             <MudTabPanel Text="Needs and wants"/>
+            <MudTabPanel Text="Places"/>
+            <MudTabPanel Text="Calendar"/>
         </MudTabs>
         <TransactionFilters AccountFilterItems="@Filters.Accounts"
                             CategoryFilterItems="@Filters.Categories"
@@ -98,6 +104,28 @@
             {
                 <CategoryComparisonView Report="@_comparison" MonthChanged="@ChangeCompareMonthAsync"
                                         AgainstChanged="@ChangeAgainstMonthAsync"/>
+            }
+        }
+        else if (_tab == ReportTab.Calendar)
+        {
+            if (_spendingCalendar is not null)
+            {
+                <SpendingCalendarView Calendar="@_spendingCalendar"/>
+            }
+        }
+        else if (_tab == ReportTab.Places)
+        {
+            if (_places is { Places.Count: > 0 })
+            {
+                <PlacesView Report="@_places" OnRename="@RenamePlaceAsync" OnReset="@ResetPlaceAsync"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No spending matches these filters.
+                    </MudText>
+                </Section>
             }
         }
         else if (_tab == ReportTab.NeedsAndWants)
@@ -187,8 +215,8 @@
 @code {
 
     /// <summary>
-    /// The view in the address, <c>accounts</c>, <c>tags</c>, <c>trends</c>, <c>compare</c> or <c>groups</c>, anything
-    /// else is over time.
+    /// The view in the address, <c>accounts</c>, <c>tags</c>, <c>trends</c>, <c>compare</c>, <c>groups</c>,
+    /// <c>places</c> or <c>calendar</c>, anything else is over time.
     /// </summary>
     [Parameter] public string? BreakdownSlug { get; set; }
 
@@ -208,6 +236,8 @@
     private TagGroupReport? _groups;
     private CategoryTrendsReport? _trends;
     private CategoryComparison? _comparison;
+    private PlacesReport? _places;
+    private SpendingCalendar? _spendingCalendar;
     private DateOnly? _compareMonth;
     private DateOnly? _againstMonth;
     private int _averageMonths = new TrendCategories().AverageMonths;
@@ -228,6 +258,8 @@
         ReportTab.Trends => "Looking for what's changed",
         ReportTab.Compare => "Putting the months side by side",
         ReportTab.NeedsAndWants => "Weighing up needs and wants",
+        ReportTab.Places => "Finding where you spend",
+        ReportTab.Calendar => "Shading in your days",
         _ => "Crunching the numbers"
     };
 
@@ -284,6 +316,8 @@
             "trends" => ReportTab.Trends,
             "compare" => ReportTab.Compare,
             "groups" => ReportTab.NeedsAndWants,
+            "places" => ReportTab.Places,
+            "calendar" => ReportTab.Calendar,
             _ => ReportTab.OverTime
         };
 
@@ -310,6 +344,8 @@
             ReportTab.Trends => "Reports/trends",
             ReportTab.Compare => "Reports/compare",
             ReportTab.NeedsAndWants => "Reports/groups",
+            ReportTab.Places => "Reports/places",
+            ReportTab.Calendar => "Reports/calendar",
             _ => "Reports"
         };
         NavigationManager.NavigateTo(slug);
@@ -350,7 +386,8 @@
         try
         {
             var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
-            if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants)
+            if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants or ReportTab.Places
+                or ReportTab.Calendar)
             {
                 await LoadViewAsync(tab, request, cancellationToken);
                 _subjects = [];
@@ -409,6 +446,12 @@
                 {
                     Filters = request, Month = _compareMonth, AgainstMonth = _againstMonth
                 }, cancellationToken);
+                break;
+            case ReportTab.Places:
+                _places = await ReportService.GetPlacesAsync(request, cancellationToken);
+                break;
+            case ReportTab.Calendar:
+                _spendingCalendar = await ReportService.GetSpendingCalendarAsync(request, cancellationToken);
                 break;
             default:
                 _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
@@ -559,6 +602,69 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// Renames a place in the dialog, or merges it into another, then shows the places again.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    private async Task RenamePlaceAsync(PlaceSummary place)
+    {
+        DialogParameters<RenamePlaceDialog> parameters = new()
+        {
+            { x => x.Place, place },
+            { x => x.OtherNames, (_places?.Places ?? []).Where(x => x != place).Select(static x => x.Name).ToList() }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<RenamePlaceDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not string name)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Renaming the place");
+            await PlacesService.RenamePlaceAsync(new RenamePlace { Place = place.Name, Name = name },
+                PageCancellation);
+            Snackbar.Add($"{place.Name} is {name} now", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't rename the place, try again", Severity.Error);
+            return;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await LoadAsync(quiet: true);
+    }
+
+    /// <summary>
+    /// Goes back to the bank's name for a place, then shows the places again.
+    /// </summary>
+    /// <param name="bankName">The bank's name for it.</param>
+    private async Task ResetPlaceAsync(string bankName)
+    {
+        try
+        {
+            SetLoadingState(true, "Going back to your bank's name");
+            await PlacesService.ResetPlaceAsync(new ResetPlace { BankName = bankName }, PageCancellation);
+            Snackbar.Add($"{bankName} has your bank's name again", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change the place's name, try again", Severity.Error);
+            return;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await LoadAsync(quiet: true);
     }
 
     /// <summary>

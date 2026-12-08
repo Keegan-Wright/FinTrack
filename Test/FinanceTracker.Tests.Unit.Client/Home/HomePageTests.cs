@@ -88,7 +88,11 @@ public class HomePageTests : ComponentTestBase
         // Arrange
         _healthService.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new HealthFigures
         {
-            Months = [new HealthMonth { Year = 2026, MonthNumber = 11, MoneyIn = 1000m, SavingsRate = 12 }]
+            Months = [new HealthMonth
+            {
+                Year = 2026, MonthNumber = 11, Start = new DateOnly(2026, 11, 1), End = new DateOnly(2026, 11, 30),
+                MoneyIn = 1000m, SavingsRate = 12
+            }]
         });
 
         // Act

@@ -5,38 +5,35 @@ using FinanceTracker.Domain.SavingsGoals;
 namespace FinanceTracker.Infrastructure.Health;
 
 /// <summary>
-/// How much a transaction saves, for the savings rate. Money moved into savings accounts counts, and money put into
-/// goals that track tags when it isn't moved to or from a savings account, so nothing is counted twice. A typed in
+/// How much a transaction saves, for the savings rate. Money moved into savings accounts counts, by the savings
+/// account's side, and money put into goals that track tags when it isn't moved to or from a savings account, so
+/// nothing is counted twice. A typed in
 /// goal isn't money moved, and a goal on a savings account is already in it.
 /// </summary>
 internal static class SavedAmounts
 {
     /// <summary>
     /// What <paramref name="transaction"/> moves into savings accounts, less than 0 for money taken out. A transfer
-    /// counts once, by its half on the savings account, or by the other half when that one isn't there.
+    /// counts by its half on the savings account, whoever marked it a transfer and whether or not its other half was
+    /// found, so each counts once. Savings accounts are always connected, so that half is always there. A move between
+    /// two savings accounts counts as nothing.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
     /// <param name="savingsAccountIds">The accounts that count as savings.</param>
     public static decimal IntoSavingsAccounts(ITransactionFacts transaction, IReadOnlySet<Guid> savingsAccountIds)
     {
-        if (transaction.Transfer is not { Decision: TransferDecision.Transfer, PartnerAccountId: { } partner } transfer)
+        if (transaction.Transfer is not { Decision: TransferDecision.Transfer } transfer ||
+            !savingsAccountIds.Contains(transaction.AccountId))
         {
             return 0m;
         }
 
-        bool onSavings = savingsAccountIds.Contains(transaction.AccountId);
-        bool toSavings = savingsAccountIds.Contains(partner);
-        if (onSavings && !toSavings)
+        if (transfer.PartnerAccountId is { } partner && savingsAccountIds.Contains(partner))
         {
-            return transaction.Amount;
+            return 0m;
         }
 
-        if (!onSavings && toSavings && transfer.PartnerTransactionId is null)
-        {
-            return -transaction.Amount;
-        }
-
-        return 0m;
+        return transaction.Amount;
     }
 
     /// <summary>

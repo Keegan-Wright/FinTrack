@@ -68,6 +68,7 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
 
         int matched = BillMatcher.Match(bills, transactions, timeZone, _timeProvider.UtcNow);
         await RebuildPriceHistoriesAsync(context, bills, transactions, timeZone, today, cancellationToken);
+        await ForgetPriceChangesNotPaidAsync(context, bills, transactions, timeZone, today, cancellationToken);
         int pricesChanged = FollowPrices(bills, transactions, from, timeZone, today);
 
         // After matching, so payments that now pay a bill aren't suggested as one
@@ -113,6 +114,8 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
 
         int matched = BillMatcher.Match(bills, transactions, _timeProvider.LocalTimeZone, _timeProvider.UtcNow);
         await RebuildPriceHistoriesAsync(context, bills, transactions, _timeProvider.LocalTimeZone,
+            _timeProvider.Today, cancellationToken);
+        await ForgetPriceChangesNotPaidAsync(context, bills, transactions, _timeProvider.LocalTimeZone,
             _timeProvider.Today, cancellationToken);
         FollowPrices(bills, transactions, from, _timeProvider.LocalTimeZone, _timeProvider.Today);
 
@@ -181,14 +184,7 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
             return;
         }
 
-        List<Guid> billIds = waiting.Select(static x => x.Id).ToList();
-        List<BankTransaction> stored = await context.BankTransactions.AsNoTracking()
-            .Where(x => x.BillPayment != null && x.BillPayment.BillId != null &&
-                        billIds.Contains(x.BillPayment.BillId.Value))
-            .ToListAsync(cancellationToken);
-
-        HashSet<Guid> loaded = transactions.Select(static x => x.Id).ToHashSet();
-        List<BankTransaction> payments = [.. transactions, .. stored.Where(x => !loaded.Contains(x.Id))];
+        List<BankTransaction> payments = await PaymentsOfAsync(context, waiting, transactions, cancellationToken);
 
         foreach (Bill bill in waiting)
         {
@@ -199,6 +195,57 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
 
             bill.RebuildPriceHistory(BillPriceHistory.FromPayments(paid, bill.TolerancePercent));
         }
+    }
+
+    /// <summary>
+    /// Takes back each bill's price changes that no payment made, see <see cref="Bill.ForgetPriceChangesNotPaid"/>.
+    /// Not for standing orders, whose changes are the bank's amounts.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="bills">The user's bills.</param>
+    /// <param name="transactions">The transactions loaded this run, whose matching is newer than what's stored.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task ForgetPriceChangesNotPaidAsync(FinanceTrackerContext context, List<Bill> bills,
+        List<BankTransaction> transactions, TimeZoneInfo timeZone, DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        List<Bill> changed = bills
+            .Where(static x => x.Source != BillSource.StandingOrder && x.PriceChanges.Count > 0)
+            .ToList();
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        List<BankTransaction> payments = await PaymentsOfAsync(context, changed, transactions, cancellationToken);
+        foreach (Bill bill in changed)
+        {
+            bill.ForgetPriceChangesNotPaid(
+                BillCalculator.Periods(bill, payments, bill.StartsOn, today, timeZone, today));
+        }
+    }
+
+    /// <summary>
+    /// The payments of <paramref name="bills"/>, those loaded this run in place of their stored copies, and the
+    /// stored ones from before it.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="bills">The bills.</param>
+    /// <param name="transactions">The transactions loaded this run.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<List<BankTransaction>> PaymentsOfAsync(FinanceTrackerContext context, List<Bill> bills,
+        List<BankTransaction> transactions, CancellationToken cancellationToken)
+    {
+        List<Guid> billIds = bills.Select(static x => x.Id).ToList();
+        List<BankTransaction> stored = await context.BankTransactions.AsNoTracking()
+            .Where(x => x.BillPayment != null && x.BillPayment.BillId != null &&
+                        billIds.Contains(x.BillPayment.BillId.Value))
+            .ToListAsync(cancellationToken);
+
+        HashSet<Guid> loaded = transactions.Select(static x => x.Id).ToHashSet();
+        return [.. transactions, .. stored.Where(x => !loaded.Contains(x.Id))];
     }
 
     /// <summary>

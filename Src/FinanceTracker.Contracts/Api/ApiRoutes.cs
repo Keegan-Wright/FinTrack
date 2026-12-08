@@ -173,6 +173,11 @@ public static class ApiRoutes
     public const string Health = "api/health";
 
     /// <summary>
+    /// <see cref="Services.IPlacesService"/>.
+    /// </summary>
+    public const string Places = "api/places";
+
+    /// <summary>
     /// <see cref="Services.IRulesService"/>.
     /// </summary>
     public const string Rules = "api/rules";

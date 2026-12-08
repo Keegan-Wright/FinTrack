@@ -101,6 +101,6 @@ internal static class ReportRange
     /// <summary>
     /// The day <paramref name="moment"/> falls on where the user is.
     /// </summary>
-    private static DateOnly LocalDay(DateTime moment, TimeZoneInfo timeZone) =>
+    public static DateOnly LocalDay(DateTime moment, TimeZoneInfo timeZone) =>
         DateTime.SpecifyKind(moment, DateTimeKind.Utc).LocalDayIn(timeZone);
 }

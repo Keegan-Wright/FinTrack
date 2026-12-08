@@ -70,6 +70,8 @@ internal static class HealthSums
             {
                 Year = period.Year,
                 MonthNumber = period.Month,
+                Start = period.Start,
+                End = period.End,
                 MoneyIn = month.MoneyIn,
                 Saved = month.Saved,
                 SavingsRate = Percent(month.Saved, month.MoneyIn),

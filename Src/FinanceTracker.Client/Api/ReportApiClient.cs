@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
@@ -72,5 +74,24 @@ public sealed class ReportApiClient : IReportService
             request, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<CategoryComparison>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<PlacesReport> GetPlacesAsync(FilterTransactions request, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/places", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<PlacesReport>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<SpendingCalendar> GetSpendingCalendarAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/spending-calendar",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<SpendingCalendar>(cancellationToken);
     }
 }

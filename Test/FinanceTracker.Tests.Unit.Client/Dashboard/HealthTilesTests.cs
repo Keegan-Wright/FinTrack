@@ -42,6 +42,39 @@ public class HealthTilesTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_MoreTakenOutOfSavings_SaysSoPlainly()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        HealthFigures figures = new() { Months = [Month(11, savingsRate: -11, saved: -465.02m)] };
+
+        // Act
+        IRenderedComponent<HealthTiles> cut = Render<HealthTiles>(p => p.Add(x => x.Figures, figures));
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("£465.02 more taken out of savings than put in");
+    }
+
+    [Test]
+    public async Task Render_MonthFromPayToPay_ShowsItsDates()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        HealthMonth november = new()
+        {
+            Year = 2026, MonthNumber = 11, Start = new DateOnly(2026, 10, 31), End = new DateOnly(2026, 11, 29),
+            MoneyIn = 2000m, Saved = 300m, SavingsRate = 15
+        };
+
+        // Act
+        IRenderedComponent<HealthTiles> cut = Render<HealthTiles>(p =>
+            p.Add(x => x.Figures, new HealthFigures { Months = [november] }));
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("31 Oct – 29 Nov, runway as of today");
+    }
+
+    [Test]
     public async Task Render_Pointers_AreListed()
     {
         // Arrange
@@ -82,12 +115,14 @@ public class HealthTilesTests : ComponentTestBase
         await Assert.That(HealthTiles.Months((decimal?)months)).IsEqualTo(expected);
     }
 
-    private static HealthMonth Month(int month, int savingsRate) => new()
+    private static HealthMonth Month(int month, int savingsRate, decimal saved = 300m) => new()
     {
         Year = 2026,
         MonthNumber = month,
+        Start = new DateOnly(2026, month, 1),
+        End = new DateOnly(2026, month, 1).AddMonths(1).AddDays(-1),
         MoneyIn = 2000m,
-        Saved = 300m,
+        Saved = saved,
         SavingsRate = savingsRate,
         EasyAccess = 4000m,
         SpendingAverage = 1200m,

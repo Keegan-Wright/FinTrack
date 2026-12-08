@@ -129,8 +129,10 @@ public class BillTests
     [Arguments(2026, 2, 7, 2026, 2, 10)]
     [Arguments(2026, 2, 14, 2026, 2, 10)]
     [Arguments(2026, 2, 26, 2026, 3, 10)]
-    [Arguments(2025, 12, 12, 2026, 1, 10)]
-    public async Task NearestDue_IsTheClosestDueDateNeverBeforeTheStart(int year, int month, int day, int dueYear,
+    [Arguments(2026, 1, 5, 2026, 1, 10)]
+    [Arguments(2025, 12, 12, 2025, 12, 10)]
+    [Arguments(2025, 11, 10, 2025, 11, 10)]
+    public async Task NearestDue_IsTheClosestDueDate_TheFirstForAPaymentJustBeforeIt(int year, int month, int day, int dueYear,
         int dueMonth, int dueDay) =>
         await Assert.That(Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10))
                 .NearestDue(new DateOnly(year, month, day)))
@@ -289,6 +291,68 @@ public class BillTests
             await Assert.That(bill.PriceChanges).IsEquivalentTo([
                 new BillPriceChange(new DateOnly(2026, 4, 10), 500m, 525m, FromPastPayments: false)
             ]);
+        }
+    }
+
+    [Test]
+    public async Task ForgetPriceChangesNotPaid_PaymentsAddedUp_PutsThePriceBack()
+    {
+        // Arrange, three payments of 690.24 once added up into the first period and followed as a price change
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 11, 10), amount: 690.24m);
+        DateOnly due = new(2026, 11, 10);
+        bill.FollowPrice(new BillPeriod(due, 690.24m, BillState.Changed, 1380.48m, due, [Guid.NewGuid()]));
+        bill.FollowPrice(new BillPeriod(due, 690.24m, BillState.Changed, 2070.72m, due, [Guid.NewGuid()]));
+        BillPeriod nowPaid = new(due, 690.24m, BillState.Paid, 690.24m, due, [Guid.NewGuid()]);
+
+        // Act
+        bool forgot = bill.ForgetPriceChangesNotPaid([nowPaid]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forgot).IsTrue();
+            await Assert.That(bill.PriceChanges).IsEmpty();
+            await Assert.That(bill.ExpectedAmount).IsEqualTo(690.24m);
+            await Assert.That(bill.Amounts).IsEquivalentTo([new BillAmount(due, 690.24m)]);
+        }
+    }
+
+    [Test]
+    public async Task ForgetPriceChangesNotPaid_ARealChange_IsKept()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+        BillPeriod changed = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
+            new DateOnly(2026, 3, 8), [Guid.NewGuid()]);
+        bill.FollowPrice(changed);
+
+        // Act
+        bool forgot = bill.ForgetPriceChangesNotPaid([changed]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forgot).IsFalse();
+            await Assert.That(bill.PriceChanges.Count).IsEqualTo(1);
+            await Assert.That(bill.ExpectedAmount).IsEqualTo(12.99m);
+        }
+    }
+
+    [Test]
+    public async Task ForgetPriceChangesNotPaid_NoPeriodPaidThatDay_IsKept()
+    {
+        // Arrange, e.g. the bank's amount for its next payment
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+        bill.FollowBankAmount(12.99m, new DateOnly(2026, 4, 10));
+
+        // Act
+        bool forgot = bill.ForgetPriceChangesNotPaid([]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forgot).IsFalse();
+            await Assert.That(bill.ExpectedAmount).IsEqualTo(12.99m);
         }
     }
 

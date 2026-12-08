@@ -79,6 +79,37 @@ public class HealthServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetHealthAsync_TransfersMarkedWithoutTheirOtherHalf_CountOnceBySavingsSide()
+    {
+        // Arrange, 300 in marked by the user with nothing paired, 100 out with each half linked only to the account
+        await SeedAccountsAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(2000m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("out", "current", Money(-300m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(300m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("back", "saver", Money(-100m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("back-in", "current", Money(100m, 6)));
+        await LinkAsync("out", static (x, at) => x.MarkAsTransfer(at));
+        await LinkAsync("in", static (x, at) => x.MarkAsTransfer(at));
+        Guid current = Scenario.AccountMappings["current"];
+        Guid saver = Scenario.AccountMappings["saver"];
+        await LinkAsync("back", (x, at) =>
+            x.DecideTransfer(TransferInfo.Matched(TransferReason.OwnAccountReference, null, current, at)));
+        await LinkAsync("back-in", (x, at) =>
+            x.DecideTransfer(TransferInfo.Matched(TransferReason.OwnAccountReference, null, saver, at)));
+
+        // Act
+        HealthFigures figures = await BuildSubject().GetHealthAsync(CancellationToken);
+
+        // Assert
+        HealthMonth june = figures.Months.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(june.Saved).IsEqualTo(200m);
+            await Assert.That(june.SavingsRate).IsEqualTo(10);
+        }
+    }
+
+    [Test]
     public async Task GetHealthAsync_TagGoal_CountsUnlessMovedToASavingsAccount()
     {
         // Arrange, the pot payment counts, the tagged move into the saver is counted there already

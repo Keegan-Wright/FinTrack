@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 
 namespace FinanceTracker.Tests.Unit.Domain.Rules;
@@ -183,6 +184,40 @@ public class RuleConditionTests
     public void New_BlankValue_Throws(string value) =>
         Assert.Throws<ArgumentException>(() =>
             _ = new RuleCondition(RuleField.Description, RuleOperator.Contains, value));
+
+    [Test]
+    public async Task Matches_Place_LooksAtTheCleanedName()
+    {
+        // Arrange
+        RuleCondition condition = new(RuleField.Place, RuleOperator.Equals, "grocer store");
+
+        // Act
+        bool matches = condition.Matches(Transaction("CARD PAYMENT TO GROCER STORE 123 ON 05 DEC"));
+
+        // Assert
+        await Assert.That(matches).IsTrue();
+    }
+
+    [Test]
+    public async Task Matches_RenamedPlace_UsesTheOwnersName()
+    {
+        // Arrange
+        RuleCondition condition = new(RuleField.Place, RuleOperator.Equals, "Weekly shop");
+        PlaceNamer places = new([new PlaceRename(UserId, "Grocer Store", "Weekly shop")]);
+
+        // Act
+        bool renamed = condition.Matches(Transaction("GROCER STORE 123"), places);
+        bool asTheBankNamesIt = condition.Matches(Transaction("GROCER STORE 123"));
+
+        // Assert
+        await Assert.That(renamed).IsTrue();
+        await Assert.That(asTheBankNamesIt).IsFalse();
+    }
+
+    [Test]
+    public void New_PlaceGreaterThan_Throws() =>
+        Assert.Throws<ArgumentException>(() =>
+            _ = new RuleCondition(RuleField.Place, RuleOperator.GreaterThan, "Grocer Store"));
 
     private static BankTransaction Transaction(string description = "GROCER STORE 123", decimal amount = -12.5m,
         TransactionMetadata? metadata = null, IReadOnlyCollection<string>? providerClassifications = null) =>

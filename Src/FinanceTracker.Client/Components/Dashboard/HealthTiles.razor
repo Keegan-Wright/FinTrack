@@ -1,19 +1,19 @@
 @* The dashboard's health figures. Savings rate, runway, fixed against flexible and debt to income, each with its
-   last months as a line, and any pointers under them. The figures are for the month just ended, runway is today's. *@
+   last months as a line, and any pointers under them. The figures are for the month just ended, named by its dates
+   when it runs from pay to pay, runway is today's. *@
 @using System.Globalization
+@using FinanceTracker.Client.Components.PayPeriods
 @using FinanceTracker.Contracts.Health
 
 @if (Figures is { Months.Count: > 0 })
 {
-    <Section Title="Health" Caption="@($"{MonthName(Last)}, runway as of today")">
+    <Section Title="Health" Caption="@($"{PeriodName(Last)}, runway as of today")">
         <ChildContent>
             <div class="health__tiles">
                 <div class="health__tile">
                     <div class="ft-label">Savings rate</div>
                     <MudText Typo="Typo.h5" Class="ft-money">@Percent(Last.SavingsRate)</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @($"{CurrencyFormatter.Format(Last.Saved)} saved of {CurrencyFormatter.Format(Last.MoneyIn)} in")
-                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@SavedCaption(Last)</MudText>
                     <HealthSparkline Points="@Points(static x => x.SavingsRate)" Name="Savings rate"
                                      Format="@FormatPercent"/>
                 </div>
@@ -84,6 +84,21 @@
     }
 
     /// <summary>
+    /// What was saved of what came in, e.g. <c>£300.00 saved of £2,000.00 in</c>, or when more came out of savings
+    /// than went in, <c>£465.02 more taken out of savings than put in</c>.
+    /// </summary>
+    /// <param name="month">The month.</param>
+    internal static string SavedCaption(HealthMonth month)
+    {
+        if (month.Saved < 0)
+        {
+            return $"{CurrencyFormatter.Format(-month.Saved)} more taken out of savings than put in";
+        }
+
+        return $"{CurrencyFormatter.Format(month.Saved)} saved of {CurrencyFormatter.Format(month.MoneyIn)} in";
+    }
+
+    /// <summary>
     /// Each month's value of a figure, for its chart.
     /// </summary>
     private List<HealthPoint> Points(Func<HealthMonth, decimal?> value) =>
@@ -116,8 +131,21 @@
 
     private static string FormatMonths(decimal value) => Months(value);
 
-    private static string MonthName(HealthMonth month) =>
-        new DateOnly(month.Year, month.MonthNumber, 1).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+    /// <summary>
+    /// The month's dates when it runs from pay to pay, e.g. <c>31 Oct – 29 Nov</c>, or its name for a calendar month,
+    /// e.g. <c>November 2026</c>.
+    /// </summary>
+    /// <param name="month">The month.</param>
+    internal static string PeriodName(HealthMonth month)
+    {
+        DateOnly first = new(month.Year, month.MonthNumber, 1);
+        if (month.Start == first && month.End == first.AddMonths(1).AddDays(-1))
+        {
+            return first.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+        }
+
+        return PayText.Period(month.Start, month.End);
+    }
 
     private static string ShortMonthName(HealthMonth month) =>
         new DateOnly(month.Year, month.MonthNumber, 1).ToString("MMM yy", CultureInfo.CurrentCulture);

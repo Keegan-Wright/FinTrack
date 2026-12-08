@@ -1,11 +1,13 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
+using FinanceTracker.Infrastructure.Places;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -137,12 +139,48 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         // Conditions test encrypted fields, so every transaction is loaded and checked once decrypted
         List<BankTransaction> transactions = await (await ChangeableAsync(context, cancellationToken))
             .ToListAsync(cancellationToken);
-        List<BankTransaction> reached = transactions.Where(rule.Reaches).ToList();
+        PlaceBook places = await PlaceBooks.ForAsync(context, [UserId], cancellationToken);
+        List<BankTransaction> reached = transactions.Where(x => rule.Reaches(x, places)).ToList();
 
         int changed = await ApplyAndRematchAsync(context, reached, cancellationToken);
         Logger.LogAppliedRuleToExisting(UserId, ruleId, reached.Count, changed);
         return changed;
     }
+
+    /// <inheritdoc/>
+    public async Task<int> ReapplyPlaceRulesAsync(CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Conditions are encrypted, so which look at the place is found once they're read
+        List<Rule> rules = await context.Rules.OwnedBy(UserId).AsNoTracking()
+            .Where(static x => x.IsEnabled)
+            .ToListAsync(cancellationToken);
+        List<Rule> placeRules = rules.Where(LooksAtThePlace).ToList();
+        if (placeRules.Count == 0)
+        {
+            return 0;
+        }
+
+        List<BankTransaction> transactions = await (await ChangeableAsync(context, cancellationToken))
+            .ToListAsync(cancellationToken);
+        PlaceBook places = await PlaceBooks.ForAsync(context, [UserId], cancellationToken);
+        List<BankTransaction> reached = transactions
+            .Where(x => placeRules.Exists(rule => rule.Reaches(x, places)))
+            .ToList();
+
+        int changed = await ApplyAndRematchAsync(context, reached, cancellationToken);
+        Logger.LogChangedTheir(UserId, "re-applied place rules to", "transactions");
+        return changed;
+    }
+
+    /// <summary>
+    /// Whether one of the rule's conditions looks at the place.
+    /// </summary>
+    /// <param name="rule">The rule.</param>
+    private static bool LooksAtThePlace(Rule rule) =>
+        rule.Conditions.Any(static x => x.Field == RuleField.Place);
 
     /// <inheritdoc/>
     public async Task<int> ReapplyToAccountsAsync(IReadOnlyCollection<Guid> accountIds,
@@ -245,7 +283,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
 
         foreach (BankTransaction transaction in transactions)
         {
-            RuleOutcome outcome = RuleEvaluator.Evaluate(reach.RulesFor(transaction), transaction);
+            RuleOutcome outcome = RuleEvaluator.Evaluate(reach.RulesFor(transaction), transaction, reach.Places);
             foreach (Guid ruleId in outcome.MatchedRuleIds)
             {
                 matches[ruleId] = matches.GetValueOrDefault(ruleId) + 1;

@@ -1,0 +1,96 @@
+/* The countdown beside the title, under it on a phone */
+.heatmap__countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.heatmap__key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 16px;
+}
+
+.heatmap__key ::deep .mud-typography + .heatmap__swatch.heatmap__day--payday {
+    margin-left: 12px;
+}
+
+.heatmap__swatch {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+}
+
+/* As many months side by side as fit, one on a phone */
+.heatmap__months {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 24px;
+}
+
+.heatmap__grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+}
+
+.heatmap__weekday {
+    font-size: 0.7rem;
+    text-align: center;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* Each day a square, its number small so the shade reads first */
+.heatmap__day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    color: var(--mud-palette-text-primary);
+    text-decoration: none;
+}
+
+a.heatmap__day:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+/* Shades of money out's colour, from the design's single value */
+.heatmap__day--0 {
+    background: var(--mud-palette-action-disabled-background);
+}
+
+.heatmap__day--1 {
+    background: color-mix(in srgb, var(--ft-money-out) 22%, transparent);
+}
+
+.heatmap__day--2 {
+    background: color-mix(in srgb, var(--ft-money-out) 45%, transparent);
+}
+
+.heatmap__day--3 {
+    background: color-mix(in srgb, var(--ft-money-out) 70%, transparent);
+}
+
+.heatmap__day--4 {
+    background: var(--ft-money-out);
+    color: var(--mud-palette-white);
+}
+
+.heatmap__day--payday {
+    box-shadow: inset 0 0 0 2px var(--mud-palette-primary);
+}
+
+.heatmap__day--today {
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.heatmap__day--outside {
+    color: var(--mud-palette-text-disabled);
+}

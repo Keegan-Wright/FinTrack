@@ -1,4 +1,6 @@
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
@@ -58,4 +60,21 @@ public interface IReportService
     /// </summary>
     Task<CategoryComparison> GetCategoryComparisonAsync(CompareCategories request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Where the user spends. Each place, named from the bank's descriptions with the user's renames, with its visits,
+    /// spending and spending each month in the filters' dates. Spending only, as on Trends.
+    /// </summary>
+    /// <param name="request">The filters, their dates say which months are covered.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<PlacesReport> GetPlacesAsync(FilterTransactions request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What was spent each day in the filters' dates, for the calendar heatmap, with the paydays and the next one.
+    /// Without a start it begins at the first transaction, without an end it runs to today. Spending only, as on
+    /// Trends.
+    /// </summary>
+    /// <param name="request">The filters.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<SpendingCalendar> GetSpendingCalendarAsync(FilterTransactions request, CancellationToken cancellationToken);
 }

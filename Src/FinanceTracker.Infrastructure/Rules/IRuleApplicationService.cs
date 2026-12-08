@@ -54,4 +54,13 @@ public interface IRuleApplicationService
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>How many transactions changed.</returns>
     Task<int> ReapplyToAccountsAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Applies the rules to every transaction the user's rules that look at the place reach, however old, once the
+    /// user has renamed or merged a place. So their tags follow the new name. Transfers are then re-matched around any
+    /// whose transfer answer changed.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many transactions changed, 0 when the user has no such rules.</returns>
+    Task<int> ReapplyPlaceRulesAsync(CancellationToken cancellationToken);
 }

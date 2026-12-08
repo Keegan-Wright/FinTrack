@@ -463,6 +463,51 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Places_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's shops
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/places");
+        await page.GetByText("What your bank calls it").WaitForAsync();
+        await page.Locator(".apexcharts-svg").First.WaitForAsync();
+        // Long enough for the bars to finish growing in
+        await page.WaitForTimeoutAsync(2000);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"places-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task SpendingCalendar_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's last three months
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        DateOnly from = new DateOnly(now.Year, now.Month, 1).AddMonths(-2);
+
+        // Act
+        await GoToAsync(page, $"/Reports/calendar#from={from:yyyy-MM-dd}");
+        await page.Locator(".heatmap__month").First.WaitForAsync();
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-calendar-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task MonthlyReview_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the monthly review docs, the month just ended

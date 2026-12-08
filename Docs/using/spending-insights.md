@@ -6,6 +6,8 @@ More ways to look at your spending, on the **Reports** page under Insights. Each
 - [Trends](#trends): what's changed against your average.
 - [Compare](#compare): two months side by side.
 - [Needs, wants and savings](#needs-wants-and-savings): your spending against the split you aim for.
+- [Places](#places): where you spend, shop by shop.
+- [Calendar](#calendar): each day shaded by what you spent, with your paydays.
 - [Health figures](#health-figures): four figures on the dashboard, and short pointers when one crosses a line.
 
 ## Trends
@@ -84,10 +86,65 @@ it's the calendar month.
 
 **Your split** changes what you aim for. The three have to add up to 100%.
 
+## Places
+
+**Places** shows where you spend. Each shop, cafe or company you paid is listed with how often you went, what you
+spent there and the average payment, the most spent first. Choose one to see what you spent there each month.
+
+![Places on the Reports page](../images/places-desktop.png)
+
+### How places are found
+
+A place is worked out from your bank's description of each payment. The parts that change from one payment to the
+next are taken off, so each visit to the same shop groups together:
+
+- how it was paid, e.g. "CARD PAYMENT TO" or "CONTACTLESS"
+- a payment service before the shop's name, e.g. "SQ \*"
+- dates and times, card numbers, store numbers and references
+- the country, the currency and the phone wallet, e.g. "GB" or "APPLE PAY"
+
+So "CARD PAYMENT TO CORNER SHOP 1234 ON 05 DEC" and "CONTACTLESS CORNER SHOP GB" are both **Corner Shop**. A name
+the bank writes in capitals is shown in title case.
+
+Places follow your dates, the same as Trends, and count spending only. Money back isn't taken off, and moving money
+between your own accounts is left out.
+
+### Renaming and merging
+
+Press **Rename or merge** to call a place something else. Choose another place's name to merge the two into one,
+e.g. when your bank names the same shop two ways. Under **What your bank calls it**, **Take out** splits a place back
+out of a merge, and **Use this name** undoes a rename.
+
+Your names are your own. Someone you share an account with names places their own way.
+
+### Rules for a place
+
+A rule can look at the place: choose **Place** in a rule's conditions, or press **Make a rule** on a place. The place
+is as you name it, so a rule for "Weekly shop" covers every place you've merged into it. When you rename or merge a
+place, your rules on places run again over your transactions, so their tags follow the new name.
+
+## Calendar
+
+**Calendar** shades each day by what you spent, darker for more, a month at a time with the newest first. It's a
+quick way to see your busy days, weekends that cost more, or the days after payday.
+
+![The calendar on the Reports page](../images/spending-calendar-desktop.png)
+
+- **The shades.** Your days with spending are split into four equal shares, so a few big days don't make the rest
+  look empty. The day you spent most on is always the darkest. Hover over a square in the key to see what each shade
+  goes up to. Grey days are ones with nothing spent.
+- **Paydays** have a ring round them, and the countdown to your next one is beside the title. Both show once FinTrack
+  has picked up your pay, the same as on the Budgets and Bills pages.
+- **A day** opens your transactions on that day.
+- **Your dates.** With no start date it begins at your first transaction, and with no end date it runs to today.
+- **Spending only**, as on [Trends](#trends). Money back isn't taken off, and moving money between your own accounts
+  is left out.
+
 ## Health figures
 
 The dashboard's **Health** card shows four figures for the month just ended, each with a small line of its last 12
-months. Runway is as of today. The card shows once there's a finished month with transactions in it.
+months. Runway is as of today. When your months run from payday to payday, the card shows the month's dates, e.g.
+"31 Oct – 29 Nov". The card shows once there's a finished month with transactions in it.
 
 ![The health figures on the dashboard](../images/health-tiles-desktop.png)
 
@@ -103,13 +160,17 @@ In a household, each of you sees the figures for what you can see.
 
 ### How saving is counted
 
-- **Moving money into a savings account** counts. Money taken back out comes off, so a month can be below nothing.
-  Moving money between two savings accounts doesn't count.
+- **Moving money into a savings account** counts. Money taken back out comes off, so a month can be below nothing,
+  shown as how much more was taken out than put in. Moving money between two savings accounts doesn't count.
+- **Each move counts once**, by its side on the savings account, whether FinTrack, a rule or you marked it a
+  transfer.
 - **A savings goal that tracks tags** counts its tagged transactions, unless the money went to or from a savings
   account, as that's counted already.
 - **A goal on a savings account** is counted through the account. A goal you type the amount of isn't counted, as
   typing a number doesn't move any money.
 - **Money in** leaves out transfers, the same as the reports.
+- **The month** is your pay period, payday to payday, once FinTrack has picked up your pay. Each payment counts in
+  the one period its date falls in.
 
 ### Savings accounts
 

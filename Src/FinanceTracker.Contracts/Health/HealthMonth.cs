@@ -21,6 +21,18 @@ public class HealthMonth
     public required int MonthNumber { get; init; }
 
     /// <summary>
+    /// Its first day, the payday it starts on when months run from pay to pay.
+    /// </summary>
+    [Description("The month's first day")]
+    public required DateOnly Start { get; init; }
+
+    /// <summary>
+    /// Its last day, the day before the next payday when months run from pay to pay.
+    /// </summary>
+    [Description("The month's last day")]
+    public required DateOnly End { get; init; }
+
+    /// <summary>
     /// Money in, transfers left out.
     /// </summary>
     [Description("Money in, transfers left out")]

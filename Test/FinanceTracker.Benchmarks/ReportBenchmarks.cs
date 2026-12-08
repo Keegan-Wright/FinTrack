@@ -1,13 +1,15 @@
 using BenchmarkDotNet.Attributes;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
+using FinanceTracker.Contracts.Places;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Benchmarks;
 
 /// <summary>
-/// Spending by tag, trends and comparisons, as the reports page asks for them.
+/// Spending by tag, trends, comparisons, places and the calendar, as the reports page asks for them.
 /// </summary>
 public class ReportBenchmarks
 {
@@ -52,6 +54,27 @@ public class ReportBenchmarks
     [Benchmark]
     public Task<CategoryComparison> CompareEverything() =>
         _services.Reports.GetCategoryComparisonAsync(new CompareCategories(), CancellationToken.None);
+
+    /// <summary>
+    /// Every place this year, named from each description.
+    /// </summary>
+    [Benchmark]
+    public Task<PlacesReport> PlacesThisYear() =>
+        _services.Reports.GetPlacesAsync(ThisYear(), CancellationToken.None);
+
+    /// <summary>
+    /// Every place over all the history, as the tab opens with no dates.
+    /// </summary>
+    [Benchmark]
+    public Task<PlacesReport> PlacesEverything() =>
+        _services.Reports.GetPlacesAsync(new FilterTransactions(), CancellationToken.None);
+
+    /// <summary>
+    /// Each day's spending over all the history, as the calendar tab opens with no dates.
+    /// </summary>
+    [Benchmark]
+    public Task<SpendingCalendar> CalendarEverything() =>
+        _services.Reports.GetSpendingCalendarAsync(new FilterTransactions(), CancellationToken.None);
 
     /// <summary>
     /// From the start of this year to now.

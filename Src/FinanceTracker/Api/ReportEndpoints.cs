@@ -1,4 +1,6 @@
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Places;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.Trends;
@@ -54,6 +56,16 @@ public static class ReportEndpoints
                         IReportService service, CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.GetCategoryComparisonAsync(request, cancellationToken)))
                 .Validated<CompareCategories>()
+                .ReadsOnly();
+
+            reports.MapPost("places", async Task<Ok<PlacesReport>> (FilterTransactions request,
+                    IReportService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetPlacesAsync(request, cancellationToken)))
+                .ReadsOnly();
+
+            reports.MapPost("spending-calendar", async Task<Ok<SpendingCalendar>> (FilterTransactions request,
+                    IReportService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetSpendingCalendarAsync(request, cancellationToken)))
                 .ReadsOnly();
 
             return api;

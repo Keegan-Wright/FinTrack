@@ -1,0 +1,244 @@
+@* The places view on the reports page. Each place spent at in the filters' dates, the most spent first, and the chosen
+   one's months as a chart, with what the bank calls it and ways to rename it or make a rule for it. *@
+@using ApexCharts
+@using FinanceTracker.Contracts.Places
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" lg="4">
+        <Section Title="Places" Caption="The most spent first" Class="h-100">
+            <Actions>
+                <SearchField @bind-Value="_search" Placeholder="Search places"/>
+            </Actions>
+            <ChildContent>
+                <div class="ft-list ft-list--scroll">
+                    @foreach (PlaceSummary place in Shown)
+                    {
+                        bool selected = ReferenceEquals(place, _selected);
+                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                             role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
+                             @onclick="@(() => Select(place))" @onkeyup="@(e => OnKeyUp(e, place))">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@place.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@PlaceWords.Visits(place)</MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@place.Spent" Typo="Typo.body1"/>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
+                                    @($"{CurrencyFormatter.Format(place.Average)} a visit")
+                                </MudText>
+                            </div>
+                        </div>
+                    }
+                    @if (!Shown.Any())
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            No places match "@_search".
+                        </MudText>
+                    }
+                </div>
+            </ChildContent>
+        </Section>
+    </MudItem>
+    <MudItem xs="12" lg="8">
+        @if (_selected is not null)
+        {
+            <div class="ft-stack">
+                <StatStrip>
+                    <Stat Label="Spent" Value="@_selected.Spent">@PlaceWords.Visits(_selected)</Stat>
+                    <Stat Label="A visit" Value="@_selected.Average">on average</Stat>
+                </StatStrip>
+
+                <Section Title="@_selected.Name" Caption="Spent there each month">
+                    <Actions>
+                        <div class="places__actions">
+                            <MudButton Variant="Variant.Outlined" Color="MudBlazor.Color.Primary"
+                                       StartIcon="@Icons.Material.Outlined.Edit"
+                                       OnClick="@(() => OnRename.InvokeAsync(_selected))">
+                                Rename or merge
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="MudBlazor.Color.Primary"
+                                       StartIcon="@Icons.Material.Outlined.Rule"
+                                       Href="@PlaceWords.RuleLink(_selected)">
+                                Make a rule
+                            </MudButton>
+                        </div>
+                    </Actions>
+                    <ChildContent>
+                        @if (Report.Months.Count > 1)
+                        {
+                            @* Keyed on the options, rebuilt for another place or a dark mode toggle, so it redraws *@
+                            <LoadingFrame Loading="@(!_drawn)" Message="Drawing its months" MinHeight="@ChartHeight">
+                                <ApexChart @key="_options" TItem="TrendPoint" Options="@_options"
+                                           Height="@ChartHeight" OnRendered="@(() => _drawn = true)">
+                                    <ApexPointSeries TItem="TrendPoint" Items="@_points" Name="Spent"
+                                                     SeriesType="SeriesType.Bar" XValue="@(static x => x.Label)"
+                                                     YValue="@(static x => x.Spent)"/>
+                                </ApexChart>
+                            </LoadingFrame>
+                        }
+
+                        <div class="places__names">
+                            <MudText Typo="Typo.subtitle2">What your bank calls it</MudText>
+                            @foreach (string bankName in _selected.BankNames)
+                            {
+                                <div class="places__name">
+                                    <MudText Typo="Typo.body2" Class="places__name-text">@bankName</MudText>
+                                    @if (!string.Equals(bankName, _selected.Name, StringComparison.Ordinal))
+                                    {
+                                        <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary" Size="MudBlazor.Size.Small"
+                                                   StartIcon="@Icons.Material.Outlined.Undo"
+                                                   OnClick="@(() => OnReset.InvokeAsync(bankName))">
+                                            @PlaceWords.ResetLabel(_selected)
+                                        </MudButton>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </ChildContent>
+                </Section>
+            </div>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    private const int ChartHeight = 280;
+
+    /// <summary>
+    /// The most month labels on a wider screen's axis, for long dates.
+    /// </summary>
+    private const int MaxAxisLabels = 12;
+
+    /// <summary>
+    /// The most month labels on a phone's axis.
+    /// </summary>
+    private const int MaxPhoneAxisLabels = 4;
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// The report, with at least one place.
+    /// </summary>
+    [Parameter, EditorRequired] public PlacesReport Report { get; set; } = null!;
+
+    /// <summary>
+    /// The user asks to rename a place, or merge it into another.
+    /// </summary>
+    [Parameter] public EventCallback<PlaceSummary> OnRename { get; set; }
+
+    /// <summary>
+    /// The user asks to go back to the bank's name for a place, by that name.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnReset { get; set; }
+
+    private string _search = string.Empty;
+    private PlaceSummary? _selected;
+    private List<TrendPoint> _points = [];
+    private ApexChartOptions<TrendPoint> _options = new();
+    private PlacesReport? _builtFrom;
+    private bool? _optionsDarkMode;
+    private bool _drawn;
+
+    /// <summary>
+    /// The places whose name or bank names have what's searched for.
+    /// </summary>
+    private IEnumerable<PlaceSummary> Shown => Report.Places.Where(x => PlaceWords.Matches(x, _search));
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_builtFrom, Report))
+        {
+            _builtFrom = Report;
+
+            // The same place again after a refresh or rename, otherwise the first
+            PlaceSummary? same = PlaceWords.SameAs(Report.Places, _selected);
+            Select(same ?? Report.Places.FirstOrDefault());
+            return;
+        }
+
+        if (_optionsDarkMode != IsDarkMode)
+        {
+            Redraw();
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="place"/>'s months.
+    /// </summary>
+    /// <param name="place">The place, null for none.</param>
+    private void Select(PlaceSummary? place)
+    {
+        _selected = place;
+        _points = [];
+        if (place is not null)
+        {
+            _points = Report.Months
+                .Select((month, index) => new TrendPoint(TrendWords.ShortMonthName(month), place.Monthly[index], null))
+                .ToList();
+        }
+
+        Redraw();
+    }
+
+    /// <summary>
+    /// Opens a place with Enter or Space.
+    /// </summary>
+    private void OnKeyUp(KeyboardEventArgs e, PlaceSummary place)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            Select(place);
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the chart's options, so it draws again.
+    /// </summary>
+    private void Redraw()
+    {
+        _optionsDarkMode = IsDarkMode;
+        _options = CreateOptions();
+        _drawn = false;
+    }
+
+    /// <summary>
+    /// The chart's options, a bar each month.
+    /// </summary>
+    private ApexChartOptions<TrendPoint> CreateOptions()
+    {
+        ApexChartOptions<TrendPoint> options = ChartDefaults.Create<TrendPoint>(IsDarkMode);
+        options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode)];
+        options.PlotOptions = new PlotOptions
+        {
+            Bar = new PlotOptionsBar { ColumnWidth = "60%", BorderRadius = 2 }
+        };
+        options.Xaxis = new XAxis
+        {
+            TickAmount = Math.Min(_points.Count, MaxAxisLabels),
+            Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
+        };
+
+        // Tilted on a phone even when only a few, as bars leave month names no room side by side
+        XAxis phoneAxis = ChartDefaults.PhoneXAxis(Math.Min(_points.Count, MaxPhoneAxisLabels));
+        phoneAxis.Labels.RotateAlways = true;
+        options.Responsive =
+        [
+            new Responsive<TrendPoint>
+            {
+                Breakpoint = ChartDefaults.PhoneBreakpoint,
+                Options = new ApexChartOptions<TrendPoint> { Xaxis = phoneAxis }
+            }
+        ];
+        return options;
+    }
+
+}

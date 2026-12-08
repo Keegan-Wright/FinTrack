@@ -33,5 +33,15 @@ public enum ReportTab
     /// <summary>
     /// Needs, wants and savings against the user's split.
     /// </summary>
-    NeedsAndWants
+    NeedsAndWants,
+
+    /// <summary>
+    /// Where the user spends, place by place.
+    /// </summary>
+    Places,
+
+    /// <summary>
+    /// Each day shaded by what was spent.
+    /// </summary>
+    Calendar
 }
