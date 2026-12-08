@@ -60,11 +60,12 @@ public static class ExportEndpoints
                         cancellationToken),
                     "application/pdf", ExportFileNames.YearReview(year, taxYear == true)));
 
-            // A PDF of the reports page's breakdown for its filters, POST as the filters go in the body
+            // A PDF of a report on the reports page for its filters, POST as the filters go in the body
             exports.MapPost("report", (ExportReport request, IExportsService service, TimeProvider timeProvider,
                     CancellationToken cancellationToken) =>
                 TypedResults.Stream(stream => service.WriteReportAsync(request, stream, cancellationToken),
-                    "application/pdf", ExportFileNames.Report(request.Breakdown, timeProvider.GetLocalNow())));
+                    "application/pdf", ExportFileNames.Report(request.Breakdown, timeProvider.GetLocalNow())))
+                .Validated<ExportReport>();
 
             return api;
         }

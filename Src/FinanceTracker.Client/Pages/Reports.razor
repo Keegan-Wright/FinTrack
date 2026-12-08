@@ -43,15 +43,11 @@
         <SharingViewSwitch/>
     </Actions>
     <FileActions>
-        @* Only the breakdowns have a PDF *@
-        @if (Breakdown is not null)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.PictureAsPdf"
-                       Disabled="@(_loading || _exporting || !HasTransactions)" OnClick="@ExportAsync">
-                @(_exporting ? "Exporting" : "Export PDF")
-            </MudButton>
-        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.PictureAsPdf"
+                   Disabled="@(_loading || _exporting || !HasSomethingToExport)" OnClick="@ExportAsync">
+            @(_exporting ? "Exporting" : "Export PDF")
+        </MudButton>
     </FileActions>
     <ChildContent>
         @* Tabs as links, each view has its own address. They scroll sideways where they don't fit *@
@@ -264,14 +260,18 @@
     };
 
     /// <summary>
-    /// The breakdown shown, null for the needs and wants view, which isn't one.
+    /// The report shown, for its PDF.
     /// </summary>
-    private ReportBreakdown? Breakdown => _tab switch
+    private ReportBreakdown ShownReport => _tab switch
     {
-        ReportTab.OverTime => ReportBreakdown.OverTime,
         ReportTab.ByAccount => ReportBreakdown.ByAccount,
         ReportTab.ByTag => ReportBreakdown.ByTag,
-        _ => null
+        ReportTab.Trends => ReportBreakdown.Trends,
+        ReportTab.Compare => ReportBreakdown.Compare,
+        ReportTab.NeedsAndWants => ReportBreakdown.NeedsAndWants,
+        ReportTab.Places => ReportBreakdown.Places,
+        ReportTab.Calendar => ReportBreakdown.Calendar,
+        _ => ReportBreakdown.OverTime
     };
 
     /// <inheritdoc/>
@@ -537,21 +537,32 @@
     }
 
     /// <summary>
-    /// Whether any account or tag has transactions.
+    /// Whether the report shown has anything to put in a PDF.
     /// </summary>
-    private bool HasTransactions => _subjects.Any(static x => x.TotalTransactions > 0);
+    private bool HasSomethingToExport => _tab switch
+    {
+        ReportTab.Trends => _trends is { Categories.Count: > 0 },
+        ReportTab.Compare => _comparison is { Against: not null },
+        ReportTab.NeedsAndWants => _groups is { HasGroupedTags: true, Months.Count: > 0 },
+        ReportTab.Places => _places is { Places.Count: > 0 },
+        ReportTab.Calendar => _spendingCalendar is not null,
+        _ => _subjects.Any(static x => x.TotalTransactions > 0)
+    };
 
     /// <summary>
-    /// Saves a PDF of the breakdown shown, for the filters applied.
+    /// Saves a PDF of the report shown, for the filters and choices applied.
     /// </summary>
     private async Task ExportAsync()
     {
-        if (Breakdown is not { } breakdown)
+        ReportBreakdown breakdown = ShownReport;
+        ExportReport report = new()
         {
-            return;
-        }
-
-        ExportReport report = new() { Breakdown = breakdown, Filters = _filters.ToRequest(TimeProvider.LocalTimeZone) };
+            Breakdown = breakdown,
+            Filters = _filters.ToRequest(TimeProvider.LocalTimeZone),
+            AverageMonths = _averageMonths,
+            Month = _compareMonth,
+            AgainstMonth = _againstMonth
+        };
         _exporting = true;
         try
         {

@@ -1,4 +1,4 @@
-using FinanceTracker.Client.Components.Reports;
+using FinanceTracker.Contracts.Reports.Calendar;
 
 namespace FinanceTracker.Tests.Unit.Client.Reports;
 

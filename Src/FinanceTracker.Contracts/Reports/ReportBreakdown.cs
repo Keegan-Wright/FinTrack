@@ -1,7 +1,7 @@
 namespace FinanceTracker.Contracts.Reports;
 
 /// <summary>
-/// How the reports page splits the transactions, each one a report from the server, and the PDF of it.
+/// Each report the reports page shows, from the server, and the PDF of it.
 /// </summary>
 public enum ReportBreakdown
 {
@@ -18,5 +18,30 @@ public enum ReportBreakdown
     /// <summary>
     /// One report per tag.
     /// </summary>
-    ByTag
+    ByTag,
+
+    /// <summary>
+    /// Each category's last month against its average over the months before.
+    /// </summary>
+    Trends,
+
+    /// <summary>
+    /// Spending by category in two months side by side.
+    /// </summary>
+    Compare,
+
+    /// <summary>
+    /// Needs, wants and savings as shares of money in, and each month's spending by group.
+    /// </summary>
+    NeedsAndWants,
+
+    /// <summary>
+    /// Each place spent at, the most spent first.
+    /// </summary>
+    Places,
+
+    /// <summary>
+    /// Spending by day as a calendar, darker for more.
+    /// </summary>
+    Calendar
 }

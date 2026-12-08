@@ -1,4 +1,4 @@
-namespace FinanceTracker.Client.Components.Reports;
+namespace FinanceTracker.Contracts.Reports.Calendar;
 
 /// <summary>
 /// How dark each day is on the calendar heatmap. Days with spending are split into four equal shares by what was
