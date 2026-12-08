@@ -124,6 +124,35 @@ public class ReportsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task ExportPdf_Trends_SavesThemWithTheAverageShown()
+    {
+        // Arrange
+        _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
+            .Returns(new CategoryTrendsReport
+            {
+                AverageMonths = 3,
+                Months = [Period(new DateOnly(2026, 9, 1)), Period(new DateOnly(2026, 10, 1))],
+                Categories = [TrendLine("Groceries", 300m, 320m, -6, 2)]
+            });
+        IRenderedComponent<ReportsPage> cut = RenderPage("trends");
+        cut.WaitForState(() => cut.Markup.Contains("Groceries", StringComparison.Ordinal));
+
+        // Act
+        await cut.InvokeAsync(() => ExportButton(cut).Click());
+
+        // Assert
+        cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+        JSRuntimeInvocation saved = JSInterop.Invocations.Single(static x => x.Identifier == "ftDownloadFile");
+        using (Assert.Multiple())
+        {
+            await _exportsService.Received(1).WriteReportAsync(
+                Arg.Is<ExportReport>(static x => x.Breakdown == ReportBreakdown.Trends && x.AverageMonths == 3),
+                Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+            await Assert.That(saved.Arguments[0]).IsEqualTo("fintrack-report-trends-2026-11-04.pdf");
+        }
+    }
+
+    [Test]
     public async Task ExportPdf_NothingToShow_CantBePressed()
     {
         // Arrange: nothing over time
@@ -152,7 +181,7 @@ public class ReportsPageTests : ComponentTestBase
     }
 
     [Test]
-    public async Task NeedsAndWants_ShowsTheLatestMonthAgainstTheSplit_WithNoPdf()
+    public async Task NeedsAndWants_ShowsTheLatestMonthAgainstTheSplit_WithAPdf()
     {
         // Arrange
         GroupsReturn(Report(hasGroupedTags: true, Month(2026, 10, moneyIn: 2000m, needs: 1100m, wants: 500m,
@@ -169,7 +198,7 @@ public class ReportsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("55% of money in, aiming for 50%");
             await Assert.That(cut.Markup).Contains("25% of money in, aiming for 30%");
             await Assert.That(cut.Markup).Contains("15% of money in, aiming for 20%");
-            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+            await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsFalse();
             await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Needs and wants");
         }
     }
@@ -280,7 +309,7 @@ public class ReportsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("6% below average");
             await Assert.That(cut.Find(".ft-list__row--selected").TextContent).Contains("Eating out");
             await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Trends");
-            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+            await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsFalse();
         }
     }
 
@@ -460,7 +489,7 @@ public class ReportsPageTests : ComponentTestBase
             await Assert.That(cut.Find(".ft-list__row--selected").TextContent).Contains("Corner Shop");
             await Assert.That(cut.FindAll("a").Any(static x =>
                 x.GetAttribute("href") == "Rules/new?place=Corner%20Shop")).IsTrue();
-            await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Export PDF")).IsFalse();
+            await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsFalse();
         }
     }
 

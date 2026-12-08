@@ -3,8 +3,11 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Health;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -32,6 +35,9 @@ public class EmptyResultTests : AiToolTestBase
             .Returns(AsyncEnumerable.Empty<SpentInCategoryReport>());
         reports.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
+        reports.GetPlacesAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>()).Returns(new PlacesReport());
+        reports.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new SpendingCalendar());
         IBillsService bills = Substitute.For<IBillsService>();
         bills.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview { Month = new DateOnly(2026, 5, 1) });
@@ -60,6 +66,9 @@ public class EmptyResultTests : AiToolTestBase
         Services.AddSingleton(Substitute.For<ICalendarService>());
         Services.AddSingleton(Substitute.For<IRulesService>());
         Services.AddSingleton(Substitute.For<IClassificationService>());
+        IHealthService health = Substitute.For<IHealthService>();
+        health.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new HealthFigures());
+        Services.AddSingleton(health);
     }
 
     [Test]
@@ -81,6 +90,9 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_days", """{"from":"2026-05-01"}""", "nothing on those days")]
     [Arguments("get_events", "{}", "no events in FinTrack")]
     [Arguments("get_rules", "{}", "no rules in FinTrack")]
+    [Arguments("get_places", "{}", "No transactions matched")]
+    [Arguments("get_daily_spending", "{}", "Nothing was spent")]
+    [Arguments("get_health", "{}", "no finished months")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

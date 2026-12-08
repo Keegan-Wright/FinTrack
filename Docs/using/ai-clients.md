@@ -38,6 +38,7 @@ when one's made work the same as for [API tokens](api-tokens.md).
 | Banks and accounts | Your connected banks and when each needs renewing. Your accounts and cards, with their latest balances and their balances over time. Standing orders and direct debits. |
 | Transactions | Searching them by text, dates, bank, account, tag, amount and direction. Their tags, transfers, splits, and the bill or debt each pays. |
 | Spending | Totals, breakdowns and comparisons between periods, for some banks, accounts, tags or a shop only. |
+| Insights | The reports page's trends, two months compared by category, needs and wants against your split, places and spending by day. Your health figures from the dashboard. |
 | Plans | Budgets and what each covers, bills and subscriptions, debts and their payments, savings goals, net worth, how this payday's money is shared out. Your balance forecast day by day and what's safe to spend until payday. |
 | Days | What happened, or is due, on a day. Your calendar events. Your pay and when it's next expected. |
 | Rules | What each of your rules looks for and does. |

@@ -10,6 +10,17 @@ More ways to look at your spending, on the **Reports** page under Insights. Each
 - [Calendar](#calendar): each day shaded by what you spent, with your paydays.
 - [Health figures](#health-figures): four figures on the dashboard, and short pointers when one crosses a line.
 
+Each tab has **Export PDF**, which saves what the tab shows for your filters, as the other reports do:
+
+- **Trends.** Every category against its average, with the average you chose, then charts of the six furthest from it.
+- **Compare.** The two months you chose, all your spending first.
+- **Needs and wants.** The latest month against your split, then every month by group.
+- **Places.** Every place, the most spent first, with its visits and what a visit costs.
+- **Calendar.** Each month shaded as on the page, with the key, your paydays and the countdown to the next.
+
+It can't be pressed while there's nothing to show, such as trends for dates in one month, or needs and wants before
+your tags are grouped.
+
 ## Trends
 
 **Trends** looks for what's changed. Each category's spending in the last month of your dates is set against what
