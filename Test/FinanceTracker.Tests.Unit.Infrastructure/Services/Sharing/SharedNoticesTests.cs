@@ -150,7 +150,7 @@ public class SharedNoticesTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task ALargePaymentFromASharedAccount_TellsAlex()
+    public async Task ALargePaymentFromASharedAccount_TellsAlexItsSomewhereNew()
     {
         // Arrange
         using CultureScope culture = new();
@@ -165,8 +165,8 @@ public class SharedNoticesTests : InfrastructureTestBase
 
         // Assert
         await Assert.That(_raised).IsEquivalentTo([
-            (UserOf(Alex), NotificationKind.LargeTransaction,
-                "£750.00 paid to SOFA SHOP")
+            (UserOf(Alex), NotificationKind.LargeSpendSomewhereNew,
+                "£750.00 paid somewhere new, Sofa Shop")
         ]);
     }
 

@@ -1,0 +1,216 @@
+@page "/Owed"
+@* Money the user expects back for payments, still to come first, then what came back (IMoneyOwedService). They say
+   they expect it from a transaction's menu; FinTrack ticks it off when it comes in. *@
+@using FinanceTracker.Client.Components.MoneyOwed
+@using FinanceTracker.Contracts.MoneyOwed
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IMoneyOwedService MoneyOwedService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Owed to you</PageTitle>
+<PageHeader Title="Owed to you" Subtitle="@Subtitle"/>
+
+<LoadingFrame Loading="@_loading" Message="Gathering what you're owed" MinHeight="320" Cover="false">
+    @if (!_loading)
+    {
+        <div class="ft-stack">
+            <Section Title="Still to come" Caption="Ticked off when money in of about the same amount arrives">
+                @if (Waiting.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Nothing to come. On a payment in Transactions, choose Expecting money back from its menu.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-list">
+                        @foreach (OwedMoney owed in Waiting)
+                        {
+                            <div class="ft-list__row" @key="owed.Id">
+                                <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
+                                              OnRemove="@(() => RemoveAsync(owed))"/>
+                            </div>
+                        }
+                    </div>
+                }
+            </Section>
+
+            @if (Back.Count > 0)
+            {
+                <Section Title="Came back" Caption="If it was matched to the wrong money in, choose Change">
+                    <div class="ft-list">
+                        @foreach (OwedMoney owed in Back)
+                        {
+                            <div class="ft-list__row" @key="owed.Id">
+                                <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
+                                              OnRemove="@(() => RemoveAsync(owed))"/>
+                            </div>
+                        }
+                    </div>
+                </Section>
+            }
+        </div>
+    }
+</LoadingFrame>
+
+@code {
+
+    private List<OwedMoney> _owed = [];
+    private bool _loading = true;
+    private bool _loaded;
+
+    /// <summary>
+    /// What's still to come, by the day it's due.
+    /// </summary>
+    private List<OwedMoney> Waiting => _owed.Where(static x => x.BackOn is null).ToList();
+
+    /// <summary>
+    /// What came back, newest first.
+    /// </summary>
+    private List<OwedMoney> Back => _owed.Where(static x => x.BackOn is not null).ToList();
+
+    /// <summary>
+    /// How many are still to come.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            int waiting = Waiting.Count;
+            if (_loading || waiting == 0)
+            {
+                return "Money you expect back for payments";
+            }
+
+            if (waiting == 1)
+            {
+                return "1 still to come";
+            }
+
+            return $"{waiting} still to come";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        // The prerender shows the spinner, the browser loads the list once it's interactive
+        if (RendererInfo.IsInteractive && !_loaded)
+        {
+            _loaded = true;
+            await LoadAsync();
+            _loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Shows what the sync ticked off.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads everything the user is owed.
+    /// </summary>
+    private async Task LoadAsync() =>
+        _owed = await MoneyOwedService.GetOwedAsync(PageCancellation).ToListAsync(PageCancellation);
+
+    /// <summary>
+    /// Asks which money in brought <paramref name="owed"/> back, or whether it came another way, then ticks it off.
+    /// For one already back, changes what brought it.
+    /// </summary>
+    private async Task TickOffAsync(OwedMoney owed)
+    {
+        List<MoneyInChoice> choices;
+        try
+        {
+            SetLoadingState(true, "Looking for money in");
+            choices = await MoneyOwedService.GetMoneyInAsync(owed.Id, PageCancellation).ToListAsync(PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't look for money in, try again", Severity.Error);
+            return;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        DialogParameters<MoneyBackDialog> parameters = new()
+        {
+            { x => x.Owed, owed },
+            { x => x.Choices, choices }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<MoneyBackDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await MoneyOwedService.TickOffAsync(owed.Id, (TickOffMoneyBack)result.Data!, PageCancellation);
+            await LoadAsync();
+            string done = "ticked off";
+            if (owed.BackOn is not null)
+            {
+                done = "changed";
+            }
+
+            Snackbar.Add($"{MoneyOwedText.What(owed)} {done}", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't update that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Stops watching for <paramref name="owed"/> once the user confirms.
+    /// </summary>
+    private async Task RemoveAsync(OwedMoney owed)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {MoneyOwedText.What(owed)}?",
+            "FinTrack stops watching for it and you won't be notified about it.", yesText: "Remove",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Removing");
+            await MoneyOwedService.RemoveAsync(owed.Id, PageCancellation);
+            _owed.RemoveAll(x => x.Id == owed.Id);
+            Snackbar.Add($"{MoneyOwedText.What(owed)} removed", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't remove that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

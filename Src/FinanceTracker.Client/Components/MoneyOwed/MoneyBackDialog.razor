@@ -1,0 +1,105 @@
+@* Which money in brought back what the user expected, or that it came another way, e.g. in cash. Also changes it
+   when FinTrack matched the wrong money in. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts.MoneyOwed
+
+<DialogBase TResponse="TickOffMoneyBack" Title="How did it come back?" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <div class="ft-money-back">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@MoneyOwedText.For(Owed).</MudText>
+
+            <MudSelect T="Guid" Label="Came back as" @bind-Value="_moneyIn" ToStringFunc="@Name"
+                       HelperText="@HelperText">
+                @foreach (MoneyInChoice choice in Choices)
+                {
+                    <MudSelectItem T="Guid" Value="@choice.TransactionId">@MoneyOwedText.Choice(choice)</MudSelectItem>
+                }
+                <MudSelectItem T="Guid" Value="@AnotherWay">@AnotherWayText</MudSelectItem>
+            </MudSelect>
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The money expected back.
+    /// </summary>
+    [Parameter] [EditorRequired] public required OwedMoney Owed { get; set; }
+
+    /// <summary>
+    /// Money in that could have brought it back, the likeliest first.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<MoneyInChoice> Choices { get; set; }
+
+    /// <summary>
+    /// Stands for it coming another way in the picker.
+    /// </summary>
+    private static readonly Guid AnotherWay = Guid.Empty;
+
+    /// <summary>
+    /// What the picker calls it coming another way.
+    /// </summary>
+    private const string AnotherWayText = "Another way, e.g. cash";
+
+    private Guid _moneyIn;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        // Changing one that's back starts on how it came back now
+        if (Owed.BackOn is not null)
+        {
+            _moneyIn = Owed.BackTransactionId ?? AnotherWay;
+            return;
+        }
+
+        _moneyIn = Choices.FirstOrDefault()?.TransactionId ?? AnotherWay;
+    }
+
+    /// <summary>
+    /// Says what's offered, or that nothing has come in since the payment.
+    /// </summary>
+    private string HelperText
+    {
+        get
+        {
+            if (Choices.Count == 0)
+            {
+                return "No money in since the payment, so it's ticked off as today";
+            }
+
+            return "Money in since the payment, the likeliest first";
+        }
+    }
+
+    /// <summary>
+    /// A choice as the picker shows it once chosen.
+    /// </summary>
+    /// <param name="transactionId">The money in, or <see cref="AnotherWay"/>.</param>
+    private string Name(Guid transactionId)
+    {
+        MoneyInChoice? choice = Choices.FirstOrDefault(x => x.TransactionId == transactionId);
+        if (choice is null)
+        {
+            return AnotherWayText;
+        }
+
+        return MoneyOwedText.Choice(choice);
+    }
+
+    /// <summary>
+    /// Gives what the dialog closes with.
+    /// </summary>
+    private Task<TickOffMoneyBack?> BuildResponseModel()
+    {
+        Guid? transactionId = null;
+        if (_moneyIn != AnotherWay)
+        {
+            transactionId = _moneyIn;
+        }
+
+        return Task.FromResult<TickOffMoneyBack?>(new TickOffMoneyBack { TransactionId = transactionId });
+    }
+
+}

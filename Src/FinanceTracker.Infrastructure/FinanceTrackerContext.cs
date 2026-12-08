@@ -15,6 +15,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
@@ -117,6 +118,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// The names users gave places, see <see cref="PlaceRename"/>.
     /// </summary>
     public DbSet<PlaceRename> PlaceRenames { get; private set; }
+
+    /// <summary>
+    /// Money users expect back for their payments, see <see cref="Domain.MoneyOwed.ExpectedMoney"/>.
+    /// </summary>
+    public DbSet<ExpectedMoney> ExpectedMoney { get; private set; }
 
     /// <summary>
     /// Users' savings goals.

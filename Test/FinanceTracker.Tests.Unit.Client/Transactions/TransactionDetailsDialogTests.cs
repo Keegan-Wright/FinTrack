@@ -283,6 +283,35 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task ExpectMoneyBack_ClosesAndAsksThePage()
+    {
+        // Arrange
+        bool expect = false;
+        await OpenAsync(TransactionListTests.Transaction("CONCERT TICKETS", -60m),
+            onExpectMoneyBack: () => expect = true);
+
+        // Act
+        Button("Expecting money back").Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(expect).IsTrue();
+            await Assert.That(_provider.FindAll(".ft-details")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Render_MoneyIn_DoesNotOfferExpectingMoneyBack()
+    {
+        // Act
+        await OpenAsync(TransactionListTests.Transaction("EMPLOYER", 2000m));
+
+        // Assert
+        await Assert.That(_provider.Markup).DoesNotContain("Expecting money back");
+    }
+
+    [Test]
     public async Task Render_Split_ListsThePartsAndOffersToEditOrRemoveItButNotToTag()
     {
         // Arrange
@@ -342,7 +371,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
     private async Task OpenAsync(Transaction transaction, Action<TransferAction>? onTransferAction = null,
         Action? onAddTags = null, Action? onCreateRule = null, Func<string, Task<Transaction?>>? onHide = null,
-        Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null)
+        Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null, Action? onExpectMoneyBack = null)
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
@@ -355,7 +384,8 @@ public class TransactionDetailsDialogTests : ComponentTestBase
             { x => x.OnHideClassification, onHide },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, onPayDebt ?? (() => { })) },
             { x => x.OnSplit, EventCallback.Factory.Create(this, onSplit ?? (() => { })) },
-            { x => x.OnUnsplit, EventCallback.Factory.Create(this, onUnsplit ?? (() => { })) }
+            { x => x.OnUnsplit, EventCallback.Factory.Create(this, onUnsplit ?? (() => { })) },
+            { x => x.OnExpectMoneyBack, EventCallback.Factory.Create(this, onExpectMoneyBack ?? (() => { })) }
         };
 
         await _provider.InvokeAsync(() => dialogService.ShowAsync<TransactionDetailsDialog>(null, parameters));

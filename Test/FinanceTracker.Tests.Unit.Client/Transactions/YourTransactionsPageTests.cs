@@ -1,4 +1,7 @@
 using Bunit;
+using FinanceTracker.Contracts.MoneyOwed;
+using FinanceTracker.Contracts.Validation;
+using FluentValidation;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Transactions;
@@ -23,6 +26,7 @@ public class YourTransactionsPageTests : ComponentTestBase
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
     private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
+    private readonly IMoneyOwedService _moneyOwedService = Substitute.For<IMoneyOwedService>();
     private readonly ApplicationState _applicationState = new();
     private readonly List<IBrowserViewportObserver> _viewportObservers = [];
 
@@ -53,6 +57,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_transactionsService);
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
+        Services.AddSingleton(_moneyOwedService);
+        Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
             DateTimeKind.Utc)));
         Services.AddSingleton(Substitute.For<ITransfersService>());
@@ -260,6 +266,36 @@ public class YourTransactionsPageTests : ComponentTestBase
             Arg.Any<CancellationToken>()));
         cut.WaitForState(() => cut.Markup.Contains("Split 2 ways"));
         await Assert.That(cut.Markup).Contains("Split 2 ways");
+    }
+
+    [Test]
+    public async Task ExpectingMoneyBack_WatchesForWhatTheDialogSays()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Transaction transaction = TransactionListTests.Transaction("Supermarket", -60m);
+        Show(transaction);
+        _moneyOwedService.ExpectAsync(Arg.Any<ExpectMoneyBack>(), Arg.Any<CancellationToken>())
+            .Returns(new OwedMoney { Description = "Supermarket", Amount = 30m, From = "Sam" });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        Task expecting = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Expecting money back");
+        dialogs.WaitForElements(".mud-input-control")
+            .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Amount")
+            .QuerySelector("input")!.Input("30");
+
+        // Act
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await expecting.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _moneyOwedService.Received(1).ExpectAsync(
+            Arg.Is<ExpectMoneyBack>(x => x.TransactionId == transaction.TransactionId && x.Amount == 30m),
+            Arg.Any<CancellationToken>()));
+        snackbars.WaitForState(() => snackbars.Markup.Contains("Watching for £30.00 from Sam"));
+        await Assert.That(snackbars.Markup).Contains("Watching for £30.00 from Sam");
     }
 
     [Test]

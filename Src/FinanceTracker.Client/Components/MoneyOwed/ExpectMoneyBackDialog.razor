@@ -1,0 +1,99 @@
+@* Money the user expects back for a payment, how much, who from and by when. FinTrack ticks it off when it comes in. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.MoneyOwed
+@using FinanceTracker.Contracts.Transactions
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<ExpectMoneyBack> Validator
+
+<DialogBase TResponse="ExpectMoneyBack" Title="Expecting money back" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-expect-money-back">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                For @Transaction.Description, @Money(-Transaction.Amount) on @PaidOn.
+            </MudText>
+
+            <MudTextField T="decimal?" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                          InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                          AdornmentText="@CurrencySymbol"
+                          Validation="@(Validator.ValidateValue(_model, nameof(ExpectMoneyBack.Amount)))"
+                          HelperText="All of it, or the share you're owed" Immediate="true"/>
+
+            <MudTextField T="string" @bind-Value="_model.From" Label="Who from" For="@(() => _model.From)"
+                          MaxLength="@ExpectMoneyBack.MaxFromLength"
+                          Validation="@(Validator.ValidateValue(_model, nameof(ExpectMoneyBack.From)))"
+                          HelperText="Optional, e.g. a shop or a friend. Money in naming them is matched first"
+                          Immediate="true"/>
+
+            <MudDatePicker @bind-Date="_dueOn" Label="Back by" Required="true"
+                           RequiredError="Choose when it should be back by" MinDate="@Transaction.TransactionTime.ToLocalTime().Date"
+                           HelperText="You're notified if it hasn't come in by then"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The payment it's for, money out.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+
+    /// <summary>
+    /// How many days to wait for it, unless the user says.
+    /// </summary>
+    private const int DefaultDays = 14;
+
+    private MudForm _form = null!;
+    private ExpectMoneyBack _model = new();
+    private DateTime? _dueOn;
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on the amount field.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _model = new ExpectMoneyBack
+        {
+            TransactionId = Transaction.TransactionId,
+            Amount = -Transaction.Amount
+        };
+        _dueOn = Transaction.TransactionTime.ToLocalTime().Date.AddDays(DefaultDays);
+    }
+
+    /// <summary>
+    /// The day it was paid, as the dialog says it.
+    /// </summary>
+    private string PaidOn => Transaction.TransactionTime.ToLocalTime().ToString("d MMMM", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// An amount as money in the current culture.
+    /// </summary>
+    private static string Money(decimal amount) => amount.ToString("C", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<ExpectMoneyBack?> BuildResponseModel()
+    {
+        if (_dueOn is { } dueOn)
+        {
+            _model.DueOn = DateOnly.FromDateTime(dueOn);
+        }
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

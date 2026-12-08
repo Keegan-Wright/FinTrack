@@ -42,6 +42,12 @@ public static class NotificationKindText
         NotificationKind.ContractEnds => "A contract ending in 5 weeks",
         NotificationKind.MonthlyReview => "Your monthly review, once a month ends",
         NotificationKind.YearInReview => "Your year in review, once a year ends",
+        NotificationKind.PossibleDuplicate => "A payment that may have been charged twice",
+        NotificationKind.BankCharge => "Your bank charging a fee or interest",
+        NotificationKind.EndedBillCharged => "A bill you ended charging again",
+        NotificationKind.LargeSpendSomewhereNew => "A large payment somewhere you have not paid before",
+        NotificationKind.MoneyBackLate => "Money you expect back not seen by its day",
+        NotificationKind.MoneyCameBack => "Money you expect back coming in",
         _ => kind.ToString()
     };
 
@@ -74,6 +80,12 @@ public static class NotificationKindText
         NotificationKind.ContractEnds => Icons.Material.Outlined.Handshake,
         NotificationKind.MonthlyReview => Icons.Material.Outlined.EventNote,
         NotificationKind.YearInReview => Icons.Material.Outlined.EventNote,
+        NotificationKind.PossibleDuplicate => Icons.Material.Outlined.ContentCopy,
+        NotificationKind.BankCharge => Icons.Material.Outlined.AccountBalance,
+        NotificationKind.EndedBillCharged => Icons.Material.Outlined.EventBusy,
+        NotificationKind.LargeSpendSomewhereNew => Icons.Material.Outlined.NewReleases,
+        NotificationKind.MoneyBackLate => Icons.Material.Outlined.CurrencyExchange,
+        NotificationKind.MoneyCameBack => Icons.Material.Outlined.Savings,
         _ => Icons.Material.Outlined.Notifications
     };
 }

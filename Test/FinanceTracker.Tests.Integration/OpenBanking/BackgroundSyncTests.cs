@@ -566,8 +566,48 @@ public class BackgroundSyncTests : IntegrationTestBase
     [Test]
     public async Task Sync_AfterTheirAlertsAreSet_TellsThemOfALowBalanceAndALargePayment()
     {
-        // Arrange, £40 available and a £900 payment yesterday
+        // Arrange, £40 available, a £900 payment yesterday, and a small one there before so it isn't somewhere new
         SignedInUser user = await RegisterUserAsync();
+        ExternalOpenBankingAccountTransaction before = Payment("SOFA SHOP", 25m, DateTime.UtcNow.AddDays(-40));
+        await SyncWithAlertsSetAsync(user, before, Payment("SOFA SHOP", 900m, DateTime.UtcNow.AddDays(-1)));
+
+        // Act
+        await RunUserSyncAsync(user);
+
+        // Assert
+        List<Notification> told = await NotificationsWithoutReviewsAsync(user);
+        using (Assert.Multiple())
+        {
+            await Assert.That(told.Select(static x => x.Kind))
+                .IsEquivalentTo([NotificationKind.LowBalance, NotificationKind.LargeTransaction]);
+            await Assert.That(told.Single(x => x.Kind == NotificationKind.LargeTransaction).Title)
+                .EndsWith("paid to SOFA SHOP");
+        }
+    }
+
+    [Test]
+    public async Task Sync_ALargePaymentSomewhereNew_IsSaidAsSomewhereNewInstead()
+    {
+        // Arrange, the £900 payment is the first ever at the shop
+        SignedInUser user = await RegisterUserAsync();
+        await SyncWithAlertsSetAsync(user, Payment("SOFA SHOP", 900m, DateTime.UtcNow.AddDays(-1)));
+
+        // Act
+        await RunUserSyncAsync(user);
+
+        // Assert
+        List<Notification> told = await NotificationsWithoutReviewsAsync(user);
+        await Assert.That(told.Select(static x => x.Kind))
+            .IsEquivalentTo([NotificationKind.LowBalance, NotificationKind.LargeSpendSomewhereNew]);
+    }
+
+    /// <summary>
+    /// Stubs an account with £40 available and <paramref name="payments"/>, syncs it in, then sets alerts for
+    /// payments of £500 or more and the balance going under £100.
+    /// </summary>
+    private async Task SyncWithAlertsSetAsync(SignedInUser user,
+        params ExternalOpenBankingAccountTransaction[] payments)
+    {
         string accessToken = UniqueName("token");
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
@@ -575,14 +615,8 @@ public class BackgroundSyncTests : IntegrationTestBase
         ExternalOpenBankingAccountBalance balance = new ExternalOpenBankingAccountBalanceFaker().Generate();
         balance.Current = 50m;
         balance.Available = 40m;
-        ExternalOpenBankingAccountTransaction sofa = new ExternalOpenBankingAccountTransactionFaker().Generate();
-        sofa.TransactionType = "DEBIT";
-        sofa.TransactionCategory = "PURCHASE";
-        sofa.Description = "SOFA SHOP";
-        sofa.Amount = -900m;
-        sofa.Timestamp = DateTime.UtcNow.AddDays(-1);
         await App.TrueLayer.StubAccountAsync(accessToken, new ExternalOpenBankingAccountFaker().Generate(), [balance],
-            [sofa]);
+            [.. payments]);
 
         // The account arrives with the first sync, then they say what to be told about
         await RunUserSyncAsync(user);
@@ -595,22 +629,29 @@ public class BackgroundSyncTests : IntegrationTestBase
             LargeTransactionOver = 500m,
             LowBalance = [new LowBalanceThreshold { AccountId = settings.LowBalance.Single().AccountId, Below = 100m }]
         }, CancellationToken);
+    }
 
-        // Act
-        await RunUserSyncAsync(user);
-
-        // Assert
-        // The reviews are left out. A sync sends one in the week after a month or year ends, whenever the test runs
-        List<Notification> told = await notifications.GetNotificationsAsync(50, CancellationToken)
+    /// <summary>
+    /// The user's notifications, the reviews left out. A sync sends one in the week after a month or year ends,
+    /// whenever the test runs.
+    /// </summary>
+    private async Task<List<Notification>> NotificationsWithoutReviewsAsync(SignedInUser user) =>
+        await ApiFor(user).Get<INotificationsService>().GetNotificationsAsync(50, CancellationToken)
             .Where(static x => x.Kind is not (NotificationKind.MonthlyReview or NotificationKind.YearInReview))
             .ToListAsync(CancellationToken);
-        using (Assert.Multiple())
-        {
-            await Assert.That(told.Select(static x => x.Kind))
-                .IsEquivalentTo([NotificationKind.LowBalance, NotificationKind.LargeTransaction]);
-            await Assert.That(told.Single(x => x.Kind == NotificationKind.LargeTransaction).Title)
-                .EndsWith("paid to SOFA SHOP");
-        }
+
+    /// <summary>
+    /// A booked card payment of <paramref name="amount"/> at <paramref name="description"/>.
+    /// </summary>
+    private static ExternalOpenBankingAccountTransaction Payment(string description, decimal amount, DateTime at)
+    {
+        ExternalOpenBankingAccountTransaction payment = new ExternalOpenBankingAccountTransactionFaker().Generate();
+        payment.TransactionType = "DEBIT";
+        payment.TransactionCategory = "PURCHASE";
+        payment.Description = description;
+        payment.Amount = -amount;
+        payment.Timestamp = at;
+        return payment;
     }
 
     /// <summary>

@@ -53,6 +53,7 @@ public static class ApiEndpoints
                 .MapReportEndpoints()
                 .MapHealthEndpoints()
                 .MapPlaceEndpoints()
+                .MapMoneyOwedEndpoints()
                 .MapRuleEndpoints()
                 .MapSavingsGoalEndpoints()
                 .MapTokenEndpoints()

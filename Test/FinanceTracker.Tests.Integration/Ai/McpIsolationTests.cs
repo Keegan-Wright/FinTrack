@@ -4,6 +4,7 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -16,6 +17,7 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -32,6 +34,11 @@ public class McpIsolationTests : McpTestBase
     private const string BobsMark = "Bobsmark";
     private const decimal AnnsAmount = 731.19m;
     private const decimal BobsAmount = 468.53m;
+
+    /// <summary>
+    /// The overdraft fee each is charged, for the unusual activity tool to find.
+    /// </summary>
+    private const decimal Fee = 7.25m;
 
     private static readonly DateTimeOffset Now = new(2026, 6, 15, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = new(2026, 6, 15);
@@ -272,8 +279,12 @@ public class McpIsolationTests : McpTestBase
             }))
             .Do(s => s.TransactionScenario.WithTransactions(account,
             [
-                new TransactionDetails($"tx-{mark}", $"{mark} shop", TransactionType.Debit, "PURCHASE", -amount, "GBP",
-                    Now.UtcDateTime.AddDays(-5), false, [$"{mark} tag"], TransactionMetadata.None, false)
+                // The fee is part of the amount, so the user's spending still adds up to it
+                new TransactionDetails($"tx-{mark}", $"{mark} shop", TransactionType.Debit, "PURCHASE",
+                    -(amount - Fee), "GBP", Now.UtcDateTime.AddDays(-5), false, [$"{mark} tag"],
+                    TransactionMetadata.None, false),
+                new TransactionDetails($"fee-{mark}", $"{mark} overdraft fee", TransactionType.Debit, "PURCHASE",
+                    -Fee, "GBP", Now.UtcDateTime.AddDays(-4), false, [], TransactionMetadata.None, false)
             ]))
             .Do(s => s.BillScenario.WithBill($"{mark} bill", user.Username, account, (userId, accountId) =>
                 new Bill(userId, accountId, $"{mark} bill", $"{mark} bill payee", BillFrequency.Monthly, 30m,
@@ -314,6 +325,14 @@ public class McpIsolationTests : McpTestBase
                 FullLimit: false)
         ]);
         context.PaydayAllocations.Add(allocation);
+
+        // Descriptions are encrypted, so the payment is picked out once read
+        Guid accountId = Scenario.AccountMappings[account];
+        List<BankTransaction> payments = await context.BankTransactions.Where(x => x.AccountId == accountId)
+            .ToListAsync(CancellationToken);
+        BankTransaction shop = payments.Single(x => x.Description == $"{mark} shop");
+        context.ExpectedMoney.Add(new ExpectedMoney(user.UserId, shop, Today.AddDays(-5), 20m, $"{mark} friend",
+            Today.AddDays(10)));
         await context.SaveChangesAsync(CancellationToken);
     }
 }

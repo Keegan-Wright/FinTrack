@@ -58,6 +58,12 @@ public static class NotificationMapper
         DomainKind.ContractEnds => ContractKind.ContractEnds,
         DomainKind.MonthlyReview => ContractKind.MonthlyReview,
         DomainKind.YearInReview => ContractKind.YearInReview,
+        DomainKind.PossibleDuplicate => ContractKind.PossibleDuplicate,
+        DomainKind.BankCharge => ContractKind.BankCharge,
+        DomainKind.EndedBillCharged => ContractKind.EndedBillCharged,
+        DomainKind.LargeSpendSomewhereNew => ContractKind.LargeSpendSomewhereNew,
+        DomainKind.MoneyBackLate => ContractKind.MoneyBackLate,
+        DomainKind.MoneyCameBack => ContractKind.MoneyCameBack,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -90,6 +96,12 @@ public static class NotificationMapper
         ContractKind.ContractEnds => DomainKind.ContractEnds,
         ContractKind.MonthlyReview => DomainKind.MonthlyReview,
         ContractKind.YearInReview => DomainKind.YearInReview,
+        ContractKind.PossibleDuplicate => DomainKind.PossibleDuplicate,
+        ContractKind.BankCharge => DomainKind.BankCharge,
+        ContractKind.EndedBillCharged => DomainKind.EndedBillCharged,
+        ContractKind.LargeSpendSomewhereNew => DomainKind.LargeSpendSomewhereNew,
+        ContractKind.MoneyBackLate => DomainKind.MoneyBackLate,
+        ContractKind.MoneyCameBack => DomainKind.MoneyCameBack,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }
