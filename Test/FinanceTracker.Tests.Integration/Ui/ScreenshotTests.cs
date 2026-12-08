@@ -4,8 +4,12 @@ using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Tokens;
+using CustomClassification = FinanceTracker.Domain.Classifications.CustomClassification;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
 namespace FinanceTracker.Tests.Integration.Ui;
@@ -347,6 +351,163 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task NeedsAndWants_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the spending tagged and grouped as essentials, treats and saving
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IClassificationService tags = ApiFor(user).Get<IClassificationService>();
+        Dictionary<string, Classification> groups = new()
+        {
+            ["Essentials"] = await AddGroupedTagAsync(tags, "Essentials", TagGroup.Need),
+            ["Treats"] = await AddGroupedTagAsync(tags, "Treats", TagGroup.Want),
+            ["Saving"] = await AddGroupedTagAsync(tags, "Saving", TagGroup.Savings)
+        };
+        await TagByDescriptionAsync(user, new Dictionary<string, Guid>
+        {
+            ["Home rent"] = groups["Essentials"].ClassificationId,
+            ["Energy supplier"] = groups["Essentials"].ClassificationId,
+            ["Broadband"] = groups["Essentials"].ClassificationId,
+            ["Supermarket"] = groups["Essentials"].ClassificationId,
+            ["Corner shop"] = groups["Essentials"].ClassificationId,
+            ["Train tickets"] = groups["Essentials"].ClassificationId,
+            ["Coffee house"] = groups["Treats"].ClassificationId,
+            ["Noodle bar"] = groups["Treats"].ClassificationId,
+            ["Online shop"] = groups["Treats"].ClassificationId,
+            ["Streaming service"] = groups["Treats"].ClassificationId,
+            ["Move to saver"] = groups["Saving"].ClassificationId
+        });
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/groups");
+        await page.GetByText("Month by month").WaitForAsync();
+        await page.Locator(".apexcharts-svg").First.WaitForAsync();
+        // Long enough for the stacked columns to finish growing in
+        await page.WaitForTimeoutAsync(2000);
+        string reportFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"needs-and-wants-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = reportFile, FullPage = true });
+
+        await GoToAsync(page, "/Classifications");
+        await page.GetByText("Essentials").WaitForAsync();
+        await page.WaitForTimeoutAsync(300);
+        string tagsFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"tag-groups-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = tagsFile, FullPage = true });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(File.Exists(reportFile)).IsTrue();
+            await Assert.That(File.Exists(tagsFile)).IsTrue();
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task HealthTiles_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's month just ended
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/");
+        ILocator tiles = page.Locator(".ft-section", new PageLocatorOptions { Has = page.GetByText("Savings rate") });
+        await tiles.WaitForAsync();
+        // Long enough for the lines to draw
+        await page.WaitForTimeoutAsync(1500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"health-tiles-{screen.Name.ToLowerInvariant()}.png");
+        await tiles.ScreenshotAsync(new LocatorScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task TrendsAndCompare_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's categories
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/trends");
+        await page.GetByText("against average").First.WaitForAsync();
+        await page.Locator(".apexcharts-svg").First.WaitForAsync();
+        // Long enough for the bars to finish growing in
+        await page.WaitForTimeoutAsync(2000);
+        string trendsFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-trends-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = trendsFile, FullPage = true });
+
+        await GoToAsync(page, "/Reports/compare");
+        await page.GetByText("Total").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(300);
+        string compareFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-compare-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = compareFile, FullPage = true });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(File.Exists(trendsFile)).IsTrue();
+            await Assert.That(File.Exists(compareFile)).IsTrue();
+        }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Places_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's shops
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/places");
+        await page.GetByText("What your bank calls it").WaitForAsync();
+        await page.Locator(".apexcharts-svg").First.WaitForAsync();
+        // Long enough for the bars to finish growing in
+        await page.WaitForTimeoutAsync(2000);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"places-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task SpendingCalendar_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded history's last three months
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        DateOnly from = new DateOnly(now.Year, now.Month, 1).AddMonths(-2);
+
+        // Act
+        await GoToAsync(page, $"/Reports/calendar#from={from:yyyy-MM-dd}");
+        await page.Locator(".heatmap__month").First.WaitForAsync();
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"spending-calendar-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task MonthlyReview_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the monthly review docs, the month just ended
@@ -393,6 +554,41 @@ public class ScreenshotTests : UiTestBase
     /// <param name="user">The user.</param>
     /// <param name="screen">The screen, which tells each run's partner apart, as usernames are unique.</param>
     /// <returns>The link.</returns>
+    /// <summary>
+    /// Adds a tag in <paramref name="group"/>.
+    /// </summary>
+    private async Task<Classification> AddGroupedTagAsync(IClassificationService tags, string name, TagGroup group)
+    {
+        Classification tag = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = name },
+            CancellationToken);
+        return await tags.ChangeTagGroupAsync(tag.ClassificationId, new ChangeTagGroup { Group = group },
+            CancellationToken);
+    }
+
+    /// <summary>
+    /// Tags each of the user's transactions whose description starts with one of <paramref name="tagIds"/>' keys.
+    /// </summary>
+    private async Task TagByDescriptionAsync(SignedInUser user, Dictionary<string, Guid> tagIds)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Guid userId = Scenario.UserMappings[user.Username];
+        List<CustomClassification> tags = await context.CustomClassifications.Where(x => x.UserId == userId)
+            .ToListAsync(CancellationToken);
+        List<BankTransaction> transactions = await context.BankTransactions.Where(x => x.UserId == userId)
+            .ToListAsync(CancellationToken);
+        foreach (BankTransaction transaction in transactions)
+        {
+            string? match = tagIds.Keys.FirstOrDefault(x =>
+                transaction.Description.StartsWith(x, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                transaction.Classify(tags.Single(x => x.Id == tagIds[match]), userId);
+            }
+        }
+
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
     private async Task<Guid> ShareWithAPartnerAsync(SignedInUser user, ScreenSize screen)
     {
         Bogus.Person person = ScreenshotUser.Partner;

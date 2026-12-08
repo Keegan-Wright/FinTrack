@@ -30,4 +30,10 @@ public class Classification
     /// </summary>
     [Description("Whether the user can rename the classification")]
     public bool CanChange { get; init; } = true;
+
+    /// <summary>
+    /// Which of needs, wants and savings its money counts towards, null for none.
+    /// </summary>
+    [Description("Need, Want or Savings, empty for none")]
+    public TagGroup? Group { get; init; }
 }

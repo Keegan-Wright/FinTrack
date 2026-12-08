@@ -1,0 +1,66 @@
+@* A health figure's last months as a small line, no axes, for a dashboard tile. *@
+@using ApexCharts
+
+@if (Points.Count(static x => x.Value is not null) > 1)
+{
+    @* Keyed on the options, rebuilt for new data or a dark mode toggle, so the chart redraws *@
+    <ApexChart @key="_options" TItem="HealthPoint" Options="@_options" Height="@Height"
+               FormatYAxisLabel="@Format">
+        <ApexPointSeries TItem="HealthPoint" Items="@Points" Name="@Name" SeriesType="SeriesType.Line"
+                         XValue="@(static x => x.Label)" YValue="@(static x => x.Value)"/>
+    </ApexChart>
+}
+
+@code {
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    private const int Height = 48;
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// Each month's figure, oldest first.
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HealthPoint> Points { get; set; } = [];
+
+    /// <summary>
+    /// The figure's name, for the tooltip.
+    /// </summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How a value reads in the tooltip, e.g. "12%".
+    /// </summary>
+    [Parameter, EditorRequired] public Func<decimal, string> Format { get; set; } = static x => x.ToString();
+
+    private ApexChartOptions<HealthPoint> _options = new();
+    private IReadOnlyList<HealthPoint>? _builtFrom;
+    private bool? _optionsDarkMode;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_builtFrom, Points) && _optionsDarkMode == IsDarkMode)
+        {
+            return;
+        }
+
+        _builtFrom = Points;
+        _optionsDarkMode = IsDarkMode;
+        _options = ChartDefaults.Create<HealthPoint>(IsDarkMode);
+        _options.Chart.Sparkline = new ChartSparkline { Enabled = true };
+
+        // Drawn at once, a line this small gains nothing from growing in
+        _options.Chart.Animations = new Animations { Enabled = false };
+        _options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
+        _options.Stroke = new Stroke { Width = 2, Curve = Curve.Straight };
+        _options.Markers = new Markers { Size = 0 };
+    }
+
+}

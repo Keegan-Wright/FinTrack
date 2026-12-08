@@ -9,7 +9,9 @@ The dashboard's **Safe to spend** card shows what you can spend each day until p
 and the lowest your balance gets before then. It turns red when that goes below zero.
 
 Safe to spend is the lowest balance before payday, shared over the days until then. Savings accounts are left out of
-it, and out of the lowest point shown with it, so money put aside doesn't make either look bigger.
+it, and out of the lowest point shown with it, so money put aside doesn't make either look bigger. An account counts
+as savings by the type your bank gives, or as you set it with **Savings account** on the **Accounts** page, see
+[Savings accounts](spending-insights.md#savings-accounts).
 
 Without pay to go by, it runs to the end of the month instead.
 

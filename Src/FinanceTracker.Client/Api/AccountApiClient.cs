@@ -24,4 +24,13 @@ public sealed class AccountApiClient : IAccountService
         int transactionsToReturn, CancellationToken cancellationToken) =>
         _http.GetStreamAsync<AccountAndTransactions>($"{ApiRoutes.Accounts}?transactions={transactionsToReturn}",
             cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task ChangeSavingsAsync(Guid accountId, ChangeAccountSavings request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Accounts}/{accountId}/savings",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }

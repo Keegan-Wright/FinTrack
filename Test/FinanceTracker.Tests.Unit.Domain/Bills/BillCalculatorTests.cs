@@ -191,6 +191,32 @@ public class BillCalculatorTests
         DateOnly today) =>
         BillCalculator.Periods(bill, transactions, due, due, TimeZoneInfo.Utc, today).Single();
 
+    [Test]
+    public async Task Periods_PaymentsFromBeforeItStarted_AreNotAddedIntoTheFirst()
+    {
+        // Arrange, paid each month before the bill was picked up on 10 November
+        Bill bill = new(UserId, Account.Id, "Mortgage", "Lender", BillFrequency.Monthly, 690.24m,
+            new DateOnly(2026, 11, 10), BillSource.DirectDebit, Guid.NewGuid());
+        BankTransaction[] payments =
+        [
+            Paying(bill, -690.24m, new DateTime(2026, 9, 10, 9, 0, 0)),
+            Paying(bill, -690.24m, new DateTime(2026, 10, 12, 9, 0, 0)),
+            Paying(bill, -690.24m, new DateTime(2026, 11, 10, 9, 0, 0))
+        ];
+
+        // Act
+        BillPeriod first = BillCalculator.Periods(bill, payments, bill.StartsOn, bill.StartsOn, TimeZoneInfo.Utc,
+            new DateOnly(2026, 11, 20)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(first.Paid).IsEqualTo(690.24m);
+            await Assert.That(first.State).IsEqualTo(BillState.Paid);
+            await Assert.That(first.PaymentIds.Count).IsEqualTo(1);
+        }
+    }
+
     private static BankTransaction Paying(Bill bill, decimal amount, DateTime occurredAt)
     {
         BankTransaction transaction = BankTransaction.Import(Account, new TransactionDetails(

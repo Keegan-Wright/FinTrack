@@ -155,6 +155,67 @@ public class BillSyncServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task SyncAsync_PaymentsFromBeforeTheBillStarted_AreNotAPriceRise()
+    {
+        // Arrange, a mortgage picked up on 10 October, its earlier payments linked to it too
+        await SeedMortgageAsync(static bill => bill);
+
+        // Act
+        BillSyncSummary summary = await BuildSubject().SyncAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Bill bill = await context.Bills.SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(summary.PricesChanged).IsEqualTo(0);
+            await Assert.That(bill.PriceChanges).IsEmpty();
+            await Assert.That(bill.ExpectedAmount).IsEqualTo(690.24m);
+        }
+    }
+
+    [Test]
+    public async Task SyncAsync_PriceRiseFromPaymentsAddedUp_IsTakenBack()
+    {
+        // Arrange, as a sync before the fix left it, the three payments added up into October's and followed
+        await SeedMortgageAsync(static bill =>
+        {
+            DateOnly due = new(2026, 10, 10);
+            bill.FollowPrice(new BillPeriod(due, 690.24m, BillState.Changed, 1380.48m, due, [Guid.NewGuid()]));
+            bill.FollowPrice(new BillPeriod(due, 690.24m, BillState.Changed, 2070.72m, due, [Guid.NewGuid()]));
+            return bill;
+        });
+
+        // Act
+        await BuildSubject().SyncAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Bill bill = await context.Bills.SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(bill.PriceChanges).IsEmpty();
+            await Assert.That(bill.ExpectedOn(new DateOnly(2026, 11, 10))).IsEqualTo(690.24m);
+        }
+    }
+
+    /// <summary>
+    /// A monthly mortgage from 10 October, with August's, September's and October's payments linked to it by the user.
+    /// </summary>
+    /// <param name="change">Changes the bill before it's stored.</param>
+    private Task<TestingScenario> SeedMortgageAsync(Func<Bill, Bill> change) =>
+        SeedAsync()
+            .Do(s => s.BillScenario.WithBill("mortgage", Username, "main", (userId, accountId) =>
+                change(new Bill(userId, accountId, "Mortgage", "LENDER", BillFrequency.Monthly, 690.24m,
+                    new DateOnly(2026, 10, 10), BillSource.Manual))))
+            .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("LENDER", -690.24m, 8, 10)))
+            .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("LENDER", -690.24m, 9, 10)))
+            .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("LENDER", -690.24m, 10, 10)))
+            .Do(s => s.TransactionScenario.WithBillPayment("august", "mortgage"))
+            .Do(s => s.TransactionScenario.WithBillPayment("september", "mortgage"))
+            .Do(s => s.TransactionScenario.WithBillPayment("october", "mortgage"));
+
+    [Test]
     public async Task SyncAsync_RepeatCardPayments_SuggestsASubscription()
     {
         // Arrange

@@ -4,9 +4,11 @@ using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Places;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -223,8 +225,11 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         Dictionary<Guid, string> debtNames = await context.Debts.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
 
+        // The draft's owner may have no other rules, so they're read here rather than taken from the reach
+        PlaceBook places = await PlaceBooks.ForAsync(context, people, cancellationToken);
+
         RulePreviewNames names = new(tagNames, billNames, debtNames);
-        return RulePreviewer.Preview(rulesFor, draft, transactions, names, changeable.DescriptionOf,
+        return RulePreviewer.Preview(rulesFor, draft, transactions, names, changeable.DescriptionOf, places,
             _timeProvider.UtcNow);
     }
 

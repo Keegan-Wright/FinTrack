@@ -2,6 +2,7 @@ using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 
 namespace FinanceTracker.Tests.Unit.Domain.Rules;
@@ -218,6 +219,22 @@ public class RuleEvaluatorTests
             providerClassifications ?? ["Shopping"], metadata ?? TransactionMetadata.None, false));
 
     private static CustomClassification Tag(string name) => new(UserId, name);
+
+    [Test]
+    public async Task Evaluate_PlaceRule_UsesItsOwnersNames()
+    {
+        // Arrange
+        CustomClassification shopping = Tag("Shopping");
+        Rule rule = Rule("Shopping", 0, new RuleCondition(RuleField.Place, RuleOperator.Equals, "Weekly shop"),
+            RuleAction.AddTag(shopping));
+        PlaceBook places = new([new PlaceRename(UserId, "Grocer Store", "Weekly shop")]);
+
+        // Act
+        RuleOutcome outcome = RuleEvaluator.Evaluate([rule], Transaction("GROCER STORE 123"), places);
+
+        // Assert
+        await Assert.That(outcome.Tags).IsEquivalentTo([new RuleTag(shopping.Id, rule.Id)]);
+    }
 
     private static Rule Rule(string name, int order, RuleCondition condition, params RuleAction[] actions) =>
         new(UserId, name, order, RuleMatchMode.All, [condition], actions);

@@ -8,6 +8,7 @@ using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
 using FluentValidation;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
@@ -28,7 +29,8 @@ public class CustomClassificationsPageTests : ComponentTestBase
 
     private readonly Classification _gifts = new()
     {
-        ClassificationId = Guid.NewGuid(), Tag = "Gifts", SharedBy = "Sam Taylor", CanChange = false
+        ClassificationId = Guid.NewGuid(), Tag = "Gifts", SharedBy = "Sam Taylor", CanChange = false,
+        Group = TagGroup.Want
     };
 
     private readonly ApplicationState _applicationState = new();
@@ -59,6 +61,78 @@ public class CustomClassificationsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Shared by Sam Taylor");
             await Assert.That(tripsItems.Select(static x => x.Text)).IsEquivalentTo(["Rename"]);
             await Assert.That(cut.FindAll("button[aria-label='Actions for Gifts']")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Group_Chosen_SavesItAndSaysSo()
+    {
+        // Arrange
+        _classificationService.ChangeTagGroupAsync(_holiday.ClassificationId, Arg.Any<ChangeTagGroup>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new Classification
+            {
+                ClassificationId = _holiday.ClassificationId, Tag = "Holiday", Group = TagGroup.Want
+            });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<CustomClassifications> cut =
+            Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        await GroupSelect(cut, "Holiday").MouseDownAsync(new MouseEventArgs());
+        IReadOnlyList<string> offered = popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .Select(static x => x.TextContent.Trim()).ToList();
+        await popovers.FindAll(".mud-popover-open .mud-list-item").Single(static x => x.TextContent.Trim() == "Want")
+            .ClickAsync(new MouseEventArgs());
+        snackbars.WaitForState(() => snackbars.Markup.Contains("is a want now"));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsEquivalentTo(["Need", "Want", "Savings"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await _classificationService.Received(1).ChangeTagGroupAsync(_holiday.ClassificationId,
+                Arg.Is<ChangeTagGroup>(static x => x.Group == TagGroup.Want), Arg.Any<CancellationToken>());
+            await Assert.That(snackbars.Markup).Contains("\"Holiday\" is a want now");
+        }
+    }
+
+    [Test]
+    public async Task Group_WhenItFails_SaysSo()
+    {
+        // Arrange
+        _classificationService.ChangeTagGroupAsync(_holiday.ClassificationId, Arg.Any<ChangeTagGroup>(),
+                Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<CustomClassifications> cut =
+            Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        await GroupSelect(cut, "Holiday").MouseDownAsync(new MouseEventArgs());
+        await popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .Single(static x => x.TextContent.Trim() == "Need").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        snackbars.WaitForState(() => snackbars.Markup.Contains("Couldn't change that tag's group, try again"));
+    }
+
+    [Test]
+    public async Task Group_OfATagTheyCantChange_IsShownWithoutAChoice()
+    {
+        // Act
+        IRenderedComponent<CustomClassifications> cut =
+            Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        IElement gifts = Row(cut, "Gifts");
+        using (Assert.Multiple())
+        {
+            await Assert.That(gifts.QuerySelector(".mud-select")).IsNull();
+            await Assert.That(gifts.TextContent).Contains("Want");
+            await Assert.That(Row(cut, "Trips").QuerySelector(".mud-select")).IsNotNull();
         }
     }
 
@@ -161,4 +235,11 @@ public class CustomClassificationsPageTests : ComponentTestBase
         await _classificationService.DidNotReceive()
             .RemoveCustomClassificationAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    private static IElement Row(IRenderedComponent<CustomClassifications> cut, string tag) =>
+        cut.FindAll(".ft-list__row")
+            .Single(x => x.QuerySelector(".ft-list__main .mud-typography")?.TextContent.Trim() == tag);
+
+    private static IElement GroupSelect(IRenderedComponent<CustomClassifications> cut, string tag) =>
+        Row(cut, tag).QuerySelector(".mud-input-control")!;
 }

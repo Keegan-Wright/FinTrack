@@ -17,6 +17,10 @@ internal sealed class CustomClassificationConfiguration : AggregateRootConfigura
 
         builder.Property(x => x.Tag).Encrypted();
 
+        // Says how the user sees that spending, encrypted like their other settings. Nullable, so tags from before
+        // groups keep their integrity tags
+        builder.Property(x => x.Group).Encrypted();
+
         // One tag per name for each user in any case, see NameCheck
         string nameKey = builder.HasNameBlindIndex(x => x.Tag);
         builder.HasIndex(nameof(CustomClassification.UserId), nameKey).IsUnique();

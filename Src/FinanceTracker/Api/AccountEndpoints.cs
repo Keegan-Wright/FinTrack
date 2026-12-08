@@ -1,6 +1,8 @@
+using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Tokens;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace FinanceTracker.Api;
 
@@ -23,6 +25,13 @@ public static class AccountEndpoints
             accounts.MapGet(string.Empty, (int transactions, IAccountService service,
                     CancellationToken cancellationToken) =>
                 service.GetAccountsAndMostRecentTransactionsAsync(transactions, cancellationToken));
+
+            accounts.MapPut("{id:guid}/savings", async Task<NoContent> (Guid id, ChangeAccountSavings request,
+                IAccountService service, CancellationToken cancellationToken) =>
+            {
+                await service.ChangeSavingsAsync(id, request, cancellationToken);
+                return TypedResults.NoContent();
+            });
 
             return api;
         }

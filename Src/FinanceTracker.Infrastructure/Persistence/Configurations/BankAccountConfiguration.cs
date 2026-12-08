@@ -19,6 +19,8 @@ internal sealed class BankAccountConfiguration : AggregateRootConfiguration<Bank
         builder.Property(x => x.AccountType).Encrypted();
         builder.Property(x => x.DisplayName).Encrypted();
         builder.Property(x => x.Currency).Encrypted();
+        builder.Property(x => x.SavingsChosen).Encrypted();
+        builder.Ignore(x => x.IsSavings);
 
         // Whether it's an account or a card, which says no more than the account type next to it
         builder.Property(x => x.Kind).HasConversion<string>();

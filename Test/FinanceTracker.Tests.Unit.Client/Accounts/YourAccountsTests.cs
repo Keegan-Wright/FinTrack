@@ -167,10 +167,42 @@ public class YourAccountsTests : ComponentTestBase
         cut.FindAll(".ft-provider")[index].QuerySelectorAll(".ft-account-heading .mud-typography-subtitle1")
             .Select(static x => x.TextContent.Trim()).ToList();
 
+    [Test]
+    public async Task SavingsSwitch_Turned_SavesIt()
+    {
+        // Arrange
+        AccountAndTransactions pot = Account(100m, name: "Pot", canChangeSavings: true);
+        _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { pot }.ToAsyncEnumerable());
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Act
+        await cut.Find("input[aria-label='Pot is a savings account']").ChangeAsync(new ChangeEventArgs { Value = true });
+
+        // Assert
+        await _accountService.Received(1).ChangeSavingsAsync(pot.AccountId,
+            Arg.Is<ChangeAccountSavings>(static x => x.IsSavings), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task SavingsSwitch_CantChange_IsntShown()
+    {
+        // Arrange
+        _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { Account(100m, sharedBy: "Someone") }.ToAsyncEnumerable());
+
+        // Act
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.FindAll("input[aria-label$='is a savings account']")).IsEmpty();
+    }
+
     private static AccountAndTransactions Account(decimal balance, string name = "Current",
         string provider = "Bank one", string? sharedBy = null, string? jointWith = null,
-        decimal pendingOut = 0m) => new()
+        decimal pendingOut = 0m, bool canChangeSavings = false) => new()
     {
+        CanChangeSavings = canChangeSavings,
         SharedBy = sharedBy,
         JointWith = jointWith,
         AccountId = Guid.NewGuid(),

@@ -5,6 +5,7 @@ using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -66,6 +67,10 @@ public class RuleEditorTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+        IPlacesService placesService = Substitute.For<IPlacesService>();
+        placesService.GetKnownPlacesAsync(Arg.Any<CancellationToken>())
+            .Returns(new KnownPlaces { Names = ["Bean Cafe", "Corner Shop"] });
+        Services.AddSingleton(placesService);
 
         _rulesService.GetRuleAsync(_groceries.Id, Arg.Any<CancellationToken>()).Returns(_groceries);
         _rulesService.UpdateRuleAsync(_groceries.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
@@ -90,6 +95,34 @@ public class RuleEditorTests : ComponentTestBase
                 Arg.Any<CancellationToken>());
             await Assert.That(Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/Rules");
         }
+    }
+
+    [Test]
+    public async Task Save_RuleThatPaysABill_KeepsTheBill()
+    {
+        // Arrange
+        Guid billId = Guid.NewGuid();
+        Rule mortgage = new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Mortgage",
+            IsEnabled = true,
+            MatchMode = RuleMatchMode.All,
+            Conditions = [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains, Value = "lender" }],
+            Actions = [new RuleAction { Type = RuleActionType.PayBill, BillId = billId }]
+        };
+        _rulesService.GetRuleAsync(mortgage.Id, Arg.Any<CancellationToken>()).Returns(mortgage);
+        _rulesService.UpdateRuleAsync(mortgage.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
+            .Returns(mortgage);
+        Render<MudPopoverProvider>();
+        IRenderedComponent<RuleEditor> cut = RenderEditor(mortgage.Id);
+
+        // Act
+        await Button(cut, "Save").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await _rulesService.Received(1).UpdateRuleAsync(mortgage.Id,
+            Arg.Is<SaveRule>(x => x.Actions.Single().BillId == billId), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -226,6 +259,24 @@ public class RuleEditorTests : ComponentTestBase
 
         // Assert
         await Assert.That(cut.FindAll("input").Any(x => x.GetAttribute("value") == "Game Store")).IsTrue();
+    }
+
+    [Test]
+    public async Task New_FromAPlace_StartsWithAConditionOnIt()
+    {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo("Rules/new?place=Corner%20Shop");
+
+        // Act
+        IRenderedComponent<RuleEditor> cut = RenderEditor(null);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.FindAll("input").Count(x => x.GetAttribute("value") == "Corner Shop"))
+                .IsEqualTo(2);
+            await Assert.That(cut.Markup).Contains("As named on the Places report");
+        }
     }
 
     [Test]

@@ -344,4 +344,46 @@ public class BankAccountTests
 
     private static DirectDebitDetails DirectDebit(string externalId, string name, decimal amount) =>
         new(externalId, name, "Active", Now.AddDays(-5), amount, "GBP", Now);
+
+    [Test]
+    [Arguments("SAVINGS", true)]
+    [Arguments("TRANSACTION", false)]
+    public async Task IsSavings_NothingChosen_FollowsTheBanksType(string accountType, bool expected) =>
+        await Assert.That(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", accountType, "Main", "GBP")
+            .IsSavings).IsEqualTo(expected);
+
+    [Test]
+    public async Task ChooseSavings_DifferentFromTheBank_IsKept()
+    {
+        // Arrange
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Pot", "GBP");
+
+        // Act
+        account.ChooseSavings(true);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.IsSavings).IsTrue();
+            await Assert.That(account.SavingsChosen).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ChooseSavings_TheSameAsTheBank_GoesBackToFollowingIt()
+    {
+        // Arrange
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "SAVINGS", "Saver", "GBP");
+        account.ChooseSavings(false);
+
+        // Act
+        account.ChooseSavings(true);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.IsSavings).IsTrue();
+            await Assert.That(account.SavingsChosen).IsNull();
+        }
+    }
 }

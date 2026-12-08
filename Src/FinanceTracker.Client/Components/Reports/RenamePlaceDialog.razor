@@ -1,0 +1,81 @@
+@* Asks what to call a place. Choosing another place's name merges the two. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts.Places
+@using FluentValidation
+@inject IValidator<RenamePlace> Validator
+
+<DialogBase TResponse="string" Title="Rename or merge" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                @($"What you'd like to call {Place.Name}.")
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                Choose another place's name to merge them into one.
+            </MudText>
+            <MudAutocomplete T="string" @bind-Value="_name" Label="Name" SearchFunc="@SearchAsync"
+                             CoerceValue="true" MaxItems="20" Validation="@(new Func<string?, string?>(Check))"
+                             HelperText="Rules for this place follow the new name"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The place to rename.
+    /// </summary>
+    [Parameter, EditorRequired] public PlaceSummary Place { get; set; } = null!;
+
+    /// <summary>
+    /// The other places' names, offered to merge into.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string> OtherNames { get; set; } = [];
+
+    private MudForm _form = null!;
+    private string? _name;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _name = Place.Name;
+
+    /// <summary>
+    /// The other places with <paramref name="text"/> in their name, all of them for none.
+    /// </summary>
+    /// <param name="text">What's typed.</param>
+    /// <param name="cancellationToken">Stops the search.</param>
+    private Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(text) || string.Equals(text, Place.Name, StringComparison.Ordinal))
+        {
+            return Task.FromResult<IEnumerable<string>>(OtherNames);
+        }
+
+        return Task.FromResult(OtherNames.Where(x => x.Contains(text, StringComparison.CurrentCultureIgnoreCase)));
+    }
+
+    /// <summary>
+    /// What's wrong with the name, null when nothing is.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    private string? Check(string? name)
+    {
+        FluentValidation.Results.ValidationResult result =
+            Validator.Validate(new RenamePlace { Place = Place.Name, Name = name ?? string.Empty });
+        return result.Errors.FirstOrDefault()?.ErrorMessage;
+    }
+
+    /// <summary>
+    /// Validates the form and gives the new name, null to keep it open.
+    /// </summary>
+    private async Task<string?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid || _name is null)
+        {
+            return null;
+        }
+
+        return _name.Trim();
+    }
+
+}

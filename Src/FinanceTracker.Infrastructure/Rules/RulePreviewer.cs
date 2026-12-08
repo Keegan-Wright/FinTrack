@@ -2,6 +2,7 @@ using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using DomainRule = FinanceTracker.Domain.Rules.Rule;
 
@@ -22,17 +23,18 @@ internal static class RulePreviewer
     /// <param name="names">The user's tags, bills and debts by id, to say what changes by name.</param>
     /// <param name="describe">What the user is shown of a transaction, see <see cref="Sharing.PrivateTransfers"/>.
     /// </param>
+    /// <param name="places">How each rule's owner names places.</param>
     /// <param name="now">The time now, in UTC.</param>
     public static RulePreview Preview(Func<BankTransaction, IReadOnlyList<DomainRule>> rulesFor, DomainRule draft,
         IEnumerable<BankTransaction> transactions, RulePreviewNames names, Func<BankTransaction, string> describe,
-        DateTime now)
+        PlaceBook places, DateTime now)
     {
         List<RulePreviewChange> changes = [];
         int leftAlone = 0;
 
-        foreach (BankTransaction transaction in transactions.Where(draft.Reaches))
+        foreach (BankTransaction transaction in transactions.Where(x => draft.Reaches(x, places)))
         {
-            RuleOutcome outcome = RuleEvaluator.Evaluate(rulesFor(transaction), transaction);
+            RuleOutcome outcome = RuleEvaluator.Evaluate(rulesFor(transaction), transaction, places);
             if (transaction.TagsSetByUser && !transaction.RuleTags.ToHashSet().SetEquals(outcome.Tags))
             {
                 leftAlone++;

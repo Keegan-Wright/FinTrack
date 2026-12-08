@@ -1,6 +1,7 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
@@ -240,6 +241,34 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
         await Assert.That(async () => await BuildSubject(Username)
                 .ApplyToExistingAsync(Scenario.RuleMappings["groceries"], CancellationToken))
             .Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task ApplyChangesAsync_PlaceRule_UsesItsOwnersNames()
+    {
+        // Arrange
+        await SeedAsync(Username, "mine")
+            .Do(s => s.RuleScenario.WithRule("weekly", Username, userId => new Rule(userId, "Weekly shop", 0,
+                RuleMatchMode.All, [new RuleCondition(RuleField.Place, RuleOperator.Equals, "Weekly shop")],
+                [new RuleAction(RuleActionType.AddTag, Scenario.ClassificationMappings["mine"])])))
+            .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Details("GROCER STORE 1234")));
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            context.PlaceRenames.Add(new PlaceRename(Scenario.UserMappings[Username], "Grocer Store", "Weekly shop"));
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        int changed = await BuildSubject(Username).ApplyChangesAsync(DateTime.MinValue, CancellationToken);
+
+        // Assert
+        Dictionary<Guid, BankTransaction> stored = await LoadTransactionsAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed).IsEqualTo(1);
+            await Assert.That(stored[Scenario.TransactionMappings["shop"]].CustomClassificationIds)
+                .IsEquivalentTo([Scenario.ClassificationMappings["mine"]]);
+        }
     }
 
     private Task<TestingScenario> SeedAsync(string username, string prefix) =>

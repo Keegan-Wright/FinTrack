@@ -44,6 +44,7 @@
                 {
                     <div @key="condition" class="ft-rule-form__row">
                         <RuleConditionFields Condition="@condition" AccountNames="@AccountNames"
+                                             PlaceNames="@PlaceNames"
                                              CanRemove="@(Model.Conditions.Count > 1)"
                                              OnRemove="@(() => Model.Conditions.Remove(condition))"/>
                     </div>
@@ -134,7 +135,7 @@
                     </div>
                 }
             </div>
-            @if (TagNames.Count == 0)
+            @if (TagNames.Count == 0 && Model.Actions.Exists(static x => x.Type == RuleActionType.AddTag))
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     You have no tags yet,
@@ -185,6 +186,11 @@
     /// The user's accounts by id, offered for a condition on the account.
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyDictionary<Guid, string> AccountNames { get; set; }
+
+    /// <summary>
+    /// The places the user's transactions were at, offered for a condition on the place.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string> PlaceNames { get; set; } = [];
 
     /// <summary>
     /// The user's tags by id, offered for an action that adds one.

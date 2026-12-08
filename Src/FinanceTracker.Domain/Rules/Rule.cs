@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Places;
 
 namespace FinanceTracker.Domain.Rules;
 
@@ -208,10 +209,11 @@ public sealed class Rule : AggregateRoot
     /// decided it before and may need to take that back.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
-    public bool Reaches(BankTransaction transaction)
+    /// <param name="places">How everyone names places, as the bank does when not given.</param>
+    public bool Reaches(BankTransaction transaction, PlaceBook? places = null)
     {
         ArgumentNullException.ThrowIfNull(transaction);
-        return Matches(transaction) || transaction.WasDecidedBy(Id);
+        return Matches(transaction, places) || transaction.WasDecidedBy(Id);
     }
 
     /// <summary>
@@ -289,15 +291,18 @@ public sealed class Rule : AggregateRoot
     /// look at <see cref="IsEnabled"/>, so a disabled rule can still be previewed.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
-    public bool Matches(BankTransaction transaction)
+    /// <param name="places">How everyone names places, as the bank does when not given. A place is as the rule's owner
+    /// calls it.</param>
+    public bool Matches(BankTransaction transaction, PlaceBook? places = null)
     {
         ArgumentNullException.ThrowIfNull(transaction);
 
+        PlaceNamer? ownersPlaces = places?.For(UserId);
         if (MatchMode == RuleMatchMode.Any)
         {
-            return _conditions.Any(x => x.Matches(transaction));
+            return _conditions.Any(x => x.Matches(transaction, ownersPlaces));
         }
 
-        return _conditions.All(x => x.Matches(transaction));
+        return _conditions.All(x => x.Matches(transaction, ownersPlaces));
     }
 }

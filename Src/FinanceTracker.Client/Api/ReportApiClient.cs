@@ -1,7 +1,13 @@
+using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
+using FinanceTracker.Contracts.Reports.Groups;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Generated.Attributes;
@@ -39,4 +45,53 @@ public sealed class ReportApiClient : IReportService
         CancellationToken cancellationToken) =>
         _http.PostStreamAsync<FilterTransactions, SpentInAccountReport>($"{ApiRoutes.Reports}/account-breakdown",
             request, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<TagGroupReport> GetTagGroupReportAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/tag-groups", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<TagGroupReport>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<CategoryTrendsReport> GetCategoryTrendsAsync(TrendCategories request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/category-trends",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<CategoryTrendsReport>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<CategoryComparison> GetCategoryComparisonAsync(CompareCategories request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/category-comparison",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<CategoryComparison>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<PlacesReport> GetPlacesAsync(FilterTransactions request, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/places", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<PlacesReport>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<SpendingCalendar> GetSpendingCalendarAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/spending-calendar",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<SpendingCalendar>(cancellationToken);
+    }
 }

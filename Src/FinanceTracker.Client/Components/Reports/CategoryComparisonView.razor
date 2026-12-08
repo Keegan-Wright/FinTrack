@@ -1,0 +1,113 @@
+@* The compare view on the reports page. Spending by category in two months of the filters' dates side by side, the
+   biggest change first, with all the spending at the top. *@
+@using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Compare
+
+<Section Title="@Title" Caption="Spending by category, in two months of your dates">
+    <Actions>
+        <div class="compare__months">
+            <div class="compare__month">
+                <MudSelect T="DateOnly" Value="@FirstDay(Report.Month)" ValueChanged="@MonthChanged" Label="Month"
+                           ToStringFunc="@TrendWords.ShortMonthName" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           Dense="true">
+                    @foreach (DateOnly month in Months)
+                    {
+                        <MudSelectItem T="DateOnly" Value="@month">@TrendWords.MonthName(month)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            @if (Report.Against is { } against)
+            {
+                <div class="compare__month">
+                    <MudSelect T="DateOnly" Value="@FirstDay(against)" ValueChanged="@AgainstChanged" Label="Against"
+                               ToStringFunc="@TrendWords.ShortMonthName" Variant="Variant.Outlined"
+                               Margin="Margin.Dense" Dense="true">
+                        @foreach (DateOnly month in Months.Where(x => x != FirstDay(Report.Month)))
+                        {
+                            <MudSelectItem T="DateOnly" Value="@month">@TrendWords.MonthName(month)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            }
+        </div>
+    </Actions>
+    <ChildContent>
+        @if (Report.Against is not { } against)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Your dates only cover one month. Choose dates that cover two or more to compare them.
+            </MudText>
+        }
+        else
+        {
+            <div class="ft-list">
+                @foreach (CategoryComparisonRow row in Rows)
+                {
+                    bool isTotal = ReferenceEquals(row, Report.Total);
+                    <div class="@($"ft-list__row {(isTotal ? "compare__total" : string.Empty)}")">
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@row.Category</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@TrendWords.Change(row)</MudText>
+                        </div>
+                        <div class="ft-list__end">
+                            <MoneyText Value="@row.Spent" Typo="Typo.body1"/>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
+                                @($"{CurrencyFormatter.Format(row.AgainstSpent)} in {TrendWords.ShortMonthName(against)}")
+                            </MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The comparison.
+    /// </summary>
+    [Parameter, EditorRequired] public CategoryComparison Report { get; set; } = null!;
+
+    /// <summary>
+    /// Another month to look at is chosen, by its first day.
+    /// </summary>
+    [Parameter] public EventCallback<DateOnly> MonthChanged { get; set; }
+
+    /// <summary>
+    /// Another month to compare with is chosen, by its first day.
+    /// </summary>
+    [Parameter] public EventCallback<DateOnly> AgainstChanged { get; set; }
+
+    /// <summary>
+    /// Both months, or only the one when there's nothing to compare with.
+    /// </summary>
+    private string Title
+    {
+        get
+        {
+            if (Report.Against is not { } against)
+            {
+                return TrendWords.MonthName(Report.Month);
+            }
+
+            return $"{TrendWords.MonthName(Report.Month)} against {TrendWords.MonthName(against)}";
+        }
+    }
+
+    /// <summary>
+    /// The months in the dates, by their first days, newest first.
+    /// </summary>
+    private IEnumerable<DateOnly> Months => Report.Months.Select(FirstDay);
+
+    /// <summary>
+    /// All the spending, then each category.
+    /// </summary>
+    private IEnumerable<CategoryComparisonRow> Rows => [Report.Total, .. Report.Categories];
+
+    /// <summary>
+    /// The first day of the month a period is named after, how the months are chosen.
+    /// </summary>
+    private static DateOnly FirstDay(ReportPeriod period) => new(period.Year, period.MonthNumber, 1);
+
+}

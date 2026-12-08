@@ -1,0 +1,225 @@
+@* The trends view on the reports page. Each category's last month against its average over the months before,
+   furthest from it first, and the chosen one's months as a chart. *@
+@using ApexCharts
+@using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Trends
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" lg="4">
+        <Section Title="@($"{TrendWords.MonthName(Latest)} against average")"
+                 Caption="@($"Furthest from the average of {TrendWords.MonthsBefore(Report.AverageMonths)} first")"
+                 Class="h-100">
+            <Actions>
+                <div class="trends__average">
+                    <MudSelect T="int" Value="@Report.AverageMonths" ValueChanged="@AverageMonthsChanged"
+                               Label="Average over" ToStringFunc="@TrendWords.MonthCount"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                        @foreach (int months in AverageChoices)
+                        {
+                            <MudSelectItem T="int" Value="@months">@TrendWords.MonthCount(months)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            </Actions>
+            <ChildContent>
+                <div class="ft-list ft-list--scroll">
+                    @foreach (CategoryTrendLine line in Report.Categories)
+                    {
+                        bool selected = ReferenceEquals(line, _selected);
+                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                             role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
+                             @onclick="@(() => Select(line))" @onkeyup="@(e => OnKeyUp(e, line))">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@line.Category</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @TrendWords.AgainstAverage(line)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@line.Spent[^1]" Typo="Typo.body1"/>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
+                                    @($"average {CurrencyFormatter.Format(line.Average[^1] ?? 0m)}")
+                                </MudText>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </ChildContent>
+        </Section>
+    </MudItem>
+    <MudItem xs="12" lg="8">
+        @if (_selected is not null)
+        {
+            <Section Title="@_selected.Category"
+                     Caption="@($"Spent each month, and the average of {TrendWords.MonthsBefore(Report.AverageMonths)} it")"
+                     Class="h-100">
+                @* Keyed on the options, rebuilt for another category or a dark mode toggle, so the chart redraws *@
+                <LoadingFrame Loading="@(!_drawn)" Message="Drawing its months" MinHeight="@ChartHeight">
+                    <ApexChart @key="_options" TItem="TrendPoint" Options="@_options" Height="@ChartHeight"
+                               OnRendered="@(() => _drawn = true)">
+                        <ApexPointSeries TItem="TrendPoint" Items="@_points" Name="Spent"
+                                         SeriesType="SeriesType.Bar" XValue="@(static x => x.Label)"
+                                         YValue="@(static x => x.Spent)"/>
+                        <ApexPointSeries TItem="TrendPoint" Items="@_points" Name="Average"
+                                         SeriesType="SeriesType.Line" XValue="@(static x => x.Label)"
+                                         YValue="@(static x => x.Average)"/>
+                    </ApexChart>
+                </LoadingFrame>
+            </Section>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    private const int ChartHeight = 320;
+
+    /// <summary>
+    /// The most month labels on a wider screen's axis, for long dates.
+    /// </summary>
+    private const int MaxAxisLabels = 12;
+
+    /// <summary>
+    /// The most month labels on a phone's axis.
+    /// </summary>
+    private const int MaxPhoneAxisLabels = 4;
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// The averages offered, in months.
+    /// </summary>
+    private static readonly int[] AverageChoices = [3, 6, 12];
+
+    /// <summary>
+    /// The report, with at least one category.
+    /// </summary>
+    [Parameter, EditorRequired] public CategoryTrendsReport Report { get; set; } = null!;
+
+    /// <summary>
+    /// Another average is chosen, in months.
+    /// </summary>
+    [Parameter] public EventCallback<int> AverageMonthsChanged { get; set; }
+
+    private CategoryTrendLine? _selected;
+    private List<TrendPoint> _points = [];
+    private ApexChartOptions<TrendPoint> _options = new();
+    private CategoryTrendsReport? _builtFrom;
+    private bool? _optionsDarkMode;
+    private bool _drawn;
+
+    /// <summary>
+    /// The month each category is compared in.
+    /// </summary>
+    private ReportPeriod Latest => Report.Months[^1];
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_builtFrom, Report))
+        {
+            _builtFrom = Report;
+
+            // The same category again after a refresh, otherwise the first
+            CategoryTrendLine? same = Report.Categories.FirstOrDefault(x => x.Category == _selected?.Category);
+            Select(same ?? Report.Categories.FirstOrDefault());
+            return;
+        }
+
+        if (_optionsDarkMode != IsDarkMode)
+        {
+            Redraw();
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="line"/>'s chart.
+    /// </summary>
+    /// <param name="line">The category, null for none.</param>
+    private void Select(CategoryTrendLine? line)
+    {
+        _selected = line;
+        _points = [];
+        if (line is not null)
+        {
+            _points = Report.Months
+                .Select((month, index) => new TrendPoint(TrendWords.ShortMonthName(month), line.Spent[index],
+                    line.Average[index]))
+                .ToList();
+        }
+
+        Redraw();
+    }
+
+    /// <summary>
+    /// Opens a category with Enter or Space.
+    /// </summary>
+    private void OnKeyUp(KeyboardEventArgs e, CategoryTrendLine line)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            Select(line);
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the chart's options, so it draws again.
+    /// </summary>
+    private void Redraw()
+    {
+        _optionsDarkMode = IsDarkMode;
+        _options = CreateOptions();
+        _drawn = false;
+    }
+
+    /// <summary>
+    /// The chart's options, a bar each month and the average as a dashed line.
+    /// </summary>
+    private ApexChartOptions<TrendPoint> CreateOptions()
+    {
+        ApexChartOptions<TrendPoint> options = ChartDefaults.Create<TrendPoint>(IsDarkMode);
+        options.Colors =
+        [
+            ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode),
+            ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)
+        ];
+        options.PlotOptions = new PlotOptions
+        {
+            Bar = new PlotOptionsBar { ColumnWidth = "60%", BorderRadius = 2 }
+        };
+        options.Stroke = new Stroke
+        {
+            Width = new List<double> { 0, 2 }, DashArray = new List<double> { 0, 5 }, Curve = Curve.Smooth
+        };
+        options.Xaxis = new XAxis
+        {
+            TickAmount = Math.Min(_points.Count, MaxAxisLabels),
+            Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
+        };
+
+        // Tilted on a phone even when only a few, as bars leave month names no room side by side
+        XAxis phoneAxis = ChartDefaults.PhoneXAxis(Math.Min(_points.Count, MaxPhoneAxisLabels));
+        phoneAxis.Labels.RotateAlways = true;
+        options.Responsive =
+        [
+            new Responsive<TrendPoint>
+            {
+                Breakpoint = ChartDefaults.PhoneBreakpoint,
+                Options = new ApexChartOptions<TrendPoint>
+                {
+                    Xaxis = phoneAxis,
+                    Legend = new Legend { Position = LegendPosition.Bottom, HorizontalAlign = ApexCharts.Align.Center }
+                }
+            }
+        ];
+        return options;
+    }
+
+}

@@ -172,6 +172,37 @@ public class TagSharingTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task ReadOnly_CantBeGrouped()
+    {
+        // Arrange
+        await ShareAsync(("holiday", ShareMode.ReadOnly));
+
+        // Act and assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Classifications(Alex)
+            .ChangeTagGroupAsync(Tag("holiday"), new ChangeTagGroup { Group = TagGroup.Want }, CancellationToken));
+    }
+
+    [Test]
+    public async Task ChangesAllowed_CanBeGrouped_ForBoth()
+    {
+        // Arrange
+        await ShareAsync(("holiday", ShareMode.AllowChanges));
+
+        // Act
+        await Classifications(Alex).ChangeTagGroupAsync(Tag("holiday"), new ChangeTagGroup { Group = TagGroup.Want },
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That((await Tags(Sam)).Single(static x => x.Tag == "Holiday").Group)
+                .IsEqualTo(TagGroup.Want);
+            await Assert.That((await Tags(Alex)).Single(static x => x.Tag == "Holiday").Group)
+                .IsEqualTo(TagGroup.Want);
+        }
+    }
+
+    [Test]
     public async Task Unsharing_TakesItOffTheirTransactions()
     {
         // Arrange

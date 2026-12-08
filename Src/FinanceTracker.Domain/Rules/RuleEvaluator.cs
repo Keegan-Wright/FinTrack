@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Places;
 
 namespace FinanceTracker.Domain.Rules;
 
@@ -27,7 +28,10 @@ public static class RuleEvaluator
     /// <param name="rules">The rules that reach it, which the caller works out: the owner's, and those of anyone
     /// allowed to change its account.</param>
     /// <param name="transaction">The transaction to check.</param>
-    public static RuleOutcome Evaluate(IEnumerable<Rule> rules, BankTransaction transaction)
+    /// <param name="places">How everyone names places, for rules that look at the place. As the bank does when not
+    /// given.</param>
+    public static RuleOutcome Evaluate(IEnumerable<Rule> rules, BankTransaction transaction,
+        PlaceBook? places = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -52,7 +56,7 @@ public static class RuleEvaluator
         {
             foreach (Rule rule in person.OrderBy(static x => x.Order).ThenBy(static x => x.Id))
             {
-                if (!rule.Matches(transaction))
+                if (!rule.Matches(transaction, places))
                 {
                     continue;
                 }
@@ -76,11 +80,13 @@ public static class RuleEvaluator
     /// <param name="rules">The rules that reach it.</param>
     /// <param name="transaction">The transaction to apply them to.</param>
     /// <param name="decidedAt">When they decided.</param>
+    /// <param name="places">How everyone names places, as the bank does when not given.</param>
     /// <returns>Whether the transaction changed.</returns>
     /// <exception cref="InvalidOperationException">A rule belongs to another user.</exception>
-    public static bool Apply(IEnumerable<Rule> rules, BankTransaction transaction, DateTime decidedAt)
+    public static bool Apply(IEnumerable<Rule> rules, BankTransaction transaction, DateTime decidedAt,
+        PlaceBook? places = null)
     {
-        RuleOutcome outcome = Evaluate(rules, transaction);
+        RuleOutcome outcome = Evaluate(rules, transaction, places);
         return transaction.ApplyRules(outcome, decidedAt);
     }
 

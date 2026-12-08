@@ -5,6 +5,7 @@ using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Forecasting;
+using FinanceTracker.Contracts.Health;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
@@ -31,6 +32,7 @@ public class HomePageTests : ComponentTestBase
         Substitute.For<IPaydayAllocationService>();
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
     private readonly IForecastService _forecastService = Substitute.For<IForecastService>();
+    private readonly IHealthService _healthService = Substitute.For<IHealthService>();
     private readonly ApplicationState _applicationState = new();
 
     public HomePageTests()
@@ -71,11 +73,33 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(_paydayAllocationService);
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast());
         Services.AddSingleton(_forecastService);
+        _healthService.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new HealthFigures());
+        Services.AddSingleton(_healthService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
         Services.AddSingleton(netWorthService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
+    [Test]
+    public async Task Render_HealthFigures_ShowTheCard()
+    {
+        // Arrange
+        _healthService.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new HealthFigures
+        {
+            Months = [new HealthMonth
+            {
+                Year = 2026, MonthNumber = 11, Start = new DateOnly(2026, 11, 1), End = new DateOnly(2026, 11, 30),
+                MoneyIn = 1000m, SavingsRate = 12
+            }]
+        });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("Savings rate");
     }
 
     [Test]

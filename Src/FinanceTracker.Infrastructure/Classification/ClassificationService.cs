@@ -52,7 +52,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         {
             yield return new Contracts.Classifications.Classification
             {
-                Tag = classification.Tag, ClassificationId = classification.Id
+                Tag = classification.Tag, ClassificationId = classification.Id, Group = ToContract(classification.Group)
             };
         }
 
@@ -65,7 +65,8 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
                 Tag = classification.Tag,
                 ClassificationId = classification.Id,
                 SharedBy = sharedBy,
-                CanChange = canChange
+                CanChange = canChange,
+                Group = ToContract(classification.Group)
             };
         }
     }
@@ -100,8 +101,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
             cancellationToken);
         Logger.LogChanged(UserId, "created", "tag", newClassification.Id);
 
-        return new Contracts.Classifications.Classification
-            { Tag = newClassification.Tag, ClassificationId = newClassification.Id };
+        return ToContract(newClassification);
     }
 
     /// <inheritdoc/>
@@ -111,21 +111,61 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own, or one shared with them with changes allowed, kept apart from its owner's other tags
-        IQueryable<Guid> changeable = context.ChosenSharesWith(UserId, ShareItemType.Classification)
-            .Where(static x => x.Mode == ShareMode.AllowChanges)
-            .Select(static x => x.ItemId);
-        CustomClassification classification = await context.CustomClassifications
-            .Where(x => x.UserId == UserId || changeable.Contains(x.Id))
-            .SingleOrNotFoundAsync(x => x.Id == id, "tag", cancellationToken);
+        // Kept apart from its owner's other tags
+        CustomClassification classification = await ChangeableAsync(context, id, cancellationToken);
         await EnsureTagIsFreeAsync(context, classification.UserId, request.Tag, id, cancellationToken);
         classification.Rename(request.Tag);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Tag, request.Tag, cancellationToken);
         Logger.LogChanged(UserId, "renamed", "tag", id);
 
-        return new Contracts.Classifications.Classification
-            { Tag = classification.Tag, ClassificationId = classification.Id };
+        return ToContract(classification);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Contracts.Classifications.Classification> ChangeTagGroupAsync(Guid id, ChangeTagGroup request,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        CustomClassification classification = await ChangeableAsync(context, id, cancellationToken);
+        classification.ChangeGroup(ToDomain(request.Group));
+
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "grouped", "tag", id);
+
+        return ToContract(classification);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Contracts.Classifications.TagGroupSplit> GetTagGroupSplitAsync(
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        return await TagGroupSplits.ReadAsync(context, UserId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Contracts.Classifications.TagGroupSplit> ChangeTagGroupSplitAsync(
+        Contracts.Classifications.TagGroupSplit request, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        Domain.Classifications.TagGroupSplit? split = await context.TagGroupSplits.OwnedBy(UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (split is null)
+        {
+            split = new Domain.Classifications.TagGroupSplit(UserId);
+            context.TagGroupSplits.Add(split);
+        }
+
+        split.Change(request.Needs, request.Wants, request.Savings);
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "changed", "tag group split", split.Id);
+
+        return TagGroupSplits.ToContract(split);
     }
 
     /// <inheritdoc/>
@@ -203,6 +243,44 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "tag", id);
     }
+
+    /// <summary>
+    /// One of the user's tags, or one shared with them with changes allowed, tracked.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="id">The tag's id.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">There's no such tag they can change.</exception>
+    private async Task<CustomClassification> ChangeableAsync(FinanceTrackerContext context, Guid id,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<Guid> changeable = context.ChosenSharesWith(UserId, ShareItemType.Classification)
+            .Where(static x => x.Mode == ShareMode.AllowChanges)
+            .Select(static x => x.ItemId);
+        return await context.CustomClassifications
+            .Where(x => x.UserId == UserId || changeable.Contains(x.Id))
+            .SingleOrNotFoundAsync(x => x.Id == id, "tag", cancellationToken);
+    }
+
+    /// <summary>
+    /// A tag as the API gives it, without who shares it.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    private static Contracts.Classifications.Classification ToContract(CustomClassification classification) =>
+        new()
+        {
+            Tag = classification.Tag,
+            ClassificationId = classification.Id,
+            Group = ToContract(classification.Group)
+        };
+
+    /// <param name="group">The group, null for none.</param>
+    private static Contracts.Classifications.TagGroup? ToContract(Domain.Classifications.TagGroup? group) =>
+        (Contracts.Classifications.TagGroup?)group;
+
+    /// <param name="group">The group, null for none.</param>
+    private static Domain.Classifications.TagGroup? ToDomain(Contracts.Classifications.TagGroup? group) =>
+        (Domain.Classifications.TagGroup?)group;
 
     /// <summary>
     /// The tags another person chose to share with the user. A query, to be used inside another.

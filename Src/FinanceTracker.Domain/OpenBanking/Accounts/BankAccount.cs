@@ -86,6 +86,16 @@ public sealed class BankAccount : AggregateRoot
     public CardDetails Card { get; private set; } = CardDetails.None();
 
     /// <summary>
+    /// Whether the user says it's a savings account, null to go by <see cref="AccountType"/>.
+    /// </summary>
+    public bool? SavingsChosen { get; private set; }
+
+    /// <summary>
+    /// Whether it's a savings account, as the user says or else as the bank's type says.
+    /// </summary>
+    public bool IsSavings => SavingsChosen ?? AccountTypes.IsSavings(AccountType);
+
+    /// <summary>
     /// Whether its past closing balances have been worked out, see <see cref="BalanceHistory"/>. Done once, after its
     /// first sync.
     /// </summary>
@@ -200,6 +210,20 @@ public sealed class BankAccount : AggregateRoot
     /// <param name="type">What was synced.</param>
     /// <param name="occurredAt">When the sync finished.</param>
     public SyncLogEntry RecordSync(SyncType type, DateTime occurredAt) => new(Id, type, occurredAt);
+
+    /// <summary>
+    /// Records whether it's a savings account. The same as the bank's type goes back to following it, so a later
+    /// change of type is picked up.
+    /// </summary>
+    /// <param name="isSavings">Whether it's a savings account.</param>
+    public void ChooseSavings(bool isSavings)
+    {
+        SavingsChosen = null;
+        if (isSavings != AccountTypes.IsSavings(AccountType))
+        {
+            SavingsChosen = isSavings;
+        }
+    }
 
     /// <summary>
     /// Records that its past closing balances have been worked out, see <see cref="HistoryBackfilled"/>.

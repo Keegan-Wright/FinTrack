@@ -65,6 +65,13 @@
             }
 
             break;
+        case RuleField.Place:
+            <MudAutocomplete T="string" Label="Place" @bind-Value="Condition.Value" For="@(() => Condition.Value)"
+                             SearchFunc="@SearchPlacesAsync" CoerceValue="true" MaxItems="20"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" Class="ft-condition__value"
+                             HelperText="As named on the Places report"
+                             Validation="@(ConditionValidator.ValidateValue(Condition, nameof(RuleCondition.Value)))"/>
+            break;
         default:
             <MudTextField T="string" Label="Text" @bind-Value="Condition.Value" For="@(() => Condition.Value)"
                           Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
@@ -97,6 +104,11 @@
     [Parameter] [EditorRequired] public required IReadOnlyDictionary<Guid, string> AccountNames { get; set; }
 
     /// <summary>
+    /// The places the user's transactions were at, offered for a condition on the place.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string> PlaceNames { get; set; } = [];
+
+    /// <summary>
     /// Whether this condition can be removed, a rule keeps at least one.
     /// </summary>
     [Parameter] public bool CanRemove { get; set; } = true;
@@ -116,6 +128,21 @@
     /// </summary>
     private string? AccountName(string? value) =>
         Guid.TryParse(value, out Guid accountId) ? AccountNames.GetValueOrDefault(accountId) : null;
+
+    /// <summary>
+    /// The places with <paramref name="text"/> in their name, all of them for none.
+    /// </summary>
+    /// <param name="text">What's typed.</param>
+    /// <param name="cancellationToken">Stops the search.</param>
+    private Task<IEnumerable<string>> SearchPlacesAsync(string? text, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Task.FromResult<IEnumerable<string>>(PlaceNames);
+        }
+
+        return Task.FromResult(PlaceNames.Where(x => x.Contains(text, StringComparison.CurrentCultureIgnoreCase)));
+    }
 
     /// <summary>
     /// Validates the top of the range.

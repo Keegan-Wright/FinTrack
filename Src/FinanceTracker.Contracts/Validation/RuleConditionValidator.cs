@@ -87,7 +87,8 @@ public class RuleConditionValidator : AbstractValidator<RuleCondition>
     }
 
     private static bool IsText(RuleField field) => field is RuleField.Description or RuleField.Category
-        or RuleField.ProviderCategory or RuleField.ProviderClassification or RuleField.Counterparty;
+        or RuleField.ProviderCategory or RuleField.ProviderClassification or RuleField.Counterparty
+        or RuleField.Place;
 
     private static bool IsValidRegex(string value, bool ignoreCase)
     {

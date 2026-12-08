@@ -1,6 +1,8 @@
 @page "/Classifications"
 @* Adds and removes the user's custom classifications, the tags they can put on transactions
-   (IClassificationService), and lists those another person shares with them, which they can use and maybe rename. *@
+   (IClassificationService), and lists those another person shares with them, which they can use and maybe rename.
+   Each can be put in needs, wants or savings for the Reports page's needs and wants view. *@
+@using FinanceTracker.Client.Components.Classifications
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Classifications
@@ -23,7 +25,7 @@
 </PageHeader>
 
 <Section Title="@($"{Classifications?.Count ?? 0} {(Classifications?.Count == 1 ? "tag" : "tags")}")"
-         Caption="Add them to transactions from the Transactions page">
+         Caption="Add them to transactions, and group them as needs, wants or savings">
     <Actions>
         @if (Classifications is { Count: > 8 })
         {
@@ -59,6 +61,28 @@
                                 </MudText>
                             }
                         </div>
+                        @if (classification.CanChange)
+                        {
+                            @* Its own box, as MudSelect's wrapper grows to fill the row *@
+                            <div class="tag-group">
+                                <MudSelect T="TagGroup?" Value="@classification.Group"
+                                           ValueChanged="@(group => ChangeGroupAsync(classification, group))"
+                                           ToStringFunc="@TagGroupText.Name" Placeholder="None" Clearable="true"
+                                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                                           FullWidth="true" aria-label="@($"Group for {classification.Tag}")">
+                                    @foreach (var group in Enum.GetValues<TagGroup>())
+                                    {
+                                        <MudSelectItem T="TagGroup?" Value="@group">
+                                            @TagGroupText.Name(group)
+                                        </MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </div>
+                        }
+                        else if (classification.Group is { } group)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@TagGroupText.Name(group)</MudText>
+                        }
                         @if (classification.CanChange || classification.SharedBy is null)
                         {
                             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
@@ -178,7 +202,8 @@
                 Tag = renamed.Tag,
                 ClassificationId = renamed.ClassificationId,
                 SharedBy = classification.SharedBy,
-                CanChange = classification.CanChange
+                CanChange = classification.CanChange,
+                Group = renamed.Group
             };
             Snackbar.Add($"Renamed to \"{renamed.Tag}\"", Severity.Success);
         }
@@ -194,6 +219,54 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// Puts a tag in a group, or in none.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    /// <param name="group">The group, null for none.</param>
+    internal async Task ChangeGroupAsync(Classification classification, TagGroup? group)
+    {
+        try
+        {
+            SetLoadingState(true, "Sorting it into its group");
+            Classification changed = await ClassificationService.ChangeTagGroupAsync(classification.ClassificationId,
+                new ChangeTagGroup { Group = group }, PageCancellation);
+
+            // Still shared as it was, only its group changes
+            Classifications![Classifications.IndexOf(classification)] = new Classification
+            {
+                Tag = changed.Tag,
+                ClassificationId = changed.ClassificationId,
+                SharedBy = classification.SharedBy,
+                CanChange = classification.CanChange,
+                Group = changed.Group
+            };
+            Snackbar.Add(GroupChangedMessage(changed), Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change that tag's group, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// What's said once a tag's group is changed.
+    /// </summary>
+    /// <param name="classification">The tag as changed.</param>
+    private static string GroupChangedMessage(Classification classification)
+    {
+        if (classification.Group is not { } group)
+        {
+            return $"\"{classification.Tag}\" is in no group now";
+        }
+
+        return $"\"{classification.Tag}\" is {TagGroupText.InSentence(group)} now";
     }
 
     /// <summary>

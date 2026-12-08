@@ -456,6 +456,109 @@ public class ClassificationServiceTests : InfrastructureTestBase
             subject.RemoveCustomClassificationAsync(Scenario.ClassificationMappings["theirs"], CancellationToken));
     }
 
+    [Test]
+    public async Task ChangeTagGroupAsync_WhenOwned_SavesTheGroup()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.ClassificationScenario.WithClassification("rent", Username, "Rent"));
+
+        ClassificationService subject = BuildSubject();
+        Guid id = Scenario.ClassificationMappings["rent"];
+
+        // Act
+        Contracts.Classifications.Classification changed = await subject.ChangeTagGroupAsync(id,
+            new ChangeTagGroup { Group = Contracts.Classifications.TagGroup.Need }, CancellationToken);
+
+        // Assert
+        Contracts.Classifications.Classification listed = await subject
+            .GetAllCustomClassificationsAsync(CancellationToken).SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.Group).IsEqualTo(Contracts.Classifications.TagGroup.Need);
+            await Assert.That(changed.Tag).IsEqualTo("Rent");
+            await Assert.That(listed.Group).IsEqualTo(Contracts.Classifications.TagGroup.Need);
+        }
+    }
+
+    [Test]
+    public async Task ChangeTagGroupAsync_None_TakesItOutOfItsGroup()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.ClassificationScenario.WithClassification("rent", Username, "Rent",
+                Domain.Classifications.TagGroup.Need));
+
+        ClassificationService subject = BuildSubject();
+
+        // Act
+        Contracts.Classifications.Classification changed = await subject.ChangeTagGroupAsync(
+            Scenario.ClassificationMappings["rent"], new ChangeTagGroup { Group = null }, CancellationToken);
+
+        // Assert
+        await Assert.That(changed.Group).IsNull();
+    }
+
+    [Test]
+    public async Task ChangeTagGroupAsync_WhenOwnedByAnotherUser_Throws()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.ClassificationScenario.WithClassification("theirs", OtherUsername));
+
+        ClassificationService subject = BuildSubject();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            subject.ChangeTagGroupAsync(Scenario.ClassificationMappings["theirs"],
+                new ChangeTagGroup { Group = Contracts.Classifications.TagGroup.Want }, CancellationToken));
+    }
+
+    [Test]
+    public async Task GetTagGroupSplitAsync_NeverChanged_Is50To30To20()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
+        // Act
+        Contracts.Classifications.TagGroupSplit split = await BuildSubject().GetTagGroupSplitAsync(CancellationToken);
+
+        // Assert
+        await Assert.That((split.Needs, split.Wants, split.Savings)).IsEqualTo((50, 30, 20));
+    }
+
+    [Test]
+    public async Task ChangeTagGroupSplitAsync_SavesIt_AndChangesTheSameOneAfter()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.UserScenario.WithUser(OtherUsername));
+
+        ClassificationService subject = BuildSubject();
+
+        // Act
+        await subject.ChangeTagGroupSplitAsync(
+            new Contracts.Classifications.TagGroupSplit { Needs = 60, Wants = 30, Savings = 10 }, CancellationToken);
+        Contracts.Classifications.TagGroupSplit changed = await subject.ChangeTagGroupSplitAsync(
+            new Contracts.Classifications.TagGroupSplit { Needs = 40, Wants = 30, Savings = 30 }, CancellationToken);
+
+        // Assert, one each, and only theirs
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Contracts.Classifications.TagGroupSplit stored = await subject.GetTagGroupSplitAsync(CancellationToken);
+        Contracts.Classifications.TagGroupSplit others = await new ClassificationService(
+                CurrentUserFor(OtherUsername), DbContextFactory, NullLogger<ClassificationService>.Instance,
+                new AccountScope(CurrentUserFor(OtherUsername)), TimeProvider.System)
+            .GetTagGroupSplitAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That((changed.Needs, changed.Wants, changed.Savings)).IsEqualTo((40, 30, 30));
+            await Assert.That((stored.Needs, stored.Wants, stored.Savings)).IsEqualTo((40, 30, 30));
+            await Assert.That(await context.TagGroupSplits.CountAsync(CancellationToken)).IsEqualTo(1);
+            await Assert.That((others.Needs, others.Wants, others.Savings)).IsEqualTo((50, 30, 20));
+        }
+    }
+
     private async Task<BankTransaction> LoadTransactionAsync(string transactionName)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Health;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -107,6 +108,11 @@ public sealed class DashboardData
     /// What's safe to spend until payday, from the cash flow forecast, null until loaded.
     /// </summary>
     public SafeToSpend? SafeToSpend { get; init; }
+
+    /// <summary>
+    /// The health figures for the month just ended, null until loaded.
+    /// </summary>
+    public HealthFigures? Health { get; init; }
 
     /// <summary>
     /// Money in less money out over the range.

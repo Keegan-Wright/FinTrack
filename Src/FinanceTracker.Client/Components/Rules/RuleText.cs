@@ -21,12 +21,20 @@ public static class RuleText
     private static readonly RuleOperator[] EqualsOnly = [RuleOperator.Equals];
 
     /// <summary>
+    /// A place is usually chosen whole, so "is" comes first.
+    /// </summary>
+    private static readonly RuleOperator[] PlaceOperators =
+    [
+        RuleOperator.Equals, RuleOperator.Contains, RuleOperator.StartsWith, RuleOperator.EndsWith, RuleOperator.Regex
+    ];
+
+    /// <summary>
     /// The fields in the order they're offered, the ones people reach for first.
     /// </summary>
     public static IReadOnlyList<RuleField> Fields { get; } =
     [
-        RuleField.Counterparty, RuleField.Description, RuleField.Amount, RuleField.Type, RuleField.Account,
-        RuleField.Category, RuleField.ProviderClassification, RuleField.ProviderCategory
+        RuleField.Counterparty, RuleField.Place, RuleField.Description, RuleField.Amount, RuleField.Type,
+        RuleField.Account, RuleField.Category, RuleField.ProviderClassification, RuleField.ProviderCategory
     ];
 
     /// <summary>
@@ -36,6 +44,7 @@ public static class RuleText
     public static string FieldName(RuleField field) => field switch
     {
         RuleField.Counterparty => "Merchant or payee",
+        RuleField.Place => "Place",
         RuleField.Description => "Description",
         RuleField.Amount => "Amount",
         RuleField.Type => "Money in or out",
@@ -90,6 +99,11 @@ public static class RuleText
     /// <param name="field">The field.</param>
     public static IReadOnlyList<RuleOperator> OperatorsFor(RuleField field)
     {
+        if (field == RuleField.Place)
+        {
+            return PlaceOperators;
+        }
+
         if (IsText(field))
         {
             return TextOperators;
@@ -108,7 +122,8 @@ public static class RuleText
     /// </summary>
     /// <param name="field">The field.</param>
     public static bool IsText(RuleField field) => field is RuleField.Description or RuleField.Category
-        or RuleField.ProviderCategory or RuleField.ProviderClassification or RuleField.Counterparty;
+        or RuleField.ProviderCategory or RuleField.ProviderClassification or RuleField.Counterparty
+        or RuleField.Place;
 
     /// <summary>
     /// e.g. <c>Merchant or payee contains "tesco"</c> or <c>Amount is between 5.00 and 50.00</c>.

@@ -147,7 +147,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             .ToListAsync(cancellationToken);
 
         List<ForecastAccount> followed = [.. accounts.Select(static x =>
-            new ForecastAccount(x.AccountId, x.AccountName, x.BalanceAfterPending, AccountTypes.IsSavings(x.AccountType)))];
+            new ForecastAccount(x.AccountId, x.AccountName, x.BalanceAfterPending, x.IsSavings))];
 
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
@@ -609,7 +609,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     private static Guid? SpendingAccount(List<AccountAndTransactions> accounts)
     {
         AccountAndTransactions? spending = accounts.FirstOrDefault(static x =>
-            !AccountTypes.IsSavings(x.AccountType) && !AccountTypes.IsCard(x.AccountType));
+            !x.IsSavings && !AccountTypes.IsCard(x.AccountType));
         return spending?.AccountId;
     }
 }

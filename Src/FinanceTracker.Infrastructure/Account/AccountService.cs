@@ -83,6 +83,8 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                 SharedBy = sharedBy.GetValueOrDefault(account.Id),
                 JointWith = jointWith.GetValueOrDefault(account.Id),
                 AccountType = account.AccountType,
+                IsSavings = account.IsSavings,
+                CanChangeSavings = view.OwnAccountIds.Contains(account.Id) && !AccountTypes.IsCard(account.AccountType),
                 AvailableBalance = balance?.Available ?? 0,
                 PendingOut = pending,
                 BalanceAfterPending = afterPending,
@@ -103,6 +105,22 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                     }).ToImmutableList()
             };
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task ChangeSavingsAsync(Guid accountId, ChangeAccountSavings request,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        BankAccount account = await context.BankAccounts
+            .Where(x => x.UserId == UserId)
+            .SingleOrNotFoundAsync(x => x.Id == accountId, "account", cancellationToken);
+        account.ChooseSavings(request.IsSavings);
+
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "changed savings on", "account", accountId);
     }
 
     /// <summary>

@@ -51,6 +51,8 @@ public static class ApiEndpoints
                 .MapProfileEndpoints()
                 .MapPasskeyEndpoints()
                 .MapReportEndpoints()
+                .MapHealthEndpoints()
+                .MapPlaceEndpoints()
                 .MapRuleEndpoints()
                 .MapSavingsGoalEndpoints()
                 .MapTokenEndpoints()

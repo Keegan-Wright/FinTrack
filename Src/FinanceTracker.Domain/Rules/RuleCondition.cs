@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Places;
 
 namespace FinanceTracker.Domain.Rules;
 
@@ -79,7 +80,8 @@ public sealed record RuleCondition
     /// Whether <paramref name="transaction"/> meets this condition. A field the bank didn't send never matches.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
-    public bool Matches(BankTransaction transaction)
+    /// <param name="places">How the rule's owner names places, as the bank does when not given.</param>
+    public bool Matches(BankTransaction transaction, PlaceNamer? places = null)
     {
         ArgumentNullException.ThrowIfNull(transaction);
 
@@ -96,6 +98,8 @@ public sealed record RuleCondition
             case RuleField.Counterparty:
                 return MatchesText(transaction.Metadata.MerchantName) ||
                        MatchesText(transaction.Metadata.CounterPartyPreferredName);
+            case RuleField.Place:
+                return MatchesText((places ?? PlaceNamer.AsTheBankDoes()).NameOf(transaction.Description));
             case RuleField.Amount:
                 return MatchesAmount(Math.Abs(transaction.Amount));
             case RuleField.Type:
@@ -207,6 +211,7 @@ public sealed record RuleCondition
             case RuleField.ProviderCategory:
             case RuleField.ProviderClassification:
             case RuleField.Counterparty:
+            case RuleField.Place:
                 ValidateText(field, @operator, value, regexOptions);
                 break;
             case RuleField.Amount:

@@ -4,6 +4,9 @@
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts.Account
 @using FinanceTracker.Contracts.NetWorth
+@using FinanceTracker.Contracts.Services
+@inject IAccountService AccountService
+@inject ISnackbar Snackbar
 
 <Section Class="h-100">
     <TitleContent>
@@ -54,6 +57,14 @@
             }
         </div>
 
+        @if (Account.CanChangeSavings)
+        {
+            <MudSwitch T="bool" Value="@_isSavings" ValueChanged="@ChangeSavingsAsync" Color="Color.Primary"
+                       Class="mt-2" aria-label="@($"{Account.AccountName} is a savings account")">
+                Savings account
+            </MudSwitch>
+        }
+
         @if (History is { Count: > 1 } history)
         {
             <div class="ft-label mt-4">Last 90 days</div>
@@ -99,6 +110,38 @@
     /// Its closing balances over the last 90 days, null until loaded.
     /// </summary>
     [Parameter] public IReadOnlyList<BalancePoint>? History { get; set; }
+
+    [CascadingParameter] private ApplicationState? ApplicationState { get; set; }
+
+    private bool _isSavings;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => _isSavings = Account.IsSavings;
+
+    /// <summary>
+    /// Saves whether it's a savings account, which the dashboard's savings rate and runway go by.
+    /// </summary>
+    /// <param name="isSavings">Whether it's a savings account.</param>
+    internal async Task ChangeSavingsAsync(bool isSavings)
+    {
+        ApplicationState?.ShowLoading("Saving that");
+        try
+        {
+            await AccountService.ChangeSavingsAsync(Account.AccountId,
+                new ChangeAccountSavings { IsSavings = isSavings }, CancellationToken.None);
+            _isSavings = isSavings;
+            string message = isSavings ? "counts as savings now" : "doesn't count as savings now";
+            Snackbar.Add($"{Account.AccountName} {message}", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change that account, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState?.HideLoading();
+        }
+    }
 
     /// <summary>
     /// The account's type, and a card's last digits when the bank gives them, e.g. "Credit Card · ending 1000".

@@ -19,12 +19,15 @@ public sealed class ClassificationScenario : ScenarioBuilder
     /// <param name="classificationName">The name to map the tag by.</param>
     /// <param name="username">The user who owns it, by their scenario name.</param>
     /// <param name="tag">Generated when omitted.</param>
-    public Task<TestingScenario> WithClassification(string classificationName, string username, string? tag = null)
+    /// <param name="group">The group it's in, none when omitted.</param>
+    public Task<TestingScenario> WithClassification(string classificationName, string username, string? tag = null,
+        TagGroup? group = null)
     {
         Guid userId = Scenario.UserMappings[username];
         CustomClassification classification = tag is null
             ? new CustomClassificationFaker(userId).Generate()
             : new CustomClassification(userId, tag);
+        classification.ChangeGroup(group);
 
         Scenario.ClassificationMappings.Add(classificationName, classification.Id);
         return PersistAsync(context => context.CustomClassifications.Add(classification));

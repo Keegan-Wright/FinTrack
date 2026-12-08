@@ -47,5 +47,10 @@ public enum RuleField
     /// <summary>
     /// The merchant or counterparty name, whichever the bank sent, text.
     /// </summary>
-    Counterparty = 8
+    Counterparty = 8,
+
+    /// <summary>
+    /// The place it was at, as on the Places report, with the rule owner's renames, text.
+    /// </summary>
+    Place = 9
 }

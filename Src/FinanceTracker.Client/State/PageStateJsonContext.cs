@@ -17,6 +17,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.PaydayAllocationChoices))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.YourPaydayAllocation))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.PayPeriods.YourPay))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Places.KnownPlaces))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Profile.ProfileDetails))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.MonthlyReview))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.YearInReview))]

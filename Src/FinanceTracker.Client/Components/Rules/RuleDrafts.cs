@@ -17,6 +17,22 @@ public static class RuleDrafts
     };
 
     /// <summary>
+    /// A rule for one place, named after it, adding one tag.
+    /// </summary>
+    /// <param name="place">The place, as the Places report names it.</param>
+    public static SaveRule ForPlace(string place)
+    {
+        RuleCondition condition = NewCondition(RuleField.Place);
+        condition.Value = place;
+        return new SaveRule
+        {
+            Name = place,
+            Conditions = [condition],
+            Actions = [new RuleAction { Type = RuleActionType.AddTag }]
+        };
+    }
+
+    /// <summary>
     /// A copy of <paramref name="rule"/> to edit.
     /// </summary>
     /// <param name="rule">The rule.</param>
@@ -32,7 +48,9 @@ public static class RuleDrafts
             {
                 Type = x.Type,
                 ClassificationId = x.ClassificationId,
-                BankClassification = x.BankClassification
+                BankClassification = x.BankClassification,
+                BillId = x.BillId,
+                DebtId = x.DebtId
             })
             .ToList()
     };

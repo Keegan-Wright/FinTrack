@@ -15,6 +15,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
@@ -106,6 +107,16 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Users' tags.
     /// </summary>
     public DbSet<CustomClassification> CustomClassifications { get; private set; }
+
+    /// <summary>
+    /// Each user's split of money in between needs, wants and savings, one each when changed from 50/30/20.
+    /// </summary>
+    public DbSet<TagGroupSplit> TagGroupSplits { get; private set; }
+
+    /// <summary>
+    /// The names users gave places, see <see cref="PlaceRename"/>.
+    /// </summary>
+    public DbSet<PlaceRename> PlaceRenames { get; private set; }
 
     /// <summary>
     /// Users' savings goals.

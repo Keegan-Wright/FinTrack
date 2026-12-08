@@ -57,4 +57,35 @@ public class CustomClassificationTests
         Assert.Throws<ArgumentException>(() =>
             classification.Rename(tag!));
     }
+
+    [Test]
+    public async Task New_IsInNoGroup() =>
+        await Assert.That(new CustomClassification(Guid.NewGuid(), "Groceries").Group).IsNull();
+
+    [Test]
+    public async Task ChangeGroup_PutsItInTheGroup()
+    {
+        // Arrange
+        CustomClassification classification = new(Guid.NewGuid(), "Groceries");
+
+        // Act
+        classification.ChangeGroup(TagGroup.Need);
+
+        // Assert
+        await Assert.That(classification.Group).IsEqualTo(TagGroup.Need);
+    }
+
+    [Test]
+    public async Task ChangeGroup_None_TakesItOut()
+    {
+        // Arrange
+        CustomClassification classification = new(Guid.NewGuid(), "Groceries");
+        classification.ChangeGroup(TagGroup.Want);
+
+        // Act
+        classification.ChangeGroup(null);
+
+        // Assert
+        await Assert.That(classification.Group).IsNull();
+    }
 }

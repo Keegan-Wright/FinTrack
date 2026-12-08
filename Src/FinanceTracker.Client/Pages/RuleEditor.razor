@@ -1,6 +1,7 @@
 @page "/Rules/new"
 @page "/Rules/{Id:guid}"
-@* Makes a rule or edits one (IRulesService), optionally starting from a transaction (?from={transactionId}). A new
+@* Makes a rule or edits one (IRulesService), optionally starting from a transaction (?from={transactionId}) or a
+   place on the Places report (?place={name}). A new
    or edited rule reaches the transactions that arrive from the next sync, unless the user previews it and applies it
    to the ones they have. A rule someone else shares with changes allowed can be edited with their tags shared with
    the user, but only its owner deletes it or applies it to past transactions. *@
@@ -9,6 +10,7 @@
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.Places
 @using FinanceTracker.Contracts.Rules
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -20,6 +22,7 @@
 @inject IClassificationService ClassificationService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IPlacesService PlacesService
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -46,7 +49,7 @@ else
 {
     <div class="ft-stack">
         <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                  DebtNames="@DebtNames"/>
+                  DebtNames="@DebtNames" PlaceNames="@(Places?.Names.ToList() ?? [])"/>
 
         @if (Shared is { CanChange: false } seeOnly)
         {
@@ -88,6 +91,12 @@ else
     public Guid? From { get; set; }
 
     /// <summary>
+    /// The place a new rule starts from, as the Places report names it.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "place")]
+    public string? Place { get; set; }
+
+    /// <summary>
     /// What's being edited, null when the rule asked for doesn't exist.
     /// </summary>
     [PersistentState]
@@ -123,6 +132,12 @@ else
     /// </summary>
     [PersistentState]
     public List<Debt>? DebtList { get; set; }
+
+    /// <summary>
+    /// The places the user's transactions were at, for a condition on the place.
+    /// </summary>
+    [PersistentState]
+    public KnownPlaces? Places { get; set; }
 
     private RuleForm? _form;
     private RulePreview? _preview;
@@ -264,6 +279,7 @@ else
             DebtsService.GetDebtsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+        Places = await LoadOnceAsync(Places, "Loading the rule", PlacesService.GetKnownPlacesAsync);
 
         if (Draft is null)
         {
@@ -321,6 +337,11 @@ else
     {
         if (From is not { } transactionId)
         {
+            if (!string.IsNullOrWhiteSpace(Place))
+            {
+                return RuleDrafts.ForPlace(Place);
+            }
+
             return RuleDrafts.New();
         }
 

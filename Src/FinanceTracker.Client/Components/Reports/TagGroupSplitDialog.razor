@@ -1,0 +1,71 @@
+@* Asks for the share of money in the user aims to put towards needs, wants and savings, adding up to 100. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Classifications
+@using FluentValidation
+@inject IValidator<TagGroupSplit> Validator
+
+<DialogBase TResponse="TagGroupSplit" Title="Your split" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                The share of your money in you aim to spend on each. 50/30/20 is a common start.
+            </MudText>
+            <MudNumericField T="int" @bind-Value="_model.Needs" Label="Needs" For="@(() => _model.Needs)"
+                             Min="0" Max="100" Adornment="Adornment.End" AdornmentText="%" Immediate="true"
+                             HelperText="Rent, food, bills and other things that have to be paid"
+                             Validation="@(Validator.ValidateValue(_model, nameof(TagGroupSplit.Needs)))"/>
+            <MudNumericField T="int" @bind-Value="_model.Wants" Label="Wants" For="@(() => _model.Wants)"
+                             Min="0" Max="100" Adornment="Adornment.End" AdornmentText="%" Immediate="true"
+                             HelperText="Eating out, holidays and other things you choose"
+                             Validation="@(Validator.ValidateValue(_model, nameof(TagGroupSplit.Wants)))"/>
+            <MudNumericField T="int" @bind-Value="_model.Savings" Label="Savings" For="@(() => _model.Savings)"
+                             Min="0" Max="100" Adornment="Adornment.End" AdornmentText="%" Immediate="true"
+                             HelperText="Money put by in savings, goals or paying debts off early"
+                             Validation="@(Validator.ValidateValue(_model, nameof(TagGroupSplit.Savings)))"/>
+            <MudText Typo="Typo.caption" Class="@TotalClass">
+                @($"Adds up to {Total}%{(Total == 100 ? string.Empty : ", needs to be 100%")}")
+            </MudText>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The split now.
+    /// </summary>
+    [Parameter, EditorRequired] public TagGroupSplit Split { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private TagGroupSplit _model = new() { Needs = 0, Wants = 0, Savings = 0 };
+
+    /// <summary>
+    /// What the three add up to.
+    /// </summary>
+    private int Total => _model.Needs + _model.Wants + _model.Savings;
+
+    /// <summary>
+    /// The total's colour, the error colour until it's 100.
+    /// </summary>
+    private string TotalClass => Total == 100 ? "mud-text-secondary mt-2 d-block" : "mud-error-text mt-2 d-block";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() =>
+        _model = new TagGroupSplit { Needs = Split.Needs, Wants = Split.Wants, Savings = Split.Savings };
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<TagGroupSplit?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid || Total != 100)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}
