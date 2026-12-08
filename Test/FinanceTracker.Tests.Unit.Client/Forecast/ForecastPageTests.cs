@@ -120,12 +120,14 @@ public class ForecastPageTests : ComponentTestBase
         IRenderedComponent<ForecastPage> cut = RenderPage();
 
         // Act
-        Task changing = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Change")
-            .ClickAsync(new MouseEventArgs());
+        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Change")
+            .Click());
         dialogs.WaitForElements(".mud-dialog input").Single().Input("150");
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
-        await changing;
+        // Found and pressed in one go, as the dialog renders again after the input
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
+            .Click());
+        cut.WaitForState(() => _forecastService.ReceivedCalls()
+            .Any(static x => x.GetMethodInfo().Name == nameof(IForecastService.ChangeKeepAtLeastAsync)));
 
         // Assert
         await _forecastService.Received(1).ChangeKeepAtLeastAsync(Arg.Is<ChangeKeepAtLeast>(x => x.Amount == 150m),

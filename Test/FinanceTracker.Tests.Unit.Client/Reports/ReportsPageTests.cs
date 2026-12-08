@@ -563,6 +563,7 @@ public class ReportsPageTests : ComponentTestBase
     public async Task Calendar_ShadesEachDay_MarksPaydays_AndCountsDownToTheNext()
     {
         // Arrange
+        using CultureScope culture = new();
         _reportService.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new SpendingCalendar
             {
