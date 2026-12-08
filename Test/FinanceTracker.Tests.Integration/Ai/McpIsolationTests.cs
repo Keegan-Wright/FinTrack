@@ -51,7 +51,11 @@ public class McpIsolationTests : McpTestBase
         },
         ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
         ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
-        ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-07-01" }
+        ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-07-01" },
+        ["get_trends"] = new() { ["from"] = "2026-05-01", ["to"] = "2026-06-30" },
+        ["get_needs_and_wants"] = new() { ["from"] = "2026-05-01", ["to"] = "2026-06-30" },
+        ["compare_categories"] = new() { ["month"] = "2026-06-01", ["againstMonth"] = "2026-05-01" },
+        ["get_places"] = new() { ["to"] = "2026-06-30" }
     };
 
     /// <summary>
