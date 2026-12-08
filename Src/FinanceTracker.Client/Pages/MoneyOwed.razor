@@ -17,41 +17,43 @@
 <LoadingFrame Loading="@_loading" Message="Gathering what you're owed" MinHeight="320" Cover="false">
     @if (!_loading)
     {
-        <Section Title="Still to come" Caption="Ticked off when money in of about the same amount arrives">
-            @if (Waiting.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Nothing to come. On a payment in Transactions, choose Expecting money back from its menu.
-                </MudText>
-            }
-            else
-            {
-                <div class="ft-list">
-                    @foreach (OwedMoney owed in Waiting)
-                    {
-                        <div class="ft-list__row" @key="owed.Id">
-                            <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
-                                          OnRemove="@(() => RemoveAsync(owed))"/>
-                        </div>
-                    }
-                </div>
-            }
-        </Section>
-
-        @if (Back.Count > 0)
-        {
-            <Section Title="Came back" Caption="If it was matched to the wrong money in, choose Change">
-                <div class="ft-list">
-                    @foreach (OwedMoney owed in Back)
-                    {
-                        <div class="ft-list__row" @key="owed.Id">
-                            <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
-                                          OnRemove="@(() => RemoveAsync(owed))"/>
-                        </div>
-                    }
-                </div>
+        <div class="ft-stack">
+            <Section Title="Still to come" Caption="Ticked off when money in of about the same amount arrives">
+                @if (Waiting.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Nothing to come. On a payment in Transactions, choose Expecting money back from its menu.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-list">
+                        @foreach (OwedMoney owed in Waiting)
+                        {
+                            <div class="ft-list__row" @key="owed.Id">
+                                <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
+                                              OnRemove="@(() => RemoveAsync(owed))"/>
+                            </div>
+                        }
+                    </div>
+                }
             </Section>
-        }
+
+            @if (Back.Count > 0)
+            {
+                <Section Title="Came back" Caption="If it was matched to the wrong money in, choose Change">
+                    <div class="ft-list">
+                        @foreach (OwedMoney owed in Back)
+                        {
+                            <div class="ft-list__row" @key="owed.Id">
+                                <OwedMoneyRow Owed="@owed" OnTickOff="@(() => TickOffAsync(owed))"
+                                              OnRemove="@(() => RemoveAsync(owed))"/>
+                            </div>
+                        }
+                    </div>
+                </Section>
+            }
+        </div>
     }
 </LoadingFrame>
 
