@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Category;
@@ -10,6 +11,7 @@ using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Infrastructure.Common.UnusualActivity;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -60,6 +62,13 @@ public class EmptyResultTests : AiToolTestBase
         Services.AddSingleton(Substitute.For<ICalendarService>());
         Services.AddSingleton(Substitute.For<IRulesService>());
         Services.AddSingleton(Substitute.For<IClassificationService>());
+        IMoneyOwedService moneyOwed = Substitute.For<IMoneyOwedService>();
+        moneyOwed.GetOwedAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<OwedMoney>());
+        Services.AddSingleton(moneyOwed);
+        IUnusualActivityReader unusual = Substitute.For<IUnusualActivityReader>();
+        unusual.GetUnusualAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(new List<UnusualPayment>());
+        Services.AddSingleton(unusual);
     }
 
     [Test]
@@ -81,6 +90,8 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_days", """{"from":"2026-05-01"}""", "nothing on those days")]
     [Arguments("get_events", "{}", "no events in FinTrack")]
     [Arguments("get_rules", "{}", "no rules in FinTrack")]
+    [Arguments("get_money_owed", "{}", "no money expected back")]
+    [Arguments("get_unusual_activity", "{}", "Nothing worth a second look")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

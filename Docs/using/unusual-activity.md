@@ -20,6 +20,9 @@ is left out.
 
 Each one opens your transactions on the day, searching for the payment.
 
+[AI chat and AI clients](ai-clients.md#what-it-can-read) can run the same checks over any days up to a year, e.g. "has
+my bank charged me anything this year?". They don't find large payments somewhere new, as that depends on your alerts.
+
 ## When it's fine
 
 Two coffees at the same price on the same morning are both real. When a notification is nothing to worry about, mark
