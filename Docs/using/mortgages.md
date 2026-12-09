@@ -45,8 +45,8 @@ The day the deal ends is also on the **Calendar**, as **Mortgage deal ends**.
 ## Paying it off sooner
 
 On any debt's page, **Pay it off sooner** works out what paying more would do. Enter what you'd pay each month and,
-if you like, a lump sum **once now**. It says when it would be paid off, how much sooner, and the interest you'd save.
-Nothing is changed or saved.
+if you like, a lump sum under **And once now**. It says when it would be paid off, how much sooner, and the interest
+you'd save. Nothing is changed or saved.
 
 Where FinTrack runs with AI, you can ask the same in words, for example "what if I paid £10,000 off my mortgage
 now?". See [Asking about your money](ai-chat.md).

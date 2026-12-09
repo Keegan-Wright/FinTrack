@@ -40,6 +40,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly IPaydayAllocationService _paydayAllocationService;
     private readonly INetWorthService _netWorthService;
     private readonly IAssetsService _assetsService;
+    private readonly ITaxYearService _taxYearService;
     private readonly TimeProvider _timeProvider;
     private readonly IEnumerable<IBackupSection> _sections;
 
@@ -61,6 +62,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="paydayAllocationService">Gives the user's payday allocation.</param>
     /// <param name="netWorthService">Gives net worth.</param>
     /// <param name="assetsService">Gives the assets.</param>
+    /// <param name="taxYearService">Gives the tax year and its allowances.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="sections">The modules' own data, each in its own file.</param>
     public BackupWriter(IAccountService accountService, ITransactionsService transactionsService,
@@ -71,7 +73,7 @@ public sealed class BackupWriter : IBackupWriter
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
-        TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
+        ITaxYearService taxYearService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;
@@ -91,6 +93,7 @@ public sealed class BackupWriter : IBackupWriter
         _paydayAllocationService = paydayAllocationService;
         _netWorthService = netWorthService;
         _assetsService = assetsService;
+        _taxYearService = taxYearService;
         _timeProvider = timeProvider;
         _sections = sections;
     }
@@ -189,6 +192,11 @@ public sealed class BackupWriter : IBackupWriter
         // Their own, not those someone else shares with them, each with its history of values
         files["assets.json"] = await WriteListAsync(zip, "assets.json",
             _assetsService.GetAssetsAsync(cancellationToken).Where(static x => x.SharedBy is null), cancellationToken);
+
+        // The current tax year with the allowances it's measured against. What was paid into ISA assets from
+        // elsewhere is with each asset
+        files["tax-year.json"] = await WriteOneAsync(zip, "tax-year.json",
+            await _taxYearService.GetTaxYearAsync(null, cancellationToken), cancellationToken);
 
         files["balance-history.json"] = await WriteListAsync(zip, "balance-history.json",
             _netWorthService.GetBalanceHistoriesAsync(from: null, cancellationToken), cancellationToken);

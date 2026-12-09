@@ -69,6 +69,7 @@ public class TaxYearIsaAssetTests : InfrastructureTestBase
         TaxYearSummary year = await TaxYears(Username).ChangeIsaPaidElsewhereAsync(_sharesId,
             new ChangeIsaPaidElsewhere { Amount = 1_500m }, null, CancellationToken);
         TaxYearSummary before = await TaxYears(Username).GetTaxYearAsync(2025, CancellationToken);
+        Asset shares = await Assets(Username).GetAssetAsync(_sharesId, CancellationToken);
 
         // Assert
         using (Assert.Multiple())
@@ -76,6 +77,8 @@ public class TaxYearIsaAssetTests : InfrastructureTestBase
             await Assert.That(year.IsaPaidIn).IsEqualTo(3_500m);
             await Assert.That(year.IsaAssets.Single().PaidElsewhere).IsEqualTo(1_500m);
             await Assert.That(before.IsaPaidIn).IsEqualTo(0m);
+            await Assert.That(shares.IsaPaidElsewhere.Single().StartYear).IsEqualTo(2026);
+            await Assert.That(shares.IsaPaidElsewhere.Single().Amount).IsEqualTo(1_500m);
         }
     }
 

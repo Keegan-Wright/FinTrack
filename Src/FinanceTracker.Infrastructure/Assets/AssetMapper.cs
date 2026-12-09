@@ -38,6 +38,9 @@ internal static class AssetMapper
             SharedBy = valued.Visible.SharedBy,
             CanChange = valued.Visible.CanChange,
             IsIsa = asset.IsIsa,
+            IsaPaidElsewhere = [.. asset.IsaPaidElsewhere
+                .OrderBy(static x => x.StartYear)
+                .Select(static x => new AssetIsaPaidElsewhere { StartYear = x.StartYear, Amount = x.Amount })],
             Values = asset.Values.Select(static x => new ContractAssetValue { On = x.On, Value = x.Value }).ToList(),
             History = History(valued, today),
             Payments = payments,

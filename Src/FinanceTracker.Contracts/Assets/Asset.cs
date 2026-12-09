@@ -75,6 +75,12 @@ public class Asset
     public bool IsIsa { get; init; }
 
     /// <summary>
+    /// For an ISA, what the user says they paid in from elsewhere, by tax year, oldest first.
+    /// </summary>
+    [Description("For an ISA, what was paid in from elsewhere, by tax year")]
+    public List<AssetIsaPaidElsewhere> IsaPaidElsewhere { get; init; } = [];
+
+    /// <summary>
     /// Its values, oldest first. Each holds from its day until the next.
     /// </summary>
     [Description("The asset's values, oldest first")]
