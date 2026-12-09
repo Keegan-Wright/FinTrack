@@ -1,6 +1,7 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.PaydayAllocations;
 
 namespace FinanceTracker.Domain.TaxYears;
 
@@ -34,6 +35,36 @@ public static class TaxYearAllowances
             .Where(x => year.Contains(x.OccurredAt.LocalDayIn(timeZone)))
             .GroupBy(accountOf)
             .ToDictionary(static x => x.Key, static x => x.Sum(static t => t.Amount));
+    }
+
+    /// <summary>
+    /// What was paid in <paramref name="year"/> into one ISA kept as an asset, e.g. a stocks and shares ISA the bank
+    /// can't share. Money out of an account linked to it, unless that account is itself an ISA, as a transfer between
+    /// ISAs doesn't use the allowance. Then the payday lines into it that were done, and what the user says they paid
+    /// in from elsewhere.
+    /// </summary>
+    /// <param name="linked">The transactions linked to the asset.</param>
+    /// <param name="isaAccountIds">The accounts that are ISAs.</param>
+    /// <param name="paydayLines">The payday lines into the asset that were done.</param>
+    /// <param name="paidElsewhere">What the user says they paid in from elsewhere in the year.</param>
+    /// <param name="year">The tax year.</param>
+    /// <param name="timeZone">Where the user is, for each transaction's day.</param>
+    public static decimal IsaAssetPaidIn(IEnumerable<BankTransaction> linked, IReadOnlySet<Guid> isaAccountIds,
+        IEnumerable<AllocationMonthLine> paydayLines, decimal paidElsewhere, TaxYear year, TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(linked);
+        ArgumentNullException.ThrowIfNull(isaAccountIds);
+        ArgumentNullException.ThrowIfNull(paydayLines);
+
+        decimal fromTransactions = linked
+            .Where(x => x.Amount < 0 && !x.IsPending && !isaAccountIds.Contains(x.AccountId))
+            .Where(x => year.Contains(x.OccurredAt.LocalDayIn(timeZone)))
+            .Sum(static x => -x.Amount);
+        decimal fromPayday = paydayLines
+            .Where(x => x.DoneOn is { } done && year.Contains(done))
+            .Sum(static x => x.Given);
+
+        return fromTransactions + fromPayday + paidElsewhere;
     }
 
     /// <summary>

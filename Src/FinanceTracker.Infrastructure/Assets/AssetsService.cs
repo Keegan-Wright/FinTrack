@@ -82,6 +82,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await EnsureNameIsFreeAsync(context, UserId, asset.Name, exceptId: null, cancellationToken);
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
+        added.ChooseIsa(asset.IsIsa);
         context.Assets.Add(added);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
@@ -105,6 +106,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         updated.Rename(asset.Name);
         updated.ChangeKind(AssetMapper.ToDomain(asset.Kind));
         updated.ChangeReminder(asset.RemindEveryMonths);
+        updated.ChooseIsa(asset.IsIsa);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
         Logger.LogChanged(UserId, "updated", "asset", id);

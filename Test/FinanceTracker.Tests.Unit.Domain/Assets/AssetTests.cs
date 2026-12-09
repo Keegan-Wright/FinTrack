@@ -176,5 +176,75 @@ public class AssetTests
         }
     }
 
+    [Test]
+    public async Task ChooseIsa_Investments_IsAnIsa()
+    {
+        // Arrange
+        Asset shares = Shares();
+
+        // Act
+        shares.ChooseIsa(true);
+
+        // Assert
+        await Assert.That(shares.IsIsa).IsTrue();
+    }
+
+    [Test]
+    public async Task ChooseIsa_AHome_Throws() =>
+        await Assert.That(() => Home().ChooseIsa(true)).Throws<DomainRuleException>();
+
+    [Test]
+    public async Task ChangeKind_ToAPension_StopsItBeingAnIsa()
+    {
+        // Arrange
+        Asset shares = Shares();
+        shares.ChooseIsa(true);
+
+        // Act
+        shares.ChangeKind(AssetKind.Pension);
+
+        // Assert
+        await Assert.That(shares.IsaChosen).IsNull();
+    }
+
+    [Test]
+    public async Task SetIsaPaidElsewhere_KeepsOnePerTaxYear_AndZeroTakesItAway()
+    {
+        // Arrange
+        Asset shares = Shares();
+        shares.ChooseIsa(true);
+
+        // Act
+        shares.SetIsaPaidElsewhere(2025, 1_000m);
+        shares.SetIsaPaidElsewhere(2026, 500m);
+        shares.SetIsaPaidElsewhere(2026, 750m);
+        shares.SetIsaPaidElsewhere(2025, 0m);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(shares.IsaPaidElsewhereIn(2026)).IsEqualTo(750m);
+            await Assert.That(shares.IsaPaidElsewhereIn(2025)).IsEqualTo(0m);
+            await Assert.That(shares.IsaPaidElsewhere.Count).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task SetIsaPaidElsewhere_NotAnIsa_Throws() =>
+        await Assert.That(() => Shares().SetIsaPaidElsewhere(2026, 100m)).Throws<DomainRuleException>();
+
+    [Test]
+    public async Task SetIsaPaidElsewhere_BelowZero_Throws()
+    {
+        // Arrange
+        Asset shares = Shares();
+        shares.ChooseIsa(true);
+
+        // Act, Assert
+        await Assert.That(() => shares.SetIsaPaidElsewhere(2026, -1m)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    private static Asset Shares() => new(UserId, "Stocks ISA", AssetKind.Investments, 10_000m, Added, null);
+
     private static Asset Home() => new(UserId, "Home", AssetKind.Property, 250_000m, Added, 3);
 }

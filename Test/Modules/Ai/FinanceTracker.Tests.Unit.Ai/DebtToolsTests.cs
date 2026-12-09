@@ -87,11 +87,54 @@ public class DebtToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task ALumpSum_KeepsTheMonthlyPayment_AndSaysWhenItWouldBePaidOff()
+    {
+        // Arrange
+        _debtsService.ForecastAsync(CarLoan.Id, 250m, 2_000m, Arg.Any<CancellationToken>()).Returns(new DebtForecast
+        {
+            PaidOffOn = new DateOnly(2028, 4, 1), Months = 22, Interest = 500m
+        });
+
+        // Act
+        JsonElement debts = await CallAsync("get_debts", new { name = "Car loan", oneOffPayment = 2000 });
+
+        // Assert
+        JsonElement other = debts.GetProperty("details").GetProperty("atAnotherPayment");
+        using (Assert.Multiple())
+        {
+            await Assert.That(other.GetProperty("monthlyPayment").GetDecimal()).IsEqualTo(250m);
+            await Assert.That(other.GetProperty("oneOffPayment").GetDecimal()).IsEqualTo(2_000m);
+            await Assert.That(other.GetProperty("paidOffOn").GetString()).IsEqualTo("2028-04-01");
+        }
+    }
+
+    [Test]
+    public async Task AMortgage_HasWhenItsDealEnds()
+    {
+        // Arrange
+        Debt mortgage = new()
+        {
+            Id = Guid.NewGuid(), Name = "Mortgage", Owed = 180_000m, MonthlyPayment = 900m,
+            StartingBalance = 200_000m, Forecast = new DebtForecast(), IsMortgage = true,
+            DealEndsOn = new DateOnly(2027, 3, 31)
+        };
+        _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { mortgage }.ToAsyncEnumerable());
+
+        // Act
+        JsonElement debts = await CallAsync("get_debts");
+
+        // Assert
+        await Assert.That(debts.GetProperty("debts")[0].GetProperty("dealEndsOn").GetString()).IsEqualTo("2027-03-31");
+    }
+
+    [Test]
     [Arguments("""{"name":"boat"}""", "boat")]
     // Could be either
     [Arguments("""{"name":"loan"}""", "loan")]
     [Arguments("""{"monthlyPayment":300}""", "monthlyPayment")]
     [Arguments("""{"name":"Car loan","monthlyPayment":0}""", "monthlyPayment")]
+    [Arguments("""{"oneOffPayment":1000}""", "oneOffPayment")]
+    [Arguments("""{"name":"Car loan","oneOffPayment":-5}""", "oneOffPayment")]
     public async Task Unclear_IsRefusedWithTheNames(string arguments, string expected)
     {
         // Act

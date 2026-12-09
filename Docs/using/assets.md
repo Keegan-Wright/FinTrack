@@ -19,6 +19,8 @@ On **Assets**, press **Add an asset** and fill in:
 - **What it is.** Property, pension, investments, vehicle, cash or other.
 - **Value** and **On.** Your best estimate and the day it was worth that, today to start with. Your net worth counts
   it from that day.
+- **It's an ISA.** For cash or investments only. Money paid into it counts against your ISA allowance on
+  [Tax year](tax-year.md). Use it for an ISA your bank can't connect, such as a stocks and shares ISA.
 - **Remind me to update its value.** On, every 3 months, to start with. See [Reminders](#reminders).
 
 Nothing is looked up for you. You type each value in, from a statement, a valuation or your own estimate.
@@ -97,3 +99,7 @@ Only you can delete it. Their net worth names it with whose it is, for example "
 
 A mortgage on **Debts** can say which property it's on, to see how much it owes against the home's value. See
 [Mortgages](mortgages.md).
+
+The property's page then shows its **Equity**: its value less what the mortgages on it owe, for example "After
+£180,000.00 owed on Mortgage", with a link to each. Only mortgages you can see count. Below 0 is negative equity, and
+shows as a warning.

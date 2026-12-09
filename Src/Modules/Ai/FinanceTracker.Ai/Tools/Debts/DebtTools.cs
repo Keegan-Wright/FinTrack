@@ -30,18 +30,22 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
     /// </summary>
     /// <param name="name">The debt to give more about.</param>
     /// <param name="monthlyPayment">Another amount to pay a month.</param>
+    /// <param name="oneOffPayment">A lump sum to pay off today.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The debts, or a <see cref="ToolRefusal"/> for one the user doesn't have.</returns>
     [AiTool("get_debts")]
     [Description("Lists the debts the user is paying off, such as loans: what's owed, the interest rate, the " +
         "monthly payment and whether each is on track to be paid off. Given a debt's name it also has its payments, " +
-        "its history, and when paying another amount a month would pay it off. For a bank card's balance and limit " +
-        "use list_accounts.")]
+        "its history, and when paying another amount a month, a lump sum today, or both would pay it off. A mortgage " +
+        "has when its deal ends. For a bank card's balance and limit use list_accounts.")]
     public async Task<object> GetDebtsAsync(
         [Description("A debt's name, for more about it. Leave out for just the list.")] string? name = null,
         [Description("Another amount to pay towards the named debt a month, such as 300, to see when that would pay " +
             "it off. Needs name.")]
         decimal? monthlyPayment = null,
+        [Description("A lump sum to pay off the named debt today, such as 10000, to see when that would pay it off " +
+            "and the interest saved. Uses the debt's own monthly payment unless monthlyPayment is given. Needs name.")]
+        decimal? oneOffPayment = null,
         CancellationToken cancellationToken = default)
     {
         List<Debt> debts = [];
@@ -60,6 +64,15 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
             };
         }
 
+        if (oneOffPayment is <= 0 || (oneOffPayment is not null && !isNamed))
+        {
+            return new ToolRefusal("oneOffPayment has to be more than 0 and needs a debt's name, so nothing was " +
+                                   "looked up. Call again with both.")
+            {
+                Names = debts.ConvertAll(static x => x.Name)
+            };
+        }
+
         DebtDetails? details = null;
         if (isNamed)
         {
@@ -68,7 +81,16 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
                 return await RefuseAsync(name!, debts, cancellationToken);
             }
 
-            details = await DetailsAsync(named, monthlyPayment, cancellationToken);
+            if (oneOffPayment is not null && monthlyPayment is null && named.MonthlyPayment <= 0)
+            {
+                return new ToolRefusal($"{named.Name} has no monthly payment to go on after the lump sum, so nothing " +
+                                       "was looked up. Call again with monthlyPayment too.")
+                {
+                    Names = debts.ConvertAll(static x => x.Name)
+                };
+            }
+
+            details = await DetailsAsync(named, monthlyPayment, oneOffPayment, cancellationToken);
         }
 
         return new DebtList(debts.ConvertAll(ToSummary), debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts))
@@ -125,16 +147,32 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         PaidOffOn = debt.Forecast.PaidOffOn,
         InterestLeft = debt.Forecast.Interest,
         FollowsAccount = debt.AccountName,
-        SharedBy = debt.SharedBy
+        SharedBy = debt.SharedBy,
+        DealEndsOn = DealEndsOn(debt)
     };
+
+    /// <summary>
+    /// When a mortgage's deal ends, null for any other debt.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    private static DateOnly? DealEndsOn(Debt debt)
+    {
+        if (!debt.IsMortgage)
+        {
+            return null;
+        }
+
+        return debt.DealEndsOn;
+    }
 
     /// <summary>
     /// More about a debt.
     /// </summary>
     /// <param name="debt">The debt.</param>
     /// <param name="monthlyPayment">Another amount to pay a month, null for none.</param>
+    /// <param name="oneOffPayment">A lump sum to pay today, null for none.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<DebtDetails> DetailsAsync(Debt debt, decimal? monthlyPayment,
+    private async Task<DebtDetails> DetailsAsync(Debt debt, decimal? monthlyPayment, decimal? oneOffPayment,
         CancellationToken cancellationToken)
     {
         DebtDetail detail = await debtsService.GetDebtAsync(debt.Id, cancellationToken);
@@ -148,10 +186,14 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
             .Select(static x => new DebtOwed(x.On, x.Owed))
             .ToList();
         DebtAtPayment? atAnotherPayment = null;
-        if (monthlyPayment is { } payment)
+        if (monthlyPayment is not null || oneOffPayment is not null)
         {
-            DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, payment, 0m, cancellationToken);
-            atAnotherPayment = new DebtAtPayment(payment, forecast.PaidOffOn, forecast.Months, forecast.Interest);
+            // A lump sum alone keeps the monthly payment as it is
+            decimal monthly = monthlyPayment ?? debt.MonthlyPayment;
+            decimal oneOff = oneOffPayment ?? 0m;
+            DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, monthly, oneOff, cancellationToken);
+            atAnotherPayment = new DebtAtPayment(monthly, oneOff, forecast.PaidOffOn, forecast.Months,
+                forecast.Interest);
         }
 
         return new DebtDetails(debt.Name, debt.StartingBalance, debt.StartedOn, debt.Paid, payments,

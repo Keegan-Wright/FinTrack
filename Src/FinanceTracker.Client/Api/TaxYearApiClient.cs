@@ -10,7 +10,8 @@ using FinanceTracker.Generated.Enums;
 namespace FinanceTracker.Client.Api;
 
 /// <summary>
-/// <see cref="ITaxYearService"/> over <see cref="ApiRoutes.TaxYear"/>.
+/// <see cref="ITaxYearService"/> over <see cref="ApiRoutes.TaxYear"/>. A tax year that hasn't started is thrown as an
+/// <see cref="ArgumentOutOfRangeException"/>, and an asset that isn't theirs or isn't an ISA as the interface says.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Client)]
 [Scoped<ITaxYearService>]
@@ -37,6 +38,19 @@ public sealed class TaxYearApiClient : ITaxYearService
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             WithYear($"{ApiRoutes.TaxYear}/allowances", startYear), change, ApiJson.Options, cancellationToken);
         return await ReadAsync(response, startYear, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<TaxYearSummary> ChangeIsaPaidElsewhereAsync(Guid assetId, ChangeIsaPaidElsewhere change,
+        int? startYear, CancellationToken cancellationToken)
+    {
+        string path = WithYear($"{ApiRoutes.TaxYear}/isa-assets/{assetId}", startYear);
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(path, change, ApiJson.Options,
+            cancellationToken);
+
+        // Only a tax year that's started is shown, so a 404 here is an asset that isn't theirs
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<TaxYearSummary>(cancellationToken);
     }
 
     /// <summary>

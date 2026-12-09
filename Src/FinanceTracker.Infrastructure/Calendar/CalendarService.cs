@@ -439,9 +439,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     }
 
     /// <summary>
-    /// Each debt still owing's forecast pay-off day and its goal, from <paramref name="first"/> to
-    /// <paramref name="last"/>. Their own and those shared with them, though Just mine leaves out those shared, as
-    /// <paramref name="view"/> does their accounts.
+    /// Each debt still owing's forecast pay-off day, its goal, and when a mortgage's deal ends, from
+    /// <paramref name="first"/> to <paramref name="last"/>. Their own and those shared with them, though Just mine
+    /// leaves out those shared, as <paramref name="view"/> does their accounts.
     /// </summary>
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="first">The first day.</param>
@@ -471,6 +471,12 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                 {
                     DebtId = debt.Id, Name = debt.Name, Kind = CalendarDebtDate.Goal, OnTrack = debt.OnTrack
                 });
+            }
+
+            if (debt is { IsMortgage: true, DealEndsOn: { } dealEnds } && dealEnds >= first && dealEnds <= last)
+            {
+                AddTo(byDay, dealEnds,
+                    new CalendarDebtItem { DebtId = debt.Id, Name = debt.Name, Kind = CalendarDebtDate.DealEnds });
             }
         }
 

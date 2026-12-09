@@ -69,6 +69,12 @@ public class Asset
     public bool CanChange { get; init; } = true;
 
     /// <summary>
+    /// Whether it's an ISA, so money paid into it counts against its owner's ISA allowance.
+    /// </summary>
+    [Description("Whether the asset is an ISA")]
+    public bool IsIsa { get; init; }
+
+    /// <summary>
     /// Its values, oldest first. Each holds from its day until the next.
     /// </summary>
     [Description("The asset's values, oldest first")]

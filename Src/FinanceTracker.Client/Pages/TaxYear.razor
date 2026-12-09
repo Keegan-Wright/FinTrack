@@ -56,18 +56,28 @@
                                    Color="Color.Primary" Rounded="true" Size="Size.Medium"
                                    aria-label="ISA allowance used"/>
                 <MudText Typo="Typo.body2" Class="mt-2">@TaxYearText.IsaLeft(year)</MudText>
-                @if (year.IsaAccounts.Count == 0)
+                @if (year.IsaAccounts.Count == 0 && year.IsaAssets.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-4">
-                        Mark your ISAs on Accounts to see what you've paid in.
+                        Mark your ISAs on Accounts, or on Assets for one your bank can't share, e.g. a stocks and
+                        shares ISA.
                     </MudText>
-                    <MudButton Variant="Variant.Text" Color="Color.Primary" Href="Accounts"
-                               StartIcon="@Icons.Material.Outlined.AccountBalance" Class="mt-2">Go to Accounts
-                    </MudButton>
+                    <div class="ft-tax-year__links">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Href="Accounts"
+                                   StartIcon="@Icons.Material.Outlined.AccountBalance">Go to Accounts
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Href="Assets"
+                                   StartIcon="@Icons.Material.Outlined.Savings">Go to Assets
+                        </MudButton>
+                    </div>
                 }
-                else
+                @if (year.IsaAccounts.Count > 0)
                 {
                     <TaxYearAccounts Accounts="@year.IsaAccounts"/>
+                }
+                @if (year.IsaAssets.Count > 0)
+                {
+                    <TaxYearIsaAssets Isas="@year.IsaAssets" OnChangeElsewhere="@ChangeElsewhereAsync"/>
                 }
             </Section>
 
@@ -132,6 +142,42 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't load that tax year, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks what was paid into an ISA asset from elsewhere this tax year, and saves it.
+    /// </summary>
+    /// <param name="asset">The ISA.</param>
+    private async Task ChangeElsewhereAsync(TaxYearIsaAsset asset)
+    {
+        DialogParameters<IsaPaidElsewhereDialog> parameters = new()
+        {
+            { x => x.Asset, asset },
+            { x => x.YearName, TaxYearText.Name(Data!) }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<IsaPaidElsewhereDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ChangeIsaPaidElsewhere change = (ChangeIsaPaidElsewhere)result.Data!;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Data = await TaxYearService.ChangeIsaPaidElsewhereAsync(asset.AssetId, change, Data!.StartYear,
+                PageCancellation);
+            Snackbar.Add($"Saved what you paid into {asset.Name} elsewhere", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
         }
         finally
         {

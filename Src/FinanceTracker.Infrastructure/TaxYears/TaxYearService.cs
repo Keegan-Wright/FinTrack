@@ -1,10 +1,13 @@
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.TaxYears;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
@@ -60,6 +63,29 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
         settings.ChangeAllowances(change.IsaAllowance, change.SavingsAllowance);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "changed", "tax year allowances", settings.Id);
+
+        return await SummaryAsync(context, year, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<TaxYearSummary> ChangeIsaPaidElsewhereAsync(Guid assetId, ChangeIsaPaidElsewhere change,
+        int? startYear, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        TaxYear year = Year(startYear);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Only their own, as an ISA's allowance is its owner's
+        Asset asset = await context.Assets.OwnedBy(UserId)
+            .SingleOrNotFoundAsync(x => x.Id == assetId, "asset", cancellationToken);
+
+        asset.SetIsaPaidElsewhere(year.StartYear, change.Amount);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        Logger.LogChanged(UserId, "changed", "ISA paid in elsewhere on", assetId);
 
         return await SummaryAsync(context, year, cancellationToken);
     }
@@ -122,6 +148,7 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
             TaxYearAllowances.IsaPaidIn(transactions, isaIds, x => view.ShownAs(x.AccountId), year, timeZone);
         Dictionary<Guid, decimal> interest = TaxYearAllowances.InterestEarned(transactions, isaIds, jointIds,
             x => view.ShownAs(x.AccountId), year, timeZone);
+        List<TaxYearIsaAsset> isaAssets = await IsaAssetsAsync(context, year, cancellationToken);
 
         return new TaxYearSummary
         {
@@ -130,15 +157,79 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
             End = year.End,
             IsCurrent = year.Contains(_timeProvider.Today),
             IsaAllowance = settings.IsaAllowance,
-            IsaPaidIn = paidIn.Values.Sum(),
+            IsaPaidIn = paidIn.Values.Sum() + isaAssets.Sum(static x => x.Amount),
             IsaAccounts = [.. isaIds.Select(x => Account(x, names, paidIn.GetValueOrDefault(x), jointIds))
                 .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)],
+            IsaAssets = isaAssets,
             SavingsAllowance = settings.SavingsAllowance,
             InterestEarned = interest.Values.Sum(),
             InterestAccounts = [.. interest.Select(x => Account(x.Key, names, x.Value, jointIds))
                 .OrderByDescending(static x => x.Amount)
                 .ThenBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)]
         };
+    }
+
+    /// <summary>
+    /// The user's own assets that are ISAs, with what was paid into each in <paramref name="year"/>. Through
+    /// transactions linked to it on anyone's account, as paying into someone's ISA uses their allowance, payday lines
+    /// into it, and what they say they paid in from elsewhere.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="year">The tax year.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<TaxYearIsaAsset>> IsaAssetsAsync(FinanceTrackerContext context, TaxYear year,
+        CancellationToken cancellationToken)
+    {
+        // Whether it's an ISA is encrypted, so it's picked out once read
+        List<Asset> owned = await context.Assets.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
+        List<Asset> isas = [.. owned.Where(static x => x.IsIsa)];
+        if (isas.Count == 0)
+        {
+            return [];
+        }
+
+        List<Guid> ids = [.. isas.Select(static x => x.Id)];
+        List<BankTransaction> linked = await SharedAssets.PaymentsAsync(context, ids, cancellationToken);
+        HashSet<Guid> linkedIds = [.. linked.Select(static x => x.Id)];
+        HashSet<Guid> isaAccountIds = await IsaAccountsAsync(context, linked, cancellationToken);
+        List<PaydayAllocationMonth> paydays = await SharedAssets.PaydaysAsync(context, isas, cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
+        List<TaxYearIsaAsset> assets = [];
+        foreach (Asset asset in isas.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            IEnumerable<BankTransaction> its = linked.Where(x => x.AssetPayment!.AssetId == asset.Id);
+            IEnumerable<AllocationMonthLine> lines = paydays.SelectMany(x => x.LinesInto(asset.Id, linkedIds));
+            decimal elsewhere = asset.IsaPaidElsewhereIn(year.StartYear);
+            assets.Add(new TaxYearIsaAsset
+            {
+                AssetId = asset.Id,
+                Name = asset.Name,
+                Amount = TaxYearAllowances.IsaAssetPaidIn(its, isaAccountIds, lines, elsewhere, year, timeZone),
+                PaidElsewhere = elsewhere
+            });
+        }
+
+        return assets;
+    }
+
+    /// <summary>
+    /// Which of the accounts <paramref name="transactions"/> are on are ISAs, whose money moving into an ISA asset is
+    /// a transfer between ISAs.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<HashSet<Guid>> IsaAccountsAsync(FinanceTrackerContext context,
+        List<BankTransaction> transactions, CancellationToken cancellationToken)
+    {
+        List<Guid> accountIds = [.. transactions.Select(static x => x.AccountId).Distinct()];
+
+        List<BankAccount> accounts = await context.BankAccounts.AsNoTracking()
+            .Where(x => accountIds.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+
+        return [.. accounts.Where(static x => x.IsIsa).Select(static x => x.Id)];
     }
 
     /// <summary>

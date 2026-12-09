@@ -99,4 +99,21 @@ public class TaxYearTextTests
             await Assert.That(TaxYearText.AccountCaption(year.InterestAccounts[0])).IsNull();
         }
     }
+
+    [Test]
+    public async Task IsaAssetCaption_SaysWhatWasPaidInElsewhere()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        TaxYearIsaAsset none = new() { AssetId = Guid.NewGuid(), Name = "Stocks ISA", Amount = 0m, PaidElsewhere = 0m };
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(TaxYearText.IsaAssetCaption(none)).IsEqualTo("On Assets");
+            await Assert.That(TaxYearText.IsaAssetCaption(new TaxYearIsaAsset
+                    { AssetId = none.AssetId, Name = none.Name, Amount = 2_000m, PaidElsewhere = 1_500m }))
+                .IsEqualTo("On Assets, £1,500.00 paid in elsewhere");
+        }
+    }
 }

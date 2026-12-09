@@ -7,17 +7,32 @@ Use the arrows beside the year to look at earlier tax years. A year that hasn't 
 
 ## ISA allowance
 
-Turn on **ISA** on the account's card on the **Accounts** page for each ISA you hold. The switch is on your own
-accounts, not cards or accounts shared with you.
+Mark each ISA you hold.
 
-**Paid into ISAs** counts money in to those accounts during the tax year, less:
+- **An ISA your bank connects.** Turn on **ISA** on the account's card on the **Accounts** page. The switch is on
+  your own accounts, not cards or accounts shared with you.
+- **An ISA your bank can't share,** such as a stocks and shares ISA, or a cash ISA your bank leaves out of open
+  banking. Add it on **Assets** as cash or investments and turn on **It's an ISA**, see [Assets](assets.md).
 
-- interest, as it doesn't use the allowance
-- money moved from another of your ISAs, as a transfer between ISAs doesn't either
-- payments still pending.
+**Paid into ISAs** adds up, for the tax year:
 
-It shows how much of the allowance is used, what's left to pay in by 5 April, and each ISA's part. Money taken out
-of an ISA doesn't give the allowance back, so it isn't taken off.
+- money in to ISA accounts, less interest, money moved from another of your ISAs, and payments still pending;
+- money paid into ISA assets, transactions [linked to the asset](assets.md#linking-transactions), payday lines going
+  into it, and what you say you paid in from elsewhere. Money moved from an ISA account doesn't count, as a transfer
+  between ISAs doesn't use the allowance.
+
+Interest doesn't use the allowance, and money taken out of an ISA doesn't give it back, so neither is counted. A rise
+in an ISA asset's value is growth, not money paid in, so new values don't count either.
+
+It shows how much of the allowance is used, what's left to pay in by 5 April, and each ISA's part.
+
+### Paid in elsewhere
+
+Money can reach an ISA asset from somewhere FinTrack doesn't see, such as an account that isn't connected. Press the
+edit button beside the ISA asset on **Tax year** and enter what you paid in that tax year. It's added to the linked
+payments and payday lines, so leave those out. Each tax year has its own amount, and 0 takes it away.
+
+Only your own ISAs count. One shared with you counts towards its owner's allowance, not yours.
 
 ## Savings interest
 

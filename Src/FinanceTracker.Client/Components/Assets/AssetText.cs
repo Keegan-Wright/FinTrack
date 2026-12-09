@@ -1,6 +1,8 @@
 using System.Globalization;
+using FinanceTracker.Client.Common.Components;
 using FinanceTracker.Client.Components.Bills;
 using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Transactions;
 using MudBlazor;
 
@@ -49,10 +51,21 @@ public static class AssetText
     };
 
     /// <summary>
-    /// What it is and when it was valued, e.g. <c>Property · valued 3 Oct 2026</c>.
+    /// What it is and when it was valued, e.g. <c>Property · valued 3 Oct 2026</c> or <c>Cash ISA · valued 3 Oct
+    /// 2026</c>.
     /// </summary>
     /// <param name="asset">The asset.</param>
-    public static string Summary(Asset asset) => $"{KindName(asset.Kind)} · valued {Day(asset.ValuedOn)}";
+    public static string Summary(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        string kind = KindName(asset.Kind);
+        if (asset.IsIsa)
+        {
+            kind = $"{kind} ISA";
+        }
+
+        return $"{kind} · valued {Day(asset.ValuedOn)}";
+    }
 
     /// <summary>
     /// When the user is reminded to update its value, e.g. <c>You're reminded every 3 months</c>.
@@ -125,6 +138,41 @@ public static class AssetText
         }
 
         return $"{valued}, with payments since";
+    }
+
+    /// <summary>
+    /// Whether an asset of <paramref name="kind"/> can be an ISA, cash or investments.
+    /// </summary>
+    /// <param name="kind">What it is.</param>
+    public static bool CanBeIsa(AssetKind kind) => kind is AssetKind.Investments or AssetKind.Cash;
+
+    /// <summary>
+    /// What's left of a property's value once its mortgages are paid off, below 0 for negative equity.
+    /// </summary>
+    /// <param name="asset">The property.</param>
+    /// <param name="mortgages">The mortgages on it.</param>
+    public static decimal Equity(Asset asset, IReadOnlyCollection<Debt> mortgages)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(mortgages);
+        return asset.Value - mortgages.Sum(static x => x.Owed);
+    }
+
+    /// <summary>
+    /// What equity is after, e.g. <c>After £180,000.00 owed on Mortgage</c> or <c>After £200,000.00 owed on 2
+    /// mortgages</c>.
+    /// </summary>
+    /// <param name="mortgages">The mortgages on the property.</param>
+    public static string EquityCaption(IReadOnlyCollection<Debt> mortgages)
+    {
+        ArgumentNullException.ThrowIfNull(mortgages);
+        string owed = CurrencyFormatter.Format(mortgages.Sum(static x => x.Owed));
+        if (mortgages.Count == 1)
+        {
+            return $"After {owed} owed on {mortgages.First().Name}";
+        }
+
+        return $"After {owed} owed on {mortgages.Count} mortgages";
     }
 
     /// <summary>

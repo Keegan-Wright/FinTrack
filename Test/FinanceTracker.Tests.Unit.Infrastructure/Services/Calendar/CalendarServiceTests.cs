@@ -501,6 +501,33 @@ public class CalendarServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task GetMonthItemsAsync_PlacesAMortgagesDealEnd()
+    {
+        // Arrange, long enough to run that it's not paid off in the month
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.DebtScenario.WithDebt("mortgage", Username, userId =>
+            {
+                Debt debt = new(userId, "Mortgage", null, 180_000m, new DateOnly(2026, 5, 1), 4.5m, 1_000m);
+                debt.MakeMortgage(new DateOnly(2026, 10, 31), property: null);
+                return debt;
+            }));
+        CalendarService subject = BuildSubject();
+
+        // Act
+        List<CalendarItems> october = await subject.GetMonthItemsAsync(10, 2026, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        CalendarDebtItem dealEnds = october.Single(x => x.Date.Day == 31).Debts.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(dealEnds.Name).IsEqualTo("Mortgage");
+            await Assert.That(dealEnds.Kind).IsEqualTo(CalendarDebtDate.DealEnds);
+            await Assert.That(october.Sum(x => x.Debts.Count())).IsEqualTo(1);
+        }
+    }
+
     private static SaveCalendarEvent Birthday(string title = "Birthday") => new()
     {
         Title = title,

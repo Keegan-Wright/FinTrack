@@ -1,6 +1,7 @@
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.TaxYears;
 
 namespace FinanceTracker.Tests.Unit.Domain.TaxYears;
@@ -150,6 +151,40 @@ public class TaxYearAllowancesTests
         await Assert.That(InterestEarned(transactions)).IsEmpty();
     }
 
+    [Test]
+    public async Task IsaAssetPaidIn_LinkedPaymentsPaydayLinesAndElsewhere_AddUp()
+    {
+        // Arrange, 500 out of the saver into the ISA, a 200 payday line done, and 1,000 paid in elsewhere
+        List<BankTransaction> linked = [Paid(Saver, -500m, new DateOnly(2026, 5, 1))];
+        List<AllocationMonthLine> lines = [Line(200m, new DateOnly(2026, 6, 1))];
+
+        // Act
+        decimal paidIn = TaxYearAllowances.IsaAssetPaidIn(linked, IsaIds, lines, 1_000m, Year, TimeZoneInfo.Utc);
+
+        // Assert
+        await Assert.That(paidIn).IsEqualTo(1_700m);
+    }
+
+    [Test]
+    public async Task IsaAssetPaidIn_LeavesOutWithdrawalsPendingOtherYearsAndMovesFromAnIsa()
+    {
+        // Arrange
+        List<BankTransaction> linked =
+        [
+            Paid(Saver, 300m, new DateOnly(2026, 5, 1)),
+            Paid(Saver, -50m, new DateOnly(2026, 5, 2), pending: true),
+            Paid(Saver, -60m, new DateOnly(2026, 4, 5)),
+            Paid(Isa, -70m, new DateOnly(2026, 5, 3))
+        ];
+        List<AllocationMonthLine> lines = [Line(80m, new DateOnly(2027, 4, 6))];
+
+        // Act
+        decimal paidIn = TaxYearAllowances.IsaAssetPaidIn(linked, IsaIds, lines, 0m, Year, TimeZoneInfo.Utc);
+
+        // Assert
+        await Assert.That(paidIn).IsEqualTo(0m);
+    }
+
     private static Dictionary<Guid, decimal> IsaPaidIn(List<BankTransaction> transactions) =>
         TaxYearAllowances.IsaPaidIn(transactions, IsaIds, static x => x.AccountId, Year, TimeZoneInfo.Utc);
 
@@ -172,4 +207,8 @@ public class TaxYearAllowancesTests
         BankTransaction.Import(account, new TransactionDetails(Guid.NewGuid().ToString(), "PAYMENT",
             amount < 0 ? TransactionType.Debit : TransactionType.Credit, category, amount, "GBP",
             on.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc), pending, [], TransactionMetadata.None, false));
+
+    private static AllocationMonthLine Line(decimal given, DateOnly doneOn) =>
+        new(Guid.NewGuid(), AllocationLineKind.Elsewhere, "ISA top-up", AllocationDestination.OffFinTrack, null, given,
+            null, AllocationLineProgress.ByHand, null, doneOn, false, Guid.NewGuid());
 }

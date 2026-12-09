@@ -1,5 +1,7 @@
 using System.Net;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Account;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Contracts.Transactions;
@@ -87,6 +89,34 @@ public class TaxYearApiTests : IntegrationTestBase
 
         // Assert
         await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task ChangeIsaPaidElsewhere_TheirIsaAsset_CountsIt_AndSomeoneElseCantChangeIt()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        SignedInUser other = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        Asset shares = await api.Get<IAssetsService>().AddAssetAsync(new NewAsset
+        {
+            Name = "Stocks ISA", Kind = AssetKind.Investments, Value = 12_000m,
+            ValuedOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), RemindEveryMonths = null, IsIsa = true
+        }, CancellationToken);
+
+        // Act
+        TaxYearSummary year = await api.Get<ITaxYearService>().ChangeIsaPaidElsewhereAsync(shares.Id,
+            new ChangeIsaPaidElsewhere { Amount = 4_000m }, null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(shares.IsIsa).IsTrue();
+            await Assert.That(year.IsaPaidIn).IsEqualTo(4_000m);
+            await Assert.That(year.IsaAssets.Single().PaidElsewhere).IsEqualTo(4_000m);
+            await Assert.That(() => ApiFor(other).Get<ITaxYearService>().ChangeIsaPaidElsewhereAsync(shares.Id,
+                new ChangeIsaPaidElsewhere { Amount = 1m }, null, CancellationToken)).Throws<NotFoundException>();
+        }
     }
 
     private static TransactionDetails MoneyIn(string description, string category, decimal amount) =>

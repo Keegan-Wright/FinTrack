@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209191808_TaxYear";
+    public override string LastMigrationId => "20261209225820_IsaAssets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -38,6 +38,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
+
+                b.Property<string>("IsaChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -68,6 +72,23 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_isaPaidElsewhere", "FinanceTracker.Domain.Assets.Asset._isaPaidElsewhere#IsaPaidElsewhere", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Amount")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("StartYear")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("IsaPaidElsewhere")
+                            .HasColumnType("jsonb");
+                    });
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_values", "FinanceTracker.Domain.Assets.Asset._values#AssetValue", b1 =>
                     {
@@ -2511,6 +2532,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                         b1.Property<string>("AmountThisMonth")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<Guid?>("AssetId");
 
                         b1.Property<string>("Destination")
                             .IsRequired()

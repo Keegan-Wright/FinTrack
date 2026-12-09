@@ -119,4 +119,19 @@ public static class TaxYearText
     /// </summary>
     /// <param name="day">The day.</param>
     private static string Day(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// How an ISA kept as an asset was paid into, e.g. <c>On Assets, £2,000.00 paid in elsewhere</c>.
+    /// </summary>
+    /// <param name="asset">The ISA.</param>
+    public static string IsaAssetCaption(TaxYearIsaAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.PaidElsewhere == 0)
+        {
+            return "On Assets";
+        }
+
+        return $"On Assets, {Money(asset.PaidElsewhere)} paid in elsewhere";
+    }
 }

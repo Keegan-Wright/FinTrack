@@ -37,6 +37,7 @@ internal static class AssetMapper
             IsUpdateDue = asset.IsUpdateDue(today),
             SharedBy = valued.Visible.SharedBy,
             CanChange = valued.Visible.CanChange,
+            IsIsa = asset.IsIsa,
             Values = asset.Values.Select(static x => new ContractAssetValue { On = x.On, Value = x.Value }).ToList(),
             History = History(valued, today),
             Payments = payments,

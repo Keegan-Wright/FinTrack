@@ -207,10 +207,26 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
 
         foreach (CalendarDebtItem debt in day.Debts)
         {
-            string details = debt.Kind == CalendarDebtDate.Goal
-                ? "Wanted paid off by this day"
-                : "Forecast to be paid off";
-            yield return new DayItem(date, DayItemKind.Debt, debt.Name, null, details);
+            yield return new DayItem(date, DayItemKind.Debt, debt.Name, null, DebtDetails(debt));
         }
+    }
+
+    /// <summary>
+    /// What a debt's date on the calendar is.
+    /// </summary>
+    /// <param name="debt">The debt's date.</param>
+    private static string DebtDetails(CalendarDebtItem debt)
+    {
+        if (debt.Kind == CalendarDebtDate.Goal)
+        {
+            return "Wanted paid off by this day";
+        }
+
+        if (debt.Kind == CalendarDebtDate.DealEnds)
+        {
+            return "Mortgage deal ends, a new deal can usually be chosen before then";
+        }
+
+        return "Forecast to be paid off";
     }
 }

@@ -7,7 +7,7 @@ namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
 /// Requires a name, a kind of asset, and a reminder, when there is one, from 1 to
-/// <see cref="MaxRemindEveryMonths"/> months.
+/// <see cref="MaxRemindEveryMonths"/> months. Only cash or investments can be an ISA.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SaveAsset>>]
@@ -31,5 +31,9 @@ public class SaveAssetValidator : AbstractValidator<SaveAsset>
             .InclusiveBetween(1, MaxRemindEveryMonths)
             .When(x => x.RemindEveryMonths is not null)
             .WithMessage($"Remind you every 1 to {MaxRemindEveryMonths} months");
+
+        RuleFor(x => x.IsIsa).Equal(false)
+            .When(static x => x.Kind is not (AssetKind.Investments or AssetKind.Cash))
+            .WithMessage("Only cash or investments can be an ISA");
     }
 }

@@ -50,6 +50,12 @@ public class TaxYearSummary
     public required List<TaxYearAccount> IsaAccounts { get; init; }
 
     /// <summary>
+    /// Each of their assets that's an ISA, with what was paid into it. Part of <see cref="IsaPaidIn"/>.
+    /// </summary>
+    [Description("Each ISA kept as an asset, with what was paid into it")]
+    public List<TaxYearIsaAsset> IsaAssets { get; init; } = [];
+
+    /// <summary>
     /// How much savings interest the user can earn before tax is due on it, their Personal Savings Allowance.
     /// </summary>
     [Description("The Personal Savings Allowance")]

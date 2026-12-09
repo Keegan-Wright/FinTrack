@@ -1,5 +1,6 @@
 using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
@@ -83,5 +84,38 @@ public class AssetTextTests
         };
 
         await Assert.That(AssetText.Reason(payment)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task EquityCaption_SaysWhatItsAfter()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Debt first = new() { Id = Guid.NewGuid(), Name = "Mortgage", Owed = 150_000m, Forecast = new DebtForecast() };
+        Debt second = new()
+            { Id = Guid.NewGuid(), Name = "Second charge", Owed = 50_000m, Forecast = new DebtForecast() };
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(AssetText.EquityCaption([first])).IsEqualTo("After £150,000.00 owed on Mortgage");
+            await Assert.That(AssetText.EquityCaption([first, second]))
+                .IsEqualTo("After £200,000.00 owed on 2 mortgages");
+        }
+    }
+
+    [Test]
+    public async Task Summary_AnIsa_SaysSo()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Asset isa = new()
+        {
+            Id = Guid.NewGuid(), Name = "Cash ISA", Kind = AssetKind.Cash, Value = 5_000m,
+            ValuedOn = new DateOnly(2026, 10, 3), IsIsa = true
+        };
+
+        // Act, Assert
+        await Assert.That(AssetText.Summary(isa)).IsEqualTo("Cash ISA · valued 3 Oct 2026");
     }
 }

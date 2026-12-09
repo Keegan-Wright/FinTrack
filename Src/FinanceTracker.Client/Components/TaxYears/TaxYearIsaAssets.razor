@@ -1,0 +1,35 @@
+@* The user's ISAs kept as assets, each with what was paid in during the tax year and a button to say what was paid in
+   from somewhere FinTrack doesn't see. *@
+@using FinanceTracker.Contracts.TaxYears
+
+<div class="ft-list mt-4">
+    @foreach (TaxYearIsaAsset asset in Isas)
+    {
+        <div class="ft-list__row">
+            <div class="ft-list__main">
+                <MudText Typo="Typo.body2" Class="text-truncate">@asset.Name</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@TaxYearText.IsaAssetCaption(asset)</MudText>
+            </div>
+            <div class="ft-list__end">
+                <MoneyText Value="@asset.Amount"/>
+            </div>
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                           aria-label="@($"Paid into {asset.Name} elsewhere")"
+                           OnClick="@(() => OnChangeElsewhere.InvokeAsync(asset))"/>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The ISAs kept as assets.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<TaxYearIsaAsset> Isas { get; set; }
+
+    /// <summary>
+    /// Asks what was paid into one from elsewhere.
+    /// </summary>
+    [Parameter] public EventCallback<TaxYearIsaAsset> OnChangeElsewhere { get; set; }
+
+}

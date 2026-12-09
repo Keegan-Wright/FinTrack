@@ -111,16 +111,26 @@ internal static class SharedAssets
     /// <param name="context">The context to work through.</param>
     /// <param name="assets">The assets.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private static async Task<List<PaydayAllocationMonth>> PaydaysAsync(FinanceTrackerContext context,
-        IReadOnlyList<VisibleItem<Asset>> assets, CancellationToken cancellationToken)
+    private static Task<List<PaydayAllocationMonth>> PaydaysAsync(FinanceTrackerContext context,
+        IReadOnlyList<VisibleItem<Asset>> assets, CancellationToken cancellationToken) =>
+        PaydaysAsync(context, [.. assets.Select(static x => x.Item)], cancellationToken);
+
+    /// <summary>
+    /// The payday records of everyone who sees one of <paramref name="assets"/>, untracked. Lines are inside each
+    /// record's encrypted JSON, so every record of theirs is read.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="assets">The assets.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public static async Task<List<PaydayAllocationMonth>> PaydaysAsync(FinanceTrackerContext context,
+        IReadOnlyCollection<Asset> assets, CancellationToken cancellationToken)
     {
         if (assets.Count == 0)
         {
             return [];
         }
 
-        List<Guid> people = [.. await PeopleSeeingAsync(context, [.. assets.Select(static x => x.Item)],
-            cancellationToken)];
+        List<Guid> people = [.. await PeopleSeeingAsync(context, assets, cancellationToken)];
         return await context.PaydayAllocationMonths.AsNoTracking()
             .Where(x => people.Contains(x.UserId))
             .ToListAsync(cancellationToken);

@@ -22,6 +22,7 @@ public class TaxYearPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddScoped<IValidator<ChangeTaxYearAllowances>, ChangeTaxYearAllowancesValidator>();
+        Services.AddScoped<IValidator<ChangeIsaPaidElsewhere>, ChangeIsaPaidElsewhereValidator>();
         Services.AddSingleton(_taxYearService);
         _taxYearService.GetTaxYearAsync(null, Arg.Any<CancellationToken>()).Returns(TaxYearSummaries.Current());
         _taxYearService.GetTaxYearAsync(2025, Arg.Any<CancellationToken>()).Returns(TaxYearSummaries.Before());
@@ -74,7 +75,7 @@ public class TaxYearPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("2025 to 2026");
-            await Assert.That(cut.Markup).Contains("Mark your ISAs on Accounts to see what you've paid in.");
+            await Assert.That(cut.Markup).Contains("Mark your ISAs on Accounts, or on Assets");
             await Assert.That(cut.Markup).Contains("£200.00 over your allowance, so tax may be due on it.");
             await Assert.That(cut.Find("button[aria-label='Tax year after']").HasAttribute("disabled")).IsFalse();
         }
@@ -103,6 +104,38 @@ public class TaxYearPageTests : ComponentTestBase
         await _taxYearService.Received(1).ChangeAllowancesAsync(
             Arg.Is<ChangeTaxYearAllowances>(static x => x.IsaAllowance == 20_000m && x.SavingsAllowance == 500m),
             2026, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task PaidElsewhere_IntoAnIsaAsset_SavesIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        TaxYearSummary year = TaxYearSummaries.Current();
+        Guid sharesId = Guid.NewGuid();
+        year.IsaAssets.Add(new TaxYearIsaAsset
+            { AssetId = sharesId, Name = "Stocks ISA", Amount = 2_000m, PaidElsewhere = 0m });
+        _taxYearService.GetTaxYearAsync(null, Arg.Any<CancellationToken>()).Returns(year);
+        _taxYearService.ChangeIsaPaidElsewhereAsync(sharesId, Arg.Any<ChangeIsaPaidElsewhere>(), 2026,
+            Arg.Any<CancellationToken>()).Returns(year);
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<TaxYearPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("button[aria-label='Paid into Stocks ISA elsewhere']").Click());
+        dialogs.WaitForElement(".mud-dialog input").Input("1500");
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
+            .Click());
+        cut.WaitForState(() => _taxYearService.ReceivedCalls()
+            .Any(static x => x.GetMethodInfo().Name == nameof(ITaxYearService.ChangeIsaPaidElsewhereAsync)));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("On Assets");
+            await _taxYearService.Received(1).ChangeIsaPaidElsewhereAsync(sharesId,
+                Arg.Is<ChangeIsaPaidElsewhere>(static x => x.Amount == 1_500m), 2026, Arg.Any<CancellationToken>());
+        }
     }
 
     [Test]

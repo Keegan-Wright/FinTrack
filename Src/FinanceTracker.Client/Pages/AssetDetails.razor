@@ -1,17 +1,19 @@
 @page "/Assets/{Id:guid}"
 @* One asset, from IAssetsService. What it's worth, how that's moved over time, each value given it and the transactions
    that paid money into it or took it out. When the user can change it, a value typed in by mistake can be taken out.
-   Someone else's says whose. *@
+   Someone else's says whose. A property with mortgages on it the user sees shows the equity left. *@
 @using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.NetWorth
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
 
 @attribute [Authorize]
 @inject IAssetsService AssetsService
+@inject IDebtsService DebtsService
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -60,7 +62,23 @@ else
             <Stat Label="Change" Value="@(asset.Value - asset.Values[0].Value)" Signed="true">
                 Since @AssetText.Day(asset.Values[0].On)
             </Stat>
+            @if (Mortgages is { Count: > 0 } mortgages)
+            {
+                <Stat Label="Equity" Value="@AssetText.Equity(asset, mortgages)"
+                      Color="@(AssetText.Equity(asset, mortgages) < 0 ? Color.Warning : null)">
+                    @AssetText.EquityCaption(mortgages)
+                </Stat>
+            }
         </StatStrip>
+        @if (Mortgages is { Count: > 0 } onIt)
+        {
+            <div class="ft-asset-details__mortgages">
+                @foreach (Debt mortgage in onIt)
+                {
+                    <MudLink Href="@($"Debts/{mortgage.Id}")" Typo="Typo.body2">@mortgage.Name</MudLink>
+                }
+            </div>
+        }
 
         @if (AssetText.Shared(asset) is { } shared)
         {
@@ -171,6 +189,12 @@ else
     [PersistentState]
     public Asset? Detail { get; set; }
 
+    /// <summary>
+    /// The mortgages on it the user sees, loaded once with it. Empty for anything but a property.
+    /// </summary>
+    [PersistentState]
+    public List<Debt>? Mortgages { get; set; }
+
     private Asset? _pointsFrom;
     private IReadOnlyList<BalancePoint> _points = [];
 
@@ -193,7 +217,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        if (Detail is not null)
+        if (Detail is not null && Mortgages is not null)
         {
             return;
         }
@@ -202,6 +226,7 @@ else
         {
             SetLoadingState(true, "Loading the asset");
             Detail = await FetchAsync();
+            Mortgages = await FetchMortgagesAsync();
         }
         finally
         {
@@ -218,7 +243,31 @@ else
     protected override async Task OnSyncedAsync()
     {
         Detail = await FetchAsync();
+        Mortgages = await FetchMortgagesAsync();
         BuildPoints();
+    }
+
+    /// <summary>
+    /// The mortgages on it the user sees, still owing. None for anything but a property, as only a property has
+    /// them.
+    /// </summary>
+    private async Task<List<Debt>> FetchMortgagesAsync()
+    {
+        if (Detail is not { Kind: AssetKind.Property })
+        {
+            return [];
+        }
+
+        List<Debt> mortgages = [];
+        await foreach (Debt debt in DebtsService.GetDebtsAsync(PageCancellation))
+        {
+            if (debt.IsMortgage && debt.PropertyId == Id && debt.Owed > 0)
+            {
+                mortgages.Add(debt);
+            }
+        }
+
+        return mortgages;
     }
 
     /// <summary>

@@ -30,6 +30,9 @@ It uses the home's value today, including any payments [linked to it](assets.md#
 mortgage owes today. Keep both up to date for it to be right. Deleting the home keeps the mortgage, without its loan
 to value.
 
+The home's own page on **Assets** shows the other side, its equity, what's left of its value once the mortgage is
+paid off. See [A mortgage on it](assets.md#a-mortgage-on-it).
+
 ## When the deal ends
 
 From 3 months before the deal ends, its page says so, and you're notified once, for example "Mortgage's deal ends
@@ -37,8 +40,13 @@ on 1 March". Lenders usually let you choose a new deal 3 to 6 months ahead. Turn
 **Settings**, **Notifications**, as **A mortgage deal ending in 3 months**. Everyone the mortgage is shared with is
 notified too.
 
+The day the deal ends is also on the **Calendar**, as **Mortgage deal ends**.
+
 ## Paying it off sooner
 
 On any debt's page, **Pay it off sooner** works out what paying more would do. Enter what you'd pay each month and,
 if you like, a lump sum **once now**. It says when it would be paid off, how much sooner, and the interest you'd save.
 Nothing is changed or saved.
+
+Where FinTrack runs with AI, you can ask the same in words, for example "what if I paid £10,000 off my mortgage
+now?". See [Asking about your money](ai-chat.md).

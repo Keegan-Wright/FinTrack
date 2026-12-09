@@ -43,6 +43,14 @@
                 }
             }
 
+            @if (AssetText.CanBeIsa(_model.Kind))
+            {
+                <MudSwitch T="bool" @bind-Value="_model.IsIsa" Color="Color.Primary" Label="It's an ISA"/>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Money paid into it counts against the ISA allowance on Tax year.
+                </MudText>
+            }
+
             <MudSwitch T="bool" @bind-Value="_remind" Color="Color.Primary"
                        Label="Remind me to update its value"/>
             @if (_remind)
@@ -101,7 +109,8 @@
         {
             Name = Asset.Name,
             Kind = Asset.Kind,
-            RemindEveryMonths = Asset.RemindEveryMonths
+            RemindEveryMonths = Asset.RemindEveryMonths,
+            IsIsa = Asset.IsIsa
         };
         _remind = Asset.RemindEveryMonths is not null;
         _months = Asset.RemindEveryMonths ?? 3;
@@ -122,6 +131,13 @@
     private async Task<SaveAsset?> BuildResponseModel()
     {
         _model.RemindEveryMonths = _remind ? _months : null;
+
+        // A home or a pension can't be an ISA, though it was switched on before the kind changed
+        if (!AssetText.CanBeIsa(_model.Kind))
+        {
+            _model.IsIsa = false;
+        }
+
         await _form.ValidateAsync();
 
         if (Asset is not null)
@@ -130,7 +146,8 @@
             {
                 Name = _model.Name,
                 Kind = _model.Kind,
-                RemindEveryMonths = _model.RemindEveryMonths
+                RemindEveryMonths = _model.RemindEveryMonths,
+                IsIsa = _model.IsIsa
             };
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();

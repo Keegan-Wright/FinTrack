@@ -172,6 +172,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.ChangePaydayLineAmount))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.TaxYearSummary))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.ChangeTaxYearAllowances))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.ChangeIsaPaidElsewhere))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Account.ChangeAccountIsa))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeTransactionInterest))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

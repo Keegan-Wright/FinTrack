@@ -1,5 +1,6 @@
 using FinanceTracker.Client.Common.Components;
 using FinanceTracker.Contracts.Calendar;
+using MudBlazor;
 
 namespace FinanceTracker.Client.Components.Calendar;
 
@@ -50,11 +51,18 @@ public static class CalendarText
     }
 
     /// <summary>
-    /// What a debt's date is, e.g. <c>Forecast to be paid off</c> or <c>Your goal to pay it off, behind</c>.
+    /// What a debt's date is, e.g. <c>Forecast to be paid off</c>, <c>Your goal to pay it off, behind</c> or
+    /// <c>Mortgage deal ends</c>.
     /// </summary>
     /// <param name="debt">The debt.</param>
     public static string DebtDate(CalendarDebtItem debt)
     {
+        ArgumentNullException.ThrowIfNull(debt);
+        if (debt.Kind == CalendarDebtDate.DealEnds)
+        {
+            return "Mortgage deal ends";
+        }
+
         if (debt.Kind == CalendarDebtDate.PaidOff)
         {
             return "Forecast to be paid off";
@@ -66,6 +74,42 @@ public static class CalendarText
         }
 
         return "Your goal to pay it off, behind";
+    }
+
+    /// <summary>
+    /// The icon a debt's date shows with, a house for a mortgage's deal ending.
+    /// </summary>
+    /// <param name="debt">The debt's date.</param>
+    public static string DebtIcon(CalendarDebtItem debt)
+    {
+        ArgumentNullException.ThrowIfNull(debt);
+        if (debt.Kind == CalendarDebtDate.DealEnds)
+        {
+            return Icons.Material.Outlined.House;
+        }
+
+        return Icons.Material.Outlined.CreditScore;
+    }
+
+    /// <summary>
+    /// The colour a debt's date shows with. A goal that's behind warns, a deal ending is something to act on, and the
+    /// rest are good news.
+    /// </summary>
+    /// <param name="debt">The debt's date.</param>
+    public static Color DebtColor(CalendarDebtItem debt)
+    {
+        ArgumentNullException.ThrowIfNull(debt);
+        if (debt.Kind == CalendarDebtDate.DealEnds)
+        {
+            return Color.Info;
+        }
+
+        if (debt.OnTrack == false)
+        {
+            return Color.Warning;
+        }
+
+        return Color.Success;
     }
 
     /// <summary>

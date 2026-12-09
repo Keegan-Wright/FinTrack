@@ -24,4 +24,11 @@ public class SaveAsset
     /// </summary>
     [Description("How many months after its latest value to remind the user to update it, null for none")]
     public int? RemindEveryMonths { get; set; } = 3;
+
+    /// <summary>
+    /// Whether it's an ISA, so money paid into it counts against its owner's ISA allowance. Only for cash or
+    /// investments.
+    /// </summary>
+    [Description("Whether the asset is an ISA, only for cash or investments")]
+    public bool IsIsa { get; set; }
 }

@@ -107,6 +107,46 @@ public class AssetDialogTests : ComponentTestBase
         }
     }
 
+    [Test]
+    public async Task Save_InvestmentsMarkedAnIsa_IsAnIsa()
+    {
+        // Arrange
+        await OpenAsync(null);
+        Field("Name").Input("Stocks ISA");
+        await ChooseAsync("What it is", "Investments");
+        await IsaSwitch().ChangeAsync(new ChangeEventArgs { Value = true });
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await Assert.That(((NewAsset)result!.Data!).IsIsa).IsTrue();
+    }
+
+    [Test]
+    public async Task Save_MarkedAnIsaThenMadeAPension_IsntAnIsa()
+    {
+        // Arrange
+        await OpenAsync(null);
+        Field("Name").Input("Pension");
+        await ChooseAsync("What it is", "Cash");
+        await IsaSwitch().ChangeAsync(new ChangeEventArgs { Value = true });
+        await ChooseAsync("What it is", "Pension");
+
+        // Act
+        bool offered = _dialogs.Markup.Contains("It's an ISA", StringComparison.Ordinal);
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsFalse();
+            await Assert.That(((NewAsset)result!.Data!).IsIsa).IsFalse();
+        }
+    }
+
     private async Task OpenAsync(Asset? asset)
     {
         _popovers = Render<MudPopoverProvider>();
@@ -136,6 +176,10 @@ public class AssetDialogTests : ComponentTestBase
     private IElement Field(string label) =>
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
+            .QuerySelector("input")!;
+
+    private IElement IsaSwitch() =>
+        _dialogs.FindAll(".mud-switch").Single(x => x.TextContent.Contains("It's an ISA", StringComparison.Ordinal))
             .QuerySelector("input")!;
 
     private IElement Button(string text) =>

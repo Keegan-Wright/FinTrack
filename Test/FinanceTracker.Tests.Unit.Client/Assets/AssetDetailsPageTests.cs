@@ -3,6 +3,7 @@ using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public class AssetDetailsPageTests : ComponentTestBase
     private static readonly DateTime Now = new(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly IAssetsService _assetsService = Substitute.For<IAssetsService>();
+    private readonly IDebtsService _debtsService = Substitute.For<IDebtsService>();
     private readonly ApplicationState _applicationState = new();
 
     private readonly Asset _home = new()
@@ -40,6 +42,8 @@ public class AssetDetailsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddSingleton(_assetsService);
+        Services.AddSingleton(_debtsService);
+        _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
     }
 
@@ -135,6 +139,46 @@ public class AssetDetailsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_PropertyWithAMortgage_ShowsTheEquityLeft()
+    {
+        // Arrange, one mortgage on it, one on another property and a loan
+        using CultureScope culture = new();
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(_home);
+        Debt mortgage = Debt("Mortgage", 180_000m, isMortgage: true, _home.Id);
+        _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
+        {
+            mortgage, Debt("Flat mortgage", 90_000m, isMortgage: true, Guid.NewGuid()),
+            Debt("Car loan", 8_000m, isMortgage: false, null)
+        }.ToAsyncEnumerable());
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Equity");
+            await Assert.That(cut.Markup).Contains("£82,500.00");
+            await Assert.That(cut.Markup).Contains("After £180,000.00 owed on Mortgage");
+            await Assert.That(cut.Find($"a[href='Debts/{mortgage.Id}']").TextContent.Trim()).IsEqualTo("Mortgage");
+            await Assert.That(cut.Markup).DoesNotContain("Flat mortgage");
+        }
+    }
+
+    [Test]
+    public async Task Render_PropertyWithNoMortgage_HasNoEquity()
+    {
+        // Arrange
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(_home);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("Equity");
+    }
+
+    [Test]
     public async Task Render_Gone_SaysSo()
     {
         // Arrange
@@ -175,6 +219,18 @@ public class AssetDetailsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("First value");
         }
     }
+
+    private static Debt Debt(string name, decimal owed, bool isMortgage, Guid? propertyId) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = name,
+        Owed = owed,
+        MonthlyPayment = 900m,
+        StartingBalance = owed,
+        Forecast = new DebtForecast(),
+        IsMortgage = isMortgage,
+        PropertyId = propertyId
+    };
 
     private IRenderedComponent<AssetDetailsPage> RenderPage() =>
         Render<AssetDetailsPage>(p => p

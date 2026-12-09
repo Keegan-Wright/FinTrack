@@ -21,6 +21,7 @@ public sealed class Asset : AggregateRoot
     public const int MaxRemindEveryMonths = 24;
 
     private readonly List<AssetValue> _values = [];
+    private readonly List<IsaPaidElsewhere> _isaPaidElsewhere = [];
 
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
@@ -60,6 +61,24 @@ public sealed class Asset : AggregateRoot
     /// How many months after its latest value the user is reminded to update it, null for no reminder.
     /// </summary>
     public int? RemindEveryMonths { get; private set; }
+
+    /// <summary>
+    /// True when the user says it's an ISA, null otherwise. Stored as null rather than false, as the row's integrity
+    /// tag leaves nulls out.
+    /// </summary>
+    public bool? IsaChosen { get; private set; }
+
+    /// <summary>
+    /// Whether the user says it's an ISA, e.g. a stocks and shares ISA their bank can't share, so money paid into it
+    /// counts against their ISA allowance.
+    /// </summary>
+    public bool IsIsa => IsaChosen == true;
+
+    /// <summary>
+    /// What the user says they paid into it from elsewhere, one amount per tax year, see
+    /// <see cref="FinanceTracker.Domain.Assets.IsaPaidElsewhere"/>.
+    /// </summary>
+    public IReadOnlyList<IsaPaidElsewhere> IsaPaidElsewhere => _isaPaidElsewhere.AsReadOnly();
 
     /// <summary>
     /// Its values, oldest first, one per day.
@@ -116,6 +135,69 @@ public sealed class Asset : AggregateRoot
         }
 
         Kind = kind;
+
+        // A home or a pension can't be an ISA, so it stops being one
+        if (!CanBeIsa(kind))
+        {
+            IsaChosen = null;
+        }
+    }
+
+    /// <summary>
+    /// Whether an asset of <paramref name="kind"/> can be an ISA. ISAs hold cash or investments, never a home or a
+    /// pension.
+    /// </summary>
+    /// <param name="kind">What it is.</param>
+    public static bool CanBeIsa(AssetKind kind) => kind is AssetKind.Investments or AssetKind.Cash;
+
+    /// <summary>
+    /// Says whether it's an ISA.
+    /// </summary>
+    /// <param name="isIsa">Whether it's an ISA.</param>
+    /// <exception cref="DomainRuleException">It's said to be an ISA but isn't cash or investments.</exception>
+    public void ChooseIsa(bool isIsa)
+    {
+        if (isIsa && !CanBeIsa(Kind))
+        {
+            throw new DomainRuleException("Only cash or investments can be an ISA.");
+        }
+
+        IsaChosen = null;
+        if (isIsa)
+        {
+            IsaChosen = true;
+        }
+    }
+
+    /// <summary>
+    /// What the user says they paid in from elsewhere in the tax year starting in <paramref name="startYear"/>, 0
+    /// for none.
+    /// </summary>
+    /// <param name="startYear">The year the tax year starts in.</param>
+    public decimal IsaPaidElsewhereIn(int startYear) =>
+        _isaPaidElsewhere.Find(x => x.StartYear == startYear)?.Amount ?? 0m;
+
+    /// <summary>
+    /// Sets what the user paid in from elsewhere in the tax year starting in <paramref name="startYear"/>. 0 takes
+    /// it away.
+    /// </summary>
+    /// <param name="startYear">The year the tax year starts in.</param>
+    /// <param name="amount">What was paid in, 0 or more.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> is below 0.</exception>
+    /// <exception cref="DomainRuleException">It isn't an ISA.</exception>
+    public void SetIsaPaidElsewhere(int startYear, decimal amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        if (!IsIsa)
+        {
+            throw new DomainRuleException("Only an ISA has money paid in from elsewhere.");
+        }
+
+        _isaPaidElsewhere.RemoveAll(x => x.StartYear == startYear);
+        if (amount > 0)
+        {
+            _isaPaidElsewhere.Add(new IsaPaidElsewhere(startYear, amount));
+        }
     }
 
     /// <summary>
