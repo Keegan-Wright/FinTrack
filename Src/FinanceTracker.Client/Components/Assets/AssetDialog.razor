@@ -1,0 +1,156 @@
+@* A new asset with its value today, or an existing one to rename, change what it is or change how often the user is
+   reminded to update its value. A value is changed with AssetValueDialog, so its history is kept. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<NewAsset> NewValidator
+@inject IValidator<SaveAsset> SaveValidator
+
+<DialogBase TResponse="SaveAsset" Title="@(Asset is null ? "New asset" : $"Edit {Asset.Name}")"
+            ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-asset-form">
+            <div class="ft-asset-form__pair">
+                <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                              Validation="@(SaveValidator.ValidateValue(_model, nameof(SaveAsset.Name)))"
+                              HelperText="e.g. Home or Workplace pension" Immediate="true"/>
+                <MudSelect T="AssetKind" @bind-Value="_model.Kind" Label="What it is" For="@(() => _model.Kind)"
+                           ToStringFunc="@AssetText.KindName" HelperText="Sets its icon">
+                    @foreach (AssetKind kind in AssetText.Kinds)
+                    {
+                        <MudSelectItem T="AssetKind" Value="@kind">@AssetText.KindName(kind)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+
+            @if (Asset is null)
+            {
+                <div class="ft-asset-form__pair">
+                    <MudTextField T="decimal" @bind-Value="_model.Value" Label="Value" For="@(() => _model.Value)"
+                                  InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                                  AdornmentText="@CurrencySymbol" Immediate="true"
+                                  Validation="@(NewValidator.ValidateValue(_model, nameof(NewAsset.Value)))"
+                                  HelperText="What it's worth, your best estimate"/>
+                    <MudDatePicker @bind-Date="_valuedOn" Label="On" MaxDate="@TodayAsDateTime"
+                                   HelperText="Your net worth counts it from this day"/>
+                </div>
+                @foreach (string error in ErrorsFor(nameof(NewAsset.ValuedOn)))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+                }
+            }
+
+            <MudSwitch T="bool" @bind-Value="_remind" Color="Color.Primary"
+                       Label="Remind me to update its value"/>
+            @if (_remind)
+            {
+                <MudNumericField T="int" @bind-Value="_months" Label="Every" Min="1"
+                                 Max="@SaveAssetValidator.MaxRemindEveryMonths" Adornment="Adornment.End"
+                                 AdornmentText="months" HelperText="Counted from its latest value"/>
+            }
+            @foreach (string error in ErrorsFor(nameof(SaveAsset.RemindEveryMonths)))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The asset to change, null for a new one.
+    /// </summary>
+    [Parameter] public Asset? Asset { get; set; }
+
+    /// <summary>
+    /// Today where the user is, a new asset's value's day and the latest it can be.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    private MudForm _form = null!;
+    private NewAsset _model = new();
+    private DateTime? _valuedOn;
+    private bool _remind = true;
+    private int _months = 3;
+    private List<ValidationFailure> _errors = [];
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on the value.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Today, as the date picker takes it.
+    /// </summary>
+    private DateTime TodayAsDateTime => Today.ToDateTime(TimeOnly.MinValue);
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Asset is null)
+        {
+            _valuedOn = TodayAsDateTime;
+            return;
+        }
+
+        _model = new NewAsset
+        {
+            Name = Asset.Name,
+            Kind = Asset.Kind,
+            RemindEveryMonths = Asset.RemindEveryMonths
+        };
+        _remind = Asset.RemindEveryMonths is not null;
+        _months = Asset.RemindEveryMonths ?? 3;
+    }
+
+    /// <summary>
+    /// The validation errors for one field.
+    /// </summary>
+    /// <param name="propertyName">The field's property name.</param>
+    private IEnumerable<string> ErrorsFor(string propertyName) => _errors
+        .Where(x => x.PropertyName == propertyName)
+        .Select(static x => x.ErrorMessage);
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open. A new asset closes with a
+    /// <see cref="NewAsset"/>, a change with a <see cref="SaveAsset"/>.
+    /// </summary>
+    private async Task<SaveAsset?> BuildResponseModel()
+    {
+        _model.RemindEveryMonths = _remind ? _months : null;
+        await _form.ValidateAsync();
+
+        if (Asset is not null)
+        {
+            SaveAsset changes = new()
+            {
+                Name = _model.Name,
+                Kind = _model.Kind,
+                RemindEveryMonths = _model.RemindEveryMonths
+            };
+            ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
+            _errors = saveResult.Errors.ToList();
+            if (!_form.IsValid || !saveResult.IsValid)
+            {
+                return null;
+            }
+
+            return changes;
+        }
+
+        _model.ValuedOn = _valuedOn is { } valuedOn ? DateOnly.FromDateTime(valuedOn) : default;
+        ValidationResult result = await NewValidator.ValidateAsync(_model);
+        _errors = result.Errors.ToList();
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

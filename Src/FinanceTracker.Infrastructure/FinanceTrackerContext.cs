@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
@@ -206,6 +207,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Users' debts.
     /// </summary>
     public DbSet<Debt> Debts { get; private set; }
+
+    /// <summary>
+    /// What users own that isn't synced, e.g. their home or a pension, see <see cref="Domain.Assets.Asset"/>.
+    /// </summary>
+    public DbSet<Asset> Assets { get; private set; }
 
     /// <summary>
     /// Users' calendar events.

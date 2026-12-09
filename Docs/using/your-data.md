@@ -17,6 +17,7 @@ A zip with a file for each kind of data:
 - your accounts, and their balance and net worth history
 - every transaction, with its tags, splits, transfers, and the bills, debts and goals it goes towards
 - your bills, budgets and money moved between them, debts and savings goals
+- your assets, with every value you gave them
 - your rules, tags and their groups, your needs, wants and savings split, places you renamed, money you expect
   back, calendar events and saved views
 - your household and your pay

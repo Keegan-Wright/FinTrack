@@ -35,7 +35,7 @@ public class BackupWriterTests : UnitTestBase
         "settle-up.json",
         "saved-views.json",
         "calendar-events.json", "household.json", "pay.json",
-        "payday-allocation.json", "net-worth.json", "balance-history.json"
+        "payday-allocation.json", "net-worth.json", "assets.json", "balance-history.json"
     ];
 
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -242,9 +242,13 @@ public class BackupWriterTests : UnitTestBase
         netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
         netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+        IAssetsService assets = Substitute.For<IAssetsService>();
+        assets.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Contracts.Assets.Asset>());
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, new FixedTimeProvider(Now), sections);
+            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, new FixedTimeProvider(Now),
+            sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

@@ -11,6 +11,8 @@
 - [Bills and yearly costs](bills-and-yearly-costs.md). What bills cost a year, their price changes, and putting money
   aside for what comes round quarterly or yearly.
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
+- [Assets](assets.md). Your home, a pension or investments counted in your net worth, at the values you give
+  them.
 - [Monthly review](monthly-review.md). A look back at each month and year, and having it sent to you.
 - [Cash flow forecast](cash-flow-forecast.md). Your balance day by day ahead, and what's safe to spend until payday.
 - [Spending insights](spending-insights.md). What has changed against your average, two months side by side, how

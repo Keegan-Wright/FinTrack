@@ -119,6 +119,7 @@ public static class NetWorthText
     {
         NetWorthItemKind.Card => Icons.Material.Outlined.CreditCard,
         NetWorthItemKind.Debt => Icons.Material.Outlined.CreditScore,
+        NetWorthItemKind.Asset => Icons.Material.Outlined.Home,
         _ => Icons.Material.Outlined.AccountBalance
     };
 
@@ -130,6 +131,7 @@ public static class NetWorthText
     {
         NetWorthItemKind.Card => "Card",
         NetWorthItemKind.Debt => "Debt",
+        NetWorthItemKind.Asset => "Asset",
         _ => "Account"
     };
 

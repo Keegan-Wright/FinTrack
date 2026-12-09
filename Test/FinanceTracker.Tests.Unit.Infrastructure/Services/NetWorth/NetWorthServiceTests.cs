@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -103,6 +104,67 @@ public class NetWorthServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetNetWorthAsync_CountsEachAssetFromItsFirstValue_AndEachNewValueOnItsDay()
+    {
+        // Arrange
+        await SeedAccountsAsync(Username);
+        await AddBalancesAsync("current", (new DateOnly(2026, 3, 1), 1000m, false),
+            (new DateOnly(2026, 3, 10), 1200m, false));
+        await AddAssetAsync(Username, "Home", (new DateOnly(2026, 3, 5), 50_000m), (new DateOnly(2026, 3, 12), 51_000m));
+
+        // Act
+        NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(history.Points.Select(static x => (x.Date, x.Assets, x.NetWorth))).IsEquivalentTo(
+                [
+                    (new DateOnly(2026, 3, 1), 1000m, 1000m), (new DateOnly(2026, 3, 5), 51_000m, 51_000m),
+                    (new DateOnly(2026, 3, 10), 51_200m, 51_200m), (new DateOnly(2026, 3, 12), 52_200m, 52_200m)
+                ],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(history.ChangeThisMonth).IsNull();
+            await Assert.That(history.Breakdown.Select(static x => (x.Name, x.Kind, x.Amount))).Contains(
+                ("Home", NetWorthItemKind.Asset, 51_000m));
+        }
+    }
+
+    [Test]
+    public async Task GetNetWorthAsync_AssetsWithoutABank_AreItsNetWorth()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        await AddAssetAsync(Username, "Pension", (new DateOnly(2026, 3, 1), 40_000m));
+
+        // Act
+        NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(history.Points.Single().NetWorth).IsEqualTo(40_000m);
+            await Assert.That(history.Breakdown.Single().Kind).IsEqualTo(NetWorthItemKind.Asset);
+        }
+    }
+
+    [Test]
+    public async Task GetNetWorthAsync_LeavesOutOtherUsersAssets()
+    {
+        // Arrange
+        await SeedAccountsAsync(Username);
+        await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername));
+        await AddBalancesAsync("current", (new DateOnly(2026, 3, 10), 500m, false));
+        await AddAssetAsync(OtherUsername, "Home", (new DateOnly(2026, 3, 5), 50_000m));
+
+        // Act
+        NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        await Assert.That(history.Points.Select(static x => x.NetWorth)).IsEquivalentTo([500m]);
+    }
+
+    [Test]
     public async Task GetBalanceHistoriesAsync_ListsEachAccountsBalancesFromTheDay()
     {
         // Arrange
@@ -167,6 +229,23 @@ public class NetWorthServiceTests : InfrastructureTestBase
             }
         }
 
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
+    /// <summary>
+    /// An asset with its values, the first being when it was added.
+    /// </summary>
+    private async Task AddAssetAsync(string username, string name, params (DateOnly On, decimal Value)[] values)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Asset asset = new(Scenario.UserMappings[username], name, AssetKind.Property, values[0].Value, values[0].On,
+            remindEveryMonths: null);
+        foreach ((DateOnly on, decimal value) in values.Skip(1))
+        {
+            asset.SetValue(on, value);
+        }
+
+        context.Assets.Add(asset);
         await context.SaveChangesAsync(CancellationToken);
     }
 

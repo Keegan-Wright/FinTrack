@@ -32,6 +32,11 @@ public static class ApiRoutes
     public const string Sync = "api/sync";
 
     /// <summary>
+    /// <see cref="Services.IAssetsService"/>.
+    /// </summary>
+    public const string Assets = "api/assets";
+
+    /// <summary>
     /// <see cref="Services.IBillsService"/>.
     /// </summary>
     public const string Bills = "api/bills";

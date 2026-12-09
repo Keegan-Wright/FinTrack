@@ -1,0 +1,49 @@
+@* One asset in the net worth page's list. Its name opens its history, and its menu updates its value, edits or
+   deletes it. Says when it's due a new value. *@
+@using FinanceTracker.Contracts.Assets
+
+<div class="ft-list__row">
+    <MudIcon Icon="@AssetText.KindIcon(Asset.Kind)" Size="Size.Small" Class="mud-text-secondary"/>
+    <div class="ft-list__main ft-asset-row__main">
+        <MudLink Href="@($"NetWorth/Assets/{Asset.Id}")" Typo="Typo.body2" Class="text-truncate">@Asset.Name</MudLink>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@AssetText.Summary(Asset)</MudText>
+        @if (Asset.IsUpdateDue)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning">Due a new value</MudText>
+        }
+    </div>
+    <div class="ft-list__end ft-asset-row__end">
+        <MoneyText Value="@Asset.Value"/>
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                 AriaLabel="@($"Actions for {Asset.Name}")">
+            <MudMenuItem Icon="@Icons.Material.Outlined.Update" OnClick="@OnUpdateValue">Update value</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MudMenuItem>
+        </MudMenu>
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The asset.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Asset Asset { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to give it a new value.
+    /// </summary>
+    [Parameter] public EventCallback OnUpdateValue { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to edit it.
+    /// </summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to delete it.
+    /// </summary>
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+}
