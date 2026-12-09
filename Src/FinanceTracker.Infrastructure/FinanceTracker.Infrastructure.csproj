@@ -20,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="CsvHelper"/>
     <PackageReference Include="MailKit"/>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore"/>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore"/>
     <PackageReference Include="Microsoft.EntityFrameworkCore"/>
