@@ -33,6 +33,14 @@ public static class AccountEndpoints
                 return TypedResults.NoContent();
             });
 
+            // A card can't be an ISA, which answers 422
+            accounts.MapPut("{id:guid}/isa", async Task<NoContent> (Guid id, ChangeAccountIsa request,
+                IAccountService service, CancellationToken cancellationToken) =>
+            {
+                await service.ChangeIsaAsync(id, request, cancellationToken);
+                return TypedResults.NoContent();
+            });
+
             return api;
         }
     }

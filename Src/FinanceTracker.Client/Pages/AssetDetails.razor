@@ -111,17 +111,32 @@ else
         </Section>
 
         <Section Title="Payments" Caption="Money in and out since a value counts until the next value">
-            @if (asset.Payments.Count == 0)
+            @if (!AssetText.HasPayments(asset))
             {
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    None yet. Link a transaction from its actions, or
+                    None yet. Link a transaction from its actions,
                     <MudLink Href="Rules/new" Typo="Typo.body2">make a rule</MudLink>
-                    to link them as they arrive.
+                    to link them as they arrive, or pay into it from your
+                    <MudLink Href="PaydayAllocation" Typo="Typo.body2">payday allocation</MudLink>.
                 </MudText>
             }
             else
             {
                 <div class="ft-list">
+                    @foreach (AssetPaydayItem payday in asset.PaydayPayments)
+                    {
+                        <div class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@payday.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @AssetText.PaydaySummary(payday)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@payday.Amount" Signed="true"/>
+                            </div>
+                        </div>
+                    }
                     @foreach (AssetPaymentItem payment in asset.Payments)
                     {
                         <div @key="payment.TransactionId" class="ft-list__row">

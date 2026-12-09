@@ -63,6 +63,10 @@
                        Class="mt-2" aria-label="@($"{Account.AccountName} is a savings account")">
                 Savings account
             </MudSwitch>
+            <MudSwitch T="bool" Value="@_isIsa" ValueChanged="@ChangeIsaAsync" Color="Color.Primary"
+                       aria-label="@($"{Account.AccountName} is an ISA")">
+                ISA
+            </MudSwitch>
         }
 
         @if (History is { Count: > 1 } history)
@@ -114,9 +118,14 @@
     [CascadingParameter] private ApplicationState? ApplicationState { get; set; }
 
     private bool _isSavings;
+    private bool _isIsa;
 
     /// <inheritdoc/>
-    protected override void OnParametersSet() => _isSavings = Account.IsSavings;
+    protected override void OnParametersSet()
+    {
+        _isSavings = Account.IsSavings;
+        _isIsa = Account.IsIsa;
+    }
 
     /// <summary>
     /// Saves whether it's a savings account, which the dashboard's savings rate and runway go by.
@@ -131,6 +140,31 @@
                 new ChangeAccountSavings { IsSavings = isSavings }, CancellationToken.None);
             _isSavings = isSavings;
             string message = isSavings ? "counts as savings now" : "doesn't count as savings now";
+            Snackbar.Add($"{Account.AccountName} {message}", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change that account, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState?.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Saves whether it's an ISA, which the tax year page goes by.
+    /// </summary>
+    /// <param name="isIsa">Whether it's an ISA.</param>
+    internal async Task ChangeIsaAsync(bool isIsa)
+    {
+        ApplicationState?.ShowLoading("Saving that");
+        try
+        {
+            await AccountService.ChangeIsaAsync(Account.AccountId, new ChangeAccountIsa { IsIsa = isIsa },
+                CancellationToken.None);
+            _isIsa = isIsa;
+            string message = isIsa ? "is an ISA now" : "isn't an ISA now";
             Snackbar.Add($"{Account.AccountName} {message}", Severity.Success);
         }
         catch (Exception)

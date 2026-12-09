@@ -67,6 +67,47 @@ public class AllocationLineDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Save_SomewhereElseIntoAnAsset_KeepsTheAsset()
+    {
+        // Arrange
+        Guid pensionId = Guid.NewGuid();
+        PaydayAllocationChoices choices = YourPaydayAllocations.Choices();
+        choices.Assets.Add(new PaydayAllocationChoice { Id = pensionId, Name = "Pension" });
+        await OpenAsync(null, choices);
+        await ChooseAsync("What it's for", "Somewhere else");
+        Field("Name").Input("Pension top-up");
+        Field("Amount").Input("200");
+        await ChooseAsync("Into an asset", "Pension");
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        PaydayAllocationLine line = (PaydayAllocationLine)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(line.Kind).IsEqualTo(AllocationLineKind.Elsewhere);
+            await Assert.That(line.TargetId).IsEqualTo(pensionId);
+            await Assert.That(line.Name).IsEqualTo("Pension top-up");
+        }
+    }
+
+    [Test]
+    public async Task SomewhereElse_NoAssets_SaysWhereToAddOne()
+    {
+        // Arrange
+        await OpenAsync(null, YourPaydayAllocations.Choices());
+
+        // Act
+        await ChooseAsync("What it's for", "Somewhere else");
+
+        // Assert
+        await Assert.That(_dialogs.Markup)
+            .Contains("Add one on Assets, e.g. a pension, to add this to its value each payday");
+    }
+
+    [Test]
     public async Task Destinations_LeaveOutTheAccountTheMoneyArrivesIn()
     {
         // Arrange

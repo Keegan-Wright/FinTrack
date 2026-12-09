@@ -142,6 +142,11 @@ public static class ApiRoutes
     public const string ForecastScenarios = "api/forecast/scenarios";
 
     /// <summary>
+    /// <see cref="Services.ITaxYearService"/>.
+    /// </summary>
+    public const string TaxYear = "api/tax-year";
+
+    /// <summary>
     /// <see cref="Services.IYearlyCostsService"/>.
     /// </summary>
     public const string YearlyCosts = "api/yearly-costs";

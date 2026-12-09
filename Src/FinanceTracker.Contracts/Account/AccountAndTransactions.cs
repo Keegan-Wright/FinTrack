@@ -55,10 +55,17 @@ public class AccountAndTransactions
     public bool IsSavings { get; init; }
 
     /// <summary>
-    /// Whether the user can change <see cref="IsSavings"/>, only for their own accounts that aren't cards.
+    /// Whether the user can change <see cref="IsSavings"/> and <see cref="IsIsa"/>, only for their own accounts that
+    /// aren't cards.
     /// </summary>
     [Description("Whether the user can change whether it counts as savings")]
     public bool CanChangeSavings { get; init; }
+
+    /// <summary>
+    /// Whether the user marked it as an ISA, for their tax year.
+    /// </summary>
+    [Description("Whether it's an ISA")]
+    public bool IsIsa { get; init; }
 
     /// <summary>
     /// The balance at the last sync, in the account's currency. 0 if the balance hasn't synced. For a card, what's

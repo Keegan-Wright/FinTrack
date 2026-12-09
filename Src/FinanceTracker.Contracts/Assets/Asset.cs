@@ -87,4 +87,11 @@ public class Asset
     /// </summary>
     [Description("Transactions that paid money into the asset or took it out, latest first")]
     public List<AssetPaymentItem> Payments { get; init; } = [];
+
+    /// <summary>
+    /// What the user's payday allocation put into it, latest first. Another person's payday lines count in
+    /// <see cref="Value"/> but aren't listed.
+    /// </summary>
+    [Description("What the user's payday allocation put into it, latest first")]
+    public List<AssetPaydayItem> PaydayPayments { get; init; } = [];
 }

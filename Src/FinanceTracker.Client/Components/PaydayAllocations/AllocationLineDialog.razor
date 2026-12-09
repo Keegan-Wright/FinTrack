@@ -50,6 +50,14 @@
                 <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
                               HelperText="e.g. Pension top-up" Immediate="true"
                               Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.Name)))"/>
+                <MudSelect T="Guid?" Label="Into an asset" @bind-Value="_model.TargetId"
+                           ToStringFunc="@AssetName" HelperText="@AssetHelperText">
+                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">None</MudSelectItem>
+                    @foreach (PaydayAllocationChoice asset in Choices.Assets)
+                    {
+                        <MudSelectItem T="Guid?" Value="@asset.Id">@asset.Name</MudSelectItem>
+                    }
+                </MudSelect>
             }
 
             <MudSelect T="AllocationDestination" Label="Where the money goes" @bind-Value="_model.Destination"
@@ -123,7 +131,7 @@
     [Parameter] public PaydayAllocationLine? Line { get; set; }
 
     /// <summary>
-    /// The accounts, budgets, goals and debts to choose from.
+    /// The accounts, budgets, goals, debts and assets to choose from.
     /// </summary>
     [Parameter, EditorRequired] public required PaydayAllocationChoices Choices { get; set; }
 
@@ -177,6 +185,36 @@
             string what = PaydayAllocationText.KindName(_model.Kind).ToLower(CultureInfo.CurrentCulture);
             return $"You have no {what} to choose yet.";
         }
+    }
+
+    /// <summary>
+    /// What tying the line to an asset does, or where to add one when there's none to choose.
+    /// </summary>
+    private string AssetHelperText
+    {
+        get
+        {
+            if (Choices.Assets.Count == 0)
+            {
+                return "Add one on Assets, e.g. a pension, to add this to its value each payday";
+            }
+
+            return "Each payday it's ticked off, it's added to the asset's value";
+        }
+    }
+
+    /// <summary>
+    /// The asset chosen, for the picker's text. None for none, and for one the user can no longer change.
+    /// </summary>
+    /// <param name="id">The asset, null for none.</param>
+    private string AssetName(Guid? id)
+    {
+        if (id is null)
+        {
+            return "None";
+        }
+
+        return NameOf(Choices.Assets, id) ?? "An asset you can't change";
     }
 
     /// <summary>
@@ -312,7 +350,8 @@
     /// </summary>
     private async Task<PaydayAllocationLine?> BuildResponseModel()
     {
-        if (Targets is null)
+        // Money going elsewhere may go into an asset, the only other kind for something
+        if (Targets is null && _model.Kind != AllocationLineKind.Elsewhere)
         {
             _model.TargetId = null;
         }

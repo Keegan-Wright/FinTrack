@@ -108,6 +108,33 @@ public class AssetDetailsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_WithPaydayPayments_ListsThem()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Asset pension = new()
+        {
+            Id = _home.Id, Name = "Pension", Kind = AssetKind.Pension, Value = 40_200m,
+            ValuedOn = new DateOnly(2026, 8, 2),
+            Values = [new AssetValue { On = new DateOnly(2026, 8, 2), Value = 40_000m }],
+            PaydayPayments =
+                [new AssetPaydayItem { Name = "Pension top-up", Amount = 200m, On = new DateOnly(2026, 9, 1) }]
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(pension);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Pension top-up");
+            await Assert.That(cut.Markup).Contains("1 Sept 2026 · From your payday");
+            await Assert.That(cut.Markup).DoesNotContain("None yet");
+        }
+    }
+
+    [Test]
     public async Task Render_Gone_SaysSo()
     {
         // Arrange

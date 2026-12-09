@@ -230,6 +230,17 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public Task<Transaction> ChangeInterestAsync(Guid transactionId, ChangeTransactionInterest request,
+        CancellationToken cancellationToken)
+    {
+        return ChangeAsync(transactionId, "changed interest on", (_, transaction) =>
+        {
+            transaction.ChooseInterest(request.IsInterest);
+            return Task.CompletedTask;
+        }, cancellationToken);
+    }
+
     /// <summary>
     /// Checks the parts given to household members are for the user's own members, and not on a joint account,
     /// whose spending is already shared.

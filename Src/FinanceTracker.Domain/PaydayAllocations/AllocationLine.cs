@@ -7,7 +7,8 @@ namespace FinanceTracker.Domain.PaydayAllocations;
 /// <param name="Id">What identifies it, kept from one payday to the next. Empty for a new line, which
 /// <see cref="PaydayAllocation.ReplaceLines"/> gives one.</param>
 /// <param name="Kind">What it's for.</param>
-/// <param name="TargetId">The budget, savings goal or debt it's for, null for other kinds.</param>
+/// <param name="TargetId">The budget, savings goal or debt it's for, or for <see cref="AllocationLineKind.Elsewhere"/>
+/// the asset its money goes into, if any. Null for other kinds.</param>
 /// <param name="Name">What the user calls it, needed for <see cref="AllocationLineKind.Elsewhere"/>, otherwise
 /// null.</param>
 /// <param name="Destination">Where its money goes.</param>

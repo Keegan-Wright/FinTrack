@@ -1,12 +1,15 @@
+using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
@@ -95,6 +98,8 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         List<Contracts.Debts.Debt> debts =
             await _debtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken);
 
+        List<VisibleItem<Asset>> assets = await ChangeableAssetsAsync(context, cancellationToken);
+
         return new PaydayAllocationChoices
         {
             Accounts = ByName(accountNames.Select(static x => new PaydayAllocationChoice { Id = x.Key, Name = x.Value })),
@@ -103,7 +108,9 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             SavingsGoals = ByName(goals.Select(static x => new PaydayAllocationChoice
                 { Id = x.Id, Name = x.Name, AccountId = x.AccountId })),
             Debts = ByName(debts.Select(static x => new PaydayAllocationChoice
-                { Id = x.Id, Name = x.Name, AccountId = x.AccountId }))
+                { Id = x.Id, Name = x.Name, AccountId = x.AccountId })),
+            Assets = ByName(assets.Select(static x => new PaydayAllocationChoice
+                { Id = x.Item.Id, Name = x.Item.Name }))
         };
     }
 
@@ -317,10 +324,42 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.Debt, "debt",
             () => _debtsService.GetDebtsAsync(cancellationToken).Select(static x => x.Id), cancellationToken);
+
+        // Its value moves with each payday's line, so only an asset they can change
+        await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.Elsewhere, "asset you can change",
+            () => ChangeableAssetIdsAsync(context, cancellationToken), cancellationToken);
     }
 
     /// <summary>
-    /// The budgets, goals and debts the allocation's lines were saved with, none for a first save.
+    /// The assets the user can change, their own and those shared with them with changes allowed, which a line
+    /// going elsewhere can pay into.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<VisibleItem<Asset>>> ChangeableAssetsAsync(FinanceTrackerContext context,
+        CancellationToken cancellationToken)
+    {
+        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+            cancellationToken);
+        return [.. assets.Where(static x => x.CanChange)];
+    }
+
+    /// <summary>
+    /// The ids of <see cref="ChangeableAssetsAsync"/>.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async IAsyncEnumerable<Guid> ChangeableAssetIdsAsync(FinanceTrackerContext context,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        foreach (VisibleItem<Asset> asset in await ChangeableAssetsAsync(context, cancellationToken))
+        {
+            yield return asset.Item.Id;
+        }
+    }
+
+    /// <summary>
+    /// The budgets, goals, debts and assets the allocation's lines were saved with, none for a first save.
     /// </summary>
     /// <param name="saved">The allocation as saved before, null for none.</param>
     private static HashSet<Guid> SavedTargets(PaydayAllocation? saved)

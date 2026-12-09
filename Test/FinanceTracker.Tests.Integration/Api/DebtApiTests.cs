@@ -1,5 +1,6 @@
 using System.Net;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -30,7 +31,7 @@ public class DebtApiTests : IntegrationTestBase
         Transaction paid = await service.PayDebtAsync(Scenario.TransactionMappings["payment"],
             new PayDebt { DebtId = added.Id }, CancellationToken);
         DebtDetail read = await service.GetDebtAsync(added.Id, CancellationToken);
-        DebtForecast payingMore = await service.ForecastAsync(added.Id, 300m, CancellationToken);
+        DebtForecast payingMore = await service.ForecastAsync(added.Id, 300m, 0m, CancellationToken);
         SaveDebt renamed = CarLoan(today.AddDays(-10));
         renamed.Name = "Van loan";
         Debt updated = await service.UpdateDebtAsync(added.Id, renamed, CancellationToken);
@@ -135,7 +136,55 @@ public class DebtApiTests : IntegrationTestBase
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            service.ForecastAsync(Scenario.DebtMappings["loan"], 0m, CancellationToken));
+            service.ForecastAsync(Scenario.DebtMappings["loan"], 0m, 0m, CancellationToken));
+    }
+
+    [Test]
+    public async Task Forecast_ANegativeLumpSum_ThrowsAsTheServiceDoes()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.DebtScenario.WithDebt("loan", user.Username));
+        IDebtsService service = ApiFor(user).Get<IDebtsService>();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            service.ForecastAsync(Scenario.DebtMappings["loan"], 100m, -1m, CancellationToken));
+    }
+
+    [Test]
+    public async Task Mortgage_OnTheirHome_HasItsLoanToValue_AndALumpSumPaysItOffSooner()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        ApiSession api = ApiFor(user);
+        Asset home = await api.Get<IAssetsService>().AddAssetAsync(new NewAsset
+        {
+            Name = "Home", Kind = AssetKind.Property, Value = 250_000m, ValuedOn = today, RemindEveryMonths = null
+        }, CancellationToken);
+        SaveDebt mortgage = CarLoan(today);
+        mortgage.Name = "Mortgage";
+        mortgage.StartingBalance = 191_000m;
+        mortgage.MonthlyPayment = 1_000m;
+        mortgage.IsMortgage = true;
+        mortgage.DealEndsOn = today.AddYears(2);
+        mortgage.PropertyId = home.Id;
+        IDebtsService service = api.Get<IDebtsService>();
+
+        // Act
+        Debt added = await service.AddDebtAsync(mortgage, CancellationToken);
+        DebtForecast withLumpSum = await service.ForecastAsync(added.Id, 1_000m, 91_000m, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.DealEndsOn).IsEqualTo(today.AddYears(2));
+            await Assert.That(added.PropertyName).IsEqualTo("Home");
+            await Assert.That(added.LoanToValue!.Percent).IsEqualTo(76.4m);
+            await Assert.That(added.LoanToValue.ToNextBand).IsEqualTo(3_500m);
+            await Assert.That(withLumpSum.Months).IsEqualTo(100);
+        }
     }
 
     [Test]

@@ -3,6 +3,7 @@
    the last is paid off, then each debt's progress and forecast against its goal. *@
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -10,6 +11,7 @@
 
 @attribute [Authorize]
 @inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
 @inject ITransactionsService TransactionsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -210,6 +212,7 @@
         {
             { x => x.Debt, debt },
             { x => x.Accounts, Accounts ?? [] },
+            { x => x.Properties, await PropertiesAsync() },
             { x => x.Today, Today }
         };
 
@@ -252,6 +255,15 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// The property assets the user sees, for a mortgage to be on.
+    /// </summary>
+    private async Task<List<Asset>> PropertiesAsync()
+    {
+        List<Asset> assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+        return assets.Where(static x => x.Kind == AssetKind.Property).ToList();
     }
 
 }

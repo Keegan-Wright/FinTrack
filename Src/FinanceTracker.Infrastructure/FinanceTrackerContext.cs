@@ -23,6 +23,7 @@ using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Domain.TaxYears;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications.Push;
@@ -192,6 +193,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Each user's cash flow forecast settings, one each.
     /// </summary>
     public DbSet<ForecastSettings> ForecastSettings { get; private set; }
+
+    /// <summary>
+    /// Each user's tax year allowances, one each once changed.
+    /// </summary>
+    public DbSet<TaxYearSettings> TaxYearSettings { get; private set; }
 
     /// <summary>
     /// Each user's what ifs saved by name.

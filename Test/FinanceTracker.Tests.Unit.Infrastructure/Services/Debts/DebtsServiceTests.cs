@@ -300,7 +300,7 @@ public class DebtsServiceTests : InfrastructureTestBase
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
 
         // Act
-        DebtForecast more = await subject.ForecastAsync(added.Id, 250m, CancellationToken);
+        DebtForecast more = await subject.ForecastAsync(added.Id, 250m, 0m, CancellationToken);
 
         // Assert
         using (Assert.Multiple())
@@ -318,7 +318,7 @@ public class DebtsServiceTests : InfrastructureTestBase
 
         // Act & Assert
         await Assert.That(async () =>
-                await BuildSubject(Username).ForecastAsync(Scenario.DebtMappings["loan"], 0m, CancellationToken))
+                await BuildSubject(Username).ForecastAsync(Scenario.DebtMappings["loan"], 0m, 0m, CancellationToken))
             .Throws<ArgumentOutOfRangeException>();
     }
 

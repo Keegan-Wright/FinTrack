@@ -43,6 +43,9 @@ ask, e.g. your half of a household budget.
 Each line's money either stays in the account, goes to another of your accounts, or goes somewhere FinTrack doesn't
 see.
 
+A **Somewhere else** line can also go **Into an asset** you can change, such as a pension. Each payday it's ticked
+off, its amount is added to the asset's value, see [Assets](assets.md#linking-transactions).
+
 To change a line for one payday only, choose **Change this payday's amount** from its menu. **Use the line's own
 amount** puts it back.
 

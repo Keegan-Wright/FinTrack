@@ -51,7 +51,8 @@ public static class DebtEndpoints
             });
 
             debts.MapGet("{id:guid}/forecast", async Task<Results<Ok<DebtForecast>, ProblemHttpResult>> (Guid id,
-                decimal monthlyPayment, IDebtsService service, CancellationToken cancellationToken) =>
+                decimal monthlyPayment, IDebtsService service, CancellationToken cancellationToken,
+                decimal oneOffPayment = 0) =>
             {
                 if (monthlyPayment <= 0)
                 {
@@ -59,7 +60,14 @@ public static class DebtEndpoints
                         statusCode: StatusCodes.Status400BadRequest);
                 }
 
-                return TypedResults.Ok(await service.ForecastAsync(id, monthlyPayment, cancellationToken));
+                if (oneOffPayment < 0)
+                {
+                    return TypedResults.Problem("The one-off payment can't be below 0.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                return TypedResults.Ok(await service.ForecastAsync(id, monthlyPayment, oneOffPayment,
+                    cancellationToken));
             });
 
             debts.MapPut("payments/{transactionId:guid}", async Task<Ok<Transaction>> (Guid transactionId,

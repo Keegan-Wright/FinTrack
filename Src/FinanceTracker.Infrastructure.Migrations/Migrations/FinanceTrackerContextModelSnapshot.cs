@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209150224_AssetPayments";
+    public override string LastMigrationId => "20261209191808_TaxYear";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -605,6 +605,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("DealEndsOn")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
@@ -612,6 +616,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<bool>("IsMortgage")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Lender")
                     .HasColumnType("text")
@@ -635,6 +642,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PayOffGoal")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("PropertyId")
+                    .HasColumnType("uuid");
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -661,6 +671,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("PropertyId");
 
                 b.HasIndex("UserId", "NameKeyBlindIndex")
                     .IsUnique();
@@ -1437,6 +1449,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("IsaChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1977,6 +1993,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
+
+                b.Property<string>("InterestChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<bool>("IsPending")
                     .HasColumnType("boolean");
@@ -3271,6 +3291,49 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.TaxYears.TaxYearSettings", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("IsaAllowance")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("SavingsAllowance")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("TaxYearSettings");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Infrastructure.Notifications.Push.StoredVapidKeys", b =>
             {
                 b.Property<int>("Id")
@@ -3597,6 +3660,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
                     .WithMany()
                     .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("PropertyId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
@@ -3982,6 +4050,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.TaxYears.TaxYearSettings", b =>
+            {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

@@ -49,6 +49,40 @@ public class DateRangePresetsTests
         await Assert.That(range.Start).IsEqualTo(new DateTime(2026, 2, 28));
     }
 
+    [Test]
+    [Arguments(2026, 10, 25, 2026)]
+    [Arguments(2026, 4, 6, 2026)]
+    [Arguments(2026, 4, 5, 2025)]
+    public async Task For_ThisTaxYear_RunsFrom6AprilToToday(int year, int month, int day, int startYear)
+    {
+        // Arrange
+        DateTime today = new(year, month, day);
+
+        // Act
+        DateRange range = Preset(today, "This tax year");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(range.Start).IsEqualTo(new DateTime(startYear, 4, 6));
+            await Assert.That(range.End).IsEqualTo(today);
+        }
+    }
+
+    [Test]
+    public async Task For_LastTaxYear_Runs6AprilTo5April()
+    {
+        // Act
+        DateRange range = Preset(new DateTime(2026, 10, 25), "Last tax year");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(range.Start).IsEqualTo(new DateTime(2025, 4, 6));
+            await Assert.That(range.End).IsEqualTo(new DateTime(2026, 4, 5));
+        }
+    }
+
     private static DateRange Preset(DateTime today, string label) =>
         DateRangePresets.For(today).Single(x => x.Label == label).Range;
 }

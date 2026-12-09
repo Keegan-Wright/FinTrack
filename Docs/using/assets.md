@@ -9,6 +9,7 @@ Your home, a pension or investments are often most of what you're worth, but a b
 - [Reminders](#reminders)
 - [Changing or deleting one](#changing-or-deleting-one)
 - [Sharing an asset](#sharing-an-asset)
+- [A mortgage on it](#a-mortgage-on-it)
 
 ## Adding an asset
 
@@ -42,13 +43,20 @@ goes up without waiting for the next statement. Money out of it, such as a pensi
 - **Many at once.** Select them and choose **Into or out of an asset**, see
   [Changing many transactions](changing-many-transactions.md).
 - **As they arrive.** Make a rule with **Pay into asset**, see [Rules](rules.md).
+- **From your payday.** A **Somewhere else** line on your [payday allocation](payday-allocation.md) can go
+  **Into an asset**, for money going somewhere FinTrack has no account for, such as a pension top-up. Each payday the
+  line is ticked off, by you or by FinTrack seeing the money leave, its amount is added to the asset.
 
 A linked transaction counts from the day after the latest value until you give the asset a new value. The new value
 replaces them, as it should already include what you paid in. Payments from before the latest value are listed but
 don't count. The asset's value then says **with payments since**.
 
-You can link a transaction to an asset you can change, yours or one shared with you. Payments into a shared asset
-count for everyone who sees it, but each of you only sees the transactions on accounts you can see.
+A payday line counts the same way, from the day it was ticked off. If a transaction ticked the line and that
+transaction is linked to the asset too, it's counted once.
+
+You can link a transaction or a payday line to an asset you can change, yours or one shared with you. Payments into
+a shared asset count for everyone who sees it, but each of you only sees the transactions on accounts you can see,
+and only your own payday lines.
 
 A linked transaction still counts as spending in your reports. If the money moved between your own accounts, mark
 it as a transfer too.
@@ -68,7 +76,8 @@ sync, so they need a connected bank.
 is kept.
 
 **Delete** takes it and its history away, and your net worth no longer counts it on any day. Its transactions are
-no longer linked to anything, and it's taken out of your rules. If you sold it, give it
+no longer linked to anything, it's taken out of your rules, and payday lines into it still go somewhere else but no
+longer into an asset. If you sold it, give it
 a value of 0 instead to keep its history.
 
 Your own assets are in your [backup](your-data.md#backup), but not those someone shares with you.
@@ -83,3 +92,8 @@ asset on the **Assets** tab:
   they changed under **Recent activity**.
 
 Only you can delete it. Their net worth names it with whose it is, for example "Home · Sam Smith's".
+
+## A mortgage on it
+
+A mortgage on **Debts** can say which property it's on, to see how much it owes against the home's value. See
+[Mortgages](mortgages.md).

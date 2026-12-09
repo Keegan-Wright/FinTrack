@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace FinanceTracker.Infrastructure.Assets;
 
 /// <summary>
 /// The assets a user sees. Their own, and those another person chose to share with them, see
-/// <see cref="ShareItemType.Asset"/>.
+/// <see cref="ShareItemType.Asset"/>. Each with what moved into or out of it, through linked transactions and payday
+/// allocation lines tied to it.
 /// </summary>
 internal static class SharedAssets
 {
@@ -39,7 +41,7 @@ internal static class SharedAssets
     }
 
     /// <summary>
-    /// Each of <paramref name="assets"/> with what its linked transactions moved.
+    /// Each of <paramref name="assets"/> with what its linked transactions and the payday lines tied to it moved.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="assets">The assets.</param>
@@ -49,12 +51,79 @@ internal static class SharedAssets
         IReadOnlyList<VisibleItem<Asset>> assets, TimeZoneInfo timeZone, CancellationToken cancellationToken)
     {
         List<Guid> ids = assets.Select(static x => x.Item.Id).ToList();
-        ILookup<Guid, BankTransaction> payments = (await PaymentsAsync(context, ids, cancellationToken))
-            .ToLookup(static x => x.AssetPayment!.AssetId!.Value);
+        List<BankTransaction> linked = await PaymentsAsync(context, ids, cancellationToken);
+        ILookup<Guid, BankTransaction> payments = linked.ToLookup(static x => x.AssetPayment!.AssetId!.Value);
+        HashSet<Guid> linkedIds = [.. linked.Select(static x => x.Id)];
+        List<PaydayAllocationMonth> paydays = await PaydaysAsync(context, assets, cancellationToken);
 
-        return assets
-            .Select(x => new ValuedAsset(x, payments[x.Item.Id].Select(p => AssetMovement.Of(p, timeZone)).ToList()))
-            .ToList();
+        List<ValuedAsset> valued = [];
+        foreach (VisibleItem<Asset> asset in assets)
+        {
+            List<PaydayPayment> fromPayday = [.. paydays.SelectMany(month => month.LinesInto(asset.Item.Id, linkedIds)
+                .Select(line => new PaydayPayment(month.UserId, line)))];
+            List<AssetMovement> movements =
+            [
+                .. payments[asset.Item.Id].Select(x => AssetMovement.Of(x, timeZone)),
+                .. fromPayday.Select(static x => new AssetMovement(x.Line.DoneOn!.Value, x.Line.Given))
+            ];
+            valued.Add(new ValuedAsset(asset, movements, fromPayday));
+        }
+
+        return valued;
+    }
+
+    /// <summary>
+    /// Everyone who sees one of <paramref name="assets"/>, their owners and the people they're shared with, so
+    /// anyone whose payday allocation may pay into one.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="assets">The assets.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public static async Task<HashSet<Guid>> PeopleSeeingAsync(FinanceTrackerContext context,
+        IReadOnlyCollection<Asset> assets, CancellationToken cancellationToken)
+    {
+        HashSet<Guid> people = [.. assets.Select(static x => x.UserId)];
+        if (assets.Count == 0)
+        {
+            return people;
+        }
+
+        List<Guid> ids = [.. assets.Select(static x => x.Id)];
+        var shared = await (
+                from share in context.Shares
+                join link in context.UserLinks on share.LinkId equals link.Id
+                where share.ItemType == ShareItemType.Asset && ids.Contains(share.ItemId)
+                select new { SharedBy = share.UserId, link.FirstOfPair, link.SecondOfPair })
+            .ToListAsync(cancellationToken);
+
+        foreach (var share in shared)
+        {
+            people.Add(share.SharedBy == share.FirstOfPair ? share.SecondOfPair : share.FirstOfPair);
+        }
+
+        return people;
+    }
+
+    /// <summary>
+    /// The payday records of everyone who sees one of <paramref name="assets"/>, untracked. Lines are inside each
+    /// record's encrypted JSON, so every record of theirs is read.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="assets">The assets.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<List<PaydayAllocationMonth>> PaydaysAsync(FinanceTrackerContext context,
+        IReadOnlyList<VisibleItem<Asset>> assets, CancellationToken cancellationToken)
+    {
+        if (assets.Count == 0)
+        {
+            return [];
+        }
+
+        List<Guid> people = [.. await PeopleSeeingAsync(context, [.. assets.Select(static x => x.Item)],
+            cancellationToken)];
+        return await context.PaydayAllocationMonths.AsNoTracking()
+            .Where(x => people.Contains(x.UserId))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>

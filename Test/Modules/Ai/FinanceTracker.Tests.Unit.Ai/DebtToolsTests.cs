@@ -29,7 +29,7 @@ public class DebtToolsTests : AiToolTestBase
                 .ToList(),
             History = [new DebtBalancePoint { On = new DateOnly(2026, 5, 31), Owed = 8250m }]
         });
-        _debtsService.ForecastAsync(CarLoan.Id, 300m, Arg.Any<CancellationToken>()).Returns(new DebtForecast
+        _debtsService.ForecastAsync(CarLoan.Id, 300m, 0m, Arg.Any<CancellationToken>()).Returns(new DebtForecast
         {
             PaidOffOn = new DateOnly(2028, 12, 1), Months = 30, Interest = 700m
         });

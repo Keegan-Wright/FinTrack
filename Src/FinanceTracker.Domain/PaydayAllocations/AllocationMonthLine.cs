@@ -16,6 +16,8 @@ namespace FinanceTracker.Domain.PaydayAllocations;
 /// </param>
 /// <param name="DoneOn">The day it was seen or ticked off.</param>
 /// <param name="KeptOpen">Whether the user unticked it, so it's no longer ticked off by what's seen.</param>
+/// <param name="AssetId">The asset its money goes into, for an <see cref="AllocationLineKind.Elsewhere"/> line tied
+/// to one, otherwise null.</param>
 public sealed record AllocationMonthLine(
     Guid LineId,
     AllocationLineKind Kind,
@@ -27,10 +29,16 @@ public sealed record AllocationMonthLine(
     AllocationLineProgress Progress,
     Guid? TransactionId,
     DateOnly? DoneOn,
-    bool KeptOpen)
+    bool KeptOpen,
+    Guid? AssetId = null)
 {
     /// <summary>
     /// Whether there's nothing left to do for it.
     /// </summary>
     public bool IsDone => Progress != AllocationLineProgress.Waiting;
+
+    /// <summary>
+    /// Whether its money was moved, seen leaving the account or ticked off by hand.
+    /// </summary>
+    public bool WasMoved => Progress is AllocationLineProgress.Seen or AllocationLineProgress.ByHand;
 }

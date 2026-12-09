@@ -4,11 +4,15 @@ using FinanceTracker.Infrastructure.Sharing;
 namespace FinanceTracker.Infrastructure.Assets;
 
 /// <summary>
-/// An asset as the user sees it, with what its linked transactions moved in or out, which its value counts.
+/// An asset as the user sees it, with what its linked transactions and payday lines moved in or out, which its value
+/// counts.
 /// </summary>
 /// <param name="Visible">The asset, and how the user sees it.</param>
-/// <param name="Movements">What its linked transactions moved, see <see cref="AssetMovement"/>.</param>
-internal sealed record ValuedAsset(VisibleItem<Asset> Visible, IReadOnlyList<AssetMovement> Movements)
+/// <param name="Movements">What its linked transactions and payday lines moved, see <see cref="AssetMovement"/>.
+/// </param>
+/// <param name="PaydayPayments">The payday lines among <paramref name="Movements"/>, whoever's payday.</param>
+internal sealed record ValuedAsset(VisibleItem<Asset> Visible, IReadOnlyList<AssetMovement> Movements,
+    IReadOnlyList<PaydayPayment> PaydayPayments)
 {
     /// <summary>
     /// The asset.

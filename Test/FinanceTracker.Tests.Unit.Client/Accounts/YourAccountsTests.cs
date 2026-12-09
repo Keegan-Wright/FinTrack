@@ -185,6 +185,23 @@ public class YourAccountsTests : ComponentTestBase
     }
 
     [Test]
+    public async Task IsaSwitch_Turned_SavesIt()
+    {
+        // Arrange
+        AccountAndTransactions isa = Account(100m, name: "Cash ISA", canChangeSavings: true);
+        _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { isa }.ToAsyncEnumerable());
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Act
+        await cut.Find("input[aria-label='Cash ISA is an ISA']").ChangeAsync(new ChangeEventArgs { Value = true });
+
+        // Assert
+        await _accountService.Received(1).ChangeIsaAsync(isa.AccountId, Arg.Is<ChangeAccountIsa>(static x => x.IsIsa),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task SavingsSwitch_CantChange_IsntShown()
     {
         // Arrange
@@ -195,7 +212,11 @@ public class YourAccountsTests : ComponentTestBase
         IRenderedComponent<YourAccounts> cut = RenderPage();
 
         // Assert
-        await Assert.That(cut.FindAll("input[aria-label$='is a savings account']")).IsEmpty();
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.FindAll("input[aria-label$='is a savings account']")).IsEmpty();
+            await Assert.That(cut.FindAll("input[aria-label$='is an ISA']")).IsEmpty();
+        }
     }
 
     private static AccountAndTransactions Account(decimal balance, string name = "Current",

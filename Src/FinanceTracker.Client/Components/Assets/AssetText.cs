@@ -139,6 +139,26 @@ public static class AssetText
     }
 
     /// <summary>
+    /// A payday line's day, e.g. <c>1 Dec 2026 · From your payday</c>.
+    /// </summary>
+    /// <param name="payment">What the line put in.</param>
+    public static string PaydaySummary(AssetPaydayItem payment)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        return $"{Day(payment.On)} · From your payday";
+    }
+
+    /// <summary>
+    /// Whether anything's been paid into or taken out of the asset, by linked transactions or payday lines.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static bool HasPayments(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        return asset.Payments.Count > 0 || asset.PaydayPayments.Count > 0;
+    }
+
+    /// <summary>
     /// The latest value given, before any payments since.
     /// </summary>
     /// <param name="asset">The asset.</param>

@@ -39,5 +39,15 @@ public class SaveDebtValidator : AbstractValidator<SaveDebt>
             .GreaterThan(x => x.StartedOn)
             .When(x => x.PayOffGoal is not null)
             .WithMessage("The pay-off goal must be after the debt started");
+
+        RuleFor(x => x.DealEndsOn)
+            .Null()
+            .When(x => !x.IsMortgage)
+            .WithMessage("Only a mortgage has a deal end");
+
+        RuleFor(x => x.PropertyId)
+            .Null()
+            .When(x => !x.IsMortgage)
+            .WithMessage("Only a mortgage is on a property");
     }
 }

@@ -1,0 +1,6 @@
+.ft-allowances {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: min(360px, 100%);
+}

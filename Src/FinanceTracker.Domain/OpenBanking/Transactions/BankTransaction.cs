@@ -21,6 +21,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     private const string PurchaseCategory = "PURCHASE";
 
     /// <summary>
+    /// The bank's category for interest, paid or charged, see <see cref="IsInterest"/>.
+    /// </summary>
+    private const string InterestCategory = "INTEREST";
+
+    /// <summary>
     /// The longest <see cref="Note"/>.
     /// </summary>
     public const int MaxNoteLength = 500;
@@ -158,6 +163,47 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// </summary>
     public bool IsRefund =>
         Amount > 0 && string.Equals(Category, PurchaseCategory, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the user says it's interest earned, or isn't, null to go by the bank's category.
+    /// </summary>
+    public bool? InterestChosen { get; private set; }
+
+    /// <summary>
+    /// Whether it's interest earned, as the user says or else as the bank's category says. Only money in, as
+    /// interest charged comes under the same category.
+    /// </summary>
+    public bool IsInterest => InterestChosen ?? IsInterestByBank;
+
+    /// <summary>
+    /// Whether the bank's category says it's interest earned.
+    /// </summary>
+    private bool IsInterestByBank =>
+        Amount > 0 && string.Equals(Category, InterestCategory, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Records whether it's interest earned. The same as the bank's category goes back to following it.
+    /// </summary>
+    /// <param name="isInterest">Whether it's interest earned.</param>
+    /// <returns>Whether that changed.</returns>
+    /// <exception cref="DomainRuleException">It's money out, which can't be interest earned.</exception>
+    public bool ChooseInterest(bool isInterest)
+    {
+        if (isInterest && Amount <= 0)
+        {
+            throw new DomainRuleException("Only money in can be interest earned.");
+        }
+
+        bool? chosen = isInterest;
+        if (isInterest == IsInterestByBank)
+        {
+            chosen = null;
+        }
+
+        bool changed = chosen != InterestChosen;
+        InterestChosen = chosen;
+        return changed;
+    }
 
     /// <summary>
     /// Tags supplied by the provider, all of them. Rules look at these, the user sees

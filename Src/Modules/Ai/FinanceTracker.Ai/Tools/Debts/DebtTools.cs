@@ -150,7 +150,7 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         DebtAtPayment? atAnotherPayment = null;
         if (monthlyPayment is { } payment)
         {
-            DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, payment, cancellationToken);
+            DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, payment, 0m, cancellationToken);
             atAnotherPayment = new DebtAtPayment(payment, forecast.PaidOffOn, forecast.Months, forecast.Interest);
         }
 

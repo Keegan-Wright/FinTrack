@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
@@ -29,6 +30,11 @@ public class CrossUserApiTests : IntegrationTestBase
                 {
                     Parts = [new SplitTransactionPart { Amount = -40m }, new SplitTransactionPart { Amount = -2.18m }]
                 }, ct),
+            ["Count a transaction as interest"] = static (api, ids, ct) => api.Get<ITransactionsService>()
+                .ChangeInterestAsync(ids.TransactionMappings[SeededUser.Pay],
+                    new ChangeTransactionInterest { IsInterest = true }, ct),
+            ["Mark an account as an ISA"] = static (api, ids, ct) => api.Get<IAccountService>()
+                .ChangeIsaAsync(ids.AccountMappings[SeededUser.Savings], new ChangeAccountIsa { IsIsa = true }, ct),
             ["Remove a transaction's split"] = static (api, ids, ct) => api.Get<ITransactionsService>()
                 .UnsplitAsync(Groceries(ids), ct),
             ["Hide a bank classification"] = static (api, ids, ct) => api.Get<ITransactionsService>()
@@ -71,7 +77,7 @@ public class CrossUserApiTests : IntegrationTestBase
                 .DismissSuggestionAsync(ids.BillSuggestionMappings[SeededUser.Phone], ct),
             ["Get a debt"] = static (api, ids, ct) => api.Get<IDebtsService>().GetDebtAsync(Debt(ids), ct),
             ["Forecast a debt"] = static (api, ids, ct) => api.Get<IDebtsService>()
-                .ForecastAsync(Debt(ids), 300m, ct),
+                .ForecastAsync(Debt(ids), 300m, 0m, ct),
             ["Delete a debt"] = static (api, ids, ct) => api.Get<IDebtsService>().DeleteDebtAsync(Debt(ids), ct),
             ["Pay off a debt"] = static (api, ids, ct) => api.Get<IDebtsService>()
                 .PayDebtAsync(Groceries(ids), new PayDebt { DebtId = Debt(ids) }, ct),

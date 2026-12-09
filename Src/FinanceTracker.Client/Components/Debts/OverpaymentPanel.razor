@@ -1,4 +1,5 @@
-@* What paying a different amount each month would do to when a debt is paid off, against its forecast now. *@
+@* What paying a different amount each month, and a one-off amount now, would do to when a debt is paid off, against
+   its forecast now. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.Debts
 @inject IDebtsService DebtsService
@@ -8,6 +9,9 @@
         <MudTextField T="decimal" @bind-Value="_monthlyPayment" Label="If I paid each month"
                       InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
                       Class="ft-overpayment__amount"/>
+        <MudTextField T="decimal" @bind-Value="_oneOffPayment" Label="And once now"
+                      InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                      HelperText="A lump sum, 0 for none" Class="ft-overpayment__amount"/>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@ForecastAsync">
             Work it out
         </MudButton>
@@ -35,6 +39,7 @@
     [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
 
     private decimal _monthlyPayment;
+    private decimal _oneOffPayment;
     private string? _result;
     private string? _error;
 
@@ -60,15 +65,22 @@
         _error = null;
         if (_monthlyPayment <= 0)
         {
-            _error = "Enter more than 0";
+            _error = "Enter more than 0 a month";
+            return;
+        }
+
+        if (_oneOffPayment < 0)
+        {
+            _error = "The lump sum can't be below 0";
             return;
         }
 
         ApplicationState.ShowLoading("Working it out");
         try
         {
-            DebtForecast forecast = await DebtsService.ForecastAsync(Debt.Id, _monthlyPayment, CancellationToken.None);
-            _result = DebtText.Compare(Debt.Forecast, forecast, _monthlyPayment);
+            DebtForecast forecast = await DebtsService.ForecastAsync(Debt.Id, _monthlyPayment, _oneOffPayment,
+                CancellationToken.None);
+            _result = DebtText.Compare(Debt.Forecast, forecast, _monthlyPayment, _oneOffPayment);
         }
         catch (Exception)
         {

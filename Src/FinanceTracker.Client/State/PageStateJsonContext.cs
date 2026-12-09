@@ -22,6 +22,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(FinanceTracker.Contracts.Profile.ProfileDetails))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.MonthlyReview))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.YearInReview))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.TaxYearSummary))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Rules.Rule))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Rules.SaveRule))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.LinkShares))]

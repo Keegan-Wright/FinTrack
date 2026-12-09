@@ -38,7 +38,7 @@ public class NavMenuTests : ComponentTestBase
             await Assert.That(LinksUnder(cut, "Planning")).IsEquivalentTo(["Forecast", "PaydayAllocation"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(LinksUnder(cut, "Insights"))
-                .IsEquivalentTo(["NetWorth", "Reports", "MonthlyReview", "YearInReview"],
+                .IsEquivalentTo(["NetWorth", "Reports", "MonthlyReview", "YearInReview", "TaxYear"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(LinksUnder(cut, "Settings"))
                 .IsEquivalentTo([

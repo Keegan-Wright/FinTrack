@@ -1,0 +1,74 @@
+@* The allowances a tax year is measured against. Settings rather than fixed, as the government changes them. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.TaxYears
+@using FluentValidation
+@inject IValidator<ChangeTaxYearAllowances> Validator
+
+<DialogBase TResponse="ChangeTaxYearAllowances" Title="Allowances" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <div class="ft-allowances">
+                <MudTextField T="decimal" @bind-Value="_model.IsaAllowance" Label="ISA allowance"
+                              For="@(() => _model.IsaAllowance)" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
+                              HelperText="How much you can pay into ISAs each tax year"
+                              Validation="@(Validator.ValidateValue(_model,
+                                              nameof(ChangeTaxYearAllowances.IsaAllowance)))"/>
+                <MudTextField T="decimal" @bind-Value="_model.SavingsAllowance" Label="Personal Savings Allowance"
+                              For="@(() => _model.SavingsAllowance)" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
+                              HelperText="@SavingsHelp"
+                              Validation="@(Validator.ValidateValue(_model,
+                                              nameof(ChangeTaxYearAllowances.SavingsAllowance)))"/>
+            </div>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The allowances now.
+    /// </summary>
+    [Parameter] [EditorRequired] public required TaxYearSummary Year { get; set; }
+
+    private ChangeTaxYearAllowances _model = new();
+    private MudForm _form = null!;
+
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// The bands to pick from, by tax rate.
+    /// </summary>
+    private static string SavingsHelp =>
+        $"Interest you can earn before tax. {Money(1000)} at the basic rate, {Money(500)} at the higher rate, " +
+        $"{Money(0)} at the additional rate";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new ChangeTaxYearAllowances
+    {
+        IsaAllowance = Year.IsaAllowance, SavingsAllowance = Year.SavingsAllowance
+    };
+
+    /// <summary>
+    /// The allowances once they're valid, null to keep the dialog open.
+    /// </summary>
+    private async Task<ChangeTaxYearAllowances?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+    /// <summary>
+    /// e.g. <c>£1,000</c>, without pence.
+    /// </summary>
+    /// <param name="amount">The amount.</param>
+    private static string Money(decimal amount) => amount.ToString("C0", CultureInfo.CurrentCulture);
+
+}

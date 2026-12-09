@@ -459,6 +459,42 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task CountsAsInterest_MoneyIn_SavesIt()
+    {
+        // Arrange
+        Transaction transaction = TransactionListTests.Transaction("Supermarket", 7.66m);
+        Show(transaction);
+        _transactionsService.ChangeInterestAsync(transaction.TransactionId, Arg.Any<ChangeTransactionInterest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(TransactionListTests.Transaction("Supermarket", 7.66m, id: transaction.TransactionId));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await RowMenu.ChooseAsync(cut, popovers, "Supermarket", "Counts as interest");
+
+        // Assert
+        await _transactionsService.Received(1).ChangeInterestAsync(transaction.TransactionId,
+            Arg.Is<ChangeTransactionInterest>(static x => x.IsInterest), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Menu_MoneyOut_DoesntOfferInterest()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).DoesNotContain("Counts as interest");
+    }
+
+    [Test]
     public async Task RemoveSplit_AsksFirstThenPutsItBackTogether()
     {
         // Arrange

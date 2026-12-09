@@ -3,7 +3,9 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
@@ -119,6 +121,18 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // Only its owner deletes it. Its shares go with it, so nothing points at it
         DomainAsset asset = await context.Assets.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "asset", cancellationToken);
+
+        // Read while it's still shared. Anyone who sees it may have a payday line paying into it, which goes on
+        // going elsewhere without it
+        List<Guid> people = [.. await SharedAssets.PeopleSeeingAsync(context, [asset], cancellationToken)];
+        List<PaydayAllocation> allocations = await context.PaydayAllocations
+            .Where(x => people.Contains(x.UserId))
+            .ToListAsync(cancellationToken);
+        foreach (PaydayAllocation allocation in allocations)
+        {
+            allocation.RemoveDeletedAsset(id);
+        }
+
         List<Share> shares = await context.Shares
             .Where(x => x.UserId == UserId && x.ItemType == ShareItemType.Asset && x.ItemId == id)
             .ToListAsync(cancellationToken);
@@ -142,6 +156,16 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             {
                 rulesChanged++;
             }
+        }
+
+        // The property is one of their foreign keys, which their integrity tags cover, so they're unlinked here and
+        // tagged again rather than left to the database to clear. Whoever's mortgage it is
+        List<Debt> mortgages = await context.Debts
+            .Where(x => x.PropertyId == id)
+            .ToListAsync(cancellationToken);
+        foreach (Debt mortgage in mortgages)
+        {
+            mortgage.UnlinkProperty(id);
         }
 
         context.Assets.Remove(asset);
@@ -262,7 +286,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
                     RuleName(ruleNames, x.AssetPayment!.RuleId)));
 
         DateOnly today = _timeProvider.Today;
-        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList()));
+        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId));
     }
 
     /// <summary>

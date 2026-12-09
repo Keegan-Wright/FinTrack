@@ -258,6 +258,13 @@
                                                  OnClick="@(() => PayIntoAssetAsync(context.Item))">
                                         @AssetText.ActionLabel(context.Item.Amount)
                                     </MudMenuItem>
+                                    @if (InterestText.Offered(context.Item))
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.Percent"
+                                                     OnClick="@(() => ChangeInterestAsync(context.Item))">
+                                            @InterestText.ActionLabel(context.Item)
+                                        </MudMenuItem>
+                                    }
                                     @* Their rules run on any account they can change, a shared one too *@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
@@ -660,6 +667,7 @@
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
             { x => x.OnPayIntoAsset, EventCallback.Factory.Create(this, () => PayIntoAssetAsync(transaction)) },
+            { x => x.OnChangeInterest, EventCallback.Factory.Create(this, () => ChangeInterestAsync(transaction)) },
             {
                 x => x.OnExpectMoneyBack,
                 EventCallback.Factory.Create(this, () => ExpectMoneyBackAsync(transaction))
@@ -985,6 +993,34 @@
         }
 
         return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation).ToListAsync(PageCancellation);
+    }
+
+    /// <summary>
+    /// Says <paramref name="transaction"/> is savings interest earned, or takes that back, for the tax year.
+    /// </summary>
+    private async Task ChangeInterestAsync(Transaction transaction)
+    {
+        bool isInterest = !transaction.IsInterest;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Transaction updated = await TransactionsService.ChangeInterestAsync(transaction.TransactionId,
+                new ChangeTransactionInterest { IsInterest = isInterest }, PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add(InterestText.Saved(isInterest), Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
     }
 
     /// <summary>

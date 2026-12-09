@@ -82,6 +82,12 @@ public static class TransactionEndpoints
                     TypedResults.Ok(await service.ChangeNoteAsync(id, request, cancellationToken)))
                 .Validated<ChangeTransactionNote>();
 
+            // Money out said to be interest answers 422
+            transactions.MapPut("{id:guid}/interest", async Task<Ok<Transaction>> (Guid id,
+                    ChangeTransactionInterest request, ITransactionsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.ChangeInterestAsync(id, request, cancellationToken)));
+
             RouteGroupBuilder filters = transactions.MapGroup("filters");
 
             filters.MapGet("accounts", (ITransactionsService service, CancellationToken cancellationToken) =>

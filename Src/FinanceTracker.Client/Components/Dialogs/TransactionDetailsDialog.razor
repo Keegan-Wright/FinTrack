@@ -233,6 +233,13 @@
                                Class="ft-details__action" OnClick="@PayIntoAssetAsync">
                         @AssetText.ActionLabel(Shown.Amount)
                     </MudButton>
+                    @if (InterestText.Offered(Shown))
+                    {
+                        <MudButton Variant="Variant.Text" FullWidth="true"
+                                   StartIcon="@Icons.Material.Outlined.Percent" Class="ft-details__action"
+                                   OnClick="@ChangeInterestAsync">@InterestText.ActionLabel(Shown)
+                        </MudButton>
+                    }
                     @if (Shown.Amount < 0)
                     {
                         <MudButton Variant="Variant.Text" FullWidth="true"
@@ -383,6 +390,11 @@
     [Parameter] public EventCallback OnPayIntoAsset { get; set; }
 
     /// <summary>
+    /// The user chose to say whether it's savings interest, raised once the dialog has closed.
+    /// </summary>
+    [Parameter] public EventCallback OnChangeInterest { get; set; }
+
+    /// <summary>
     /// The user chose to say they expect money back for it, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnExpectMoneyBack { get; set; }
@@ -417,6 +429,15 @@
     {
         MudDialog.Close();
         await OnPayIntoAsset.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page say whether it's interest.
+    /// </summary>
+    private async Task ChangeInterestAsync()
+    {
+        MudDialog.Close();
+        await OnChangeInterest.InvokeAsync();
     }
 
     /// <summary>

@@ -171,5 +171,11 @@ public enum NotificationKind
     /// An asset's value hasn't been updated for as long as the user asked to be reminded after. Said once for each
     /// value.
     /// </summary>
-    AssetValueDue = 31
+    AssetValueDue = 31,
+
+    /// <summary>
+    /// A mortgage's deal ends in about 3 months, time to look at new deals before it moves onto the lender's standard
+    /// rate. Said once for each deal end.
+    /// </summary>
+    MortgageDealEnds = 32
 }

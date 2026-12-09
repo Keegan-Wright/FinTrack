@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -11,6 +12,7 @@ using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
@@ -55,11 +57,12 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         List<VisibleItem<DomainDebt>> debts = await SharedDebts.ForAsync(context, UserId, all, cancellationToken);
         Dictionary<Guid, DebtFigures> figures = await SharedDebts.FiguresAsync(context, all, debts, cancellationToken);
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, all, cancellationToken);
+        Dictionary<Guid, DebtProperty> properties = await PropertiesAsync(context, debts, cancellationToken);
 
         foreach (VisibleItem<DomainDebt> debt in debts.OrderBy(static x => x.Item.Name,
                      StringComparer.CurrentCultureIgnoreCase))
         {
-            yield return ToContract(debt, figures[debt.Item.Id], accountNames);
+            yield return ToContract(debt, figures[debt.Item.Id], accountNames, properties);
         }
     }
 
@@ -92,9 +95,10 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         IReadOnlyList<DebtBalance> history = await HistoryAsync(context, visible.Item, figures.Payments,
             cancellationToken);
 
+        Dictionary<Guid, DebtProperty> properties = await PropertiesAsync(context, [visible], cancellationToken);
         return new DebtDetail
         {
-            Debt = ToContract(visible, figures, accountNames),
+            Debt = ToContract(visible, figures, accountNames, properties),
             Payments = items,
             History = history.Select(DebtMapper.ToContract).ToList()
         };
@@ -112,6 +116,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
             debt.InterestRate, debt.MonthlyPayment);
         added.SetPayOffGoal(debt.PayOffGoal);
         await LinkAsync(context, added, debt.AccountId, cancellationToken);
+        await SetMortgageAsync(context, added, debt, cancellationToken);
 
         context.Debts.Add(added);
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Debt, debt.Name, cancellationToken);
@@ -143,6 +148,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         updated.ChangeInterestRate(debt.InterestRate);
         updated.ChangeMonthlyPayment(debt.MonthlyPayment);
         updated.SetPayOffGoal(debt.PayOffGoal);
+        await SetMortgageAsync(context, updated, debt, cancellationToken);
 
         if (visible.IsOwn)
         {
@@ -208,10 +214,11 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     }
 
     /// <inheritdoc/>
-    public async Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment,
+    public async Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment, decimal oneOffPayment,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(monthlyPayment);
+        ArgumentOutOfRangeException.ThrowIfNegative(oneOffPayment);
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
@@ -221,8 +228,10 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         DebtFigures figures = (await SharedDebts.FiguresAsync(context, all, [visible], cancellationToken))[id];
         DebtProgress progress = Progress(visible.Item, figures);
 
-        return DebtMapper.ToContract(DebtCalculator.Forecast(progress.Owed, visible.Item.InterestRate,
-            monthlyPayment, _timeProvider.Today));
+        // Paid off today, what's left goes on as before at the new monthly payment
+        decimal left = Math.Max(0, progress.Owed - oneOffPayment);
+        return DebtMapper.ToContract(DebtCalculator.Forecast(left, visible.Item.InterestRate, monthlyPayment,
+            _timeProvider.Today));
     }
 
     /// <inheritdoc/>
@@ -346,7 +355,8 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
         DebtFigures figures = (await SharedDebts.FiguresAsync(context, all, [debt], cancellationToken))[debt.Item.Id];
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, all, cancellationToken);
-        return ToContract(debt, figures, accountNames);
+        Dictionary<Guid, DebtProperty> properties = await PropertiesAsync(context, [debt], cancellationToken);
+        return ToContract(debt, figures, accountNames, properties);
     }
 
     /// <summary>
@@ -355,9 +365,94 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     /// <param name="debt">The debt, as the user sees it.</param>
     /// <param name="figures">Its account and payments.</param>
     /// <param name="accountNames">The accounts' names, by id.</param>
-    private Debt ToContract(VisibleItem<DomainDebt> debt, DebtFigures figures, Dictionary<Guid, string> accountNames) =>
-        DebtMapper.ToContract(debt.Item, AccountNameOf(debt.Item, accountNames), Progress(debt.Item, figures),
-            debt.SharedBy, debt.CanChange);
+    /// <param name="properties">The properties the user sees, by id.</param>
+    private Debt ToContract(VisibleItem<DomainDebt> debt, DebtFigures figures, Dictionary<Guid, string> accountNames,
+        Dictionary<Guid, DebtProperty> properties)
+    {
+        DebtProperty? property = null;
+        if (debt.Item.PropertyId is { } propertyId)
+        {
+            property = properties.GetValueOrDefault(propertyId);
+        }
+
+        return DebtMapper.ToContract(debt.Item, AccountNameOf(debt.Item, accountNames), Progress(debt.Item, figures),
+            property, debt.SharedBy, debt.CanChange);
+    }
+
+    /// <summary>
+    /// The properties the user sees that <paramref name="debts"/> are on, by id, valued today. Empty when none are.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="debts">The debts.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, DebtProperty>> PropertiesAsync(FinanceTrackerContext context,
+        IReadOnlyCollection<VisibleItem<DomainDebt>> debts, CancellationToken cancellationToken)
+    {
+        if (!debts.Any(static x => x.Item.PropertyId is not null))
+        {
+            return [];
+        }
+
+        DateOnly today = _timeProvider.Today;
+        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, justMine: false,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        return assets.ToDictionary(static x => x.Asset.Id,
+            x => new DebtProperty(x.Asset.Name, x.ValueOn(today) ?? 0));
+    }
+
+    /// <summary>
+    /// Makes <paramref name="debt"/> a mortgage or not, as <paramref name="saved"/> says. A property it's newly put on
+    /// must be one the user and the debt's owner both see, so the owner sees its loan to value too.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="debt">The debt.</param>
+    /// <param name="saved">What the user saved.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">The property isn't one they both see.</exception>
+    private async Task SetMortgageAsync(FinanceTrackerContext context, DomainDebt debt, SaveDebt saved,
+        CancellationToken cancellationToken)
+    {
+        if (!saved.IsMortgage)
+        {
+            debt.MakeNotAMortgage();
+            return;
+        }
+
+        if (saved.PropertyId is not { } propertyId)
+        {
+            debt.MakeMortgage(saved.DealEndsOn, null);
+            return;
+        }
+
+        // Kept as it was, even when the user can't see it, as with the account a shared debt follows
+        if (propertyId != debt.PropertyId)
+        {
+            await EnsureSeenAsync(context, UserId, propertyId, cancellationToken);
+            await EnsureSeenAsync(context, debt.UserId, propertyId, cancellationToken);
+        }
+
+        Asset property = await context.Assets.AsNoTracking().SingleAsync(x => x.Id == propertyId, cancellationToken);
+        debt.MakeMortgage(saved.DealEndsOn, property);
+    }
+
+    /// <summary>
+    /// Makes sure <paramref name="userId"/> sees asset <paramref name="assetId"/>, their own or one shared with them.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="assetId">The asset.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">They don't see it.</exception>
+    private static async Task EnsureSeenAsync(FinanceTrackerContext context, Guid userId, Guid assetId,
+        CancellationToken cancellationToken)
+    {
+        List<VisibleItem<Asset>> seen = await SharedAssets.ForAsync(context, userId, justMine: false,
+            cancellationToken);
+        if (!seen.Exists(x => x.Item.Id == assetId))
+        {
+            throw new NotFoundException($"No property {assetId} the user and the debt's owner both see was found.");
+        }
+    }
 
     /// <summary>
     /// The name of the account <paramref name="debt"/> follows, private when the user can't see it, null when it

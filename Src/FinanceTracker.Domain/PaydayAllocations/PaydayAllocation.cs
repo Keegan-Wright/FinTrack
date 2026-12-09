@@ -175,6 +175,26 @@ public sealed class PaydayAllocation : AggregateRoot
     }
 
     /// <summary>
+    /// Takes a deleted asset off the lines whose money went into it. The lines stay, going elsewhere as before.
+    /// </summary>
+    /// <param name="assetId">The asset.</param>
+    /// <returns>Whether any line was for it.</returns>
+    public bool RemoveDeletedAsset(Guid assetId)
+    {
+        bool removed = false;
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            if (_lines[i].Kind == AllocationLineKind.Elsewhere && _lines[i].TargetId == assetId)
+            {
+                _lines[i] = _lines[i] with { TargetId = null };
+                removed = true;
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>
     /// <paramref name="line"/>, given an id ordered by when it was made when it's new.
     /// </summary>
     /// <param name="line">The line.</param>
@@ -209,9 +229,11 @@ public sealed class PaydayAllocation : AggregateRoot
             throw new DomainRuleException("Choose what the line is for");
         }
 
-        if (!pointsAtSomething && line.TargetId is not null)
+        // Money going elsewhere can be for an asset, e.g. a pension, but needn't be
+        bool mayPointAtSomething = pointsAtSomething || line.Kind == AllocationLineKind.Elsewhere;
+        if (!mayPointAtSomething && line.TargetId is not null)
         {
-            throw new DomainRuleException("Only budget, goal and debt lines are for something");
+            throw new DomainRuleException("Only budget, goal, debt and elsewhere lines are for something");
         }
 
         if (line.Kind == AllocationLineKind.Elsewhere && string.IsNullOrWhiteSpace(line.Name))

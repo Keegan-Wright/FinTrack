@@ -1,9 +1,10 @@
 @page "/Debts/{Id:guid}"
-@* One debt (IDebtsService) what's left and when it's paid off, what it owed over time, what paying more would do,
-   and the payments that paid it off. *@
+@* One debt (IDebtsService) what's left and when it's paid off, a mortgage's loan to value and deal end, what it owed
+   over time, what paying more each month or a lump sum would do, and the payments that paid it off. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -11,6 +12,7 @@
 
 @attribute [Authorize]
 @inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
 @inject ITransactionsService TransactionsService
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
@@ -65,6 +67,39 @@ else
             </MudAlert>
         }
 
+        @if (debt.IsMortgage)
+        {
+            <Section Title="Mortgage" Caption="@(DebtText.DealEnds(debt, Today) ?? "No deal end given")">
+                @if (DebtText.DealEndsSoon(debt, Today, DealEndsSoonDays))
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                        Its deal ends soon. Look at new deals now, before it moves onto your lender's standard rate.
+                    </MudAlert>
+                }
+
+                @if (debt.LoanToValue is { } loanToValue)
+                {
+                    <MudText Typo="Typo.body2">
+                        Loan to value <strong>@DebtText.LoanToValue(loanToValue, debt.PropertyName)</strong>
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@DebtText.NextBand(loanToValue)</MudText>
+                }
+                else if (debt.PropertyId is null)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Say which property it's on to see your loan to value. Add your home on
+                        <MudLink Href="Assets" Typo="Typo.body2">Assets</MudLink> first if it isn't there.
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Its loan to value needs the property's value, which isn't shared with you.
+                    </MudText>
+                }
+            </Section>
+        }
+
         <MudGrid Spacing="4">
             <MudItem xs="12" md="8">
                 <Section Title="What's owed" Caption="@HistoryCaption" Class="h-100">
@@ -72,7 +107,7 @@ else
                 </Section>
             </MudItem>
             <MudItem xs="12" md="4">
-                <Section Title="Pay it off sooner" Caption="Try a different monthly payment" Class="h-100">
+                <Section Title="Pay it off sooner" Caption="Try paying more each month, or a lump sum" Class="h-100">
                     @if (DebtText.IsPaidOff(debt))
                     {
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">It's paid off.</MudText>
@@ -152,6 +187,11 @@ else
     /// <summary>
     /// The debt's terms.
     /// </summary>
+    /// <summary>
+    /// How many days before a deal ends to say it ends soon, as the reminder does.
+    /// </summary>
+    private const int DealEndsSoonDays = 90;
+
     private string Subtitle => Detail is null ? string.Empty : DebtText.Terms(Detail.Debt);
 
     /// <summary>
@@ -242,6 +282,7 @@ else
         {
             { x => x.Debt, existing },
             { x => x.Accounts, Accounts ?? [] },
+            { x => x.Properties, await PropertiesAsync() },
             { x => x.Today, Today }
         };
 
@@ -307,6 +348,15 @@ else
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// The property assets the user sees, for a mortgage to be on.
+    /// </summary>
+    private async Task<List<Asset>> PropertiesAsync()
+    {
+        List<Asset> assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+        return assets.Where(static x => x.Kind == AssetKind.Property).ToList();
     }
 
 }

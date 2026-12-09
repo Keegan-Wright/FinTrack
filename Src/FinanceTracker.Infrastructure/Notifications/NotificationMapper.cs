@@ -67,6 +67,7 @@ public static class NotificationMapper
         DomainKind.SettledUp => ContractKind.SettledUp,
         DomainKind.SettleUpPaymentSeen => ContractKind.SettleUpPaymentSeen,
         DomainKind.AssetValueDue => ContractKind.AssetValueDue,
+        DomainKind.MortgageDealEnds => ContractKind.MortgageDealEnds,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -108,6 +109,7 @@ public static class NotificationMapper
         ContractKind.SettledUp => DomainKind.SettledUp,
         ContractKind.SettleUpPaymentSeen => DomainKind.SettleUpPaymentSeen,
         ContractKind.AssetValueDue => DomainKind.AssetValueDue,
+        ContractKind.MortgageDealEnds => DomainKind.MortgageDealEnds,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

@@ -64,16 +64,17 @@ public sealed class DebtsApiClient : IDebtsService
     }
 
     /// <inheritdoc/>
-    public async Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment,
+    public async Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment, decimal oneOffPayment,
         CancellationToken cancellationToken)
     {
         string payment = monthlyPayment.ToString(CultureInfo.InvariantCulture);
+        string oneOff = oneOffPayment.ToString(CultureInfo.InvariantCulture);
         using HttpResponseMessage response = await _http.GetAsync(
-            $"{ApiRoutes.Debts}/{id}/forecast?monthlyPayment={payment}", cancellationToken);
+            $"{ApiRoutes.Debts}/{id}/forecast?monthlyPayment={payment}&oneOffPayment={oneOff}", cancellationToken);
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             throw new ArgumentOutOfRangeException(nameof(monthlyPayment), monthlyPayment,
-                "The monthly payment must be more than 0.");
+                "The monthly payment must be more than 0, and the one-off payment can't be below 0.");
         }
 
         await response.EnsureFoundAsync(cancellationToken);

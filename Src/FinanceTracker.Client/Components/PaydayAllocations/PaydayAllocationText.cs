@@ -140,6 +140,12 @@ public static class PaydayAllocationText
     }
 
     /// <summary>
+    /// The asset a line going elsewhere pays into, e.g. <c>Into Pension</c>.
+    /// </summary>
+    /// <param name="assetName">The asset's name, null when the user can no longer change it.</param>
+    public static string IntoAsset(string? assetName) => $"Into {assetName ?? "an asset you can't change"}";
+
+    /// <summary>
     /// How a line's amount is set when it isn't what it asks for, e.g. <c>£200.00</c> or <c>5%</c>, null when it is.
     /// </summary>
     /// <param name="line">The line.</param>

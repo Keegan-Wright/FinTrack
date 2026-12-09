@@ -168,4 +168,10 @@ public class Transaction
     /// </summary>
     [Description("The rule that gave the note, null when the user wrote it")]
     public string? NoteRuleName { get; set; }
+
+    /// <summary>
+    /// Whether it's savings interest earned, as the user says or else as the bank's category says.
+    /// </summary>
+    [Description("Whether it's savings interest earned")]
+    public bool IsInterest { get; init; }
 }

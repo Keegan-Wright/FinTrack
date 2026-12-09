@@ -96,6 +96,18 @@ public sealed class BankAccount : AggregateRoot
     public bool IsSavings => SavingsChosen ?? AccountTypes.IsSavings(AccountType);
 
     /// <summary>
+    /// True when the user says it's an ISA, otherwise null. Null rather than false, so an account from before ISAs
+    /// could be marked stores nothing new.
+    /// </summary>
+    public bool? IsaChosen { get; private set; }
+
+    /// <summary>
+    /// Whether the user says it's an ISA, so money paid in counts against their ISA allowance and its interest
+    /// isn't taxed. Banks don't say, so only the user does.
+    /// </summary>
+    public bool IsIsa => IsaChosen == true;
+
+    /// <summary>
     /// Whether its past closing balances have been worked out, see <see cref="BalanceHistory"/>. Done once, after its
     /// first sync.
     /// </summary>
@@ -222,6 +234,25 @@ public sealed class BankAccount : AggregateRoot
         if (isSavings != AccountTypes.IsSavings(AccountType))
         {
             SavingsChosen = isSavings;
+        }
+    }
+
+    /// <summary>
+    /// Records whether it's an ISA, see <see cref="IsIsa"/>.
+    /// </summary>
+    /// <param name="isIsa">Whether it's an ISA.</param>
+    /// <exception cref="DomainRuleException">It's a card, which can't be an ISA.</exception>
+    public void ChooseIsa(bool isIsa)
+    {
+        if (isIsa && Kind == BankAccountKind.Card)
+        {
+            throw new DomainRuleException("A card can't be an ISA.");
+        }
+
+        IsaChosen = null;
+        if (isIsa)
+        {
+            IsaChosen = true;
         }
     }
 

@@ -155,4 +155,10 @@ public class PaydayAllocationTextTests
         // Act & Assert
         await Assert.That(PaydayAllocationText.ToMove(payday)).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments("Pension", "Into Pension")]
+    [Arguments(null, "Into an asset you can't change")]
+    public async Task IntoAsset_NamesTheAsset(string? name, string expected) =>
+        await Assert.That(PaydayAllocationText.IntoAsset(name)).IsEqualTo(expected);
 }
