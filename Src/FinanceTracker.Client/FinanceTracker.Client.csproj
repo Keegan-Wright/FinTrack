@@ -28,12 +28,15 @@
 
   <ItemGroup>
     <PackageReference Include="Extensions.MudBlazor.StaticInput"/>
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication"/>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client"/>
     <PackageReference Include="Microsoft.Extensions.Http"/>
+    <PackageReference Include="Microsoft.NET.ILLink.Tasks" />
+    <PackageReference Include="Microsoft.NET.Sdk.WebAssembly.Pack" />
     <PackageReference Include="MudBlazor"/>
     <PackageReference Include="Blazor-ApexCharts"/>
   </ItemGroup>
