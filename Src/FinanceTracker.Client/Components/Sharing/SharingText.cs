@@ -30,6 +30,7 @@ public static class SharingText
         SharedItemKind.Budget => "Budget",
         SharedItemKind.SavingsGoal => "Goal",
         SharedItemKind.CalendarEvent => "Event",
+        SharedItemKind.SavedView => "View",
         _ => "Item"
     };
 
@@ -78,6 +79,7 @@ public static class SharingText
         AddCount(parts, shares, SharedItemKind.Budget, "budget");
         AddCount(parts, shares, SharedItemKind.SavingsGoal, "goal");
         AddCount(parts, shares, SharedItemKind.CalendarEvent, "event");
+        AddCount(parts, shares, SharedItemKind.SavedView, "view");
         if (parts.Count == 0)
         {
             return $"Nothing shared with {shares.Name}";

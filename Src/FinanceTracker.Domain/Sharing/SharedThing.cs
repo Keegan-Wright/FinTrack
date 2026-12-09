@@ -48,5 +48,10 @@ public enum SharedThing
     /// <summary>
     /// A calendar event.
     /// </summary>
-    CalendarEvent = 8
+    CalendarEvent = 8,
+
+    /// <summary>
+    /// A saved view of the transactions page.
+    /// </summary>
+    SavedView = 9
 }

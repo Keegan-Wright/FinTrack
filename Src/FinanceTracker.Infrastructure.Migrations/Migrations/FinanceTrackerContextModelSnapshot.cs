@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208215314_SettleUp";
+    public override string LastMigrationId => "20261209093057_SavedViews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2607,6 +2607,86 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.SavedViews.SavedView", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("Link")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("SavedViews");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.SavedViews.SavedViewPin", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("SavedViewId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SavedViewId");
+
+                b.HasIndex("UserId", "SavedViewId")
+                    .IsUnique();
+
+                b.ToTable("SavedViewPins");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.SavingsGoals.SavingsGoal", b =>
             {
                 b.Property<Guid>("Id")
@@ -3641,6 +3721,30 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Rules.RuleCheckpoint", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.SavedViews.SavedView", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.SavedViews.SavedViewPin", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.SavedViews.SavedView", null)
+                    .WithMany()
+                    .HasForeignKey("SavedViewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

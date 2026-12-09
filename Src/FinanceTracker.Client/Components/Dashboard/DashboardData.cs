@@ -115,6 +115,11 @@ public sealed class DashboardData
     public HealthFigures? Health { get; init; }
 
     /// <summary>
+    /// The saved views the user pinned, each over its own dates rather than the range.
+    /// </summary>
+    public List<PinnedViewTotals> PinnedViews { get; init; } = [];
+
+    /// <summary>
     /// Money in less money out over the range.
     /// </summary>
     [JsonIgnore]

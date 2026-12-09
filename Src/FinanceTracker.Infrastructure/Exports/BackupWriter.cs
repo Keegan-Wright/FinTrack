@@ -33,6 +33,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly IPlacesService _placesService;
     private readonly IMoneyOwedService _moneyOwedService;
     private readonly ISettleUpService _settleUpService;
+    private readonly ISavedViewsService _savedViewsService;
     private readonly ICalendarService _calendarService;
     private readonly IHouseholdMemberService _householdMemberService;
     private readonly IPayPeriodsService _payPeriodsService;
@@ -52,6 +53,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="placesService">Gives the places the user renamed.</param>
     /// <param name="moneyOwedService">Gives the money the user expects back.</param>
     /// <param name="settleUpService">Gives what's owed with the people in the household.</param>
+    /// <param name="savedViewsService">Gives the saved views.</param>
     /// <param name="calendarService">Gives the calendar.</param>
     /// <param name="householdMemberService">Gives the household members.</param>
     /// <param name="payPeriodsService">Gives the user's pay.</param>
@@ -63,7 +65,8 @@ public sealed class BackupWriter : IBackupWriter
         IBillsService billsService, IBudgetsService budgetsService, IDebtsService debtsService,
         ISavingsGoalsService savingsGoalsService, IRulesService rulesService,
         IClassificationService classificationService, IPlacesService placesService,
-        IMoneyOwedService moneyOwedService, ISettleUpService settleUpService, ICalendarService calendarService,
+        IMoneyOwedService moneyOwedService, ISettleUpService settleUpService,
+        ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, TimeProvider timeProvider,
         IEnumerable<IBackupSection> sections)
@@ -79,6 +82,7 @@ public sealed class BackupWriter : IBackupWriter
         _placesService = placesService;
         _moneyOwedService = moneyOwedService;
         _settleUpService = settleUpService;
+        _savedViewsService = savedViewsService;
         _calendarService = calendarService;
         _householdMemberService = householdMemberService;
         _payPeriodsService = payPeriodsService;
@@ -155,6 +159,12 @@ public sealed class BackupWriter : IBackupWriter
         // What's owed with each person and how it was settled, a linked user's side included as they see it too
         files["settle-up.json"] = await WriteListAsync(zip, "settle-up.json",
             _settleUpService.GetPeopleAsync(cancellationToken), cancellationToken);
+
+        // Their own, not those someone else shares with them
+        files["saved-views.json"] = await WriteListAsync(zip, "saved-views.json",
+            (await _savedViewsService.GetSavedViewsAsync(cancellationToken))
+                .Where(static x => x.SharedBy is null)
+                .ToAsyncEnumerable(), cancellationToken);
 
         files["calendar-events.json"] = await WriteListAsync(zip, "calendar-events.json",
             _calendarService.GetEventsAsync(cancellationToken).Where(static x => x.SharedBy is null),

@@ -1,6 +1,5 @@
 @* One compact field for a date range, shows the chosen range and opens a calendar with quick picks. Stands in for
    MudDateRangePicker's own input, which grows far taller than its neighbours elements. *@
-@using System.Globalization
 @inject TimeProvider TimeProvider
 
 <div class="ft-date-range @Class">
@@ -50,45 +49,15 @@
     private DateRange? _draft;
 
     /// <summary>
-    /// The range as the field shows it.
+    /// The range as the field shows it, empty for any time so the placeholder shows.
     /// </summary>
-    private string Text
-    {
-        get
-        {
-            DateTime? start = Value?.Start;
-            DateTime? end = Value?.End;
-
-            if (start is { } from && end is { } until)
-            {
-                return $"{Format(from)} – {Format(until)}";
-            }
-
-            if (start is { } onlyFrom)
-            {
-                return $"From {Format(onlyFrom)}";
-            }
-
-            if (end is { } onlyUntil)
-            {
-                return $"Until {Format(onlyUntil)}";
-            }
-
-            return string.Empty;
-        }
-    }
+    private string Text => DateRangeText.For(Value, string.Empty);
 
     /// <summary>
     /// The quick picks, from today.
     /// </summary>
     private IReadOnlyList<(string Label, DateRange Range)> Presets =>
         DateRangePresets.For(TimeProvider.GetLocalNow().DateTime);
-
-    /// <summary>
-    /// A day, e.g. <c>17 Nov 2026</c>.
-    /// </summary>
-    /// <param name="date">The day.</param>
-    private static string Format(DateTime date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Opens the calendar on the range chosen.

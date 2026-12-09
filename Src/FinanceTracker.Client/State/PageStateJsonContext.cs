@@ -42,6 +42,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.SavingsGoals.SavingsGoalAccount>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Sharing.UserLink>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Sharing.SharingActivityLine>))]
+[JsonSerializable(typeof(List<FinanceTracker.Contracts.SavedViews.SavedView>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Transactions.TransactionAccountFilter>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Users.UserSummary>))]
 #if FINTRACK_AI

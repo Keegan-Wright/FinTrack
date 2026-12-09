@@ -13,6 +13,10 @@
     gap: 12px;
 }
 
+.ft-filters__bar--start {
+    grid-template-columns: auto minmax(0, 1fr) 280px auto;
+}
+
 .ft-filters ::deep .mud-input-control {
     margin-top: 0;
 }
@@ -42,7 +46,8 @@
 }
 
 @media (max-width: 959.98px) {
-    .ft-filters__bar {
+    .ft-filters__bar,
+    .ft-filters__bar--start {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 
@@ -53,7 +58,8 @@
 
 /* Phone: one column */
 @media (max-width: 599.98px) {
-    .ft-filters__bar {
+    .ft-filters__bar,
+    .ft-filters__bar--start {
         grid-template-columns: minmax(0, 1fr);
     }
 }

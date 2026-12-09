@@ -1,6 +1,8 @@
 # Using FinTrack
 
 - [Getting started](getting-started.md). Connecting your bank, and what happens next.
+- [Saved views](saved-views.md). Filters on the transactions page kept under a name, pinned to the dashboard or
+  shared.
 - [Budgets](budgets.md). Monthly limits on your spending, and moving money between them when one runs over.
 - [Bills and yearly costs](bills-and-yearly-costs.md). What bills cost a year, their price changes, and putting money
   aside for what comes round quarterly or yearly.

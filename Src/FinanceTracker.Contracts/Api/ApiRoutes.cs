@@ -188,6 +188,11 @@ public static class ApiRoutes
     public const string SettleUp = "api/settle-up";
 
     /// <summary>
+    /// <see cref="Services.ISavedViewsService"/>.
+    /// </summary>
+    public const string SavedViews = "api/saved-views";
+
+    /// <summary>
     /// <see cref="Services.ISharingService"/>'s changes others made to the user's things.
     /// </summary>
     public const string SharingActivity = "api/sharing/activity";

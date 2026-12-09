@@ -8,12 +8,15 @@
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Components.MoneyOwed
 @using FinanceTracker.Client.Components.Rules
+@using FinanceTracker.Client.Components.SavedViews
 @using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.MoneyOwed
+@using FinanceTracker.Contracts.SavedViews
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -30,6 +33,7 @@
 @inject IMoneyOwedService MoneyOwedService
 @inject IHouseholdMemberService HouseholdMemberService
 @inject ISavingsGoalsService SavingsGoalsService
+@inject ISavedViewsService SavedViewsService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject IExportsService ExportsService
@@ -48,7 +52,7 @@
         </MudButton>
     </FileActions>
     <ChildContent>
-        <TransactionFilters TransactionTagFilterItems="@Filters.Tags"
+        <TransactionFilters @key="@_filtersKey" TransactionTagFilterItems="@Filters.Tags"
                             AccountFilterItems="@Filters.Accounts"
                             CategoryFilterItems="@Filters.Categories"
                             ProviderFilterItems="@Filters.Providers"
@@ -57,7 +61,13 @@
                             DebtFilterItems="@Filters.Debts"
                             SavingsGoalFilterItems="@Filters.SavingsGoals"
                             Initial="@_filters"
-                            SearchTransactions="@SearchTransactionsAsync"/>
+                            SearchTransactions="@SearchTransactionsAsync">
+            <Start>
+                <SavedViewsMenu Views="@Views" Current="@_currentView" HasChanges="@ViewHasChanges"
+                                Open="@OpenViewAsync" Save="@SaveViewAsync" SaveChanges="@SaveViewChangesAsync"
+                                Rename="@RenameViewAsync" Pin="@PinViewAsync" Delete="@DeleteViewAsync"/>
+            </Start>
+        </TransactionFilters>
     </ChildContent>
 </PageHeader>
 
@@ -246,6 +256,22 @@
     public TransactionFilterOptions? FilterOptions { get; set; }
 
     /// <summary>
+    /// The user's saved views and those shared with them, loaded once.
+    /// </summary>
+    [PersistentState]
+    public List<SavedView>? SavedViews { get; set; }
+
+    /// <summary>
+    /// The saved view that's open, null for none.
+    /// </summary>
+    private SavedView? _currentView;
+
+    /// <summary>
+    /// Changed to build the filter bar again when a view opens, as it only reads its filters when it starts.
+    /// </summary>
+    private int _filtersKey;
+
+    /// <summary>
     /// The grid, once it's shown.
     /// </summary>
     private MudDataGrid<Transaction>? _grid;
@@ -314,9 +340,14 @@
         TransactionFilterLink link = TransactionFilterLink.Read(NavigationManager.Uri);
         _filters = link.IsEmpty
             ? ActiveTransactionFilters.Recent(TimeProvider.GetLocalNow().DateTime)
-            : ActiveTransactionFilters.From(link);
+            : ActiveTransactionFilters.From(link, TimeProvider.GetLocalNow().DateTime);
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
+        SavedViews = await LoadOnceAsync(SavedViews, "Loading views", SavedViewsService.GetSavedViewsAsync);
+
+        // A pinned view on the dashboard opens with its filters, and says which it is
+        Guid? viewId = ViewIdInAddress();
+        _currentView = Views.FirstOrDefault(x => x.Id == viewId);
     }
 
     /// <summary>
@@ -954,6 +985,184 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't add those tags, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// The view a link to the page opens, e.g. from a view pinned to the dashboard. Its filters come with the link.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "view")]
+    public Guid? ViewId { get; set; }
+
+    /// <summary>
+    /// The saved views, none until loaded.
+    /// </summary>
+    private IReadOnlyList<SavedView> Views => SavedViews ?? [];
+
+    /// <summary>
+    /// Whether the filters differ from the open view's.
+    /// </summary>
+    private bool ViewHasChanges => _currentView is not null && _filters.ToLink().Write() != _currentView.Link;
+
+    /// <summary>
+    /// The view the address names, null for none.
+    /// </summary>
+    private Guid? ViewIdInAddress() => ViewId;
+
+    /// <summary>
+    /// Shows a view's transactions, its dates from today when it keeps to e.g. the last 3 months.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task OpenViewAsync(SavedView view)
+    {
+        _currentView = view;
+        _filtersKey++;
+        DateTime today = TimeProvider.GetLocalNow().DateTime;
+        await SearchTransactionsAsync(ActiveTransactionFilters.From(TransactionFilterLink.Read(view.Link), today));
+    }
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it.
+    /// </summary>
+    private async Task SaveViewAsync()
+    {
+        SaveSavedView? named = await AskViewNameAsync("Save this view", string.Empty, _filters.ToLink().Write());
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Saved {named.Name.Trim()}",
+            async () => await SavedViewsService.AddSavedViewAsync(named, PageCancellation));
+    }
+
+    /// <summary>
+    /// Saves the filters over the open view.
+    /// </summary>
+    private async Task SaveViewChangesAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView changed = new() { Name = view.Name, Link = _filters.ToLink().Write() };
+        await ChangeViewAsync($"Saved changes to {view.Name}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, changed, PageCancellation));
+    }
+
+    /// <summary>
+    /// Renames the open view once the user names it, keeping its filters.
+    /// </summary>
+    private async Task RenameViewAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView? named = await AskViewNameAsync($"Rename {view.Name}", view.Name, view.Link);
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Renamed to {named.Name.Trim()}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, named, PageCancellation));
+    }
+
+    /// <summary>
+    /// Pins a view to the dashboard, or unpins it.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task PinViewAsync(SavedView view)
+    {
+        bool pin = !view.IsPinned;
+        string done = $"Unpinned {view.Name} from the dashboard";
+        if (pin)
+        {
+            done = $"Pinned {view.Name} to the dashboard";
+        }
+
+        await ChangeViewAsync(done, async () => await SavedViewsService.PinSavedViewAsync(view.Id, pin, PageCancellation));
+    }
+
+    /// <summary>
+    /// Deletes the open view once the user confirms. The filters stay as they are.
+    /// </summary>
+    private async Task DeleteViewAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {view.Name}?",
+            "Only the saved filters go. Anyone you shared it with loses it too.", yesText: "Delete",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Deleted {view.Name}", async () =>
+        {
+            await SavedViewsService.DeleteSavedViewAsync(view.Id, PageCancellation);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Asks what to call a view.
+    /// </summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name to start with.</param>
+    /// <param name="link">The filters the view keeps.</param>
+    /// <returns>The name and filters, null when the user cancels.</returns>
+    private async Task<SaveSavedView?> AskViewNameAsync(string title, string name, string link)
+    {
+        DialogParameters<SavedViewNameDialog> parameters = new()
+        {
+            { x => x.Title, title },
+            { x => x.Name, name },
+            { x => x.Link, link }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<SavedViewNameDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return result.Data as SaveSavedView;
+    }
+
+    /// <summary>
+    /// Makes a change to the views, then shows them again with the changed one open.
+    /// </summary>
+    /// <param name="done">What the user's told once it's done.</param>
+    /// <param name="change">The change, giving the view it leaves open, null for none.</param>
+    private async Task ChangeViewAsync(string done, Func<Task<SavedView?>> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            SavedView? changed = await change();
+            SavedViews = await SavedViewsService.GetSavedViewsAsync(PageCancellation);
+            _currentView = Views.FirstOrDefault(x => x.Id == changed?.Id);
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
         }
         finally
         {
