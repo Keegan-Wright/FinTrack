@@ -83,6 +83,37 @@ public class TransactionFlowTests : UiTestBase
         }
     }
 
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task SavedView_PinnedToTheDashboard_OpensWithItsFilters(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await WithCoffeeAndRentAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Transactions");
+        await page.GetByPlaceholder("Search descriptions").FillAsync("coffee");
+        await Button(page, "Apply").ClickAsync();
+        await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
+
+        // Act, saved and pinned, then opened from the dashboard
+        await Button(page, "Views").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Save as a new view" }).ClickAsync();
+        await Dialog(page).GetByLabel("Name").FillAsync("Coffee runs");
+        await Button(page, "OK").ClickAsync();
+        await Assertions.Expect(Dialog(page)).ToBeHiddenAsync();
+        await Button(page, "Coffee runs").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Pin to the dashboard" })
+            .ClickAsync();
+        await GoToAsync(page, "/");
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Coffee runs" }).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(page.GetByText("COFFEE SHOP").First).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(Button(page, "Coffee runs")).ToBeVisibleAsync();
+        await Assert.That(BrowserErrors).IsEmpty();
+    }
+
     /// <summary>
     /// A user with a coffee and their rent in one account.
     /// </summary>

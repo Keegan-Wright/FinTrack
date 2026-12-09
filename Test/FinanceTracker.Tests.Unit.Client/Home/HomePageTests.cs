@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.SavedViews;
 using Bunit;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
@@ -33,6 +35,8 @@ public class HomePageTests : ComponentTestBase
     private readonly IBudgetsService _budgetsService = Substitute.For<IBudgetsService>();
     private readonly IForecastService _forecastService = Substitute.For<IForecastService>();
     private readonly IHealthService _healthService = Substitute.For<IHealthService>();
+    private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
+    private readonly IReportService _reportService = Substitute.For<IReportService>();
     private readonly ApplicationState _applicationState = new();
 
     public HomePageTests()
@@ -75,6 +79,9 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(_forecastService);
         _healthService.GetHealthAsync(Arg.Any<CancellationToken>()).Returns(new HealthFigures());
         Services.AddSingleton(_healthService);
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(_savedViewsService);
+        Services.AddSingleton(_reportService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
         Services.AddSingleton(netWorthService);
@@ -100,6 +107,50 @@ public class HomePageTests : ComponentTestBase
 
         // Assert
         await Assert.That(cut.Markup).Contains("Savings rate");
+    }
+
+    [Test]
+    public async Task Render_PinnedView_ShowsWhatItMatches_AndLinksToIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Guid viewId = Guid.NewGuid();
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new SavedView { Id = viewId, Name = "Joint bills", Link = "#period=last-3-months&tag=Bills", IsPinned = true },
+            new SavedView { Id = Guid.NewGuid(), Name = "Not pinned", Link = "#tag=Food" }
+        ]);
+        _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { new SpentInTimePeriodReport { TotalIn = 0m, TotalOut = -850m, TotalTransactions = 6 } }
+                .ToAsyncEnumerable());
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert, over the view's own dates, the last 3 months to today
+        cut.WaitForState(() => cut.Markup.Contains("Pinned views"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".ft-pinned-views__view").GetAttribute("href"))
+                .IsEqualTo($"Transactions?view={viewId}#period=last-3-months&tag=Bills");
+            await Assert.That(cut.Markup).Contains("Last 3 months");
+            await Assert.That(cut.Markup).Contains("-£850.00");
+            await Assert.That(cut.Markup).Contains("6 transactions");
+            await Assert.That(cut.Markup).DoesNotContain("Not pinned");
+            _reportService.Received(1).GetSpentInTimePeriodReportAsync(
+                Arg.Is<FilterTransactions>(x => x.Tags!.SequenceEqual(new[] { "Bills" })),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Render_NothingPinned_NoCard()
+    {
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("Pinned views");
     }
 
     [Test]

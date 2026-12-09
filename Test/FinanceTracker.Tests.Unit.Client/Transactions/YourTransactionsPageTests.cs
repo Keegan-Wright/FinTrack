@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.SavedViews;
 using Bunit;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.Validation;
@@ -27,6 +28,7 @@ public class YourTransactionsPageTests : ComponentTestBase
     private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
     private readonly IMoneyOwedService _moneyOwedService = Substitute.For<IMoneyOwedService>();
+    private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
     private readonly ApplicationState _applicationState = new();
     private readonly List<IBrowserViewportObserver> _viewportObservers = [];
 
@@ -58,6 +60,9 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_moneyOwedService);
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(_savedViewsService);
+        Services.AddScoped<IValidator<SaveSavedView>, SaveSavedViewValidator>();
         Services.AddSingleton(Substitute.For<IHouseholdMemberService>());
         Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
@@ -270,6 +275,83 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task OpeningASavedView_SearchesWithItsFilters()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>())
+            .Returns([new SavedView { Id = Guid.NewGuid(), Name = "Joint bills", Link = "#tag=Bills" }]);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await ChooseViewAsync(cut, popovers, "Views", "Joint bills");
+
+        // Assert, any time as the view has no dates
+        cut.WaitForAssertion(() => _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x =>
+                x.Filter.Tags!.SequenceEqual(new[] { "Bills" }) && x.Filter.FromDate == null),
+            Arg.Any<CancellationToken>()));
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Joint bills")).IsTrue();
+    }
+
+    [Test]
+    public async Task SavingAView_KeepsTheFilters_AsTheLast30Days()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.AddSavedViewAsync(Arg.Any<SaveSavedView>(), Arg.Any<CancellationToken>())
+            .Returns(new SavedView { Id = Guid.NewGuid(), Name = "Recent", Link = "#period=last-30-days" });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        Task saving = await StartViewAsync(cut, popovers, "Views", "Save as a new view");
+        dialogs.WaitForElement("input").Input("Recent");
+
+        // Act
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await saving.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _savedViewsService.Received(1).AddSavedViewAsync(
+            Arg.Is<SaveSavedView>(static x => x.Name == "Recent" && x.Link == "#period=last-30-days"),
+            Arg.Any<CancellationToken>()));
+    }
+
+    [Test]
+    public async Task SharedView_WithoutChanges_OffersOnlyPinning()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new SavedView
+            {
+                Id = Guid.NewGuid(), Name = "Their bills", Link = "#tag=Bills", SharedBy = "Sam Smith",
+                CanChange = false
+            }
+        ]);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        await ChooseViewAsync(cut, popovers, "Views", "Their bills");
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Their bills").ClickAsync(new());
+        List<string> items = popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+            .Select(static x => x.TextContent.Trim())
+            .ToList();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(items).Contains("Pin to the dashboard");
+            await Assert.That(items.Any(static x => x.StartsWith("Rename", StringComparison.Ordinal))).IsFalse();
+            await Assert.That(items.Any(static x => x.StartsWith("Delete", StringComparison.Ordinal))).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task ExpectingMoneyBack_WatchesForWhatTheDialogSays()
     {
         // Arrange
@@ -456,6 +538,25 @@ public class YourTransactionsPageTests : ComponentTestBase
     /// <summary>
     /// Every page the server's asked for has <paramref name="transactions"/>, and that's all that match.
     /// </summary>
+    /// <summary>
+    /// Opens the saved views menu, labelled <paramref name="label"/>, and clicks <paramref name="item"/>.
+    /// </summary>
+    private static async Task ChooseViewAsync(IRenderedComponent<YourTransactions> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string label, string item) =>
+        await await StartViewAsync(cut, popovers, label, item);
+
+    /// <summary>
+    /// Opens the saved views menu and clicks <paramref name="item"/>, without waiting for what it does.
+    /// </summary>
+    private static async Task<Task> StartViewAsync(IRenderedComponent<YourTransactions> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string label, string item)
+    {
+        await cut.FindAll("button").Single(x => x.TextContent.Trim() == label).ClickAsync(new());
+        return popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+            .Single(x => x.TextContent.Trim().StartsWith(item, StringComparison.Ordinal))
+            .ClickAsync(new());
+    }
+
     private void Show(params Transaction[] transactions) =>
         _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
             .Returns(new TransactionPage { Transactions = transactions, TotalCount = transactions.Length });

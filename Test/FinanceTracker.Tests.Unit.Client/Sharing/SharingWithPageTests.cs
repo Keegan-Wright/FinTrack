@@ -91,6 +91,7 @@ public class SharingWithPageTests : ComponentTestBase
                 [
                     "Accounts · 1/3", "Tags · 1/2", "Rules · 0/1", "Bills · 1/1", "Debts · 1/1", "Budgets", "Goals",
                     "Events",
+                    "Views",
                     "From Sam"
                 ],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
