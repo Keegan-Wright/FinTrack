@@ -33,6 +33,11 @@
     width: 56px;
 }
 
+/* The tick box while choosing transactions to change at once */
+.ft-transactions ::deep .ft-transactions__tick {
+    width: 48px;
+}
+
 /* With nothing matching the grid is only its headings, the message under them, rather than an empty scroll area */
 .ft-transactions--empty ::deep .mud-table-container {
     min-height: 0;

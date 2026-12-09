@@ -3,6 +3,7 @@
    server, in the browser only, as a long history is too big to send whole. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Client.Components.BulkChanges
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Client.Components.Dialogs
@@ -34,6 +35,7 @@
 @inject IHouseholdMemberService HouseholdMemberService
 @inject ISavingsGoalsService SavingsGoalsService
 @inject ISavedViewsService SavedViewsService
+@inject IBulkChangesService BulkChangesService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject IExportsService ExportsService
@@ -44,6 +46,11 @@
 <PageHeader Title="Transactions" Subtitle="@Subtitle">
     <Actions>
         <SharingViewSwitch/>
+        @if (!_choosing)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Checklist"
+                       Disabled="@(_totalCount is null or 0)" OnClick="@StartChoosing">Select</MudButton>
+        }
     </Actions>
     <FileActions>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
@@ -71,12 +78,19 @@
     </ChildContent>
 </PageHeader>
 
+@if (_choosing)
+{
+    <BulkChangeBar SelectedCount="@_chosen.Count" AllMatching="@_allMatching" TotalCount="@(_totalCount ?? 0)"
+                   SelectAllMatching="@ChooseAllMatching" Change="@BulkChangeAsync" Done="@StopChoosing"/>
+}
+
 <LoadingFrame Loading="@_loading" Message="Fetching every last penny" MinHeight="320" Cover="false">
     @* A grid stacks every column into a tall card on a phone, so phones get a compact list instead. Each loads what
        it shows once it's shown, and the next page as it scrolls towards the end, see TransactionPages *@
     <MudHidden Breakpoint="Breakpoint.Xs" Invert="true" HiddenChanged="@PhoneListHiddenChanged">
         <Section>
-            <TransactionList @ref="_list" Load="@LoadListRangeAsync" OnSelect="@ShowDetailsAsync"/>
+            <TransactionList @ref="_list" Load="@LoadListRangeAsync" OnSelect="@ShowDetailsAsync"
+                             Choosing="@_choosing" IsChosen="@IsChosen" OnToggle="@Toggle"/>
         </Section>
     </MudHidden>
 
@@ -99,6 +113,15 @@
                          RowStyleFunc="@RowPosition"
                          Class="ft-grid ft-transactions-grid">
                 <Columns>
+                    <TemplateColumn T="Transaction" Title="" Sortable="false" Hideable="false"
+                                    Hidden="@(!_choosing)" HeaderClass="ft-transactions__tick">
+                        <CellTemplate>
+                            <MudCheckBox T="bool" Value="@IsChosen(context.Item)" Disabled="@_allMatching"
+                                         ValueChanged="@(_ => Toggle(context.Item))" Dense="true"
+                                         Color="Color.Primary"
+                                         aria-label="@($"Select {context.Item.Description}")"/>
+                        </CellTemplate>
+                    </TemplateColumn>
                     <PropertyColumn Property="x => x.TransactionTime" Title="Date" Sortable="true"
                                     HeaderClass="ft-transactions__date">
                         <CellTemplate>
@@ -183,6 +206,13 @@
                                         <MudMenuItem Icon="@Icons.Material.Outlined.Sell"
                                                      OnClick="@(() => AddClassificationsAsync(context.Item))">Add tags
                                         </MudMenuItem>
+                                        @if (context.Item.CustomTags.Count > 0)
+                                        {
+                                            <MudMenuItem Icon="@Icons.Material.Outlined.LabelOff"
+                                                         OnClick="@(() => RemoveClassificationsAsync(context.Item))">
+                                                Remove tags
+                                            </MudMenuItem>
+                                        }
                                     }
 
                                     <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
@@ -379,6 +409,9 @@
     /// <param name="filters">The filters.</param>
     private async Task SearchTransactionsAsync(ActiveTransactionFilters filters)
     {
+        // What was ticked may not match any more, so choosing starts again
+        _chosen.Clear();
+        _allMatching = false;
         _filters = filters;
         await ReloadAsync(fromStart: true);
     }
@@ -601,6 +634,10 @@
         {
             { x => x.Transaction, transaction },
             { x => x.OnAddTags, EventCallback.Factory.Create(this, () => AddClassificationsAsync(transaction)) },
+            {
+                x => x.OnRemoveTags,
+                EventCallback.Factory.Create(this, () => RemoveClassificationsAsync(transaction))
+            },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
@@ -993,6 +1030,59 @@
     }
 
     /// <summary>
+    /// Takes the tags the user picks off a transaction, through the same change as for many at once.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task RemoveClassificationsAsync(Transaction transaction)
+    {
+        HashSet<string> onIt = transaction.CustomTags.ToHashSet();
+        List<Classification> tags = await ClassificationsService.GetAllCustomClassificationsAsync(PageCancellation)
+            .Where(x => x.Tag is not null && onIt.Contains(x.Tag))
+            .ToListAsync(PageCancellation);
+        if (tags.Count == 0)
+        {
+            Snackbar.Add("Those tags come from someone else, only they can take them off", Severity.Info);
+            return;
+        }
+
+        var parameters = new DialogParameters<RemoveTagsFromTransactionDialog> { { x => x.Classifications, tags } };
+        IDialogReference dialog = await DialogService.ShowAsync<RemoveTagsFromTransactionDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not List<Guid> tagIds)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Removing tags");
+            await BulkChangesService.ChangeAsync(new ChangeTransactions
+            {
+                TransactionIds = [transaction.TransactionId], Change = BulkChange.RemoveTags, TagIds = tagIds
+            }, PageCancellation);
+
+            HashSet<string> removed = tags.Where(x => tagIds.Contains(x.ClassificationId))
+                .Select(static x => x.Tag!)
+                .ToHashSet();
+            transaction.CustomTags = transaction.CustomTags.Where(x => !removed.Contains(x)).ToList();
+            transaction.Tags = transaction.Tags.Where(x => !removed.Contains(x)).ToList();
+            Snackbar.Add("Tags removed", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That tag can't be used any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't remove those tags, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
     /// The view a link to the page opens, e.g. from a view pinned to the dashboard. Its filters come with the link.
     /// </summary>
     [SupplyParameterFromQuery(Name = "view")]
@@ -1168,6 +1258,177 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// Whether the user is choosing transactions to change at once.
+    /// </summary>
+    private bool _choosing;
+
+    /// <summary>
+    /// The transactions ticked.
+    /// </summary>
+    private readonly HashSet<Guid> _chosen = [];
+
+    /// <summary>
+    /// Whether every transaction the filters match is chosen, ticked or not.
+    /// </summary>
+    private bool _allMatching;
+
+    /// <summary>
+    /// Starts choosing transactions to change at once.
+    /// </summary>
+    private void StartChoosing()
+    {
+        _choosing = true;
+        _chosen.Clear();
+        _allMatching = false;
+    }
+
+    /// <summary>
+    /// Stops choosing, unticking them all.
+    /// </summary>
+    private void StopChoosing()
+    {
+        _choosing = false;
+        _chosen.Clear();
+        _allMatching = false;
+    }
+
+    /// <summary>
+    /// Chooses every transaction the filters match.
+    /// </summary>
+    private void ChooseAllMatching() => _allMatching = true;
+
+    /// <summary>
+    /// Whether a transaction is chosen.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private bool IsChosen(Transaction transaction) => _allMatching || _chosen.Contains(transaction.TransactionId);
+
+    /// <summary>
+    /// Ticks a transaction, or unticks it.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private void Toggle(Transaction transaction)
+    {
+        if (_allMatching)
+        {
+            return;
+        }
+
+        if (!_chosen.Remove(transaction.TransactionId))
+        {
+            _chosen.Add(transaction.TransactionId);
+        }
+    }
+
+    /// <summary>
+    /// Makes one change to every transaction chosen once the user confirms, then shows them again.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private async Task BulkChangeAsync(BulkChange change)
+    {
+        int count = _chosen.Count;
+        if (_allMatching)
+        {
+            count = _totalCount ?? 0;
+        }
+
+        ChangeTransactions? asked = await AskBulkChangeAsync(change, count);
+        if (asked is null)
+        {
+            return;
+        }
+
+        ChangeTransactions request = WithTransactions(asked);
+        try
+        {
+            SetLoadingState(true, "Saving");
+            ChangedTransactions changed = await BulkChangesService.ChangeAsync(request, PageCancellation);
+            Snackbar.Add(BulkChangeText.Done(change, changed), Severity.Success);
+            StopChoosing();
+            await ReloadAsync(fromStart: false);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That tag, bill or debt can't be used any more, choose another", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change those, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks what the change needs, and confirms it.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="count">How many transactions it's for.</param>
+    /// <returns>The change without its transactions, null when the user cancels.</returns>
+    private async Task<ChangeTransactions?> AskBulkChangeAsync(BulkChange change, int count)
+    {
+        List<Classification> tags = [];
+        if (change is BulkChange.AddTags or BulkChange.RemoveTags)
+        {
+            tags = await ClassificationsService.GetAllCustomClassificationsAsync(PageCancellation)
+                .ToListAsync(PageCancellation);
+        }
+
+        DialogParameters<BulkChangeDialog> parameters = new()
+        {
+            { x => x.Change, change },
+            { x => x.Count, count },
+            { x => x.Tags, tags },
+            { x => x.Bills, Filters.Bills },
+            { x => x.Debts, Filters.Debts }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<BulkChangeDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return result.Data as ChangeTransactions;
+    }
+
+    /// <summary>
+    /// The change for the transactions chosen, every one the filters match or those ticked.
+    /// </summary>
+    /// <param name="asked">The change.</param>
+    private ChangeTransactions WithTransactions(ChangeTransactions asked)
+    {
+        if (_allMatching)
+        {
+            return new ChangeTransactions
+            {
+                Filter = _filters.ToRequest(TimeProvider.LocalTimeZone),
+                Change = asked.Change,
+                TagIds = asked.TagIds,
+                BillId = asked.BillId,
+                DebtId = asked.DebtId,
+                From = asked.From
+            };
+        }
+
+        return new ChangeTransactions
+        {
+            TransactionIds = _chosen.ToList(),
+            Change = asked.Change,
+            TagIds = asked.TagIds,
+            BillId = asked.BillId,
+            DebtId = asked.DebtId,
+            From = asked.From
+        };
     }
 
 }

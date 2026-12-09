@@ -169,6 +169,13 @@
                         <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.Sell"
                                    Class="ft-details__action" OnClick="@AddTagsAsync">Add tags
                         </MudButton>
+                        @if (Shown.CustomTags.Count > 0)
+                        {
+                            <MudButton Variant="Variant.Text" FullWidth="true"
+                                       StartIcon="@Icons.Material.Outlined.LabelOff"
+                                       Class="ft-details__action" OnClick="@RemoveTagsAsync">Remove tags
+                            </MudButton>
+                        }
                     }
                     <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.CallSplit"
                                Class="ft-details__action" Disabled="@Shown.Pending"
@@ -298,6 +305,11 @@
     [Parameter] public EventCallback OnAddTags { get; set; }
 
     /// <summary>
+    /// Raised when the user wants to take tags off it.
+    /// </summary>
+    [Parameter] public EventCallback OnRemoveTags { get; set; }
+
+    /// <summary>
     /// The user chose to split it or change its split, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnSplit { get; set; }
@@ -372,6 +384,15 @@
     {
         MudDialog.Close();
         await OnAddTags.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page take tags off.
+    /// </summary>
+    private async Task RemoveTagsAsync()
+    {
+        MudDialog.Close();
+        await OnRemoveTags.InvokeAsync();
     }
 
     /// <summary>

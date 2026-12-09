@@ -238,24 +238,15 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
-        if (payment.DebtId is not { } debtId)
-        {
-            transaction.PayNoDebt(_timeProvider.UtcNow);
-        }
-        else
+        // Their own, or one shared with them
+        VisibleItem<DomainDebt>? debt = null;
+        if (payment.DebtId is { } debtId)
         {
             AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
-            VisibleItem<DomainDebt> debt =
-                await VisibleAsync(context, all, debtId, mustChange: false, cancellationToken);
-            transaction.PayDebt(debt.Item, UserId, _timeProvider.UtcNow, sharedWithThem: !debt.IsOwn);
-            if (debt.IsOwn)
-            {
-                await AnnotationShares.ShareWithOwnerAsync(context, UserId, transaction, ShareItemType.Debt, debtId,
-                    _timeProvider.UtcNow, cancellationToken);
-            }
+            debt = await VisibleAsync(context, all, debtId, mustChange: false, cancellationToken);
         }
 
-        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
+        await DebtPayments.PayAsync(context, UserId, transaction, debt, _timeProvider.UtcNow, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the debt paid by", "transaction", transactionId);
 

@@ -185,22 +185,12 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
             .SingleOrNotFoundAsync(x => x.Id == model.TransactionId, "transaction", cancellationToken);
 
         List<Guid> classificationIds = model.Classifications.Select(static x => x.ClassificationId).ToList();
-        List<Guid> sharedWithThem = await ChosenSharedIds(context).ToListAsync(cancellationToken);
-        List<CustomClassification> classifications = await context.CustomClassifications
-            .Where(x => classificationIds.Contains(x.Id) && (x.UserId == UserId || sharedWithThem.Contains(x.Id)))
-            .ToListAsync(cancellationToken);
+        List<Guid> sharedWithThem = await TransactionTags.SharedWithAsync(context, UserId, cancellationToken);
+        List<CustomClassification> classifications = await TransactionTags.UsableAsync(context, UserId,
+            classificationIds, sharedWithThem, cancellationToken);
+        await TransactionTags.AddAsync(context, UserId, transaction, classifications, sharedWithThem,
+            _timeProvider.UtcNow, cancellationToken);
 
-        foreach (CustomClassification classification in classifications)
-        {
-            transaction.Classify(classification, UserId, sharedWithThem);
-            if (classification.UserId == UserId)
-            {
-                await AnnotationShares.ShareWithOwnerAsync(context, UserId, transaction,
-                    ShareItemType.Classification, classification.Id, _timeProvider.UtcNow, cancellationToken);
-            }
-        }
-
-        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "tagged", "transaction", model.TransactionId);
     }

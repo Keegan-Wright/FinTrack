@@ -122,6 +122,33 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Choose_RemoveTags_ClosesAndRaisesIt()
+    {
+        // Arrange
+        bool removeTags = false;
+        Transaction transaction = TransactionListTests.Transaction("Coffee", -3.5m);
+        transaction.CustomTags = ["Treat"];
+        await OpenAsync(transaction, onRemoveTags: () => removeTags = true);
+
+        // Act
+        Button("Remove tags").Click();
+
+        // Assert
+        await Assert.That(removeTags).IsTrue();
+    }
+
+    [Test]
+    public async Task Render_NoOwnTags_DoesNotOfferToRemoveThem()
+    {
+        // Act
+        await OpenAsync(TransactionListTests.Transaction("Coffee", -3.5m));
+
+        // Assert
+        await Assert.That(_provider.FindAll("button").Select(static x => x.TextContent.Trim()))
+            .DoesNotContain("Remove tags");
+    }
+
+    [Test]
     public async Task Render_TagFromARule_SaysWhichRule()
     {
         // Arrange
@@ -371,7 +398,8 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
     private async Task OpenAsync(Transaction transaction, Action<TransferAction>? onTransferAction = null,
         Action? onAddTags = null, Action? onCreateRule = null, Func<string, Task<Transaction?>>? onHide = null,
-        Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null, Action? onExpectMoneyBack = null)
+        Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null, Action? onExpectMoneyBack = null,
+        Action? onRemoveTags = null)
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
@@ -380,6 +408,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
             { x => x.Transaction, transaction },
             { x => x.OnTransferAction, EventCallback.Factory.Create(this, onTransferAction ?? (_ => { })) },
             { x => x.OnAddTags, EventCallback.Factory.Create(this, onAddTags ?? (() => { })) },
+            { x => x.OnRemoveTags, EventCallback.Factory.Create(this, onRemoveTags ?? (() => { })) },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, onCreateRule ?? (() => { })) },
             { x => x.OnHideClassification, onHide },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, onPayDebt ?? (() => { })) },

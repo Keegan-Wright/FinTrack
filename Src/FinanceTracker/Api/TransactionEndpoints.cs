@@ -36,6 +36,13 @@ public static class TransactionEndpoints
                 .Validated<TransactionPageRequest>()
                 .ReadsOnly();
 
+            // One change to many, chosen or by filter. Not for a token, which only reads. 404 for a tag, bill or debt
+            // they can't use, 422 when the filter matches too many
+            transactions.MapPost("changes", async Task<Ok<ChangedTransactions>> (ChangeTransactions request,
+                        IBulkChangesService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeAsync(request, cancellationToken)))
+                .Validated<ChangeTransactions>();
+
             transactions.MapPost("{id:guid}/bank-classifications/hide", async Task<Ok<Transaction>> (Guid id,
                         ChangeBankClassification request, ITransactionsService service,
                         CancellationToken cancellationToken) =>

@@ -1,0 +1,201 @@
+@* Asks what a bulk change needs, e.g. which tags, and confirms it in the same step. Its button says what it'll do,
+   e.g. "Tag 48". *@
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.MoneyOwed
+@using FinanceTracker.Contracts.Transactions
+
+<MudDialog>
+    <TitleContent>@BulkChangeText.Title(Change, Count)</TitleContent>
+    <DialogContent>
+        <div class="ft-bulk-change">
+            @if (Change is BulkChange.AddTags or BulkChange.RemoveTags)
+            {
+                @if (Tags.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        You haven't made any tags yet.
+                        <MudLink Href="Classifications" Typo="Typo.body2">Add some</MudLink>
+                        first.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="ft-list ft-list--scroll">
+                        @foreach (Classification tag in Tags.OrderBy(static x => x.Tag))
+                        {
+                            <MudCheckBox T="bool" Value="@_tagIds.Contains(tag.ClassificationId)"
+                                         ValueChanged="@(on => Toggle(tag.ClassificationId, on))"
+                                         Label="@tag.Tag" Color="Color.Primary" Dense="true"/>
+                        }
+                    </div>
+                }
+            }
+            else if (Change == BulkChange.PayBill)
+            {
+                <MudSelect T="Guid" Label="Pays" @bind-Value="_billId" ToStringFunc="@(id => NameOf(Bills, id, "No bill"))"
+                           HelperText="Matching leaves them alone from now on">
+                    <MudSelectItem T="Guid" Value="@Guid.Empty">No bill</MudSelectItem>
+                    @foreach (TransactionLinkFilter bill in Bills)
+                    {
+                        <MudSelectItem T="Guid" Value="@bill.Id">@bill.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else if (Change == BulkChange.PayDebt)
+            {
+                <MudSelect T="Guid" Label="Pays off" @bind-Value="_debtId"
+                           ToStringFunc="@(id => NameOf(Debts, id, "No debt"))"
+                           HelperText="Matching leaves them alone from now on">
+                    <MudSelectItem T="Guid" Value="@Guid.Empty">No debt</MudSelectItem>
+                    @foreach (TransactionLinkFilter debt in Debts)
+                    {
+                        <MudSelectItem T="Guid" Value="@debt.Id">@debt.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else if (Change == BulkChange.ExpectMoneyBack)
+            {
+                <MudTextField T="string" @bind-Value="_from" Label="Who from" MaxLength="@ExpectMoneyBack.MaxFromLength"
+                              HelperText="So you know who to ask, e.g. a friend you paid for"/>
+            }
+            <MudText Typo="Typo.body2">@Summary</MudText>
+            @if (!string.IsNullOrEmpty(BulkChangeText.LeavesAlone(Change)))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@BulkChangeText.LeavesAlone(Change)</MudText>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanSubmit)" OnClick="@Submit">
+            @($"{BulkChangeText.Verb(Change)} {Count:n0}")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    /// <summary>
+    /// The dialog it's shown in.
+    /// </summary>
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// The change.
+    /// </summary>
+    [Parameter, EditorRequired] public BulkChange Change { get; set; }
+
+    /// <summary>
+    /// How many transactions it's for.
+    /// </summary>
+    [Parameter, EditorRequired] public int Count { get; set; }
+
+    /// <summary>
+    /// The tags the user can use, for adding or taking off.
+    /// </summary>
+    [Parameter] public IReadOnlyList<Classification> Tags { get; set; } = [];
+
+    /// <summary>
+    /// The bills the user can see.
+    /// </summary>
+    [Parameter] public IReadOnlyList<TransactionLinkFilter> Bills { get; set; } = [];
+
+    /// <summary>
+    /// The debts the user can see.
+    /// </summary>
+    [Parameter] public IReadOnlyList<TransactionLinkFilter> Debts { get; set; } = [];
+
+    private readonly HashSet<Guid> _tagIds = [];
+    private Guid _billId;
+    private Guid _debtId;
+    private string? _from;
+
+    /// <summary>
+    /// Whether it has what it needs, a tag for tags.
+    /// </summary>
+    private bool CanSubmit => Change is not (BulkChange.AddTags or BulkChange.RemoveTags) || _tagIds.Count > 0;
+
+    /// <summary>
+    /// What happens, e.g. <c>Each one gets these tags.</c>
+    /// </summary>
+    private string Summary => Change switch
+    {
+        BulkChange.AddTags => "Each one gets the tags chosen.",
+        BulkChange.RemoveTags => "The tags chosen come off each one.",
+        BulkChange.MarkAsTransfer => "They won't count as income or spending.",
+        BulkChange.MarkNotATransfer => "They'll count as income or spending.",
+        BulkChange.PayBill => "Each one counts towards the bill chosen.",
+        BulkChange.PayDebt => "Each one counts towards paying off the debt chosen.",
+        BulkChange.ExpectMoneyBack => "FinTrack ticks each one off when the money comes in.",
+        _ => string.Empty
+    };
+
+    /// <summary>
+    /// Ticks or unticks a tag.
+    /// </summary>
+    /// <param name="tagId">The tag.</param>
+    /// <param name="on">Whether it's ticked.</param>
+    private void Toggle(Guid tagId, bool on)
+    {
+        if (on)
+        {
+            _tagIds.Add(tagId);
+            return;
+        }
+
+        _tagIds.Remove(tagId);
+    }
+
+    /// <summary>
+    /// A bill's or debt's name in its picker, <paramref name="none"/> for none.
+    /// </summary>
+    /// <param name="items">The bills or debts.</param>
+    /// <param name="id">The one chosen, <see cref="Guid.Empty"/> for none.</param>
+    /// <param name="none">What none reads as.</param>
+    private static string NameOf(IReadOnlyList<TransactionLinkFilter> items, Guid id, string none)
+    {
+        if (id == Guid.Empty)
+        {
+            return none;
+        }
+
+        return items.FirstOrDefault(x => x.Id == id)?.Name ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Closes with the change, the transactions still to fill in.
+    /// </summary>
+    private void Submit()
+    {
+        ChangeTransactions change = new()
+        {
+            Change = Change,
+            TagIds = _tagIds.ToList(),
+            BillId = IdOrNone(_billId),
+            DebtId = IdOrNone(_debtId),
+            From = _from
+        };
+        MudDialog.Close(DialogResult.Ok(change));
+    }
+
+    /// <summary>
+    /// The id, null for <see cref="Guid.Empty"/>.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    private static Guid? IdOrNone(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        return id;
+    }
+
+    /// <summary>
+    /// Closes without changing anything.
+    /// </summary>
+    private void Cancel() => MudDialog.Cancel();
+
+}

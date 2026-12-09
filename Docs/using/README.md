@@ -1,6 +1,8 @@
 # Using FinTrack
 
 - [Getting started](getting-started.md). Connecting your bank, and what happens next.
+- [Changing many transactions at once](changing-many-transactions.md). Tagging, transfers, bills, debts and money
+  owed for many transactions in one go.
 - [Saved views](saved-views.md). Filters on the transactions page kept under a name, pinned to the dashboard or
   shared.
 - [Budgets](budgets.md). Monthly limits on your spending, and moving money between them when one runs over.

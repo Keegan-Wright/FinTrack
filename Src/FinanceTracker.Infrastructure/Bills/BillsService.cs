@@ -270,24 +270,14 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
-        if (payment.BillId is not { } billId)
+        // Their own, or one shared with them
+        VisibleItem<DomainBill>? bill = null;
+        if (payment.BillId is { } billId)
         {
-            transaction.PayNoBill(_timeProvider.UtcNow);
-        }
-        else
-        {
-            // Their own, or one shared with them. Their own is shared with the transaction's owner so they see its name
-            VisibleItem<DomainBill> bill = await VisibleAsync(context, billId, mustChange: false, cancellationToken);
-            transaction.PayBill(bill.Item, UserId, _timeProvider.UtcNow, sharedWithThem: !bill.IsOwn);
-
-            if (bill.IsOwn)
-            {
-                await AnnotationShares.ShareWithOwnerAsync(context, UserId, transaction, ShareItemType.Bill, billId,
-                    _timeProvider.UtcNow, cancellationToken);
-            }
+            bill = await VisibleAsync(context, billId, mustChange: false, cancellationToken);
         }
 
-        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
+        await BillPayments.PayAsync(context, UserId, transaction, bill, _timeProvider.UtcNow, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the bill paid by", "transaction", transactionId);
 
