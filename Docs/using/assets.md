@@ -1,16 +1,17 @@
 # Assets
 
-Your home, a pension or investments are often most of what you're worth, but a bank sync never sees them. Add them as
-assets on **Net worth** and FinTrack counts them at the values you give them.
+Your home, a pension or investments are often most of what you're worth, but a bank sync never sees them. Add them on
+**Assets**, under **Money**, and FinTrack counts them in your net worth at the values you give them.
 
 - [Adding an asset](#adding-an-asset)
 - [Updating its value](#updating-its-value)
 - [Reminders](#reminders)
 - [Changing or deleting one](#changing-or-deleting-one)
+- [Sharing an asset](#sharing-an-asset)
 
 ## Adding an asset
 
-On **Net worth**, press **Add an asset** and fill in:
+On **Assets**, press **Add an asset** and fill in:
 
 - **Name.** For example Home or Workplace pension.
 - **What it is.** Property, pension, investments, vehicle, cash or other.
@@ -18,8 +19,7 @@ On **Net worth**, press **Add an asset** and fill in:
   it from that day.
 - **Remind me to update its value.** On, every 3 months, to start with. See [Reminders](#reminders).
 
-Assets are values only. They never have transactions, and nothing is looked up for you. You type each value in, from a
-statement, a valuation or your own estimate.
+Nothing is looked up for you. You type each value in, from a statement, a valuation or your own estimate.
 
 ## Updating its value
 
@@ -27,14 +27,14 @@ Choose **Update value** from an asset's menu, or on its own page. Each value hol
 your net worth uses the latest value by each day. A past day goes into its history at that day. Giving a day that
 already has a value replaces it. A value can't be for a day after today.
 
-Press an asset's name to see its page its value over time, and every value you gave it, latest first. To take one
+Press an asset's name to see its own page, with its value over time and every value it's been given, latest first. To take one
 out, for example one typed in by mistake, press the bin beside it. The value before it then holds until the next.
 An asset keeps at least one value.
 
 ## Reminders
 
 Unless you turn it off, you're notified once an asset has gone the months you chose without a new value, for example
-"Time to update Home's value". Choose from 1 to 24 months. The asset also says **Due a new value** on **Net worth**.
+"Home is due a new value". Choose from 1 to 24 months. The asset also says **Due a new value** on **Assets**.
 It can be turned off for each channel under **Settings**, **Notifications**, as **An asset due a new value**.
 
 You're reminded once for each value. Giving it a new value starts the wait again. Reminders are checked after each
@@ -48,5 +48,15 @@ is kept.
 **Delete** takes it and its history away, and your net worth no longer counts it on any day. If you sold it, give it
 a value of 0 instead to keep its history.
 
-Assets are your own. They count in your net worth whichever view you choose, but aren't shared with anyone. They are
-in your [backup](your-data.md#backup).
+Your own assets are in your [backup](your-data.md#backup), but not those someone shares with you.
+
+## Sharing an asset
+
+A home you own with someone can be shared with them. Under **Settings**, **Sharing**, open the person and tick the
+asset on the **Assets** tab:
+
+- **See** lets them see it and its values. It counts in their net worth too, unless they choose **Just mine**.
+- **Change** also lets them edit it and give it new values. They're reminded when it's due one, and you see what
+  they changed under **Recent activity**.
+
+Only you can delete it. Their net worth names it with whose it is, for example "Home · Sam Smith's".

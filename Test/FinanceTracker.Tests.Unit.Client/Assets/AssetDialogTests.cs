@@ -3,7 +3,6 @@ using Bunit;
 using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Validation;
-using FinanceTracker.Tests.Unit.Client.NetWorth;
 using FluentValidation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -88,7 +87,7 @@ public class AssetDialogTests : ComponentTestBase
     public async Task Edit_StartsFromTheAssetAsItIs_AndHasNoValueToChange()
     {
         // Arrange
-        Asset asset = NetWorthPageTests.Asset("Car", 8_000m, AssetKind.Vehicle);
+        Asset asset = AssetsPageTests.Asset("Car", 8_000m, AssetKind.Vehicle);
         await OpenAsync(asset);
 
         // Act

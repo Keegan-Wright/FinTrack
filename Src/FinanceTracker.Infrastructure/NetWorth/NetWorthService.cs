@@ -9,6 +9,7 @@ using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -54,9 +55,10 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         List<NetWorthPoint> withShared = await WithSharedAccountsAsync(context, view, own, sharedDebts,
             cancellationToken);
 
-        // Their own, whichever view they chose, as their debts are
-        List<Asset> assets = await context.Assets.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
-        List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets);
+        // Their own, and those shared with them unless they chose Just mine
+        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, view.IsJustMine,
+            cancellationToken);
+        List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets.ConvertAll(static x => x.Item));
 
         if (history.Count == 0)
         {
@@ -238,11 +240,11 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     /// <param name="context">The context to work through.</param>
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="sharedDebts">The debts shared with the user.</param>
-    /// <param name="assets">The user's assets.</param>
+    /// <param name="assets">The assets the user sees.</param>
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<NetWorthItem>> BreakdownAsync(FinanceTrackerContext context, AccountsInView view,
-        SharedDebtsOwed sharedDebts, List<Asset> assets, DateOnly day, CancellationToken cancellationToken)
+        SharedDebtsOwed sharedDebts, List<VisibleItem<Asset>> assets, DateOnly day, CancellationToken cancellationToken)
     {
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.InView(view).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -282,13 +284,13 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
 
         items.AddRange(await DebtsAsync(context, day, cancellationToken));
 
-        // Those valued by then, an asset sold and valued at nothing left out
+        // Those valued by then, an asset sold and valued at nothing left out. Another person's says whose
         items.AddRange(assets
             .Select(x => new NetWorthItem
             {
-                Name = x.Name,
+                Name = SharedName(x.Item.Name, x.SharedBy),
                 Kind = NetWorthItemKind.Asset,
-                Amount = x.ValueOn(day) ?? 0
+                Amount = x.Item.ValueOn(day) ?? 0
             })
             .Where(static x => x.Amount > 0));
 
@@ -303,6 +305,21 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             .Where(static x => x.Amount < 0));
 
         return items.OrderByDescending(static x => Math.Abs(x.Amount)).ToList();
+    }
+
+    /// <summary>
+    /// Its name, saying whose when it's someone else's, e.g. <c>Home · Sam's</c>.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="sharedBy">Who shares it with the user, null when it's their own.</param>
+    private static string SharedName(string name, string? sharedBy)
+    {
+        if (sharedBy is null)
+        {
+            return name;
+        }
+
+        return $"{name} · {sharedBy}'s";
     }
 
     /// <summary>

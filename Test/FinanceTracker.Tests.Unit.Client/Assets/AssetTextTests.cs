@@ -1,6 +1,5 @@
 using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Contracts.Assets;
-using FinanceTracker.Tests.Unit.Client.NetWorth;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
 
@@ -11,8 +10,8 @@ public class AssetTextTests
     {
         // Arrange
         using CultureScope culture = new();
-        Asset reminded = NetWorthPageTests.Asset("Home", 250_000m);
-        Asset due = NetWorthPageTests.Asset("Pension", 40_000m, isUpdateDue: true);
+        Asset reminded = AssetsPageTests.Asset("Home", 250_000m);
+        Asset due = AssetsPageTests.Asset("Pension", 40_000m, isUpdateDue: true);
         Asset monthly = new()
         {
             Name = "Shares", RemindEveryMonths = 1, UpdateDueOn = new DateOnly(2026, 12, 2),

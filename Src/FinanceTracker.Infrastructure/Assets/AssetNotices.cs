@@ -4,6 +4,7 @@ using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Notifications;
+using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -11,7 +12,8 @@ namespace FinanceTracker.Infrastructure.Assets;
 
 /// <summary>
 /// After each sync, reminds the current user to update an asset's value once it's gone as many months without one as
-/// they asked, e.g. their pension every 3 months. Said once for each value, so a new value starts the wait again.
+/// its owner asked, e.g. their pension every 3 months. Their own, and those shared with them that they can change. Said
+/// once for each value, so a new value starts the wait again.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<ISyncNotices>]
@@ -20,7 +22,7 @@ public sealed class AssetNotices : ServiceBase<AssetNotices>, ISyncNotices
     /// <summary>
     /// Where assets are updated.
     /// </summary>
-    public const string NetWorthLink = "NetWorth";
+    public const string AssetsLink = "Assets";
 
     private readonly TimeProvider _timeProvider;
     private readonly INotifier _notifier;
@@ -43,22 +45,23 @@ public sealed class AssetNotices : ServiceBase<AssetNotices>, ISyncNotices
     public async Task NotifyAsync(CancellationToken cancellationToken)
     {
         DateOnly today = _timeProvider.Today;
-        List<Asset> assets;
+        List<VisibleItem<Asset>> assets;
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            assets = await context.Assets.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
+            assets = await SharedAssets.ForAsync(context, UserId, justMine: false, cancellationToken);
         }
 
-        foreach (Asset asset in assets.Where(x => x.IsUpdateDue(today)))
+        foreach (VisibleItem<Asset> visible in assets.Where(x => x.CanChange && x.Item.IsUpdateDue(today)))
         {
             // The title says no amount, the message does
-            string title = $"Time to update {asset.Name}'s value";
+            Asset asset = visible.Item;
+            string title = $"{NoticeText.Named(asset.Name, visible.SharedBy)} is due a new value";
             await _notifier.NotifyWithAmountsAsync(NotificationKind.AssetValueDue,
                 $"asset-value:{asset.Id:N}:{asset.Latest.On:yyyyMMdd}", title, title,
                 $"It was last valued at {NoticeText.Money(asset.Latest.Value)} on " +
-                $"{NoticeText.Day(asset.Latest.On)}. Update it on the Net worth page so your net worth stays right.",
-                NetWorthLink, cancellationToken);
+                $"{NoticeText.Day(asset.Latest.On)}. Update it so your net worth stays right.", AssetsLink,
+                cancellationToken);
         }
     }
 }

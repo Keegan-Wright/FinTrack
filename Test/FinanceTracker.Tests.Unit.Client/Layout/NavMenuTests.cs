@@ -31,7 +31,7 @@ public class NavMenuTests : ComponentTestBase
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(LinksUnder(cut, "Money"))
                 .IsEquivalentTo([
-                        "Accounts", "Transactions", "Budgets", "SavingsGoals", "Bills", "Debts", "Owed", "SettleUp",
+                        "Accounts", "Transactions", "Budgets", "SavingsGoals", "Bills", "Debts", "Assets", "Owed", "SettleUp",
                         "Classifications", "Rules", "Calendar"
                     ],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);

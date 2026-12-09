@@ -1,6 +1,6 @@
-@page "/NetWorth/Assets/{Id:guid}"
-@* One asset, from IAssetsService. What it's worth, how that's moved over time, and each value the user gave it. A value
-   typed in by mistake can be taken out. *@
+@page "/Assets/{Id:guid}"
+@* One asset, from IAssetsService. What it's worth, how that's moved over time, and each value given it. When the user
+   can change it, a value typed in by mistake can be taken out. Someone else's says whose. *@
 @using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts
@@ -19,10 +19,10 @@
 <PageTitle>FinTrack - @Title</PageTitle>
 <PageHeader Title="@Title" Subtitle="@Subtitle">
     <Actions>
-        <MudButton Href="NetWorth" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack">
-            Net worth
+        <MudButton Href="Assets" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack">
+            All assets
         </MudButton>
-        @if (Detail is not null)
+        @if (Detail is { CanChange: true })
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Update"
                        OnClick="@UpdateValueAsync">Update value
@@ -31,7 +31,11 @@
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Detail.Name}")">
                 <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@EditAsync">Edit</MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@DeleteAsync">Delete</MudMenuItem>
+                @* Only its owner deletes it *@
+                @if (Detail.SharedBy is null)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@DeleteAsync">Delete</MudMenuItem>
+                }
             </MudMenu>
         }
     </Actions>
@@ -42,7 +46,7 @@
     <Section>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
             That asset doesn't exist any more.
-            <MudLink Href="NetWorth" Typo="Typo.body2">Back to your net worth</MudLink>
+            <MudLink Href="Assets" Typo="Typo.body2">Back to your assets</MudLink>
         </MudText>
     </Section>
 }
@@ -57,7 +61,12 @@ else
             </Stat>
         </StatStrip>
 
-        @if (asset.IsUpdateDue)
+        @if (AssetText.Shared(asset) is { } shared)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@shared</MudText>
+        }
+
+        @if (asset.IsUpdateDue && asset.CanChange)
         {
             <MudAlert Severity="Severity.Warning" Dense="true">
                 It's been a while since you valued it. Update its value to keep your net worth right.
@@ -88,7 +97,7 @@ else
                         </div>
                         <div class="ft-list__end ft-asset-value__end">
                             <MoneyText Value="@value.Value"/>
-                            @if (asset.Values.Count > 1)
+                            @if (asset.CanChange && asset.Values.Count > 1)
                             {
                                 <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
                                                aria-label="@($"Remove the value from {AssetText.Day(value.On)}")"
@@ -287,7 +296,7 @@ else
     }
 
     /// <summary>
-    /// Deletes it once the user confirms, then goes back to net worth.
+    /// Deletes it once the user confirms, then goes back to the assets.
     /// </summary>
     private async Task DeleteAsync()
     {
@@ -302,7 +311,7 @@ else
             SetLoadingState(true, "Deleting");
             await AssetsService.DeleteAssetAsync(asset.Id, PageCancellation);
             Snackbar.Add($"{asset.Name} deleted", Severity.Success);
-            NavigationManager.NavigateTo("NetWorth");
+            NavigationManager.NavigateTo("Assets");
         }
         catch (Exception)
         {

@@ -48,5 +48,10 @@ public enum SharedItemKind
     /// <summary>
     /// A saved view of the transactions page. Its filters run over what the other person can see.
     /// </summary>
-    SavedView = 7
+    SavedView = 7,
+
+    /// <summary>
+    /// Something the owner values themselves, such as their home. Counted in the other person's net worth.
+    /// </summary>
+    Asset = 8
 }

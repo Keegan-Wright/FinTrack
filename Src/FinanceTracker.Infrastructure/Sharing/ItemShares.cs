@@ -331,6 +331,7 @@ internal static class ItemShares
         SharedItemKind.SavingsGoal => ShareItemType.SavingsGoal,
         SharedItemKind.CalendarEvent => ShareItemType.CalendarEvent,
         SharedItemKind.SavedView => ShareItemType.SavedView,
+        SharedItemKind.Asset => ShareItemType.Asset,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -348,12 +349,13 @@ internal static class ItemShares
         ShareItemType.SavingsGoal => SharedItemKind.SavingsGoal,
         ShareItemType.CalendarEvent => SharedItemKind.CalendarEvent,
         ShareItemType.SavedView => SharedItemKind.SavedView,
+        ShareItemType.Asset => SharedItemKind.Asset,
         _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, null)
     };
 
     /// <summary>
     /// What <paramref name="userId"/> can share besides accounts, each by name. That's their tags, rules, bills,
-    /// debts, budgets, goals, calendar events and saved views.
+    /// debts, budgets, goals, calendar events, saved views and assets.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
@@ -385,6 +387,9 @@ internal static class ItemShares
         var views = await context.SavedViews.OwnedBy(userId).AsNoTracking()
             .Select(static x => new { x.Id, x.Name })
             .ToListAsync(cancellationToken);
+        var assets = await context.Assets.OwnedBy(userId).AsNoTracking()
+            .Select(static x => new { x.Id, x.Name })
+            .ToListAsync(cancellationToken);
 
         return
         [
@@ -395,7 +400,8 @@ internal static class ItemShares
             .. ByName(ShareItemType.Budget, budgets.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.SavingsGoal, goals.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.CalendarEvent, events.Select(static x => (x.Id, x.Name))),
-            .. ByName(ShareItemType.SavedView, views.Select(static x => (x.Id, x.Name)))
+            .. ByName(ShareItemType.SavedView, views.Select(static x => (x.Id, x.Name))),
+            .. ByName(ShareItemType.Asset, assets.Select(static x => (x.Id, x.Name)))
         ];
     }
 

@@ -56,6 +56,19 @@ public class Asset
     public bool IsUpdateDue { get; init; }
 
     /// <summary>
+    /// The first and last name of whoever shares it with the user, null when it's their own.
+    /// </summary>
+    [Description("Who shares the asset with the user, empty when it's their own")]
+    public string? SharedBy { get; init; }
+
+    /// <summary>
+    /// Whether the user can edit it and update its value. That's their own, or one shared with changes allowed. Only
+    /// its owner deletes it.
+    /// </summary>
+    [Description("Whether the user can edit the asset and update its value")]
+    public bool CanChange { get; init; } = true;
+
+    /// <summary>
     /// Its values, oldest first. Each holds from its day until the next.
     /// </summary>
     [Description("The asset's values, oldest first")]

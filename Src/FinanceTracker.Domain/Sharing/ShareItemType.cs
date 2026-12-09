@@ -51,5 +51,11 @@ public enum ShareItemType
     /// A saved view of the transactions page, chosen. Its filters run over what the other person can see, so sharing
     /// one never shares transactions.
     /// </summary>
-    SavedView = 8
+    SavedView = 8,
+
+    /// <summary>
+    /// Something the owner values themselves, such as their home, chosen. Counted in the other person's net worth in
+    /// their household view.
+    /// </summary>
+    Asset = 9
 }

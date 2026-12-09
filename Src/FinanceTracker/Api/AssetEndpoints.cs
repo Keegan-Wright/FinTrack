@@ -14,9 +14,9 @@ public static class AssetEndpoints
     extension(RouteGroupBuilder api)
     {
         /// <summary>
-        /// <see cref="IAssetsService"/> at <see cref="ApiRoutes.Assets"/>. Ids that don't exist or aren't the user's,
-        /// and days an asset has no value for, answer 404. A value for a day after today, or taking away an asset's
-        /// only value, answers 422.
+        /// <see cref="IAssetsService"/> at <see cref="ApiRoutes.Assets"/>. Ids the user can't see, or can't change
+        /// when changing one, and days an asset has no value for, answer 404. A value for a day after today, or taking
+        /// away an asset's only value, answers 422.
         /// </summary>
         public RouteGroupBuilder MapAssetEndpoints()
         {

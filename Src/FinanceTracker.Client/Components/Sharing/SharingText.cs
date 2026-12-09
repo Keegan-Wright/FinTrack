@@ -31,6 +31,7 @@ public static class SharingText
         SharedItemKind.SavingsGoal => "Goal",
         SharedItemKind.CalendarEvent => "Event",
         SharedItemKind.SavedView => "View",
+        SharedItemKind.Asset => "Asset",
         _ => "Item"
     };
 
@@ -80,6 +81,7 @@ public static class SharingText
         AddCount(parts, shares, SharedItemKind.SavingsGoal, "goal");
         AddCount(parts, shares, SharedItemKind.CalendarEvent, "event");
         AddCount(parts, shares, SharedItemKind.SavedView, "view");
+        AddCount(parts, shares, SharedItemKind.Asset, "asset");
         if (parts.Count == 0)
         {
             return $"Nothing shared with {shares.Name}";

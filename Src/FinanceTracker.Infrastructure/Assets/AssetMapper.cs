@@ -1,3 +1,4 @@
+using FinanceTracker.Infrastructure.Sharing;
 using ContractAsset = FinanceTracker.Contracts.Assets.Asset;
 using ContractAssetKind = FinanceTracker.Contracts.Assets.AssetKind;
 using ContractAssetValue = FinanceTracker.Contracts.Assets.AssetValue;
@@ -14,20 +15,26 @@ internal static class AssetMapper
     /// <summary>
     /// The asset as the API sends it.
     /// </summary>
-    /// <param name="asset">The asset.</param>
+    /// <param name="visible">The asset, and how the user sees it.</param>
     /// <param name="today">Today where the user is, to say whether its value is due an update.</param>
-    public static ContractAsset ToContract(DomainAsset asset, DateOnly today) => new()
+    public static ContractAsset ToContract(VisibleItem<DomainAsset> visible, DateOnly today)
     {
-        Id = asset.Id,
-        Name = asset.Name,
-        Kind = ToContract(asset.Kind),
-        Value = asset.Latest.Value,
-        ValuedOn = asset.Latest.On,
-        RemindEveryMonths = asset.RemindEveryMonths,
-        UpdateDueOn = asset.UpdateDueOn,
-        IsUpdateDue = asset.IsUpdateDue(today),
-        Values = asset.Values.Select(static x => new ContractAssetValue { On = x.On, Value = x.Value }).ToList()
-    };
+        DomainAsset asset = visible.Item;
+        return new ContractAsset
+        {
+            Id = asset.Id,
+            Name = asset.Name,
+            Kind = ToContract(asset.Kind),
+            Value = asset.Latest.Value,
+            ValuedOn = asset.Latest.On,
+            RemindEveryMonths = asset.RemindEveryMonths,
+            UpdateDueOn = asset.UpdateDueOn,
+            IsUpdateDue = asset.IsUpdateDue(today),
+            SharedBy = visible.SharedBy,
+            CanChange = visible.CanChange,
+            Values = asset.Values.Select(static x => new ContractAssetValue { On = x.On, Value = x.Value }).ToList()
+        };
+    }
 
     /// <summary>
     /// The kind as the API sends it.

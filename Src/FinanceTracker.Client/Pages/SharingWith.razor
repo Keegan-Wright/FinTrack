@@ -104,6 +104,18 @@ else
                     @ItemList(SharedItemKind.Debt, "debts", "You haven't any debts yet.")
                 </div>
             </MudTabPanel>
+            <MudTabPanel Text="@ItemsTabText("Assets", SharedItemKind.Asset)">
+                <div class="ft-sharing-with__tab">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Tick the assets @Shares.Name can see, such as a home you own together. Shared assets count in
+                        their net worth too.
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        <strong>Change</strong> also lets them edit them and update their values.
+                    </MudText>
+                    @ItemList(SharedItemKind.Asset, "assets", "You haven't added any assets yet.")
+                </div>
+            </MudTabPanel>
             <MudTabPanel Text="@ItemsTabText("Budgets", SharedItemKind.Budget)">
                 <div class="ft-sharing-with__tab">
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">

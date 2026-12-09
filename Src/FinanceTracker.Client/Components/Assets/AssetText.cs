@@ -90,6 +90,25 @@ public static class AssetText
     }
 
     /// <summary>
+    /// Whose it is and what the user can do with it, e.g. <c>Jane Doe's · you can change it</c>, null for their own.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static string? Shared(Asset asset)
+    {
+        if (asset.SharedBy is not { } sharedBy)
+        {
+            return null;
+        }
+
+        if (asset.CanChange)
+        {
+            return $"{sharedBy}'s · you can change it";
+        }
+
+        return $"{sharedBy}'s · you can see it";
+    }
+
+    /// <summary>
     /// The day, e.g. <c>3 Oct 2026</c>.
     /// </summary>
     /// <param name="day">The day.</param>

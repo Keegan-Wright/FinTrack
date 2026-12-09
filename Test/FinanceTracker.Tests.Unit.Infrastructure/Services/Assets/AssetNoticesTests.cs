@@ -33,9 +33,9 @@ public class AssetNoticesTests : InfrastructureTestBase
 
         // Assert
         await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.AssetValueDue,
-            $"asset-value:{pension.Id:N}:20260802", "Time to update Pension's value", "Time to update Pension's value",
-            "It was last valued at £40,000.00 on 2 August. Update it on the Net worth page so your net worth stays right.",
-            AssetNotices.NetWorthLink, Arg.Any<CancellationToken>());
+            $"asset-value:{pension.Id:N}:20260802", "Pension is due a new value", "Pension is due a new value",
+            "It was last valued at £40,000.00 on 2 August. Update it so your net worth stays right.",
+            AssetNotices.AssetsLink, Arg.Any<CancellationToken>());
     }
 
     [Test]

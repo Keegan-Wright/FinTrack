@@ -53,5 +53,10 @@ public enum SharedThing
     /// <summary>
     /// A saved view of the transactions page.
     /// </summary>
-    SavedView = 9
+    SavedView = 9,
+
+    /// <summary>
+    /// An asset, e.g. given a new value.
+    /// </summary>
+    Asset = 10
 }

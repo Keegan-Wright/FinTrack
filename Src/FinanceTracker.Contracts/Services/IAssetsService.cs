@@ -4,19 +4,20 @@ namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
 /// What the signed in user owns that isn't synced, e.g. their home or a pension, and what each is worth over time.
-/// Net worth counts each from its first value on, see <see cref="INetWorthService"/>.
+/// Net worth counts each from its first value on, see <see cref="INetWorthService"/>. Their own, and those another
+/// person shares with them. A shared one is changed only when its owner allows changes, and deleted only by its owner.
 /// </summary>
 public interface IAssetsService
 {
     /// <summary>
-    /// All of the user's assets, by name.
+    /// All of the user's assets and those shared with them, by name.
     /// </summary>
     IAsyncEnumerable<Asset> GetAssetsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// One of the user's assets.
+    /// One of the user's assets, or one shared with them.
     /// </summary>
-    /// <exception cref="NotFoundException">The user has no asset with <paramref name="id"/>.</exception>
+    /// <exception cref="NotFoundException">The user can't see an asset with <paramref name="id"/>.</exception>
     Task<Asset> GetAssetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
@@ -32,8 +33,9 @@ public interface IAssetsService
     /// Changes one of the user's assets' name, kind and reminder. Validate the request with
     /// <see cref="Validation.SaveAssetValidator"/> first.
     /// </summary>
-    /// <exception cref="NotFoundException">The user has no asset with <paramref name="id"/>.</exception>
-    /// <exception cref="NameTakenException">The user already has another asset called that, in any case.</exception>
+    /// <exception cref="NotFoundException">The user can't change an asset with <paramref name="id"/>.</exception>
+    /// <exception cref="NameTakenException">Its owner already has another asset called that, in any case.
+    /// </exception>
     Task<Asset> UpdateAssetAsync(Guid id, SaveAsset asset, CancellationToken cancellationToken);
 
     /// <summary>
@@ -47,7 +49,7 @@ public interface IAssetsService
     /// Validate the request with <see cref="Validation.SetAssetValueValidator"/> first.
     /// </summary>
     /// <returns>The asset as it is now.</returns>
-    /// <exception cref="NotFoundException">The user has no asset with <paramref name="id"/>.</exception>
+    /// <exception cref="NotFoundException">The user can't change an asset with <paramref name="id"/>.</exception>
     /// <exception cref="InvalidOperationException">The day is after today.</exception>
     Task<Asset> SetValueAsync(Guid id, SetAssetValue value, CancellationToken cancellationToken);
 
@@ -55,8 +57,8 @@ public interface IAssetsService
     /// Takes the value given for <paramref name="on"/> out of one of the user's assets' history.
     /// </summary>
     /// <returns>The asset as it is now.</returns>
-    /// <exception cref="NotFoundException">The user has no asset with <paramref name="id"/>, or it has no value for
-    /// that day.</exception>
+    /// <exception cref="NotFoundException">The user can't change an asset with <paramref name="id"/>, or it has no
+    /// value for that day.</exception>
     /// <exception cref="InvalidOperationException">It's the asset's only value.</exception>
     Task<Asset> RemoveValueAsync(Guid id, DateOnly on, CancellationToken cancellationToken);
 }

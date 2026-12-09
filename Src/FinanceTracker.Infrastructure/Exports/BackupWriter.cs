@@ -186,9 +186,9 @@ public sealed class BackupWriter : IBackupWriter
         files["net-worth.json"] = await WriteOneAsync(zip, "net-worth.json",
             await _netWorthService.GetNetWorthAsync(from: null, cancellationToken), cancellationToken);
 
-        // With each one's history of values, which can't be rebuilt from anything else
-        files["assets.json"] = await WriteListAsync(zip, "assets.json", _assetsService.GetAssetsAsync(cancellationToken),
-            cancellationToken);
+        // Their own, not those someone else shares with them, each with its history of values
+        files["assets.json"] = await WriteListAsync(zip, "assets.json",
+            _assetsService.GetAssetsAsync(cancellationToken).Where(static x => x.SharedBy is null), cancellationToken);
 
         files["balance-history.json"] = await WriteListAsync(zip, "balance-history.json",
             _netWorthService.GetBalanceHistoriesAsync(from: null, cancellationToken), cancellationToken);

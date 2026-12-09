@@ -1,20 +1,15 @@
 @page "/NetWorth"
 @* What the user has less what they owe, over time. Today's figure and how it's changed, a chart over the chosen range,
-   the accounts, cards, debts and assets that make it up, and the assets the user values themselves. Days before
-   FinTrack synced are worked out from transactions. *@
+   and the accounts, cards, debts and assets that make it up. Assets are added and valued on their own page. Days
+   before FinTrack synced are worked out from transactions. *@
 @using System.Globalization
-@using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.NetWorth
-@using FinanceTracker.Contracts
-@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.NetWorth
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
 
 @attribute [Authorize]
 @inject INetWorthService NetWorthService
-@inject IAssetsService AssetsService
-@inject IDialogService DialogService
 @inject TimeProvider TimeProvider
 @inject ISnackbar Snackbar
 
@@ -52,7 +47,7 @@
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
                 Your net worth starts building up from your first sync. Connect a bank on the Accounts page, or add
-                something you own below.
+                something you own on the <MudLink Href="Assets" Typo="Typo.body2">Assets</MudLink> page.
             </MudText>
         }
         else
@@ -64,51 +59,33 @@
     @if (Latest is { } today)
     {
         <Section Title="What makes it up" Caption="@($"On {Day(today.Date)}, largest first")">
-            <div class="ft-list">
-                @foreach (NetWorthItem item in History!.Breakdown)
-                {
-                    <div class="ft-list__row">
-                        <MudIcon Icon="@NetWorthText.KindIcon(item.Kind)" Size="Size.Small" Class="mud-text-secondary"/>
-                        <div class="ft-list__main">
-                            <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @NetWorthText.KindName(item.Kind)
-                            </MudText>
-                        </div>
-                        <div class="ft-list__end">
-                            <MoneyText Value="@item.Amount" Signed="true"/>
-                        </div>
-                    </div>
-                }
-            </div>
-        </Section>
-    }
-
-    <Section Title="Assets" Caption="What you own that FinTrack can't sync, at the values you give it">
-        <Actions>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
-                       Size="Size.Small" OnClick="@AddAssetAsync">Add an asset
-            </MudButton>
-        </Actions>
-        <ChildContent>
-            @if (AssetList is null or { Count: 0 })
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    None yet. Add your home, a pension or investments to count them in your net worth.
-                </MudText>
-            }
-            else
-            {
+            <Actions>
+                <MudButton Href="Assets" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Home">Your assets
+                </MudButton>
+            </Actions>
+            <ChildContent>
                 <div class="ft-list">
-                    @foreach (Asset asset in AssetList)
+                    @foreach (NetWorthItem item in History!.Breakdown)
                     {
-                        <AssetRow @key="asset.Id" Asset="@asset" OnUpdateValue="@(() => UpdateValueAsync(asset))"
-                                  OnEdit="@(() => EditAssetAsync(asset))" OnDelete="@(() => DeleteAssetAsync(asset))"/>
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@NetWorthText.KindIcon(item.Kind)" Size="Size.Small"
+                                     Class="mud-text-secondary"/>
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @NetWorthText.KindName(item.Kind)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@item.Amount" Signed="true"/>
+                            </div>
+                        </div>
                     }
                 </div>
-            }
-        </ChildContent>
-    </Section>
+            </ChildContent>
+        </Section>
+    }
 </div>
 
 @code {
@@ -123,12 +100,6 @@
     /// </summary>
     [PersistentState]
     public NetWorthHistory? History { get; set; }
-
-    /// <summary>
-    /// The user's assets, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
-    /// </summary>
-    [PersistentState]
-    public List<Asset>? AssetList { get; set; }
 
     private int _months = 6;
     private NetWorthHistory? _pointsFrom;
@@ -150,8 +121,6 @@
         await base.OnInitializedAsync();
         History = await LoadOnceAsync(History, "Totting up your net worth",
             cancellationToken => NetWorthService.GetNetWorthAsync(From(_months), cancellationToken));
-        AssetList = await LoadOnceAsync(AssetList, "Totting up your net worth", cancellationToken =>
-            AssetsService.GetAssetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
     }
 
     /// <inheritdoc/>
@@ -163,107 +132,7 @@
     protected override async Task OnSyncedAsync()
     {
         History = await NetWorthService.GetNetWorthAsync(From(_months), PageCancellation);
-        AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
         BuildPoints();
-    }
-
-    /// <summary>
-    /// Today where the user is.
-    /// </summary>
-    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
-
-    /// <summary>
-    /// Adds an asset from the dialog.
-    /// </summary>
-    private async Task AddAssetAsync()
-    {
-        if (await AssetDialogs.AskForAssetAsync(DialogService, null, Today) is not NewAsset asset)
-        {
-            return;
-        }
-
-        await SaveAssetAsync($"{asset.Name} added", () => AssetsService.AddAssetAsync(asset, PageCancellation));
-    }
-
-    /// <summary>
-    /// Gives an asset a new value from the dialog.
-    /// </summary>
-    /// <param name="asset">The asset.</param>
-    private async Task UpdateValueAsync(Asset asset)
-    {
-        SetAssetValue? value = await AssetDialogs.AskForValueAsync(DialogService, asset, Today);
-        if (value is null)
-        {
-            return;
-        }
-
-        await SaveAssetAsync($"{asset.Name}'s value saved",
-            () => AssetsService.SetValueAsync(asset.Id, value, PageCancellation));
-    }
-
-    /// <summary>
-    /// Changes an asset in the dialog.
-    /// </summary>
-    /// <param name="existing">The asset.</param>
-    private async Task EditAssetAsync(Asset existing)
-    {
-        SaveAsset? asset = await AssetDialogs.AskForAssetAsync(DialogService, existing, Today);
-        if (asset is null)
-        {
-            return;
-        }
-
-        await SaveAssetAsync($"{asset.Name} saved",
-            () => AssetsService.UpdateAssetAsync(existing.Id, asset, PageCancellation));
-    }
-
-    /// <summary>
-    /// Deletes an asset once the user confirms.
-    /// </summary>
-    /// <param name="asset">The asset.</param>
-    private async Task DeleteAssetAsync(Asset asset)
-    {
-        if (!await AssetDialogs.ConfirmDeleteAsync(DialogService, asset))
-        {
-            return;
-        }
-
-        await SaveAssetAsync($"{asset.Name} deleted",
-            () => AssetsService.DeleteAssetAsync(asset.Id, PageCancellation));
-    }
-
-    /// <summary>
-    /// Makes a change to the assets, then reloads them and net worth, which counts them.
-    /// </summary>
-    /// <param name="done">What's said once it's saved.</param>
-    /// <param name="change">The change.</param>
-    private async Task SaveAssetAsync(string done, Func<Task> change)
-    {
-        try
-        {
-            SetLoadingState(true, "Saving");
-            await change();
-            AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
-            History = await NetWorthService.GetNetWorthAsync(From(_months), PageCancellation);
-            BuildPoints();
-            Snackbar.Add(done, Severity.Success);
-        }
-        catch (NameTakenException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
-        }
-        catch (RuleBrokenException ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Warning);
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Couldn't save that, try again", Severity.Error);
-        }
-        finally
-        {
-            SetLoadingState(false);
-        }
     }
 
     /// <summary>
