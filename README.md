@@ -27,8 +27,8 @@ goes and plan what's coming.
 
 - **Bank sync.** UK bank accounts and credit cards through TrueLayer, synced on a schedule.
 - **Transfers.** Moves between your own accounts are matched, so they don't count as spending.
-- **Rules.** Tag transactions, mark transfers, and link bills and debts automatically. Preview a rule before applying
-  it.
+- **Rules.** Tag, split and note transactions, mark transfers, and link bills and debts automatically. Preview a rule
+  before applying it.
 - **Bills and subscriptions.** Standing orders and direct debits become bills, and repeat payments are suggested as
   subscriptions.
 - **Budgets.** Monthly limits on your tags, your accounts or both, e.g. a joint account as a whole, with rollover, and following your pay day if you like.

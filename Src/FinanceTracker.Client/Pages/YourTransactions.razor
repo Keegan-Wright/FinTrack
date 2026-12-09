@@ -3,17 +3,21 @@
    server, in the browser only, as a long history is too big to send whole. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Client.Components.BulkChanges
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Components.MoneyOwed
 @using FinanceTracker.Client.Components.Rules
+@using FinanceTracker.Client.Components.SavedViews
 @using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.MoneyOwed
+@using FinanceTracker.Contracts.SavedViews
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -30,6 +34,8 @@
 @inject IMoneyOwedService MoneyOwedService
 @inject IHouseholdMemberService HouseholdMemberService
 @inject ISavingsGoalsService SavingsGoalsService
+@inject ISavedViewsService SavedViewsService
+@inject IBulkChangesService BulkChangesService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
 @inject IExportsService ExportsService
@@ -40,6 +46,11 @@
 <PageHeader Title="Transactions" Subtitle="@Subtitle">
     <Actions>
         <SharingViewSwitch/>
+        @if (!_choosing)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Checklist"
+                       Disabled="@(_totalCount is null or 0)" OnClick="@StartChoosing">Select</MudButton>
+        }
     </Actions>
     <FileActions>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
@@ -48,7 +59,7 @@
         </MudButton>
     </FileActions>
     <ChildContent>
-        <TransactionFilters TransactionTagFilterItems="@Filters.Tags"
+        <TransactionFilters @key="@_filtersKey" TransactionTagFilterItems="@Filters.Tags"
                             AccountFilterItems="@Filters.Accounts"
                             CategoryFilterItems="@Filters.Categories"
                             ProviderFilterItems="@Filters.Providers"
@@ -57,16 +68,29 @@
                             DebtFilterItems="@Filters.Debts"
                             SavingsGoalFilterItems="@Filters.SavingsGoals"
                             Initial="@_filters"
-                            SearchTransactions="@SearchTransactionsAsync"/>
+                            SearchTransactions="@SearchTransactionsAsync">
+            <Start>
+                <SavedViewsMenu Views="@Views" Current="@_currentView" HasChanges="@ViewHasChanges"
+                                Open="@OpenViewAsync" Save="@SaveViewAsync" SaveChanges="@SaveViewChangesAsync"
+                                Rename="@RenameViewAsync" Pin="@PinViewAsync" Delete="@DeleteViewAsync"/>
+            </Start>
+        </TransactionFilters>
     </ChildContent>
 </PageHeader>
+
+@if (_choosing)
+{
+    <BulkChangeBar SelectedCount="@_chosen.Count" AllMatching="@_allMatching" TotalCount="@(_totalCount ?? 0)"
+                   SelectAllMatching="@ChooseAllMatching" Change="@BulkChangeAsync" Done="@StopChoosing"/>
+}
 
 <LoadingFrame Loading="@_loading" Message="Fetching every last penny" MinHeight="320" Cover="false">
     @* A grid stacks every column into a tall card on a phone, so phones get a compact list instead. Each loads what
        it shows once it's shown, and the next page as it scrolls towards the end, see TransactionPages *@
     <MudHidden Breakpoint="Breakpoint.Xs" Invert="true" HiddenChanged="@PhoneListHiddenChanged">
         <Section>
-            <TransactionList @ref="_list" Load="@LoadListRangeAsync" OnSelect="@ShowDetailsAsync"/>
+            <TransactionList @ref="_list" Load="@LoadListRangeAsync" OnSelect="@ShowDetailsAsync"
+                             Choosing="@_choosing" IsChosen="@IsChosen" OnToggle="@Toggle"/>
         </Section>
     </MudHidden>
 
@@ -89,6 +113,15 @@
                          RowStyleFunc="@RowPosition"
                          Class="ft-grid ft-transactions-grid">
                 <Columns>
+                    <TemplateColumn T="Transaction" Title="" Sortable="false" Hideable="false"
+                                    Hidden="@(!_choosing)" HeaderClass="ft-transactions__tick">
+                        <CellTemplate>
+                            <MudCheckBox T="bool" Value="@IsChosen(context.Item)" Disabled="@_allMatching"
+                                         ValueChanged="@(_ => Toggle(context.Item))" Dense="true"
+                                         Color="Color.Primary"
+                                         aria-label="@($"Select {context.Item.Description}")"/>
+                        </CellTemplate>
+                    </TemplateColumn>
                     <PropertyColumn Property="x => x.TransactionTime" Title="Date" Sortable="true"
                                     HeaderClass="ft-transactions__date">
                         <CellTemplate>
@@ -106,6 +139,12 @@
                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
                                          Class="ml-2">Pending
                                 </MudChip>
+                            }
+                            @if (context.Item.Note is { } note)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-transactions__note">
+                                    @note
+                                </MudText>
                             }
                         </CellTemplate>
                     </PropertyColumn>
@@ -173,8 +212,19 @@
                                         <MudMenuItem Icon="@Icons.Material.Outlined.Sell"
                                                      OnClick="@(() => AddClassificationsAsync(context.Item))">Add tags
                                         </MudMenuItem>
+                                        @if (context.Item.CustomTags.Count > 0)
+                                        {
+                                            <MudMenuItem Icon="@Icons.Material.Outlined.LabelOff"
+                                                         OnClick="@(() => RemoveClassificationsAsync(context.Item))">
+                                                Remove tags
+                                            </MudMenuItem>
+                                        }
                                     }
 
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.StickyNote2"
+                                                 OnClick="@(() => EditNoteAsync(context.Item))">
+                                        @NoteText.ActionLabel(context.Item.Note)
+                                    </MudMenuItem>
                                     <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
                                                  Disabled="@context.Item.Pending"
                                                  OnClick="@(() => SplitAsync(context.Item))">
@@ -246,6 +296,22 @@
     public TransactionFilterOptions? FilterOptions { get; set; }
 
     /// <summary>
+    /// The user's saved views and those shared with them, loaded once.
+    /// </summary>
+    [PersistentState]
+    public List<SavedView>? SavedViews { get; set; }
+
+    /// <summary>
+    /// The saved view that's open, null for none.
+    /// </summary>
+    private SavedView? _currentView;
+
+    /// <summary>
+    /// Changed to build the filter bar again when a view opens, as it only reads its filters when it starts.
+    /// </summary>
+    private int _filtersKey;
+
+    /// <summary>
     /// The grid, once it's shown.
     /// </summary>
     private MudDataGrid<Transaction>? _grid;
@@ -314,9 +380,14 @@
         TransactionFilterLink link = TransactionFilterLink.Read(NavigationManager.Uri);
         _filters = link.IsEmpty
             ? ActiveTransactionFilters.Recent(TimeProvider.GetLocalNow().DateTime)
-            : ActiveTransactionFilters.From(link);
+            : ActiveTransactionFilters.From(link, TimeProvider.GetLocalNow().DateTime);
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
+        SavedViews = await LoadOnceAsync(SavedViews, "Loading views", SavedViewsService.GetSavedViewsAsync);
+
+        // A pinned view on the dashboard opens with its filters, and says which it is
+        Guid? viewId = ViewIdInAddress();
+        _currentView = Views.FirstOrDefault(x => x.Id == viewId);
     }
 
     /// <summary>
@@ -348,6 +419,9 @@
     /// <param name="filters">The filters.</param>
     private async Task SearchTransactionsAsync(ActiveTransactionFilters filters)
     {
+        // What was ticked may not match any more, so choosing starts again
+        _chosen.Clear();
+        _allMatching = false;
         _filters = filters;
         await ReloadAsync(fromStart: true);
     }
@@ -570,6 +644,11 @@
         {
             { x => x.Transaction, transaction },
             { x => x.OnAddTags, EventCallback.Factory.Create(this, () => AddClassificationsAsync(transaction)) },
+            {
+                x => x.OnRemoveTags,
+                EventCallback.Factory.Create(this, () => RemoveClassificationsAsync(transaction))
+            },
+            { x => x.OnEditNote, EventCallback.Factory.Create(this, () => EditNoteAsync(transaction)) },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
@@ -959,6 +1038,448 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// Writes the note on a transaction from the dialog, or clears it.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task EditNoteAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<TransactionNoteDialog>
+        {
+            { x => x.Note, transaction.Note },
+            { x => x.RuleName, transaction.NoteRuleName }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<TransactionNoteDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not ChangeTransactionNote request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving the note");
+            Transaction updated = await TransactionsService.ChangeNoteAsync(transaction.TransactionId, request,
+                PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add("Note saved", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the note, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Takes the tags the user picks off a transaction, through the same change as for many at once.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task RemoveClassificationsAsync(Transaction transaction)
+    {
+        HashSet<string> onIt = transaction.CustomTags.ToHashSet();
+        List<Classification> tags = await ClassificationsService.GetAllCustomClassificationsAsync(PageCancellation)
+            .Where(x => x.Tag is not null && onIt.Contains(x.Tag))
+            .ToListAsync(PageCancellation);
+        if (tags.Count == 0)
+        {
+            Snackbar.Add("Those tags come from someone else, only they can take them off", Severity.Info);
+            return;
+        }
+
+        var parameters = new DialogParameters<RemoveTagsFromTransactionDialog> { { x => x.Classifications, tags } };
+        IDialogReference dialog = await DialogService.ShowAsync<RemoveTagsFromTransactionDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not List<Guid> tagIds)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Removing tags");
+            await BulkChangesService.ChangeAsync(new ChangeTransactions
+            {
+                TransactionIds = [transaction.TransactionId], Change = BulkChange.RemoveTags, TagIds = tagIds
+            }, PageCancellation);
+
+            HashSet<string> removed = tags.Where(x => tagIds.Contains(x.ClassificationId))
+                .Select(static x => x.Tag!)
+                .ToHashSet();
+            transaction.CustomTags = transaction.CustomTags.Where(x => !removed.Contains(x)).ToList();
+            transaction.Tags = transaction.Tags.Where(x => !removed.Contains(x)).ToList();
+            Snackbar.Add("Tags removed", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That tag can't be used any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't remove those tags, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// The view a link to the page opens, e.g. from a view pinned to the dashboard. Its filters come with the link.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "view")]
+    public Guid? ViewId { get; set; }
+
+    /// <summary>
+    /// The saved views, none until loaded.
+    /// </summary>
+    private IReadOnlyList<SavedView> Views => SavedViews ?? [];
+
+    /// <summary>
+    /// Whether the filters differ from the open view's.
+    /// </summary>
+    private bool ViewHasChanges => _currentView is not null && _filters.ToLink().Write() != _currentView.Link;
+
+    /// <summary>
+    /// The view the address names, null for none.
+    /// </summary>
+    private Guid? ViewIdInAddress() => ViewId;
+
+    /// <summary>
+    /// Shows a view's transactions, its dates from today when it keeps to e.g. the last 3 months.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task OpenViewAsync(SavedView view)
+    {
+        _currentView = view;
+        _filtersKey++;
+        DateTime today = TimeProvider.GetLocalNow().DateTime;
+        await SearchTransactionsAsync(ActiveTransactionFilters.From(TransactionFilterLink.Read(view.Link), today));
+    }
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it.
+    /// </summary>
+    private async Task SaveViewAsync()
+    {
+        SaveSavedView? named = await AskViewNameAsync("Save this view", string.Empty, _filters.ToLink().Write());
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Saved {named.Name.Trim()}",
+            async () => await SavedViewsService.AddSavedViewAsync(named, PageCancellation));
+    }
+
+    /// <summary>
+    /// Saves the filters over the open view.
+    /// </summary>
+    private async Task SaveViewChangesAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView changed = new() { Name = view.Name, Link = _filters.ToLink().Write() };
+        await ChangeViewAsync($"Saved changes to {view.Name}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, changed, PageCancellation));
+    }
+
+    /// <summary>
+    /// Renames the open view once the user names it, keeping its filters.
+    /// </summary>
+    private async Task RenameViewAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView? named = await AskViewNameAsync($"Rename {view.Name}", view.Name, view.Link);
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Renamed to {named.Name.Trim()}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, named, PageCancellation));
+    }
+
+    /// <summary>
+    /// Pins a view to the dashboard, or unpins it.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task PinViewAsync(SavedView view)
+    {
+        bool pin = !view.IsPinned;
+        string done = $"Unpinned {view.Name} from the dashboard";
+        if (pin)
+        {
+            done = $"Pinned {view.Name} to the dashboard";
+        }
+
+        await ChangeViewAsync(done, async () => await SavedViewsService.PinSavedViewAsync(view.Id, pin, PageCancellation));
+    }
+
+    /// <summary>
+    /// Deletes the open view once the user confirms. The filters stay as they are.
+    /// </summary>
+    private async Task DeleteViewAsync()
+    {
+        if (_currentView is not { } view)
+        {
+            return;
+        }
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {view.Name}?",
+            "Only the saved filters go. Anyone you shared it with loses it too.", yesText: "Delete",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeViewAsync($"Deleted {view.Name}", async () =>
+        {
+            await SavedViewsService.DeleteSavedViewAsync(view.Id, PageCancellation);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Asks what to call a view.
+    /// </summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name to start with.</param>
+    /// <param name="link">The filters the view keeps.</param>
+    /// <returns>The name and filters, null when the user cancels.</returns>
+    private async Task<SaveSavedView?> AskViewNameAsync(string title, string name, string link)
+    {
+        DialogParameters<SavedViewNameDialog> parameters = new()
+        {
+            { x => x.Title, title },
+            { x => x.Name, name },
+            { x => x.Link, link }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<SavedViewNameDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return result.Data as SaveSavedView;
+    }
+
+    /// <summary>
+    /// Makes a change to the views, then shows them again with the changed one open.
+    /// </summary>
+    /// <param name="done">What the user's told once it's done.</param>
+    /// <param name="change">The change, giving the view it leaves open, null for none.</param>
+    private async Task ChangeViewAsync(string done, Func<Task<SavedView?>> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            SavedView? changed = await change();
+            SavedViews = await SavedViewsService.GetSavedViewsAsync(PageCancellation);
+            _currentView = Views.FirstOrDefault(x => x.Id == changed?.Id);
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Whether the user is choosing transactions to change at once.
+    /// </summary>
+    private bool _choosing;
+
+    /// <summary>
+    /// The transactions ticked.
+    /// </summary>
+    private readonly HashSet<Guid> _chosen = [];
+
+    /// <summary>
+    /// Whether every transaction the filters match is chosen, ticked or not.
+    /// </summary>
+    private bool _allMatching;
+
+    /// <summary>
+    /// Starts choosing transactions to change at once.
+    /// </summary>
+    private void StartChoosing()
+    {
+        _choosing = true;
+        _chosen.Clear();
+        _allMatching = false;
+    }
+
+    /// <summary>
+    /// Stops choosing, unticking them all.
+    /// </summary>
+    private void StopChoosing()
+    {
+        _choosing = false;
+        _chosen.Clear();
+        _allMatching = false;
+    }
+
+    /// <summary>
+    /// Chooses every transaction the filters match.
+    /// </summary>
+    private void ChooseAllMatching() => _allMatching = true;
+
+    /// <summary>
+    /// Whether a transaction is chosen.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private bool IsChosen(Transaction transaction) => _allMatching || _chosen.Contains(transaction.TransactionId);
+
+    /// <summary>
+    /// Ticks a transaction, or unticks it.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private void Toggle(Transaction transaction)
+    {
+        if (_allMatching)
+        {
+            return;
+        }
+
+        if (!_chosen.Remove(transaction.TransactionId))
+        {
+            _chosen.Add(transaction.TransactionId);
+        }
+    }
+
+    /// <summary>
+    /// Makes one change to every transaction chosen once the user confirms, then shows them again.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private async Task BulkChangeAsync(BulkChange change)
+    {
+        int count = _chosen.Count;
+        if (_allMatching)
+        {
+            count = _totalCount ?? 0;
+        }
+
+        ChangeTransactions? asked = await AskBulkChangeAsync(change, count);
+        if (asked is null)
+        {
+            return;
+        }
+
+        ChangeTransactions request = WithTransactions(asked);
+        try
+        {
+            SetLoadingState(true, "Saving");
+            ChangedTransactions changed = await BulkChangesService.ChangeAsync(request, PageCancellation);
+            Snackbar.Add(BulkChangeText.Done(change, changed), Severity.Success);
+            StopChoosing();
+            await ReloadAsync(fromStart: false);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That tag, bill or debt can't be used any more, choose another", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change those, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks what the change needs, and confirms it.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="count">How many transactions it's for.</param>
+    /// <returns>The change without its transactions, null when the user cancels.</returns>
+    private async Task<ChangeTransactions?> AskBulkChangeAsync(BulkChange change, int count)
+    {
+        List<Classification> tags = [];
+        if (change is BulkChange.AddTags or BulkChange.RemoveTags)
+        {
+            tags = await ClassificationsService.GetAllCustomClassificationsAsync(PageCancellation)
+                .ToListAsync(PageCancellation);
+        }
+
+        DialogParameters<BulkChangeDialog> parameters = new()
+        {
+            { x => x.Change, change },
+            { x => x.Count, count },
+            { x => x.Tags, tags },
+            { x => x.Bills, Filters.Bills },
+            { x => x.Debts, Filters.Debts }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<BulkChangeDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return result.Data as ChangeTransactions;
+    }
+
+    /// <summary>
+    /// The change for the transactions chosen, every one the filters match or those ticked.
+    /// </summary>
+    /// <param name="asked">The change.</param>
+    private ChangeTransactions WithTransactions(ChangeTransactions asked)
+    {
+        if (_allMatching)
+        {
+            return new ChangeTransactions
+            {
+                Filter = _filters.ToRequest(TimeProvider.LocalTimeZone),
+                Change = asked.Change,
+                TagIds = asked.TagIds,
+                BillId = asked.BillId,
+                DebtId = asked.DebtId,
+                From = asked.From
+            };
+        }
+
+        return new ChangeTransactions
+        {
+            TransactionIds = _chosen.ToList(),
+            Change = asked.Change,
+            TagIds = asked.TagIds,
+            BillId = asked.BillId,
+            DebtId = asked.DebtId,
+            From = asked.From
+        };
     }
 
 }

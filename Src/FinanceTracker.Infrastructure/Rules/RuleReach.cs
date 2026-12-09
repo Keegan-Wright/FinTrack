@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Places;
+using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Places;
 using Microsoft.EntityFrameworkCore;
@@ -17,16 +18,19 @@ internal sealed class RuleReach
 {
     private readonly ILookup<Guid, Guid> _othersByAccount;
     private readonly ILookup<Guid, DomainRule> _rulesByPerson;
+    private readonly HashSet<Guid> _jointAccountIds;
 
     /// <param name="othersByAccount">Who else can change each account, by account.</param>
     /// <param name="rulesByPerson">Each person's enabled rules.</param>
     /// <param name="rules">Every rule that may run.</param>
     /// <param name="places">How each rule's owner names places.</param>
+    /// <param name="jointAccountIds">The accounts that are a copy of a joint account.</param>
     private RuleReach(ILookup<Guid, Guid> othersByAccount, ILookup<Guid, DomainRule> rulesByPerson,
-        IReadOnlyList<DomainRule> rules, PlaceBook places)
+        IReadOnlyList<DomainRule> rules, PlaceBook places, HashSet<Guid> jointAccountIds)
     {
         _othersByAccount = othersByAccount;
         _rulesByPerson = rulesByPerson;
+        _jointAccountIds = jointAccountIds;
         Rules = rules;
         Places = places;
     }
@@ -55,6 +59,29 @@ internal sealed class RuleReach
         }
 
         return rules;
+    }
+
+    /// <summary>
+    /// What <paramref name="rules"/> would do to <paramref name="transaction"/>, the rules that reach it when not given.
+    /// A split with parts for household members isn't made on a joint account, whose spending is already shared, as
+    /// when splitting by hand.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="rules">The rules to run, those that reach it when null.</param>
+    /// <param name="places">How each rule's owner names places, <see cref="Places"/> when null.</param>
+    public RuleOutcome OutcomeFor(BankTransaction transaction, IReadOnlyList<DomainRule>? rules = null,
+        PlaceBook? places = null)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        RuleOutcome outcome = RuleEvaluator.Evaluate(rules ?? RulesFor(transaction), transaction, places ?? Places);
+
+        bool forSomeone = outcome.Split?.Parts.Any(static x => x.HouseholdMemberId is not null) == true;
+        if (forSomeone && _jointAccountIds.Contains(transaction.AccountId))
+        {
+            return outcome with { Split = null };
+        }
+
+        return outcome;
     }
 
     /// <summary>
@@ -100,8 +127,16 @@ internal sealed class RuleReach
             .Where(x => people.Contains(x.UserId) && x.IsEnabled)
             .ToListAsync(cancellationToken);
 
+        var joints = await context.JointAccounts.AsNoTracking()
+            .Where(x => accountIds.Contains(x.ShownAccountId) || accountIds.Contains(x.HiddenAccountId))
+            .Select(static x => new { x.ShownAccountId, x.HiddenAccountId })
+            .ToListAsync(cancellationToken);
+        HashSet<Guid> jointAccountIds =
+            [.. joints.Select(static x => x.ShownAccountId), .. joints.Select(static x => x.HiddenAccountId)];
+
         return new RuleReach(others.ToLookup(static x => x.AccountId, static x => x.Other),
-            rules.ToLookup(static x => x.UserId), rules, await PlaceBooks.ForAsync(context, people, cancellationToken));
+            rules.ToLookup(static x => x.UserId), rules, await PlaceBooks.ForAsync(context, people, cancellationToken),
+            jointAccountIds);
     }
 
     /// <summary>

@@ -19,6 +19,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// </summary>
     private const string PurchaseCategory = "PURCHASE";
 
+    /// <summary>
+    /// The longest <see cref="Note"/>.
+    /// </summary>
+    public const int MaxNoteLength = 500;
+
     private readonly List<string> _providerClassifications = [];
     private readonly List<Guid> _customClassificationIds = [];
     private readonly List<RuleTag> _ruleTags = [];
@@ -192,6 +197,52 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     public bool IsSplit => _splits.Count > 0;
 
     /// <summary>
+    /// The rule that split it, null when the user did or it isn't split. A rule's split is taken back when the rule no
+    /// longer splits it, the user's never is.
+    /// </summary>
+    public Guid? SplitRuleId { get; private set; }
+
+    /// <summary>
+    /// The user's note on it, or one a rule gave, see <see cref="NoteRuleId"/>. Null for none.
+    /// </summary>
+    public string? Note { get; private set; }
+
+    /// <summary>
+    /// The rule that gave its <see cref="Note"/>, null when the user wrote it or there's none.
+    /// </summary>
+    public Guid? NoteRuleId { get; private set; }
+
+    /// <summary>
+    /// Whether the user has written or cleared its note, after which rules leave it alone.
+    /// </summary>
+    public bool NoteSetByUser { get; private set; }
+
+    /// <summary>
+    /// The user writes its note, or clears it with a blank one. From now on rules leave the note alone.
+    /// </summary>
+    /// <param name="note">The note, blank to clear it.</param>
+    /// <returns>Whether anything changed.</returns>
+    /// <exception cref="DomainRuleException">The note is longer than <see cref="MaxNoteLength"/>.</exception>
+    public bool ChangeNote(string? note)
+    {
+        string? trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed?.Length > MaxNoteLength)
+        {
+            throw new DomainRuleException($"A note is at most {MaxNoteLength} characters.");
+        }
+
+        if (NoteSetByUser && Note == trimmed)
+        {
+            return false;
+        }
+
+        Note = trimmed;
+        NoteRuleId = null;
+        NoteSetByUser = true;
+        return true;
+    }
+
+    /// <summary>
     /// How much of it counts under any of <paramref name="tagIds"/>, e.g. for a budget: the parts tagged with one of
     /// them when it's split, otherwise all of it when it has one of them, otherwise nothing.
     /// </summary>
@@ -245,10 +296,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
 
         bool changed = !Holds(details);
 
-        // Parts that no longer add up would put the wrong amounts under their tags, the tags stay on the whole
+        // Parts that no longer add up would put the wrong amounts under their tags, the tags stay on the whole. A
+        // rule's split goes whole, the rule splits it again at the new amount
         if (IsSplit && Amount != details.Amount)
         {
-            _splits.Clear();
+            ClearSplit();
         }
 
         Description = details.Description;
@@ -603,6 +655,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
 
         _splits.Clear();
         _splits.AddRange(parts);
+        SplitRuleId = null;
 
         _customClassificationIds.Clear();
         _customClassificationIds.AddRange(parts.Select(static x => x.TagId).OfType<Guid>().Distinct());
@@ -611,7 +664,8 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     }
 
     /// <summary>
-    /// The user puts the transaction back together. It keeps its parts' tags, on the whole amount.
+    /// The user puts the transaction back together. It keeps its parts' tags, on the whole amount, and as with tags set
+    /// by hand rules leave it alone from now on, so a rule doesn't split it again.
     /// </summary>
     /// <returns>Whether it was split.</returns>
     public bool Unsplit()
@@ -622,7 +676,23 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         }
 
         _splits.Clear();
+        SplitRuleId = null;
+        TagsSetByUser = true;
         return true;
+    }
+
+    /// <summary>
+    /// Undoes a split. A rule's takes its parts' tags with it, the user's leaves them on the whole.
+    /// </summary>
+    private void ClearSplit()
+    {
+        if (SplitRuleId is not null)
+        {
+            _customClassificationIds.Clear();
+        }
+
+        _splits.Clear();
+        SplitRuleId = null;
     }
 
     /// <summary>
@@ -640,8 +710,17 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         if (withSplit && !IsSplit && other.IsSplit && other.Amount == Amount)
         {
             _splits.AddRange(other._splits);
+            SplitRuleId = other.SplitRuleId;
             _customClassificationIds.Clear();
         }
+
+        if (Note is null && other.Note is not null)
+        {
+            Note = other.Note;
+            NoteRuleId = other.NoteRuleId;
+        }
+
+        NoteSetByUser |= other.NoteSetByUser;
 
         if (IsSplit)
         {
@@ -742,7 +821,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     public bool WasDecidedBy(Guid ruleId) =>
         _ruleTags.Exists(x => x.RuleId == ruleId) || Transfer?.RuleId == ruleId ||
         _hiddenClassifications.Exists(x => x.RuleId == ruleId) || BillPayment?.RuleId == ruleId ||
-        DebtPayment?.RuleId == ruleId;
+        DebtPayment?.RuleId == ruleId || SplitRuleId == ruleId || NoteRuleId == ruleId;
 
     /// <summary>
     /// Hides one of the bank's classifications by hand. A rule hiding it too no longer counts, the user's stands.
@@ -791,9 +870,9 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
 
     /// <summary>
     /// Records what the user's rules decided, from <see cref="RuleEvaluator.Evaluate"/>. Tags, a transfer answer, a
-    /// bill and a debt a rule gave before but no longer does are removed, so editing or disabling a rule undoes what it
-    /// did. Tags are left alone once <see cref="TagsSetByUser"/>, and the user's transfer, bill and debt decisions are
-    /// never replaced.
+    /// bill, a debt, a split and a note a rule gave before but no longer does are removed, so editing or disabling a
+    /// rule undoes what it did. Tags and splits are left alone once <see cref="TagsSetByUser"/>, the note once
+    /// <see cref="NoteSetByUser"/>, and the user's transfer, bill and debt decisions are never replaced.
     /// </summary>
     /// <param name="outcome">What the rules decided.</param>
     /// <param name="decidedAt">When they decided.</param>
@@ -802,13 +881,121 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     {
         ArgumentNullException.ThrowIfNull(outcome);
 
+        // The split first, as a split transaction's tags are its parts'
+        bool splitChanged = ApplyRuleSplit(outcome.Split);
         bool tagsChanged = ApplyRuleTags(outcome.Tags);
+        bool noteChanged = ApplyRuleNote(outcome.Note);
         bool transferChanged = ApplyRuleTransfer(outcome.Transfer, decidedAt);
         bool hiddenChanged = ApplyRuleHiding(outcome.HiddenClassifications);
         bool billChanged = ApplyRuleBill(outcome.Bill, decidedAt);
         bool debtChanged = ApplyRuleDebt(outcome.Debt, decidedAt);
 
-        return tagsChanged || transferChanged || hiddenChanged || billChanged || debtChanged;
+        return splitChanged || tagsChanged || noteChanged || transferChanged || hiddenChanged || billChanged ||
+               debtChanged;
+    }
+
+    /// <summary>
+    /// Splits it as the rules say, or takes back a rule's earlier split when they no longer say or it can't be made at
+    /// this amount. Left alone once the user has set its tags or split it.
+    /// </summary>
+    /// <param name="split">How the rules split it, null for not at all.</param>
+    /// <returns>Whether it changed.</returns>
+    private bool ApplyRuleSplit(RuleSplit? split)
+    {
+        if (TagsSetByUser)
+        {
+            return false;
+        }
+
+        List<TransactionSplit>? parts = split is null ? null : PartsOf(split);
+        if (parts is null)
+        {
+            if (SplitRuleId is null)
+            {
+                return false;
+            }
+
+            ClearSplit();
+            return true;
+        }
+
+        if (SplitRuleId == split!.RuleId && _splits.SequenceEqual(parts))
+        {
+            return false;
+        }
+
+        _splits.Clear();
+        _splits.AddRange(parts);
+        SplitRuleId = split.RuleId;
+        _customClassificationIds.Clear();
+        _customClassificationIds.AddRange(parts.Select(static x => x.TagId).OfType<Guid>().Distinct());
+        _ruleTags.Clear();
+        return true;
+    }
+
+    /// <summary>
+    /// The parts a rule's split makes of the amount, each rounded to the penny with the last taking what's left. Null
+    /// when a part would come to nothing.
+    /// </summary>
+    /// <param name="split">How the rule splits it.</param>
+    private List<TransactionSplit>? PartsOf(RuleSplit split)
+    {
+        List<TransactionSplit> parts = [];
+        decimal left = Amount;
+        for (int i = 0; i < split.Parts.Count; i++)
+        {
+            RuleSplitShare share = split.Parts[i];
+            decimal amount = left;
+            if (i < split.Parts.Count - 1)
+            {
+                amount = Math.Round(Amount * share.Percent / 100, 2, MidpointRounding.AwayFromZero);
+            }
+
+            if (amount == 0 || Math.Sign(amount) != Math.Sign(Amount))
+            {
+                return null;
+            }
+
+            left -= amount;
+            parts.Add(new TransactionSplit(amount, share.TagId, null, share.HouseholdMemberId));
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    /// Gives it the rules' note, or takes back a rule's earlier note when they no longer give one. Left alone once the
+    /// user has written or cleared its note.
+    /// </summary>
+    /// <param name="note">The rules' note, null for none.</param>
+    /// <returns>Whether it changed.</returns>
+    private bool ApplyRuleNote(RuleNote? note)
+    {
+        if (NoteSetByUser)
+        {
+            return false;
+        }
+
+        if (note is null)
+        {
+            if (NoteRuleId is null)
+            {
+                return false;
+            }
+
+            Note = null;
+            NoteRuleId = null;
+            return true;
+        }
+
+        if (Note == note.Text && NoteRuleId == note.RuleId)
+        {
+            return false;
+        }
+
+        Note = note.Text;
+        NoteRuleId = note.RuleId;
+        return true;
     }
 
     /// <summary>
@@ -924,7 +1111,8 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// <returns>Whether it changed.</returns>
     private bool ApplyRuleTags(IReadOnlyList<RuleTag> tags)
     {
-        if (TagsSetByUser || _ruleTags.ToHashSet().SetEquals(tags))
+        // A rule's split has its parts' tags rather than the whole's
+        if (TagsSetByUser || IsSplit || _ruleTags.ToHashSet().SetEquals(tags))
         {
             return false;
         }

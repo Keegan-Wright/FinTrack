@@ -2,8 +2,12 @@
    away under "More filters", raising the active filters on apply. *@
 @using FinanceTracker.Contracts.Transactions
 <div class="ft-filters">
-    <div class="ft-filters__bar">
-        <MudTextField T="string" @bind-Value="_searchTerm" Placeholder="Search descriptions" Clearable="true"
+    <div class="@BarClass">
+        @if (Start is not null)
+        {
+            <div class="ft-filters__start">@Start</div>
+        }
+        <MudTextField T="string" @bind-Value="_searchTerm" Placeholder="Search descriptions and notes" Clearable="true"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
                       OnKeyUp="@OnSearchKeyUp"/>
@@ -142,6 +146,11 @@
     [Parameter] public ActiveTransactionFilters Initial { get; set; } = ActiveTransactionFilters.None;
 
     /// <summary>
+    /// What goes before the search, e.g. the transactions page's saved views. Null for nothing.
+    /// </summary>
+    [Parameter] public RenderFragment? Start { get; set; }
+
+    /// <summary>
     /// Raised with the chosen filters when the user applies or clears them.
     /// </summary>
     [Parameter, EditorRequired] public EventCallback<ActiveTransactionFilters> SearchTransactions { get; set; }
@@ -171,6 +180,22 @@
         _selectedBillIds = Initial.BillIds.ToList();
         _selectedDebtIds = Initial.DebtIds.ToList();
         _selectedSavingsGoalIds = Initial.SavingsGoalIds.ToList();
+    }
+
+    /// <summary>
+    /// The bar's classes, with room for <see cref="Start"/> when there is one.
+    /// </summary>
+    private string BarClass
+    {
+        get
+        {
+            if (Start is null)
+            {
+                return "ft-filters__bar";
+            }
+
+            return "ft-filters__bar ft-filters__bar--start";
+        }
     }
 
     // The filters folded away, counted on the button so they aren't forgotten when it's closed

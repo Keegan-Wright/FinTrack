@@ -33,6 +33,11 @@
     width: 56px;
 }
 
+/* The tick box while choosing transactions to change at once */
+.ft-transactions ::deep .ft-transactions__tick {
+    width: 48px;
+}
+
 /* With nothing matching the grid is only its headings, the message under them, rather than an empty scroll area */
 .ft-transactions--empty ::deep .mud-table-container {
     min-height: 0;
@@ -43,4 +48,13 @@
     min-height: 1.5em;
     padding: 4px 8px 0;
     text-align: end;
+}
+
+/* A transaction's note, under its description, two lines at most */
+.ft-transactions ::deep .ft-transactions__note {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }

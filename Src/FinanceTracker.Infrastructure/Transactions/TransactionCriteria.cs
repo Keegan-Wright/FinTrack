@@ -109,6 +109,16 @@ internal sealed record TransactionCriteria(
     }
 
     /// <summary>
+    /// Whether the description or the note contains <paramref name="term"/>, in any case.
+    /// </summary>
+    /// <param name="description">What the user is shown of the description.</param>
+    /// <param name="note">The note, null for none.</param>
+    /// <param name="term">What's searched for.</param>
+    private static bool Mentions(string description, string? note, string term) =>
+        description.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        note?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true;
+
+    /// <summary>
     /// Filters on encrypted columns, which can only be compared once decrypted.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
@@ -129,8 +139,7 @@ internal sealed record TransactionCriteria(
             return false;
         }
 
-        if (SearchTerm is not null &&
-            !view.DescriptionOf(transaction).Contains(SearchTerm, StringComparison.CurrentCultureIgnoreCase))
+        if (SearchTerm is not null && !Mentions(view.DescriptionOf(transaction), transaction.Note, SearchTerm))
         {
             return false;
         }

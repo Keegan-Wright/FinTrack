@@ -330,6 +330,7 @@ internal static class ItemShares
         SharedItemKind.Budget => ShareItemType.Budget,
         SharedItemKind.SavingsGoal => ShareItemType.SavingsGoal,
         SharedItemKind.CalendarEvent => ShareItemType.CalendarEvent,
+        SharedItemKind.SavedView => ShareItemType.SavedView,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -346,12 +347,13 @@ internal static class ItemShares
         ShareItemType.Budget => SharedItemKind.Budget,
         ShareItemType.SavingsGoal => SharedItemKind.SavingsGoal,
         ShareItemType.CalendarEvent => SharedItemKind.CalendarEvent,
+        ShareItemType.SavedView => SharedItemKind.SavedView,
         _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, null)
     };
 
     /// <summary>
-    /// What <paramref name="userId"/> can share besides accounts: their tags, rules, bills, debts, budgets, goals and
-    /// calendar events, each by name.
+    /// What <paramref name="userId"/> can share besides accounts, each by name. That's their tags, rules, bills,
+    /// debts, budgets, goals, calendar events and saved views.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
@@ -380,6 +382,9 @@ internal static class ItemShares
         var events = await context.CalendarEvents.OwnedBy(userId).AsNoTracking()
             .Select(static x => new { x.Id, Name = x.Title })
             .ToListAsync(cancellationToken);
+        var views = await context.SavedViews.OwnedBy(userId).AsNoTracking()
+            .Select(static x => new { x.Id, x.Name })
+            .ToListAsync(cancellationToken);
 
         return
         [
@@ -389,7 +394,8 @@ internal static class ItemShares
             .. ByName(ShareItemType.Debt, debts.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.Budget, budgets.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.SavingsGoal, goals.Select(static x => (x.Id, x.Name))),
-            .. ByName(ShareItemType.CalendarEvent, events.Select(static x => (x.Id, x.Name)))
+            .. ByName(ShareItemType.CalendarEvent, events.Select(static x => (x.Id, x.Name))),
+            .. ByName(ShareItemType.SavedView, views.Select(static x => (x.Id, x.Name)))
         ];
     }
 

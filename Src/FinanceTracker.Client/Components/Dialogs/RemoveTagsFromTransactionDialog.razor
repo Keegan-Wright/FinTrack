@@ -1,0 +1,72 @@
+@* Picks which of a transaction's own tags to take off. *@
+@using FinanceTracker.Contracts.Classifications
+
+<DialogBase TResponse="List<Guid>" Title="Remove tags" ResponseConstructor="BuildResponse">
+    <Content>
+        <div class="ft-list ft-list--scroll">
+            @foreach (Classification classification in Classifications.OrderBy(static x => x.Tag))
+            {
+                <MudCheckBox T="bool" Value="@_selected.Contains(classification.ClassificationId)"
+                             ValueChanged="@(checkedNow => Toggle(classification, checkedNow))"
+                             Label="@classification.Tag" Color="Color.Primary" Dense="true"/>
+            }
+        </div>
+        @if (_showRequired)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">Tick at least one tag to remove</MudText>
+        }
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The tags on the transaction to pick from.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<Classification> Classifications { get; set; }
+
+    private readonly HashSet<Guid> _selected = [];
+    private bool _showRequired;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        // With only one tag on it, that's the one to take off
+        if (Classifications.Count == 1)
+        {
+            _selected.Add(Classifications[0].ClassificationId);
+        }
+    }
+
+    /// <summary>
+    /// Gives the tags ticked, null to keep the dialog open while none are.
+    /// </summary>
+    private Task<List<Guid>?> BuildResponse()
+    {
+        if (_selected.Count == 0)
+        {
+            _showRequired = true;
+            return Task.FromResult<List<Guid>?>(null);
+        }
+
+        return Task.FromResult<List<Guid>?>(_selected.ToList());
+    }
+
+    /// <summary>
+    /// Ticks a tag or unticks it.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    /// <param name="isChecked">Whether it's ticked.</param>
+    private void Toggle(Classification classification, bool isChecked)
+    {
+        if (isChecked)
+        {
+            _selected.Add(classification.ClassificationId);
+            _showRequired = false;
+            return;
+        }
+
+        _selected.Remove(classification.ClassificationId);
+    }
+
+}

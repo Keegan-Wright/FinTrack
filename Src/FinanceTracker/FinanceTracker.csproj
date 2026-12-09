@@ -24,6 +24,7 @@
   <ItemGroup>
     <PackageReference Include="Blazilla"/>
     <PackageReference Include="FluentValidation"/>
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect"/>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server"/>
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore"/>

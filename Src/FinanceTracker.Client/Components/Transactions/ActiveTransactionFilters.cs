@@ -43,26 +43,74 @@ public sealed record ActiveTransactionFilters(
     /// </summary>
     /// <param name="today">Today, where the user is.</param>
     public static ActiveTransactionFilters Recent(DateTime today) =>
-        None with { DateRange = new DateRange(today.Date.AddDays(-RecentDays), today.Date) };
+        None with { DateRange = DateRangePresets.Find(RecentPeriod, today) };
 
     /// <summary>
-    /// The filters a link opens the page with.
+    /// <see cref="Recent"/>'s quick pick, so a view saved without other dates keeps to the last 30 days.
+    /// </summary>
+    public const string RecentPeriod = "last-30-days";
+
+    /// <summary>
+    /// The filters a link opens the page with, a quick pick's dates from <paramref name="today"/>.
     /// </summary>
     /// <param name="link">The link's filters.</param>
-    public static ActiveTransactionFilters From(TransactionFilterLink link)
+    /// <param name="today">Today where the user is.</param>
+    public static ActiveTransactionFilters From(TransactionFilterLink link, DateTime today)
     {
-        DateRange? dates = null;
-        if (link.From is not null || link.To is not null)
-        {
-            dates = new DateRange(link.From?.ToDateTime(TimeOnly.MinValue), link.To?.ToDateTime(TimeOnly.MinValue));
-        }
-
+        ArgumentNullException.ThrowIfNull(link);
         return None with
         {
+            ProviderIds = link.ProviderIds,
             AccountIds = link.AccountIds,
+            Categories = link.Categories,
+            TransactionTypes = link.Types,
             TransactionTags = link.Tags,
-            DateRange = dates,
-            SearchTerm = link.Text ?? string.Empty
+            DateRange = DatesOf(link, today),
+            SearchTerm = link.Text ?? string.Empty,
+            BillIds = link.BillIds,
+            DebtIds = link.DebtIds,
+            SavingsGoalIds = link.SavingsGoalIds
+        };
+    }
+
+    /// <summary>
+    /// The filters as a link to the page, a quick pick kept as its name so it moves with the days.
+    /// </summary>
+    public TransactionFilterLink ToLink()
+    {
+        string? period = null;
+        DateOnly? from = null;
+        DateOnly? to = null;
+        if (DateRange is PresetDateRange preset)
+        {
+            period = preset.Period;
+        }
+        else
+        {
+            from = DayOf(DateRange?.Start);
+            to = DayOf(DateRange?.End);
+        }
+
+        string? text = null;
+        if (!string.IsNullOrWhiteSpace(SearchTerm))
+        {
+            text = SearchTerm.Trim();
+        }
+
+        return new TransactionFilterLink
+        {
+            Period = period,
+            From = from,
+            To = to,
+            ProviderIds = ProviderIds.ToList(),
+            AccountIds = AccountIds.ToList(),
+            Categories = Categories.ToList(),
+            Types = TransactionTypes.ToList(),
+            Tags = TransactionTags.ToList(),
+            Text = text,
+            BillIds = BillIds.ToList(),
+            DebtIds = DebtIds.ToList(),
+            SavingsGoalIds = SavingsGoalIds.ToList()
         };
     }
 
@@ -115,5 +163,40 @@ public sealed record ActiveTransactionFilters(
         }
 
         return LocalDays.EndUtc(date, timeZone);
+    }
+
+    /// <summary>
+    /// The dates a link names, a quick pick's from <paramref name="today"/>. Null for any time.
+    /// </summary>
+    /// <param name="link">The link's filters.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static DateRange? DatesOf(TransactionFilterLink link, DateTime today)
+    {
+        PresetDateRange? preset = DateRangePresets.Find(link.Period, today);
+        if (preset is not null)
+        {
+            return preset;
+        }
+
+        if (link.From is null && link.To is null)
+        {
+            return null;
+        }
+
+        return new DateRange(link.From?.ToDateTime(TimeOnly.MinValue), link.To?.ToDateTime(TimeOnly.MinValue));
+    }
+
+    /// <summary>
+    /// A date's day, null for none.
+    /// </summary>
+    /// <param name="date">The date.</param>
+    private static DateOnly? DayOf(DateTime? date)
+    {
+        if (date is not { } day)
+        {
+            return null;
+        }
+
+        return DateOnly.FromDateTime(day);
     }
 }

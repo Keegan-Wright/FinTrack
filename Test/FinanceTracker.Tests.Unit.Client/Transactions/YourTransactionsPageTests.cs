@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.SavedViews;
 using Bunit;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.Validation;
@@ -27,6 +28,8 @@ public class YourTransactionsPageTests : ComponentTestBase
     private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
     private readonly IMoneyOwedService _moneyOwedService = Substitute.For<IMoneyOwedService>();
+    private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
+    private readonly IBulkChangesService _bulkChangesService = Substitute.For<IBulkChangesService>();
     private readonly ApplicationState _applicationState = new();
     private readonly List<IBrowserViewportObserver> _viewportObservers = [];
 
@@ -58,8 +61,13 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_moneyOwedService);
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(_savedViewsService);
+        Services.AddSingleton(_bulkChangesService);
+        Services.AddScoped<IValidator<SaveSavedView>, SaveSavedViewValidator>();
         Services.AddSingleton(Substitute.For<IHouseholdMemberService>());
         Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
+        Services.AddScoped<IValidator<ChangeTransactionNote>, ChangeTransactionNoteValidator>();
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
             DateTimeKind.Utc)));
         Services.AddSingleton(Substitute.For<ITransfersService>());
@@ -189,7 +197,7 @@ public class YourTransactionsPageTests : ComponentTestBase
                                                        x.Filter.FromDate ==
                                                        new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             Arg.Any<CancellationToken>());
-        await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+        await Assert.That(cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value"))
             .IsEqualTo("Super");
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Clear")).IsTrue();
     }
@@ -267,6 +275,151 @@ public class YourTransactionsPageTests : ComponentTestBase
             Arg.Any<CancellationToken>()));
         cut.WaitForState(() => cut.Markup.Contains("Split 2 ways"));
         await Assert.That(cut.Markup).Contains("Split 2 ways");
+    }
+
+    [Test]
+    public async Task OpeningASavedView_SearchesWithItsFilters()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>())
+            .Returns([new SavedView { Id = Guid.NewGuid(), Name = "Joint bills", Link = "#tag=Bills" }]);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await ChooseViewAsync(cut, popovers, "Views", "Joint bills");
+
+        // Assert, any time as the view has no dates
+        cut.WaitForAssertion(() => _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x =>
+                x.Filter.Tags!.SequenceEqual(new[] { "Bills" }) && x.Filter.FromDate == null),
+            Arg.Any<CancellationToken>()));
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Joint bills")).IsTrue();
+    }
+
+    [Test]
+    public async Task SavingAView_KeepsTheFilters_AsTheLast30Days()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.AddSavedViewAsync(Arg.Any<SaveSavedView>(), Arg.Any<CancellationToken>())
+            .Returns(new SavedView { Id = Guid.NewGuid(), Name = "Recent", Link = "#period=last-30-days" });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        Task saving = await StartViewAsync(cut, popovers, "Views", "Save as a new view");
+        dialogs.WaitForElement("input").Input("Recent");
+
+        // Act
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await saving.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _savedViewsService.Received(1).AddSavedViewAsync(
+            Arg.Is<SaveSavedView>(static x => x.Name == "Recent" && x.Link == "#period=last-30-days"),
+            Arg.Any<CancellationToken>()));
+    }
+
+    [Test]
+    public async Task SharedView_WithoutChanges_OffersOnlyPinning()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new SavedView
+            {
+                Id = Guid.NewGuid(), Name = "Their bills", Link = "#tag=Bills", SharedBy = "Sam Smith",
+                CanChange = false
+            }
+        ]);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        await ChooseViewAsync(cut, popovers, "Views", "Their bills");
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Their bills").ClickAsync(new());
+        List<string> items = popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+            .Select(static x => x.TextContent.Trim())
+            .ToList();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(items).Contains("Pin to the dashboard");
+            await Assert.That(items.Any(static x => x.StartsWith("Rename", StringComparison.Ordinal))).IsFalse();
+            await Assert.That(items.Any(static x => x.StartsWith("Delete", StringComparison.Ordinal))).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Ticked_ThenTagged_TagsThoseTicked_AndSaysHowMany()
+    {
+        // Arrange
+        Transaction coffee = TransactionListTests.Transaction("Supermarket", -100m);
+        Show(coffee);
+        Guid treats = Guid.NewGuid();
+        _classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new Classification { ClassificationId = treats, Tag = "Treats" } }.ToAsyncEnumerable());
+        _bulkChangesService.ChangeAsync(Arg.Any<ChangeTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new ChangedTransactions { Changed = 1 });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select").ClickAsync(new());
+        cut.WaitForElement("input[aria-label='Select Supermarket']").Change(true);
+
+        // Act
+        Task changing = await StartBulkChangeAsync(cut, popovers, "Add tags");
+        dialogs.WaitForElements(".mud-checkbox input")[0].Change(true);
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "Tag 1").Click();
+        await changing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _bulkChangesService.Received(1).ChangeAsync(
+            Arg.Is<ChangeTransactions>(x => x.Change == BulkChange.AddTags && x.Filter == null &&
+                                           x.TransactionIds.SequenceEqual(new[] { coffee.TransactionId }) &&
+                                           x.TagIds.SequenceEqual(new[] { treats })),
+            Arg.Any<CancellationToken>()));
+        snackbars.WaitForState(() => snackbars.Markup.Contains("Tagged 1 transaction"));
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Select")).IsTrue();
+    }
+
+    [Test]
+    public async Task AllMatching_MarkedAsTransfers_SendsTheFilters()
+    {
+        // Arrange
+        _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new TransactionPage
+            {
+                Transactions = [TransactionListTests.Transaction("Supermarket", -100m)], TotalCount = 248
+            });
+        _bulkChangesService.ChangeAsync(Arg.Any<ChangeTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new ChangedTransactions { Changed = 248 });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = Render<YourTransactions>(p => p.AddCascadingValue(_applicationState));
+        await ResizeAsync(cut, Breakpoint.Lg, 1280);
+        cut.WaitForElement("[aria-label='Actions for Supermarket']");
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select").ClickAsync(new());
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select all 248 matching")
+            .ClickAsync(new());
+        Task changing = await StartBulkChangeAsync(cut, popovers, "It's a transfer");
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "Mark 248").Click();
+        await changing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _bulkChangesService.Received(1).ChangeAsync(
+            Arg.Is<ChangeTransactions>(static x => x.Change == BulkChange.MarkAsTransfer &&
+                                                  x.TransactionIds.Count == 0 && x.Filter != null &&
+                                                  x.Filter.FromDate != null),
+            Arg.Any<CancellationToken>()));
     }
 
     [Test]
@@ -354,6 +507,94 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task RemoveTags_OnlyTagOnIt_TakesItOff()
+    {
+        // Arrange
+        Transaction coffee = TransactionListTests.Transaction("Supermarket", -100m);
+        coffee.CustomTags = ["Treats"];
+        coffee.Tags = ["Food", "Treats"];
+        Show(coffee);
+        Guid treats = Guid.NewGuid();
+        _classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
+            .Returns(new[]
+            {
+                new Classification { ClassificationId = treats, Tag = "Treats" },
+                new Classification { ClassificationId = Guid.NewGuid(), Tag = "Bills" }
+            }.ToAsyncEnumerable());
+        _bulkChangesService.ChangeAsync(Arg.Any<ChangeTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new ChangedTransactions { Changed = 1 });
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        Task removing = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Remove tags");
+        IReadOnlyList<string> offered = dialogs.WaitForElements(".mud-checkbox")
+            .Select(static x => x.TextContent.Trim()).ToList();
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await removing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _bulkChangesService.Received(1).ChangeAsync(
+            Arg.Is<ChangeTransactions>(x => x.Change == BulkChange.RemoveTags &&
+                                           x.TransactionIds.SequenceEqual(new[] { coffee.TransactionId }) &&
+                                           x.TagIds.SequenceEqual(new[] { treats })),
+            Arg.Any<CancellationToken>()));
+        snackbars.WaitForState(() => snackbars.Markup.Contains("Tags removed"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsEquivalentTo(["Treats"]);
+            await Assert.That(coffee.CustomTags).IsEmpty();
+            await Assert.That(coffee.Tags).IsEquivalentTo(["Food"]);
+        }
+    }
+
+    [Test]
+    public async Task EditNote_Written_SavesIt_AndShowsItUnderTheDescription()
+    {
+        // Arrange
+        Transaction shop = TransactionListTests.Transaction("Supermarket", -100m);
+        Show(shop);
+        Transaction noted = TransactionListTests.Transaction("Supermarket", -100m, id: shop.TransactionId);
+        noted.Note = "Birthday present";
+        _transactionsService.ChangeNoteAsync(shop.TransactionId, Arg.Any<ChangeTransactionNote>(),
+                Arg.Any<CancellationToken>())
+            .Returns(noted);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        Task editing = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Add note");
+        dialogs.WaitForElement("textarea").Input("Birthday present");
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await _transactionsService.Received(1).ChangeNoteAsync(shop.TransactionId,
+            Arg.Is<ChangeTransactionNote>(static x => x.Note == "Birthday present"), Arg.Any<CancellationToken>());
+        cut.WaitForState(() => cut.FindAll(".ft-transactions__note").Any(static x =>
+            x.TextContent.Trim() == "Birthday present"));
+    }
+
+    [Test]
+    public async Task Menu_NoOwnTags_DoesNotOfferToRemoveThem()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).DoesNotContain("Remove tags");
+    }
+
+    [Test]
     public async Task AddTags_BeforeAnyAreMade_SaysToMakeSomeFirst()
     {
         // Arrange, no tags yet
@@ -378,8 +619,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         // Arrange
         Show(TransactionListTests.Transaction("Supermarket", -100m));
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
-        cut.Find("input[placeholder='Search descriptions']").Input("Super");
-        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions']").GetAttribute("value") == "Super");
+        cut.Find("input[placeholder='Search descriptions and notes']").Input("Super");
+        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
         await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
 
@@ -426,9 +667,9 @@ public class YourTransactionsPageTests : ComponentTestBase
         // Arrange
         Show(TransactionListTests.Transaction("Supermarket", -100m));
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
-        AngleSharp.Dom.IElement search = cut.Find("input[placeholder='Search descriptions']");
+        AngleSharp.Dom.IElement search = cut.Find("input[placeholder='Search descriptions and notes']");
         search.Input("Super");
-        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions']").GetAttribute("value") == "Super");
+        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
         await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
         Show(TransactionListTests.Transaction("Supermarket", -100m),
@@ -445,7 +686,7 @@ public class YourTransactionsPageTests : ComponentTestBase
             await _transactionsService.Received(1).GetTransactionPageAsync(
                 Arg.Is<TransactionPageRequest>(x => x.Filter.SearchTerm == "Super"), Arg.Any<CancellationToken>());
             _transactionsService.Received(1).GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>());
-            await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+            await Assert.That(cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value"))
                 .IsEqualTo("Super");
         }
     }
@@ -456,6 +697,39 @@ public class YourTransactionsPageTests : ComponentTestBase
     /// <summary>
     /// Every page the server's asked for has <paramref name="transactions"/>, and that's all that match.
     /// </summary>
+    /// <summary>
+    /// Opens the Change menu of the bar shown while choosing, and clicks <paramref name="item"/>, without waiting for
+    /// what it does.
+    /// </summary>
+    private static async Task<Task> StartBulkChangeAsync(IRenderedComponent<YourTransactions> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string item)
+    {
+        await cut.FindAll(".ft-bulk-bar button").Single(static x => x.TextContent.Trim() == "Change")
+            .ClickAsync(new());
+        return popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+            .Single(x => x.TextContent.Trim() == item)
+            .ClickAsync(new());
+    }
+
+    /// <summary>
+    /// Opens the saved views menu, labelled <paramref name="label"/>, and clicks <paramref name="item"/>.
+    /// </summary>
+    private static async Task ChooseViewAsync(IRenderedComponent<YourTransactions> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string label, string item) =>
+        await await StartViewAsync(cut, popovers, label, item);
+
+    /// <summary>
+    /// Opens the saved views menu and clicks <paramref name="item"/>, without waiting for what it does.
+    /// </summary>
+    private static async Task<Task> StartViewAsync(IRenderedComponent<YourTransactions> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string label, string item)
+    {
+        await cut.FindAll("button").Single(x => x.TextContent.Trim() == label).ClickAsync(new());
+        return popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+            .Single(x => x.TextContent.Trim().StartsWith(item, StringComparison.Ordinal))
+            .ClickAsync(new());
+    }
+
     private void Show(params Transaction[] transactions) =>
         _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
             .Returns(new TransactionPage { Transactions = transactions, TotalCount = transactions.Length });

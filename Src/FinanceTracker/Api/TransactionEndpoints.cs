@@ -36,6 +36,13 @@ public static class TransactionEndpoints
                 .Validated<TransactionPageRequest>()
                 .ReadsOnly();
 
+            // One change to many, chosen or by filter. Not for a token, which only reads. 404 for a tag, bill or debt
+            // they can't use, 422 when the filter matches too many
+            transactions.MapPost("changes", async Task<Ok<ChangedTransactions>> (ChangeTransactions request,
+                        IBulkChangesService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeAsync(request, cancellationToken)))
+                .Validated<ChangeTransactions>();
+
             transactions.MapPost("{id:guid}/bank-classifications/hide", async Task<Ok<Transaction>> (Guid id,
                         ChangeBankClassification request, ITransactionsService service,
                         CancellationToken cancellationToken) =>
@@ -67,6 +74,13 @@ public static class TransactionEndpoints
             transactions.MapDelete("{id:guid}/splits", async Task<Ok<Transaction>> (Guid id,
                     ITransactionsService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.UnsplitAsync(id, cancellationToken)));
+
+            // A blank note clears it
+            transactions.MapPut("{id:guid}/note", async Task<Ok<Transaction>> (Guid id,
+                        ChangeTransactionNote request, ITransactionsService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeNoteAsync(id, request, cancellationToken)))
+                .Validated<ChangeTransactionNote>();
 
             RouteGroupBuilder filters = transactions.MapGroup("filters");
 

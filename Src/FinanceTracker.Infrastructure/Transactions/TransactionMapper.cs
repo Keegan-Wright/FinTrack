@@ -9,6 +9,7 @@ using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Debts;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
@@ -216,11 +217,7 @@ internal sealed class TransactionMapper
             return [];
         }
 
-        // Names are encrypted, so they're joined up once decrypted
-        List<HouseholdMember> members = await context.HouseholdMembers.OwnedByAny(owners).AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        return members.ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
+        return await HouseholdMemberNames.LoadAsync(context, owners, cancellationToken);
     }
 
     /// <summary>
@@ -236,6 +233,7 @@ internal sealed class TransactionMapper
         if (!transactions.Any(static x => x.RuleTags.Count > 0 || x.Transfer?.RuleId is not null ||
                                           x.BillPayment?.RuleId is not null ||
                                           x.DebtPayment?.RuleId is not null ||
+                                          x.SplitRuleId is not null || x.NoteRuleId is not null ||
                                           x.HiddenClassifications.Any(static hidden => !hidden.HiddenByUser)))
         {
             return [];
@@ -382,6 +380,9 @@ internal sealed class TransactionMapper
                 RuleName = x.RuleId is { } ruleId ? _ruleNames.GetValueOrDefault(ruleId, string.Empty) : null
             })
             .ToList(),
+        Note = transaction.Note,
+        NoteRuleName = transaction.NoteRuleId is { } noteRuleId ? _ruleNames.GetValueOrDefault(noteRuleId) : null,
+        SplitRuleName = transaction.SplitRuleId is { } splitRuleId ? _ruleNames.GetValueOrDefault(splitRuleId) : null,
         CustomTags = transaction.CustomClassificationIds
             .Select(x => _customTags.GetValueOrDefault(x))
             .OfType<string>()

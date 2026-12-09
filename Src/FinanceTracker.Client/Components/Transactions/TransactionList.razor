@@ -13,14 +13,26 @@
             @* The description is the row's one button, stretched over the whole row so a tap anywhere opens it. The
                row itself isn't a button, as the chips' links inside it would be nested in it (WCAG 4.1.2). *@
             <div class="ft-list__row ft-list__row--link ft-transaction">
+                @if (Choosing)
+                {
+                    @* Ticked by tapping the row, whose button says so, the box only shows it *@
+                    <MudIcon Icon="@TickIcon(transaction)" Color="Color.Primary" Class="ft-transaction__tick"
+                             aria-hidden="true"/>
+                }
                 <div class="ft-list__main">
-                    <button type="button" class="ft-transaction__open"
-                            @onclick="@(() => OnSelect.InvokeAsync(transaction))">
+                    <button type="button" class="ft-transaction__open" aria-pressed="@PressedText(transaction)"
+                            @onclick="@(() => TapAsync(transaction))">
                         <MudText Typo="Typo.body2" HtmlTag="span" Class="text-truncate d-block">
                             @transaction.Description
                         </MudText>
                     </button>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">@Where(transaction)</MudText>
+                    @if (transaction.Note is { } note)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate ft-transaction__note">
+                            @note
+                        </MudText>
+                    }
                     <TransactionChipList Transaction="@transaction" LinksOnly="true"/>
                 </div>
                 <div class="ft-list__end ft-transaction__end">
@@ -71,6 +83,68 @@
     /// The user tapped a transaction.
     /// </summary>
     [Parameter] public EventCallback<Transaction> OnSelect { get; set; }
+
+    /// <summary>
+    /// Whether the user is choosing transactions to change at once, when a tap ticks a row rather than opening it.
+    /// </summary>
+    [Parameter] public bool Choosing { get; set; }
+
+    /// <summary>
+    /// Whether a transaction is ticked, while <see cref="Choosing"/>.
+    /// </summary>
+    [Parameter] public Func<Transaction, bool> IsChosen { get; set; } = static _ => false;
+
+    /// <summary>
+    /// The user tapped a transaction while <see cref="Choosing"/>, to tick or untick it.
+    /// </summary>
+    [Parameter] public EventCallback<Transaction> OnToggle { get; set; }
+
+    /// <summary>
+    /// Opens a transaction, or ticks it while choosing.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private Task TapAsync(Transaction transaction)
+    {
+        if (Choosing)
+        {
+            return OnToggle.InvokeAsync(transaction);
+        }
+
+        return OnSelect.InvokeAsync(transaction);
+    }
+
+    /// <summary>
+    /// A ticked box for a ticked transaction, an empty one for the rest.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private string TickIcon(Transaction transaction)
+    {
+        if (IsChosen(transaction))
+        {
+            return Icons.Material.Filled.CheckBox;
+        }
+
+        return Icons.Material.Filled.CheckBoxOutlineBlank;
+    }
+
+    /// <summary>
+    /// Whether the row's button reads as ticked, only while choosing.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private string? PressedText(Transaction transaction)
+    {
+        if (!Choosing)
+        {
+            return null;
+        }
+
+        if (IsChosen(transaction))
+        {
+            return "true";
+        }
+
+        return "false";
+    }
 
     /// <summary>
     /// Loads what's shown again, e.g. after new filters or a change to one of them.

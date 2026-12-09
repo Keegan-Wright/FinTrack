@@ -94,7 +94,8 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
             .Where(x => x.RuleTags.Any(t => t.RuleId == ruleId) ||
                         (x.Transfer != null && x.Transfer.RuleId == ruleId) ||
                         (x.BillPayment != null && x.BillPayment.RuleId == ruleId) ||
-                        (x.DebtPayment != null && x.DebtPayment.RuleId == ruleId))
+                        (x.DebtPayment != null && x.DebtPayment.RuleId == ruleId) ||
+                        x.SplitRuleId == ruleId || x.NoteRuleId == ruleId)
             .ToListAsync(cancellationToken);
 
         if (transactions.Count == 0)
@@ -283,7 +284,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
 
         foreach (BankTransaction transaction in transactions)
         {
-            RuleOutcome outcome = RuleEvaluator.Evaluate(reach.RulesFor(transaction), transaction, reach.Places);
+            RuleOutcome outcome = reach.OutcomeFor(transaction);
             foreach (Guid ruleId in outcome.MatchedRuleIds)
             {
                 matches[ruleId] = matches.GetValueOrDefault(ruleId) + 1;
@@ -315,6 +316,12 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         [
             .. transaction.RuleTags.Select(static x => (x.RuleId, ShareItemType.Classification, x.ClassificationId))
         ];
+
+        if (transaction.SplitRuleId is { } splitRuleId)
+        {
+            fromRules.AddRange(transaction.Splits.Select(static x => x.TagId).OfType<Guid>().Distinct()
+                .Select(tagId => (splitRuleId, ShareItemType.Classification, tagId)));
+        }
 
         if (transaction.BillPayment is { RuleId: { } billRuleId, BillId: { } billId })
         {

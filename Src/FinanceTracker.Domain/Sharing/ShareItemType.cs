@@ -45,5 +45,11 @@ public enum ShareItemType
     /// <summary>
     /// A calendar event, chosen.
     /// </summary>
-    CalendarEvent = 7
+    CalendarEvent = 7,
+
+    /// <summary>
+    /// A saved view of the transactions page, chosen. Its filters run over what the other person can see, so sharing
+    /// one never shares transactions.
+    /// </summary>
+    SavedView = 8
 }

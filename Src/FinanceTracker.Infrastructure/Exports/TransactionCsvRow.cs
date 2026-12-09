@@ -105,6 +105,12 @@ public sealed partial record TransactionCsvRow
     [CsvColumn("Split", Index = 14)]
     public string Split { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The note on it, empty for none.
+    /// </summary>
+    [CsvColumn("Note", Index = 15)]
+    public string Note { get; init; } = string.Empty;
+
     /// <param name="transaction">The transaction.</param>
     /// <param name="timeZone">Where the user is, so a transaction falls on the day it was for them.</param>
     public static TransactionCsvRow From(Transaction transaction, TimeZoneInfo timeZone)
@@ -131,7 +137,8 @@ public sealed partial record TransactionCsvRow
             Bill = transaction.Bill?.BillName ?? string.Empty,
             Debt = transaction.Debt?.DebtName ?? string.Empty,
             SavingsGoals = string.Join("; ", transaction.SavingsGoals.Select(static x => x.Name)),
-            Split = string.Join("; ", transaction.Splits.Select(SplitPart))
+            Split = string.Join("; ", transaction.Splits.Select(SplitPart)),
+            Note = transaction.Note ?? string.Empty
         };
     }
 

@@ -4,6 +4,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -40,6 +41,10 @@ public class RulesPageTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+        IHouseholdMemberService householdMemberService = Substitute.For<IHouseholdMemberService>();
+        householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<HouseholdMember>());
+        Services.AddSingleton(householdMemberService);
 
         _rulesService.GetRulesAsync(Arg.Any<CancellationToken>()).Returns(_ => _rules.ToAsyncEnumerable());
     }

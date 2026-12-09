@@ -14,6 +14,13 @@ public sealed record TransactionFilterLink
     private const string AccountName = "account";
     private const string TagName = "tag";
     private const string TextName = "text";
+    private const string PeriodName = "period";
+    private const string BankName = "bank";
+    private const string CategoryName = "category";
+    private const string TypeName = "type";
+    private const string BillName = "bill";
+    private const string DebtName = "debt";
+    private const string GoalName = "goal";
 
     /// <summary>
     /// The first day, null for no start.
@@ -41,10 +48,48 @@ public sealed record TransactionFilterLink
     public string? Text { get; init; }
 
     /// <summary>
+    /// Dates relative to today, e.g. <c>last-3-months</c>, in place of <see cref="From"/> and <see cref="To"/>, so a
+    /// saved view keeps moving with the days. Null for fixed dates or none.
+    /// </summary>
+    public string? Period { get; init; }
+
+    /// <summary>
+    /// Only accounts with these banks, empty for all.
+    /// </summary>
+    public IReadOnlyList<Guid> ProviderIds { get; init; } = [];
+
+    /// <summary>
+    /// Only these bank categories, empty for all.
+    /// </summary>
+    public IReadOnlyList<string> Categories { get; init; } = [];
+
+    /// <summary>
+    /// Only these transaction types, empty for all.
+    /// </summary>
+    public IReadOnlyList<string> Types { get; init; } = [];
+
+    /// <summary>
+    /// Only payments of these bills, empty for all.
+    /// </summary>
+    public IReadOnlyList<Guid> BillIds { get; init; } = [];
+
+    /// <summary>
+    /// Only payments off these debts, empty for all.
+    /// </summary>
+    public IReadOnlyList<Guid> DebtIds { get; init; } = [];
+
+    /// <summary>
+    /// Only what counts towards these savings goals, empty for all.
+    /// </summary>
+    public IReadOnlyList<Guid> SavingsGoalIds { get; init; } = [];
+
+    /// <summary>
     /// Whether the link filters by nothing, as when the page is opened from the menu.
     /// </summary>
     public bool IsEmpty =>
-        From is null && To is null && AccountIds.Count == 0 && Tags.Count == 0 && string.IsNullOrWhiteSpace(Text);
+        From is null && To is null && Period is null && AccountIds.Count == 0 && Tags.Count == 0 &&
+        string.IsNullOrWhiteSpace(Text) && ProviderIds.Count == 0 && Categories.Count == 0 && Types.Count == 0 &&
+        BillIds.Count == 0 && DebtIds.Count == 0 && SavingsGoalIds.Count == 0;
 
     /// <summary>
     /// The filters in an address, none when it has none. Anything that can't be read is left out.
@@ -67,12 +112,16 @@ public sealed record TransactionFilterLink
         {
             From = Day(values[FromName]),
             To = Day(values[ToName]),
-            AccountIds = values[AccountName]
-                .Select(static x => Guid.TryParse(x, out Guid id) ? id : (Guid?)null)
-                .OfType<Guid>()
-                .ToList(),
+            AccountIds = Ids(values[AccountName]),
             Tags = values[TagName].ToList(),
-            Text = values[TextName].FirstOrDefault()
+            Text = values[TextName].FirstOrDefault(),
+            Period = values[PeriodName].FirstOrDefault(),
+            ProviderIds = Ids(values[BankName]),
+            Categories = values[CategoryName].ToList(),
+            Types = values[TypeName].ToList(),
+            BillIds = Ids(values[BillName]),
+            DebtIds = Ids(values[DebtName]),
+            SavingsGoalIds = Ids(values[GoalName])
         };
     }
 
@@ -82,10 +131,24 @@ public sealed record TransactionFilterLink
     public string Write()
     {
         List<string> parts = [];
-        AddDay(parts, FromName, From);
-        AddDay(parts, ToName, To);
-        parts.AddRange(AccountIds.Select(static x => $"{AccountName}={x}"));
-        parts.AddRange(Tags.Select(static x => $"{TagName}={Uri.EscapeDataString(x)}"));
+        if (!string.IsNullOrWhiteSpace(Period))
+        {
+            parts.Add($"{PeriodName}={Uri.EscapeDataString(Period)}");
+        }
+        else
+        {
+            AddDay(parts, FromName, From);
+            AddDay(parts, ToName, To);
+        }
+
+        AddAll(parts, BankName, ProviderIds.Select(static x => x.ToString()));
+        AddAll(parts, AccountName, AccountIds.Select(static x => x.ToString()));
+        AddAll(parts, CategoryName, Categories);
+        AddAll(parts, TypeName, Types);
+        AddAll(parts, TagName, Tags);
+        AddAll(parts, BillName, BillIds.Select(static x => x.ToString()));
+        AddAll(parts, DebtName, DebtIds.Select(static x => x.ToString()));
+        AddAll(parts, GoalName, SavingsGoalIds.Select(static x => x.ToString()));
         if (!string.IsNullOrWhiteSpace(Text))
         {
             parts.Add($"{TextName}={Uri.EscapeDataString(Text)}");
@@ -111,6 +174,33 @@ public sealed record TransactionFilterLink
         {
             parts.Add($"{name}={date.ToString(DayFormat, CultureInfo.InvariantCulture)}");
         }
+    }
+
+    /// <summary>
+    /// Adds each of <paramref name="values"/> under <paramref name="name"/>.
+    /// </summary>
+    /// <param name="parts">Takes the parts.</param>
+    /// <param name="name">Their name.</param>
+    /// <param name="values">The values.</param>
+    private static void AddAll(List<string> parts, string name, IEnumerable<string> values) =>
+        parts.AddRange(values.Select(x => $"{name}={Uri.EscapeDataString(x)}"));
+
+    /// <summary>
+    /// The values that are ids, the rest left out.
+    /// </summary>
+    /// <param name="values">The values.</param>
+    private static List<Guid> Ids(IEnumerable<string> values)
+    {
+        List<Guid> ids = [];
+        foreach (string value in values)
+        {
+            if (Guid.TryParse(value, out Guid id))
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids;
     }
 
     /// <summary>

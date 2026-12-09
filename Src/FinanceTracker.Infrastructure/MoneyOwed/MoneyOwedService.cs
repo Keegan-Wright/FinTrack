@@ -75,23 +75,8 @@ public sealed class MoneyOwedService : ServiceBase<MoneyOwedService>, IMoneyOwed
                                   ?? throw new NotFoundException("No payment the user can see was found.");
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
-        DateOnly paidOn = payment.OccurredAt.LocalDayIn(timeZone);
-        decimal amount = request.Amount ?? -payment.Amount;
-        DateOnly dueOn = request.DueOn ?? paidOn.AddDays(ExpectedMoney.DefaultDays);
-
-        // Asking again for the same payment changes what's expected rather than adding another
-        ExpectedMoney? expected = await context.ExpectedMoney.OwnedBy(UserId)
-            .SingleOrDefaultAsync(x => x.TransactionId == payment.Id, cancellationToken);
-
-        if (expected is null)
-        {
-            expected = new ExpectedMoney(UserId, payment, paidOn, amount, request.From, dueOn);
-            context.ExpectedMoney.Add(expected);
-        }
-        else
-        {
-            expected.Change(amount, request.From, dueOn);
-        }
+        ExpectedMoney expected = await MoneyExpectations.ExpectAsync(context, UserId, payment, request.Amount,
+            request.From, request.DueOn, timeZone, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "expected", "money back");

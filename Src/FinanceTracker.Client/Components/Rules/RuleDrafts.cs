@@ -50,7 +50,10 @@ public static class RuleDrafts
                 ClassificationId = x.ClassificationId,
                 BankClassification = x.BankClassification,
                 BillId = x.BillId,
-                DebtId = x.DebtId
+                DebtId = x.DebtId,
+                Percent = x.Percent,
+                HouseholdMemberId = x.HouseholdMemberId,
+                Note = x.Note
             })
             .ToList()
     };

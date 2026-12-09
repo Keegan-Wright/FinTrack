@@ -95,26 +95,18 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
     }
 
     /// <summary>
-    /// The facts of every transaction in view matching <paramref name="filter"/>, in no set order. Only the columns
-    /// the filters need are read, so the rest aren't decrypted for transactions that aren't shown.
+    /// The facts of every transaction in view matching <paramref name="filter"/>, see
+    /// <see cref="MatchingTransactions"/>.
     /// </summary>
     /// <param name="context">The context to read through.</param>
     /// <param name="view">What the user sees.</param>
     /// <param name="filter">The filters.</param>
     /// <param name="customTags">The tags' names, by id.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<List<TransactionFacts>> MatchingAsync(FinanceTrackerContext context, AccountsInView view,
-        FilterTransactions filter, Dictionary<Guid, string> customTags, CancellationToken cancellationToken)
-    {
-        TransactionCriteria criteria = await TransactionCriteria.From(filter)
-            .WithSavingsGoalsAsync(context, UserId, _timeProvider.LocalTimeZone, cancellationToken);
-
-        List<TransactionFacts> facts = await TransactionFacts
-            .Read(criteria.ApplyServerFilters(context.BankTransactions.InView(view), context, view))
-            .ToListAsync(cancellationToken);
-
-        return facts.Where(x => criteria.MatchesClientFilters(x, customTags, view)).ToList();
-    }
+    private Task<List<TransactionFacts>> MatchingAsync(FinanceTrackerContext context, AccountsInView view,
+        FilterTransactions filter, Dictionary<Guid, string> customTags, CancellationToken cancellationToken) =>
+        MatchingTransactions.ReadAsync(context, UserId, view, filter, customTags, _timeProvider.LocalTimeZone,
+            cancellationToken);
 
     /// <summary>
     /// The whole transactions for <paramref name="ordered"/>, in the same order, their rows' integrity checked as
@@ -223,6 +215,17 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         return ChangeAsync(transactionId, "unsplit", (_, transaction) =>
         {
             transaction.Unsplit();
+            return Task.CompletedTask;
+        }, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<Transaction> ChangeNoteAsync(Guid transactionId, ChangeTransactionNote request,
+        CancellationToken cancellationToken)
+    {
+        return ChangeAsync(transactionId, "wrote a note on", (_, transaction) =>
+        {
+            transaction.ChangeNote(request.Note);
             return Task.CompletedTask;
         }, cancellationToken);
     }

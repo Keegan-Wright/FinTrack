@@ -1,0 +1,86 @@
+@* Shown while choosing transactions to change at once. It says how many are chosen, offers every one the filters
+   match, and the changes. *@
+@using FinanceTracker.Contracts.Transactions
+
+<div class="ft-bulk-bar" role="region" aria-label="Change several transactions">
+    <MudText Typo="Typo.body2" Class="ft-bulk-bar__count">@CountText</MudText>
+    <div class="ft-bulk-bar__actions">
+        @if (!AllMatching && TotalCount > SelectedCount)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       OnClick="@SelectAllMatching">
+                Select all @TotalCount.ToString("n0") matching
+            </MudButton>
+        }
+        <MudMenu Label="Change" EndIcon="@Icons.Material.Filled.ArrowDropDown" Variant="Variant.Filled"
+                 Color="Color.Primary" Size="Size.Small" Dense="true" Disabled="@(Count == 0)"
+                 AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+            @foreach (BulkChange change in BulkChangeText.All)
+            {
+                <MudMenuItem OnClick="@(() => Change.InvokeAsync(change))">@BulkChangeText.Label(change)</MudMenuItem>
+            }
+        </MudMenu>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Close" OnClick="@Done">Done</MudButton>
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// How many are ticked.
+    /// </summary>
+    [Parameter] public int SelectedCount { get; set; }
+
+    /// <summary>
+    /// Whether every one the filters match is chosen.
+    /// </summary>
+    [Parameter] public bool AllMatching { get; set; }
+
+    /// <summary>
+    /// How many the filters match.
+    /// </summary>
+    [Parameter] public int TotalCount { get; set; }
+
+    /// <summary>
+    /// Chooses every one the filters match.
+    /// </summary>
+    [Parameter] public EventCallback SelectAllMatching { get; set; }
+
+    /// <summary>
+    /// Makes a change to those chosen.
+    /// </summary>
+    [Parameter] public EventCallback<BulkChange> Change { get; set; }
+
+    /// <summary>
+    /// Stops choosing.
+    /// </summary>
+    [Parameter] public EventCallback Done { get; set; }
+
+    /// <summary>
+    /// How many a change reaches.
+    /// </summary>
+    private int Count => AllMatching ? TotalCount : SelectedCount;
+
+    /// <summary>
+    /// e.g. <c>3 selected</c>, or <c>All 248 matching</c>.
+    /// </summary>
+    private string CountText
+    {
+        get
+        {
+            if (AllMatching)
+            {
+                return $"All {TotalCount:n0} matching";
+            }
+
+            if (SelectedCount == 0)
+            {
+                return "Tick the transactions to change";
+            }
+
+            return $"{SelectedCount:n0} selected";
+        }
+    }
+
+}

@@ -43,5 +43,10 @@ public enum SharedItemKind
     /// <summary>
     /// A calendar event, shown on the other person's calendar too.
     /// </summary>
-    CalendarEvent = 6
+    CalendarEvent = 6,
+
+    /// <summary>
+    /// A saved view of the transactions page. Its filters run over what the other person can see.
+    /// </summary>
+    SavedView = 7
 }

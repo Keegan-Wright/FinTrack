@@ -69,6 +69,16 @@ public interface ITransactionsService
     Task<Transaction> UnsplitAsync(Guid transactionId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Writes the user's note on one of their transactions, or clears it with a blank one. Rules leave the note alone
+    /// from then on. Validate the request with <see cref="Validation.ChangeTransactionNoteValidator"/> first.
+    /// </summary>
+    /// <returns>The transaction as it is now.</returns>
+    /// <exception cref="InvalidOperationException">The user can't change a transaction with
+    /// <paramref name="transactionId"/>.</exception>
+    Task<Transaction> ChangeNoteAsync(Guid transactionId, ChangeTransactionNote request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// The user's accounts, for the account filter.
     /// </summary>
     IAsyncEnumerable<TransactionAccountFilter> GetAccountsForTransactionFiltersAsync(

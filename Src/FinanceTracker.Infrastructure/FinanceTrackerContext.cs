@@ -19,6 +19,7 @@ using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
+using FinanceTracker.Domain.SavedViews;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Common.Encryption;
@@ -135,6 +136,16 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Payments users said weren't settling up, see <see cref="Domain.SettleUp.DismissedSettlementPayment"/>.
     /// </summary>
     public DbSet<DismissedSettlementPayment> DismissedSettlementPayments { get; private set; }
+
+    /// <summary>
+    /// The transactions page's filters saved under a name, see <see cref="Domain.SavedViews.SavedView"/>.
+    /// </summary>
+    public DbSet<SavedView> SavedViews { get; private set; }
+
+    /// <summary>
+    /// Saved views users pinned to their dashboards, see <see cref="Domain.SavedViews.SavedViewPin"/>.
+    /// </summary>
+    public DbSet<SavedViewPin> SavedViewPins { get; private set; }
 
     /// <summary>
     /// Changes people made to things others own and share with them, see <see cref="Domain.Sharing.SharingActivity"/>.

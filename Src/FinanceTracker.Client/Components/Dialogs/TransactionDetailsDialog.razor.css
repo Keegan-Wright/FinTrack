@@ -70,3 +70,9 @@
     display: flex;
     flex-direction: column;
 }
+
+/* A note keeps the lines it was written with */
+.ft-details__note {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

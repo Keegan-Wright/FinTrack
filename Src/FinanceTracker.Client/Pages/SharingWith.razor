@@ -138,6 +138,18 @@ else
                     @ItemList(SharedItemKind.CalendarEvent, "events", "You haven't added any events yet.")
                 </div>
             </MudTabPanel>
+            <MudTabPanel Text="@ItemsTabText("Views", SharedItemKind.SavedView)">
+                <div class="ft-sharing-with__tab">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Tick the saved views of your transactions @Shares.Name can open. The filters only ever show
+                        them transactions they can already see.
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        <strong>Change</strong> also lets them rename them or save other filters over them.
+                    </MudText>
+                    @ItemList(SharedItemKind.SavedView, "views", "You haven't saved any views yet.")
+                </div>
+            </MudTabPanel>
             @if (Shares.JointSuggestions.Count > 0 || Shares.JointAccounts.Count > 0)
             {
                 <MudTabPanel Text="@JointTabText">

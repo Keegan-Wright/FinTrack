@@ -9,6 +9,7 @@ using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Places;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -226,13 +227,15 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
         Dictionary<Guid, string> debtNames = await context.Debts.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
+        Dictionary<Guid, string> memberNames = await HouseholdMemberNames.LoadAsync(context, people,
+            cancellationToken);
 
         // The draft's owner may have no other rules, so they're read here rather than taken from the reach
         PlaceBook places = await PlaceBooks.ForAsync(context, people, cancellationToken);
 
-        RulePreviewNames names = new(tagNames, billNames, debtNames);
-        return RulePreviewer.Preview(rulesFor, draft, transactions, names, changeable.DescriptionOf, places,
-            _timeProvider.UtcNow);
+        RulePreviewNames names = new(tagNames, billNames, debtNames, memberNames);
+        return RulePreviewer.Preview(transaction => reach.OutcomeFor(transaction, rulesFor(transaction), places),
+            draft, transactions, names, changeable.DescriptionOf, places, _timeProvider.UtcNow);
     }
 
     /// <inheritdoc/>
@@ -290,7 +293,38 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         await EnsureTagsAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureBillsAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureDebtsAreTheUsersAsync(context, rule, cancellationToken);
+        await EnsureHouseholdMembersAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureAccountsAreTheUsersAsync(context, rule, cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks the household members the rule's split parts are for are the user's.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="rule">The rule.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="DomainRuleException">A household member isn't the user's.</exception>
+    private async Task EnsureHouseholdMembersAreTheUsersAsync(FinanceTrackerContext context, SaveRule rule,
+        CancellationToken cancellationToken)
+    {
+        List<Guid> memberIds = rule.Actions
+            .Select(static x => x.HouseholdMemberId)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        if (memberIds.Count == 0)
+        {
+            return;
+        }
+
+        int owned = await context.HouseholdMembers.OwnedBy(UserId)
+            .CountAsync(x => memberIds.Contains(x.Id), cancellationToken);
+
+        if (owned != memberIds.Count)
+        {
+            throw new DomainRuleException("A rule can only split with the user's own household.");
+        }
     }
 
     /// <summary>

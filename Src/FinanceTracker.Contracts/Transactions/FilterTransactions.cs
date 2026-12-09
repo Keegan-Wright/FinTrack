@@ -34,7 +34,7 @@ public class FilterTransactions
     public IReadOnlyList<string>? Types { get; init; } = [];
 
     /// <summary>
-    /// Only transactions whose description contains this.
+    /// Only transactions whose description or note contains this.
     /// <remarks>Casing ignored.</remarks>
     /// </summary>
     [Description("Search term to filter transactions by description or other text fields")]

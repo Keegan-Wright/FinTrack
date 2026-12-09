@@ -1,6 +1,7 @@
 using FinanceTracker.Client.Components.Rules;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Client.Rules;
 
@@ -53,6 +54,65 @@ public class RuleTextTests
             await Assert.That(removed).IsEqualTo("Account is a removed account");
         }
     }
+
+    [Test]
+    public async Task Describe_SplitPart_SaysHowMuchUnderWhatAndForWhom()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Guid memberId = Guid.NewGuid();
+        Dictionary<Guid, string> memberNames = new() { [memberId] = "Sam Taylor" };
+
+        // Act
+        string tagged = RuleText.Describe(
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 33.33m, ClassificationId = TagId }, TagNames);
+        string forSam = RuleText.Describe(
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, HouseholdMemberId = memberId }, TagNames,
+            memberNames: memberNames);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(tagged).IsEqualTo("Split off 33.33% Shopping");
+            await Assert.That(forSam).IsEqualTo("Split off 50% untagged for Sam Taylor");
+        }
+    }
+
+    [Test]
+    public async Task Describe_AddNote_QuotesIt() =>
+        await Assert.That(RuleText.Describe(new RuleAction { Type = RuleActionType.AddNote, Note = "Weekly shop" },
+            TagNames)).IsEqualTo("Add note \"Weekly shop\"");
+
+    [Test]
+    public async Task Changes_SplitAndNote_SayWhatTheyBecome()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        RulePreviewChange change = new()
+        {
+            Description = "GROCER",
+            SplitChanged = true,
+            SplitAfter =
+            [
+                new TransactionSplitPart { Amount = -20m, Tag = "Groceries" },
+                new TransactionSplitPart { Amount = -20m, HouseholdMember = "Sam Taylor" }
+            ],
+            NoteAfter = "Weekly shop"
+        };
+
+        // Act
+        List<string> changes = RuleText.Changes(change).ToList();
+
+        // Assert
+        await Assert.That(changes).IsEquivalentTo([
+            "Split into £20.00 Groceries, £20.00 untagged for Sam Taylor", "Note \"Weekly shop\""
+        ]);
+    }
+
+    [Test]
+    public async Task Changes_SplitTakenBack_SaysItsPutBackTogether() =>
+        await Assert.That(RuleText.Changes(new RulePreviewChange { Description = "GROCER", SplitChanged = true }))
+            .IsEquivalentTo(["Put back together"]);
 
     [Test]
     public async Task Describe_PayDebt_NamesTheDebtOrSaysItsGone()

@@ -51,3 +51,10 @@
 .ft-transaction-list__placeholder {
     min-height: 72px;
 }
+
+/* While choosing, the tick sits before the row's text */
+.ft-transaction__tick {
+    flex: none;
+    align-self: center;
+    margin-inline-end: 8px;
+}

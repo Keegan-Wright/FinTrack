@@ -84,21 +84,11 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<Transaction>> MarkAsTransferAsync(Guid id, CancellationToken cancellationToken) =>
-        DecideAsync(id, "marked as a transfer", (transaction, partner, decidedAt) =>
-        {
-            transaction.MarkAsTransfer(decidedAt);
-            // Confirming a suggested pair confirms both halves, otherwise the other half would wait for review alone
-            partner?.MarkAsTransfer(decidedAt);
-        }, cancellationToken);
+        DecideAsync(id, "marked as a transfer", TransferDecisions.MarkAsTransfer, cancellationToken);
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<Transaction>> MarkNotATransferAsync(Guid id, CancellationToken cancellationToken) =>
-        DecideAsync(id, "marked as not a transfer", (transaction, partner, decidedAt) =>
-        {
-            transaction.MarkNotATransfer(decidedAt);
-            // The other half was only a transfer because of this one, so FinTrack decides about it again
-            partner?.ClearTransfer(DecisionSource.User);
-        }, cancellationToken);
+        DecideAsync(id, "marked as not a transfer", TransferDecisions.MarkNotATransfer, cancellationToken);
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<Transaction>> ResetTransferAsync(Guid id, CancellationToken cancellationToken) =>
@@ -137,17 +127,7 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
                 .SingleOrNotFoundAsync(x => x.Id == id, "transaction", cancellationToken);
             ownerId = transaction.UserId;
 
-            // The other half may be on an account the user can't see, one the owner keeps private, or the other
-            // person's across a link. It's half of the same pair, so it's answered with it, checked below
-            BankTransaction? partner = transaction.Transfer?.PartnerTransactionId is { } partnerId
-                ? await context.BankTransactions.SingleOrDefaultAsync(x => x.Id == partnerId, cancellationToken)
-                : null;
-
-            // Only a partner that names this one back is half of the same pair
-            if (partner?.Transfer?.PartnerTransactionId != id)
-            {
-                partner = null;
-            }
+            BankTransaction? partner = await TransferDecisions.PartnerAsync(context, transaction, cancellationToken);
 
             if (transaction.Transfer?.PartnerTransactionId is { } before)
             {
@@ -166,25 +146,15 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
     }
 
     /// <summary>
-    /// Re-matches around <paramref name="affected"/> as <paramref name="ownerId"/>, whose transactions they are, so
-    /// it's among their accounts, the other person's included only on their side.
+    /// Re-matches around <paramref name="affected"/> as <paramref name="ownerId"/>, see
+    /// <see cref="TransferDecisions.MatchAroundAsOwnerAsync"/>.
     /// </summary>
     /// <param name="ownerId">The owner it runs as.</param>
     /// <param name="affected">The transactions the decision changed.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task MatchAroundAsOwnerAsync(Guid ownerId, HashSet<Guid> affected,
-        CancellationToken cancellationToken)
-    {
-        if (ownerId == UserId)
-        {
-            await _transferMatchingService.MatchAroundAsync(affected, cancellationToken);
-            return;
-        }
-
-        await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(ownerId);
-        await scope.ServiceProvider.GetRequiredService<ITransferMatchingService>()
-            .MatchAroundAsync(affected, cancellationToken);
-    }
+    private Task MatchAroundAsOwnerAsync(Guid ownerId, HashSet<Guid> affected, CancellationToken cancellationToken) =>
+        TransferDecisions.MatchAroundAsOwnerAsync(UserId, ownerId, affected, _transferMatchingService,
+            _serviceScopeFactory, cancellationToken);
 
     /// <summary>
     /// <paramref name="ids"/> and whatever they're paired with now, mapped, those on accounts the user can see.

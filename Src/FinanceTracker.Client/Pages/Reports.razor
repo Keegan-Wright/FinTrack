@@ -278,7 +278,8 @@
     protected override async Task OnInitializedAsync()
     {
         // Before anything's awaited, the filter bar starts with them
-        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri));
+        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri),
+            TimeProvider.GetLocalNow().DateTime);
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
     }

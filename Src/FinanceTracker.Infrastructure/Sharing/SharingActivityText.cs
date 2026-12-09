@@ -57,6 +57,7 @@ internal static class SharingActivityText
         SharedThing.Budget => "budget",
         SharedThing.SavingsGoal => "savings goal",
         SharedThing.CalendarEvent => "calendar event",
+        SharedThing.SavedView => "saved view",
         _ => "thing"
     };
 

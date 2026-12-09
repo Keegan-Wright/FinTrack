@@ -159,7 +159,7 @@ public class SessionTests : UiTestBase
     /// </summary>
     private static async Task SearchAsync(IPage page, int run)
     {
-        await page.GetByPlaceholder("Search descriptions").FillAsync(HeavyUser.TaggedShop);
+        await page.GetByPlaceholder("Search descriptions and notes").FillAsync(HeavyUser.TaggedShop);
         await Button(page, "Apply").ClickAsync();
         await SettledAsync(page);
     }

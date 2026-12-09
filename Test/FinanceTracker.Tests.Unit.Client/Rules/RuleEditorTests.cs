@@ -5,6 +5,7 @@ using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
@@ -23,6 +24,7 @@ namespace FinanceTracker.Tests.Unit.Client.Rules;
 public class RuleEditorTests : ComponentTestBase
 {
     private static readonly Guid TagId = Guid.NewGuid();
+    private static readonly Guid MemberId = Guid.NewGuid();
 
     private readonly IRulesService _rulesService = Substitute.For<IRulesService>();
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -71,6 +73,11 @@ public class RuleEditorTests : ComponentTestBase
         placesService.GetKnownPlacesAsync(Arg.Any<CancellationToken>())
             .Returns(new KnownPlaces { Names = ["Bean Cafe", "Corner Shop"] });
         Services.AddSingleton(placesService);
+        IHouseholdMemberService householdMemberService = Substitute.For<IHouseholdMemberService>();
+        householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { new HouseholdMember { Id = MemberId, FirstName = "Sam", LastName = "Taylor" } }
+                .ToAsyncEnumerable());
+        Services.AddSingleton(householdMemberService);
 
         _rulesService.GetRuleAsync(_groceries.Id, Arg.Any<CancellationToken>()).Returns(_groceries);
         _rulesService.UpdateRuleAsync(_groceries.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
@@ -123,6 +130,52 @@ public class RuleEditorTests : ComponentTestBase
         // Assert
         await _rulesService.Received(1).UpdateRuleAsync(mortgage.Id,
             Arg.Is<SaveRule>(x => x.Actions.Single().BillId == billId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Split_ChosenForAnAction_StartsAsTwoHalves_AndSavesThem()
+    {
+        // Arrange
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<RuleEditor> cut = RenderEditor(_groceries.Id);
+
+        // Act
+        await ChooseAsync(cut, popovers, "Do", "Split off a part");
+        await ChooseAsync(cut, popovers, "For", "Sam Taylor");
+        await Button(cut, "Save").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("The parts add up to 100%");
+            await _rulesService.Received(1).UpdateRuleAsync(_groceries.Id,
+                Arg.Is<SaveRule>(x => x.Actions.Count == 2 &&
+                                      x.Actions.All(static action =>
+                                          action.Type == RuleActionType.SplitPart && action.Percent == 50) &&
+                                      x.Actions[0].ClassificationId == TagId &&
+                                      x.Actions[1].ClassificationId == null &&
+                                      x.Actions.Count(static action => action.HouseholdMemberId == MemberId) == 1),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Note_Written_IsSaved()
+    {
+        // Arrange
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<RuleEditor> cut = RenderEditor(_groceries.Id);
+
+        // Act
+        await ChooseAsync(cut, popovers, "Do", "Add note");
+        Field(cut, "Note").Input("Weekly shop");
+        await Button(cut, "Save").ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await _rulesService.Received(1).UpdateRuleAsync(_groceries.Id,
+            Arg.Is<SaveRule>(x => x.Actions.Single().Type == RuleActionType.AddNote &&
+                                  x.Actions.Single().Note == "Weekly shop"),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -385,4 +438,24 @@ public class RuleEditorTests : ComponentTestBase
 
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RuleEditor> cut, string text) =>
         cut.FindAll("button").Single(x => x.TextContent.Trim() == text);
+
+    /// <summary>
+    /// Opens the select labelled <paramref name="label"/>, the first when there are several, and clicks
+    /// <paramref name="item"/>, as a user would. MudSelect opens as the button goes down.
+    /// </summary>
+    private static async Task ChooseAsync(IRenderedComponent<RuleEditor> cut,
+        IRenderedComponent<MudPopoverProvider> popovers, string label, string item)
+    {
+        await cut.FindAll(".mud-input-control")
+            .First(x => x.QuerySelector("label")?.TextContent.Trim() == label)
+            .MouseDownAsync(new MouseEventArgs());
+        await popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .Single(x => x.TextContent.Trim() == item)
+            .ClickAsync(new MouseEventArgs());
+    }
+
+    private static AngleSharp.Dom.IElement Field(IRenderedComponent<RuleEditor> cut, string label) =>
+        cut.FindAll(".mud-input-control")
+            .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
+            .QuerySelector("input")!;
 }

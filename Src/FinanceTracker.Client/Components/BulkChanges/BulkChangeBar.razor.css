@@ -1,0 +1,24 @@
+/* The count, then its actions, wrapping under it on a phone */
+.ft-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--mud-palette-primary);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-background);
+}
+
+.ft-bulk-bar__count {
+    font-weight: 600;
+}
+
+.ft-bulk-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}

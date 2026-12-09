@@ -35,6 +35,18 @@ public static partial class ChangeLoggerMessages
     public static partial void LogChangedTheir(this ILogger logger, Guid userId, string action, string entity);
 
     /// <summary>
+    /// One change to many things at once, e.g. "User x tagged 48 transactions".
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="action">What they did, e.g. <c>tagged</c>.</param>
+    /// <param name="count">How many they changed.</param>
+    /// <param name="entity">What they were, e.g. <c>transactions</c>.</param>
+    [LoggerMessage(LogLevel.Information, "User {userId} {action} {count} {entity}")]
+    public static partial void LogChangedMany(this ILogger logger, Guid userId, string action, int count,
+        string entity);
+
+    /// <summary>
     /// Logs at information: <c>User {userId} ran job {job} now</c>.
     /// </summary>
     /// <param name="logger">The logger.</param>

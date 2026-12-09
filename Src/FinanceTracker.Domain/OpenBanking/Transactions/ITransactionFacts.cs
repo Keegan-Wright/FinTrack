@@ -69,6 +69,11 @@ public interface ITransactionFacts
     IReadOnlyList<TransactionSplit> Splits { get; }
 
     /// <summary>
+    /// The note on it, null for none.
+    /// </summary>
+    string? Note { get; }
+
+    /// <summary>
     /// Whether the user split it.
     /// </summary>
     bool IsSplit { get; }

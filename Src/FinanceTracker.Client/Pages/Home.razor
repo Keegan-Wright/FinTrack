@@ -5,6 +5,9 @@
    pay day rather than the 1st. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dashboard
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts.Reports.SpentInTimePeriod
+@using FinanceTracker.Contracts.SavedViews
 @using FinanceTracker.Contracts.Auth
 @using FinanceTracker.Contracts.PayPeriods
 @using FinanceTracker.Contracts.Transactions
@@ -23,6 +26,8 @@
 @inject IPaydayAllocationService PaydayAllocationService
 @inject IForecastService ForecastService
 @inject IHealthService HealthService
+@inject ISavedViewsService SavedViewsService
+@inject IReportService ReportService
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Dashboard</PageTitle>
@@ -60,6 +65,12 @@
     {
         <MudItem xs="12">
             <PaydayAllocationCard Allocation="@allocation"/>
+        </MudItem>
+    }
+    @if (View.PinnedViews.Count > 0)
+    {
+        <MudItem xs="12">
+            <PinnedViewsCard Views="@View.PinnedViews"/>
         </MudItem>
     }
     <MudItem xs="12" lg="8">
@@ -193,9 +204,11 @@
         var paydayAllocationTask = PaydayAllocationService.GetAllocationAsync(cancellationToken);
         var forecastTask = ForecastService.GetForecastAsync(cancellationToken);
         var healthTask = HealthService.GetHealthAsync(cancellationToken);
+        var pinnedViewsTask = LoadPinnedViewsAsync(cancellationToken);
 
         await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
-            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask, forecastTask, healthTask);
+            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask, forecastTask, healthTask,
+            pinnedViewsTask);
 
         var spent = await spentTask;
         var previous = await previousTask;
@@ -222,7 +235,58 @@
             NetWorth = await netWorthTask,
             PaydayAllocation = await paydayAllocationTask,
             SafeToSpend = SafeToSpend.From(await forecastTask),
-            Health = await healthTask
+            Health = await healthTask,
+            PinnedViews = await pinnedViewsTask
+        };
+    }
+
+    /// <summary>
+    /// The saved views the user pinned, each with what its filters match over its own dates.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<PinnedViewTotals>> LoadPinnedViewsAsync(CancellationToken cancellationToken)
+    {
+        List<SavedView> views = await SavedViewsService.GetSavedViewsAsync(cancellationToken);
+        List<PinnedViewTotals> pinned = [];
+        foreach (SavedView view in views.Where(static x => x.IsPinned))
+        {
+            pinned.Add(await LoadPinnedViewAsync(view, cancellationToken));
+        }
+
+        return pinned;
+    }
+
+    /// <summary>
+    /// What a pinned view's filters match.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PinnedViewTotals> LoadPinnedViewAsync(SavedView view, CancellationToken cancellationToken)
+    {
+        DateTime today = TimeProvider.GetLocalNow().DateTime;
+        ActiveTransactionFilters filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(view.Link), today);
+        decimal moneyIn = 0;
+        decimal moneyOut = 0;
+        int count = 0;
+        await foreach (SpentInTimePeriodReport report in ReportService
+                           .GetSpentInTimePeriodReportAsync(filters.ToRequest(TimeProvider.LocalTimeZone),
+                               cancellationToken))
+        {
+            moneyIn += report.TotalIn;
+            moneyOut += report.TotalOut;
+            count += report.TotalTransactions;
+        }
+
+        return new PinnedViewTotals
+        {
+            Id = view.Id,
+            Name = view.Name,
+            SharedBy = view.SharedBy,
+            Href = $"Transactions?view={view.Id}{view.Link}",
+            Dates = DateRangeText.For(filters.DateRange, "Any time"),
+            MoneyIn = moneyIn,
+            MoneyOut = moneyOut,
+            Count = count
         };
     }
 

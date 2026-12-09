@@ -25,6 +25,11 @@ public sealed class NameTakenException : Exception
     /// </summary>
     public const string Debt = "debt";
 
+    /// <summary>
+    /// <see cref="Kind"/> for the user's saved views of the transactions page.
+    /// </summary>
+    public const string SavedView = "saved view";
+
     /// <param name="kind">What's named, as it reads in a sentence, e.g. <c>savings goal</c>.</param>
     /// <param name="name">The name that's taken, as the user typed it.</param>
     public NameTakenException(string kind, string name) : base($"You already have a {kind} called {name}")

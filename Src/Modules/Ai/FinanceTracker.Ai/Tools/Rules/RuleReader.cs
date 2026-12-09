@@ -59,8 +59,31 @@ internal sealed class RuleReader(RuleNames names)
         RuleActionType.PayBill => $"Pays the bill {NameOf(rule, names.Bills, action.BillId) ?? "that was deleted"}",
         RuleActionType.PayDebt =>
             $"Pays off the debt {NameOf(rule, names.Debts, action.DebtId) ?? "that was deleted"}",
+        RuleActionType.SplitPart => DescribePart(rule, action),
+        RuleActionType.AddNote => $"Gives it the note \"{action.Note}\"",
         _ => action.Type.ToString()
     };
+
+    /// <summary>
+    /// One part of a split in words, e.g. <c>Splits off 50%, tagged Groceries, for someone in the household</c>.
+    /// </summary>
+    /// <param name="rule">Its rule.</param>
+    /// <param name="action">The split part.</param>
+    private string DescribePart(Rule rule, RuleAction action)
+    {
+        string part = $"Splits off {action.Percent?.ToString("0.##", CultureInfo.InvariantCulture)}%";
+        if (action.ClassificationId is not null)
+        {
+            part += $", tagged {NameOf(rule, names.Tags, action.ClassificationId) ?? "with a deleted tag"}";
+        }
+
+        if (action.HouseholdMemberId is not null)
+        {
+            part += ", for someone in the household who owes it back";
+        }
+
+        return part;
+    }
 
     /// <summary>
     /// The name of what a rule points at, null when it's been removed. Another person's rule brings the names of what
