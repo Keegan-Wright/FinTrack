@@ -1,0 +1,54 @@
+@* The saved views the user pinned to their dashboard, each with what its filters match and a link to its
+   transactions. *@
+<Section Title="Pinned views" Caption="Saved views of your transactions">
+    <ChildContent>
+        <div class="ft-pinned-views">
+            @foreach (PinnedViewTotals view in Views)
+            {
+                <a @key="view.Id" href="@view.Href" class="ft-pinned-views__view">
+                    <span class="ft-pinned-views__name">@view.Name</span>
+                    <span class="ft-pinned-views__dates mud-text-secondary">@Caption(view)</span>
+                    <MoneyText Value="@view.Total" Signed="true" Typo="Typo.h6"/>
+                    <span class="ft-pinned-views__count mud-text-secondary">@CountText(view)</span>
+                </a>
+            }
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The pinned views, by name.
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PinnedViewTotals> Views { get; set; } = [];
+
+    /// <summary>
+    /// The days a view covers, and who shares it when it isn't the user's own.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    internal static string Caption(PinnedViewTotals view)
+    {
+        if (view.SharedBy is null)
+        {
+            return view.Dates;
+        }
+
+        return $"{view.Dates} · shared by {view.SharedBy}";
+    }
+
+    /// <summary>
+    /// e.g. <c>48 transactions</c>.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    internal static string CountText(PinnedViewTotals view)
+    {
+        if (view.Count == 1)
+        {
+            return "1 transaction";
+        }
+
+        return $"{view.Count:n0} transactions";
+    }
+
+}

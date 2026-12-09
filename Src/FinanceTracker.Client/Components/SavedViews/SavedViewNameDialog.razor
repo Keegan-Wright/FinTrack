@@ -1,0 +1,65 @@
+@* Asks what to call a saved view, new or renamed, validated as you type. *@
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.SavedViews
+@using FluentValidation
+@inject IValidator<SaveSavedView> Validator
+
+<DialogBase TResponse="SaveSavedView" Title="@Title" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <MudTextField @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                          HelperText="@HelperText" Counter="@SaveSavedView.MaxNameLength"
+                          MaxLength="@SaveSavedView.MaxNameLength"
+                          Validation="@(Validator.ValidateValue(_model, nameof(SaveSavedView.Name)))"
+                          Immediate="true"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The dialog's title, e.g. <c>Save this view</c>.
+    /// </summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The name to start with, empty for a new view.
+    /// </summary>
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The filters the view keeps, sent back unchanged.
+    /// </summary>
+    [Parameter] public string Link { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the name field says under it.
+    /// </summary>
+    [Parameter] public string HelperText { get; set; } = "e.g. Joint bills, last 3 months";
+
+    private MudForm _form = null!;
+    private readonly SaveSavedView _model = new();
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _model.Name = Name;
+        _model.Link = Link;
+    }
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<SaveSavedView?> BuildResponseModel()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

@@ -1,0 +1,139 @@
+@* The transactions page's saved views beside its search. It opens one, saves the filters as a new one, and changes,
+   pins or deletes the one that's open. *@
+@using FinanceTracker.Contracts.SavedViews
+
+<MudMenu Label="@Label" StartIcon="@Icons.Material.Outlined.Bookmarks" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+         Variant="Variant.Outlined" Color="Color.Primary" Dense="true" AnchorOrigin="Origin.BottomLeft"
+         TransformOrigin="Origin.TopLeft" aria-label="Saved views" Class="ft-saved-views">
+    @foreach (SavedView view in Views)
+    {
+        <MudMenuItem OnClick="@(() => Open.InvokeAsync(view))" Icon="@ViewIcon(view)">
+            <span class="ft-saved-views__name">@view.Name</span>
+            @if (view.SharedBy is not null)
+            {
+                <span class="ft-saved-views__by mud-text-secondary">@view.SharedBy</span>
+            }
+        </MudMenuItem>
+    }
+    @if (Views.Count > 0)
+    {
+        <MudDivider/>
+    }
+    <MudMenuItem OnClick="@Save" Icon="@Icons.Material.Outlined.BookmarkAdd">Save as a new view</MudMenuItem>
+    @if (Current is { } current)
+    {
+        @if (current.CanChange && HasChanges)
+        {
+            <MudMenuItem OnClick="@SaveChanges" Icon="@Icons.Material.Outlined.Save">
+                Save changes to @current.Name
+            </MudMenuItem>
+        }
+        @if (current.CanChange)
+        {
+            <MudMenuItem OnClick="@Rename" Icon="@Icons.Material.Outlined.Edit">Rename @current.Name</MudMenuItem>
+        }
+        <MudMenuItem OnClick="@(() => Pin.InvokeAsync(current))" Icon="@PinIcon(current)">
+            @PinText(current)
+        </MudMenuItem>
+        @if (current.SharedBy is null)
+        {
+            <MudMenuItem OnClick="@Delete" Icon="@Icons.Material.Outlined.Delete">Delete @current.Name</MudMenuItem>
+        }
+    }
+</MudMenu>
+
+@code {
+
+    /// <summary>
+    /// The user's views and those shared with them, by name.
+    /// </summary>
+    [Parameter] public IReadOnlyList<SavedView> Views { get; set; } = [];
+
+    /// <summary>
+    /// The view that's open, null for none.
+    /// </summary>
+    [Parameter] public SavedView? Current { get; set; }
+
+    /// <summary>
+    /// Whether the filters differ from <see cref="Current"/>'s.
+    /// </summary>
+    [Parameter] public bool HasChanges { get; set; }
+
+    /// <summary>
+    /// Opens a view.
+    /// </summary>
+    [Parameter] public EventCallback<SavedView> Open { get; set; }
+
+    /// <summary>
+    /// Saves the filters as a new view.
+    /// </summary>
+    [Parameter] public EventCallback Save { get; set; }
+
+    /// <summary>
+    /// Saves the filters over <see cref="Current"/>.
+    /// </summary>
+    [Parameter] public EventCallback SaveChanges { get; set; }
+
+    /// <summary>
+    /// Renames <see cref="Current"/>.
+    /// </summary>
+    [Parameter] public EventCallback Rename { get; set; }
+
+    /// <summary>
+    /// Pins a view to the dashboard, or unpins it.
+    /// </summary>
+    [Parameter] public EventCallback<SavedView> Pin { get; set; }
+
+    /// <summary>
+    /// Deletes <see cref="Current"/>.
+    /// </summary>
+    [Parameter] public EventCallback Delete { get; set; }
+
+    /// <summary>
+    /// The open view's name, or Views.
+    /// </summary>
+    private string Label => Current?.Name ?? "Views";
+
+    /// <summary>
+    /// A pin for a pinned view, a bookmark for the rest.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private static string ViewIcon(SavedView view)
+    {
+        if (view.IsPinned)
+        {
+            return Icons.Material.Filled.PushPin;
+        }
+
+        return Icons.Material.Outlined.Bookmark;
+    }
+
+    /// <summary>
+    /// The pin action's icon.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private static string PinIcon(SavedView view)
+    {
+        if (view.IsPinned)
+        {
+            return Icons.Material.Outlined.PushPin;
+        }
+
+        return Icons.Material.Filled.PushPin;
+    }
+
+    /// <summary>
+    /// What the pin action says.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private static string PinText(SavedView view)
+    {
+        if (view.IsPinned)
+        {
+            return "Unpin from the dashboard";
+        }
+
+        return "Pin to the dashboard";
+    }
+
+}

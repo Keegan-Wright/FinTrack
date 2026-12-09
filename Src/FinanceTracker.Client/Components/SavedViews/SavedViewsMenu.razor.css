@@ -1,0 +1,9 @@
+/* Who shares a view sits under its name, so both stay readable on a phone */
+.ft-saved-views__name {
+    display: block;
+}
+
+.ft-saved-views__by {
+    display: block;
+    font-size: 0.75rem;
+}
