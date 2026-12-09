@@ -1,0 +1,129 @@
+@* Marks some or all of what's owed with someone as settled, paid in cash or another way FinTrack didn't see. Only the
+   way the user can record shows for a linked user, as whoever was paid records it. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.SettleUp
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<RecordSettlement> Validator
+
+<DialogBase TResponse="RecordSettlement" Title="Mark as settled" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-settle-up-dialog">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@SettleUpText.Balance(Person).</MudText>
+
+            <MudSelect T="SettlementDirection" @bind-Value="_model.Direction" Label="Who paid"
+                       For="@(() => _model.Direction)" ToStringFunc="@DirectionText"
+                       Disabled="@Person.IsLinked" HelperText="@DirectionHelp">
+                <MudSelectItem Value="SettlementDirection.TheyPaid">@DirectionText(SettlementDirection.TheyPaid)
+                </MudSelectItem>
+                @if (!Person.IsLinked)
+                {
+                    <MudSelectItem Value="SettlementDirection.YouPaid">
+                        @DirectionText(SettlementDirection.YouPaid)
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudTextField T="decimal?" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                          InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                          AdornmentText="@CurrencySymbol"
+                          Validation="@(Validator.ValidateValue(_model, nameof(RecordSettlement.Amount)))"
+                          HelperText="All of it, or part" Immediate="true"/>
+
+            <MudDatePicker @bind-Date="_on" Label="Paid on" Required="true" RequiredError="Choose when it was paid"
+                           MaxDate="@DateTime.Today"/>
+
+            <MudTextField T="string" @bind-Value="_model.Note" Label="Note" For="@(() => _model.Note)"
+                          MaxLength="@RecordSettlement.MaxNoteLength"
+                          Validation="@(Validator.ValidateValue(_model, nameof(RecordSettlement.Note)))"
+                          HelperText="Optional, e.g. cash at the weekend" Immediate="true"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// Who it's with.
+    /// </summary>
+    [Parameter] [EditorRequired] public required SettleUpPerson Person { get; set; }
+
+    private MudForm _form = null!;
+    private RecordSettlement _model = new();
+    private DateTime? _on = DateTime.Today;
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on the amount field.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Why a linked user can only be marked as paying the user.
+    /// </summary>
+    private string? DirectionHelp
+    {
+        get
+        {
+            if (Person.IsLinked)
+            {
+                return $"When you pay {Person.Name}, they mark it from their side";
+            }
+
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        SettlementDirection direction = SettlementDirection.TheyPaid;
+        if (Person.Balance < 0 && !Person.IsLinked)
+        {
+            direction = SettlementDirection.YouPaid;
+        }
+
+        decimal? amount = null;
+        if (Person.Balance != 0)
+        {
+            amount = Math.Abs(Person.Balance);
+        }
+
+        _model = new RecordSettlement { Direction = direction, Amount = amount };
+    }
+
+    /// <summary>
+    /// e.g. <c>Sam paid you</c>.
+    /// </summary>
+    private string DirectionText(SettlementDirection direction)
+    {
+        if (direction == SettlementDirection.YouPaid)
+        {
+            return $"You paid {Person.Name}";
+        }
+
+        return $"{Person.Name} paid you";
+    }
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<RecordSettlement?> BuildResponseModel()
+    {
+        if (_on is { } on)
+        {
+            _model.On = DateOnly.FromDateTime(on);
+        }
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

@@ -20,23 +20,31 @@ public sealed class SharingService : ISharingService
     private readonly ISharingChoices _sharingChoices;
     private readonly ISharingJointAccounts _sharingJointAccounts;
     private readonly ISharingViews _sharingViews;
+    private readonly ISharingActivityLog _sharingActivityLog;
 
     /// <param name="sharingLinks">Gives the user's links.</param>
     /// <param name="sharingChoices">Gives what the user may share.</param>
     /// <param name="sharingJointAccounts">Merges and splits joint accounts.</param>
     /// <param name="sharingViews">Gives what's shared, as each page shows it.</param>
+    /// <param name="sharingActivityLog">Gives what others changed of the user's.</param>
     public SharingService(ISharingLinks sharingLinks, ISharingChoices sharingChoices,
-        ISharingJointAccounts sharingJointAccounts, ISharingViews sharingViews)
+        ISharingJointAccounts sharingJointAccounts, ISharingViews sharingViews,
+        ISharingActivityLog sharingActivityLog)
     {
         _sharingLinks = sharingLinks;
         _sharingChoices = sharingChoices;
         _sharingJointAccounts = sharingJointAccounts;
         _sharingViews = sharingViews;
+        _sharingActivityLog = sharingActivityLog;
     }
 
     /// <inheritdoc/>
     public IAsyncEnumerable<ContractLink> GetLinksAsync(CancellationToken cancellationToken) =>
         _sharingLinks.GetLinksAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public IAsyncEnumerable<SharingActivityLine> GetActivityAsync(CancellationToken cancellationToken) =>
+        _sharingActivityLog.GetActivityAsync(cancellationToken);
 
     /// <inheritdoc/>
     public IAsyncEnumerable<ContractLink> GetPeopleAsync(CancellationToken cancellationToken) =>

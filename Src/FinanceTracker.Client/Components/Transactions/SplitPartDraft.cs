@@ -19,4 +19,9 @@ public sealed class SplitPartDraft
     /// A note on the part, null for none.
     /// </summary>
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The household member it's for, who owes the user for it, <see cref="Guid.Empty"/> for the user's own.
+    /// </summary>
+    public Guid HouseholdMemberId { get; set; }
 }

@@ -34,6 +34,9 @@ public static class SharingEndpoints
             api.MapGet(ApiRoutes.SharingPeople, (ISharingService service, CancellationToken cancellationToken) =>
                 service.GetPeopleAsync(cancellationToken));
 
+            api.MapGet(ApiRoutes.SharingActivity, (ISharingService service, CancellationToken cancellationToken) =>
+                service.GetActivityAsync(cancellationToken));
+
             links.MapPost(string.Empty, async Task<Ok<InviteOutcome>> (InviteToShare request,
                         ISharingService service, CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.InviteAsync(request, cancellationToken)))

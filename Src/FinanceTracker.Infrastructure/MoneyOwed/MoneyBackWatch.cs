@@ -34,6 +34,13 @@ internal static class MoneyBackWatch
         // Money in can come on any account the user sees, from the first payment still waiting
         HashSet<Guid> used = UsedBy(all);
 
+        // Nor money in that settled up with someone
+        List<Guid?> settled = await context.Settlements.OwnedBy(userId)
+            .Select(static x => x.TransactionId)
+            .ToListAsync(cancellationToken);
+
+        used.UnionWith(settled.OfType<Guid>());
+
         List<TransactionFacts> transactions = await ReadTransactionsFromAsync(context, userId,
             waiting.Min(static x => x.PaidOn), cancellationToken);
 

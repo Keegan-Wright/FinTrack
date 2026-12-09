@@ -8,6 +8,7 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SavingsGoals;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
@@ -155,6 +156,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         // Their own, or one shared with them with changes allowed, which keeps tracking what its owner chose
         VisibleItem<DomainSavingsGoal> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainSavingsGoal updated = await context.SavingsGoals.SingleAsync(x => x.Id == id, cancellationToken);
+        context.RecordSharedChange(UserId, updated, SharedThing.SavingsGoal, SharedChange.Changed);
         if (visible.IsOwn)
         {
             await EnsureSourceIsTheUsersAsync(context, id, goal, cancellationToken);

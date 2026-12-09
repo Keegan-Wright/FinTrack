@@ -27,6 +27,7 @@ public class PageAccessTests : IntegrationTestBase
         "/Rules",
         "/Rules/new",
         "/SavingsGoals",
+        "/SettleUp",
         "/Sharing",
         "/Transactions"
     ];

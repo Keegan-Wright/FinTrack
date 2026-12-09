@@ -814,6 +814,59 @@ public class TransactionsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task SplitAsync_APartForAHouseholdMember_SavesWhoItsFor()
+    {
+        // Arrange
+        await SeedSupermarketAsync()
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("sam", Username, static userId =>
+                new HouseholdMember(userId, "Sam", "Smith", null)));
+        TransactionsService subject = BuildSubject();
+        Guid samId = Scenario.HouseholdMemberMappings["sam"];
+
+        // Act
+        await subject.SplitAsync(Scenario.TransactionMappings["shop"], new SplitTransaction
+        {
+            Parts =
+            [
+                new SplitTransactionPart { Amount = -50m },
+                new SplitTransactionPart { Amount = -50m, HouseholdMemberId = samId }
+            ]
+        }, CancellationToken);
+        Transaction saved = (await GetAllAsync(subject, new FilterTransactions())).Single();
+
+        // Assert
+        await Assert.That(saved.Splits.Select(static x => (x.HouseholdMemberId, x.HouseholdMember))).IsEquivalentTo(
+        [
+            ((Guid?)null, (string?)null),
+            (samId, "Sam Smith")
+        ]);
+    }
+
+    [Test]
+    public async Task SplitAsync_APartForSomeoneElsesHouseholdMember_ThrowsCannotSplit()
+    {
+        // Arrange
+        await SeedSupermarketAsync()
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("theirs", OtherUsername));
+
+        // Act & Assert
+        await Assert.That(async () => await BuildSubject().SplitAsync(Scenario.TransactionMappings["shop"],
+                new SplitTransaction
+                {
+                    Parts =
+                    [
+                        new SplitTransactionPart { Amount = -50m },
+                        new SplitTransactionPart
+                        {
+                            Amount = -50m, HouseholdMemberId = Scenario.HouseholdMemberMappings["theirs"]
+                        }
+                    ]
+                }, CancellationToken))
+            .Throws<CannotSplitTransactionException>();
+    }
+
+    [Test]
     public async Task SplitAsync_PartsThatDontAddUp_ThrowsCannotSplit()
     {
         // Arrange

@@ -12,9 +12,20 @@
     gap: 8px;
 }
 
+/* Whose it is between the tag and the note */
+.ft-split__part--whose {
+    grid-template-columns: 9rem minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1fr) auto;
+}
+
 .ft-split__buttons {
     display: flex;
     padding-bottom: 4px;
+}
+
+.ft-split__halves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .ft-split__footer {
@@ -43,5 +54,23 @@
         grid-row: 1 / 3;
         flex-direction: column;
         justify-content: center;
+    }
+
+    /* Whose under the amount and tag, then the note */
+    .ft-split__part--whose {
+        grid-template-columns: 1fr 1fr auto;
+    }
+
+    .ft-split__part--whose ::deep .ft-split__whose {
+        grid-column: 1 / 3;
+        grid-row: 2;
+    }
+
+    .ft-split__part--whose ::deep .ft-split__note {
+        grid-row: 3;
+    }
+
+    .ft-split__part--whose .ft-split__buttons {
+        grid-row: 1 / 4;
     }
 }

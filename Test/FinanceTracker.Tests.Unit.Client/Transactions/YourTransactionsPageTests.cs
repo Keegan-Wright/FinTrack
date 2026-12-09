@@ -58,6 +58,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_moneyOwedService);
+        Services.AddSingleton(Substitute.For<IHouseholdMemberService>());
         Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
             DateTimeKind.Utc)));

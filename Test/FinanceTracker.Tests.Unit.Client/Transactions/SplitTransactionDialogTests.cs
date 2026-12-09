@@ -1,6 +1,7 @@
 using Bunit;
 using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -106,14 +107,57 @@ public class SplitTransactionDialogTests : ComponentTestBase
             .IsEquivalentTo([(-60m, (Guid?)groceries), (-40m, null)]);
     }
 
-    private async Task<IDialogReference> OpenAsync(Transaction transaction, List<Classification>? tags = null)
+    [Test]
+    public async Task HalveWith_SplitsItInTwo_TheOtherHalfTheirs()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        HouseholdMember sam = new() { Id = Guid.NewGuid(), FirstName = "Sam", LastName = "Smith" };
+        IDialogReference dialog = await OpenAsync(TransactionListTests.Transaction("Supermarket", -25.01m),
+            members: [sam]);
+
+        // Act
+        Button("Halve with Sam").Click();
+        _provider.WaitForState(() => Remaining() == "The parts add up");
+        Button("Save").Click();
+        DialogResult? result = await dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SplitTransaction request = (SplitTransaction)result!.Data!;
+        await Assert.That(request.Parts.Select(static x => (x.Amount, x.HouseholdMemberId))).IsEquivalentTo(
+        [
+            (-12.51m, (Guid?)null),
+            (-12.50m, sam.Id)
+        ]);
+    }
+
+    [Test]
+    public async Task Open_MoneyIn_HasNoOneToShareWith()
+    {
+        // Arrange
+        HouseholdMember sam = new() { Id = Guid.NewGuid(), FirstName = "Sam", LastName = "Smith" };
+
+        // Act
+        await OpenAsync(TransactionListTests.Transaction("Refund", 100m), members: [sam]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_provider.FindAll(".ft-split__halves")).IsEmpty();
+            await Assert.That(_provider.FindAll(".ft-split__whose")).IsEmpty();
+        }
+    }
+
+    private async Task<IDialogReference> OpenAsync(Transaction transaction, List<Classification>? tags = null,
+        List<HouseholdMember>? members = null)
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
         DialogParameters<SplitTransactionDialog> parameters = new()
         {
             { x => x.Transaction, transaction },
-            { x => x.Tags, tags ?? [] }
+            { x => x.Tags, tags ?? [] },
+            { x => x.Members, members ?? [] }
         };
 
         return await _provider.InvokeAsync(() => dialogService.ShowAsync<SplitTransactionDialog>(null, parameters));

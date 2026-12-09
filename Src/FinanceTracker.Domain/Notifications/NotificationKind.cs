@@ -154,5 +154,16 @@ public enum NotificationKind
     /// <summary>
     /// Money the user expected back for a payment came in, said once for each.
     /// </summary>
-    MoneyCameBack = 28
+    MoneyCameBack = 28,
+
+    /// <summary>
+    /// A payment from a household member was exactly what they owed, so it settled up on its own. Said once for each.
+    /// </summary>
+    SettledUp = 29,
+
+    /// <summary>
+    /// A payment to or from a household member may settle up some of what's owed, for the user to say. Said once
+    /// for each.
+    /// </summary>
+    SettleUpPaymentSeen = 30
 }

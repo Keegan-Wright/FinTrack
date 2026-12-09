@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
@@ -154,6 +155,7 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
             }
 
             decide(transaction, partner, _timeProvider.UtcNow);
+            context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
             await context.SaveChangesAsync(cancellationToken);
             Logger.LogChanged(UserId, action, "transaction", id);
         }

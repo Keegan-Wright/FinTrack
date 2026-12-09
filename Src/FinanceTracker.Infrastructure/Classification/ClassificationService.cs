@@ -113,6 +113,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
 
         // Kept apart from its owner's other tags
         CustomClassification classification = await ChangeableAsync(context, id, cancellationToken);
+        context.RecordSharedChange(UserId, classification, SharedThing.Tag, SharedChange.Changed);
         await EnsureTagIsFreeAsync(context, classification.UserId, request.Tag, id, cancellationToken);
         classification.Rename(request.Tag);
 
@@ -130,6 +131,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         CustomClassification classification = await ChangeableAsync(context, id, cancellationToken);
+        context.RecordSharedChange(UserId, classification, SharedThing.Tag, SharedChange.Changed);
         classification.ChangeGroup(ToDomain(request.Group));
 
         await context.SaveChangesAsync(cancellationToken);
@@ -198,6 +200,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
             }
         }
 
+        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "tagged", "transaction", model.TransactionId);
     }

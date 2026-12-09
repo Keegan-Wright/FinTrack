@@ -1,0 +1,223 @@
+@page "/SettleUp"
+@* What's owed between the user and each person in their household (ISettleUpService). Parts of the user's payments
+   they gave someone when splitting, and what's been paid back. A linked user sees the same balance from their side. *@
+@using FinanceTracker.Client.Components.SettleUp
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.SettleUp
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject ISettleUpService SettleUpService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Settle up</PageTitle>
+<PageHeader Title="Settle up" Subtitle="@Subtitle"/>
+
+<LoadingFrame Loading="@_loading" Message="Working out who owes what" MinHeight="320" Cover="false">
+    @if (!_loading)
+    {
+        <div class="ft-stack">
+            @if (_people.Count == 0)
+            {
+                <Section Title="No one to settle up with">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Add the people you share costs with in Household. Then split a payment in Transactions and give
+                        part of it to one of them.
+                    </MudText>
+                    <div>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.People" Href="HouseholdMembers">Household
+                        </MudButton>
+                    </div>
+                </Section>
+            }
+
+            @foreach (SettleUpPerson person in _people)
+            {
+                <SettleUpPersonCard @key="@Key(person)" Person="@person" OnSettle="@(() => SettleAsync(person))"
+                                    OnCount="@(offer => CountAsync(person, offer))"
+                                    OnDismiss="@(offer => DismissAsync(person, offer))"
+                                    OnRemove="@(entry => RemoveAsync(person, entry))"/>
+            }
+        </div>
+    }
+</LoadingFrame>
+
+@code {
+
+    private List<SettleUpPerson> _people = [];
+    private bool _loading = true;
+    private bool _loaded;
+
+    /// <summary>
+    /// How many owe the user or are owed, once loaded.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            int open = _people.Count(static x => x.Balance != 0);
+            if (_loading || open == 0)
+            {
+                return "What's owed between you and your household";
+            }
+
+            if (open == 1)
+            {
+                return "1 person to settle up with";
+            }
+
+            return $"{open} people to settle up with";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        // The prerender shows the spinner, the browser loads the list once it's interactive
+        if (RendererInfo.IsInteractive && !_loaded)
+        {
+            _loaded = true;
+            await LoadAsync();
+            _loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Shows what the sync settled or found.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads everyone the user settles up with.
+    /// </summary>
+    private async Task LoadAsync() =>
+        _people = await SettleUpService.GetPeopleAsync(PageCancellation).ToListAsync(PageCancellation);
+
+    /// <summary>
+    /// What keeps a person's card when the list changes, their member, or their name when only they keep it.
+    /// </summary>
+    private static object Key(SettleUpPerson person) => (object?)person.HouseholdMemberId ?? person.Name;
+
+    /// <summary>
+    /// Asks how much was settled and records it.
+    /// </summary>
+    private async Task SettleAsync(SettleUpPerson person)
+    {
+        DialogParameters<SettleUpDialog> parameters = new() { { x => x.Person, person } };
+        IDialogReference dialog = await DialogService.ShowAsync<SettleUpDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        await RecordAsync(person, (RecordSettlement)result.Data!, "Marked as settled");
+    }
+
+    /// <summary>
+    /// Counts a payment offered as settling up.
+    /// </summary>
+    private Task CountAsync(SettleUpPerson person, SettlementOffer offer)
+    {
+        RecordSettlement request = new()
+        {
+            Direction = offer.Direction,
+            Amount = offer.Amount,
+            On = offer.On,
+            TransactionId = offer.TransactionId
+        };
+        return RecordAsync(person, request, "Counted");
+    }
+
+    /// <summary>
+    /// Records a settlement and shows the person as it leaves them.
+    /// </summary>
+    private async Task RecordAsync(SettleUpPerson person, RecordSettlement request, string done)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            SettleUpPerson updated =
+                await SettleUpService.SettleAsync(person.HouseholdMemberId!.Value, request, PageCancellation);
+            int index = _people.IndexOf(person);
+            _people[index] = updated;
+            Snackbar.Add($"{done}. {SettleUpText.Balance(updated)}", Severity.Success);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Stops offering a payment that wasn't for settling up.
+    /// </summary>
+    private async Task DismissAsync(SettleUpPerson person, SettlementOffer offer)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await SettleUpService.DismissPaymentAsync(offer.TransactionId, PageCancellation);
+            person.Offers.Remove(offer);
+            Snackbar.Add($"{offer.Description} won't be offered again", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Removes one of the user's settlements once they confirm.
+    /// </summary>
+    private async Task RemoveAsync(SettleUpPerson person, SettleUpEntry entry)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove this settlement?",
+            $"{SettleUpText.Change(entry)} goes back on what's owed with {person.Name}.", yesText: "Remove",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Removing");
+            await SettleUpService.RemoveSettlementAsync(entry.SettlementId!.Value, PageCancellation);
+            await LoadAsync();
+            Snackbar.Add("Settlement removed", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't remove that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

@@ -22,8 +22,9 @@ public static class ScheduledJobs
             "Moves the savings goals of your yearly events on to their next date once each passes", "0 0 2 * * ?",
             1, [10, 20, 30]),
 
-        new(JobNames.PruneNotifications, "Deletes notifications you read more than 90 days ago", "0 30 2 * * ?",
-            1, [10, 20, 30]),
+        new(JobNames.PruneNotifications,
+            "Deletes notifications you read, and sharing activity, more than 90 days ago", "0 30 2 * * ?", 1,
+            [10, 20, 30]),
 
         new(JobNames.NotifyTokens, "Tells you when your API tokens expire within a week, or have expired",
             "0 0 7 * * ?", 1, [10, 20, 30])

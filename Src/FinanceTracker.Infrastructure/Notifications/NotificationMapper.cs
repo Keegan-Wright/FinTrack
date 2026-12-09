@@ -64,6 +64,8 @@ public static class NotificationMapper
         DomainKind.LargeSpendSomewhereNew => ContractKind.LargeSpendSomewhereNew,
         DomainKind.MoneyBackLate => ContractKind.MoneyBackLate,
         DomainKind.MoneyCameBack => ContractKind.MoneyCameBack,
+        DomainKind.SettledUp => ContractKind.SettledUp,
+        DomainKind.SettleUpPaymentSeen => ContractKind.SettleUpPaymentSeen,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -102,6 +104,8 @@ public static class NotificationMapper
         ContractKind.LargeSpendSomewhereNew => DomainKind.LargeSpendSomewhereNew,
         ContractKind.MoneyBackLate => DomainKind.MoneyBackLate,
         ContractKind.MoneyCameBack => DomainKind.MoneyCameBack,
+        ContractKind.SettledUp => DomainKind.SettledUp,
+        ContractKind.SettleUpPaymentSeen => DomainKind.SettleUpPaymentSeen,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

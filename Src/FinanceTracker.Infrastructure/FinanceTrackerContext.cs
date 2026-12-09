@@ -19,6 +19,7 @@ using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
+using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Common.Persistence;
@@ -123,6 +124,22 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Money users expect back for their payments, see <see cref="Domain.MoneyOwed.ExpectedMoney"/>.
     /// </summary>
     public DbSet<ExpectedMoney> ExpectedMoney { get; private set; }
+
+    /// <summary>
+    /// Money that settled up what's owed between users and their household members, see
+    /// <see cref="Domain.SettleUp.Settlement"/>.
+    /// </summary>
+    public DbSet<Settlement> Settlements { get; private set; }
+
+    /// <summary>
+    /// Payments users said weren't settling up, see <see cref="Domain.SettleUp.DismissedSettlementPayment"/>.
+    /// </summary>
+    public DbSet<DismissedSettlementPayment> DismissedSettlementPayments { get; private set; }
+
+    /// <summary>
+    /// Changes people made to things others own and share with them, see <see cref="Domain.Sharing.SharingActivity"/>.
+    /// </summary>
+    public DbSet<SharingActivity> SharingActivities { get; private set; }
 
     /// <summary>
     /// Users' savings goals.

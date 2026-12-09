@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208162945_ExpectedMoney";
+    public override string LastMigrationId => "20261208215314_SettleUp";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2104,6 +2104,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .IsRequired()
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                        b1.Property<Guid?>("HouseholdMemberId");
+
                         b1.Property<string>("Note")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
@@ -2694,6 +2696,102 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.SettleUp.DismissedSettlementPayment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("TransactionId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "TransactionId")
+                    .IsUnique();
+
+                b.ToTable("DismissedSettlementPayments");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.SettleUp.Settlement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Amount")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<bool>("Automatic")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Direction")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("HouseholdMemberId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("SettledOn")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("TransactionId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("HouseholdMemberId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Settlements");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.Sharing.JointAccount", b =>
             {
                 b.Property<Guid>("Id")
@@ -2822,6 +2920,57 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Shares");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Sharing.SharingActivity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Change")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<int>("Thing")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ThingId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId");
+
+                b.HasIndex("At");
+
+                b.HasIndex("UserId", "At");
+
+                b.ToTable("SharingActivities");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -3508,6 +3657,30 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.SettleUp.DismissedSettlementPayment", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.SettleUp.Settlement", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdMemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.Sharing.JointAccount", b =>
             {
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
@@ -3540,6 +3713,21 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasOne("FinanceTracker.Domain.Sharing.UserLink", null)
                     .WithMany()
                     .HasForeignKey("LinkId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Sharing.SharingActivity", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 

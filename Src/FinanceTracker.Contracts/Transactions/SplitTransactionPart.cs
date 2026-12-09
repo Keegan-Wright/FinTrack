@@ -24,4 +24,10 @@ public class SplitTransactionPart
     /// </summary>
     [Description("What the part was for")]
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The household member the part is for, who owes it, null when it's the user's own. Only on money out.
+    /// </summary>
+    [Description("The household member the part is for, who owes it, null when it's the user's own")]
+    public Guid? HouseholdMemberId { get; set; }
 }

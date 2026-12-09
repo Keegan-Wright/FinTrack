@@ -43,6 +43,8 @@ public static class NotificationKindStyle
         NotificationKind.LargeSpendSomewhereNew => "Payments",
         NotificationKind.MoneyBackLate => "Money owed",
         NotificationKind.MoneyCameBack => "Money owed",
+        NotificationKind.SettledUp => "Settle up",
+        NotificationKind.SettleUpPaymentSeen => "Settle up",
         _ => "Notification"
     };
 
@@ -82,6 +84,8 @@ public static class NotificationKindStyle
         NotificationKind.LargeSpendSomewhereNew => LightPalette.Warning,
         NotificationKind.MoneyBackLate => LightPalette.Warning,
         NotificationKind.MoneyCameBack => LightPalette.Success,
+        NotificationKind.SettledUp => LightPalette.Success,
+        NotificationKind.SettleUpPaymentSeen => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

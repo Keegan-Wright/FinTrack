@@ -5,6 +5,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Places;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
@@ -130,6 +131,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         // Their own, or one shared with them with changes allowed, using only what they may
         updated = await context.Rules.SingleAsync(x => x.Id == id, cancellationToken);
+        context.RecordSharedChange(UserId, updated, SharedThing.Rule, SharedChange.Changed);
         if (updated.UserId == UserId)
         {
             await EnsureTheUsersOwnAsync(context, rule, cancellationToken);

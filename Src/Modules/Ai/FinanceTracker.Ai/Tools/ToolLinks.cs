@@ -106,6 +106,11 @@ internal static class ToolLinks
     public const string MoneyOwed = "/Owed";
 
     /// <summary>
+    /// What's owed between the user and the people in their household.
+    /// </summary>
+    public const string SettleUp = "/SettleUp";
+
+    /// <summary>
     /// The dashboard, the app's home page. Last in <see cref="All"/>, as every path ends the same way it does.
     /// </summary>
     public const string Dashboard = "/";
@@ -117,6 +122,6 @@ internal static class ToolLinks
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
         ReportPlaces, ReportCalendar, Accounts, Budgets, Bills, Debts, SavingsGoals,
-        NetWorth, Calendar, Rules, PaydayAllocation, Forecast, MoneyOwed, Dashboard
+        NetWorth, Calendar, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
     ];
 }
