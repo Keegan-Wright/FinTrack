@@ -26,11 +26,12 @@ internal sealed class TransactionFacts : ITransactionFacts
     /// <param name="hiddenClassifications">Those hidden, null on a row from before hiding existed.</param>
     /// <param name="customClassificationIds">The user's tags on it.</param>
     /// <param name="splits">Its parts, null on a row from before splitting existed.</param>
+    /// <param name="note">The note on it, null for none.</param>
     public TransactionFacts(Guid id, Guid userId, Guid accountId, string description, TransactionType type,
         string category, decimal amount, DateTime occurredAt, TransferInfo? transfer,
         IReadOnlyCollection<string> providerClassifications,
         IReadOnlyList<HiddenClassification>? hiddenClassifications,
-        IReadOnlyCollection<Guid> customClassificationIds, IReadOnlyList<TransactionSplit>? splits)
+        IReadOnlyCollection<Guid> customClassificationIds, IReadOnlyList<TransactionSplit>? splits, string? note)
     {
         Id = id;
         UserId = userId;
@@ -45,6 +46,7 @@ internal sealed class TransactionFacts : ITransactionFacts
         _hiddenClassifications = hiddenClassifications;
         CustomClassificationIds = customClassificationIds;
         Splits = splits ?? [];
+        Note = note;
     }
 
     /// <inheritdoc/>
@@ -88,6 +90,9 @@ internal sealed class TransactionFacts : ITransactionFacts
     public bool IsSplit => Splits.Count > 0;
 
     /// <inheritdoc/>
+    public string? Note { get; }
+
+    /// <inheritdoc/>
     public bool CountsAsIncomeOrSpending => Transfer?.Decision is not TransferDecision.Transfer;
 
     /// <summary>
@@ -97,5 +102,5 @@ internal sealed class TransactionFacts : ITransactionFacts
     public static IQueryable<TransactionFacts> Read(IQueryable<BankTransaction> transactions) =>
         transactions.Select(static x => new TransactionFacts(x.Id, x.UserId, x.AccountId, x.Description, x.Type,
             x.Category, x.Amount, x.OccurredAt, x.Transfer, x.ProviderClassifications, x.HiddenClassifications,
-            x.CustomClassificationIds, x.Splits));
+            x.CustomClassificationIds, x.Splits, x.Note));
 }

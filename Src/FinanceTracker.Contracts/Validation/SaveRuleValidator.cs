@@ -8,7 +8,8 @@ namespace FinanceTracker.Contracts.Validation;
 /// <summary>
 /// Requires a name, at least one valid condition, see <see cref="RuleConditionValidator"/>, and at least one action
 /// a tag for each add tag action, a bank classification for each hide action, a bill for each pay bill action, at most
-/// one action that decides the transfer answer and at most one that pays a bill.
+/// one action that decides the transfer answer and at most one that pays a bill. Split parts are at least two, each its
+/// own tag or person, adding up to 100%, and there's at most one note.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SaveRule>>]
@@ -40,6 +41,24 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
             .Must(x => x.Count(static action => action.Type == RuleActionType.PayDebt) <= 1)
             .WithMessage("A rule can only pay off one debt");
 
+        RuleFor(x => x.Actions)
+            .Must(x => x.Count(static action => action.Type == RuleActionType.AddNote) <= 1)
+            .WithMessage("A rule can only give one note");
+
+        RuleFor(x => x.Actions)
+            .Must(static x => SplitParts(x).Count != 1)
+            .WithMessage("Split it into at least two parts");
+
+        RuleFor(x => x.Actions)
+            .Must(static x => SplitParts(x) is not { Count: > 1 } parts ||
+                              parts.Sum(static part => part.Percent ?? 0) == 100)
+            .WithMessage("The parts must add up to 100%");
+
+        RuleFor(x => x.Actions)
+            .Must(static x => SplitParts(x).Select(static part => (part.ClassificationId, part.HouseholdMemberId))
+                .Distinct().Count() == SplitParts(x).Count)
+            .WithMessage("Give each part its own tag or person");
+
         RuleForEach(x => x.Actions).ChildRules(action =>
         {
             action.RuleFor(x => x.Type).IsInEnum().WithMessage("Choose what the action does");
@@ -51,8 +70,37 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
 
             action.RuleFor(x => x.ClassificationId)
                 .Null()
-                .When(x => x.Type != RuleActionType.AddTag)
-                .WithMessage("Only add tag takes a tag");
+                .When(x => x.Type is not (RuleActionType.AddTag or RuleActionType.SplitPart))
+                .WithMessage("Only add tag and split take a tag");
+
+            action.RuleFor(x => x.Percent)
+                .NotNull()
+                .WithMessage("Enter the part's percentage")
+                .ExclusiveBetween(0, 100)
+                .WithMessage("Over 0% and under 100%")
+                .When(x => x.Type == RuleActionType.SplitPart);
+
+            action.RuleFor(x => x.Percent)
+                .Null()
+                .When(x => x.Type != RuleActionType.SplitPart)
+                .WithMessage("Only split takes a percentage");
+
+            action.RuleFor(x => x.HouseholdMemberId)
+                .Null()
+                .When(x => x.Type != RuleActionType.SplitPart)
+                .WithMessage("Only split takes a person");
+
+            action.RuleFor(x => x.Note)
+                .NotEmpty()
+                .WithMessage("Write the note")
+                .MaximumLength(RuleAction.MaxNoteLength)
+                .WithMessage($"Keep the note to {RuleAction.MaxNoteLength} characters")
+                .When(x => x.Type == RuleActionType.AddNote);
+
+            action.RuleFor(x => x.Note)
+                .Empty()
+                .When(x => x.Type != RuleActionType.AddNote)
+                .WithMessage("Only add note takes a note");
 
             action.RuleFor(x => x.BankClassification)
                 .NotEmpty()
@@ -85,6 +133,13 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
                 .WithMessage("Only pay debt takes a debt");
         });
     }
+
+    /// <summary>
+    /// The actions that split it.
+    /// </summary>
+    /// <param name="actions">The rule's actions.</param>
+    private static List<RuleAction> SplitParts(IEnumerable<RuleAction> actions) =>
+        actions.Where(static x => x.Type == RuleActionType.SplitPart).ToList();
 
     private static bool DecidesTransfer(RuleActionType type) =>
         type is RuleActionType.MarkAsTransfer or RuleActionType.MarkNotATransfer;

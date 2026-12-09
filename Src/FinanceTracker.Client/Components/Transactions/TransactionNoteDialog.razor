@@ -1,0 +1,72 @@
+@* Writes the note on a transaction, or clears it. *@
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Transactions
+@using FluentValidation
+@inject IValidator<ChangeTransactionNote> Validator
+
+<DialogBase TResponse="ChangeTransactionNote" Title="@Title" ResponseConstructor="BuildResponseAsync">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <MudTextField T="string" Label="Note" @bind-Value="_model.Note" For="@(() => _model.Note)"
+                          Lines="3" Sizing="InputSizing.Auto" MaxLength="@ChangeTransactionNote.MaxNoteLength"
+                          Counter="@ChangeTransactionNote.MaxNoteLength" Immediate="true"
+                          Validation="@(Validator.ValidateValue(_model, nameof(ChangeTransactionNote.Note)))"
+                          HelperText="@HelperText"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    private MudForm _form = null!;
+    private ChangeTransactionNote _model = new();
+
+    /// <summary>
+    /// The note on it now, null for none.
+    /// </summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>
+    /// The rule that gave the note, null when the user wrote it.
+    /// </summary>
+    [Parameter] public string? RuleName { get; set; }
+
+    /// <summary>
+    /// Add for a new note, edit for one there already.
+    /// </summary>
+    private string Title => NoteText.ActionLabel(Note);
+
+    /// <summary>
+    /// Says the search finds it, and that the rule leaves it alone once it's changed.
+    /// </summary>
+    private string HelperText
+    {
+        get
+        {
+            if (RuleName is null)
+            {
+                return "The search finds transactions by their notes too";
+            }
+
+            return $"From your rule {RuleName}. Once you change it, the rule leaves it as you write it";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new ChangeTransactionNote { Note = Note };
+
+    /// <summary>
+    /// Validates the note and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<ChangeTransactionNote?> BuildResponseAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

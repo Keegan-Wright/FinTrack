@@ -10,6 +10,7 @@
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.Places
 @using FinanceTracker.Contracts.Rules
 @using FinanceTracker.Contracts.Transactions
@@ -22,6 +23,7 @@
 @inject IClassificationService ClassificationService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IHouseholdMemberService HouseholdMemberService
 @inject IPlacesService PlacesService
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
@@ -49,7 +51,8 @@ else
 {
     <div class="ft-stack">
         <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                  DebtNames="@DebtNames" PlaceNames="@(Places?.Names.ToList() ?? [])"/>
+                  DebtNames="@DebtNames" MemberNames="@MemberNames"
+                  PlaceNames="@(Places?.Names.ToList() ?? [])"/>
 
         @if (Shared is { CanChange: false } seeOnly)
         {
@@ -138,6 +141,12 @@ else
     /// </summary>
     [PersistentState]
     public KnownPlaces? Places { get; set; }
+
+    /// <summary>
+    /// The user's household members, for who a split part is for.
+    /// </summary>
+    [PersistentState]
+    public List<HouseholdMember>? Members { get; set; }
 
     private RuleForm? _form;
     private RulePreview? _preview;
@@ -257,6 +266,23 @@ else
     }
 
 
+    /// <summary>
+    /// The household members a split part can be for, by id. Someone else's rule keeps those it already splits with.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, string> MemberNames
+    {
+        get
+        {
+            if (Shared is { } shared)
+            {
+                return shared.Actions.Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct()
+                    .ToDictionary(static x => x, x => shared.Names.GetValueOrDefault(x, string.Empty));
+            }
+
+            return (Members ?? []).ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
+        }
+    }
+
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
@@ -280,6 +306,8 @@ else
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
         Places = await LoadOnceAsync(Places, "Loading the rule", PlacesService.GetKnownPlacesAsync);
+        Members = await LoadOnceAsync(Members, "Loading the rule", cancellationToken =>
+            HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
 
         if (Draft is null)
         {

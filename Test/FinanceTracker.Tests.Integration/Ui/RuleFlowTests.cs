@@ -1,6 +1,9 @@
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Rules;
+using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
 namespace FinanceTracker.Tests.Integration.Ui;
@@ -68,6 +71,55 @@ public class RuleFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText($"{NewRule} saved and applied, 1 transaction changed"))
             .ToBeVisibleAsync();
         await Assert.That(BrowserErrors).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task SplitRule_HalfForSomeone_SplitsThePhonePaymentsWhenApplied(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await RegisterSeededUserAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Rules/new");
+        await WaitUntilLoadedAsync(page);
+        ILocator form = page.Locator("body");
+
+        // Act, the first part keeps the tag and choosing a split adds the second half
+        await page.GetByLabel("Name", new PageGetByLabelOptions { Exact = true }).FillAsync("Phone with Sam");
+        await ChooseOptionAsync(page, form, "Look at", "Description");
+        await page.GetByLabel("Text", new PageGetByLabelOptions { Exact = true }).FillAsync(SeededUser.Phone);
+        await ChooseOptionAsync(page, form, "Tag", SeededUser.Tag);
+        await ChooseOptionAsync(page, form, "Do", "Split off a part");
+        await ChooseOptionAsync(page, page.Locator(".ft-rule-form__action").Nth(1), "For",
+            $"{SeededUser.MemberFirstName} {SeededUser.MemberLastName}");
+        await Assertions.Expect(page.GetByText("The parts add up to 100%")).ToBeVisibleAsync();
+        List<string> problems = await AccessibilityProblemsAsync(page);
+        List<string> tooWide = await WhatScrollsSidewaysAsync(page);
+        await Button(page, "Save and apply").ClickAsync();
+        await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions
+        {
+            Name = "Save and apply", Exact = true
+        }).ClickAsync();
+
+        // Assert
+        await Assertions.Expect(page.GetByText("Phone with Sam saved and applied, 3 transactions changed"))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText(
+                $"Split off 50% {SeededUser.Tag}, Split off 50% untagged for {SeededUser.MemberFirstName}",
+                new PageGetByTextOptions { Exact = false }).First)
+            .ToBeVisibleAsync();
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        List<BankTransaction> phone = (await context.BankTransactions.Where(x => x.UserId == user.UserId)
+            .ToListAsync(CancellationToken)).Where(static x => x.Description == SeededUser.Phone).ToList();
+        using (Assert.Multiple())
+        {
+            await Assert.That(phone.SelectMany(static x => x.Splits).Select(static x => x.Amount).Distinct())
+                .IsEquivalentTo([-12.50m, -12.49m]);
+            await Assert.That(phone.SelectMany(static x => x.MembersParts())).Count().IsEqualTo(3);
+            await Assert.That(problems).IsEmpty();
+            await Assert.That(tooWide).IsEmpty();
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
     }
 
     [Test]

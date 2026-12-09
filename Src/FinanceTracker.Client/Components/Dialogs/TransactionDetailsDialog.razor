@@ -32,6 +32,17 @@
                 }
                 <dt>Category</dt>
                 <dd>@DisplayText.ToTitle(Shown.TransactionCategory)</dd>
+                @if (Shown.Note is { } transactionNote)
+                {
+                    <dt>Note</dt>
+                    <dd>
+                        <span class="ft-details__note">@transactionNote</span>
+                        @if (NoteText.From(Shown) is { } noteFrom)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@noteFrom</MudText>
+                        }
+                    </dd>
+                }
                 @if (Shown.Splits.Count > 0)
                 {
                     <dt>Split into</dt>
@@ -48,6 +59,12 @@
                                 </li>
                             }
                         </ul>
+                        @if (Shown.SplitRuleName is { } splitRule)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                Split by your rule @splitRule
+                            </MudText>
+                        }
                     </dd>
                 }
                 @if (OwnTags.Any())
@@ -177,6 +194,9 @@
                             </MudButton>
                         }
                     }
+                    <MudButton Variant="Variant.Text" FullWidth="true"
+                               StartIcon="@Icons.Material.Outlined.StickyNote2" Class="ft-details__action"
+                               OnClick="@EditNoteAsync">@NoteText.ActionLabel(Shown.Note)</MudButton>
                     <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.CallSplit"
                                Class="ft-details__action" Disabled="@Shown.Pending"
                                OnClick="@SplitAsync">@SplitText.ActionLabel(Shown)</MudButton>
@@ -310,6 +330,11 @@
     [Parameter] public EventCallback OnRemoveTags { get; set; }
 
     /// <summary>
+    /// Raised when the user wants to write its note.
+    /// </summary>
+    [Parameter] public EventCallback OnEditNote { get; set; }
+
+    /// <summary>
     /// The user chose to split it or change its split, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnSplit { get; set; }
@@ -384,6 +409,15 @@
     {
         MudDialog.Close();
         await OnAddTags.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page write its note.
+    /// </summary>
+    private async Task EditNoteAsync()
+    {
+        MudDialog.Close();
+        await OnEditNote.InvokeAsync();
     }
 
     /// <summary>

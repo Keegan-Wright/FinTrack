@@ -11,17 +11,23 @@ namespace FinanceTracker.Infrastructure.Rules;
 /// <param name="Transfer">Its transfer answer, null when nothing has decided.</param>
 /// <param name="BillId">The bill it pays, null when it pays none.</param>
 /// <param name="DebtId">The debt it pays off, null when it pays none.</param>
+/// <param name="Splits">Its parts, empty when it isn't split.</param>
+/// <param name="Note">Its note, null for none.</param>
 internal sealed record RulePreviewSnapshot(
     HashSet<Guid> Tags,
     HashSet<string> Visible,
     TransferDecision? Transfer,
     Guid? BillId,
-    Guid? DebtId)
+    Guid? DebtId,
+    IReadOnlyList<TransactionSplit> Splits,
+    string? Note)
 {
     public static RulePreviewSnapshot Of(BankTransaction transaction) => new(
         transaction.CustomClassificationIds.ToHashSet(),
         transaction.VisibleProviderClassifications.ToHashSet(),
         transaction.Transfer?.Decision,
         transaction.BillPayment?.BillId,
-        transaction.DebtPayment?.DebtId);
+        transaction.DebtPayment?.DebtId,
+        transaction.Splits.ToList(),
+        transaction.Note);
 }

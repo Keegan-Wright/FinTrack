@@ -103,5 +103,8 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
             splits.Property(x => x.Note).Encrypted();
         });
         builder.Ignore(x => x.IsSplit);
+
+        // What the user writes about it, or a rule gives it
+        builder.Property(x => x.Note).Encrypted();
     }
 }

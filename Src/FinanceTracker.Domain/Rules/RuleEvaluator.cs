@@ -11,7 +11,9 @@ namespace FinanceTracker.Domain.Rules;
 /// <list type="bullet">
 /// <item>Tags from every matching rule are added, each credited to the first rule that added it.</item>
 /// <item>The transfer answer has one value, so the first matching rule to give one wins. The same for the bill it
-/// pays.</item>
+/// pays, how it's split and its note.</item>
+/// <item>A split is only taken when it can be made. Not while pending, and parts for a household member only on the
+/// owner's own money out from their own rule. A later rule's split can be taken instead.</item>
 /// <item>A matching rule with <see cref="Rule.StopProcessing"/> ends its owner's run. Another person's rules still
 /// run, it isn't theirs to stop.</item>
 /// </list>
@@ -41,6 +43,8 @@ public static class RuleEvaluator
         RuleTransfer? transfer = null;
         RuleBill? bill = null;
         RuleDebt? debt = null;
+        RuleSplit? split = null;
+        RuleNote? note = null;
         List<Guid> matched = [];
 
         // The owner's first, then each other person's. By id after order so rules sharing a position always run the
@@ -63,6 +67,8 @@ public static class RuleEvaluator
 
                 matched.Add(rule.Id);
                 Collect(rule, tags, hidden, ref transfer, ref bill, ref debt);
+                split ??= SplitFrom(rule, transaction);
+                note ??= NoteFrom(rule);
 
                 if (rule.StopProcessing)
                 {
@@ -71,7 +77,49 @@ public static class RuleEvaluator
             }
         }
 
-        return new RuleOutcome(tags, transfer, hidden, bill, debt) { MatchedRuleIds = matched };
+        return new RuleOutcome(tags, transfer, hidden, bill, debt)
+        {
+            MatchedRuleIds = matched,
+            Split = split,
+            Note = note
+        };
+    }
+
+    /// <summary>
+    /// How <paramref name="rule"/> splits <paramref name="transaction"/>, null when it doesn't or can't.
+    /// </summary>
+    /// <param name="rule">The matching rule.</param>
+    /// <param name="transaction">The transaction.</param>
+    private static RuleSplit? SplitFrom(Rule rule, BankTransaction transaction)
+    {
+        if (rule.SplitShares() is not { } shares || transaction.IsPending)
+        {
+            return null;
+        }
+
+        // Only the owner's own payments are shared with their household, as when splitting by hand
+        bool forSomeone = shares.Any(static x => x.HouseholdMemberId is not null);
+        if (forSomeone && (transaction.Amount >= 0 || rule.UserId != transaction.UserId))
+        {
+            return null;
+        }
+
+        return new RuleSplit(shares, rule.Id);
+    }
+
+    /// <summary>
+    /// The note <paramref name="rule"/> gives, null when it gives none.
+    /// </summary>
+    /// <param name="rule">The matching rule.</param>
+    private static RuleNote? NoteFrom(Rule rule)
+    {
+        RuleAction? action = rule.Actions.FirstOrDefault(static x => x.Type == RuleActionType.AddNote);
+        if (action?.Note is not { } text)
+        {
+            return null;
+        }
+
+        return new RuleNote(text, rule.Id);
     }
 
     /// <summary>
@@ -117,6 +165,10 @@ public static class RuleEvaluator
                     break;
                 case RuleActionType.PayDebt:
                     debt ??= new RuleDebt(action.DebtId!.Value, rule.Id);
+                    break;
+                case RuleActionType.SplitPart:
+                case RuleActionType.AddNote:
+                    // Taken for the whole rule, see SplitFrom and NoteFrom
                     break;
                 default:
                     transfer ??= new RuleTransfer(ToDecision(action.Type), rule.Id);

@@ -1,8 +1,10 @@
 using System.Net;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -128,6 +130,75 @@ public class RuleApiTests : IntegrationTestBase
             await Assert.That(tagged.TagsFromRules.Single().RuleName).IsEqualTo("Groceries");
             await Assert.That(draft.Actions.Single().ClassificationId).IsEqualTo(shopping.ClassificationId);
         }
+    }
+
+    [Test]
+    public async Task SplitAndNoteRule_AppliedToExisting_SplitsWithTheMemberAndNotes()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("grocer", "main",
+                new TransactionDetailsFaker().Generate() with
+                {
+                    Description = "GROCER STORE 1", Amount = -40m, Type = TransactionType.Debit, IsPending = false
+                }));
+
+        ApiSession api = ApiFor(user);
+        IRulesService service = api.Get<IRulesService>();
+        Classification shopping = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+        HouseholdMember member = await api.Get<IHouseholdMemberService>().AddHouseholdMemberAsync(
+            new AddHouseholdMember { FirstName = "Sam", LastName = "Taylor", MonthlyIncome = 0 }, CancellationToken);
+        SaveRule rule = TagRule("Shop with Sam", "GROCER", shopping);
+        rule.Actions =
+        [
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, ClassificationId = shopping.ClassificationId },
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, HouseholdMemberId = member.Id },
+            new RuleAction { Type = RuleActionType.AddNote, Note = "Weekly shop" }
+        ];
+
+        // Act
+        Rule added = await service.AddRuleAsync(rule, CancellationToken);
+        int applied = await service.ApplyRuleToExistingAsync(added.Id, CancellationToken);
+        Transaction split = (await api.Get<ITransactionsService>()
+            .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(applied).IsEqualTo(1);
+            await Assert.That(split.Splits.Select(static x => x.Amount)).IsEquivalentTo([-20m, -20m]);
+            await Assert.That(split.Splits.Single(static x => x.HouseholdMember is not null).HouseholdMember)
+                .IsEqualTo("Sam Taylor");
+            await Assert.That(split.SplitRuleName).IsEqualTo("Shop with Sam");
+            await Assert.That((split.Note, split.NoteRuleName)).IsEqualTo(("Weekly shop", "Shop with Sam"));
+        }
+    }
+
+    [Test]
+    public async Task SplitRule_PartsNotMakingAHundred_IsABadRequest()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        Classification shopping = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+        SaveRule rule = TagRule("Short", "GROCER", shopping);
+        rule.Actions =
+        [
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, ClassificationId = shopping.ClassificationId },
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 40 }
+        ];
+
+        // Act
+        HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            api.Get<IRulesService>().AddRuleAsync(rule, CancellationToken));
+
+        // Assert
+        await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
 
     private static SaveRule TagRule(string name, string contains, Classification tag) => new()

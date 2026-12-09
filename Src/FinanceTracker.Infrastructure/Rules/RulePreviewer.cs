@@ -17,7 +17,7 @@ internal static class RulePreviewer
     /// <summary>
     /// What applying <paramref name="draft"/> would change, without saving anything.
     /// </summary>
-    /// <param name="rulesFor">The rules that reach each transaction, the draft among them.</param>
+    /// <param name="outcomeFor">What the rules that reach each transaction would do, the draft among them.</param>
     /// <param name="draft">The rule being previewed, only the transactions it reaches are looked at.</param>
     /// <param name="transactions">The user's transactions, untracked, as they're changed in place.</param>
     /// <param name="names">The user's tags, bills and debts by id, to say what changes by name.</param>
@@ -25,7 +25,7 @@ internal static class RulePreviewer
     /// </param>
     /// <param name="places">How each rule's owner names places.</param>
     /// <param name="now">The time now, in UTC.</param>
-    public static RulePreview Preview(Func<BankTransaction, IReadOnlyList<DomainRule>> rulesFor, DomainRule draft,
+    public static RulePreview Preview(Func<BankTransaction, RuleOutcome> outcomeFor, DomainRule draft,
         IEnumerable<BankTransaction> transactions, RulePreviewNames names, Func<BankTransaction, string> describe,
         PlaceBook places, DateTime now)
     {
@@ -34,8 +34,8 @@ internal static class RulePreviewer
 
         foreach (BankTransaction transaction in transactions.Where(x => draft.Reaches(x, places)))
         {
-            RuleOutcome outcome = RuleEvaluator.Evaluate(rulesFor(transaction), transaction, places);
-            if (transaction.TagsSetByUser && !transaction.RuleTags.ToHashSet().SetEquals(outcome.Tags))
+            RuleOutcome outcome = outcomeFor(transaction);
+            if (LeftAlone(transaction, outcome))
             {
                 leftAlone++;
             }
@@ -54,6 +54,19 @@ internal static class RulePreviewer
             LeftAlone = leftAlone,
             Changes = changes.OrderByDescending(static x => x.TransactionTime).ToList()
         };
+    }
+
+    /// <summary>
+    /// Whether the user's own tags, split or note keep the rules from changing them as they'd like.
+    /// </summary>
+    /// <param name="transaction">The transaction, before the rules run.</param>
+    /// <param name="outcome">What the rules would do.</param>
+    private static bool LeftAlone(BankTransaction transaction, RuleOutcome outcome)
+    {
+        bool tagsKept = transaction.TagsSetByUser &&
+                        (!transaction.RuleTags.ToHashSet().SetEquals(outcome.Tags) || outcome.Split is not null);
+        bool noteKept = transaction.NoteSetByUser && outcome.Note is not null && transaction.Note != outcome.Note.Text;
+        return tagsKept || noteKept;
     }
 
     /// <summary>
@@ -83,9 +96,27 @@ internal static class RulePreviewer
             BillBefore = NameOf(before.BillId, names.Bills),
             BillAfter = NameOf(after.BillId, names.Bills),
             DebtBefore = NameOf(before.DebtId, names.Debts),
-            DebtAfter = NameOf(after.DebtId, names.Debts)
+            DebtAfter = NameOf(after.DebtId, names.Debts),
+            SplitChanged = !before.Splits.SequenceEqual(after.Splits),
+            SplitAfter = after.Splits.Select(x => ToContract(x, names)).ToList(),
+            NoteBefore = before.Note,
+            NoteAfter = after.Note
         };
     }
+
+    /// <summary>
+    /// A part of a split as the API sends it, with its tag's and person's names.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="names">The tags and household members by id.</param>
+    private static TransactionSplitPart ToContract(TransactionSplit part, RulePreviewNames names) => new()
+    {
+        Amount = part.Amount,
+        TagId = part.TagId,
+        Tag = NameOf(part.TagId, names.Tags),
+        HouseholdMemberId = part.HouseholdMemberId,
+        HouseholdMember = NameOf(part.HouseholdMemberId, names.HouseholdMembers)
+    };
 
     /// <summary>
     /// A bill's or debt's name, null for none.

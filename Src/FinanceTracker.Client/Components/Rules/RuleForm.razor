@@ -62,7 +62,8 @@
         </div>
     </Section>
 
-    <Section Title="Then" Caption="Every matching rule adds its tags, the first to decide a transfer wins">
+    <Section Title="Then"
+             Caption="Every matching rule adds its tags. The first to decide a transfer, bill, debt, split or note wins">
         <div class="ft-rule-form__group">
             <div class="ft-rule-form__rows">
                 @foreach (RuleAction action in Model.Actions)
@@ -115,6 +116,45 @@
                                 }
                             </MudSelect>
                         }
+                        @if (action.Type == RuleActionType.SplitPart)
+                        {
+                            <MudNumericField T="decimal?" Label="Share" @bind-Value="action.Percent"
+                                             For="@(() => action.Percent)" Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" Immediate="true" Min="0.01m" Max="99.99m"
+                                             Adornment="Adornment.End" AdornmentText="%"
+                                             Class="ft-rule-form__percent"
+                                             Validation="@(new Func<decimal?, string?>(PercentError))"/>
+                            <MudSelect T="Guid?" Label="Tag" @bind-Value="action.ClassificationId"
+                                       ToStringFunc="@PartTagName" For="@(() => action.ClassificationId)"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="ft-rule-form__tag">
+                                <MudSelectItem T="Guid?" Value="@((Guid?)null)">No tag</MudSelectItem>
+                                @foreach ((Guid tagId, string tagName) in TagNames.OrderBy(static x => x.Value))
+                                {
+                                    <MudSelectItem T="Guid?" Value="@tagId">@tagName</MudSelectItem>
+                                }
+                            </MudSelect>
+                            @if (MemberNames.Count > 0)
+                            {
+                                <MudSelect T="Guid?" Label="For" @bind-Value="action.HouseholdMemberId"
+                                           ToStringFunc="@MemberName" For="@(() => action.HouseholdMemberId)"
+                                           Variant="Variant.Outlined" Margin="Margin.Dense"
+                                           Class="ft-rule-form__tag" HelperText="Who owes it back">
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">You</MudSelectItem>
+                                    @foreach ((Guid memberId, string memberName) in MemberNames.OrderBy(static x => x.Value))
+                                    {
+                                        <MudSelectItem T="Guid?" Value="@memberId">@memberName</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
+                        }
+                        @if (action.Type == RuleActionType.AddNote)
+                        {
+                            <MudTextField T="string" Label="Note" @bind-Value="action.Note" For="@(() => action.Note)"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                                          MaxLength="@RuleAction.MaxNoteLength" Class="ft-rule-form__tag"
+                                          HelperText="Left alone on transactions where you've written your own"
+                                          Validation="@(new Func<string?, string?>(NoteError))"/>
+                        }
                         @if (action.Type == RuleActionType.PayDebt)
                         {
                             <MudSelect T="Guid?" Label="Debt" @bind-Value="action.DebtId" ToStringFunc="@DebtName"
@@ -135,6 +175,13 @@
                     </div>
                 }
             </div>
+            @if (SplitTotal() is { } total)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @RuleText.SplitTotalText(total). A split's tags are its parts', so it isn't tagged as a whole, and
+                    it's left alone where you've split or tagged it yourself.
+                </MudText>
+            }
             @if (TagNames.Count == 0 && Model.Actions.Exists(static x => x.Type == RuleActionType.AddTag))
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
@@ -208,6 +255,11 @@
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> DebtNames { get; set; } = new Dictionary<Guid, string>();
 
+    /// <summary>
+    /// The user's household members by id, offered for who a split part is for. None hides the choice.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> MemberNames { get; set; } = new Dictionary<Guid, string>();
+
     private MudForm _form = null!;
 
     /// <summary>
@@ -251,6 +303,66 @@
     private string? TagName(Guid? tagId) => tagId is { } id ? TagNames.GetValueOrDefault(id) : null;
 
     /// <summary>
+    /// What a split part's tag shows as, its name, or no tag.
+    /// </summary>
+    private string PartTagName(Guid? tagId)
+    {
+        if (tagId is not { } id)
+        {
+            return "No tag";
+        }
+
+        return TagNames.GetValueOrDefault(id, string.Empty);
+    }
+
+    /// <summary>
+    /// Who a split part is for, a household member or the user.
+    /// </summary>
+    private string MemberName(Guid? memberId)
+    {
+        if (memberId is not { } id)
+        {
+            return "You";
+        }
+
+        return MemberNames.GetValueOrDefault(id, string.Empty);
+    }
+
+    /// <summary>
+    /// The error when a part's share isn't over 0% and under 100%.
+    /// </summary>
+    /// <param name="percent">The share.</param>
+    private static string? PercentError(decimal? percent)
+    {
+        if (percent is > 0 and < 100)
+        {
+            return null;
+        }
+
+        return "Over 0% and under 100%";
+    }
+
+    /// <summary>
+    /// The error when no note is written.
+    /// </summary>
+    /// <param name="note">The note.</param>
+    private static string? NoteError(string? note) => string.IsNullOrWhiteSpace(note) ? "Write the note" : null;
+
+    /// <summary>
+    /// What the split parts add up to, null when the rule doesn't split.
+    /// </summary>
+    private decimal? SplitTotal()
+    {
+        List<RuleAction> parts = Model.Actions.Where(static x => x.Type == RuleActionType.SplitPart).ToList();
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        return parts.Sum(static x => x.Percent ?? 0);
+    }
+
+    /// <summary>
     /// The error when no bill is chosen.
     /// </summary>
     /// <param name="billId">The bill, null for none.</param>
@@ -290,16 +402,38 @@
     private void AddAction() => Model.Actions.Add(new RuleAction { Type = RuleActionType.AddTag });
 
     /// <summary>
-    /// Sets what an action does, dropping what only another type uses.
+    /// Sets what an action does, dropping what only another type uses. The first split part comes with a second, the
+    /// two halves, as a split needs two parts.
     /// </summary>
     /// <param name="action">The action.</param>
     /// <param name="type">What it does now.</param>
-    private static void OnActionTypeChanged(RuleAction action, RuleActionType type)
+    private void OnActionTypeChanged(RuleAction action, RuleActionType type)
     {
+        bool firstPart = type == RuleActionType.SplitPart &&
+                         !Model.Actions.Exists(static x => x.Type == RuleActionType.SplitPart);
+
         action.Type = type;
-        if (type != RuleActionType.AddTag)
+        if (type is not (RuleActionType.AddTag or RuleActionType.SplitPart))
         {
             action.ClassificationId = null;
+        }
+
+        if (type != RuleActionType.SplitPart)
+        {
+            action.Percent = null;
+            action.HouseholdMemberId = null;
+        }
+
+        if (type != RuleActionType.AddNote)
+        {
+            action.Note = null;
+        }
+
+        if (firstPart)
+        {
+            action.Percent = 50;
+            Model.Actions.Insert(Model.Actions.IndexOf(action) + 1,
+                new RuleAction { Type = RuleActionType.SplitPart, Percent = 50 });
         }
 
         if (type != RuleActionType.HideClassification)

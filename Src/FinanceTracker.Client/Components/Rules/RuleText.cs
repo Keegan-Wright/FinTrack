@@ -1,5 +1,6 @@
 using System.Globalization;
 using FinanceTracker.Client.Common.Components;
+using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
 
@@ -90,8 +91,31 @@ public static class RuleText
         RuleActionType.HideClassification => "Hide bank classification",
         RuleActionType.PayBill => "Pay bill",
         RuleActionType.PayDebt => "Pay off debt",
+        RuleActionType.SplitPart => "Split off a part",
+        RuleActionType.AddNote => "Add note",
         _ => type.ToString()
     };
+
+    /// <summary>
+    /// e.g. <c>The parts add up to 100%</c>, or how far off they are.
+    /// </summary>
+    /// <param name="total">What the parts add up to.</param>
+    public static string SplitTotalText(decimal total)
+    {
+        string percent = Percent(total);
+        if (total == 100)
+        {
+            return $"The parts add up to {percent}";
+        }
+
+        return $"The parts add up to {percent}, they need to make 100%";
+    }
+
+    /// <summary>
+    /// A percentage as a rule shows it, e.g. <c>50%</c> or <c>33.33%</c>.
+    /// </summary>
+    /// <param name="percent">The percentage.</param>
+    private static string Percent(decimal percent) => $"{percent.ToString("0.##", CultureInfo.CurrentCulture)}%";
 
     /// <summary>
     /// The operators that suit <paramref name="field"/>, as <c>RuleConditionValidator</c> allows, the usual one first.
@@ -153,9 +177,21 @@ public static class RuleText
     /// <param name="tagNames">The user's tags by id. A tag not in it reads as deleted.</param>
     /// <param name="billNames">The user's bills by id. A bill not in it reads as deleted.</param>
     /// <param name="debtNames">The user's debts by id. A debt not in it reads as deleted.</param>
+    /// <param name="memberNames">The user's household members by id. One not in it reads as someone.</param>
     public static string Describe(RuleAction action, IReadOnlyDictionary<Guid, string> tagNames,
-        IReadOnlyDictionary<Guid, string>? billNames = null, IReadOnlyDictionary<Guid, string>? debtNames = null)
+        IReadOnlyDictionary<Guid, string>? billNames = null, IReadOnlyDictionary<Guid, string>? debtNames = null,
+        IReadOnlyDictionary<Guid, string>? memberNames = null)
     {
+        if (action.Type == RuleActionType.SplitPart)
+        {
+            return DescribePart(action, tagNames, memberNames);
+        }
+
+        if (action.Type == RuleActionType.AddNote)
+        {
+            return $"Add note \"{action.Note}\"";
+        }
+
         if (action.Type == RuleActionType.HideClassification)
         {
             return $"Hide bank classification {action.BankClassification}";
@@ -195,6 +231,31 @@ public static class RuleText
     }
 
     /// <summary>
+    /// e.g. <c>Split off 50% Groceries for Sam</c>.
+    /// </summary>
+    /// <param name="action">The split part.</param>
+    /// <param name="tagNames">The user's tags by id.</param>
+    /// <param name="memberNames">The user's household members by id.</param>
+    private static string DescribePart(RuleAction action, IReadOnlyDictionary<Guid, string> tagNames,
+        IReadOnlyDictionary<Guid, string>? memberNames)
+    {
+        string tag = "untagged";
+        if (action.ClassificationId is { } tagId)
+        {
+            tag = tagNames.GetValueOrDefault(tagId, "a deleted tag");
+        }
+
+        string part = $"Split off {Percent(action.Percent ?? 0)} {tag}";
+        if (action.HouseholdMemberId is not { } memberId)
+        {
+            return part;
+        }
+
+        string? member = memberNames?.GetValueOrDefault(memberId);
+        return $"{part} for {member ?? "someone in the household"}";
+    }
+
+    /// <summary>
     /// One line for the list its conditions joined by and or, then what it does.
     /// </summary>
     /// <param name="rule">The rule.</param>
@@ -202,9 +263,10 @@ public static class RuleText
     /// <param name="tagNames">The user's tags by id.</param>
     /// <param name="billNames">The user's bills by id.</param>
     /// <param name="debtNames">The user's debts by id.</param>
+    /// <param name="memberNames">The user's household members by id.</param>
     public static string Summary(Rule rule, IReadOnlyDictionary<Guid, string> accountNames,
         IReadOnlyDictionary<Guid, string> tagNames, IReadOnlyDictionary<Guid, string>? billNames = null,
-        IReadOnlyDictionary<Guid, string>? debtNames = null)
+        IReadOnlyDictionary<Guid, string>? debtNames = null, IReadOnlyDictionary<Guid, string>? memberNames = null)
     {
         string joiner = rule.MatchMode == RuleMatchMode.Any ? " or " : " and ";
         string conditions = string.Join(joiner, rule.Conditions.Select(x => Describe(x, accountNames)));
@@ -214,7 +276,8 @@ public static class RuleText
             return $"{conditions}, does nothing";
         }
 
-        string actions = string.Join(", ", rule.Actions.Select(x => Describe(x, tagNames, billNames, debtNames)));
+        string actions = string.Join(", ",
+            rule.Actions.Select(x => Describe(x, tagNames, billNames, debtNames, memberNames)));
         return $"{conditions} → {actions}";
     }
 
@@ -283,6 +346,44 @@ public static class RuleText
         {
             yield return DebtChange(change.DebtBefore, change.DebtAfter);
         }
+
+        if (change.SplitChanged)
+        {
+            yield return SplitChange(change.SplitAfter);
+        }
+
+        if (change.NoteAfter != change.NoteBefore)
+        {
+            yield return NoteChange(change.NoteAfter);
+        }
+    }
+
+    /// <summary>
+    /// e.g. <c>Split into £20.00 Groceries, £20.00 untagged for Sam</c>, or <c>Put back together</c>.
+    /// </summary>
+    /// <param name="after">The parts it would have, empty for none.</param>
+    private static string SplitChange(List<TransactionSplitPart> after)
+    {
+        if (after.Count == 0)
+        {
+            return "Put back together";
+        }
+
+        return $"Split into {string.Join(", ", after.Select(SplitText.PartText))}";
+    }
+
+    /// <summary>
+    /// e.g. <c>Note "Weekly shop"</c>, or <c>Note taken off</c>.
+    /// </summary>
+    /// <param name="after">The note it would have, null for none.</param>
+    private static string NoteChange(string? after)
+    {
+        if (after is null)
+        {
+            return "Note taken off";
+        }
+
+        return $"Note \"{after}\"";
     }
 
     /// <summary>

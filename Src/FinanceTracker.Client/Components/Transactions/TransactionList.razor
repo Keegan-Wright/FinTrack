@@ -27,6 +27,12 @@
                         </MudText>
                     </button>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">@Where(transaction)</MudText>
+                    @if (transaction.Note is { } note)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate ft-transaction__note">
+                            @note
+                        </MudText>
+                    }
                     <TransactionChipList Transaction="@transaction" LinksOnly="true"/>
                 </div>
                 <div class="ft-list__end ft-transaction__end">

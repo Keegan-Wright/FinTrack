@@ -25,7 +25,7 @@ public class TransactionFlowTests : UiTestBase
         await GoToAsync(page, "/Transactions");
 
         // Act
-        await page.GetByPlaceholder("Search descriptions").FillAsync("coffee");
+        await page.GetByPlaceholder("Search descriptions and notes").FillAsync("coffee");
         await Button(page, "Apply").ClickAsync();
 
         // Assert
@@ -42,7 +42,7 @@ public class TransactionFlowTests : UiTestBase
         SignedInUser user = await WithCoffeeAndRentAsync();
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
-        await page.GetByPlaceholder("Search descriptions").FillAsync("coffee");
+        await page.GetByPlaceholder("Search descriptions and notes").FillAsync("coffee");
         await Button(page, "Apply").ClickAsync();
         await Assertions.Expect(page.GetByText("COFFEE SHOP").First).ToBeVisibleAsync();
 
@@ -119,6 +119,51 @@ public class TransactionFlowTests : UiTestBase
         }
     }
 
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task Note_Written_ShowsOnTheTransaction_AndTheSearchFindsIt(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await WithCoffeeAndRentAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Transactions");
+        await Assertions.Expect(page.GetByText("COFFEE SHOP").First).ToBeVisibleAsync();
+
+        // Act
+        await StartNoteAsync(page, screen, "COFFEE SHOP");
+        await Dialog(page).GetByLabel("Note").FillAsync("Catch up with Jo");
+        List<string> dialogProblems = await AccessibilityProblemsAsync(page);
+        await Button(page, "OK").ClickAsync();
+        await Assertions.Expect(page.GetByText("Note saved")).ToBeVisibleAsync();
+        await page.GetByPlaceholder("Search descriptions and notes").FillAsync("catch up");
+        await Button(page, "Apply").ClickAsync();
+
+        // Assert
+        await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByText("Catch up with Jo").First).ToBeVisibleAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialogProblems).IsEmpty();
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
+    }
+
+    /// <summary>
+    /// Opens the note dialog for a transaction, from its details on a phone or its row menu otherwise.
+    /// </summary>
+    private static async Task StartNoteAsync(IPage page, ScreenSize screen, string description)
+    {
+        if (screen == ScreenSize.Phone)
+        {
+            await page.Locator(".ft-transaction").Filter(new LocatorFilterOptions { HasText = description })
+                .ClickAsync();
+            await Button(page, "Add note").ClickAsync();
+            return;
+        }
+
+        await ChooseFromRowMenuAsync(page, description, "Add note");
+    }
+
     /// <summary>
     /// Opens the dialog to take tags off a transaction, from its details on a phone or its row menu otherwise.
     /// </summary>
@@ -143,7 +188,7 @@ public class TransactionFlowTests : UiTestBase
         SignedInUser user = await WithCoffeeAndRentAsync();
         IPage page = await OpenAsync(screen, user);
         await GoToAsync(page, "/Transactions");
-        await page.GetByPlaceholder("Search descriptions").FillAsync("coffee");
+        await page.GetByPlaceholder("Search descriptions and notes").FillAsync("coffee");
         await Button(page, "Apply").ClickAsync();
         await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
 

@@ -154,12 +154,20 @@ public sealed class Rule : AggregateRoot
     /// </summary>
     /// <param name="actions">What it does now.</param>
     /// <exception cref="ArgumentException">There are no actions, more than one decides the transfer answer or pays a
-    /// bill, or one that hides a bank classification or pays a bill doesn't say which.</exception>
+    /// bill, or one that hides a bank classification or pays a bill doesn't say which. Or the split parts aren't at
+    /// least two, two are the same, or they don't add up to 100%, or there's more than one note or it's blank.
+    /// </exception>
     public void ReplaceActions(IEnumerable<RuleAction> actions)
     {
         ArgumentNullException.ThrowIfNull(actions);
 
-        List<RuleAction> replacements = actions.Distinct().ToList();
+        List<RuleAction> given = actions.ToList();
+
+        // Checked before the same actions are taken as one, two equal parts would otherwise lose one
+        CheckSplitParts(given.Where(static x => x.Type == RuleActionType.SplitPart).ToList());
+        CheckNotes(given.Where(static x => x.Type == RuleActionType.AddNote).ToList());
+
+        List<RuleAction> replacements = given.Distinct().ToList();
         if (replacements.Count == 0)
         {
             throw new ArgumentException("A rule needs at least one action.", nameof(actions));
@@ -205,6 +213,76 @@ public sealed class Rule : AggregateRoot
     }
 
     /// <summary>
+    /// Checks the parts a rule splits a transaction into, when it does.
+    /// </summary>
+    /// <param name="parts">The split parts.</param>
+    /// <exception cref="ArgumentException">There's only one, two are for the same tag and person, one isn't over 0%
+    /// and under 100%, or they don't add up to 100%.</exception>
+    private static void CheckSplitParts(List<RuleAction> parts)
+    {
+        if (parts.Count == 0)
+        {
+            return;
+        }
+
+        if (parts.Count < 2)
+        {
+            throw new ArgumentException("A split needs at least two parts.", nameof(parts));
+        }
+
+        if (parts.Exists(static x => x.Percent is not (> 0 and < 100)))
+        {
+            throw new ArgumentException("Each part is over 0% and under 100%.", nameof(parts));
+        }
+
+        if (parts.Sum(static x => x.Percent!.Value) != 100)
+        {
+            throw new ArgumentException("The parts must add up to 100%.", nameof(parts));
+        }
+
+        if (parts.Select(static x => (x.ClassificationId, x.HouseholdMemberId)).Distinct().Count() != parts.Count)
+        {
+            throw new ArgumentException("Each part needs its own tag or person.", nameof(parts));
+        }
+    }
+
+    /// <summary>
+    /// Checks the note a rule gives, when it does.
+    /// </summary>
+    /// <param name="notes">The note actions.</param>
+    /// <exception cref="ArgumentException">There's more than one, or it's blank or too long.</exception>
+    private static void CheckNotes(List<RuleAction> notes)
+    {
+        if (notes.Count > 1)
+        {
+            throw new ArgumentException("A rule can only give one note.", nameof(notes));
+        }
+
+        if (notes.Exists(static x => string.IsNullOrWhiteSpace(x.Note) || x.Note.Length > RuleAction.MaxNoteLength))
+        {
+            throw new ArgumentException($"A note is up to {RuleAction.MaxNoteLength} characters.", nameof(notes));
+        }
+    }
+
+    /// <summary>
+    /// How the rule splits a transaction, null when it doesn't.
+    /// </summary>
+    public IReadOnlyList<RuleSplitShare>? SplitShares()
+    {
+        List<RuleSplitShare> shares = _actions
+            .Where(static x => x.Type == RuleActionType.SplitPart)
+            .Select(static x => new RuleSplitShare(x.Percent!.Value, x.ClassificationId, x.HouseholdMemberId))
+            .ToList();
+
+        if (shares.Count == 0)
+        {
+            return null;
+        }
+
+        return shares;
+    }
+
+    /// <summary>
     /// Whether applying this rule to <paramref name="transaction"/> could change. It matches now, or it tagged or
     /// decided it before and may need to take that back.
     /// </summary>
@@ -218,18 +296,20 @@ public sealed class Rule : AggregateRoot
 
     /// <summary>
     /// Drops the actions that add a tag being deleted. A rule left with nothing to do is disabled rather than deleted,
-    /// so the user can see it and give it a new action.
+    /// so the user can see it and give it a new action. A split part with the tag stays, untagged.
     /// </summary>
     /// <param name="classificationId">The tag being deleted.</param>
-    /// <returns>Whether the rule added the tag.</returns>
+    /// <returns>Whether the rule used the tag.</returns>
     public bool RemoveTag(Guid classificationId)
     {
+        bool untagged = ClearFromParts(x => x.ClassificationId == classificationId,
+            static x => x with { ClassificationId = null });
         int removed = _actions.RemoveAll(x =>
             x.Type == RuleActionType.AddTag && x.ClassificationId == classificationId);
 
         if (removed == 0)
         {
-            return false;
+            return untagged;
         }
 
         if (_actions.Count == 0)
@@ -238,6 +318,35 @@ public sealed class Rule : AggregateRoot
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Makes the split parts for a household member being deleted the owner's own.
+    /// </summary>
+    /// <param name="householdMemberId">The household member being deleted.</param>
+    /// <returns>Whether the rule split anything off for them.</returns>
+    public bool RemoveHouseholdMember(Guid householdMemberId) =>
+        ClearFromParts(x => x.HouseholdMemberId == householdMemberId, static x => x with { HouseholdMemberId = null });
+
+    /// <summary>
+    /// Changes the split parts that <paramref name="uses"/> something being deleted with <paramref name="clear"/>.
+    /// </summary>
+    /// <param name="uses">Whether a part uses it.</param>
+    /// <param name="clear">The part without it.</param>
+    /// <returns>Whether any part used it.</returns>
+    private bool ClearFromParts(Func<RuleAction, bool> uses, Func<RuleAction, RuleAction> clear)
+    {
+        bool changed = false;
+        for (int i = 0; i < _actions.Count; i++)
+        {
+            if (_actions[i].Type == RuleActionType.SplitPart && uses(_actions[i]))
+            {
+                _actions[i] = clear(_actions[i]);
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     /// <summary>

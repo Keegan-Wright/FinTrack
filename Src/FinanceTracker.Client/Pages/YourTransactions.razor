@@ -140,6 +140,12 @@
                                          Class="ml-2">Pending
                                 </MudChip>
                             }
+                            @if (context.Item.Note is { } note)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-transactions__note">
+                                    @note
+                                </MudText>
+                            }
                         </CellTemplate>
                     </PropertyColumn>
                     <TemplateColumn T="Transaction" Title="Counts as" Sortable="false"
@@ -215,6 +221,10 @@
                                         }
                                     }
 
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.StickyNote2"
+                                                 OnClick="@(() => EditNoteAsync(context.Item))">
+                                        @NoteText.ActionLabel(context.Item.Note)
+                                    </MudMenuItem>
                                     <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
                                                  Disabled="@context.Item.Pending"
                                                  OnClick="@(() => SplitAsync(context.Item))">
@@ -638,6 +648,7 @@
                 x => x.OnRemoveTags,
                 EventCallback.Factory.Create(this, () => RemoveClassificationsAsync(transaction))
             },
+            { x => x.OnEditNote, EventCallback.Factory.Create(this, () => EditNoteAsync(transaction)) },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
@@ -1022,6 +1033,46 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't add those tags, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Writes the note on a transaction from the dialog, or clears it.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task EditNoteAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<TransactionNoteDialog>
+        {
+            { x => x.Note, transaction.Note },
+            { x => x.RuleName, transaction.NoteRuleName }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<TransactionNoteDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not ChangeTransactionNote request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving the note");
+            Transaction updated = await TransactionsService.ChangeNoteAsync(transaction.TransactionId, request,
+                PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add("Note saved", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the note, try again", Severity.Error);
         }
         finally
         {

@@ -19,6 +19,16 @@ public sealed record RuleOutcome(
     RuleDebt? Debt = null)
 {
     /// <summary>
+    /// How to split it, null when no rule said.
+    /// </summary>
+    public RuleSplit? Split { get; init; }
+
+    /// <summary>
+    /// The note to give it, null when no rule gave one.
+    /// </summary>
+    public RuleNote? Note { get; init; }
+
+    /// <summary>
     /// The rules that matched, in the order they ran, whether or not their actions changed anything.
     /// </summary>
     public IReadOnlyList<Guid> MatchedRuleIds { get; init; } = [];

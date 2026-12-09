@@ -232,6 +232,74 @@ public class SaveRuleValidatorTests : UnitTestBase
         await Assert.That(result.Errors.Select(static x => x.ErrorMessage)).Contains("Only pay bill takes a bill");
     }
 
+    [Test]
+    public async Task ValidateAsync_SplitIntoParts_IsValid()
+    {
+        // Arrange
+        SaveRule rule = Valid();
+        rule.Actions = [Part(60, TagId), Part(40, null)];
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(rule, CancellationToken);
+
+        // Assert
+        await Assert.That(result.IsValid).IsTrue();
+    }
+
+    [Test]
+    [Arguments(60, 30, "The parts must add up to 100%")]
+    [Arguments(50, 50, "Give each part its own tag or person")]
+    public async Task ValidateAsync_SplitThatDoesntWork_SaysWhy(int first, int second, string error)
+    {
+        // Arrange, both untagged when they make 100
+        SaveRule rule = Valid();
+        Guid? secondTag = first + second == 100 ? null : TagId;
+        rule.Actions = [Part(first, null), Part(second, secondTag)];
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(rule, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage)).IsEquivalentTo([error]);
+    }
+
+    [Test]
+    public async Task ValidateAsync_OnePart_IsInvalid()
+    {
+        // Arrange
+        SaveRule rule = Valid();
+        rule.Actions = [Part(50, null)];
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(rule, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .Contains("Split it into at least two parts");
+    }
+
+    [Test]
+    public async Task ValidateAsync_BlankOrSecondNote_IsInvalid()
+    {
+        // Arrange
+        SaveRule rule = Valid();
+        rule.Actions =
+        [
+            new RuleAction { Type = RuleActionType.AddNote, Note = " " },
+            new RuleAction { Type = RuleActionType.AddNote, Note = "Second" }
+        ];
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(rule, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["A rule can only give one note", "Write the note"]);
+    }
+
+    private static RuleAction Part(decimal percent, Guid? tagId) =>
+        new() { Type = RuleActionType.SplitPart, Percent = percent, ClassificationId = tagId };
+
     private static SaveRule Valid() => new()
     {
         Name = "Groceries",

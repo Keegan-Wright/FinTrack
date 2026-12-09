@@ -6,6 +6,7 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Rules;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
@@ -137,6 +138,14 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         }
 
         context.HouseholdMembers.Remove(householdMember);
+
+        // A rule's parts for them become the user's own
+        List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
+        foreach (Rule rule in rules)
+        {
+            rule.RemoveHouseholdMember(id);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "household member", id);
 

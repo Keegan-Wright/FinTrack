@@ -75,6 +75,13 @@ public static class TransactionEndpoints
                     ITransactionsService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.UnsplitAsync(id, cancellationToken)));
 
+            // A blank note clears it
+            transactions.MapPut("{id:guid}/note", async Task<Ok<Transaction>> (Guid id,
+                        ChangeTransactionNote request, ITransactionsService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.ChangeNoteAsync(id, request, cancellationToken)))
+                .Validated<ChangeTransactionNote>();
+
             RouteGroupBuilder filters = transactions.MapGroup("filters");
 
             filters.MapGet("accounts", (ITransactionsService service, CancellationToken cancellationToken) =>

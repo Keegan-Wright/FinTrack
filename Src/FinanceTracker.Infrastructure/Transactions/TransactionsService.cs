@@ -219,6 +219,17 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public Task<Transaction> ChangeNoteAsync(Guid transactionId, ChangeTransactionNote request,
+        CancellationToken cancellationToken)
+    {
+        return ChangeAsync(transactionId, "wrote a note on", (_, transaction) =>
+        {
+            transaction.ChangeNote(request.Note);
+            return Task.CompletedTask;
+        }, cancellationToken);
+    }
+
     /// <summary>
     /// Checks the parts given to household members are for the user's own members, and not on a joint account,
     /// whose spending is already shared.

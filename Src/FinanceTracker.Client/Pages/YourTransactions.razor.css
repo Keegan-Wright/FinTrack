@@ -49,3 +49,12 @@
     padding: 4px 8px 0;
     text-align: end;
 }
+
+/* A transaction's note, under its description, two lines at most */
+.ft-transactions ::deep .ft-transactions__note {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}

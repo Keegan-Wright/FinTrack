@@ -36,5 +36,16 @@ public enum RuleActionType
     /// <summary>
     /// Decides it pays off a debt. The first matching rule to decide wins.
     /// </summary>
-    PayDebt = 6
+    PayDebt = 6,
+
+    /// <summary>
+    /// One part of splitting it by percentages, a rule's parts adding up to 100%. The first matching rule to split it
+    /// wins.
+    /// </summary>
+    SplitPart = 7,
+
+    /// <summary>
+    /// Gives it a note. The first matching rule with a note wins.
+    /// </summary>
+    AddNote = 8
 }

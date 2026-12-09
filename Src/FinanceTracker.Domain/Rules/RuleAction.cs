@@ -1,6 +1,7 @@
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 
 namespace FinanceTracker.Domain.Rules;
 
@@ -14,13 +15,26 @@ namespace FinanceTracker.Domain.Rules;
 /// <param name="BillId">The bill <see cref="RuleActionType.PayBill"/> says it pays, null for the other types.</param>
 /// <param name="DebtId">The debt <see cref="RuleActionType.PayDebt"/> says it pays off, null for the other types.
 /// </param>
+/// <param name="Percent">How much of the transaction a <see cref="RuleActionType.SplitPart"/> is, null for the other
+/// types. Its <paramref name="ClassificationId"/> is the tag the part counts under, null to leave it untagged.</param>
+/// <param name="HouseholdMemberId">The household member a <see cref="RuleActionType.SplitPart"/> is for, who owes it
+/// back, null when it's the owner's own and for the other types.</param>
+/// <param name="Note">The note <see cref="RuleActionType.AddNote"/> gives, null for the other types.</param>
 public sealed record RuleAction(
     RuleActionType Type,
     Guid? ClassificationId,
     string? BankClassification = null,
     Guid? BillId = null,
-    Guid? DebtId = null)
+    Guid? DebtId = null,
+    decimal? Percent = null,
+    Guid? HouseholdMemberId = null,
+    string? Note = null)
 {
+    /// <summary>
+    /// The longest note a rule can give, as long as a transaction's own.
+    /// </summary>
+    public const int MaxNoteLength = BankTransaction.MaxNoteLength;
+
     /// <summary>
     /// Adds <paramref name="classification"/> to the transaction.
     /// </summary>
@@ -66,6 +80,38 @@ public sealed record RuleAction(
     {
         ArgumentNullException.ThrowIfNull(debt);
         return new RuleAction(RuleActionType.PayDebt, null, null, null, debt.Id);
+    }
+
+    /// <summary>
+    /// One part of splitting the transaction by percentages.
+    /// </summary>
+    /// <param name="percent">How much of it the part is, over 0 and under 100.</param>
+    /// <param name="tagId">The tag the part counts under, null to leave it untagged.</param>
+    /// <param name="householdMemberId">The household member it's for, null when it's the owner's own.</param>
+    public static RuleAction SplitPart(decimal percent, Guid? tagId = null, Guid? householdMemberId = null)
+    {
+        if (percent is <= 0 or >= 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(percent), percent, "A part is over 0% and under 100%.");
+        }
+
+        return new RuleAction(RuleActionType.SplitPart, tagId, Percent: percent, HouseholdMemberId: householdMemberId);
+    }
+
+    /// <summary>
+    /// Gives the transaction a note.
+    /// </summary>
+    /// <param name="note">The note, trimmed.</param>
+    public static RuleAction AddNote(string note)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        string trimmed = note.Trim();
+        if (trimmed.Length > MaxNoteLength)
+        {
+            throw new ArgumentException($"A note is at most {MaxNoteLength} characters.", nameof(note));
+        }
+
+        return new RuleAction(RuleActionType.AddNote, null, Note: trimmed);
     }
 
     /// <summary>

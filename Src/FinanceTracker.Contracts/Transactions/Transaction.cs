@@ -144,4 +144,22 @@ public class Transaction
     /// </summary>
     [Description("The parts the transaction is split into, empty when it isn't split")]
     public List<TransactionSplitPart> Splits { get; init; } = [];
+
+    /// <summary>
+    /// The name of the rule that split it, null when the user did or it isn't split.
+    /// </summary>
+    [Description("The rule that split the transaction, null when the user did")]
+    public string? SplitRuleName { get; init; }
+
+    /// <summary>
+    /// The user's note on it, or one their rule gave, null for none.
+    /// </summary>
+    [Description("The note on the transaction")]
+    public string? Note { get; set; }
+
+    /// <summary>
+    /// The name of the rule that gave its <see cref="Note"/>, null when the user wrote it.
+    /// </summary>
+    [Description("The rule that gave the note, null when the user wrote it")]
+    public string? NoteRuleName { get; set; }
 }

@@ -67,6 +67,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddScoped<IValidator<SaveSavedView>, SaveSavedViewValidator>();
         Services.AddSingleton(Substitute.For<IHouseholdMemberService>());
         Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
+        Services.AddScoped<IValidator<ChangeTransactionNote>, ChangeTransactionNoteValidator>();
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
             DateTimeKind.Utc)));
         Services.AddSingleton(Substitute.For<ITransfersService>());
@@ -196,7 +197,7 @@ public class YourTransactionsPageTests : ComponentTestBase
                                                        x.Filter.FromDate ==
                                                        new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc)),
             Arg.Any<CancellationToken>());
-        await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+        await Assert.That(cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value"))
             .IsEqualTo("Super");
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Clear")).IsTrue();
     }
@@ -550,6 +551,35 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task EditNote_Written_SavesIt_AndShowsItUnderTheDescription()
+    {
+        // Arrange
+        Transaction shop = TransactionListTests.Transaction("Supermarket", -100m);
+        Show(shop);
+        Transaction noted = TransactionListTests.Transaction("Supermarket", -100m, id: shop.TransactionId);
+        noted.Note = "Birthday present";
+        _transactionsService.ChangeNoteAsync(shop.TransactionId, Arg.Any<ChangeTransactionNote>(),
+                Arg.Any<CancellationToken>())
+            .Returns(noted);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        Task editing = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Add note");
+        dialogs.WaitForElement("textarea").Input("Birthday present");
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await _transactionsService.Received(1).ChangeNoteAsync(shop.TransactionId,
+            Arg.Is<ChangeTransactionNote>(static x => x.Note == "Birthday present"), Arg.Any<CancellationToken>());
+        cut.WaitForState(() => cut.FindAll(".ft-transactions__note").Any(static x =>
+            x.TextContent.Trim() == "Birthday present"));
+    }
+
+    [Test]
     public async Task Menu_NoOwnTags_DoesNotOfferToRemoveThem()
     {
         // Arrange
@@ -589,8 +619,8 @@ public class YourTransactionsPageTests : ComponentTestBase
         // Arrange
         Show(TransactionListTests.Transaction("Supermarket", -100m));
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
-        cut.Find("input[placeholder='Search descriptions']").Input("Super");
-        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions']").GetAttribute("value") == "Super");
+        cut.Find("input[placeholder='Search descriptions and notes']").Input("Super");
+        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
         await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
 
@@ -637,9 +667,9 @@ public class YourTransactionsPageTests : ComponentTestBase
         // Arrange
         Show(TransactionListTests.Transaction("Supermarket", -100m));
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
-        AngleSharp.Dom.IElement search = cut.Find("input[placeholder='Search descriptions']");
+        AngleSharp.Dom.IElement search = cut.Find("input[placeholder='Search descriptions and notes']");
         search.Input("Super");
-        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions']").GetAttribute("value") == "Super");
+        cut.WaitForState(() => cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
         await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
         Show(TransactionListTests.Transaction("Supermarket", -100m),
@@ -656,7 +686,7 @@ public class YourTransactionsPageTests : ComponentTestBase
             await _transactionsService.Received(1).GetTransactionPageAsync(
                 Arg.Is<TransactionPageRequest>(x => x.Filter.SearchTerm == "Super"), Arg.Any<CancellationToken>());
             _transactionsService.Received(1).GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>());
-            await Assert.That(cut.Find("input[placeholder='Search descriptions']").GetAttribute("value"))
+            await Assert.That(cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value"))
                 .IsEqualTo("Super");
         }
     }

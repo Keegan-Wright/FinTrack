@@ -91,4 +91,28 @@ public class RulePreviewChange
     /// </summary>
     [Description("The debt it would pay off")]
     public string? DebtAfter { get; init; }
+
+    /// <summary>
+    /// Whether it would be split differently, or put back together.
+    /// </summary>
+    [Description("Whether its split would change")]
+    public bool SplitChanged { get; init; }
+
+    /// <summary>
+    /// The parts it would be split into, empty when it wouldn't be split.
+    /// </summary>
+    [Description("The parts it would be split into, empty for none")]
+    public List<TransactionSplitPart> SplitAfter { get; init; } = [];
+
+    /// <summary>
+    /// Its note now, null for none.
+    /// </summary>
+    [Description("Its note now")]
+    public string? NoteBefore { get; init; }
+
+    /// <summary>
+    /// The note it would have, null for none.
+    /// </summary>
+    [Description("The note it would have")]
+    public string? NoteAfter { get; init; }
 }

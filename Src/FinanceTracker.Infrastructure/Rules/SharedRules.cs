@@ -36,6 +36,11 @@ internal static class SharedRules
     public const string PrivateDebtName = "A private debt";
 
     /// <summary>
+    /// What a household member a shared rule splits with is called, the household being its owner's.
+    /// </summary>
+    public const string PrivateHouseholdMemberName = "Someone in their household";
+
+    /// <summary>
     /// The rules shared with <paramref name="userId"/>, untracked, each with whoever shares it and whether they can
     /// change it, by sharer then in the order they run.
     /// </summary>
@@ -144,6 +149,13 @@ internal static class SharedRules
         if (rule.Actions.Any(x => x.DebtId is { } debtId && !debts.Contains(debtId)))
         {
             throw new DomainRuleException("A shared rule can only pay off its owner's debts shared with you.");
+        }
+
+        // Its owner's household is theirs, so a split keeps who it's for
+        HashSet<Guid> members = existing.Actions.Select(static x => x.HouseholdMemberId).OfType<Guid>().ToHashSet();
+        if (rule.Actions.Any(x => x.HouseholdMemberId is { } memberId && !members.Contains(memberId)))
+        {
+            throw new DomainRuleException("A shared rule can only split with who it already splits with.");
         }
 
         HashSet<Guid> accounts = AccountsOf(existing).ToHashSet();
@@ -317,6 +329,11 @@ internal static class SharedRules
             {
                 names[debtId] = debts.GetValueOrDefault(debtId, PrivateDebtName);
             }
+        }
+
+        foreach (Guid memberId in rule.Actions.Select(static x => x.HouseholdMemberId).OfType<Guid>())
+        {
+            names[memberId] = PrivateHouseholdMemberName;
         }
 
         Dictionary<Guid, string> visible = await context.BankAccounts.InView(seen)

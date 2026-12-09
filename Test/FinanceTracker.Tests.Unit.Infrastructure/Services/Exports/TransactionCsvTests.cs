@@ -9,7 +9,7 @@ public class TransactionCsvTests : UnitTestBase
 {
     internal const string Header =
         "Date,Account,Description,Amount,Currency,Type,Category,Tags,Pending,Transfer,Transfer with,Bill,Debt," +
-        "Savings goals,Split";
+        "Savings goals,Split,Note";
 
     [Test]
     public async Task Write_StartsWithAByteOrderMarkAndAHeaderNamingEachColumn()
@@ -37,7 +37,7 @@ public class TransactionCsvTests : UnitTestBase
 
         // Assert
         await Assert.That(row)
-            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,");
+            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,");
     }
 
     [Test]

@@ -43,4 +43,9 @@ public sealed record TransactionFound(DateOnly Date, string Description, decimal
     /// The parts it's split into, null when it isn't.
     /// </summary>
     public List<SplitFound>? Splits { get; init; }
+
+    /// <summary>
+    /// The user's note on it, or one their rule gave, if any.
+    /// </summary>
+    public string? Note { get; init; }
 }

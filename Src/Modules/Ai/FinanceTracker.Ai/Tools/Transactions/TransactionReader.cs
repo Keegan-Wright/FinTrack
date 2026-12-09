@@ -26,7 +26,8 @@ internal sealed class TransactionReader(TimeProvider timeProvider, IReadOnlyDict
             TransferWith = isTransfer ? TransferWith(transaction.Transfer) : null,
             Bill = transaction.Bill?.BillName,
             Debt = transaction.Debt?.DebtName,
-            Splits = SplitsOf(transaction)
+            Splits = SplitsOf(transaction),
+            Note = transaction.Note
         };
     }
 

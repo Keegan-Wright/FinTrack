@@ -54,3 +54,9 @@
     margin-left: auto;
     padding-top: 4px;
 }
+
+/* A split part's share is a short number */
+.ft-rule-form__action ::deep .ft-rule-form__percent {
+    flex: 0 1 120px;
+    min-width: 0;
+}

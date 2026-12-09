@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209093057_SavedViews";
+    public override string LastMigrationId => "20261209112553_TransactionNotesAndRuleSplits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1916,6 +1916,16 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("LabelledAsTransfer")
                     .HasColumnType("boolean");
 
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("NoteRuleId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("NoteSetByUser")
+                    .HasColumnType("boolean");
+
                 b.Property<string>("OccurredAt")
                     .IsRequired()
                     .HasColumnType("text")
@@ -1936,6 +1946,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
+
+                b.Property<Guid?>("SplitRuleId")
+                    .HasColumnType("uuid");
 
                 b.Property<bool>("TagsSetByUser")
                     .HasColumnType("boolean");
@@ -2529,6 +2542,13 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<Guid?>("ClassificationId");
 
                         b1.Property<Guid?>("DebtId");
+
+                        b1.Property<Guid?>("HouseholdMemberId");
+
+                        b1.Property<string>("Note")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<decimal?>("Percent");
 
                         b1.Property<string>("Type")
                             .IsRequired();

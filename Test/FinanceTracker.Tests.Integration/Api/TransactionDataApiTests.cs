@@ -268,6 +268,52 @@ public class TransactionDataApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task ChangeNote_IsKept_AndTheSearchFindsIt()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
+                new TransactionDetailsFaker().Generate() with { Description = "CAFE 12" }));
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+
+        // Act
+        Transaction noted = await service.ChangeNoteAsync(Scenario.TransactionMappings["coffee"],
+            new ChangeTransactionNote { Note = "Coffee with Jo" }, CancellationToken);
+        List<Transaction> found = await service
+            .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "coffee with" }, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(noted.Note).IsEqualTo("Coffee with Jo");
+            await Assert.That(found.Select(static x => x.Description)).IsEquivalentTo(["CAFE 12"]);
+        }
+    }
+
+    [Test]
+    public async Task ChangeNote_TooLong_IsABadRequest()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("coffee", "main", new TransactionDetailsFaker().Generate()));
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+
+        // Act
+        HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.ChangeNoteAsync(Scenario.TransactionMappings["coffee"],
+                new ChangeTransactionNote { Note = new string('a', ChangeTransactionNote.MaxNoteLength + 1) },
+                CancellationToken));
+
+        // Assert
+        await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task Split_Pending_ThrowsWithTheReason()
     {
         // Arrange

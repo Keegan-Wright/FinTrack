@@ -138,6 +138,54 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_NoteFromARule_ShowsIt_AndOffersToEditIt()
+    {
+        // Arrange
+        bool editNote = false;
+        Transaction transaction = TransactionListTests.Transaction("Coffee", -3.5m);
+        transaction.Note = "Treat";
+        transaction.NoteRuleName = "Cafes";
+        await OpenAsync(transaction, onEditNote: () => editNote = true);
+        string details = _provider.Find(".ft-details").TextContent;
+
+        // Act
+        Button("Edit note").Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(details).Contains("Treat");
+            await Assert.That(details).Contains("From your rule Cafes");
+            await Assert.That(editNote).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Render_SplitByARule_SaysWhichRule()
+    {
+        // Arrange
+        Transaction split = TransactionListTests.Transaction("Groceries", -40m, splits:
+        [
+            new TransactionSplitPart { Amount = -20m, Tag = "Groceries" },
+            new TransactionSplitPart { Amount = -20m }
+        ]);
+        Transaction splitByRule = new()
+        {
+            TransactionId = split.TransactionId, Description = split.Description, Amount = split.Amount,
+            Currency = split.Currency, AccountName = split.AccountName,
+            TransactionCategory = split.TransactionCategory, TransactionType = split.TransactionType,
+            TransactionTime = split.TransactionTime, Tags = split.Tags, Splits = split.Splits,
+            Pending = false, SplitRuleName = "Shop with Sam"
+        };
+
+        // Act
+        await OpenAsync(splitByRule);
+
+        // Assert
+        await Assert.That(_provider.Find(".ft-details").TextContent).Contains("Split by your rule Shop with Sam");
+    }
+
+    [Test]
     public async Task Render_NoOwnTags_DoesNotOfferToRemoveThem()
     {
         // Act
@@ -399,7 +447,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     private async Task OpenAsync(Transaction transaction, Action<TransferAction>? onTransferAction = null,
         Action? onAddTags = null, Action? onCreateRule = null, Func<string, Task<Transaction?>>? onHide = null,
         Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null, Action? onExpectMoneyBack = null,
-        Action? onRemoveTags = null)
+        Action? onRemoveTags = null, Action? onEditNote = null)
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
@@ -409,6 +457,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
             { x => x.OnTransferAction, EventCallback.Factory.Create(this, onTransferAction ?? (_ => { })) },
             { x => x.OnAddTags, EventCallback.Factory.Create(this, onAddTags ?? (() => { })) },
             { x => x.OnRemoveTags, EventCallback.Factory.Create(this, onRemoveTags ?? (() => { })) },
+            { x => x.OnEditNote, EventCallback.Factory.Create(this, onEditNote ?? (() => { })) },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, onCreateRule ?? (() => { })) },
             { x => x.OnHideClassification, onHide },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, onPayDebt ?? (() => { })) },

@@ -4,6 +4,7 @@
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.Rules
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -15,11 +16,12 @@
 @inject IClassificationService ClassificationService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IHouseholdMemberService HouseholdMemberService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>FinTrack - Rules</PageTitle>
-<PageHeader Title="Rules" Subtitle="Tag transactions and decide transfers as they arrive">
+<PageHeader Title="Rules" Subtitle="Tag, split and note transactions, and decide transfers, as they arrive">
     <Actions>
         <MudButton Href="Rules/new" Variant="Variant.Filled" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.Add">New rule
@@ -27,33 +29,37 @@
     </Actions>
 </PageHeader>
 
-<Section Title="@SectionTitle" Caption="Run top to bottom on new transactions, drag or use each rule's menu to reorder">
-    @if (RuleList is null or { Count: 0 })
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            No rules yet. Make one to tag what you buy as it syncs, like Shopping for anything from your supermarket.
-        </MudText>
-    }
-    else if (OwnRules.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            None of your own yet. Make one to tag what you buy as it syncs.
-        </MudText>
-    }
-    else
-    {
-        <RuleList Rules="@OwnRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                  DebtNames="@DebtNames" OnReorder="@ReorderAsync" OnToggle="@ToggleAsync"
-                  OnDelete="@DeleteAsync"/>
-    }
-</Section>
-
-@if (SharedRules.Count > 0)
+@* The drag and drop list draws its rules once, so it waits for the names they show *@
+@if (Loaded)
 {
-    <Section Title="Shared with you" Caption="Each runs on the accounts its owner can change, after their own rules">
-        <SharedRuleList Rules="@SharedRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                        DebtNames="@DebtNames" OnToggle="@ToggleAsync"/>
+    <Section Title="@SectionTitle" Caption="Run top to bottom on new transactions, drag or use each rule's menu to reorder">
+        @if (RuleList is null or { Count: 0 })
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No rules yet. Make one to tag what you buy as it syncs, like Shopping for anything from your supermarket.
+            </MudText>
+        }
+        else if (OwnRules.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                None of your own yet. Make one to tag what you buy as it syncs.
+            </MudText>
+        }
+        else
+        {
+            <RuleList Rules="@OwnRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
+                      DebtNames="@DebtNames" MemberNames="@MemberNames" OnReorder="@ReorderAsync" OnToggle="@ToggleAsync"
+                      OnDelete="@DeleteAsync"/>
+        }
     </Section>
+
+    @if (SharedRules.Count > 0)
+    {
+        <Section Title="Shared with you" Caption="Each runs on the accounts its owner can change, after their own rules">
+            <SharedRuleList Rules="@SharedRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
+                            DebtNames="@DebtNames" MemberNames="@MemberNames" OnToggle="@ToggleAsync"/>
+        </Section>
+    }
 }
 
 @code {
@@ -87,6 +93,18 @@
     /// </summary>
     [PersistentState]
     public List<Debt>? DebtList { get; set; }
+
+    /// <summary>
+    /// The user's household members, for who rules split with.
+    /// </summary>
+    [PersistentState]
+    public List<HouseholdMember>? Members { get; set; }
+
+    /// <summary>
+    /// Whether the rules and everything they name have loaded.
+    /// </summary>
+    private bool Loaded => RuleList is not null && Accounts is not null && Tags is not null && BillList is not null &&
+                           DebtList is not null && Members is not null;
 
     /// <summary>
     /// The user's own rules.
@@ -124,6 +142,12 @@
         WithSharedNames((DebtList ?? []).ToDictionary(static x => x.Id, static x => x.Name));
 
     /// <summary>
+    /// The household members the rules split with, by id.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, string> MemberNames =>
+        WithSharedNames((Members ?? []).ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}"));
+
+    /// <summary>
     /// e.g. <c>3 rules</c>.
     /// </summary>
     private string SectionTitle => OwnRules.Count == 1 ? "1 rule" : $"{OwnRules.Count} rules";
@@ -144,6 +168,8 @@
             BillsService.GetBillsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
         DebtList = await LoadOnceAsync(DebtList, "Loading your rules", cancellationToken =>
             DebtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+        Members = await LoadOnceAsync(Members, "Loading your rules", cancellationToken =>
+            HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
     }
 
     /// <summary>
