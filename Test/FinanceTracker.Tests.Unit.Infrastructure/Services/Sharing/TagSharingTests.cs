@@ -172,6 +172,28 @@ public class TagSharingTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task ChangesAllowed_Renamed_IsInTheOwnersActivity_NotTheirs()
+    {
+        // Arrange
+        await ShareAsync(("holiday", ShareMode.AllowChanges));
+
+        // Act
+        await Classifications(Alex).RenameCustomClassificationAsync(Tag("holiday"),
+            new RenameClassification { Tag = "Trips" }, CancellationToken);
+
+        // Assert
+        List<SharingActivityLine> sams = await Sharing(Sam).GetActivityAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+        List<SharingActivityLine> alexs = await Sharing(Alex).GetActivityAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(sams.Select(static x => x.What)).IsEquivalentTo(["changed the Trips tag"]);
+            await Assert.That(alexs).IsEmpty();
+        }
+    }
+
+    [Test]
     public async Task ReadOnly_CantBeGrouped()
     {
         // Arrange

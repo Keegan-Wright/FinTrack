@@ -34,8 +34,11 @@ public static class SharingTestServices
         SharingLinks sharingLinks = new(currentUser, financeTrackerContextFactory, logger, timeProvider,
             sharingEffects, sharingJointAccounts);
         SharingViews sharingViews = new(currentUser, financeTrackerContextFactory, logger);
+        SharingActivityLog sharingActivityLog = new(currentUser, financeTrackerContextFactory,
+            NullLogger<SharingActivityLog>.Instance, timeProvider);
 
-        return new SharingService(sharingLinks, sharingChoices, sharingJointAccounts, sharingViews);
+        return new SharingService(sharingLinks, sharingChoices, sharingJointAccounts, sharingViews,
+            sharingActivityLog);
     }
 
 

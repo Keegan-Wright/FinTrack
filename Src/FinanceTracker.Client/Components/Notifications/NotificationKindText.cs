@@ -48,6 +48,8 @@ public static class NotificationKindText
         NotificationKind.LargeSpendSomewhereNew => "A large payment somewhere you have not paid before",
         NotificationKind.MoneyBackLate => "Money you expect back not seen by its day",
         NotificationKind.MoneyCameBack => "Money you expect back coming in",
+        NotificationKind.SettledUp => "Someone settling up with you",
+        NotificationKind.SettleUpPaymentSeen => "A payment that may settle up with someone",
         _ => kind.ToString()
     };
 
@@ -86,6 +88,8 @@ public static class NotificationKindText
         NotificationKind.LargeSpendSomewhereNew => Icons.Material.Outlined.NewReleases,
         NotificationKind.MoneyBackLate => Icons.Material.Outlined.CurrencyExchange,
         NotificationKind.MoneyCameBack => Icons.Material.Outlined.Savings,
+        NotificationKind.SettledUp => Icons.Material.Outlined.Handshake,
+        NotificationKind.SettleUpPaymentSeen => Icons.Material.Outlined.Handshake,
         _ => Icons.Material.Outlined.Notifications
     };
 }

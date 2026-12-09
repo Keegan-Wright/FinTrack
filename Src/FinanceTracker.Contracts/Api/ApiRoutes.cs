@@ -183,6 +183,16 @@ public static class ApiRoutes
     public const string MoneyOwed = "api/money-owed";
 
     /// <summary>
+    /// <see cref="Services.ISettleUpService"/>.
+    /// </summary>
+    public const string SettleUp = "api/settle-up";
+
+    /// <summary>
+    /// <see cref="Services.ISharingService"/>'s changes others made to the user's things.
+    /// </summary>
+    public const string SharingActivity = "api/sharing/activity";
+
+    /// <summary>
     /// <see cref="Services.IRulesService"/>.
     /// </summary>
     public const string Rules = "api/rules";

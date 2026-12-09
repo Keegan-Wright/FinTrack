@@ -183,6 +183,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             // Their own, or one shared with them with changes allowed, which stays on its owner's account
             VisibleItem<DomainBill> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
             DomainBill updated = await context.Bills.SingleAsync(x => x.Id == id, cancellationToken);
+            context.RecordSharedChange(UserId, updated, SharedThing.Bill, SharedChange.Changed);
 
             if (!visible.IsOwn && bill.AccountId != updated.AccountId)
             {
@@ -286,6 +287,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             }
         }
 
+        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the bill paid by", "transaction", transactionId);
 
@@ -431,6 +433,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         VisibleItem<DomainBill> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainBill bill = await context.Bills.SingleAsync(x => x.Id == id, cancellationToken);
         change(bill);
+        context.RecordSharedChange(UserId, bill, SharedThing.Bill, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
 
         return await ToContractAsync(context, visible with { Item = bill }, cancellationToken);

@@ -195,8 +195,10 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
                 .ToListAsync(cancellationToken);
 
             List<TransactionSplit> parts = request.Parts
-                .Select(static x => new TransactionSplit(x.Amount, x.TagId, Trimmed(x.Note)))
+                .Select(static x => new TransactionSplit(x.Amount, x.TagId, Trimmed(x.Note), x.HouseholdMemberId))
                 .ToList();
+
+            await CheckMembersAsync(context, transaction, parts, cancellationToken);
 
             try
             {
@@ -223,6 +225,43 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             transaction.Unsplit();
             return Task.CompletedTask;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks the parts given to household members are for the user's own members, and not on a joint account,
+    /// whose spending is already shared.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="transaction">The transaction being split.</param>
+    /// <param name="parts">The parts.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="CannotSplitTransactionException">A member isn't the user's, or it's a joint account.
+    /// </exception>
+    private async Task CheckMembersAsync(FinanceTrackerContext context, BankTransaction transaction,
+        List<TransactionSplit> parts, CancellationToken cancellationToken)
+    {
+        List<Guid> memberIds = parts.Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct().ToList();
+        if (memberIds.Count == 0)
+        {
+            return;
+        }
+
+        Guid userId = UserId;
+        int theirs = await context.HouseholdMembers.OwnedBy(userId)
+            .CountAsync(x => memberIds.Contains(x.Id), cancellationToken);
+        if (theirs != memberIds.Count)
+        {
+            throw new CannotSplitTransactionException("That person isn't in your household.");
+        }
+
+        Guid accountId = transaction.AccountId;
+        bool joint = await context.JointAccounts
+            .AnyAsync(x => x.ShownAccountId == accountId || x.HiddenAccountId == accountId, cancellationToken);
+        if (joint)
+        {
+            throw new CannotSplitTransactionException(
+                "Spending on a joint account is already shared, so it can't be split with someone.");
+        }
     }
 
     /// <summary>
@@ -259,6 +298,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
         await change(context, transaction);
+        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, action, "transaction", transactionId);
 

@@ -200,7 +200,8 @@ internal sealed class TransactionMapper
     }
 
     /// <summary>
-    /// Household members' full names by id, empty when none of <paramref name="transactions"/> moved money with one.
+    /// Household members' full names by id, empty when none of <paramref name="transactions"/> moved money with one or
+    /// has a part for one.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="owners">The owners of the transactions.</param>
@@ -209,7 +210,8 @@ internal sealed class TransactionMapper
     private static async Task<Dictionary<Guid, string>> LoadHouseholdMemberNamesAsync(FinanceTrackerContext context,
         List<Guid> owners, IReadOnlyCollection<BankTransaction> transactions, CancellationToken cancellationToken)
     {
-        if (!transactions.Any(static x => x.Transfer?.PartnerHouseholdMemberId is not null))
+        if (!transactions.Any(static x =>
+                x.Transfer?.PartnerHouseholdMemberId is not null || x.MembersParts().Any()))
         {
             return [];
         }
@@ -401,7 +403,9 @@ internal sealed class TransactionMapper
         Amount = split.Amount,
         TagId = split.TagId,
         Tag = split.TagId is { } tagId ? _customTags.GetValueOrDefault(tagId) : null,
-        Note = split.Note
+        Note = split.Note,
+        HouseholdMemberId = split.HouseholdMemberId,
+        HouseholdMember = split.HouseholdMemberId is { } memberId ? _householdMemberNames.GetValueOrDefault(memberId) : null
     };
 
     /// <summary>

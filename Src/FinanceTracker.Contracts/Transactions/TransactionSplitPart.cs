@@ -30,4 +30,16 @@ public class TransactionSplitPart
     /// </summary>
     [Description("What the part was for")]
     public string? Note { get; init; }
+
+    /// <summary>
+    /// The household member the part is for, who owes it, null when it's the owner's own.
+    /// </summary>
+    [Description("The household member the part is for, null when it's the owner's own")]
+    public Guid? HouseholdMemberId { get; init; }
+
+    /// <summary>
+    /// The household member's name, null when it's the owner's own or they're no longer in the household.
+    /// </summary>
+    [Description("The household member's name")]
+    public string? HouseholdMember { get; init; }
 }

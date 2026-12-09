@@ -13,6 +13,7 @@ using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.SettleUp;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Infrastructure.Common.UnusualActivity;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,6 +75,9 @@ public class EmptyResultTests : AiToolTestBase
         IMoneyOwedService moneyOwed = Substitute.For<IMoneyOwedService>();
         moneyOwed.GetOwedAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<OwedMoney>());
         Services.AddSingleton(moneyOwed);
+        ISettleUpService settleUp = Substitute.For<ISettleUpService>();
+        settleUp.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<SettleUpPerson>());
+        Services.AddSingleton(settleUp);
         IUnusualActivityReader unusual = Substitute.For<IUnusualActivityReader>();
         unusual.GetUnusualAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(new List<UnusualPayment>());
@@ -104,6 +108,7 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_health", "{}", "no finished months")]
     [Arguments("get_money_owed", "{}", "no money expected back")]
     [Arguments("get_unusual_activity", "{}", "Nothing worth a second look")]
+    [Arguments("get_settle_up", "{}", "no one to settle up with")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

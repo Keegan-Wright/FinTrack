@@ -188,6 +188,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         VisibleItem<DomainCalendarEvent> visible = await VisibleEventAsync(context, id, mustChange: true,
             cancellationToken);
         DomainCalendarEvent updated = await context.CalendarEvents.SingleAsync(x => x.Id == id, cancellationToken);
+        context.RecordSharedChange(UserId, updated, SharedThing.CalendarEvent, SharedChange.Changed);
 
         updated.Rename(calendarEvent.Title);
         updated.Reschedule(calendarEvent.Date, CalendarEventMapper.ToDomain(calendarEvent.Recurrence));

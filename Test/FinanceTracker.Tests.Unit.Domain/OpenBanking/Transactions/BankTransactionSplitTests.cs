@@ -1,4 +1,5 @@
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Rules;
@@ -326,6 +327,40 @@ public class BankTransactionSplitTests
             await Assert.That(transaction.IsSplit).IsEqualTo(withSplit);
             await Assert.That(transaction.CustomClassificationIds).IsEquivalentTo([_groceries.Id, _household.Id]);
         }
+    }
+
+    [Test]
+    public async Task Split_APartForAHouseholdMember_KeepsWhoItsFor()
+    {
+        // Arrange
+        BankTransaction transaction = Build(-100m);
+        Guid memberId = Guid.NewGuid();
+        TransactionSplit[] parts = [new(-50m, null, null), new(-50m, null, "Their half", memberId)];
+
+        // Act
+        transaction.Split(parts, [], transaction.UserId);
+
+        // Assert
+        await Assert.That(transaction.MembersParts()).IsEquivalentTo([parts[1]]);
+    }
+
+    [Test]
+    public void Split_MoneyInWithAPartForAHouseholdMember_Throws()
+    {
+        BankTransaction transaction = Build(100m);
+
+        Assert.Throws<DomainRuleException>(() =>
+            transaction.Split([new(50m, null, null), new(50m, null, null, Guid.NewGuid())], [], transaction.UserId));
+    }
+
+    [Test]
+    public void Split_SomeoneElsesTransactionWithAPartForAHouseholdMember_Throws()
+    {
+        BankTransaction transaction = Build(-100m);
+
+        Assert.Throws<DomainRuleException>(() =>
+            transaction.Split([new(-50m, null, null), new(-50m, null, null, Guid.NewGuid())], [], Guid.NewGuid(),
+                sharedWithThem: []));
     }
 
     private static BankTransaction Build(decimal amount) => BankTransaction.Import(Account, Details(amount));

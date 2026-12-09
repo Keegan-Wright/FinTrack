@@ -41,8 +41,39 @@ public static class SplitText
 
         return transaction.Splits.Select(static x => new SplitPartDraft
         {
-            Amount = Math.Abs(x.Amount), TagId = x.TagId ?? Guid.Empty, Note = x.Note
+            Amount = Math.Abs(x.Amount),
+            TagId = x.TagId ?? Guid.Empty,
+            Note = x.Note,
+            HouseholdMemberId = x.HouseholdMemberId ?? Guid.Empty
         }).ToList();
+    }
+
+    /// <summary>
+    /// The transaction in two halves, the user's and <paramref name="householdMemberId"/>'s, any odd penny the
+    /// user's. The user's half keeps the first part's tag.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    /// <param name="parts">The parts as they are.</param>
+    /// <param name="householdMemberId">Who the other half is for.</param>
+    public static List<SplitPartDraft> Halve(Transaction transaction, IReadOnlyList<SplitPartDraft> parts,
+        Guid householdMemberId)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentNullException.ThrowIfNull(parts);
+
+        decimal total = Math.Abs(transaction.Amount);
+        decimal theirs = Math.Round(total / 2, 2, MidpointRounding.ToZero);
+        Guid tagId = Guid.Empty;
+        if (parts.Count > 0)
+        {
+            tagId = parts[0].TagId;
+        }
+
+        return
+        [
+            new SplitPartDraft { Amount = total - theirs, TagId = tagId },
+            new SplitPartDraft { Amount = theirs, TagId = tagId, HouseholdMemberId = householdMemberId }
+        ];
     }
 
     /// <summary>
@@ -107,20 +138,18 @@ public static class SplitText
             {
                 Amount = sign * x.Amount,
                 TagId = x.TagId == Guid.Empty ? null : x.TagId,
-                Note = x.Note
+                Note = x.Note,
+                HouseholdMemberId = x.HouseholdMemberId == Guid.Empty ? null : x.HouseholdMemberId
             }).ToList()
         };
     }
 
     /// <summary>
-    /// e.g. <c>£60.00 Groceries</c>, or <c>£10.00 untagged</c>.
+    /// The tags a part can have. The user's own, and those already on <paramref name="transaction"/>'s parts, which on
+    /// a shared one may be the other person's.
     /// </summary>
     /// <param name="own">The user's own tags.</param>
     /// <param name="transaction">The transaction.</param>
-    /// <summary>
-    /// The tags a part can have: the user's own, and those already on <paramref name="transaction"/>'s parts, which on
-    /// a shared one may be the other person's.
-    /// </summary>
     public static List<Classification> TagChoices(IReadOnlyList<Classification> own, Transaction transaction)
     {
         ArgumentNullException.ThrowIfNull(own);
@@ -141,11 +170,22 @@ public static class SplitText
     }
 
     /// <summary>
-    /// A part as a line, e.g. <c>£12.50 Groceries</c>.
+    /// A part as a line, e.g. <c>£12.50 Groceries</c>, or <c>£12.50 Groceries for Sam Smith</c> when someone in the
+    /// household owes it.
     /// </summary>
     /// <param name="part">The part.</param>
-    public static string PartText(TransactionSplitPart part) =>
-        $"{CurrencyFormatter.Format(Math.Abs(part.Amount))} {part.Tag ?? "untagged"}";
+    public static string PartText(TransactionSplitPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+        string text = $"{CurrencyFormatter.Format(Math.Abs(part.Amount))} {part.Tag ?? "untagged"}";
+        if (part.HouseholdMember is { } member)
+        {
+            return $"{text} for {member}";
+        }
+
+        return text;
+    }
 
     /// <summary>
     /// The split chip's tooltip, e.g. <c>Split into £60.00 Groceries, £40.00 untagged</c>.

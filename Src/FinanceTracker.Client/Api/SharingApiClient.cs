@@ -30,6 +30,10 @@ public sealed class SharingApiClient : ISharingService
         _http.GetStreamAsync<UserLink>(ApiRoutes.SharingPeople, cancellationToken);
 
     /// <inheritdoc/>
+    public IAsyncEnumerable<SharingActivityLine> GetActivityAsync(CancellationToken cancellationToken) =>
+        _http.GetStreamAsync<SharingActivityLine>(ApiRoutes.SharingActivity, cancellationToken);
+
+    /// <inheritdoc/>
     public Task<InviteOutcome> InviteAsync(InviteToShare request, CancellationToken cancellationToken) =>
         _http.PostReadAsync<InviteToShare, InviteOutcome>(ApiRoutes.SharingLinks, request, cancellationToken);
 

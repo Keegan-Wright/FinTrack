@@ -14,6 +14,8 @@
   somewhere new, or a bill you ended still charging.
 - [Money owed to you](money-owed.md). Saying you expect money back for a payment, and FinTrack ticking it off when
   it comes in.
+- [Settle up](settle-up.md). Sharing payments with people in your household, who owes whom, settling up, and what
+  the people you share with changed.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.
 - [Reading your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications.

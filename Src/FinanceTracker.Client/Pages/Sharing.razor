@@ -1,7 +1,8 @@
 @page "/Sharing"
 @* The other users the signed in user shares with, invites waiting for them, inviting someone by username or email,
    and everyone they're linked with or have invited. Nothing is shared by linking alone (ISharingService). What's
-   shared with each linked person is chosen on their own page, see SharingWith. *@
+   shared with each linked person is chosen on their own page, see SharingWith. Under them, what the people they
+   share with changed of theirs lately. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.Sharing
 @using FinanceTracker.Contracts.Validation
@@ -100,6 +101,23 @@
             </div>
         }
     </Section>
+
+    @if (Activity is { Count: > 0 })
+    {
+        <Section Title="Recent activity" Caption="What the people you share with changed of yours, kept for 90 days">
+            <div class="ft-list">
+                @foreach (SharingActivityLine line in Activity)
+                {
+                    <div class="ft-list__row">
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2">@line.Who @line.What</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@ActivityDay(line)</MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+        </Section>
+    }
 </div>
 
 @code {
@@ -109,6 +127,12 @@
     /// </summary>
     [PersistentState]
     public List<UserLink>? Links { get; set; }
+
+    /// <summary>
+    /// What the people the user shares with changed of theirs lately, newest first, loaded once.
+    /// </summary>
+    [PersistentState]
+    public List<SharingActivityLine>? Activity { get; set; }
 
     private string? _who;
     private string? _inviteError;
@@ -275,7 +299,22 @@
     {
         await base.OnInitializedAsync();
         Links = await LoadOnceAsync(Links, "Loading who you share with", LoadLinksAsync);
+        Activity = await LoadOnceAsync(Activity, "Loading recent activity", LoadActivityAsync);
     }
+
+    /// <summary>
+    /// Loads what the people the user shares with changed of theirs.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<List<SharingActivityLine>> LoadActivityAsync(CancellationToken cancellationToken) =>
+        SharingService.GetActivityAsync(cancellationToken).ToListAsync(cancellationToken).AsTask();
+
+    /// <summary>
+    /// The day of a line of activity, e.g. <c>3 December</c>.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    private static string ActivityDay(SharingActivityLine line) =>
+        line.On.ToString("d MMMM", CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Loads the user's links.

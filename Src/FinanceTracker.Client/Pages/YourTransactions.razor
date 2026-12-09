@@ -12,6 +12,7 @@
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.MoneyOwed
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Transactions
@@ -27,6 +28,7 @@
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
 @inject IMoneyOwedService MoneyOwedService
+@inject IHouseholdMemberService HouseholdMemberService
 @inject ISavingsGoalsService SavingsGoalsService
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
@@ -794,7 +796,8 @@
         DialogParameters<SplitTransactionDialog> parameters = new()
         {
             { x => x.Transaction, transaction },
-            { x => x.Tags, SplitText.TagChoices(own, transaction) }
+            { x => x.Tags, SplitText.TagChoices(own, transaction) },
+            { x => x.Members, await SplitMembersAsync(transaction) }
         };
         DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
 
@@ -826,6 +829,20 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// The household members a part of <paramref name="transaction"/> can be for. Only the user's own money out can
+    /// be shared with someone.
+    /// </summary>
+    private async Task<List<HouseholdMember>> SplitMembersAsync(Transaction transaction)
+    {
+        if (transaction.SharedBy is not null || transaction.Amount >= 0)
+        {
+            return [];
+        }
+
+        return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation).ToListAsync(PageCancellation);
     }
 
     /// <summary>

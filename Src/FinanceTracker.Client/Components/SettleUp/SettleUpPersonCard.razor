@@ -1,0 +1,160 @@
+@* One person the user shares costs with. What's owed, payments that may settle it, marking it settled, and everything
+   between them, newest first. A linked user's side shows too, but only they can change it. *@
+@using FinanceTracker.Contracts.SettleUp
+
+<Section Title="@Person.Name" Caption="@Caption">
+    <Actions>
+        @* Only once something's owed, there's nothing to settle while they're square *@
+        @if (Person.HouseholdMemberId is not null && Person.Balance != 0)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Handshake" OnClick="@OnSettle">Mark as settled
+            </MudButton>
+        }
+    </Actions>
+    <ChildContent>
+        <div class="ft-settle-up">
+            <MudText Typo="Typo.h6" Color="@BalanceColour">@SettleUpText.Balance(Person)</MudText>
+
+            @if (Person.Offers.Count > 0)
+            {
+                <div class="ft-settle-up__offers">
+                    <MudText Typo="Typo.subtitle2">May have settled up</MudText>
+                    <div class="ft-list">
+                        @foreach (SettlementOffer offer in Person.Offers)
+                        {
+                            <div class="ft-list__row ft-settle-up__offer" @key="offer.TransactionId">
+                                <MudText Typo="Typo.body2" Class="ft-settle-up__offer-text">
+                                    @SettleUpText.Offer(offer)
+                                </MudText>
+                                <div class="ft-settle-up__actions">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                               StartIcon="@Icons.Material.Outlined.Check"
+                                               OnClick="@(() => OnCount.InvokeAsync(offer))">Count it
+                                    </MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
+                                               StartIcon="@Icons.Material.Outlined.Close"
+                                               OnClick="@(() => OnDismiss.InvokeAsync(offer))">Not this
+                                    </MudButton>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (Person.Entries.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Nothing shared yet. Split a payment in Transactions and give part of it to @Person.Name.
+                </MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @foreach (SettleUpEntry entry in Person.Entries)
+                    {
+                        <div class="ft-list__row ft-settle-up__entry">
+                            <div class="ft-settle-up__entry-text">
+                                <MudText Typo="Typo.body2" Class="text-truncate">
+                                    @SettleUpText.What(Person, entry)
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @SettleUpText.Detail(Person, entry)
+                                </MudText>
+                            </div>
+                            <MudText Typo="Typo.body2" Class="ft-settle-up__change">
+                                @SettleUpText.Change(entry)
+                            </MudText>
+                            @if (entry.SettlementId is { } settlementId && !entry.FromTheirSide)
+                            {
+                                <MudTooltip Text="Remove">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                                   aria-label="Remove"
+                                                   OnClick="@(() => OnRemove.InvokeAsync(entry))"/>
+                                </MudTooltip>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The person.
+    /// </summary>
+    [Parameter] [EditorRequired] public required SettleUpPerson Person { get; set; }
+
+    /// <summary>
+    /// The user chose to mark some of it settled.
+    /// </summary>
+    [Parameter] public EventCallback OnSettle { get; set; }
+
+    /// <summary>
+    /// The user counted a payment as settling up.
+    /// </summary>
+    [Parameter] public EventCallback<SettlementOffer> OnCount { get; set; }
+
+    /// <summary>
+    /// The user said a payment wasn't for settling up.
+    /// </summary>
+    [Parameter] public EventCallback<SettlementOffer> OnDismiss { get; set; }
+
+    /// <summary>
+    /// The user chose to remove one of their settlements.
+    /// </summary>
+    [Parameter] public EventCallback<SettleUpEntry> OnRemove { get; set; }
+
+    /// <summary>
+    /// Who sees it and who records what.
+    /// </summary>
+    private string Caption
+    {
+        get
+        {
+            if (Person.HouseholdMemberId is null)
+            {
+                return $"{Person.Name} shares costs with you. Add them in Household and choose This is them to " +
+                       "settle up from your side too";
+            }
+
+            if (Person.IsLinked && Person.Balance < 0)
+            {
+                return $"{Person.Name} sees this too, and records it when you pay them";
+            }
+
+            if (Person.IsLinked)
+            {
+                return $"{Person.Name} sees this too";
+            }
+
+            return "Their shares of your payments, and what's been paid back";
+        }
+    }
+
+    /// <summary>
+    /// Owed to the user in the success colour, owed by them in the warning colour.
+    /// </summary>
+    private Color BalanceColour
+    {
+        get
+        {
+            if (Person.Balance > 0)
+            {
+                return Color.Success;
+            }
+
+            if (Person.Balance < 0)
+            {
+                return Color.Warning;
+            }
+
+            return Color.Default;
+        }
+    }
+
+}

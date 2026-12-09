@@ -1,7 +1,9 @@
 @* Splits a transaction into parts, each with a tag or none, e.g. the household half of a supermarket shop. Amounts
-   are entered as money whichever way the transaction went, and it saves only once the parts add up. *@
+   are entered as money whichever way the transaction went, and it saves only once the parts add up. On the user's own
+   money out, a part can be someone in the household's, which they then owe on Settle up. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.Transactions
 
 <MudDialog>
@@ -12,11 +14,25 @@
                 @Intro Each part counts under its tag in your budgets, goals and reports.
             </MudText>
 
+            @if (CanShare)
+            {
+                <div class="ft-split__halves">
+                    @foreach (HouseholdMember member in Members)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.Handshake"
+                                   OnClick="@(() => _parts = SplitText.Halve(Transaction, _parts, member.Id))">
+                            Halve with @member.FirstName
+                        </MudButton>
+                    }
+                </div>
+            }
+
             @for (int i = 0; i < _parts.Count; i++)
             {
                 int index = i;
                 SplitPartDraft part = _parts[index];
-                <div class="ft-split__part" aria-label="@($"Part {index + 1}")" role="group">
+                <div class="@PartClass" aria-label="@($"Part {index + 1}")" role="group">
                     <MudTextField T="decimal" @bind-Value="part.Amount" Label="Amount" Immediate="true"
                                   InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
                                   AdornmentText="@CurrencySymbol" Class="ft-split__amount"/>
@@ -28,6 +44,17 @@
                             <MudSelectItem T="Guid" Value="@tag.ClassificationId">@tag.Tag</MudSelectItem>
                         }
                     </MudSelect>
+                    @if (CanShare)
+                    {
+                        <MudSelect T="Guid" Label="Whose" @bind-Value="part.HouseholdMemberId"
+                                   ToStringFunc="@MemberName" Class="ft-split__whose">
+                            <MudSelectItem T="Guid" Value="@Guid.Empty">Yours</MudSelectItem>
+                            @foreach (HouseholdMember member in Members)
+                            {
+                                <MudSelectItem T="Guid" Value="@member.Id">@MemberName(member.Id)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
                     <MudTextField T="string" @bind-Value="part.Note" Label="Note" Immediate="true"
                                   MaxLength="@SplitTransaction.MaxNoteLength" Class="ft-split__note"/>
                     <div class="ft-split__buttons">
@@ -87,6 +114,11 @@
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyList<Classification> Tags { get; set; }
 
+    /// <summary>
+    /// The user's household members a part can be for, none when it isn't the user's own money out.
+    /// </summary>
+    [Parameter] public IReadOnlyList<HouseholdMember> Members { get; set; } = [];
+
     private List<SplitPartDraft> _parts = [];
 
     /// <summary>
@@ -98,6 +130,27 @@
     /// What's left to split.
     /// </summary>
     private decimal Remaining => SplitText.Remaining(Transaction, _parts);
+
+    /// <summary>
+    /// Whether a part can be someone in the household's, only on money out with members to choose from.
+    /// </summary>
+    private bool CanShare => Members.Count > 0 && Transaction.Amount < 0;
+
+    /// <summary>
+    /// A part's row, with room for whose it is when it can be shared.
+    /// </summary>
+    private string PartClass
+    {
+        get
+        {
+            if (CanShare)
+            {
+                return "ft-split__part ft-split__part--whose";
+            }
+
+            return "ft-split__part";
+        }
+    }
 
     /// <summary>
     /// Green once nothing's left.
@@ -132,6 +185,26 @@
         }
 
         return Tags.FirstOrDefault(x => x.ClassificationId == tagId)?.Tag ?? string.Empty;
+    }
+
+    /// <summary>
+    /// A household member's name as the picker shows it, <c>Yours</c> for the user's own.
+    /// </summary>
+    /// <param name="householdMemberId">The member, <see cref="Guid.Empty"/> for the user's own.</param>
+    private string MemberName(Guid householdMemberId)
+    {
+        if (householdMemberId == Guid.Empty)
+        {
+            return "Yours";
+        }
+
+        HouseholdMember? member = Members.FirstOrDefault(x => x.Id == householdMemberId);
+        if (member is null)
+        {
+            return string.Empty;
+        }
+
+        return $"{member.FirstName} {member.LastName}";
     }
 
     /// <summary>

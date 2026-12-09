@@ -1,0 +1,49 @@
+/* The balance, then payments to count, then what's between them. Text and buttons stack on a phone */
+.ft-settle-up {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ft-settle-up__offers {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ft-settle-up__offer,
+.ft-settle-up__entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ft-settle-up__offer-text,
+.ft-settle-up__entry-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ft-settle-up__actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ft-settle-up__change {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 599.98px) {
+    .ft-settle-up__offer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+}

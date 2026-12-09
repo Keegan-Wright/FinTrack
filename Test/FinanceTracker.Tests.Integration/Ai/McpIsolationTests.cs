@@ -4,6 +4,7 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -13,6 +14,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
+using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -333,6 +335,12 @@ public class McpIsolationTests : McpTestBase
         BankTransaction shop = payments.Single(x => x.Description == $"{mark} shop");
         context.ExpectedMoney.Add(new ExpectedMoney(user.UserId, shop, Today.AddDays(-5), 20m, $"{mark} friend",
             Today.AddDays(10)));
+
+        // Someone in the household who owes them a share of the shop
+        HouseholdMember partner = new(user.UserId, mark, "Partner", monthlyIncome: null);
+        context.HouseholdMembers.Add(partner);
+        context.Settlements.Add(new Settlement(user.UserId, partner.Id, SettlementDirection.TheyPaid, 5m,
+            Today.AddDays(-1), transactionId: null, note: $"{mark} cash", automatic: false));
         await context.SaveChangesAsync(CancellationToken);
     }
 }

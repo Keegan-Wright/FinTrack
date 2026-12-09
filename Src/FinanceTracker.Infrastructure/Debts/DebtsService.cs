@@ -130,6 +130,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
         VisibleItem<DomainDebt> visible = await VisibleAsync(context, all, id, mustChange: true, cancellationToken);
         DomainDebt updated = await context.Debts.SingleAsync(x => x.Id == id, cancellationToken);
+        context.RecordSharedChange(UserId, updated, SharedThing.Debt, SharedChange.Changed);
         if (!visible.IsOwn && debt.AccountId != updated.AccountId)
         {
             throw new DomainRuleException("Only its owner can change which account a shared debt follows.");
@@ -254,6 +255,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
             }
         }
 
+        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the debt paid by", "transaction", transactionId);
 

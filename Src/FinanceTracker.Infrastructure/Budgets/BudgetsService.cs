@@ -199,6 +199,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         // Their own, or one shared with them with changes allowed, covering only tags and accounts they may
         VisibleItem<DomainBudget> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainBudget updated = await context.Budgets.SingleAsync(x => x.Id == id, cancellationToken);
+        context.RecordSharedChange(UserId, updated, SharedThing.Budget, SharedChange.Changed);
         IReadOnlySet<Guid> choices = await TagChoicesForAsync(context, visible, cancellationToken);
         IReadOnlySet<Guid> accountChoices = await AccountChoicesForAsync(context, visible, cancellationToken);
 
@@ -261,6 +262,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         DomainBudgetMove added = new(UserId, currentMonth, from.Item.Id, to.Item.Id, move.Amount, move.Note);
         context.BudgetMoves.Add(added);
+        context.RecordSharedChange(UserId, from.Item, SharedThing.Budget, SharedChange.Changed);
+        context.RecordSharedChange(UserId, to.Item, SharedThing.Budget, SharedChange.Changed);
 
         await context.SaveChangesAsync(cancellationToken);
 

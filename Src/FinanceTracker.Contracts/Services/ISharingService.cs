@@ -93,6 +93,13 @@ public interface ISharingService
     Task<LinkShares> SplitJointAccountAsync(Guid linkId, Guid jointAccountId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// What the people the user shares with changed of the user's in the last 90 days, a line for each person, kind
+    /// of thing, change and day, newest first.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    IAsyncEnumerable<SharingActivityLine> GetActivityAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Whether the money views show accounts shared with the user, and whether any are.
     /// </summary>
     Task<SharingView> GetViewAsync(CancellationToken cancellationToken);

@@ -572,8 +572,9 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// <param name="by">Who splits it, the owner or someone they let change it. Parts can use their own tags, those
     /// shared with them, or a tag already on the transaction, which may be the other person's.</param>
     /// <param name="sharedWithThem">The tags another person has shared with <paramref name="by"/>.</param>
-    /// <exception cref="InvalidOperationException">It's pending, so its amount may still change, or a tag is neither
-    /// <paramref name="by"/>'s nor already on it.</exception>
+    /// <exception cref="InvalidOperationException">It's pending, so its amount may still change, a tag is neither
+    /// <paramref name="by"/>'s nor already on it, or a part is for a household member when it's money in or
+    /// <paramref name="by"/> isn't its owner.</exception>
     /// <exception cref="ArgumentException">The parts don't add up, are signed the other way or are zero, there's
     /// only one, or a part's tag isn't among <paramref name="tags"/>.</exception>
     public void Split(IReadOnlyList<TransactionSplit> parts, IReadOnlyCollection<CustomClassification> tags, Guid by,
@@ -598,6 +599,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         }
 
         CheckParts(parts, tags);
+        CheckMembersParts(parts, by);
 
         _splits.Clear();
         _splits.AddRange(parts);
@@ -699,6 +701,36 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         if (parts.Any(part => part.TagId is { } tagId && !tags.Any(tag => tag.Id == tagId)))
         {
             throw new ArgumentException("One of the parts' tags doesn't exist.", nameof(parts));
+        }
+    }
+
+    /// <summary>
+    /// The parts for household members, each a member's share of the owner's payment.
+    /// </summary>
+    public IEnumerable<TransactionSplit> MembersParts() => _splits.Where(static x => x.HouseholdMemberId is not null);
+
+    /// <summary>
+    /// Checks the parts given to household members. Only the owner shares their own payments, as the members are
+    /// theirs, and only money out, which is what's owed back.
+    /// </summary>
+    /// <param name="parts">The parts to split it into.</param>
+    /// <param name="by">Who splits it.</param>
+    /// <exception cref="DomainRuleException">A part is for a member and it's money in, or not the owner's.</exception>
+    private void CheckMembersParts(IReadOnlyList<TransactionSplit> parts, Guid by)
+    {
+        if (!parts.Any(static x => x.HouseholdMemberId is not null))
+        {
+            return;
+        }
+
+        if (Amount > 0)
+        {
+            throw new DomainRuleException("Only money out can be shared with someone.");
+        }
+
+        if (by != UserId)
+        {
+            throw new DomainRuleException("Only the account's owner can share a payment with someone.");
         }
     }
 
