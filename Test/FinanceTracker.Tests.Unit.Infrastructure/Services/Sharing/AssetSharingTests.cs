@@ -2,6 +2,7 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Sharing;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
@@ -207,6 +208,42 @@ public class AssetSharingTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    [Arguments(ShareMode.AllowChanges, true)]
+    [Arguments(ShareMode.ReadOnly, false)]
+    public async Task PayIntoAsset_FromTheirOwnAccount_AddsToItsValueOnlyWhenTheyCanChangeIt(ShareMode mode,
+        bool allowed)
+    {
+        // Arrange
+        await ShareAsync(mode);
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("alex-bank", Alex))
+            .Do(s => s.BankAccountScenario.WithAccount("alex-current", "alex-bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("overpayment", "alex-current",
+                new TransactionDetails(Guid.NewGuid().ToString(), "HOME IMPROVEMENTS", TransactionType.Debit,
+                    "PURCHASE", -5_000m, "GBP", DateTime.UtcNow, false, [], TransactionMetadata.None, false)));
+        PayIntoAsset link = new() { AssetId = _homeId };
+
+        // Act
+        Func<Task> paying = () => Assets(Alex).PayIntoAssetAsync(Scenario.TransactionMappings["overpayment"], link,
+            CancellationToken);
+
+        // Assert
+        if (allowed)
+        {
+            await paying();
+            Asset home = await Assets(Sam).GetAssetAsync(_homeId, CancellationToken);
+            using (Assert.Multiple())
+            {
+                await Assert.That(home.Value).IsEqualTo(255_000m);
+                await Assert.That(home.Payments).IsEmpty();
+            }
+        }
+        else
+        {
+            await Assert.That(paying).Throws<NotFoundException>();
+        }
+    }
+
     private Task<LinkShares> ShareAsync(ShareMode mode) =>
         Sharing(Sam).ChangeItemSharesAsync(_linkId, new ChangeItemShares
         {
@@ -221,7 +258,8 @@ public class AssetSharingTests : InfrastructureTestBase
     };
 
     private AssetsService Assets(string username) =>
-        new(CurrentUserFor(username), DbContextFactory, NullLogger<AssetsService>.Instance, TimeProvider.System);
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<AssetsService>.Instance, TimeProvider.System,
+            new AccountScope(CurrentUserFor(username)));
 
     private NetWorthService NetWorth(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<NetWorthService>.Instance, TimeProvider.System,

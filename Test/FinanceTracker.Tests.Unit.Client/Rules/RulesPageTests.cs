@@ -18,6 +18,9 @@ namespace FinanceTracker.Tests.Unit.Client.Rules;
 
 public class RulesPageTests : ComponentTestBase
 {
+    private readonly IAssetsService _assetsService = Substitute.For<IAssetsService>();
+    private readonly List<FinanceTracker.Contracts.Assets.Asset> _assets = [];
+
     private readonly IRulesService _rulesService = Substitute.For<IRulesService>();
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
     private readonly ApplicationState _applicationState = new();
@@ -41,6 +44,9 @@ public class RulesPageTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+        _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => _assets.ToAsyncEnumerable());
+        Services.AddSingleton(_assetsService);
         IHouseholdMemberService householdMemberService = Substitute.For<IHouseholdMemberService>();
         householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<HouseholdMember>());

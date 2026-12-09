@@ -1,5 +1,7 @@
 using System.Globalization;
+using FinanceTracker.Client.Components.Bills;
 using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Transactions;
 using MudBlazor;
 
 namespace FinanceTracker.Client.Components.Assets;
@@ -106,6 +108,133 @@ public static class AssetText
         }
 
         return $"{sharedBy}'s · you can see it";
+    }
+
+    /// <summary>
+    /// When its worth is from, e.g. <c>Valued 3 Oct 2026</c>, or <c>Valued 3 Oct 2026, with payments since</c> once
+    /// linked transactions have moved money in or out after it.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static string ValueCaption(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        string valued = $"Valued {Day(asset.ValuedOn)}";
+        if (asset.Value == ValueGiven(asset))
+        {
+            return valued;
+        }
+
+        return $"{valued}, with payments since";
+    }
+
+    /// <summary>
+    /// A linked payment's day, account and who linked it, e.g. <c>3 Oct 2026 · Current account · Chosen by hand</c>.
+    /// </summary>
+    /// <param name="payment">The payment.</param>
+    public static string PaymentSummary(AssetPaymentItem payment)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        DateOnly day = DateOnly.FromDateTime(payment.PaidAt.ToLocalTime());
+        return $"{Day(day)} · {payment.AccountName} · {Reason(payment)}";
+    }
+
+    /// <summary>
+    /// The latest value given, before any payments since.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    private static decimal ValueGiven(Asset asset)
+    {
+        if (asset.Values.Count == 0)
+        {
+            return asset.Value;
+        }
+
+        return asset.Values[^1].Value;
+    }
+
+    /// <summary>
+    /// How an asset reads where one is picked, with whose it is when it's someone else's, e.g. <c>Home · Jane
+    /// Doe's</c>.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static string PickerLabel(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.SharedBy is { } sharedBy)
+        {
+            return $"{asset.Name} · {sharedBy}'s";
+        }
+
+        return asset.Name;
+    }
+
+    /// <summary>
+    /// The asset a transaction is for, e.g. <c>Pension</c>, or <c>No asset</c> when the user said it's for none.
+    /// </summary>
+    /// <param name="asset">What's decided.</param>
+    public static string Label(TransactionAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        return asset.AssetName ?? "No asset";
+    }
+
+    /// <summary>
+    /// What a transaction did to the asset by its amount, <c>Paid into</c> for money out of the account and
+    /// <c>Taken out of</c> for money in.
+    /// </summary>
+    /// <param name="amount">The transaction's amount, negative for money out of the account.</param>
+    public static string Direction(decimal amount)
+    {
+        if (amount > 0)
+        {
+            return "Taken out of";
+        }
+
+        return "Paid into";
+    }
+
+    /// <summary>
+    /// The action that links a transaction to an asset, by which way the money went, e.g. <c>Pays into an asset</c>.
+    /// </summary>
+    /// <param name="amount">The transaction's amount, negative for money out of the account.</param>
+    public static string ActionLabel(decimal amount)
+    {
+        if (amount > 0)
+        {
+            return "Taken out of an asset";
+        }
+
+        return "Pays into an asset";
+    }
+
+    /// <summary>
+    /// Who said a transaction is for an asset, e.g. <c>Chosen by you</c> or <c>By your rule Pension</c>.
+    /// </summary>
+    /// <param name="asset">What's decided.</param>
+    public static string Reason(TransactionAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.DecidedBy == TransferDecidedBy.Rule)
+        {
+            return $"By {BillText.Whose(asset.OwnerName)} rule {asset.RuleName}";
+        }
+
+        return $"Chosen by {BillText.Who(asset.OwnerName)}";
+    }
+
+    /// <summary>
+    /// Who linked a payment to the asset, e.g. <c>Chosen by you</c> or <c>By rule Pension</c>.
+    /// </summary>
+    /// <param name="payment">The payment.</param>
+    public static string Reason(AssetPaymentItem payment)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        if (payment.DecidedBy == TransferDecidedBy.Rule)
+        {
+            return $"By rule {payment.RuleName}";
+        }
+
+        return "Chosen by hand";
     }
 
     /// <summary>

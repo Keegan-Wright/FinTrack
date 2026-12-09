@@ -208,6 +208,18 @@ public sealed class Rule : AggregateRoot
             throw new ArgumentException("Paying off a debt needs to say which.", nameof(actions));
         }
 
+        List<RuleAction> paysAsset = replacements.Where(static x => x.Type == RuleActionType.PayIntoAsset).ToList();
+
+        if (paysAsset.Count > 1)
+        {
+            throw new ArgumentException("A rule can only pay into one asset.", nameof(actions));
+        }
+
+        if (paysAsset.Exists(static x => x.AssetId is null))
+        {
+            throw new ArgumentException("Paying into an asset needs to say which.", nameof(actions));
+        }
+
         _actions.Clear();
         _actions.AddRange(replacements);
     }
@@ -358,6 +370,29 @@ public sealed class Rule : AggregateRoot
     public bool RemoveBill(Guid billId)
     {
         int removed = _actions.RemoveAll(x => x.Type == RuleActionType.PayBill && x.BillId == billId);
+
+        if (removed == 0)
+        {
+            return false;
+        }
+
+        if (_actions.Count == 0)
+        {
+            Disable();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Drops the action that pays into an asset being deleted. A rule left with nothing to do is disabled rather than
+    /// deleted, see <see cref="RemoveTag"/>.
+    /// </summary>
+    /// <param name="assetId">The asset being deleted.</param>
+    /// <returns>Whether the rule paid into the asset.</returns>
+    public bool RemoveAsset(Guid assetId)
+    {
+        int removed = _actions.RemoveAll(x => x.Type == RuleActionType.PayIntoAsset && x.AssetId == assetId);
 
         if (removed == 0)
         {

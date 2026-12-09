@@ -96,6 +96,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Profile.PasskeySummary>))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Bills.PayBill))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Debts.PayDebt))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Assets.PayIntoAsset))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.PayPeriods.PayPeriod))]
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.PayPeriods.PayPeriod>))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Profile.ProfileChange))]

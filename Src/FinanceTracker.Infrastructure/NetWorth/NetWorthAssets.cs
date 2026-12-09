@@ -1,22 +1,23 @@
 using FinanceTracker.Contracts.NetWorth;
-using FinanceTracker.Domain.Assets;
+using FinanceTracker.Infrastructure.Assets;
 
 namespace FinanceTracker.Infrastructure.NetWorth;
 
 /// <summary>
-/// Adds the user's assets to their net worth, each from the day of its first value. Assets aren't in the stored
-/// daily totals, so a new value counts straight away and a deleted asset leaves no trace.
+/// Adds the user's assets to their net worth, each from the day of its first value, with what linked transactions
+/// moved in or out. Assets aren't in the stored daily totals, so a new value counts straight away and a deleted asset
+/// leaves no trace.
 /// </summary>
 internal static class NetWorthAssets
 {
     /// <summary>
-    /// <paramref name="history"/> with the assets' values added to each day's assets. A day an asset was valued that
-    /// has no net worth of its own gets one, the last known balances carried forward, so a change of value shows on
-    /// its day.
+    /// <paramref name="history"/> with the assets' values added to each day's assets. A day an asset's worth changed
+    /// that has no net worth of its own gets one, the last known balances carried forward, so the change shows on its
+    /// day.
     /// </summary>
     /// <param name="history">The user's net worth, oldest first.</param>
-    /// <param name="assets">The user's assets.</param>
-    public static List<NetWorthPoint> AddTo(List<NetWorthPoint> history, IReadOnlyCollection<Asset> assets)
+    /// <param name="assets">The assets the user sees.</param>
+    public static List<NetWorthPoint> AddTo(List<NetWorthPoint> history, IReadOnlyCollection<ValuedAsset> assets)
     {
         if (assets.Count == 0)
         {
@@ -26,7 +27,7 @@ internal static class NetWorthAssets
         Dictionary<DateOnly, NetWorthPoint> byDay = history.ToDictionary(static x => x.Date);
 
         List<DateOnly> days = history.Select(static x => x.Date)
-            .Union(assets.SelectMany(static x => x.Values).Select(static x => x.On))
+            .Union(assets.SelectMany(static x => x.ChangedOn()))
             .Order()
             .ToList();
 
@@ -49,9 +50,9 @@ internal static class NetWorthAssets
     /// <summary>
     /// What the assets were worth together at the end of <paramref name="day"/>, those not yet valued left out.
     /// </summary>
-    /// <param name="assets">The user's assets.</param>
+    /// <param name="assets">The assets the user sees.</param>
     /// <param name="day">The day.</param>
-    public static decimal ValueOn(IEnumerable<Asset> assets, DateOnly day) =>
+    public static decimal ValueOn(IEnumerable<ValuedAsset> assets, DateOnly day) =>
         assets.Sum(x => x.ValueOn(day) ?? 0);
 
     /// <summary>

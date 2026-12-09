@@ -3,14 +3,18 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Sharing;
+using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Asset = FinanceTracker.Contracts.Assets.Asset;
+using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 
 namespace FinanceTracker.Infrastructure.Assets;
@@ -21,16 +25,20 @@ namespace FinanceTracker.Infrastructure.Assets;
 public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 {
     private readonly TimeProvider _timeProvider;
+    private readonly IAccountScope _accountScope;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
+    /// <param name="accountScope">The accounts the user sees and changes, for the transactions linked to assets.
+    /// </param>
     public AssetsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<AssetsService> logger,
-        TimeProvider timeProvider) : base(currentUser, financeTrackerContextFactory, logger)
+        TimeProvider timeProvider, IAccountScope accountScope) : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
+        _accountScope = accountScope;
     }
 
     /// <inheritdoc/>
@@ -43,11 +51,10 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // they're ordered once decrypted
         List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
             cancellationToken);
-        DateOnly today = _timeProvider.Today;
-        foreach (VisibleItem<DomainAsset> asset in assets.OrderBy(static x => x.Item.Name,
-                     StringComparer.CurrentCultureIgnoreCase))
+        List<Asset> contracts = await ToContractsAsync(context, assets, cancellationToken);
+        foreach (Asset asset in contracts.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            yield return AssetMapper.ToContract(asset, today);
+            yield return asset;
         }
     }
 
@@ -58,7 +65,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         VisibleItem<DomainAsset> visible = await VisibleAsync(context, id, mustChange: false, cancellationToken);
-        return AssetMapper.ToContract(visible, _timeProvider.Today);
+        return await ToContractAsync(context, visible, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -78,7 +85,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
         Logger.LogChanged(UserId, "created", "asset", added.Id);
 
-        return AssetMapper.ToContract(new VisibleItem<DomainAsset>(added, null, true), today);
+        return await ToContractAsync(context, new VisibleItem<DomainAsset>(added, null, true), cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -100,7 +107,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
         Logger.LogChanged(UserId, "updated", "asset", id);
 
-        return AssetMapper.ToContract(visible with { Item = updated }, _timeProvider.Today);
+        return await ToContractAsync(context, visible with { Item = updated }, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -116,10 +123,31 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             .Where(x => x.UserId == UserId && x.ItemType == ShareItemType.Asset && x.ItemId == id)
             .ToListAsync(cancellationToken);
         context.Shares.RemoveRange(shares);
+
+        // Whoever's transaction is linked to it, they may have let the user link theirs
+        List<BankTransaction> payments = await context.BankTransactions
+            .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId == id)
+            .ToListAsync(cancellationToken);
+        foreach (BankTransaction payment in payments)
+        {
+            payment.RemoveDeletedAsset(id);
+        }
+
+        // Action ids are inside each rule's JSON, so every rule is checked
+        List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
+        int rulesChanged = 0;
+        foreach (Rule rule in rules)
+        {
+            if (rule.RemoveAsset(id))
+            {
+                rulesChanged++;
+            }
+        }
+
         context.Assets.Remove(asset);
         await context.SaveChangesAsync(cancellationToken);
 
-        Logger.LogChanged(UserId, "deleted", "asset", id);
+        Logger.LogDeletedAsset(UserId, id, payments.Count, rulesChanged);
     }
 
     /// <inheritdoc/>
@@ -138,7 +166,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "valued", "asset", id);
-        return AssetMapper.ToContract(visible with { Item = asset }, today);
+        return await ToContractAsync(context, visible with { Item = asset }, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -158,7 +186,119 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "removed a value from", "asset", id);
-        return AssetMapper.ToContract(visible with { Item = asset }, _timeProvider.Today);
+        return await ToContractAsync(context, visible with { Item = asset }, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Transaction> PayIntoAssetAsync(Guid transactionId, PayIntoAsset payment,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Their own, or one on an account shared with them with changes allowed
+        AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+        BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
+            .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
+
+        // Linking moves its value, so only one they can change. That's their own, or one shared with changes allowed
+        VisibleItem<DomainAsset>? asset = null;
+        if (payment.AssetId is { } assetId)
+        {
+            asset = await VisibleAsync(context, assetId, mustChange: true, cancellationToken);
+        }
+
+        await AssetPayments.PayAsync(context, UserId, transaction, asset, _timeProvider.UtcNow, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "set the asset paid into by", "transaction", transactionId);
+
+        AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
+            _timeProvider.LocalTimeZone, cancellationToken);
+
+        return mapper.ToContract(transaction);
+    }
+
+    /// <summary>
+    /// <paramref name="visible"/> as the API sends it, with its linked transactions.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="visible">The asset, and how the user sees it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Asset> ToContractAsync(FinanceTrackerContext context, VisibleItem<DomainAsset> visible,
+        CancellationToken cancellationToken) =>
+        (await ToContractsAsync(context, [visible], cancellationToken)).Single();
+
+    /// <summary>
+    /// <paramref name="assets"/> as the API sends them. Each one's worth counts every transaction linked to it, and
+    /// lists those on accounts the user sees.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="assets">The assets, and how the user sees each.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<Asset>> ToContractsAsync(FinanceTrackerContext context,
+        IReadOnlyList<VisibleItem<DomainAsset>> assets, CancellationToken cancellationToken)
+    {
+        List<ValuedAsset> valued = await SharedAssets.ValuedAsync(context, assets, _timeProvider.LocalTimeZone,
+            cancellationToken);
+
+        List<Guid> ids = assets.Select(static x => x.Item.Id).ToList();
+        AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(all).AsNoTracking()
+            .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+        List<BankTransaction> seen = await context.BankTransactions.InView(all).AsNoTracking()
+            .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId != null &&
+                        ids.Contains(x.AssetPayment.AssetId.Value))
+            .ToListAsync(cancellationToken);
+        Dictionary<Guid, string> ruleNames = await RuleNamesAsync(context,
+            [UserId, .. assets.Select(static x => x.Item.UserId)], seen, cancellationToken);
+
+        // Dates are encrypted, so they're ordered once decrypted
+        ILookup<Guid, AssetPaymentItem> items = seen
+            .OrderByDescending(static x => x.OccurredAt)
+            .ThenByDescending(static x => x.Id)
+            .ToLookup(static x => x.AssetPayment!.AssetId!.Value,
+                x => AssetMapper.ToItem(x, accountNames.GetValueOrDefault(x.AccountId) ?? string.Empty,
+                    RuleName(ruleNames, x.AssetPayment!.RuleId)));
+
+        DateOnly today = _timeProvider.Today;
+        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList()));
+    }
+
+    /// <summary>
+    /// The names of the rules that linked any of <paramref name="payments"/>, by id, empty when none did.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="people">Whose rules could have.</param>
+    /// <param name="payments">The linked transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, string>> RuleNamesAsync(FinanceTrackerContext context,
+        IReadOnlyCollection<Guid> people, List<BankTransaction> payments, CancellationToken cancellationToken)
+    {
+        if (!payments.Exists(static x => x.AssetPayment?.RuleId is not null))
+        {
+            return [];
+        }
+
+        // Names are encrypted, so they're read whole and decrypted
+        List<Rule> rules = await context.Rules.OwnedByAny(people.Distinct().ToList()).AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return rules.ToDictionary(static x => x.Id, static x => x.Name);
+    }
+
+    /// <summary>
+    /// The rule's name, null when no rule linked it.
+    /// </summary>
+    /// <param name="ruleNames">The rules' names, by id.</param>
+    /// <param name="ruleId">The rule, null for none.</param>
+    private static string? RuleName(Dictionary<Guid, string> ruleNames, Guid? ruleId)
+    {
+        if (ruleId is not { } id)
+        {
+            return null;
+        }
+
+        return ruleNames.GetValueOrDefault(id);
     }
 
     /// <summary>

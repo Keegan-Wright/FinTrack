@@ -42,6 +42,10 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
             .WithMessage("A rule can only pay off one debt");
 
         RuleFor(x => x.Actions)
+            .Must(x => x.Count(static action => action.Type == RuleActionType.PayIntoAsset) <= 1)
+            .WithMessage("A rule can only pay into one asset");
+
+        RuleFor(x => x.Actions)
             .Must(x => x.Count(static action => action.Type == RuleActionType.AddNote) <= 1)
             .WithMessage("A rule can only give one note");
 
@@ -131,6 +135,16 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
                 .Null()
                 .When(x => x.Type != RuleActionType.PayDebt)
                 .WithMessage("Only pay debt takes a debt");
+
+            action.RuleFor(x => x.AssetId)
+                .NotNull()
+                .When(x => x.Type == RuleActionType.PayIntoAsset)
+                .WithMessage("Choose an asset");
+
+            action.RuleFor(x => x.AssetId)
+                .Null()
+                .When(x => x.Type != RuleActionType.PayIntoAsset)
+                .WithMessage("Only pay into asset takes an asset");
         });
     }
 

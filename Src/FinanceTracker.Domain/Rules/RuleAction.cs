@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
@@ -20,6 +21,8 @@ namespace FinanceTracker.Domain.Rules;
 /// <param name="HouseholdMemberId">The household member a <see cref="RuleActionType.SplitPart"/> is for, who owes it
 /// back, null when it's the owner's own and for the other types.</param>
 /// <param name="Note">The note <see cref="RuleActionType.AddNote"/> gives, null for the other types.</param>
+/// <param name="AssetId">The asset <see cref="RuleActionType.PayIntoAsset"/> says it's paid into, null for the other
+/// types.</param>
 public sealed record RuleAction(
     RuleActionType Type,
     Guid? ClassificationId,
@@ -28,7 +31,8 @@ public sealed record RuleAction(
     Guid? DebtId = null,
     decimal? Percent = null,
     Guid? HouseholdMemberId = null,
-    string? Note = null)
+    string? Note = null,
+    Guid? AssetId = null)
 {
     /// <summary>
     /// The longest note a rule can give, as long as a transaction's own.
@@ -80,6 +84,16 @@ public sealed record RuleAction(
     {
         ArgumentNullException.ThrowIfNull(debt);
         return new RuleAction(RuleActionType.PayDebt, null, null, null, debt.Id);
+    }
+
+    /// <summary>
+    /// Says the transaction is money paid into <paramref name="asset"/>, or taken out of it.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static RuleAction PayIntoAsset(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        return new RuleAction(RuleActionType.PayIntoAsset, null, AssetId: asset.Id);
     }
 
     /// <summary>

@@ -95,6 +95,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
                         (x.Transfer != null && x.Transfer.RuleId == ruleId) ||
                         (x.BillPayment != null && x.BillPayment.RuleId == ruleId) ||
                         (x.DebtPayment != null && x.DebtPayment.RuleId == ruleId) ||
+                        (x.AssetPayment != null && x.AssetPayment.RuleId == ruleId) ||
                         x.SplitRuleId == ruleId || x.NoteRuleId == ruleId)
             .ToListAsync(cancellationToken);
 
@@ -266,9 +267,9 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
     }
 
     /// <summary>
-    /// Runs the rules that reach each of <paramref name="transactions"/> over it. Another person's tag, bill or debt
-    /// their rule puts on a transaction is shared with its owner, so they see its name. Tracked changes, saved by the
-    /// caller.
+    /// Runs the rules that reach each of <paramref name="transactions"/> over it. Another person's tag, bill, debt or
+    /// asset their rule puts on a transaction is shared with its owner, so they see its name. Tracked changes, saved by
+    /// the caller.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="reach">The rules that reach each transaction.</param>
@@ -301,8 +302,8 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
     }
 
     /// <summary>
-    /// Shares the tags, bill and debt another person's rules put on <paramref name="transaction"/> with its owner, as
-    /// when that person puts them on by hand.
+    /// Shares the tags, bill, debt and asset another person's rules put on <paramref name="transaction"/> with its
+    /// owner, as when that person puts them on by hand.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="reach">The rules that reach each transaction.</param>
@@ -331,6 +332,11 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         if (transaction.DebtPayment is { RuleId: { } debtRuleId, DebtId: { } debtId })
         {
             fromRules.Add((debtRuleId, ShareItemType.Debt, debtId));
+        }
+
+        if (transaction.AssetPayment is { RuleId: { } assetRuleId, AssetId: { } assetId })
+        {
+            fromRules.Add((assetRuleId, ShareItemType.Asset, assetId));
         }
 
         foreach ((Guid ruleId, ShareItemType itemType, Guid itemId) in fromRules)

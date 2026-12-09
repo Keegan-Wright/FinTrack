@@ -2,6 +2,7 @@
    transactions list only shows a summary. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Client.Components.Rules
 @using FinanceTracker.Client.Components.Transactions
@@ -160,6 +161,14 @@
                         </MudText>
                     </dd>
                 }
+                @if (Shown.Asset is { } asset)
+                {
+                    <dt>@AssetText.Direction(Shown.Amount)</dt>
+                    <dd>
+                        <span>@AssetText.Label(asset)</span>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@AssetText.Reason(asset)</MudText>
+                    </dd>
+                }
             </dl>
 
             @if (Shown is { IsReadOnly: true, SharedBy: { } owner })
@@ -219,6 +228,10 @@
                     </MudButton>
                     <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.CreditScore"
                                Class="ft-details__action" OnClick="@PayDebtAsync">Pays off a debt
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.Home"
+                               Class="ft-details__action" OnClick="@PayIntoAssetAsync">
+                        @AssetText.ActionLabel(Shown.Amount)
                     </MudButton>
                     @if (Shown.Amount < 0)
                     {
@@ -365,6 +378,11 @@
     [Parameter] public EventCallback OnPayDebt { get; set; }
 
     /// <summary>
+    /// The user chose to say which asset it paid into or took money out of, raised once the dialog has closed.
+    /// </summary>
+    [Parameter] public EventCallback OnPayIntoAsset { get; set; }
+
+    /// <summary>
     /// The user chose to say they expect money back for it, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnExpectMoneyBack { get; set; }
@@ -390,6 +408,15 @@
     {
         MudDialog.Close();
         await OnPayDebt.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page pick an asset.
+    /// </summary>
+    private async Task PayIntoAssetAsync()
+    {
+        MudDialog.Close();
+        await OnPayIntoAsset.InvokeAsync();
     }
 
     /// <summary>

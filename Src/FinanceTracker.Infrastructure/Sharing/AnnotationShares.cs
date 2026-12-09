@@ -56,8 +56,8 @@ internal static class AnnotationShares
     }
 
     /// <summary>
-    /// Takes the tag, bill or debt <paramref name="itemId"/> off every transaction of <paramref name="ownerId"/>'s, as
-    /// when they can no longer see it. Tracked changes, saved by the caller.
+    /// Takes the tag, bill, debt or asset <paramref name="itemId"/> off every transaction of
+    /// <paramref name="ownerId"/>'s, as when they can no longer see it. Tracked changes, saved by the caller.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="ownerId">Whose transactions to take them off.</param>
@@ -81,7 +81,7 @@ internal static class AnnotationShares
     }
 
     /// <summary>
-    /// Those of <paramref name="transactions"/> that carry the tag, bill or debt <paramref name="itemId"/>.
+    /// Those of <paramref name="transactions"/> that carry the tag, bill, debt or asset <paramref name="itemId"/>.
     /// </summary>
     /// <param name="transactions">The transactions to look in.</param>
     /// <param name="itemType">What kind of thing it is.</param>
@@ -92,12 +92,13 @@ internal static class AnnotationShares
         ShareItemType.Classification => transactions.Where(x => x.CustomClassificationIds.Contains(itemId)),
         ShareItemType.Bill => transactions.Where(x => x.BillPayment != null && x.BillPayment.BillId == itemId),
         ShareItemType.Debt => transactions.Where(x => x.DebtPayment != null && x.DebtPayment.DebtId == itemId),
+        ShareItemType.Asset => transactions.Where(x => x.AssetPayment != null && x.AssetPayment.AssetId == itemId),
         _ => transactions.Where(static _ => false)
     };
 
     /// <summary>
-    /// Takes the tag, bill or debt <paramref name="itemId"/> off <paramref name="transaction"/>, as if it had been
-    /// deleted, so matching and rules can decide about it again.
+    /// Takes the tag, bill, debt or asset <paramref name="itemId"/> off <paramref name="transaction"/>, as if it had
+    /// been deleted, so matching and rules can decide about it again.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
     /// <param name="itemType">What kind of thing it is.</param>
@@ -114,6 +115,9 @@ internal static class AnnotationShares
                 break;
             case ShareItemType.Debt:
                 transaction.RemoveDeletedDebt(itemId);
+                break;
+            case ShareItemType.Asset:
+                transaction.RemoveDeletedAsset(itemId);
                 break;
         }
     }

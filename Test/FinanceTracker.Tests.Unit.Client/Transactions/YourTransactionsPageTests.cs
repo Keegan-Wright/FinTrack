@@ -24,6 +24,9 @@ namespace FinanceTracker.Tests.Unit.Client.Transactions;
 
 public class YourTransactionsPageTests : ComponentTestBase
 {
+    private readonly IAssetsService _assetsService = Substitute.For<IAssetsService>();
+    private readonly List<FinanceTracker.Contracts.Assets.Asset> _assets = [];
+
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
     private readonly IClassificationService _classificationService = Substitute.For<IClassificationService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
@@ -73,6 +76,9 @@ public class YourTransactionsPageTests : ComponentTestBase
         Services.AddSingleton(Substitute.For<ITransfersService>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+        _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => _assets.ToAsyncEnumerable());
+        Services.AddSingleton(_assetsService);
         Services.AddSingleton(goalsService);
 
         // The window's size, set by each test, see ResizeAsync

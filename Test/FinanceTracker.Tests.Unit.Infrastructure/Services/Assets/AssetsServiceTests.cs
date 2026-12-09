@@ -2,6 +2,7 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Infrastructure.Assets;
+using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -180,5 +181,5 @@ public class AssetsServiceTests : InfrastructureTestBase
 
     private AssetsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<AssetsService>.Instance,
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(Now), new AccountScope(CurrentUserFor(username)));
 }

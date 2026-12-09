@@ -28,7 +28,8 @@
                     </MudLink>
 
                     <MudText Typo="Typo.caption" Class="mud-text-secondary ft-rule__summary">
-                        @RuleText.Summary(context, AccountNames, TagNames, BillNames, DebtNames, MemberNames)
+                        @RuleText.Summary(context, AccountNames, TagNames, BillNames, DebtNames, MemberNames,
+                            AssetNames)
                     </MudText>
                     @if (problem is not null)
                     {
@@ -90,6 +91,11 @@
     /// The user's debts by id, for actions that pay one off.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> DebtNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>
+    /// The assets the rules pay into, by id.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> AssetNames { get; set; } = new Dictionary<Guid, string>();
 
     /// <summary>
     /// The household members the rules split with, by id.

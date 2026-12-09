@@ -5,6 +5,7 @@ Your home, a pension or investments are often most of what you're worth, but a b
 
 - [Adding an asset](#adding-an-asset)
 - [Updating its value](#updating-its-value)
+- [Linking transactions](#linking-transactions)
 - [Reminders](#reminders)
 - [Changing or deleting one](#changing-or-deleting-one)
 - [Sharing an asset](#sharing-an-asset)
@@ -27,9 +28,30 @@ Choose **Update value** from an asset's menu, or on its own page. Each value hol
 your net worth uses the latest value by each day. A past day goes into its history at that day. Giving a day that
 already has a value replaces it. A value can't be for a day after today.
 
-Press an asset's name to see its own page, with its value over time and every value it's been given, latest first. To take one
-out, for example one typed in by mistake, press the bin beside it. The value before it then holds until the next.
-An asset keeps at least one value.
+Press an asset's name to see its own page, with its value over time, every value it's been given, latest first, and
+the transactions linked to it. To take a value out, for example one typed in by mistake, press the bin beside it.
+The value before it then holds until the next. An asset keeps at least one value.
+
+## Linking transactions
+
+Money you pay into an asset from your bank, such as a one-off into your pension, can be linked to it so its value
+goes up without waiting for the next statement. Money out of it, such as a pension withdrawal, takes value off.
+
+- **One transaction.** Open it on **Transactions** and choose **Pays into an asset**, or **Taken out of an asset** for
+  money in. Choose **No asset** to take the link off.
+- **Many at once.** Select them and choose **Into or out of an asset**, see
+  [Changing many transactions](changing-many-transactions.md).
+- **As they arrive.** Make a rule with **Pay into asset**, see [Rules](rules.md).
+
+A linked transaction counts from the day after the latest value until you give the asset a new value. The new value
+replaces them, as it should already include what you paid in. Payments from before the latest value are listed but
+don't count. The asset's value then says **with payments since**.
+
+You can link a transaction to an asset you can change, yours or one shared with you. Payments into a shared asset
+count for everyone who sees it, but each of you only sees the transactions on accounts you can see.
+
+A linked transaction still counts as spending in your reports. If the money moved between your own accounts, mark
+it as a transfer too.
 
 ## Reminders
 
@@ -45,7 +67,8 @@ sync, so they need a connected bank.
 **Edit** changes its name, what it is and its reminder. Its value is changed with **Update value**, so its history
 is kept.
 
-**Delete** takes it and its history away, and your net worth no longer counts it on any day. If you sold it, give it
+**Delete** takes it and its history away, and your net worth no longer counts it on any day. Its transactions are
+no longer linked to anything, and it's taken out of your rules. If you sold it, give it
 a value of 0 instead to keep its history.
 
 Your own assets are in your [backup](your-data.md#backup), but not those someone shares with you.

@@ -4,6 +4,7 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 
@@ -77,5 +78,16 @@ public sealed class AssetsApiClient : IAssetsService
             await _http.DeleteAsync($"{ApiRoutes.Assets}/{id}/values/{day}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Transaction> PayIntoAssetAsync(Guid transactionId, PayIntoAsset payment,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.PutAsJsonAsync($"{ApiRoutes.Assets}/payments/{transactionId}", payment, ApiJson.Options,
+                cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 }

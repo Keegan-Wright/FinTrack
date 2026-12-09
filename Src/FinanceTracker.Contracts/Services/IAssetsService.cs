@@ -54,6 +54,16 @@ public interface IAssetsService
     Task<Asset> SetValueAsync(Guid id, SetAssetValue value, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The user says which asset a transaction paid money into or took it out of, or that it's for none. Rules leave
+    /// it alone after.
+    /// </summary>
+    /// <returns>The transaction as it is now.</returns>
+    /// <exception cref="NotFoundException">The user can't change a transaction with <paramref name="transactionId"/>,
+    /// or can't change an asset with <see cref="PayIntoAsset.AssetId"/>.</exception>
+    Task<Transactions.Transaction> PayIntoAssetAsync(Guid transactionId, PayIntoAsset payment,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Takes the value given for <paramref name="on"/> out of one of the user's assets' history.
     /// </summary>
     /// <returns>The asset as it is now.</returns>

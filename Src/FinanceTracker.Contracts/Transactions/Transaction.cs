@@ -109,6 +109,12 @@ public class Transaction
     public TransactionDebt? Debt { get; init; }
 
     /// <summary>
+    /// Which asset it paid money into or took it out of, null until a rule or the user decides.
+    /// </summary>
+    [Description("Which asset the transaction paid into or took money out of, null until decided")]
+    public TransactionAsset? Asset { get; init; }
+
+    /// <summary>
     /// Which of <see cref="Tags"/> the user's rules added, and which rule added each.
     /// </summary>
     [Description("The tags the user's rules added, and which rule added each")]

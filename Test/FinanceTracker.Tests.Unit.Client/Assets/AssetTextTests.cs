@@ -1,5 +1,6 @@
 using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
 
@@ -48,5 +49,39 @@ public class AssetTextTests
             await Assert.That(AssetText.ChangeFromBefore(values, 1)).IsEqualTo("+£12,500.00 since 2 Aug 2026");
             await Assert.That(AssetText.ChangeFromBefore(values, 2)).IsEqualTo("-£2,500.00 since 2 Nov 2026");
         }
+    }
+
+    [Test]
+    public async Task ValueCaption_SaysWhenPaymentsSinceMovedIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Asset valued = AssetsPageTests.Asset("Pension", 40_000m, AssetKind.Pension);
+        Asset paidInto = new()
+        {
+            Id = valued.Id, Name = valued.Name, Kind = valued.Kind, Value = 40_900m, ValuedOn = valued.ValuedOn,
+            Values = valued.Values
+        };
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(AssetText.ValueCaption(valued)).IsEqualTo("Valued 2 Aug 2026");
+            await Assert.That(AssetText.ValueCaption(paidInto)).IsEqualTo("Valued 2 Aug 2026, with payments since");
+        }
+    }
+
+    [Test]
+    [Arguments(TransferDecidedBy.User, null, "Chosen by hand")]
+    [Arguments(TransferDecidedBy.Rule, "Pension top up", "By rule Pension top up")]
+    public async Task Reason_Payment_SaysHowItWasLinked(TransferDecidedBy decidedBy, string? rule, string expected)
+    {
+        AssetPaymentItem payment = new()
+        {
+            TransactionId = Guid.NewGuid(), Description = "PENSION CO", AccountName = "Current", Amount = 900m,
+            PaidAt = DateTime.UtcNow, DecidedBy = decidedBy, RuleName = rule
+        };
+
+        await Assert.That(AssetText.Reason(payment)).IsEqualTo(expected);
     }
 }

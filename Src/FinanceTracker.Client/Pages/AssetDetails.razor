@@ -1,6 +1,7 @@
 @page "/Assets/{Id:guid}"
-@* One asset, from IAssetsService. What it's worth, how that's moved over time, and each value given it. When the user
-   can change it, a value typed in by mistake can be taken out. Someone else's says whose. *@
+@* One asset, from IAssetsService. What it's worth, how that's moved over time, each value given it and the transactions
+   that paid money into it or took it out. When the user can change it, a value typed in by mistake can be taken out.
+   Someone else's says whose. *@
 @using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts
@@ -55,7 +56,7 @@ else
     Asset asset = Detail;
     <div class="ft-stack">
         <StatStrip>
-            <Stat Label="Value" Value="@asset.Value">On @AssetText.Day(asset.ValuedOn)</Stat>
+            <Stat Label="Value" Value="@asset.Value">@AssetText.ValueCaption(asset)</Stat>
             <Stat Label="Change" Value="@(asset.Value - asset.Values[0].Value)" Signed="true">
                 Since @AssetText.Day(asset.Values[0].On)
             </Stat>
@@ -73,7 +74,7 @@ else
             </MudAlert>
         }
 
-        <Section Title="Over time" Caption="Each value holds until the next">
+        <Section Title="Over time" Caption="Each value holds until the next, with payments in or out since">
             <BalanceHistoryChart Points="@_points" Name="@asset.Name"
                                  EmptyText="Its history builds up as you update its value."/>
         </Section>
@@ -107,6 +108,36 @@ else
                     </div>
                 }
             </div>
+        </Section>
+
+        <Section Title="Payments" Caption="Money in and out since a value counts until the next value">
+            @if (asset.Payments.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    None yet. Link a transaction from its actions, or
+                    <MudLink Href="Rules/new" Typo="Typo.body2">make a rule</MudLink>
+                    to link them as they arrive.
+                </MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @foreach (AssetPaymentItem payment in asset.Payments)
+                    {
+                        <div @key="payment.TransactionId" class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@payment.Description</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @AssetText.PaymentSummary(payment)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@payment.Amount" Signed="true"/>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         </Section>
     </div>
 }
@@ -202,10 +233,10 @@ else
         }
 
         _pointsFrom = Detail;
-        List<BalancePoint> points = Detail.Values
+        List<BalancePoint> points = Detail.History
             .Select(static x => new BalancePoint { Date = x.On, Amount = x.Value })
             .ToList();
-        if (Detail.ValuedOn < Today)
+        if (points.Count > 0 && points[^1].Date < Today)
         {
             points.Add(new BalancePoint { Date = Today, Amount = Detail.Value });
         }

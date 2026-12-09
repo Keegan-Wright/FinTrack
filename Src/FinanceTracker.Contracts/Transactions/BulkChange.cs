@@ -38,5 +38,10 @@ public enum BulkChange
     /// <summary>
     /// Expects each payment's whole amount back from <see cref="ChangeTransactions.From"/>.
     /// </summary>
-    ExpectMoneyBack = 6
+    ExpectMoneyBack = 6,
+
+    /// <summary>
+    /// Says each paid money into <see cref="ChangeTransactions.AssetId"/> or took it out, or is for no asset.
+    /// </summary>
+    PayIntoAsset = 7
 }

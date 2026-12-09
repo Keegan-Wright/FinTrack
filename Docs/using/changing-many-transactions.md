@@ -1,7 +1,7 @@
 # Changing many transactions at once
 
 On **Transactions**, make one change to many transactions rather than one at a time. Tag them, mark them as
-transfers, or say which bill or debt they pay.
+transfers, or say which bill, debt or asset they go to.
 
 ## Choosing them
 
@@ -19,6 +19,7 @@ Press **Change** and choose:
 - **Add tags** or **Remove tags**. Split transactions are left as they are, as their parts have the tags.
 - **It's a transfer** or **Not a transfer**
 - **Pays a bill** or **Pays off a debt**, or no bill or debt
+- **Into or out of an asset**, or no asset. Only assets you can change are offered.
 - **Expecting money back**, for each payment's whole amount within 14 days, from whoever you say. Money in is left
   as it is.
 

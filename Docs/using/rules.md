@@ -21,12 +21,13 @@ and the rule only runs on new ones.
 - **Mark as a transfer** or **Mark as not a transfer**
 - **Hide bank classification**, for a classification from your bank you'd rather not see
 - **Pay bill** or **Pay off debt**
+- **Pay into asset**, see [Assets](assets.md#linking-transactions)
 - **Split off a part**, see [Splitting](#splitting)
 - **Add note**, see [Notes](#notes)
 
-Rules run from top to bottom. Every rule that matches adds its tags. For a transfer, bill, debt, split or note, the
-first rule to decide it wins. Drag a rule, or use its menu, to change the order. **Stop here** makes later rules skip
-whatever this one matches.
+Rules run from top to bottom. Every rule that matches adds its tags. For a transfer, bill, debt, asset, split or
+note, the first rule to decide it wins. Drag a rule, or use its menu, to change the order. **Stop here** makes later
+rules skip whatever this one matches.
 
 ## Splitting
 
@@ -64,7 +65,7 @@ rules leave that alone. Putting a rule's split back together counts as your own 
 split it again.
 
 When you change or delete a rule, or turn it off, what it gave is taken back. Another rule that now matches takes
-over. Deleting a tag, bill, debt or household member takes it out of your rules too. A part for someone you've
+over. Deleting a tag, bill, debt, asset or household member takes it out of your rules too. A part for someone you've
 deleted becomes yours.
 
 ## Shared rules

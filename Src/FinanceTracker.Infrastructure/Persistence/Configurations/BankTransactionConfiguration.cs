@@ -80,6 +80,18 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         // A debt's payments are loaded by its id
         builder.HasIndex(x => x.DebtPayment!.DebtId);
 
+        builder.ComplexProperty(x => x.AssetPayment, payment =>
+        {
+            payment.IsAppDecision();
+            payment.Property(x => x.AssetId).HasColumnName("AssetPayment_AssetId");
+            payment.Property(x => x.Source).HasColumnName("AssetPayment_Source").HasConversion<string>();
+            payment.Property(x => x.DecidedAt).HasColumnName("AssetPayment_DecidedAt");
+            payment.Property(x => x.RuleId).HasColumnName("AssetPayment_RuleId");
+        });
+
+        // An asset's payments are loaded by its id
+        builder.HasIndex(x => x.AssetPayment!.AssetId);
+
         string externalIdBlindIndex = builder.HasBlindIndex(x => x.ExternalId);
         builder.HasIndex(nameof(BankTransaction.AccountId), externalIdBlindIndex).IsUnique();
 

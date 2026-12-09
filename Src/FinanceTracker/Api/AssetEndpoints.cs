@@ -1,6 +1,7 @@
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -57,6 +58,10 @@ public static class AssetEndpoints
             assets.MapDelete("{id:guid}/values/{on}", async Task<Ok<Asset>> (Guid id, DateOnly on,
                     IAssetsService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.RemoveValueAsync(id, on, cancellationToken)));
+
+            assets.MapPut("payments/{transactionId:guid}", async Task<Ok<Transaction>> (Guid transactionId,
+                    PayIntoAsset request, IAssetsService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.PayIntoAssetAsync(transactionId, request, cancellationToken)));
 
             return api;
         }

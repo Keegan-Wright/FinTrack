@@ -91,6 +91,7 @@ public static class RuleText
         RuleActionType.HideClassification => "Hide bank classification",
         RuleActionType.PayBill => "Pay bill",
         RuleActionType.PayDebt => "Pay off debt",
+        RuleActionType.PayIntoAsset => "Pay into asset",
         RuleActionType.SplitPart => "Split off a part",
         RuleActionType.AddNote => "Add note",
         _ => type.ToString()
@@ -178,9 +179,10 @@ public static class RuleText
     /// <param name="billNames">The user's bills by id. A bill not in it reads as deleted.</param>
     /// <param name="debtNames">The user's debts by id. A debt not in it reads as deleted.</param>
     /// <param name="memberNames">The user's household members by id. One not in it reads as someone.</param>
+    /// <param name="assetNames">The user's assets by id. An asset not in it reads as deleted.</param>
     public static string Describe(RuleAction action, IReadOnlyDictionary<Guid, string> tagNames,
         IReadOnlyDictionary<Guid, string>? billNames = null, IReadOnlyDictionary<Guid, string>? debtNames = null,
-        IReadOnlyDictionary<Guid, string>? memberNames = null)
+        IReadOnlyDictionary<Guid, string>? memberNames = null, IReadOnlyDictionary<Guid, string>? assetNames = null)
     {
         if (action.Type == RuleActionType.SplitPart)
         {
@@ -215,6 +217,16 @@ public static class RuleText
             }
 
             return "Pay off a deleted debt";
+        }
+
+        if (action.Type == RuleActionType.PayIntoAsset)
+        {
+            if (action.AssetId is { } assetId && assetNames?.TryGetValue(assetId, out string? assetName) == true)
+            {
+                return $"Pay into asset {assetName}";
+            }
+
+            return "Pay into a deleted asset";
         }
 
         if (action.Type != RuleActionType.AddTag)
@@ -264,9 +276,11 @@ public static class RuleText
     /// <param name="billNames">The user's bills by id.</param>
     /// <param name="debtNames">The user's debts by id.</param>
     /// <param name="memberNames">The user's household members by id.</param>
+    /// <param name="assetNames">The user's assets by id.</param>
     public static string Summary(Rule rule, IReadOnlyDictionary<Guid, string> accountNames,
         IReadOnlyDictionary<Guid, string> tagNames, IReadOnlyDictionary<Guid, string>? billNames = null,
-        IReadOnlyDictionary<Guid, string>? debtNames = null, IReadOnlyDictionary<Guid, string>? memberNames = null)
+        IReadOnlyDictionary<Guid, string>? debtNames = null, IReadOnlyDictionary<Guid, string>? memberNames = null,
+        IReadOnlyDictionary<Guid, string>? assetNames = null)
     {
         string joiner = rule.MatchMode == RuleMatchMode.Any ? " or " : " and ";
         string conditions = string.Join(joiner, rule.Conditions.Select(x => Describe(x, accountNames)));
@@ -277,7 +291,7 @@ public static class RuleText
         }
 
         string actions = string.Join(", ",
-            rule.Actions.Select(x => Describe(x, tagNames, billNames, debtNames, memberNames)));
+            rule.Actions.Select(x => Describe(x, tagNames, billNames, debtNames, memberNames, assetNames)));
         return $"{conditions} → {actions}";
     }
 
@@ -347,6 +361,11 @@ public static class RuleText
             yield return DebtChange(change.DebtBefore, change.DebtAfter);
         }
 
+        if (change.AssetAfter != change.AssetBefore)
+        {
+            yield return AssetChange(change.AssetBefore, change.AssetAfter);
+        }
+
         if (change.SplitChanged)
         {
             yield return SplitChange(change.SplitAfter);
@@ -414,6 +433,21 @@ public static class RuleText
         }
 
         return $"Pays off {after}";
+    }
+
+    /// <summary>
+    /// e.g. <c>Pays into Pension</c>, or <c>Stops paying into Pension</c> when a rule takes the asset back.
+    /// </summary>
+    /// <param name="before">What it was, null for none.</param>
+    /// <param name="after">What it is now, null for none.</param>
+    private static string AssetChange(string? before, string? after)
+    {
+        if (after is null)
+        {
+            return $"Stops paying into {before}";
+        }
+
+        return $"Pays into {after}";
     }
 
     /// <summary>

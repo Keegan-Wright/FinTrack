@@ -62,4 +62,10 @@ public class RuleAction
     /// </summary>
     [Description("The note to give, for add note only")]
     public string? Note { get; set; }
+
+    /// <summary>
+    /// The asset <see cref="RuleActionType.PayIntoAsset"/> says it's paid into, null for the other types.
+    /// </summary>
+    [Description("The asset it pays into or takes money out of, for pay into asset only")]
+    public Guid? AssetId { get; set; }
 }

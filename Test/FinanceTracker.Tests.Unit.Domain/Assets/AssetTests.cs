@@ -94,6 +94,33 @@ public class AssetTests
     }
 
     [Test]
+    public async Task ValueOn_WithMovements_CountsThoseAfterTheLatestValueUntilTheNext()
+    {
+        // Arrange
+        Asset asset = Home();
+        asset.SetValue(new DateOnly(2026, 10, 1), 260_000m);
+        AssetMovement[] movements =
+        [
+            new(new DateOnly(2026, 7, 1), 5_000m),
+            new(Added, 1_000m),
+            new(new DateOnly(2026, 9, 1), 900m),
+            new(new DateOnly(2026, 9, 15), -400m),
+            new(new DateOnly(2026, 11, 1), 2_000m)
+        ];
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(asset.ValueOn(new DateOnly(2026, 7, 1), movements)).IsNull();
+            await Assert.That(asset.ValueOn(Added, movements)).IsEqualTo(250_000m);
+            await Assert.That(asset.ValueOn(new DateOnly(2026, 9, 1), movements)).IsEqualTo(250_900m);
+            await Assert.That(asset.ValueOn(new DateOnly(2026, 9, 30), movements)).IsEqualTo(250_500m);
+            await Assert.That(asset.ValueOn(new DateOnly(2026, 10, 1), movements)).IsEqualTo(260_000m);
+            await Assert.That(asset.ValueOn(new DateOnly(2026, 11, 2), movements)).IsEqualTo(262_000m);
+        }
+    }
+
+    [Test]
     public async Task RemoveValue_TakesItOut_AndSaysWhenThereWasNone()
     {
         // Arrange

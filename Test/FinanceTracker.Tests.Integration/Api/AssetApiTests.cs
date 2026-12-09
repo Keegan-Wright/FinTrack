@@ -3,8 +3,11 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
+using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 
@@ -42,6 +45,35 @@ public class AssetApiTests : IntegrationTestBase
             await Assert.That(updated.Name).IsEqualTo("Flat");
             await Assert.That(updated.RemindEveryMonths).IsEqualTo(6);
             await Assert.That(afterDelete).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task PayIntoAsset_AddsToItsValueAndListsThePayment()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("main-bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "main-bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("payment", "main",
+                new TransactionDetails(Guid.NewGuid().ToString(), "HOME IMPROVEMENTS", TransactionType.Debit,
+                    "PURCHASE", -5_000m, "GBP", today.AddDays(-2).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
+                    false, [], TransactionMetadata.None, false)));
+        IAssetsService service = ApiFor(user).Get<IAssetsService>();
+        Asset added = await service.AddAssetAsync(Home(today.AddDays(-30)), CancellationToken);
+
+        // Act
+        Transaction linked = await service.PayIntoAssetAsync(Scenario.TransactionMappings["payment"],
+            new PayIntoAsset { AssetId = added.Id }, CancellationToken);
+        Asset read = await service.GetAssetAsync(added.Id, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(linked.Asset!.AssetName).IsEqualTo("Home");
+            await Assert.That(read.Value).IsEqualTo(255_000m);
+            await Assert.That(read.Payments.Single().Amount).IsEqualTo(5_000m);
         }
     }
 

@@ -183,10 +183,27 @@ public sealed class Asset : AggregateRoot
     /// valued, when it doesn't count.
     /// </summary>
     /// <param name="day">The day.</param>
-    public decimal? ValueOn(DateOnly day)
+    public decimal? ValueOn(DateOnly day) => ValueOn(day, []);
+
+    /// <summary>
+    /// What it was worth at the end of <paramref name="day"/>. Its latest value by then, with the money linked
+    /// transactions moved after that value's day and by <paramref name="day"/>. A value given on a day already counts
+    /// what moved that day, and the next value given replaces them all. Null before it was first valued, when it
+    /// doesn't count.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <param name="movements">What its linked transactions moved, in any order.</param>
+    public decimal? ValueOn(DateOnly day, IReadOnlyCollection<AssetMovement> movements)
     {
+        ArgumentNullException.ThrowIfNull(movements);
         AssetValue? latest = _values.LastOrDefault(x => x.On <= day);
-        return latest?.Value;
+        if (latest is null)
+        {
+            return null;
+        }
+
+        decimal moved = movements.Where(x => x.On > latest.On && x.On <= day).Sum(static x => x.Amount);
+        return latest.Value + moved;
     }
 
     /// <summary>

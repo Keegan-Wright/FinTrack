@@ -47,5 +47,10 @@ public enum RuleActionType
     /// <summary>
     /// Gives it a note. The first matching rule with a note wins.
     /// </summary>
-    AddNote = 8
+    AddNote = 8,
+
+    /// <summary>
+    /// Decides it's money paid into an asset, or taken out of one. The first matching rule to decide wins.
+    /// </summary>
+    PayIntoAsset = 9
 }

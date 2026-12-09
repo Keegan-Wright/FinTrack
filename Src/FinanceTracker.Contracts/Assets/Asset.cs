@@ -26,15 +26,15 @@ public class Asset
     public AssetKind Kind { get; init; }
 
     /// <summary>
-    /// What it's worth now, its latest value.
+    /// What it's worth now. Its latest value, with what linked transactions moved in or out since.
     /// </summary>
-    [Description("What the asset is worth now")]
+    [Description("What the asset is worth now, with linked payments since its latest value")]
     public decimal Value { get; init; }
 
     /// <summary>
-    /// The day of its latest value.
+    /// The day of its latest value given.
     /// </summary>
-    [Description("The day of the asset's latest value")]
+    [Description("The day of the asset's latest value given")]
     public DateOnly ValuedOn { get; init; }
 
     /// <summary>
@@ -73,4 +73,18 @@ public class Asset
     /// </summary>
     [Description("The asset's values, oldest first")]
     public List<AssetValue> Values { get; init; } = [];
+
+    /// <summary>
+    /// What it was worth on each day that changed, oldest first. The values given it, with what linked transactions
+    /// moved in or out since each.
+    /// </summary>
+    [Description("What the asset was worth each day that changed, with linked payments, oldest first")]
+    public List<AssetValue> History { get; init; } = [];
+
+    /// <summary>
+    /// The transactions linked to it on accounts the user sees, latest first. Each adds to its value from its day
+    /// until a value is given on a later day.
+    /// </summary>
+    [Description("Transactions that paid money into the asset or took it out, latest first")]
+    public List<AssetPaymentItem> Payments { get; init; } = [];
 }

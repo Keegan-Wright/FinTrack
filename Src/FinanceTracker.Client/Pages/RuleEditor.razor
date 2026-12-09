@@ -9,6 +9,7 @@
 @using FinanceTracker.Client.Components.Rules
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.Places
@@ -23,6 +24,7 @@
 @inject IClassificationService ClassificationService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
 @inject IHouseholdMemberService HouseholdMemberService
 @inject IPlacesService PlacesService
 @inject IDialogService DialogService
@@ -51,7 +53,7 @@ else
 {
     <div class="ft-stack">
         <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                  DebtNames="@DebtNames" MemberNames="@MemberNames"
+                  DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
                   PlaceNames="@(Places?.Names.ToList() ?? [])"/>
 
         @if (Shared is { CanChange: false } seeOnly)
@@ -135,6 +137,12 @@ else
     /// </summary>
     [PersistentState]
     public List<Debt>? DebtList { get; set; }
+
+    /// <summary>
+    /// The user's assets, for actions that pay into one.
+    /// </summary>
+    [PersistentState]
+    public List<Asset>? AssetList { get; set; }
 
     /// <summary>
     /// The places the user's transactions were at, for a condition on the place.
@@ -265,6 +273,22 @@ else
         }
     }
 
+    /// <summary>
+    /// The assets an action can pay into, by id.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, string> AssetNames
+    {
+        get
+        {
+            if (Shared is { } shared)
+            {
+                return shared.AssetChoices;
+            }
+
+            return (AssetList ?? []).ToDictionary(static x => x.Id, static x => x.Name);
+        }
+    }
+
 
     /// <summary>
     /// The household members a split part can be for, by id. Someone else's rule keeps those it already splits with.
@@ -303,6 +327,11 @@ else
         DebtList = await LoadOnceAsync(DebtList, "Loading the rule", cancellationToken =>
             // Only their own, as with tags and bills
             DebtsService.GetDebtsAsync(cancellationToken)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(cancellationToken).AsTask());
+        AssetList = await LoadOnceAsync(AssetList, "Loading the rule", cancellationToken =>
+            // Only their own, as with tags, bills and debts
+            AssetsService.GetAssetsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
         Places = await LoadOnceAsync(Places, "Loading the rule", PlacesService.GetKnownPlacesAsync);

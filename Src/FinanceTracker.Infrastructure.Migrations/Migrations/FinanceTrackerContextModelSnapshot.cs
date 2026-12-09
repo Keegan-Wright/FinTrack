@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209135224_Assets";
+    public override string LastMigrationId => "20261209150224_AssetPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2032,6 +2032,28 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "AssetPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.AssetPayment#AssetPayment", b1 =>
+                    {
+                        b1.Property<Guid?>("AssetId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("AssetPayment_AssetId");
+
+                        b1.Property<DateTime>("DecidedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("AssetPayment_DecidedAt");
+
+                        b1.Property<Guid?>("RuleId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("AssetPayment_RuleId");
+
+                        b1.Property<string>("Source")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("AssetPayment_Source");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
+                    });
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "BillPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.BillPayment#BillPayment", b1 =>
                     {
                         b1.Property<Guid?>("BillId")
@@ -2198,6 +2220,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasKey("Id");
+
+                b.HasIndex("AssetPayment.AssetId");
 
                 b.HasIndex("BillPayment.BillId");
 
@@ -2601,6 +2625,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_actions", "FinanceTracker.Domain.Rules.Rule._actions#RuleAction", b1 =>
                     {
                         b1.IsRequired();
+
+                        b1.Property<Guid?>("AssetId");
 
                         b1.Property<string>("BankClassification")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);

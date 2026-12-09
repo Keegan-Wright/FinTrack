@@ -93,6 +93,18 @@ public class RulePreviewChange
     public string? DebtAfter { get; init; }
 
     /// <summary>
+    /// The asset it pays into now, by name, null when it's for none.
+    /// </summary>
+    [Description("The asset it pays into now")]
+    public string? AssetBefore { get; init; }
+
+    /// <summary>
+    /// The asset it would pay into, by name, null when it would be for none.
+    /// </summary>
+    [Description("The asset it would pay into")]
+    public string? AssetAfter { get; init; }
+
+    /// <summary>
     /// Whether it would be split differently, or put back together.
     /// </summary>
     [Description("Whether its split would change")]

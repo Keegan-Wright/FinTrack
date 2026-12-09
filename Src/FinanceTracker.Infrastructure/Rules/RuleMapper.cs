@@ -52,7 +52,7 @@ internal static class RuleMapper
     public static DomainRuleAction ToDomain(RuleAction action) =>
         new(MapEnum<RuleActionType, DomainRuleActionType>(action.Type), action.ClassificationId,
             Trimmed(action.BankClassification), action.BillId, action.DebtId, action.Percent,
-            action.HouseholdMemberId, Trimmed(action.Note));
+            action.HouseholdMemberId, Trimmed(action.Note), action.AssetId);
 
     /// <summary>
     /// Text trimmed, null when it's blank.
@@ -241,6 +241,7 @@ internal static class RuleMapper
         DebtId = action.DebtId,
         Percent = action.Percent,
         HouseholdMemberId = action.HouseholdMemberId,
-        Note = action.Note
+        Note = action.Note,
+        AssetId = action.AssetId
     };
 }

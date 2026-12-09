@@ -4,6 +4,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
@@ -61,6 +62,48 @@ public class AssetDetailsPageTests : ComponentTestBase
             await Assert.That(cut.Markup.IndexOf("1 Oct 2026</p>", StringComparison.Ordinal))
                 .IsLessThan(cut.Markup.IndexOf("1 Apr 2026</p>", StringComparison.Ordinal));
             await Assert.That(cut.FindAll("button[aria-label^='Remove the value from']")).Count().IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task Render_WithPayments_ListsThemAndSaysTheValueIncludesThem()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Asset pension = new()
+        {
+            Id = _home.Id,
+            Name = "Pension",
+            Kind = AssetKind.Pension,
+            Value = 40_900m,
+            ValuedOn = new DateOnly(2026, 8, 2),
+            Values = [new AssetValue { On = new DateOnly(2026, 8, 2), Value = 40_000m }],
+            History =
+            [
+                new AssetValue { On = new DateOnly(2026, 8, 2), Value = 40_000m },
+                new AssetValue { On = new DateOnly(2026, 9, 1), Value = 40_900m }
+            ],
+            Payments =
+            [
+                new AssetPaymentItem
+                {
+                    TransactionId = Guid.NewGuid(), Description = "PENSION CO", AccountName = "Current",
+                    Amount = 900m, PaidAt = new DateTime(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc),
+                    DecidedBy = TransferDecidedBy.Rule, RuleName = "Pension top up"
+                }
+            ]
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(pension);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Valued 2 Aug 2026, with payments since");
+            await Assert.That(cut.Markup).Contains("PENSION CO");
+            await Assert.That(cut.Markup).Contains("1 Sept 2026 · Current · By rule Pension top up");
         }
     }
 

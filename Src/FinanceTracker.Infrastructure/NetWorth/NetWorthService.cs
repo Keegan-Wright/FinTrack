@@ -56,9 +56,9 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             cancellationToken);
 
         // Their own, and those shared with them unless they chose Just mine
-        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, view.IsJustMine,
-            cancellationToken);
-        List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets.ConvertAll(static x => x.Item));
+        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMine,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets);
 
         if (history.Count == 0)
         {
@@ -244,7 +244,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<NetWorthItem>> BreakdownAsync(FinanceTrackerContext context, AccountsInView view,
-        SharedDebtsOwed sharedDebts, List<VisibleItem<Asset>> assets, DateOnly day, CancellationToken cancellationToken)
+        SharedDebtsOwed sharedDebts, List<ValuedAsset> assets, DateOnly day, CancellationToken cancellationToken)
     {
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.InView(view).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -288,9 +288,9 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         items.AddRange(assets
             .Select(x => new NetWorthItem
             {
-                Name = SharedName(x.Item.Name, x.SharedBy),
+                Name = SharedName(x.Asset.Name, x.Visible.SharedBy),
                 Kind = NetWorthItemKind.Asset,
-                Amount = x.Item.ValueOn(day) ?? 0
+                Amount = x.ValueOn(day) ?? 0
             })
             .Where(static x => x.Amount > 0));
 
