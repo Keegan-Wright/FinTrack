@@ -36,11 +36,6 @@ public static class JobNames
     public const string NotifyTokens = "NotifyExpiringApiTokensAsync";
 
     /// <summary>
-    /// The trigger group a job's schedule is kept in, under the job's name.
-    /// </summary>
-    public const string ScheduleGroup = "schedules";
-
-    /// <summary>
     /// The job data key for the user a <see cref="SyncUser"/> run syncs.
     /// </summary>
     public const string UserIdKey = "userId";

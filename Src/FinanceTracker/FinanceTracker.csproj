@@ -36,6 +36,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect"/>
+    <!-- Pinned above the 10.0.2 IdentityModel brings, for GHSA-jhxf-6qff-p2jg. Drop once IdentityModel needs a fixed one -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography"/>
     <PackageReference Include="MudBlazor"/>
     <PackageReference Include="QRCoder"/>
     <PackageReference Include="Extensions.MudBlazor.StaticInput"/>

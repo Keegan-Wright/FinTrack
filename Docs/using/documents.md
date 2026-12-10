@@ -89,8 +89,8 @@ whose receipt lists it shows.
   yours can, under the model you chose. Photos wait until you choose one that can.
 - **HEIC photos** can't be read.
 
-Only documents marked **Receipt** are read, each once, a minute or so after you add it. Only ones you added are read,
-with your model. Nothing is sent outside FinTrack.
+Only documents marked **Receipt** are read, each once, the next time the receipt job runs. That's every 15 minutes
+unless an admin changes it on **Automation**. Only ones you added are read, with your model. Nothing is sent outside FinTrack.
 
 Open the documents to see what was read, under **What it says**. Models can misread things, so check the receipt itself
 before relying on it.

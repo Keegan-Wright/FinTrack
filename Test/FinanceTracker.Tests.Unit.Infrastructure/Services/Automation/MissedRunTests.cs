@@ -1,5 +1,5 @@
 using System.Collections.Specialized;
-using FinanceTracker.Infrastructure.Automation;
+using FinanceTracker.Infrastructure.Common.Automation;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Quartz;

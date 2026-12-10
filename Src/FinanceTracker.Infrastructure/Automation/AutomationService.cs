@@ -5,6 +5,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Automation;
 using FinanceTracker.Infrastructure.OpenBanking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -272,7 +273,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
                 status = AutomationRunStatus.Retrying;
             }
 
-            bool manual = trigger.Key.Group != JobNames.ScheduleGroup;
+            bool manual = trigger.Key.Group != JobSchedules.ScheduleGroup;
             return new AutomationRun(trigger.Key.ToString(), job.Name, status, manual,
                 _timeProvider.ToLocal(startedAt), _timeProvider.ToLocal(startedAt), null, trigger.RetryAttempt,
                 null);
@@ -315,7 +316,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         CancellationToken cancellationToken)
     {
         List<TriggerKey> keys = await scheduler.GetTriggerKeys(
-            GroupMatcher<TriggerKey>.GroupEquals(JobNames.ScheduleGroup), cancellationToken);
+            GroupMatcher<TriggerKey>.GroupEquals(JobSchedules.ScheduleGroup), cancellationToken);
 
         List<ICronTrigger> schedules = [];
         foreach (TriggerKey key in keys.OrderBy(static x => x.Name, StringComparer.Ordinal))

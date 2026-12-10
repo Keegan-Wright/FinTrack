@@ -1,5 +1,6 @@
 using FinanceTracker.BackgroundJobs;
 using FinanceTracker.Infrastructure.Automation;
+using FinanceTracker.Infrastructure.Common.Automation;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker.BackgroundJobs;
 

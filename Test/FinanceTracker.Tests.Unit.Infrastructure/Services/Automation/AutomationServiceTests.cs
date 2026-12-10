@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using FinanceTracker.Contracts.Automation;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Infrastructure.Automation;
+using FinanceTracker.Infrastructure.Common.Automation;
 using FinanceTracker.Infrastructure.OpenBanking;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -491,7 +492,7 @@ public class AutomationServiceTests : InfrastructureTestBase
         bool retryScheduled = false, int retryAttempt = 0, bool manual = false, string? error = null)
     {
         ExecutionHistoryEntry entry = new(scheduler.SchedulerName, "test", JobKey.DefaultGroup, function,
-            JobNames.ScheduleGroup, function, new DateTimeOffset(firedAt, TimeSpan.Zero), TimeSpan.FromSeconds(5),
+            JobSchedules.ScheduleGroup, function, new DateTimeOffset(firedAt, TimeSpan.Zero), TimeSpan.FromSeconds(5),
             succeeded, error)
         {
             EntryId = Guid.NewGuid().ToString(),

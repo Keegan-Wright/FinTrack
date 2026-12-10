@@ -1,6 +1,7 @@
 using FinanceTracker.BackgroundJobs;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Infrastructure.Automation;
+using FinanceTracker.Infrastructure.Common.Automation;
 using Quartz;
 
 namespace FinanceTracker.Extensions;
@@ -88,6 +89,20 @@ public static class BackgroundJobExtensions
             builder.Services.AddScoped<ISyncNotifications, PrerenderSyncNotifications>();
 
             return builder;
+        }
+    }
+
+    extension(WebApplication app)
+    {
+        /// <summary>
+        /// Removes stored jobs this build has no class for, see <see cref="UnloadableJobs"/>. Run before the app
+        /// starts, so the scheduler never fires one.
+        /// </summary>
+        public async Task RemoveUnloadableJobsAsync()
+        {
+            IScheduler scheduler = await app.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
+            ILogger logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(UnloadableJobs));
+            await UnloadableJobs.RemoveAsync(scheduler, logger, CancellationToken.None);
         }
     }
 }

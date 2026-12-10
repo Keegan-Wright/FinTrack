@@ -10,6 +10,7 @@ using FinanceTracker.Ai.Receipts;
 using FinanceTracker.Ai.Reviews;
 using FinanceTracker.Ai.Services;
 using FinanceTracker.Ai.Tools;
+using FinanceTracker.Infrastructure.Common.Automation;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Common.Exports;
 using FinanceTracker.Infrastructure.Common.Tokens;
@@ -17,6 +18,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Quartz;
 
 namespace FinanceTracker.Ai;
 
@@ -47,7 +49,19 @@ public static class AiModuleExtensions
             builder.Services.AddScoped<IAiChatService, AiChatService>();
             builder.Services.AddScoped<IAiReviewSummaryService, AiReviewSummaryService>();
             builder.Services.AddScoped<IReceiptReader, ReceiptReader>();
-            builder.Services.AddHostedService<ReceiptReadingService>();
+            // Quartz merges this with the app's own AddQuartz, the schedules are declared the same way
+            builder.Services.AddQuartz(static quartz =>
+            {
+                quartz.AddJob<ReadReceiptsAsync>(static job =>
+                    job.WithIdentity(nameof(ReadReceiptsAsync))
+                        .StoreDurably());
+
+                foreach (ScheduledJob job in AiScheduledJobs.All)
+                {
+                    quartz.AddTrigger(trigger => JobSchedules.Configure(trigger, job.Function, job.Description,
+                        job.Expression, job.Retries, job.RetryIntervals));
+                }
+            });
             builder.Services.AddScoped<IConversationService, ConversationService>();
             builder.Services.AddSingleton<IAnswersInProgress, AnswersInProgress>();
             builder.Services.AddOpenTelemetry()

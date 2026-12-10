@@ -104,6 +104,7 @@ public partial class Program
 #endif
         await app.RotateEncryptionKeysAsync();
         await app.EnsureAdminAsync();
+        await app.RemoveUnloadableJobsAsync();
 
         app.UseAppVersionHeader();
         app.MapDefaultEndpoints();

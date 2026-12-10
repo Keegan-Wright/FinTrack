@@ -1,16 +1,21 @@
 using Quartz;
 
-namespace FinanceTracker.Infrastructure.Automation;
+namespace FinanceTracker.Infrastructure.Common.Automation;
 
 /// <summary>
 /// The Quartz trigger that runs a job on its schedule, built the same way when it's first added and each time it's
 /// changed. Cron is in UTC and a run that's still going when the next is due skips that one. Runs missed while the app
 /// was down are caught up with one run as soon as it's back, then the schedule carries on from its next cron time, so
 /// it stays on the hour it's set to. One run is enough, as a sync picks up everything since the last, and moving goals
-/// on moves every event that's passed.
+/// on moves every event that's passed. Modules add their own jobs with these schedules too.
 /// </summary>
 public static class JobSchedules
 {
+    /// <summary>
+    /// The trigger group a job's schedule is kept in, under the job's name.
+    /// </summary>
+    public const string ScheduleGroup = "schedules";
+
     /// <summary>
     /// The wait before a retry when none is set.
     /// </summary>
@@ -25,7 +30,7 @@ public static class JobSchedules
     /// The key of a job's schedule in Quartz.
     /// </summary>
     /// <param name="function">The job's name.</param>
-    public static TriggerKey KeyFor(string function) => new(function, JobNames.ScheduleGroup);
+    public static TriggerKey KeyFor(string function) => new(function, ScheduleGroup);
 
     /// <param name="function">The job's name.</param>
     /// <param name="description">What the job does.</param>

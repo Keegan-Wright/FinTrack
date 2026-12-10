@@ -114,10 +114,12 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 - Every tool's description goes with every question, so a new one leaves less room for the chat. Prefer widening a tool
   to adding one.
 - Answers are parsed as Markdown and drawn from a short list of plain elements. Never HTML, links or images.
-- `ReceiptReadingService` reads receipts in the background, every minute, for each user with AI on. It works as each
-  user through `IUserScopeFactory`, and reads and saves through `IReceiptTextStore`, both in Infrastructure.Common.
-  The text goes in the core's `Documents.Text`, so search finds it without the module. It isn't a Quartz job, as the
-  module can't reach the core's job store.
+- `ReadReceiptsAsync` is a Quartz job that reads receipts for each user with AI on, every 15 minutes until an admin
+  changes it. The module adds it with its own `AddQuartz` call, which Quartz merges with the app's. Its starting
+  schedule is in `AiScheduledJobs`, declared with `JobSchedules` from Infrastructure.Common as the app's
+  `ScheduledJobs` are, so it shows on the Automation page like the app's jobs. It works as
+  each user through `IUserScopeFactory`, and reads and saves through `IReceiptTextStore`, both in
+  Infrastructure.Common. The text goes in the core's `Documents.Text`, so search finds it without the module.
 
 ## Data
 
@@ -131,7 +133,9 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 ## Background jobs
 
 Quartz runs the scheduled work, such as bank syncs, notifications and daily balance snapshots. Jobs are stored in
-Postgres, and admins can see and run them from the Automation page.
+Postgres, and admins can see and run them from the Automation page. At startup, before Quartz starts, the app deletes stored jobs whose class
+this build doesn't have, with their schedules. A module's job is left behind like this when an install moves to an
+image without the module.
 
 ## WebAssembly AOT
 

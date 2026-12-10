@@ -4,49 +4,32 @@ using FinanceTracker.Ai.Providers;
 using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Quartz;
 
 namespace FinanceTracker.Ai.Receipts;
 
 /// <summary>
-/// Reads new receipts in the background, every <see cref="Interval"/>, for each user with AI turned on, as them. Only
-/// runs while the install has the chat on.
+/// Reads new receipts for each user with AI turned on, as them. A Quartz job on the schedule in
+/// <see cref="AiScheduledJobs"/>, shown on the automation page. Does nothing while the install has the chat off.
 /// </summary>
 /// <param name="aiSettings">Says whether the chat is on.</param>
 /// <param name="contextFactory">Reads who has AI turned on.</param>
 /// <param name="userScopeFactory">Makes a scope for each user, so their receipts are read as them.</param>
-/// <param name="timeProvider">The clock the waits run on.</param>
 /// <param name="logger">Logs what failed.</param>
-public sealed class ReceiptReadingService(AiSettings aiSettings,
+public sealed class ReadReceiptsAsync(AiSettings aiSettings,
     IDbContextFactory<FinanceTrackerAiContext> contextFactory, IUserScopeFactory userScopeFactory,
-    TimeProvider timeProvider, ILogger<ReceiptReadingService> logger) : BackgroundService
+    ILogger<ReadReceiptsAsync> logger) : IJob
 {
-    /// <summary>
-    /// How often new receipts are looked for.
-    /// </summary>
-    public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
-
     /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         if (!aiSettings.ChatEnabled)
         {
             return;
         }
 
-        using PeriodicTimer timer = new(Interval, timeProvider);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
-            {
-                await ReadAllAsync(stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // The app is stopping
-        }
+        await ReadAllAsync(cancellationToken);
     }
 
     /// <summary>

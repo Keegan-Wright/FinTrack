@@ -1,9 +1,11 @@
+using FinanceTracker.Ai;
 using FinanceTracker.Ai.Persistence;
 using FinanceTracker.Ai.Providers;
 using FinanceTracker.Ai.Receipts;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Quartz;
 
 namespace FinanceTracker.Tests.Unit.Ai;
 
@@ -11,7 +13,7 @@ namespace FinanceTracker.Tests.Unit.Ai;
 /// Goes through the users with AI turned on, reading their receipts as them.
 /// </summary>
 [Category("AiModule")]
-public class ReceiptReadingServiceTests : AiServiceTestBase
+public class ReadReceiptsAsyncTests : AiServiceTestBase
 {
     private readonly Guid _sam = Guid.NewGuid();
     private readonly Guid _jo = Guid.NewGuid();
@@ -83,6 +85,19 @@ public class ReceiptReadingServiceTests : AiServiceTestBase
         await _userScopes.Readers[_jo].Received(1).ReadUnreadAsync(Arg.Any<CancellationToken>());
     }
 
-    private ReceiptReadingService Subject() =>
-        new(AllOn, ContextFactory, _userScopes, TimeProvider.System, NullLogger<ReceiptReadingService>.Instance);
+    [Test]
+    public async Task Execute_ChatOff_ReadsNobody()
+    {
+        // Act
+        await Subject(new AiSettings(AiEnabled: true, McpEnabled: true, ChatEnabled: false))
+            .Execute(Substitute.For<IJobExecutionContext>(), CancellationToken);
+
+        // Assert
+        await Assert.That(_userScopes.Readers.Values.Any(static x => x.ReceivedCalls().Any())).IsFalse();
+    }
+
+    private ReadReceiptsAsync Subject() => Subject(AllOn);
+
+    private ReadReceiptsAsync Subject(AiSettings aiSettings) =>
+        new(aiSettings, ContextFactory, _userScopes, NullLogger<ReadReceiptsAsync>.Instance);
 }

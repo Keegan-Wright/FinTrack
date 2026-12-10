@@ -507,4 +507,12 @@ public static partial class LoggerMessages
     [LoggerMessage(LogLevel.Information, "Re-encrypted {count} document files with encryption key {keyId}")]
     public static partial void LogDocumentFilesReencrypted(this ILogger logger, int count, int keyId);
 
+    /// <summary>
+    /// Logs at warning <c>Removed job {job}, this build has no {jobType}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="job">The job's name.</param>
+    /// <param name="jobType">The class it was stored with.</param>
+    [LoggerMessage(LogLevel.Warning, "Removed job {job}, this build has no {jobType}")]
+    public static partial void LogUnloadableJobRemoved(this ILogger logger, string job, string jobType);
 }
