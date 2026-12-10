@@ -76,10 +76,15 @@ RUN dotnet publish "Src/FinanceTracker/FinanceTracker.csproj" -c $BUILD_CONFIGUR
     -o /app/publish /p:UseAppHost=false /p:Version=${VERSION#v} /p:SourceRevisionId=$SOURCE_REVISION \
     /p:FinTrackAi=$FINTRACK_AI /p:FinTrackWasmAot=true \
     /p:FinTrackReadyToRun=true
+# The folder documents are kept in. Made here, as the final image has no shell, and owned by the app's user so a new
+# volume mounted over it takes that owner
+RUN mkdir -p /documents
 
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY --from=publish --chown=$APP_UID:$APP_UID /documents /documents
+ENV DOCUMENTS_PATH=/documents
 COPY --from=profiler /pyroscope /pyroscope
 COPY --from=zlib /usr/lib/*-linux-gnu/libz.so.1* /pyroscope/
 ENTRYPOINT ["dotnet", "FinanceTracker.dll"]
