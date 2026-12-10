@@ -105,8 +105,11 @@ public class TransactionListTests : ComponentTestBase
     internal static Transaction Transaction(string description, decimal amount, bool pending = false,
         TransactionTransfer? transfer = null, string category = "PURCHASE", TransactionBill? bill = null,
         TransactionDebt? debt = null, List<TransactionSplitPart>? splits = null, Guid? id = null,
-        string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null) => new()
+        string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null, DateOnly? returnBy = null,
+        DateOnly? warrantyUntil = null) => new()
     {
+        ReturnBy = returnBy,
+        WarrantyUntil = warrantyUntil,
         TransactionId = id ?? Guid.NewGuid(),
         Description = description,
         TransactionType = amount < 0 ? "Debit" : "Credit",

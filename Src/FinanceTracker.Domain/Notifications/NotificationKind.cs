@@ -177,5 +177,17 @@ public enum NotificationKind
     /// A mortgage's deal ends in about 3 months, time to look at new deals before it moves onto the lender's standard
     /// rate. Said once for each deal end.
     /// </summary>
-    MortgageDealEnds = 32
+    MortgageDealEnds = 32,
+
+    /// <summary>
+    /// The last day to return something bought is a few days off, to take it back first if it isn't being kept. Said
+    /// once for each return by date.
+    /// </summary>
+    ReturnWindowCloses = 33,
+
+    /// <summary>
+    /// Something bought comes out of warranty in about a month, to check it still works while it's covered. Said once
+    /// for each warranty end.
+    /// </summary>
+    WarrantyEnds = 34
 }

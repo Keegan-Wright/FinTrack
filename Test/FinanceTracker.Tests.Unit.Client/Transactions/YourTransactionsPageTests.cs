@@ -622,6 +622,48 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task ReturnOrWarranty_Saved_ShowsTheDatesOnTheRow()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Transaction shop = TransactionListTests.Transaction("Supermarket", -49.99m);
+        Show(shop);
+        _transactionsService.ChangePurchaseDatesAsync(shop.TransactionId, Arg.Any<ChangePurchaseDates>(),
+                Arg.Any<CancellationToken>())
+            .Returns(TransactionListTests.Transaction("Supermarket", -49.99m, id: shop.TransactionId,
+                returnBy: new DateOnly(2026, 11, 3)));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        Task changing = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Add return or warranty");
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await changing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await _transactionsService.Received(1).ChangePurchaseDatesAsync(shop.TransactionId,
+            Arg.Any<ChangePurchaseDates>(), Arg.Any<CancellationToken>());
+        cut.WaitForState(() => cut.Markup.Contains("Return by 3 Nov 2026", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Menu_MoneyIn_DoesntOfferReturnOrWarranty()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", 20m));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).DoesNotContain("Add return or warranty");
+    }
+
+    [Test]
     public async Task Menu_NoOwnTags_DoesNotOfferToRemoveThem()
     {
         // Arrange

@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Sharing;
@@ -113,6 +114,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         Dictionary<DateOnly, List<CalendarDebtItem>> debts = await LoadDebtsAsync(view, first, last,
             cancellationToken);
 
+        Dictionary<DateOnly, List<CalendarPurchaseItem>> purchaseDates = await LoadPurchaseDatesAsync(context, view,
+            first, last, cancellationToken);
+
         for (int i = 0; i < daysInMonth; i++)
         {
             DateTime date = startDate.AddDays(i);
@@ -126,7 +130,8 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                 Bills = bills.GetValueOrDefault(day, []),
                 Events = events.GetValueOrDefault(day, []),
                 Debts = debts.GetValueOrDefault(day, []),
-                BillEnds = billEnds.GetValueOrDefault(day, [])
+                BillEnds = billEnds.GetValueOrDefault(day, []),
+                PurchaseDates = purchaseDates.GetValueOrDefault(day, [])
             };
 
             yield return response;
@@ -482,6 +487,58 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
 
         return byDay;
     }
+
+    /// <summary>
+    /// The last days to return things bought, and their warranties' ends, from <paramref name="first"/> to
+    /// <paramref name="last"/>, on the transactions in <paramref name="view"/>.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="view">The accounts the user sees.</param>
+    /// <param name="first">The first day.</param>
+    /// <param name="last">The last day.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<DateOnly, List<CalendarPurchaseItem>>> LoadPurchaseDatesAsync(
+        FinanceTrackerContext context, AccountsInView view, DateOnly first, DateOnly last,
+        CancellationToken cancellationToken)
+    {
+        // The dates are encrypted, but a purchase without one has nulls, so only those with dates are read
+        List<BankTransaction> purchases = await context.BankTransactions.InView(view)
+            .Where(static x => x.ReturnBy != null || x.WarrantyUntil != null)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        Dictionary<DateOnly, List<CalendarPurchaseItem>> byDay = [];
+        foreach (BankTransaction purchase in purchases)
+        {
+            if (purchase.ReturnBy is { } returnBy && returnBy >= first && returnBy <= last)
+            {
+                AddTo(byDay, returnBy, ToItem(purchase, view, CalendarPurchaseDate.ReturnBy));
+            }
+
+            if (purchase.WarrantyUntil is { } warrantyUntil && warrantyUntil >= first && warrantyUntil <= last)
+            {
+                AddTo(byDay, warrantyUntil, ToItem(purchase, view, CalendarPurchaseDate.WarrantyEnds));
+            }
+        }
+
+        return byDay;
+    }
+
+    /// <summary>
+    /// A purchase's date as the calendar shows it.
+    /// </summary>
+    /// <param name="purchase">The transaction it was bought with.</param>
+    /// <param name="view">The accounts the user sees, which decide the description they see.</param>
+    /// <param name="kind">Which of its dates it is.</param>
+    private CalendarPurchaseItem ToItem(BankTransaction purchase, AccountsInView view, CalendarPurchaseDate kind) =>
+        new()
+        {
+            TransactionId = purchase.Id,
+            Description = view.DescriptionOf(purchase),
+            Paid = -purchase.Amount,
+            BoughtOn = purchase.OccurredAt.LocalDayIn(_timeProvider.LocalTimeZone),
+            Kind = kind
+        };
 
     /// <summary>
     /// Adds an item to a day's list, starting it when it's the first.

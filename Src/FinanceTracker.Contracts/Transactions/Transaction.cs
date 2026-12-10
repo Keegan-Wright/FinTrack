@@ -174,4 +174,16 @@ public class Transaction
     /// </summary>
     [Description("Whether it's savings interest earned")]
     public bool IsInterest { get; init; }
+
+    /// <summary>
+    /// The last day what was bought can be returned, null for none.
+    /// </summary>
+    [Description("The last day what was bought can be returned, null for none")]
+    public DateOnly? ReturnBy { get; init; }
+
+    /// <summary>
+    /// The last day what was bought is under warranty, null for none.
+    /// </summary>
+    [Description("The last day what was bought is under warranty, null for none")]
+    public DateOnly? WarrantyUntil { get; init; }
 }

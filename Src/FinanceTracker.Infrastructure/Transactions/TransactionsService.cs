@@ -241,6 +241,17 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public Task<Transaction> ChangePurchaseDatesAsync(Guid transactionId, ChangePurchaseDates request,
+        CancellationToken cancellationToken)
+    {
+        return ChangeAsync(transactionId, "changed return and warranty dates on", (_, transaction) =>
+        {
+            transaction.ChangePurchaseDates(request.ReturnBy, request.WarrantyUntil, _timeProvider.LocalTimeZone);
+            return Task.CompletedTask;
+        }, cancellationToken);
+    }
+
     /// <summary>
     /// Checks the parts given to household members are for the user's own members, and not on a joint account,
     /// whose spending is already shared.

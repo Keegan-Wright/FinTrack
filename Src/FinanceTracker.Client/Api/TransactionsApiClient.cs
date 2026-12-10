@@ -110,6 +110,16 @@ public sealed class TransactionsApiClient : ITransactionsService
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public async Task<Transaction> ChangePurchaseDatesAsync(Guid transactionId, ChangePurchaseDates request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.Transactions}/{transactionId}/purchase-dates", request, ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
+    }
+
     /// <summary>
     /// The transaction's splits.
     /// </summary>

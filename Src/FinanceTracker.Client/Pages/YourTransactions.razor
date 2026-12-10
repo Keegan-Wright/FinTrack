@@ -265,6 +265,13 @@
                                             @InterestText.ActionLabel(context.Item)
                                         </MudMenuItem>
                                     }
+                                    @if (PurchaseDatesText.Offered(context.Item))
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.AssignmentReturn"
+                                                     OnClick="@(() => ChangePurchaseDatesAsync(context.Item))">
+                                            @PurchaseDatesText.ActionLabel(context.Item)
+                                        </MudMenuItem>
+                                    }
                                     @* Their rules run on any account they can change, a shared one too *@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
@@ -668,6 +675,10 @@
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
             { x => x.OnPayIntoAsset, EventCallback.Factory.Create(this, () => PayIntoAssetAsync(transaction)) },
             { x => x.OnChangeInterest, EventCallback.Factory.Create(this, () => ChangeInterestAsync(transaction)) },
+            {
+                x => x.OnChangePurchaseDates,
+                EventCallback.Factory.Create(this, () => ChangePurchaseDatesAsync(transaction))
+            },
             {
                 x => x.OnExpectMoneyBack,
                 EventCallback.Factory.Create(this, () => ExpectMoneyBackAsync(transaction))
@@ -1132,6 +1143,46 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't add those tags, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Sets the last day to return what a transaction bought, and its warranty's end, from the dialog, or clears them.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task ChangePurchaseDatesAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, transaction } };
+        IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not ChangePurchaseDates request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Transaction updated = await TransactionsService.ChangePurchaseDatesAsync(transaction.TransactionId,
+                request, PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add("Return and warranty dates saved", Severity.Success);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the dates, try again", Severity.Error);
         }
         finally
         {

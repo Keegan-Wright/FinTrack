@@ -44,6 +44,16 @@
                         }
                     </dd>
                 }
+                @if (Shown.ReturnBy is { } returnBy)
+                {
+                    <dt>Return by</dt>
+                    <dd>@PurchaseDatesText.Day(returnBy)</dd>
+                }
+                @if (Shown.WarrantyUntil is { } warrantyUntil)
+                {
+                    <dt>Warranty until</dt>
+                    <dd>@PurchaseDatesText.Day(warrantyUntil)</dd>
+                }
                 @if (Shown.Splits.Count > 0)
                 {
                     <dt>Split into</dt>
@@ -240,6 +250,13 @@
                                    OnClick="@ChangeInterestAsync">@InterestText.ActionLabel(Shown)
                         </MudButton>
                     }
+                    @if (PurchaseDatesText.Offered(Shown))
+                    {
+                        <MudButton Variant="Variant.Text" FullWidth="true"
+                                   StartIcon="@Icons.Material.Outlined.AssignmentReturn" Class="ft-details__action"
+                                   OnClick="@ChangePurchaseDatesAsync">@PurchaseDatesText.ActionLabel(Shown)
+                        </MudButton>
+                    }
                     @if (Shown.Amount < 0)
                     {
                         <MudButton Variant="Variant.Text" FullWidth="true"
@@ -395,6 +412,12 @@
     [Parameter] public EventCallback OnChangeInterest { get; set; }
 
     /// <summary>
+    /// The user chose to set or change the last day to return it and its warranty's end, raised once the dialog has
+    /// closed.
+    /// </summary>
+    [Parameter] public EventCallback OnChangePurchaseDates { get; set; }
+
+    /// <summary>
     /// The user chose to say they expect money back for it, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnExpectMoneyBack { get; set; }
@@ -438,6 +461,15 @@
     {
         MudDialog.Close();
         await OnChangeInterest.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page ask for the return and warranty dates.
+    /// </summary>
+    private async Task ChangePurchaseDatesAsync()
+    {
+        MudDialog.Close();
+        await OnChangePurchaseDates.InvokeAsync();
     }
 
     /// <summary>

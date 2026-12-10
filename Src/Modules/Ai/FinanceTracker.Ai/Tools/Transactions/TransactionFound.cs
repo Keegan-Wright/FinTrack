@@ -48,4 +48,14 @@ public sealed record TransactionFound(DateOnly Date, string Description, decimal
     /// The user's note on it, or one their rule gave, if any.
     /// </summary>
     public string? Note { get; init; }
+
+    /// <summary>
+    /// The last day what was bought can be returned, if the user gave one.
+    /// </summary>
+    public DateOnly? ReturnBy { get; init; }
+
+    /// <summary>
+    /// The last day what was bought is under warranty, if the user gave one.
+    /// </summary>
+    public DateOnly? WarrantyUntil { get; init; }
 }

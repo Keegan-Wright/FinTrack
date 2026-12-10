@@ -130,6 +130,12 @@
                                                  Color="Color.Warning" Class="ft-calendar__icon"
                                                  aria-label="A free trial or contract ends"/>
                                     }
+                                    @foreach (CalendarPurchaseDate kind in PurchaseKinds(day))
+                                    {
+                                        <MudIcon Icon="@CalendarText.PurchaseIcon(kind)" Size="Size.Small"
+                                                 Color="Color.Info" Class="ft-calendar__icon"
+                                                 aria-label="@CalendarText.PurchaseLabel(kind)"/>
+                                    }
                                 </span>
                             </button>
                         }
@@ -213,6 +219,22 @@
                                     <MudText Typo="Typo.body2" Class="text-truncate">@end.Name</MudText>
                                     <MudText Typo="Typo.caption"
                                              Class="mud-text-secondary">@CalendarText.BillEnd(end)</MudText>
+                                </div>
+                            </div>
+                        }
+                        @foreach (CalendarPurchaseItem purchase in SelectedDay.PurchaseDates)
+                        {
+                            <div class="ft-list__row">
+                                <MudIcon Icon="@CalendarText.PurchaseIcon(purchase.Kind)" Color="Color.Info"/>
+                                <div class="ft-list__main">
+                                    <MudLink Href="@CalendarText.PurchaseLink(purchase)" Typo="Typo.body2"
+                                             Class="d-block text-truncate">@purchase.Description
+                                    </MudLink>
+                                    <MudText Typo="Typo.caption"
+                                             Class="mud-text-secondary">@CalendarText.PurchaseDate(purchase)</MudText>
+                                </div>
+                                <div class="ft-list__end">
+                                    <MoneyText Value="@purchase.Paid"/>
                                 </div>
                             </div>
                         }
@@ -370,12 +392,19 @@
     }
 
     /// <summary>
+    /// The kinds of purchase date on the day, each shown once, the last day to return first.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static IEnumerable<CalendarPurchaseDate> PurchaseKinds(CalendarItems day) =>
+        day.PurchaseDates.Select(static x => x.Kind).Distinct().Order();
+
+    /// <summary>
     /// Whether nothing's on the day.
     /// </summary>
     /// <param name="day">The day.</param>
     private static bool IsQuiet(CalendarItems day) =>
         !day.Transactions.Any() && !day.Goals.Any() && !day.Bills.Any() && !day.Events.Any() && !day.Debts.Any() &&
-        !day.BillEnds.Any();
+        !day.BillEnds.Any() && !day.PurchaseDates.Any();
 
     /// <summary>
     /// The colour of the day's most pressing bill late, then a price change, then due, then paid.

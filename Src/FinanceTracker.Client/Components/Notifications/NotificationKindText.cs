@@ -52,6 +52,8 @@ public static class NotificationKindText
         NotificationKind.SettleUpPaymentSeen => "A payment that may settle up with someone",
         NotificationKind.AssetValueDue => "An asset due a new value",
         NotificationKind.MortgageDealEnds => "A mortgage deal ending in 3 months",
+        NotificationKind.ReturnWindowCloses => "The last day to return something in 3 days",
+        NotificationKind.WarrantyEnds => "A warranty ending in a month",
         _ => kind.ToString()
     };
 
@@ -94,6 +96,8 @@ public static class NotificationKindText
         NotificationKind.SettleUpPaymentSeen => Icons.Material.Outlined.Handshake,
         NotificationKind.AssetValueDue => Icons.Material.Outlined.Update,
         NotificationKind.MortgageDealEnds => Icons.Material.Outlined.House,
+        NotificationKind.ReturnWindowCloses => Icons.Material.Outlined.AssignmentReturn,
+        NotificationKind.WarrantyEnds => Icons.Material.Outlined.VerifiedUser,
         _ => Icons.Material.Outlined.Notifications
     };
 }

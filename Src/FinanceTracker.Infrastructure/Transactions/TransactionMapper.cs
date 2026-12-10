@@ -418,6 +418,8 @@ internal sealed class TransactionMapper
             .ToList(),
         Note = transaction.Note,
         IsInterest = transaction.IsInterest,
+        ReturnBy = transaction.ReturnBy,
+        WarrantyUntil = transaction.WarrantyUntil,
         NoteRuleName = transaction.NoteRuleId is { } noteRuleId ? _ruleNames.GetValueOrDefault(noteRuleId) : null,
         SplitRuleName = transaction.SplitRuleId is { } splitRuleId ? _ruleNames.GetValueOrDefault(splitRuleId) : null,
         CustomTags = transaction.CustomClassificationIds

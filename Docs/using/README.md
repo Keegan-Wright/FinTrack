@@ -5,6 +5,8 @@
   owed for many transactions in one go.
 - [Rules](rules.md). Tagging, splitting and noting transactions as they arrive.
 - [Notes on transactions](notes.md). Writing a note on a transaction, and finding it again with the search.
+- [Returns and warranties](returns-and-warranties.md). The last day to return something you bought and when its
+  warranty ends, with reminders before each.
 - [Saved views](saved-views.md). Filters on the transactions page kept under a name, pinned to the dashboard or
   shared.
 - [Budgets](budgets.md). Monthly limits on your spending, and moving money between them when one runs over.

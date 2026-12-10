@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209225820_IsaAssets";
+    public override string LastMigrationId => "20261210120135_PurchaseDates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2050,6 +2050,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                b.Property<string>("ReturnBy")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2072,6 +2076,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("WarrantyUntil")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "AssetPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.AssetPayment#AssetPayment", b1 =>
                     {
