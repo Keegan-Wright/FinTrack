@@ -20,9 +20,10 @@ public class PaydayAllocationLine
     public AllocationLineKind Kind { get; set; } = AllocationLineKind.Budget;
 
     /// <summary>
-    /// The budget, savings goal or debt it's for, null for other kinds.
+    /// The budget, savings goal or debt it's for, or for <see cref="AllocationLineKind.Elsewhere"/> the asset its money
+    /// goes into, if any. Null for other kinds.
     /// </summary>
-    [Description("The budget, savings goal or debt the line is for, null for other kinds")]
+    [Description("The budget, savings goal or debt the line is for, or the asset a line going elsewhere pays into")]
     public Guid? TargetId { get; set; }
 
     /// <summary>

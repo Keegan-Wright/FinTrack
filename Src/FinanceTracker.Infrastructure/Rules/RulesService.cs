@@ -229,11 +229,13 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
         Dictionary<Guid, string> memberNames = await HouseholdMemberNames.LoadAsync(context, people,
             cancellationToken);
+        Dictionary<Guid, string> assetNames = await context.Assets.OwnedByAny(people)
+            .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
 
         // The draft's owner may have no other rules, so they're read here rather than taken from the reach
         PlaceBook places = await PlaceBooks.ForAsync(context, people, cancellationToken);
 
-        RulePreviewNames names = new(tagNames, billNames, debtNames, memberNames);
+        RulePreviewNames names = new(tagNames, billNames, debtNames, memberNames, assetNames);
         return RulePreviewer.Preview(transaction => reach.OutcomeFor(transaction, rulesFor(transaction), places),
             draft, transactions, names, changeable.DescriptionOf, places, _timeProvider.UtcNow);
     }
@@ -279,20 +281,21 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     }
 
     /// <summary>
-    /// The page only offers the user's own tags, bills and debts and the accounts they see, this covers calls that
-    /// don't come from it.
+    /// The page only offers the user's own tags, bills, debts and assets and the accounts they see, this covers calls
+    /// that don't come from it.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="rule">What the user saved.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="InvalidOperationException">An action adds a tag or pays a bill or debt, or a condition names
-    /// an account, that doesn't exist or isn't the user's.</exception>
+    /// <exception cref="InvalidOperationException">An action adds a tag or pays a bill, debt or asset, or a condition
+    /// names an account, that doesn't exist or isn't the user's.</exception>
     private async Task EnsureTheUsersOwnAsync(FinanceTrackerContext context, SaveRule rule,
         CancellationToken cancellationToken)
     {
         await EnsureTagsAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureBillsAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureDebtsAreTheUsersAsync(context, rule, cancellationToken);
+        await EnsureAssetsAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureHouseholdMembersAreTheUsersAsync(context, rule, cancellationToken);
         await EnsureAccountsAreTheUsersAsync(context, rule, cancellationToken);
     }
@@ -384,6 +387,36 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         if (owned != debtIds.Count)
         {
             throw new DomainRuleException("A rule can only pay off the user's own debts.");
+        }
+    }
+
+    /// <summary>
+    /// Checks the assets the rule's actions pay into are the user's.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="rule">The rule.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="DomainRuleException">An asset isn't the user's.</exception>
+    private async Task EnsureAssetsAreTheUsersAsync(FinanceTrackerContext context, SaveRule rule,
+        CancellationToken cancellationToken)
+    {
+        List<Guid> assetIds = rule.Actions
+            .Select(static x => x.AssetId)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        if (assetIds.Count == 0)
+        {
+            return;
+        }
+
+        int owned = await context.Assets.OwnedBy(UserId)
+            .CountAsync(x => assetIds.Contains(x.Id), cancellationToken);
+
+        if (owned != assetIds.Count)
+        {
+            throw new DomainRuleException("A rule can only pay into the user's own assets.");
         }
     }
 

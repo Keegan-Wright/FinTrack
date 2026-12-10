@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Account;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Infrastructure.Account;
@@ -419,6 +420,42 @@ public class AccountServiceTests : InfrastructureTestBase
 
         // Assert
         await Assert.That(card.CanChangeSavings).IsFalse();
+    }
+
+    [Test]
+    public async Task ChangeIsaAsync_OwnAccount_IsAnIsa()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("isa", "bank",
+                static (userId, connectionId) => new BankAccount(userId, connectionId, "isa-1", "SAVINGS", "Cash ISA",
+                    "GBP")));
+        AccountService subject = BuildSubject(Username);
+
+        // Act
+        await subject.ChangeIsaAsync(Scenario.AccountMappings["isa"], new ChangeAccountIsa { IsIsa = true },
+            CancellationToken);
+
+        // Assert
+        AccountAndTransactions isa = (await subject.GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+        await Assert.That(isa.IsIsa).IsTrue();
+    }
+
+    [Test]
+    public async Task ChangeIsaAsync_Card_IsRefused()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("card", "bank",
+                static (userId, connectionId) => new BankAccount(userId, connectionId, "card-1", "CREDIT_CARD", "Card",
+                    "GBP", BankAccountKind.Card)));
+
+        // Act and assert
+        await Assert.ThrowsAsync<DomainRuleException>(() => BuildSubject(Username).ChangeIsaAsync(
+            Scenario.AccountMappings["card"], new ChangeAccountIsa { IsIsa = true }, CancellationToken));
     }
 
     private AccountService BuildSubject(string username) => new(CurrentUserFor(username), DbContextFactory,

@@ -1,0 +1,421 @@
+@page "/Assets/{Id:guid}"
+@* One asset, from IAssetsService. What it's worth, how that's moved over time, each value given it and the transactions
+   that paid money into it or took it out. When the user can change it, a value typed in by mistake can be taken out.
+   Someone else's says whose. A property with mortgages on it the user sees shows the equity left. *@
+@using FinanceTracker.Client.Components.Assets
+@using FinanceTracker.Client.Components.NetWorth
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.NetWorth
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IAssetsService AssetsService
+@inject IDebtsService DebtsService
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - @Title</PageTitle>
+<PageHeader Title="@Title" Subtitle="@Subtitle">
+    <Actions>
+        <MudButton Href="Assets" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack">
+            All assets
+        </MudButton>
+        @if (Detail is { CanChange: true })
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Update"
+                       OnClick="@UpdateValueAsync">Update value
+            </MudButton>
+            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                     AriaLabel="@($"Actions for {Detail.Name}")">
+                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@EditAsync">Edit</MudMenuItem>
+                @* Only its owner deletes it *@
+                @if (Detail.SharedBy is null)
+                {
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@DeleteAsync">Delete</MudMenuItem>
+                }
+            </MudMenu>
+        }
+    </Actions>
+</PageHeader>
+
+@if (Detail is null)
+{
+    <Section>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            That asset doesn't exist any more.
+            <MudLink Href="Assets" Typo="Typo.body2">Back to your assets</MudLink>
+        </MudText>
+    </Section>
+}
+else
+{
+    Asset asset = Detail;
+    <div class="ft-stack">
+        <StatStrip>
+            <Stat Label="Value" Value="@asset.Value">@AssetText.ValueCaption(asset)</Stat>
+            <Stat Label="Change" Value="@(asset.Value - asset.Values[0].Value)" Signed="true">
+                Since @AssetText.Day(asset.Values[0].On)
+            </Stat>
+            @if (Mortgages is { Count: > 0 } mortgages)
+            {
+                <Stat Label="Equity" Value="@AssetText.Equity(asset, mortgages)"
+                      Color="@(AssetText.Equity(asset, mortgages) < 0 ? Color.Warning : null)">
+                    @AssetText.EquityCaption(mortgages)
+                </Stat>
+            }
+        </StatStrip>
+        @if (Mortgages is { Count: > 0 } onIt)
+        {
+            <div class="ft-asset-details__mortgages">
+                @foreach (Debt mortgage in onIt)
+                {
+                    <MudLink Href="@($"Debts/{mortgage.Id}")" Typo="Typo.body2">@mortgage.Name</MudLink>
+                }
+            </div>
+        }
+
+        @if (AssetText.Shared(asset) is { } shared)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@shared</MudText>
+        }
+
+        @if (asset.IsUpdateDue && asset.CanChange)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">
+                It's been a while since you valued it. Update its value to keep your net worth right.
+            </MudAlert>
+        }
+
+        <Section Title="Over time" Caption="Each value holds until the next, with payments in or out since">
+            <BalanceHistoryChart Points="@_points" Name="@asset.Name"
+                                 EmptyText="Its history builds up as you update its value."/>
+        </Section>
+
+        <Section Title="Values" Caption="@AssetText.Reminder(asset)">
+            <div class="ft-list">
+                @for (int index = asset.Values.Count - 1; index >= 0; index--)
+                {
+                    AssetValue value = asset.Values[index];
+                    <div @key="value.On" class="ft-list__row">
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2">@AssetText.Day(value.On)</MudText>
+                            @if (AssetText.ChangeFromBefore(asset.Values, index) is { } change)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">@change</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">First value</MudText>
+                            }
+                        </div>
+                        <div class="ft-list__end ft-asset-value__end">
+                            <MoneyText Value="@value.Value"/>
+                            @if (asset.CanChange && asset.Values.Count > 1)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                               aria-label="@($"Remove the value from {AssetText.Day(value.On)}")"
+                                               OnClick="@(() => RemoveValueAsync(value))"/>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </Section>
+
+        <Section Title="Payments" Caption="Money in and out since a value counts until the next value">
+            @if (!AssetText.HasPayments(asset))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    None yet. Link a transaction from its actions,
+                    <MudLink Href="Rules/new" Typo="Typo.body2">make a rule</MudLink>
+                    to link them as they arrive, or pay into it from your
+                    <MudLink Href="PaydayAllocation" Typo="Typo.body2">payday allocation</MudLink>.
+                </MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @foreach (AssetPaydayItem payday in asset.PaydayPayments)
+                    {
+                        <div class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@payday.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @AssetText.PaydaySummary(payday)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@payday.Amount" Signed="true"/>
+                            </div>
+                        </div>
+                    }
+                    @foreach (AssetPaymentItem payment in asset.Payments)
+                    {
+                        <div @key="payment.TransactionId" class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@payment.Description</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @AssetText.PaymentSummary(payment)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@payment.Amount" Signed="true"/>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </Section>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The asset, from the address.
+    /// </summary>
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>
+    /// The asset, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>. Null when it doesn't exist or isn't
+    /// the user's.
+    /// </summary>
+    [PersistentState]
+    public Asset? Detail { get; set; }
+
+    /// <summary>
+    /// The mortgages on it the user sees, loaded once with it. Empty for anything but a property.
+    /// </summary>
+    [PersistentState]
+    public List<Debt>? Mortgages { get; set; }
+
+    private Asset? _pointsFrom;
+    private IReadOnlyList<BalancePoint> _points = [];
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// The asset's name.
+    /// </summary>
+    private string Title => Detail?.Name ?? "Asset";
+
+    /// <summary>
+    /// What it is and when it was valued.
+    /// </summary>
+    private string Subtitle => Detail is null ? string.Empty : AssetText.Summary(Detail);
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        if (Detail is not null && Mortgages is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Loading the asset");
+            Detail = await FetchAsync();
+            Mortgages = await FetchMortgagesAsync();
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet() => BuildPoints();
+
+    /// <summary>
+    /// Whether it's due a new value can change by the next sync.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Detail = await FetchAsync();
+        Mortgages = await FetchMortgagesAsync();
+        BuildPoints();
+    }
+
+    /// <summary>
+    /// The mortgages on it the user sees, still owing. None for anything but a property, as only a property has
+    /// them.
+    /// </summary>
+    private async Task<List<Debt>> FetchMortgagesAsync()
+    {
+        if (Detail is not { Kind: AssetKind.Property })
+        {
+            return [];
+        }
+
+        List<Debt> mortgages = [];
+        await foreach (Debt debt in DebtsService.GetDebtsAsync(PageCancellation))
+        {
+            if (debt.IsMortgage && debt.PropertyId == Id && debt.Owed > 0)
+            {
+                mortgages.Add(debt);
+            }
+        }
+
+        return mortgages;
+    }
+
+    /// <summary>
+    /// Loads the asset, null when it's gone.
+    /// </summary>
+    private async Task<Asset?> FetchAsync()
+    {
+        try
+        {
+            return await AssetsService.GetAssetAsync(Id, PageCancellation);
+        }
+        catch (NotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The chart's points, built once per asset so the chart only redraws when it changes. Its latest value carries
+    /// on to today, as it holds until the next.
+    /// </summary>
+    private void BuildPoints()
+    {
+        if (Detail is null || ReferenceEquals(Detail, _pointsFrom))
+        {
+            return;
+        }
+
+        _pointsFrom = Detail;
+        List<BalancePoint> points = Detail.History
+            .Select(static x => new BalancePoint { Date = x.On, Amount = x.Value })
+            .ToList();
+        if (points.Count > 0 && points[^1].Date < Today)
+        {
+            points.Add(new BalancePoint { Date = Today, Amount = Detail.Value });
+        }
+
+        _points = points;
+    }
+
+    /// <summary>
+    /// Gives it a new value from the dialog.
+    /// </summary>
+    private async Task UpdateValueAsync()
+    {
+        Asset asset = Detail!;
+        SetAssetValue? value = await AssetDialogs.AskForValueAsync(DialogService, asset, Today);
+        if (value is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name}'s value saved", () => AssetsService.SetValueAsync(asset.Id, value,
+            PageCancellation));
+    }
+
+    /// <summary>
+    /// Changes it in the dialog.
+    /// </summary>
+    private async Task EditAsync()
+    {
+        Asset existing = Detail!;
+        SaveAsset? asset = await AssetDialogs.AskForAssetAsync(DialogService, existing, Today);
+        if (asset is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name} saved", () => AssetsService.UpdateAssetAsync(existing.Id, asset,
+            PageCancellation));
+    }
+
+    /// <summary>
+    /// Takes a value out of its history once the user confirms.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    private async Task RemoveValueAsync(AssetValue value)
+    {
+        Asset asset = Detail!;
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove the value from {AssetText.Day(value.On)}?",
+            "The value before it holds until the next one instead, in its history and your net worth.",
+            yesText: "Remove", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await SaveAsync("Value removed", () => AssetsService.RemoveValueAsync(asset.Id, value.On, PageCancellation));
+    }
+
+    /// <summary>
+    /// Makes a change, then shows the asset as saved.
+    /// </summary>
+    /// <param name="done">What's said once it's saved.</param>
+    /// <param name="change">The change, giving the asset as it is now.</param>
+    private async Task SaveAsync(string done, Func<Task<Asset>> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Detail = await change();
+            BuildPoints();
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Deletes it once the user confirms, then goes back to the assets.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        Asset asset = Detail!;
+        if (!await AssetDialogs.ConfirmDeleteAsync(DialogService, asset))
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Deleting");
+            await AssetsService.DeleteAssetAsync(asset.Id, PageCancellation);
+            Snackbar.Add($"{asset.Name} deleted", Severity.Success);
+            NavigationManager.NavigateTo("Assets");
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

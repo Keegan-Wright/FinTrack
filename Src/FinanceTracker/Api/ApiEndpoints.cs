@@ -33,6 +33,7 @@ public static class ApiEndpoints
                 .AddEndpointFilter<ExpectedFailureFilter>();
 
             api.MapAccountEndpoints()
+                .MapAssetEndpoints()
                 .MapAutomationEndpoints()
                 .MapBillEndpoints()
                 .MapBudgetEndpoints()
@@ -62,6 +63,7 @@ public static class ApiEndpoints
                 .MapSharingEndpoints()
                 .MapNetWorthEndpoints()
                 .MapForecastEndpoints()
+                .MapTaxYearEndpoints()
                 .MapYearlyCostEndpoints()
                 .MapReviewEndpoints()
                 .MapTransactionEndpoints()

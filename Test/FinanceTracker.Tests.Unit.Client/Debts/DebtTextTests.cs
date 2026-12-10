@@ -162,6 +162,100 @@ public class DebtTextTests
     public async Task SharedText_SaysWhoseItIsAndWhatTheyCanDo(bool canChange, string expected) =>
         await Assert.That(DebtText.SharedText("Sam Taylor", canChange)).IsEqualTo(expected);
 
+    [Test]
+    public async Task Compare_WithALumpSum_SaysItToo()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DebtForecast now = Paying(18, new DateOnly(2028, 3, 1));
+        DebtForecast more = Paying(6, new DateOnly(2027, 3, 1));
+
+        // Act
+        string compared = DebtText.Compare(now, more, 250m, 3_000m);
+
+        // Assert
+        await Assert.That(compared)
+            .IsEqualTo("With £3,000.00 now and £250.00 a month it's paid off by Mar 2027, 12 months sooner");
+    }
+
+    [Test]
+    public async Task Mortgage_SaysItsLoanToValueAndDealEnd_NothingForOtherDebts()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DateOnly today = new(2026, 11, 2);
+        Debt mortgage = Mortgage(new DateOnly(2027, 3, 1), Ltv(76.4m, 75, 3_500m));
+        Debt ended = Mortgage(new DateOnly(2026, 10, 1), null);
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(DebtText.Mortgage(mortgage, today))
+                .IsEqualTo("Mortgage · 76.4% loan to value · Deal ends 1 Mar 2027");
+            await Assert.That(DebtText.Mortgage(ended, today)).IsEqualTo("Mortgage · Deal ended 1 Oct 2026");
+            await Assert.That(DebtText.Mortgage(Debt(), today)).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task DealEndsSoon_OnlyWithinTheDaysFromToday()
+    {
+        // Arrange
+        DateOnly today = new(2026, 11, 2);
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(DebtText.DealEndsSoon(Mortgage(today.AddDays(90), null), today, 90)).IsTrue();
+            await Assert.That(DebtText.DealEndsSoon(Mortgage(today.AddDays(91), null), today, 90)).IsFalse();
+            await Assert.That(DebtText.DealEndsSoon(Mortgage(today.AddDays(-1), null), today, 90)).IsFalse();
+            await Assert.That(DebtText.DealEndsSoon(Mortgage(null, null), today, 90)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task LoanToValue_AndNextBand_SayWhatsOwedAndWhatReachesTheNextBand()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DebtLoanToValue banded = Ltv(76.4m, 75, 3_500m);
+        DebtLoanToValue lowest = Ltv(52m, null, null);
+
+        // Act, Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(DebtText.LoanToValue(banded, "Home")).IsEqualTo("76.4% of Home's £250,000.00");
+            await Assert.That(DebtText.LoanToValue(banded, null)).IsEqualTo("76.4% of the property's £250,000.00");
+            await Assert.That(DebtText.NextBand(banded))
+                .IsEqualTo("Pay off £3,500.00 more to reach 75%, which can mean a better rate");
+            await Assert.That(DebtText.NextBand(lowest))
+                .IsEqualTo("It's in the lowest band lenders usually price at");
+        }
+    }
+
+    internal static Debt Mortgage(DateOnly? dealEndsOn, DebtLoanToValue? loanToValue, Guid? propertyId = null) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Name = "Mortgage",
+            StartingBalance = 200_000m,
+            StartedOn = new DateOnly(2022, 3, 1),
+            InterestRate = 4.5m,
+            MonthlyPayment = 1_100m,
+            Owed = 191_000m,
+            Forecast = Paying(200, new DateOnly(2043, 7, 1)),
+            IsMortgage = true,
+            DealEndsOn = dealEndsOn,
+            PropertyId = propertyId ?? (loanToValue is null ? null : Guid.NewGuid()),
+            PropertyName = loanToValue is null ? null : "Home",
+            LoanToValue = loanToValue
+        };
+
+    internal static DebtLoanToValue Ltv(decimal percent, int? nextBand, decimal? toNextBand) => new()
+    {
+        Percent = percent, PropertyValue = 250_000m, NextBand = nextBand, ToNextBand = toNextBand
+    };
+
     internal static Debt Debt(string name = "Car loan", decimal owed = 900m, string? lender = null,
         decimal rate = 0m, Guid? accountId = null, string? accountName = null, DateOnly? payOffGoal = null,
         bool? onTrack = null, decimal paidOffPercent = 10m, DebtForecast? forecast = null) => new()

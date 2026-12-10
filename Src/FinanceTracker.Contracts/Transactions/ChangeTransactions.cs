@@ -43,6 +43,11 @@ public class ChangeTransactions
     public Guid? DebtId { get; init; }
 
     /// <summary>
+    /// The asset each paid money into or took it out of, null for none, for <see cref="BulkChange.PayIntoAsset"/>.
+    /// </summary>
+    public Guid? AssetId { get; init; }
+
+    /// <summary>
     /// Who's paying the money back, for <see cref="BulkChange.ExpectMoneyBack"/>. Null when it isn't said.
     /// </summary>
     public string? From { get; init; }

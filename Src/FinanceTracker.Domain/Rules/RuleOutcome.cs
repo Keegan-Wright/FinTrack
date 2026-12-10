@@ -19,6 +19,11 @@ public sealed record RuleOutcome(
     RuleDebt? Debt = null)
 {
     /// <summary>
+    /// The asset it's paid into, null when no rule said.
+    /// </summary>
+    public RuleAsset? Asset { get; init; }
+
+    /// <summary>
     /// How to split it, null when no rule said.
     /// </summary>
     public RuleSplit? Split { get; init; }

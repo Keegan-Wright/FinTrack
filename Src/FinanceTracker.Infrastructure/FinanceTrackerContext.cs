@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
@@ -22,6 +23,7 @@ using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Domain.TaxYears;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications.Push;
@@ -193,6 +195,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<ForecastSettings> ForecastSettings { get; private set; }
 
     /// <summary>
+    /// Each user's tax year allowances, one each once changed.
+    /// </summary>
+    public DbSet<TaxYearSettings> TaxYearSettings { get; private set; }
+
+    /// <summary>
     /// Each user's what ifs saved by name.
     /// </summary>
     public DbSet<ForecastScenario> ForecastScenarios { get; private set; }
@@ -206,6 +213,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Users' debts.
     /// </summary>
     public DbSet<Debt> Debts { get; private set; }
+
+    /// <summary>
+    /// What users own that isn't synced, e.g. their home or a pension, see <see cref="Domain.Assets.Asset"/>.
+    /// </summary>
+    public DbSet<Asset> Assets { get; private set; }
 
     /// <summary>
     /// Users' calendar events.

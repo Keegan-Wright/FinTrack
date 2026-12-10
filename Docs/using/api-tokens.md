@@ -33,9 +33,9 @@ A token works on these parts of the API, to read only:
 
 - Accounts and their balances, `api/accounts`
 - Transactions, searching them all at once or a page at a time, `api/transactions`
-- Budgets, bills, debts, savings goals, calendar events and saved views
+- Budgets, bills, debts, savings goals, assets, calendar events and saved views
 - Tags, pay periods, net worth, the dashboard's figures, the health figures, `api/health`, places, `api/places`,
-  and the reports
+  the tax year, `api/tax-year`, and the reports
 
 Anything else answers **403**. Where FinTrack runs with AI, a token can instead be made for AI clients, which only
 works through MCP, see [Using FinTrack from AI clients](ai-clients.md). Those tokens are refused by the API, and API

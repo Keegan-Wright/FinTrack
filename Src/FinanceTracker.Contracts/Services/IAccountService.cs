@@ -26,4 +26,13 @@ public interface IAccountService
     /// <param name="request">Whether it's a savings account.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task ChangeSavingsAsync(Guid accountId, ChangeAccountSavings request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets whether one of the user's own accounts is an ISA, for their tax year.
+    /// </summary>
+    /// <param name="accountId">The account.</param>
+    /// <param name="request">Whether it's an ISA.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="InvalidOperationException">It's a card.</exception>
+    Task ChangeIsaAsync(Guid accountId, ChangeAccountIsa request, CancellationToken cancellationToken);
 }

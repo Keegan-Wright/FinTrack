@@ -45,6 +45,8 @@ public static class NotificationKindStyle
         NotificationKind.MoneyCameBack => "Money owed",
         NotificationKind.SettledUp => "Settle up",
         NotificationKind.SettleUpPaymentSeen => "Settle up",
+        NotificationKind.AssetValueDue => "Net worth",
+        NotificationKind.MortgageDealEnds => "Debts",
         _ => "Notification"
     };
 
@@ -86,6 +88,8 @@ public static class NotificationKindStyle
         NotificationKind.MoneyCameBack => LightPalette.Success,
         NotificationKind.SettledUp => LightPalette.Success,
         NotificationKind.SettleUpPaymentSeen => LightPalette.Primary,
+        NotificationKind.AssetValueDue => LightPalette.Primary,
+        NotificationKind.MortgageDealEnds => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

@@ -79,6 +79,16 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Says whether one of the user's transactions is savings interest earned, for their tax year. Saying what the
+    /// bank's category says goes back to following it.
+    /// </summary>
+    /// <returns>The transaction as it is now.</returns>
+    /// <exception cref="InvalidOperationException">The user can't change a transaction with
+    /// <paramref name="transactionId"/>, or it's money out said to be interest.</exception>
+    Task<Transaction> ChangeInterestAsync(Guid transactionId, ChangeTransactionInterest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// The user's accounts, for the account filter.
     /// </summary>
     IAsyncEnumerable<TransactionAccountFilter> GetAccountsForTransactionFiltersAsync(

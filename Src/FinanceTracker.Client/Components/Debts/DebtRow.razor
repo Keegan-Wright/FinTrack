@@ -1,6 +1,8 @@
 @* One debt. What's left of it, how much is paid off, its terms, when it's paid off and how that stands against the
-   goal. Its name opens its detail. Someone else's says whose, and can only be edited when the user can change it. *@
+   goal, and a mortgage's loan to value and deal end. Its name opens its detail. Someone else's says whose, and can
+   only be edited when the user can change it. *@
 @using FinanceTracker.Contracts.Debts
+@inject TimeProvider TimeProvider
 
 <div class="ft-debt">
     <div class="ft-debt__line">
@@ -35,6 +37,10 @@
     </div>
 
     <MudText Typo="Typo.caption" Class="mud-text-secondary">@DebtText.Terms(Debt)</MudText>
+    @if (DebtText.Mortgage(Debt, Today) is { } mortgage)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@mortgage</MudText>
+    }
     @if (Debt.SharedBy is { } sharedBy)
     {
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@DebtText.SharedText(sharedBy, Debt.CanChange)</MudText>
@@ -52,6 +58,11 @@
     /// Whether it can be edited or deleted from here.
     /// </summary>
     [Parameter] public bool Editable { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
 
     /// <summary>
     /// Called when the user asks to edit it.

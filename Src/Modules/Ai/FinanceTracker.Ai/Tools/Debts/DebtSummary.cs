@@ -33,4 +33,9 @@ public sealed record DebtSummary(string Name, string? Lender, decimal Owed, deci
     /// Who shares it with the user, null when it's their own.
     /// </summary>
     public string? SharedBy { get; init; }
+
+    /// <summary>
+    /// For a mortgage, when its deal ends and it usually moves to the lender's standard rate, null otherwise.
+    /// </summary>
+    public DateOnly? DealEndsOn { get; init; }
 }

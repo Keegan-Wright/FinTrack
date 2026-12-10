@@ -3,20 +3,20 @@ using System.ComponentModel;
 namespace FinanceTracker.Contracts.NetWorth;
 
 /// <summary>
-/// One account, card or debt in the latest net worth.
+/// One account, card, debt or asset in the latest net worth.
 /// </summary>
 public class NetWorthItem
 {
     /// <summary>
     /// Its name.
     /// </summary>
-    [Description("The account, card or debt's name")]
+    [Description("The account, card, debt or asset's name")]
     public required string Name { get; init; }
 
     /// <summary>
     /// What it is.
     /// </summary>
-    [Description("Whether it's an account, card or debt")]
+    [Description("Whether it's an account, card, debt or asset")]
     public NetWorthItemKind Kind { get; init; }
 
     /// <summary>

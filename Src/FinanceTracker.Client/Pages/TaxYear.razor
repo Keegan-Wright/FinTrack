@@ -1,0 +1,218 @@
+@page "/TaxYear"
+@* The UK tax year (ITaxYearService). What was paid into ISAs against the ISA allowance, and the savings interest
+   earned outside them against the Personal Savings Allowance. Totals only, no tax is worked out. Opens on the
+   current tax year, earlier ones a step back at a time. *@
+@using FinanceTracker.Client.Components.TaxYears
+@using FinanceTracker.Contracts.TaxYears
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject ITaxYearService TaxYearService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Tax year</PageTitle>
+<PageHeader Title="Tax year" Subtitle="Your ISA allowance and savings interest, from 6 April">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Tune"
+                   Disabled="@(Data is null)" OnClick="@ChangeAllowancesAsync">Change allowances
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (Data is { } year)
+{
+    <div class="ft-stack">
+        <Section Caption="@TaxYearText.Dates(year)">
+            <TitleContent>
+                <div class="ft-tax-year__picker">
+                    <MudIconButton Icon="@Icons.Material.Outlined.ChevronLeft" Size="Size.Small"
+                                   aria-label="Tax year before" OnClick="@(() => ShowYearAsync(year.StartYear - 1))"/>
+                    <MudText Typo="Typo.subtitle1" Class="ft-tax-year__label">@TaxYearText.Name(year)</MudText>
+                    <MudIconButton Icon="@Icons.Material.Outlined.ChevronRight" Size="Size.Small"
+                                   aria-label="Tax year after" Disabled="@year.IsCurrent"
+                                   OnClick="@(() => ShowYearAsync(year.StartYear + 1))"/>
+                </div>
+            </TitleContent>
+            <ChildContent>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Totals from your own accounts and joint ones. FinTrack doesn't work out tax.
+                </MudText>
+            </ChildContent>
+        </Section>
+
+        <StatStrip>
+            <Stat Label="Paid into ISAs" Value="@year.IsaPaidIn">@TaxYearText.Of(year.IsaAllowance)</Stat>
+            <Stat Label="Savings interest" Value="@year.InterestEarned"
+                  Color="@(TaxYearText.InterestOver(year) ? Color.Warning : null)">
+                @TaxYearText.Of(year.SavingsAllowance)
+            </Stat>
+        </StatStrip>
+
+        <div class="ft-tax-year__pair">
+            <Section Title="ISA allowance" Caption="Money paid in, not interest or moves between ISAs">
+                <MudProgressLinear Value="@(TaxYearText.Used(year.IsaPaidIn, year.IsaAllowance) * 100)"
+                                   Color="Color.Primary" Rounded="true" Size="Size.Medium"
+                                   aria-label="ISA allowance used"/>
+                <MudText Typo="Typo.body2" Class="mt-2">@TaxYearText.IsaLeft(year)</MudText>
+                @if (year.IsaAccounts.Count == 0 && year.IsaAssets.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-4">
+                        Mark your ISAs on Accounts, or on Assets for one your bank can't share, e.g. a stocks and
+                        shares ISA.
+                    </MudText>
+                    <div class="ft-tax-year__links">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Href="Accounts"
+                                   StartIcon="@Icons.Material.Outlined.AccountBalance">Go to Accounts
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Href="Assets"
+                                   StartIcon="@Icons.Material.Outlined.Savings">Go to Assets
+                        </MudButton>
+                    </div>
+                }
+                @if (year.IsaAccounts.Count > 0)
+                {
+                    <TaxYearAccounts Accounts="@year.IsaAccounts"/>
+                }
+                @if (year.IsaAssets.Count > 0)
+                {
+                    <TaxYearIsaAssets Isas="@year.IsaAssets" OnChangeElsewhere="@ChangeElsewhereAsync"/>
+                }
+            </Section>
+
+            <Section Title="Savings interest" Caption="Earned outside ISAs, against your Personal Savings Allowance">
+                <MudProgressLinear Value="@(TaxYearText.Used(year.InterestEarned, year.SavingsAllowance) * 100)"
+                                   Color="@(TaxYearText.InterestOver(year) ? Color.Warning : Color.Primary)"
+                                   Rounded="true" Size="Size.Medium" aria-label="Personal Savings Allowance used"/>
+                <MudText Typo="Typo.body2" Class="mt-2">@TaxYearText.InterestLeft(year)</MudText>
+                @if (year.InterestAccounts.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-4">
+                        No interest earned this tax year.
+                    </MudText>
+                }
+                else
+                {
+                    <TaxYearAccounts Accounts="@year.InterestAccounts"/>
+                }
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-4">
+                    Interest the bank didn't label? Choose Counts as interest from its actions on Transactions.
+                </MudText>
+            </Section>
+        </div>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The tax year shown, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public TaxYearSummary? Data { get; set; }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Data = await LoadOnceAsync(Data, "Adding up your tax year",
+            cancellationToken => TaxYearService.GetTaxYearAsync(null, cancellationToken));
+    }
+
+    /// <summary>
+    /// The tax year shown again, with the sync's new transactions.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Data = await TaxYearService.GetTaxYearAsync(Data?.StartYear, PageCancellation);
+    }
+
+    /// <summary>
+    /// Shows another tax year.
+    /// </summary>
+    /// <param name="startYear">The year it starts in.</param>
+    internal async Task ShowYearAsync(int startYear)
+    {
+        try
+        {
+            SetLoadingState(true, "Adding up your tax year");
+            Data = await TaxYearService.GetTaxYearAsync(startYear, PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't load that tax year, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks what was paid into an ISA asset from elsewhere this tax year, and saves it.
+    /// </summary>
+    /// <param name="asset">The ISA.</param>
+    private async Task ChangeElsewhereAsync(TaxYearIsaAsset asset)
+    {
+        DialogParameters<IsaPaidElsewhereDialog> parameters = new()
+        {
+            { x => x.Asset, asset },
+            { x => x.YearName, TaxYearText.Name(Data!) }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<IsaPaidElsewhereDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ChangeIsaPaidElsewhere change = (ChangeIsaPaidElsewhere)result.Data!;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Data = await TaxYearService.ChangeIsaPaidElsewhereAsync(asset.AssetId, change, Data!.StartYear,
+                PageCancellation);
+            Snackbar.Add($"Saved what you paid into {asset.Name} elsewhere", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Asks for new allowances and saves them.
+    /// </summary>
+    private async Task ChangeAllowancesAsync()
+    {
+        DialogParameters<TaxYearAllowancesDialog> parameters = new() { { x => x.Year, Data! } };
+        IDialogReference dialog = await DialogService.ShowAsync<TaxYearAllowancesDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ChangeTaxYearAllowances change = (ChangeTaxYearAllowances)result.Data!;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Data = await TaxYearService.ChangeAllowancesAsync(change, Data!.StartYear, PageCancellation);
+            Snackbar.Add("Allowances saved", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save those, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

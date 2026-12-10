@@ -33,4 +33,12 @@ public sealed class AccountApiClient : IAccountService
             request, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
+
+    /// <inheritdoc/>
+    public async Task ChangeIsaAsync(Guid accountId, ChangeAccountIsa request, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Accounts}/{accountId}/isa",
+            request, ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }

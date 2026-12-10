@@ -96,4 +96,11 @@ public class Rule
     /// </summary>
     [Description("The debts a shared rule the user can edit can pay off, by id")]
     public Dictionary<Guid, string> DebtChoices { get; init; } = [];
+
+    /// <summary>
+    /// For a rule someone else shares with changes allowed, the assets its actions can pay into. Its owner's assets
+    /// shared with the user with changes allowed, and those already on it, by id.
+    /// </summary>
+    [Description("The assets a shared rule the user can edit can pay into, by id")]
+    public Dictionary<Guid, string> AssetChoices { get; init; } = [];
 }

@@ -1,0 +1,85 @@
+@* What an asset is worth now, or was on a past day. Adds to its history, replacing a value already given for that
+   day. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<SetAssetValue> Validator
+
+<DialogBase TResponse="SetAssetValue" Title="@($"Update {Asset.Name}'s value")" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-asset-value-form">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                It was <MoneyText Value="@Asset.Value"/> on @AssetText.Day(Asset.ValuedOn).
+            </MudText>
+            <MudTextField T="decimal" @bind-Value="_model.Value" Label="Value" For="@(() => _model.Value)"
+                          InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                          AdornmentText="@CurrencySymbol" Immediate="true"
+                          Validation="@(Validator.ValidateValue(_model, nameof(SetAssetValue.Value)))"
+                          HelperText="What it's worth, e.g. from a statement or valuation"/>
+            <MudDatePicker @bind-Date="_on" Label="On" MaxDate="@TodayAsDateTime"
+                           HelperText="A past day goes into its history at that day"/>
+            @foreach (string error in _errors.Where(static x => x.PropertyName == nameof(SetAssetValue.On))
+                          .Select(static x => x.ErrorMessage))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The asset.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Asset Asset { get; set; }
+
+    /// <summary>
+    /// Today where the user is, the value's day unless they choose another and the latest it can be.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    private MudForm _form = null!;
+    private SetAssetValue _model = new();
+    private DateTime? _on;
+    private List<ValidationFailure> _errors = [];
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on the value.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Today, as the date picker takes it.
+    /// </summary>
+    private DateTime TodayAsDateTime => Today.ToDateTime(TimeOnly.MinValue);
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _model.Value = Asset.Value;
+        _on = TodayAsDateTime;
+    }
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<SetAssetValue?> BuildResponseModel()
+    {
+        _model.On = _on is { } on ? DateOnly.FromDateTime(on) : default;
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        _errors = result.Errors.ToList();
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

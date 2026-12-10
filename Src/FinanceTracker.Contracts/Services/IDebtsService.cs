@@ -48,12 +48,18 @@ public interface IDebtsService
     Task DeleteDebtAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// When one of the user's debts would be paid off paying <paramref name="monthlyPayment"/> a month from today
-    /// instead, to compare with its forecast.
+    /// When one of the user's debts would be paid off paying <paramref name="oneOffPayment"/> today and
+    /// <paramref name="monthlyPayment"/> a month from today instead, to compare with its forecast.
     /// </summary>
+    /// <param name="id">The debt.</param>
+    /// <param name="monthlyPayment">What would be paid each month.</param>
+    /// <param name="oneOffPayment">What would be paid off today on top, 0 for nothing.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">The user has no debt with <paramref name="id"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="monthlyPayment"/> isn't more than 0.</exception>
-    Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment, CancellationToken cancellationToken);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="monthlyPayment"/> isn't more than 0, or
+    /// <paramref name="oneOffPayment"/> is below 0.</exception>
+    Task<DebtForecast> ForecastAsync(Guid id, decimal monthlyPayment, decimal oneOffPayment,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// The user says which debt a transaction pays off, or that it pays none. Rules leave it alone after.

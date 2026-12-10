@@ -121,6 +121,19 @@ public class NetWorthPageTests : ComponentTestBase
         await _netWorthService.Received(1).GetNetWorthAsync(new DateOnly(2025, 11, 2), Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    public async Task Render_WithHistory_LinksToTheAssetsPage()
+    {
+        // Arrange
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(History());
+
+        // Act
+        IRenderedComponent<NetWorthPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.FindAll("a[href='Assets']")).Count().IsEqualTo(1);
+    }
+
     private IRenderedComponent<NetWorthPage> RenderPage()
     {
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));

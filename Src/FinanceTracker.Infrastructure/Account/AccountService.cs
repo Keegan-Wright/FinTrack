@@ -84,6 +84,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                 JointWith = jointWith.GetValueOrDefault(account.Id),
                 AccountType = account.AccountType,
                 IsSavings = account.IsSavings,
+                IsIsa = account.IsIsa,
                 CanChangeSavings = view.OwnAccountIds.Contains(account.Id) && !AccountTypes.IsCard(account.AccountType),
                 AvailableBalance = balance?.Available ?? 0,
                 PendingOut = pending,
@@ -121,6 +122,21 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "changed savings on", "account", accountId);
+    }
+
+    /// <inheritdoc/>
+    public async Task ChangeIsaAsync(Guid accountId, ChangeAccountIsa request, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        BankAccount account = await context.BankAccounts
+            .Where(x => x.UserId == UserId)
+            .SingleOrNotFoundAsync(x => x.Id == accountId, "account", cancellationToken);
+        account.ChooseIsa(request.IsIsa);
+
+        await context.SaveChangesAsync(cancellationToken);
+        Logger.LogChanged(UserId, "changed ISA on", "account", accountId);
     }
 
     /// <summary>

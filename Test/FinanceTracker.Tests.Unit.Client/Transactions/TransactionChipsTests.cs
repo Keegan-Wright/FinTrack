@@ -91,6 +91,31 @@ public class TransactionChipsTests : ComponentTestBase
     }
 
     [Test]
+    [Arguments(-900, null, "Assets/", "Paid into Pension, chosen by you")]
+    [Arguments(500, "Sam Taylor", null, "Taken out of Pension, chosen by Sam Taylor")]
+    public async Task For_AnAsset_SaysWhichWayAndLinksOnlyToTheirOwn(int amount, string? owner, string? href,
+        string title)
+    {
+        // Arrange
+        Guid assetId = Guid.NewGuid();
+        Transaction transaction = TransactionListTests.Transaction("PENSION CO", amount,
+            asset: new TransactionAsset
+            {
+                AssetId = assetId, AssetName = "Pension", DecidedBy = TransferDecidedBy.User, OwnerName = owner
+            });
+
+        // Act
+        TransactionChip chip = TransactionChips.For(transaction).Single(static x => x.Text == "Pension");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(chip.Href).IsEqualTo(href is null ? null : href + assetId);
+            await Assert.That(chip.Title).IsEqualTo(title);
+        }
+    }
+
+    [Test]
     public async Task For_SaidToPayNoBillOrDebt_HasNoChipForThem()
     {
         // Arrange

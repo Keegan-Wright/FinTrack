@@ -26,8 +26,8 @@ public class NetWorthHistory
     public decimal? ChangeThisYear { get; init; }
 
     /// <summary>
-    /// The accounts, cards and debts in the latest net worth, largest first.
+    /// The accounts, cards, debts and assets in the latest net worth, largest first.
     /// </summary>
-    [Description("The accounts, cards and debts in the latest net worth")]
+    [Description("The accounts, cards, debts and assets in the latest net worth")]
     public List<NetWorthItem> Breakdown { get; init; } = [];
 }

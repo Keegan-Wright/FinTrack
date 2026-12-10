@@ -17,16 +17,105 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209112553_TransactionNotesAndRuleSplits";
+    public override string LastMigrationId => "20261209225820_IsaAssets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("FinanceTracker.Domain.Assets.Asset", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("IsaChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("NameKeyBlindIndex")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.NameBlindIndexSource", "Name");
+
+                b.Property<int?>("RemindEveryMonths")
+                    .HasColumnType("integer");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_isaPaidElsewhere", "FinanceTracker.Domain.Assets.Asset._isaPaidElsewhere#IsaPaidElsewhere", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Amount")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("StartYear")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("IsaPaidElsewhere")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_values", "FinanceTracker.Domain.Assets.Asset._values#AssetValue", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("On")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Value")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("Values")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "NameKeyBlindIndex")
+                    .IsUnique();
+
+                b.ToTable("Assets");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
 
         modelBuilder.Entity("FinanceTracker.Domain.Bills.Bill", b =>
             {
@@ -537,6 +626,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("DealEndsOn")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
@@ -544,6 +637,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<bool>("IsMortgage")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Lender")
                     .HasColumnType("text")
@@ -567,6 +663,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PayOffGoal")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("PropertyId")
+                    .HasColumnType("uuid");
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -593,6 +692,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("PropertyId");
 
                 b.HasIndex("UserId", "NameKeyBlindIndex")
                     .IsUnique();
@@ -1369,6 +1470,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("IsaChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasColumnType("text");
@@ -1910,6 +2015,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("InterestChosen")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<bool>("IsPending")
                     .HasColumnType("boolean");
 
@@ -1963,6 +2072,28 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "AssetPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.AssetPayment#AssetPayment", b1 =>
+                    {
+                        b1.Property<Guid?>("AssetId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("AssetPayment_AssetId");
+
+                        b1.Property<DateTime>("DecidedAt")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("AssetPayment_DecidedAt");
+
+                        b1.Property<Guid?>("RuleId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("AssetPayment_RuleId");
+
+                        b1.Property<string>("Source")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("AssetPayment_Source");
+
+                        b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "BillPayment", "FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction.BillPayment#BillPayment", b1 =>
                     {
@@ -2130,6 +2261,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasKey("Id");
+
+                b.HasIndex("AssetPayment.AssetId");
 
                 b.HasIndex("BillPayment.BillId");
 
@@ -2400,6 +2533,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("AmountThisMonth")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                        b1.Property<Guid?>("AssetId");
+
                         b1.Property<string>("Destination")
                             .IsRequired()
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
@@ -2533,6 +2668,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_actions", "FinanceTracker.Domain.Rules.Rule._actions#RuleAction", b1 =>
                     {
                         b1.IsRequired();
+
+                        b1.Property<Guid?>("AssetId");
 
                         b1.Property<string>("BankClassification")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
@@ -3177,6 +3314,49 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.TaxYears.TaxYearSettings", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("IsaAllowance")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("SavingsAllowance")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("TaxYearSettings");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Infrastructure.Notifications.Push.StoredVapidKeys", b =>
             {
                 b.Property<int>("Id")
@@ -3392,6 +3572,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.Assets.Asset", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.Bills.Bill", b =>
             {
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
@@ -3494,6 +3683,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
                     .WithMany()
                     .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("PropertyId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
@@ -3879,6 +4073,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.TaxYears.TaxYearSettings", b =>
+            {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

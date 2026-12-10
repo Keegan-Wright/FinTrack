@@ -187,7 +187,8 @@ In a household, each of you sees the figures for what you can see.
 
 FinTrack goes by the account type your bank gives. If it's wrong, for example a pot your bank calls a current
 account, turn on **Savings account** on the account's card on the **Accounts** page, or turn it off. The switch is
-on your own accounts, not cards or accounts shared with you. It also changes what **Safe to spend** leaves out.
+on your own accounts, not cards or accounts shared with you. It also changes what **Safe to spend** leaves out. The
+**ISA** switch beside it is for the [tax year](tax-year.md).
 
 ![The savings account switch on an account](../images/accounts-desktop.png)
 

@@ -242,6 +242,78 @@ public class PaydayAllocationMonthTests
         }
     }
 
+    [Test]
+    public async Task Refresh_ElsewhereIntoAnAsset_KeepsTheAsset()
+    {
+        // Arrange
+        Guid pension = Guid.NewGuid();
+
+        // Act
+        PaydayAllocationMonth month = Month((Rent with { TargetId = pension }, 200m), (Saving, 100m));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(month.Lines[0].AssetId).IsEqualTo(pension);
+            await Assert.That(month.Lines[1].AssetId).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task LinesInto_TickedOrSeen_AreTheAssets_ButNotThoseWaiting()
+    {
+        // Arrange
+        Guid pension = Guid.NewGuid();
+        AllocationLine byHand = Rent with { TargetId = pension };
+        AllocationLine waiting = Rent with { Id = Guid.NewGuid(), TargetId = pension };
+        PaydayAllocationMonth month = Month((byHand, 200m), (waiting, 50m));
+        month.TickOff(byHand.Id, PayDay.AddDays(1));
+
+        // Act
+        List<AllocationMonthLine> lines = [.. month.LinesInto(pension, new HashSet<Guid>())];
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(lines.Count).IsEqualTo(1);
+            await Assert.That(lines[0].Given).IsEqualTo(200m);
+            await Assert.That(lines[0].DoneOn).IsEqualTo(PayDay.AddDays(1));
+        }
+    }
+
+    [Test]
+    public async Task LinesInto_SeenByATransactionLinkedToTheAsset_IsLeftOut()
+    {
+        // Arrange
+        Guid pension = Guid.NewGuid();
+        Guid paymentId = Guid.NewGuid();
+        PaydayAllocationMonth month = Month((Rent with { TargetId = pension }, 200m));
+        month.TickOffBy([new AllocationMoneyOut(paymentId, 200m, PayDay.AddDays(2), ToAccountId: null)]);
+
+        // Act
+        List<AllocationMonthLine> counted = [.. month.LinesInto(pension, new HashSet<Guid>())];
+        List<AllocationMonthLine> linked = [.. month.LinesInto(pension, new HashSet<Guid> { paymentId })];
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(counted.Count).IsEqualTo(1);
+            await Assert.That(linked).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task LinesInto_AnotherAsset_IsLeftOut()
+    {
+        // Arrange
+        AllocationLine line = Rent with { TargetId = Guid.NewGuid() };
+        PaydayAllocationMonth month = Month((line, 200m));
+        month.TickOff(line.Id, PayDay);
+
+        // Act, Assert
+        await Assert.That(month.LinesInto(Guid.NewGuid(), new HashSet<Guid>())).IsEmpty();
+    }
+
     private static PaydayAllocationMonth Month(params (AllocationLine Line, decimal Given)[] lines)
     {
         PaydayAllocationMonth month = new(Guid.NewGuid(), PayDay, PayDay.AddMonths(1));

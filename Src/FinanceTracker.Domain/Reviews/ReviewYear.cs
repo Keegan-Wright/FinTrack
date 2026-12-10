@@ -1,3 +1,5 @@
+using FinanceTracker.Domain.TaxYears;
+
 namespace FinanceTracker.Domain.Reviews;
 
 /// <summary>
@@ -8,16 +10,6 @@ namespace FinanceTracker.Domain.Reviews;
 /// <param name="IsTaxYear">Whether it's a tax year.</param>
 public sealed record ReviewYear(DateOnly Start, DateOnly End, bool IsTaxYear)
 {
-    /// <summary>
-    /// The month a tax year starts in.
-    /// </summary>
-    public const int TaxYearMonth = 4;
-
-    /// <summary>
-    /// The day of <see cref="TaxYearMonth"/> a tax year starts on.
-    /// </summary>
-    public const int TaxYearDay = 6;
-
     /// <summary>
     /// The calendar year or tax year starting in <paramref name="year"/>.
     /// </summary>
@@ -30,8 +22,8 @@ public sealed record ReviewYear(DateOnly Start, DateOnly End, bool IsTaxYear)
             return new ReviewYear(new DateOnly(year, 1, 1), new DateOnly(year, 12, 31), IsTaxYear: false);
         }
 
-        DateOnly start = new(year, TaxYearMonth, TaxYearDay);
-        return new ReviewYear(start, start.AddYears(1).AddDays(-1), IsTaxYear: true);
+        TaxYear tax = new(year);
+        return new ReviewYear(tax.Start, tax.End, IsTaxYear: true);
     }
 
     /// <summary>

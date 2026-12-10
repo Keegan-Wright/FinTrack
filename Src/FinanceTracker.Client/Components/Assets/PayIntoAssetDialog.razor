@@ -1,0 +1,116 @@
+@* Which asset a transaction paid money into, or took it out of, chosen by the user. Choosing none stops rules linking
+   it to one. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Transactions
+
+<DialogBase TResponse="PayIntoAsset" Title="@Title" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <div class="ft-pay-into-asset">
+            <MudSelect T="Guid" Label="@AssetText.Direction(Transaction.Amount)" @bind-Value="_assetId"
+                       ToStringFunc="@AssetName" HelperText="@HelperText">
+                <MudSelectItem T="Guid" Value="@Guid.Empty">No asset</MudSelectItem>
+                @foreach (Asset asset in AssetChoices.OrderBy(static x => x.Name))
+                {
+                    <MudSelectItem T="Guid" Value="@asset.Id">@AssetText.PickerLabel(asset)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (AssetChoices.Count == 0)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    You have no assets yet,
+                    <MudLink Href="Assets" Typo="Typo.caption">add one</MudLink>
+                    first.
+                </MudText>
+            }
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The transaction.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+
+    /// <summary>
+    /// The assets the user can change, to choose from.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<Asset> AssetChoices { get; set; }
+
+    /// <summary>
+    /// The asset chosen, <see cref="Guid.Empty"/> for none.
+    /// </summary>
+    private Guid _assetId;
+
+    /// <summary>
+    /// e.g. <c>Which asset did PENSION CO go into?</c>
+    /// </summary>
+    private string Title
+    {
+        get
+        {
+            if (Transaction.Amount > 0)
+            {
+                return $"Which asset did {Transaction.Description} come out of?";
+            }
+
+            return $"Which asset did {Transaction.Description} go into?";
+        }
+    }
+
+    /// <summary>
+    /// What linking it does to the asset's value.
+    /// </summary>
+    private string HelperText
+    {
+        get
+        {
+            if (Transaction.Amount > 0)
+            {
+                return "It takes value off that asset, rules leave it alone";
+            }
+
+            return "It adds to that asset's value, rules leave it alone";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _assetId = Transaction.Asset?.AssetId ?? Guid.Empty;
+
+    /// <summary>
+    /// An asset's name as the picker shows it, <c>No asset</c> for none.
+    /// </summary>
+    /// <param name="assetId">The asset, <see cref="Guid.Empty"/> for none.</param>
+    private string AssetName(Guid assetId)
+    {
+        if (assetId == Guid.Empty)
+        {
+            return "No asset";
+        }
+
+        Asset? asset = AssetChoices.FirstOrDefault(x => x.Id == assetId);
+        if (asset is null)
+        {
+            return string.Empty;
+        }
+
+        return AssetText.PickerLabel(asset);
+    }
+
+    /// <summary>
+    /// Gives what the dialog closes with.
+    /// </summary>
+    private Task<PayIntoAsset?> BuildResponseModel()
+    {
+        Guid? assetId = null;
+        if (_assetId != Guid.Empty)
+        {
+            assetId = _assetId;
+        }
+
+        return Task.FromResult<PayIntoAsset?>(new PayIntoAsset { AssetId = assetId });
+    }
+
+}

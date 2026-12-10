@@ -5,6 +5,7 @@
 @using FinanceTracker.Client.Components.Bills
 @using FinanceTracker.Client.Components.BulkChanges
 @using FinanceTracker.Client.Extensions
+@using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Components.MoneyOwed
@@ -14,6 +15,7 @@
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.MoneyOwed
@@ -31,6 +33,7 @@
 @inject IDialogService DialogService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
 @inject IMoneyOwedService MoneyOwedService
 @inject IHouseholdMemberService HouseholdMemberService
 @inject ISavingsGoalsService SavingsGoalsService
@@ -251,6 +254,17 @@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.CreditScore"
                                                  OnClick="@(() => PayDebtAsync(context.Item))">Pays off a debt
                                     </MudMenuItem>
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Home"
+                                                 OnClick="@(() => PayIntoAssetAsync(context.Item))">
+                                        @AssetText.ActionLabel(context.Item.Amount)
+                                    </MudMenuItem>
+                                    @if (InterestText.Offered(context.Item))
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.Percent"
+                                                     OnClick="@(() => ChangeInterestAsync(context.Item))">
+                                            @InterestText.ActionLabel(context.Item)
+                                        </MudMenuItem>
+                                    }
                                     @* Their rules run on any account they can change, a shared one too *@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
@@ -652,6 +666,8 @@
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
+            { x => x.OnPayIntoAsset, EventCallback.Factory.Create(this, () => PayIntoAssetAsync(transaction)) },
+            { x => x.OnChangeInterest, EventCallback.Factory.Create(this, () => ChangeInterestAsync(transaction)) },
             {
                 x => x.OnExpectMoneyBack,
                 EventCallback.Factory.Create(this, () => ExpectMoneyBackAsync(transaction))
@@ -836,6 +852,61 @@
     }
 
     /// <summary>
+    /// Asks which asset <paramref name="transaction"/> paid into or took money out of, then swaps in how it is now.
+    /// Only assets the user can change are offered, as linking one moves its value.
+    /// </summary>
+    private async Task PayIntoAssetAsync(Transaction transaction)
+    {
+        List<Asset> changeable = await ChangeableAssetsAsync();
+        DialogParameters<PayIntoAssetDialog> parameters = new()
+        {
+            { x => x.Transaction, transaction },
+            { x => x.AssetChoices, TransactionChoices.For(changeable, static x => x.SharedBy, transaction) }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<PayIntoAssetDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Transaction updated = await AssetsService.PayIntoAssetAsync(transaction.TransactionId,
+                (PayIntoAsset)result.Data!, PageCancellation);
+
+            await ReplaceAsync(updated);
+
+            string done = "It's for no asset now";
+            if (updated.Asset?.AssetName is { } name)
+            {
+                done = $"It's linked to {name} now";
+            }
+
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// The assets the user can change, their own and those shared with changes allowed.
+    /// </summary>
+    private async Task<List<Asset>> ChangeableAssetsAsync()
+    {
+        List<Asset> assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+        return assets.Where(static x => x.CanChange).ToList();
+    }
+
+    /// <summary>
     /// Asks how much the user expects back for <paramref name="transaction"/>, who from and by when, then watches for
     /// it.
     /// </summary>
@@ -922,6 +993,34 @@
         }
 
         return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation).ToListAsync(PageCancellation);
+    }
+
+    /// <summary>
+    /// Says <paramref name="transaction"/> is savings interest earned, or takes that back, for the tax year.
+    /// </summary>
+    private async Task ChangeInterestAsync(Transaction transaction)
+    {
+        bool isInterest = !transaction.IsInterest;
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Transaction updated = await TransactionsService.ChangeInterestAsync(transaction.TransactionId,
+                new ChangeTransactionInterest { IsInterest = isInterest }, PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add(InterestText.Saved(isInterest), Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
     }
 
     /// <summary>
@@ -1434,13 +1533,21 @@
                 .ToListAsync(PageCancellation);
         }
 
+        List<TransactionLinkFilter> assets = [];
+        if (change == BulkChange.PayIntoAsset)
+        {
+            assets = (await ChangeableAssetsAsync())
+                .ConvertAll(static x => new TransactionLinkFilter(x.Id, AssetText.PickerLabel(x)));
+        }
+
         DialogParameters<BulkChangeDialog> parameters = new()
         {
             { x => x.Change, change },
             { x => x.Count, count },
             { x => x.Tags, tags },
             { x => x.Bills, Filters.Bills },
-            { x => x.Debts, Filters.Debts }
+            { x => x.Debts, Filters.Debts },
+            { x => x.AssetChoices, assets }
         };
         IDialogReference dialog = await DialogService.ShowAsync<BulkChangeDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
@@ -1467,6 +1574,7 @@
                 TagIds = asked.TagIds,
                 BillId = asked.BillId,
                 DebtId = asked.DebtId,
+                AssetId = asked.AssetId,
                 From = asked.From
             };
         }
@@ -1478,6 +1586,7 @@
             TagIds = asked.TagIds,
             BillId = asked.BillId,
             DebtId = asked.DebtId,
+            AssetId = asked.AssetId,
             From = asked.From
         };
     }

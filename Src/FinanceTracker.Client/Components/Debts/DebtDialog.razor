@@ -1,9 +1,11 @@
 @* A new debt, or an existing one to change. Its name and lender, what was owed and from when, the interest rate and
    monthly payment, when the user wants it paid off, and optionally the loan or card account whose balance says
-   what's owed. *@
+   what's owed. A mortgage can also say when its deal ends and which property it's on. *@
 @using System.Globalization
+@using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.Transactions
 @using FluentValidation
@@ -63,6 +65,25 @@
                     <MudSelectItem T="Guid?" Value="@account.AccountId">@account.AccountName</MudSelectItem>
                 }
             </MudSelect>
+
+            <MudSwitch T="bool" @bind-Value="_model.IsMortgage" Color="Color.Primary" Label="It's a mortgage"/>
+            @if (_model.IsMortgage)
+            {
+                <div class="ft-debt-form__pair">
+                    <MudDatePicker @bind-Date="_dealEndsOn" Label="Deal ends" Clearable="true"
+                                   HelperText="When it moves onto the standard rate, optional"/>
+                    <MudSelect T="Guid?" Label="On the property" @bind-Value="_model.PropertyId"
+                               ToStringFunc="@PropertyName" HelperText="@PropertyHelp">
+                        <MudSelectItem T="Guid?" Value="@((Guid?)null)">None</MudSelectItem>
+                        @foreach (Asset property in Properties)
+                        {
+                            <MudSelectItem T="Guid?" Value="@property.Id">
+                                @AssetText.PickerLabel(property)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            }
         </MudForm>
     </Content>
 </DialogBase>
@@ -80,6 +101,11 @@
     [Parameter] [EditorRequired] public required IReadOnlyList<TransactionAccountFilter> Accounts { get; set; }
 
     /// <summary>
+    /// The property assets the user sees, that a mortgage could be on.
+    /// </summary>
+    [Parameter] public IReadOnlyList<Asset> Properties { get; set; } = [];
+
+    /// <summary>
     /// Today where the user is, a new debt's start.
     /// </summary>
     [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
@@ -88,6 +114,7 @@
     private SaveDebt _model = new();
     private DateTime? _startedOn;
     private DateTime? _payOffGoal;
+    private DateTime? _dealEndsOn;
     private List<ValidationFailure> _errors = [];
 
     /// <summary>
@@ -113,8 +140,12 @@
             InterestRate = Debt.InterestRate,
             MonthlyPayment = Debt.MonthlyPayment,
             AccountId = Debt.AccountId,
-            PayOffGoal = Debt.PayOffGoal
+            PayOffGoal = Debt.PayOffGoal,
+            IsMortgage = Debt.IsMortgage,
+            DealEndsOn = Debt.DealEndsOn,
+            PropertyId = Debt.PropertyId
         };
+        _dealEndsOn = Debt.DealEndsOn?.ToDateTime(TimeOnly.MinValue);
         _startedOn = Debt.StartedOn.ToDateTime(TimeOnly.MinValue);
         _payOffGoal = Debt.PayOffGoal?.ToDateTime(TimeOnly.MinValue);
     }
@@ -133,6 +164,43 @@
 
             return "A loan or card account that syncs what's owed, or none to work it out from payments";
         }
+    }
+
+    /// <summary>
+    /// Says what the property's for, or where to add one when there's none to choose.
+    /// </summary>
+    private string PropertyHelp
+    {
+        get
+        {
+            if (Properties.Count == 0)
+            {
+                return "Add your home on Assets to see your loan to value";
+            }
+
+            return "Its value gives your loan to value, optional";
+        }
+    }
+
+    /// <summary>
+    /// A property's name as the picker shows it, or <c>None</c>.
+    /// </summary>
+    /// <param name="propertyId">The property, null for none.</param>
+    private string PropertyName(Guid? propertyId)
+    {
+        if (propertyId is null)
+        {
+            return "None";
+        }
+
+        Asset? property = Properties.FirstOrDefault(x => x.Id == propertyId);
+        if (property is not null)
+        {
+            return AssetText.PickerLabel(property);
+        }
+
+        // It could be one the user doesn't see, keep showing the name the debt has
+        return Debt?.PropertyName ?? "A property you can't see";
     }
 
     /// <summary>
@@ -171,6 +239,16 @@
     {
         _model.StartedOn = _startedOn is { } startedOn ? DateOnly.FromDateTime(startedOn) : default;
         _model.PayOffGoal = _payOffGoal is { } payOffGoal ? DateOnly.FromDateTime(payOffGoal) : null;
+        _model.DealEndsOn = null;
+        if (_model.IsMortgage && _dealEndsOn is { } dealEndsOn)
+        {
+            _model.DealEndsOn = DateOnly.FromDateTime(dealEndsOn);
+        }
+
+        if (!_model.IsMortgage)
+        {
+            _model.PropertyId = null;
+        }
 
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);

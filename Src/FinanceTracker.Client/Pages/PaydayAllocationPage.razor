@@ -264,7 +264,7 @@
     }
 
     /// <summary>
-    /// Where a line's money goes, e.g. <c>To Holiday saver</c>.
+    /// Where a line's money goes, e.g. <c>To Holiday saver</c>, and the asset it goes into for one tied to an asset.
     /// </summary>
     /// <param name="line">The line.</param>
     /// <param name="allocated">The line worked out, null when there's nothing to work it out for yet.</param>
@@ -282,7 +282,14 @@
             arrivesIn = Allocation.AccountName;
         }
 
-        return PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+        string destination = PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+        if (line.Kind != AllocationLineKind.Elsewhere || line.TargetId is not { } assetId)
+        {
+            return destination;
+        }
+
+        string? assetName = Choices?.Assets.Find(x => x.Id == assetId)?.Name;
+        return $"{destination} · {PaydayAllocationText.IntoAsset(assetName)}";
     }
 
     /// <summary>

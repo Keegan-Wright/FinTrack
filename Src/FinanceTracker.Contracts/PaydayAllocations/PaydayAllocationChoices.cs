@@ -30,4 +30,10 @@ public class PaydayAllocationChoices
     /// </summary>
     [Description("The debts the user sees")]
     public List<PaydayAllocationChoice> Debts { get; init; } = [];
+
+    /// <summary>
+    /// The assets they can change, which a line going elsewhere can pay into.
+    /// </summary>
+    [Description("The assets they can change, for a line going elsewhere to pay into")]
+    public List<PaydayAllocationChoice> Assets { get; init; } = [];
 }

@@ -32,6 +32,11 @@ public static class ApiRoutes
     public const string Sync = "api/sync";
 
     /// <summary>
+    /// <see cref="Services.IAssetsService"/>.
+    /// </summary>
+    public const string Assets = "api/assets";
+
+    /// <summary>
     /// <see cref="Services.IBillsService"/>.
     /// </summary>
     public const string Bills = "api/bills";
@@ -135,6 +140,11 @@ public static class ApiRoutes
     /// <see cref="Services.IForecastScenariosService"/>.
     /// </summary>
     public const string ForecastScenarios = "api/forecast/scenarios";
+
+    /// <summary>
+    /// <see cref="Services.ITaxYearService"/>.
+    /// </summary>
+    public const string TaxYear = "api/tax-year";
 
     /// <summary>
     /// <see cref="Services.IYearlyCostsService"/>.

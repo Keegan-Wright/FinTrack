@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -12,7 +13,8 @@ namespace FinanceTracker.Domain.Debts;
 /// <remarks>
 /// Which transactions paid it is kept on each <see cref="BankTransaction.DebtPayment"/>, and what's owed is never
 /// stored, <see cref="DebtCalculator"/> works it out. A debt linked to an account, a loan or card that syncs its own
-/// balance, owes what that balance says.
+/// balance, owes what that balance says. A mortgage can say when its deal ends and which property it's on, see
+/// <see cref="MakeMortgage"/>.
 /// </remarks>
 public sealed class Debt : AggregateRoot
 {
@@ -89,6 +91,23 @@ public sealed class Debt : AggregateRoot
     public DateOnly? PayOffGoal { get; private set; }
 
     /// <summary>
+    /// Whether it's a mortgage, see <see cref="MakeMortgage"/>.
+    /// </summary>
+    public bool IsMortgage { get; private set; }
+
+    /// <summary>
+    /// The day a mortgage's deal ends, when it would move onto the lender's standard rate. Null when it isn't a
+    /// mortgage or the user doesn't say.
+    /// </summary>
+    public DateOnly? DealEndsOn { get; private set; }
+
+    /// <summary>
+    /// The property asset a mortgage is on, its loan to value worked out from its value. Null when it isn't a mortgage,
+    /// the user doesn't say, or the asset was deleted.
+    /// </summary>
+    public Guid? PropertyId { get; private set; }
+
+    /// <summary>
     /// Changes what the user calls it.
     /// </summary>
     /// <param name="name">The new name, trimmed.</param>
@@ -159,4 +178,49 @@ public sealed class Debt : AggregateRoot
     /// </summary>
     /// <param name="payOffGoal">The day, or null for no goal.</param>
     public void SetPayOffGoal(DateOnly? payOffGoal) => PayOffGoal = payOffGoal;
+
+    /// <summary>
+    /// Says it's a mortgage, with when its deal ends and the property it's on.
+    /// </summary>
+    /// <param name="dealEndsOn">The day its deal ends, null when the user doesn't say.</param>
+    /// <param name="property">The property it's on, null when the user doesn't say.</param>
+    /// <exception cref="DomainRuleException">The asset isn't a property.</exception>
+    public void MakeMortgage(DateOnly? dealEndsOn, Asset? property)
+    {
+        if (property is not null && property.Kind != AssetKind.Property)
+        {
+            throw new DomainRuleException("A mortgage can only be on a property.");
+        }
+
+        IsMortgage = true;
+        DealEndsOn = dealEndsOn;
+        PropertyId = property?.Id;
+    }
+
+    /// <summary>
+    /// Says it isn't a mortgage, forgetting its deal end and property.
+    /// </summary>
+    public void MakeNotAMortgage()
+    {
+        IsMortgage = false;
+        DealEndsOn = null;
+        PropertyId = null;
+    }
+
+    /// <summary>
+    /// Forgets the property it's on when that's <paramref name="assetId"/>, which is being deleted. It stays a
+    /// mortgage.
+    /// </summary>
+    /// <param name="assetId">The deleted asset.</param>
+    /// <returns>Whether it was on it.</returns>
+    public bool UnlinkProperty(Guid assetId)
+    {
+        if (PropertyId != assetId)
+        {
+            return false;
+        }
+
+        PropertyId = null;
+        return true;
+    }
 }

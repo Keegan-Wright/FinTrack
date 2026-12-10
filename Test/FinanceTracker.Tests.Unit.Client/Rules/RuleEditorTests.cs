@@ -23,6 +23,9 @@ namespace FinanceTracker.Tests.Unit.Client.Rules;
 
 public class RuleEditorTests : ComponentTestBase
 {
+    private readonly IAssetsService _assetsService = Substitute.For<IAssetsService>();
+    private readonly List<FinanceTracker.Contracts.Assets.Asset> _assets = [];
+
     private static readonly Guid TagId = Guid.NewGuid();
     private static readonly Guid MemberId = Guid.NewGuid();
 
@@ -69,6 +72,9 @@ public class RuleEditorTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+        _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => _assets.ToAsyncEnumerable());
+        Services.AddSingleton(_assetsService);
         IPlacesService placesService = Substitute.For<IPlacesService>();
         placesService.GetKnownPlacesAsync(Arg.Any<CancellationToken>())
             .Returns(new KnownPlaces { Names = ["Bean Cafe", "Corner Shop"] });

@@ -30,9 +30,14 @@ public sealed class NameTakenException : Exception
     /// </summary>
     public const string SavedView = "saved view";
 
+    /// <summary>
+    /// <see cref="Kind"/> for the user's assets, e.g. their home or a pension.
+    /// </summary>
+    public const string Asset = "asset";
+
     /// <param name="kind">What's named, as it reads in a sentence, e.g. <c>savings goal</c>.</param>
     /// <param name="name">The name that's taken, as the user typed it.</param>
-    public NameTakenException(string kind, string name) : base($"You already have a {kind} called {name}")
+    public NameTakenException(string kind, string name) : base($"You already have {Article(kind)} {kind} called {name}")
     {
         Kind = kind;
         Name = name;
@@ -47,4 +52,18 @@ public sealed class NameTakenException : Exception
     /// The name that's taken.
     /// </summary>
     public string Name { get; }
+
+    /// <summary>
+    /// <c>an</c> before a vowel, e.g. <c>an asset</c>, otherwise <c>a</c>.
+    /// </summary>
+    /// <param name="kind">What's named.</param>
+    private static string Article(string kind)
+    {
+        if (kind.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(kind[0])))
+        {
+            return "an";
+        }
+
+        return "a";
+    }
 }

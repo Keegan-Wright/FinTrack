@@ -18,7 +18,8 @@
                     <MudText Typo="Typo.body2" Class="ft-shared-rule__text">@rule.Name</MudText>
                 }
                 <MudText Typo="Typo.caption" Class="mud-text-secondary ft-shared-rule__summary">
-                    @RuleText.Summary(rule, AccountNames, TagNames, BillNames, DebtNames, MemberNames)
+                    @RuleText.Summary(rule, AccountNames, TagNames, BillNames, DebtNames, MemberNames,
+                            AssetNames)
                 </MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary ft-shared-rule__text">
                     @OwnerText(rule)
@@ -66,6 +67,11 @@
     /// The debts the rules name, by id.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> DebtNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>
+    /// The assets the rules pay into, by id.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> AssetNames { get; set; } = new Dictionary<Guid, string>();
 
     /// <summary>
     /// The household members the rules split with, by id.

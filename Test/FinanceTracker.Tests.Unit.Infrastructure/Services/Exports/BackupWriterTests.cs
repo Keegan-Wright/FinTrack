@@ -13,6 +13,7 @@ using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Infrastructure.Common.Exports;
 using FinanceTracker.Infrastructure.Exports;
@@ -35,7 +36,7 @@ public class BackupWriterTests : UnitTestBase
         "settle-up.json",
         "saved-views.json",
         "calendar-events.json", "household.json", "pay.json",
-        "payday-allocation.json", "net-worth.json", "balance-history.json"
+        "payday-allocation.json", "net-worth.json", "assets.json", "tax-year.json", "balance-history.json"
     ];
 
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -242,9 +243,21 @@ public class BackupWriterTests : UnitTestBase
         netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
         netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+        IAssetsService assets = Substitute.For<IAssetsService>();
+        assets.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Contracts.Assets.Asset>());
+
+        ITaxYearService taxYear = Substitute.For<ITaxYearService>();
+        taxYear.GetTaxYearAsync(null, Arg.Any<CancellationToken>()).Returns(new TaxYearSummary
+        {
+            StartYear = 2026, Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsCurrent = true,
+            IsaAllowance = 20_000m, IsaPaidIn = 0m, IsaAccounts = [], SavingsAllowance = 1_000m, InterestEarned = 0m,
+            InterestAccounts = []
+        });
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, new FixedTimeProvider(Now), sections);
+            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, taxYear,
+            new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

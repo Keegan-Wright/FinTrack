@@ -1,6 +1,7 @@
 @page "/NetWorth"
 @* What the user has less what they owe, over time. Today's figure and how it's changed, a chart over the chosen range,
-   and the accounts, cards and debts that make it up. Days before FinTrack synced are worked out from transactions. *@
+   and the accounts, cards, debts and assets that make it up. Assets are added and valued on their own page. Days
+   before FinTrack synced are worked out from transactions. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts.NetWorth
@@ -36,7 +37,7 @@
                 </span>
                 · @NetWorthText.Change(History.ChangeThisYear, "year")
             </Stat>
-            <Stat Label="Assets" Value="@latest.Assets">Accounts in credit</Stat>
+            <Stat Label="Assets" Value="@latest.Assets">Accounts in credit and assets</Stat>
             <Stat Label="Liabilities" Value="@latest.Liabilities">Overdrafts, cards and debts</Stat>
         </StatStrip>
     }
@@ -45,7 +46,8 @@
         @if (Latest is null)
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Your net worth starts building up from your first sync. Connect a bank on the Accounts page.
+                Your net worth starts building up from your first sync. Connect a bank on the Accounts page, or add
+                something you own on the <MudLink Href="Assets" Typo="Typo.body2">Assets</MudLink> page.
             </MudText>
         }
         else
@@ -57,23 +59,31 @@
     @if (Latest is { } today)
     {
         <Section Title="What makes it up" Caption="@($"On {Day(today.Date)}, largest first")">
-            <div class="ft-list">
-                @foreach (NetWorthItem item in History!.Breakdown)
-                {
-                    <div class="ft-list__row">
-                        <MudIcon Icon="@NetWorthText.KindIcon(item.Kind)" Size="Size.Small" Class="mud-text-secondary"/>
-                        <div class="ft-list__main">
-                            <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @NetWorthText.KindName(item.Kind)
-                            </MudText>
+            <Actions>
+                <MudButton Href="Assets" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Home">Your assets
+                </MudButton>
+            </Actions>
+            <ChildContent>
+                <div class="ft-list">
+                    @foreach (NetWorthItem item in History!.Breakdown)
+                    {
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@NetWorthText.KindIcon(item.Kind)" Size="Size.Small"
+                                     Class="mud-text-secondary"/>
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @NetWorthText.KindName(item.Kind)
+                                </MudText>
+                            </div>
+                            <div class="ft-list__end">
+                                <MoneyText Value="@item.Amount" Signed="true"/>
+                            </div>
                         </div>
-                        <div class="ft-list__end">
-                            <MoneyText Value="@item.Amount" Signed="true"/>
-                        </div>
-                    </div>
-                }
-            </div>
+                    }
+                </div>
+            </ChildContent>
         </Section>
     }
 </div>

@@ -1,6 +1,7 @@
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -30,6 +31,7 @@ internal sealed class TransactionMapper
     private readonly Dictionary<Guid, string> _ruleNames;
     private readonly Dictionary<Guid, Bill> _bills;
     private readonly Dictionary<Guid, Debt> _debts;
+    private readonly Dictionary<Guid, Asset> _assets;
     private readonly List<SavingsGoal> _savingsGoals;
     private readonly TimeZoneInfo _timeZone;
     private readonly AccountsInView _view;
@@ -51,6 +53,7 @@ internal sealed class TransactionMapper
     /// <param name="ruleNames">The rules' names, by id.</param>
     /// <param name="bills">The bills, by id.</param>
     /// <param name="debts">The debts, by id.</param>
+    /// <param name="assets">The assets, by id.</param>
     /// <param name="savingsGoals">The savings goals tagged transactions count towards.</param>
     /// <param name="timeZone">Where the user is.</param>
     /// <param name="view">The accounts the user sees.</param>
@@ -60,8 +63,9 @@ internal sealed class TransactionMapper
     private TransactionMapper(IReadOnlyDictionary<Guid, string> customTags, Dictionary<Guid, string> accountNames,
         Dictionary<Guid, string> householdMemberNames, Dictionary<Guid, BankTransaction> partners,
         Dictionary<Guid, string> ruleNames, Dictionary<Guid, Bill> bills, Dictionary<Guid, Debt> debts,
-        List<SavingsGoal> savingsGoals, TimeZoneInfo timeZone, AccountsInView view, Dictionary<Guid, string> sharedBy,
-        Dictionary<Guid, string> ownerNames, Dictionary<Guid, Guid> partnerAccountOwners)
+        Dictionary<Guid, Asset> assets, List<SavingsGoal> savingsGoals, TimeZoneInfo timeZone, AccountsInView view,
+        Dictionary<Guid, string> sharedBy, Dictionary<Guid, string> ownerNames,
+        Dictionary<Guid, Guid> partnerAccountOwners)
     {
         _customTags = customTags;
         _accountNames = accountNames;
@@ -70,6 +74,7 @@ internal sealed class TransactionMapper
         _ruleNames = ruleNames;
         _bills = bills;
         _debts = debts;
+        _assets = assets;
         _savingsGoals = savingsGoals;
         _timeZone = timeZone;
         _view = view;
@@ -131,6 +136,9 @@ internal sealed class TransactionMapper
         Dictionary<Guid, Debt> debts = await LoadDebtsAsync(context, view.UserId, owners, transactions,
             cancellationToken);
 
+        Dictionary<Guid, Asset> assets = await LoadAssetsAsync(context, view.UserId, owners, transactions,
+            cancellationToken);
+
         // Only their own goals count transactions, sharing goals comes later
         List<SavingsGoal> savingsGoals = await LoadSavingsGoalsAsync(context, view.UserId, cancellationToken);
 
@@ -142,12 +150,13 @@ internal sealed class TransactionMapper
         Dictionary<Guid, string> ownerNames = await LoadOwnerNamesAsync(context, view.UserId,
             [
                 .. bills.Values.Select(static x => x.UserId), .. debts.Values.Select(static x => x.UserId),
+                .. assets.Values.Select(static x => x.UserId),
                 .. partnerAccountOwners.Values
             ],
             cancellationToken);
 
         return new TransactionMapper(customTags, accountNames, householdMemberNames, partners, ruleNames, bills,
-            debts, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners);
+            debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners);
     }
 
     /// <summary>
@@ -233,6 +242,7 @@ internal sealed class TransactionMapper
         if (!transactions.Any(static x => x.RuleTags.Count > 0 || x.Transfer?.RuleId is not null ||
                                           x.BillPayment?.RuleId is not null ||
                                           x.DebtPayment?.RuleId is not null ||
+                                          x.AssetPayment?.RuleId is not null ||
                                           x.SplitRuleId is not null || x.NoteRuleId is not null ||
                                           x.HiddenClassifications.Any(static hidden => !hidden.HiddenByUser)))
         {
@@ -308,6 +318,31 @@ internal sealed class TransactionMapper
     }
 
     /// <summary>
+    /// The owners' assets, and those shared with the user, by id, for their names and whose they are, empty when none
+    /// of <paramref name="transactions"/> is linked to an asset.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="owners">The owners of the transactions.</param>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, Asset>> LoadAssetsAsync(FinanceTrackerContext context, Guid userId,
+        List<Guid> owners, IReadOnlyCollection<BankTransaction> transactions, CancellationToken cancellationToken)
+    {
+        if (!transactions.Any(static x => x.AssetPayment?.AssetId is not null))
+        {
+            return [];
+        }
+
+        // Names are encrypted, so they're read whole and decrypted
+        IQueryable<Guid> shared = context.SharedWith(userId, ShareItemType.Asset);
+        List<Asset> assets = await context.Assets.OwnedByAnyOrShared(owners, shared).AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return assets.ToDictionary(static x => x.Id);
+    }
+
+    /// <summary>
     /// The other halves of <paramref name="transactions"/>' transfers by id, the ones among them included and the
     /// rest loaded.
     /// </summary>
@@ -363,6 +398,7 @@ internal sealed class TransactionMapper
         Transfer = TransferOf(transaction),
         Bill = ToContract(transaction.BillPayment),
         Debt = ToContract(transaction.DebtPayment),
+        Asset = ToContract(transaction.AssetPayment),
         TagsFromRules = transaction.RuleTags
             .Where(x => _customTags.ContainsKey(x.ClassificationId))
             .Select(x => new TransactionRuleTag
@@ -381,6 +417,7 @@ internal sealed class TransactionMapper
             })
             .ToList(),
         Note = transaction.Note,
+        IsInterest = transaction.IsInterest,
         NoteRuleName = transaction.NoteRuleId is { } noteRuleId ? _ruleNames.GetValueOrDefault(noteRuleId) : null,
         SplitRuleName = transaction.SplitRuleId is { } splitRuleId ? _ruleNames.GetValueOrDefault(splitRuleId) : null,
         CustomTags = transaction.CustomClassificationIds
@@ -546,6 +583,28 @@ internal sealed class TransactionMapper
             DecidedBy = DebtMapper.DecidedBy(payment.Source),
             RuleName = payment.RuleId is { } ruleId ? _ruleNames.GetValueOrDefault(ruleId) : null,
             OwnerName = OwnerName(debt?.UserId)
+        };
+    }
+
+    /// <summary>
+    /// The asset a transaction paid into or took money out of as the API sends it, null when nothing's decided.
+    /// </summary>
+    /// <param name="payment">The decision, null for none.</param>
+    private TransactionAsset? ToContract(AssetPayment? payment)
+    {
+        if (payment is null)
+        {
+            return null;
+        }
+
+        Asset? asset = payment.AssetId is { } assetId ? _assets.GetValueOrDefault(assetId) : null;
+        return new TransactionAsset
+        {
+            AssetId = payment.AssetId,
+            AssetName = asset?.Name,
+            DecidedBy = DebtMapper.DecidedBy(payment.Source),
+            RuleName = payment.RuleId is { } ruleId ? _ruleNames.GetValueOrDefault(ruleId) : null,
+            OwnerName = OwnerName(asset?.UserId)
         };
     }
 }

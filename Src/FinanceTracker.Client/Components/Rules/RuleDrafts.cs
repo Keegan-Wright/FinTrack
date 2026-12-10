@@ -53,7 +53,8 @@ public static class RuleDrafts
                 DebtId = x.DebtId,
                 Percent = x.Percent,
                 HouseholdMemberId = x.HouseholdMemberId,
-                Note = x.Note
+                Note = x.Note,
+                AssetId = x.AssetId
             })
             .ToList()
     };

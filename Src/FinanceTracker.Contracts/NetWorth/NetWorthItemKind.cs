@@ -18,5 +18,10 @@ public enum NetWorthItemKind
     /// <summary>
     /// A debt not linked to an account.
     /// </summary>
-    Debt
+    Debt,
+
+    /// <summary>
+    /// Something the user owns that isn't synced, e.g. their home, at the value they gave it.
+    /// </summary>
+    Asset
 }

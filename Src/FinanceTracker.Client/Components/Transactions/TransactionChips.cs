@@ -1,4 +1,5 @@
 using FinanceTracker.Client.Components.Bills;
+using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Client.Components.Debts;
 using FinanceTracker.Client.Components.Rules;
 using FinanceTracker.Contracts.Transactions;
@@ -13,7 +14,8 @@ namespace FinanceTracker.Client.Components.Transactions;
 public static class TransactionChips
 {
     /// <param name="transaction">The transaction.</param>
-    /// <param name="linksOnly">Only the bill, subscription, debt, goals and split, for the compact phone list.</param>
+    /// <param name="linksOnly">Only the bill, subscription, debt, asset, goals and split, for the compact phone list.
+    /// </param>
     public static IReadOnlyList<TransactionChip> For(Transaction transaction, bool linksOnly = false)
     {
         List<TransactionChip> chips = [];
@@ -26,6 +28,11 @@ public static class TransactionChips
         if (Debt(transaction.Debt) is { } debt)
         {
             chips.Add(debt);
+        }
+
+        if (Asset(transaction.Asset, transaction.Amount) is { } asset)
+        {
+            chips.Add(asset);
         }
 
         chips.AddRange(transaction.SavingsGoals.Select(Goal));
@@ -91,6 +98,26 @@ public static class TransactionChips
         string? href = debt.OwnerName is null ? $"Debts/{debtId}" : null;
         return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.CreditScore, href,
             $"Pays off {name}, {reason}");
+    }
+
+    /// <summary>
+    /// Null when it's for no asset, or the user said it's for none.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    /// <param name="amount">The transaction's amount, which says whether money went in or came out.</param>
+    private static TransactionChip? Asset(TransactionAsset? asset, decimal amount)
+    {
+        if (asset?.AssetName is not { } name || asset.AssetId is not { } assetId)
+        {
+            return null;
+        }
+
+        string reason = LowerFirst(AssetText.Reason(asset));
+
+        // Another person's asset may only be named here, not shared with the user, so it has no page to open
+        string? href = asset.OwnerName is null ? $"Assets/{assetId}" : null;
+        return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.Home, href,
+            $"{AssetText.Direction(amount)} {name}, {reason}");
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using FinanceTracker.Client.Components.TaxYears;
 using MudBlazor;
 
 namespace FinanceTracker.Client.Components.Transactions;
@@ -8,8 +9,8 @@ namespace FinanceTracker.Client.Components.Transactions;
 public static class DateRangePresets
 {
     /// <summary>
-    /// This month, last month, the last 3 months and this year, each ending today (last month ends on its last day).
-    /// Each is a <see cref="PresetDateRange"/>.
+    /// This month, last month, the last 3 months, this year and this tax year, each ending today, and last month and
+    /// last tax year, which end on their last day. Each is a <see cref="PresetDateRange"/>.
     /// </summary>
     /// <param name="today">Today where the user is.</param>
     public static IReadOnlyList<(string Label, DateRange Range)> For(DateTime today) =>
@@ -31,6 +32,7 @@ public static class DateRangePresets
     {
         DateTime day = today.Date;
         DateTime monthStart = new(day.Year, day.Month, 1);
+        int taxYear = TaxYearDates.StartYearOf(DateOnly.FromDateTime(day));
         return
         [
             new PresetDateRange(ActiveTransactionFilters.RecentPeriod, "Last 30 days", day.AddDays(-ActiveTransactionFilters.RecentDays),
@@ -38,7 +40,16 @@ public static class DateRangePresets
             new PresetDateRange("this-month", "This month", monthStart, day),
             new PresetDateRange("last-month", "Last month", monthStart.AddMonths(-1), monthStart.AddDays(-1)),
             new PresetDateRange("last-3-months", "Last 3 months", day.AddMonths(-3), day),
-            new PresetDateRange("this-year", "This year", new DateTime(day.Year, 1, 1), day)
+            new PresetDateRange("this-year", "This year", new DateTime(day.Year, 1, 1), day),
+            new PresetDateRange("this-tax-year", "This tax year", Day(TaxYearDates.Start(taxYear)), day),
+            new PresetDateRange("last-tax-year", "Last tax year", Day(TaxYearDates.Start(taxYear - 1)),
+                Day(TaxYearDates.End(taxYear - 1)))
         ];
     }
+
+    /// <summary>
+    /// <paramref name="day"/> at midnight, as the date picker holds days.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
 }

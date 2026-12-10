@@ -68,6 +68,37 @@ public class Debt
     public DateOnly? PayOffGoal { get; init; }
 
     /// <summary>
+    /// Whether it's a mortgage.
+    /// </summary>
+    [Description("Whether the debt is a mortgage")]
+    public bool IsMortgage { get; init; }
+
+    /// <summary>
+    /// The day a mortgage's deal ends, null when it isn't one or the user doesn't say.
+    /// </summary>
+    [Description("When the mortgage's deal ends and it moves onto the lender's standard rate")]
+    public DateOnly? DealEndsOn { get; init; }
+
+    /// <summary>
+    /// The property asset a mortgage is on, null when it isn't one or the user doesn't say.
+    /// </summary>
+    [Description("The property asset the mortgage is on")]
+    public Guid? PropertyId { get; init; }
+
+    /// <summary>
+    /// The property's name, null when it's on none or the user can't see it.
+    /// </summary>
+    [Description("The name of the property the mortgage is on")]
+    public string? PropertyName { get; init; }
+
+    /// <summary>
+    /// What's owed against the property's value, null when it's on none the user can see.
+    /// </summary>
+    [Description("What's owed as a share of the property's value, and how much more to pay off to reach the next "
+                 + "band down")]
+    public DebtLoanToValue? LoanToValue { get; init; }
+
+    /// <summary>
     /// What's owed today.
     /// </summary>
     [Description("What's owed today")]

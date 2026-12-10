@@ -18,10 +18,11 @@ internal static class DebtMapper
     /// <param name="debt">The debt.</param>
     /// <param name="accountName">The linked account's name, null when it isn't linked.</param>
     /// <param name="progress">How it's doing.</param>
+    /// <param name="property">The property a mortgage is on, null when it's on none the user can see.</param>
     /// <param name="sharedBy">Whoever shares it with the user, null when it's theirs.</param>
     /// <param name="canChange">Whether the user can edit it.</param>
     public static Debt ToContract(DomainDebt debt, string? accountName, DebtProgress progress,
-        string? sharedBy = null, bool canChange = true) => new()
+        DebtProperty? property, string? sharedBy = null, bool canChange = true) => new()
     {
         Id = debt.Id,
         Name = debt.Name,
@@ -33,6 +34,11 @@ internal static class DebtMapper
         AccountId = debt.AccountId,
         AccountName = accountName,
         PayOffGoal = debt.PayOffGoal,
+        IsMortgage = debt.IsMortgage,
+        DealEndsOn = debt.DealEndsOn,
+        PropertyId = debt.PropertyId,
+        PropertyName = property?.Name,
+        LoanToValue = ToContract(property, progress.Owed),
         Owed = progress.Owed,
         Paid = progress.Paid,
         PaidOffPercent = progress.PaidOffPercent,
@@ -41,6 +47,27 @@ internal static class DebtMapper
         SharedBy = sharedBy,
         CanChange = canChange
     };
+
+    /// <summary>
+    /// What's owed against the property's value, null when there's no property or it's worth nothing.
+    /// </summary>
+    /// <param name="property">The property, null for none.</param>
+    /// <param name="owed">What's owed today.</param>
+    public static DebtLoanToValue? ToContract(DebtProperty? property, decimal owed)
+    {
+        if (property is null || LoanToValue.Of(owed, property.Value) is not { } loanToValue)
+        {
+            return null;
+        }
+
+        return new DebtLoanToValue
+        {
+            Percent = loanToValue.Percent,
+            PropertyValue = property.Value,
+            NextBand = loanToValue.NextBand,
+            ToNextBand = loanToValue.ToNextBand
+        };
+    }
 
     public static DebtForecast ToContract(DomainDebtForecast forecast) => new()
     {

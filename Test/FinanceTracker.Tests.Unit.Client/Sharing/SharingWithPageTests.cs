@@ -89,7 +89,8 @@ public class SharingWithPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("@sam · linked since");
             await Assert.That(tabs).IsEquivalentTo(
                 [
-                    "Accounts · 1/3", "Tags · 1/2", "Rules · 0/1", "Bills · 1/1", "Debts · 1/1", "Budgets", "Goals",
+                    "Accounts · 1/3", "Tags · 1/2", "Rules · 0/1", "Bills · 1/1", "Debts · 1/1", "Assets", "Budgets",
+                    "Goals",
                     "Events",
                     "Views",
                     "From Sam"

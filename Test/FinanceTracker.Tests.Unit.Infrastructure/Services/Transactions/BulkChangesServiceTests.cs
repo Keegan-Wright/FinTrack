@@ -1,6 +1,7 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -279,6 +280,44 @@ public class BulkChangesServiceTests : InfrastructureTestBase
             await Assert.That(changed.Changed).IsEqualTo(2);
             await Assert.That(saved[Id("coffee")].PaysDebt(Scenario.DebtMappings["card"])).IsTrue();
             await Assert.That(saved[Id("lunch")].PaysDebt(Scenario.DebtMappings["card"])).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task PayIntoAsset_LinksEach_ButNotToAnAssetTheyCantChange()
+    {
+        // Arrange
+        Guid pension;
+        Guid theirs;
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            Asset own = new(Scenario.UserMappings[Sam], "Pension", AssetKind.Pension, 40_000m,
+                new DateOnly(2026, 1, 1), null);
+            Asset other = new(Scenario.UserMappings[Alex], "Home", AssetKind.Property, 250_000m,
+                new DateOnly(2026, 1, 1), null);
+            context.Assets.AddRange(own, other);
+            await context.SaveChangesAsync(CancellationToken);
+            pension = own.Id;
+            theirs = other.Id;
+        }
+
+        // Act
+        ChangedTransactions changed = await ChangeAsync(Sam, new ChangeTransactions
+        {
+            TransactionIds = [Id("coffee"), Id("lunch")], Change = BulkChange.PayIntoAsset, AssetId = pension
+        });
+
+        // Assert
+        Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.Changed).IsEqualTo(2);
+            await Assert.That(saved[Id("coffee")].PaysIntoAsset(pension)).IsTrue();
+            await Assert.That(saved[Id("lunch")].PaysIntoAsset(pension)).IsTrue();
+            await Assert.That(() => ChangeAsync(Sam, new ChangeTransactions
+            {
+                TransactionIds = [Id("coffee")], Change = BulkChange.PayIntoAsset, AssetId = theirs
+            })).Throws<NotFoundException>();
         }
     }
 

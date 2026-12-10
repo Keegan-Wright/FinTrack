@@ -97,6 +97,8 @@ internal static class RulePreviewer
             BillAfter = NameOf(after.BillId, names.Bills),
             DebtBefore = NameOf(before.DebtId, names.Debts),
             DebtAfter = NameOf(after.DebtId, names.Debts),
+            AssetBefore = NameOf(before.AssetId, names.Assets),
+            AssetAfter = NameOf(after.AssetId, names.Assets),
             SplitChanged = !before.Splits.SequenceEqual(after.Splits),
             SplitAfter = after.Splits.Select(x => ToContract(x, names)).ToList(),
             NoteBefore = before.Note,

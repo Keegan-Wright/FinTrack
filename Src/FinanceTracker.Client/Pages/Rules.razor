@@ -3,6 +3,7 @@
 @using FinanceTracker.Client.Components.Rules
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Debts
 @using FinanceTracker.Contracts.HouseholdMember
 @using FinanceTracker.Contracts.Rules
@@ -16,6 +17,7 @@
 @inject IClassificationService ClassificationService
 @inject IBillsService BillsService
 @inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
 @inject IHouseholdMemberService HouseholdMemberService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -48,8 +50,8 @@
         else
         {
             <RuleList Rules="@OwnRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                      DebtNames="@DebtNames" MemberNames="@MemberNames" OnReorder="@ReorderAsync" OnToggle="@ToggleAsync"
-                      OnDelete="@DeleteAsync"/>
+                      DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
+                      OnReorder="@ReorderAsync" OnToggle="@ToggleAsync" OnDelete="@DeleteAsync"/>
         }
     </Section>
 
@@ -57,7 +59,8 @@
     {
         <Section Title="Shared with you" Caption="Each runs on the accounts its owner can change, after their own rules">
             <SharedRuleList Rules="@SharedRules" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                            DebtNames="@DebtNames" MemberNames="@MemberNames" OnToggle="@ToggleAsync"/>
+                            DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
+                            OnToggle="@ToggleAsync"/>
         </Section>
     }
 }
@@ -95,6 +98,12 @@
     public List<Debt>? DebtList { get; set; }
 
     /// <summary>
+    /// The user's assets, for actions that pay into one.
+    /// </summary>
+    [PersistentState]
+    public List<Asset>? AssetList { get; set; }
+
+    /// <summary>
     /// The user's household members, for who rules split with.
     /// </summary>
     [PersistentState]
@@ -104,7 +113,7 @@
     /// Whether the rules and everything they name have loaded.
     /// </summary>
     private bool Loaded => RuleList is not null && Accounts is not null && Tags is not null && BillList is not null &&
-                           DebtList is not null && Members is not null;
+                           DebtList is not null && AssetList is not null && Members is not null;
 
     /// <summary>
     /// The user's own rules.
@@ -142,6 +151,12 @@
         WithSharedNames((DebtList ?? []).ToDictionary(static x => x.Id, static x => x.Name));
 
     /// <summary>
+    /// The assets the rules name, by id.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, string> AssetNames =>
+        WithSharedNames((AssetList ?? []).ToDictionary(static x => x.Id, static x => x.Name));
+
+    /// <summary>
     /// The household members the rules split with, by id.
     /// </summary>
     private IReadOnlyDictionary<Guid, string> MemberNames =>
@@ -168,6 +183,8 @@
             BillsService.GetBillsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
         DebtList = await LoadOnceAsync(DebtList, "Loading your rules", cancellationToken =>
             DebtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+        AssetList = await LoadOnceAsync(AssetList, "Loading your rules", cancellationToken =>
+            AssetsService.GetAssetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
         Members = await LoadOnceAsync(Members, "Loading your rules", cancellationToken =>
             HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
     }

@@ -50,6 +50,8 @@ public static class NotificationKindText
         NotificationKind.MoneyCameBack => "Money you expect back coming in",
         NotificationKind.SettledUp => "Someone settling up with you",
         NotificationKind.SettleUpPaymentSeen => "A payment that may settle up with someone",
+        NotificationKind.AssetValueDue => "An asset due a new value",
+        NotificationKind.MortgageDealEnds => "A mortgage deal ending in 3 months",
         _ => kind.ToString()
     };
 
@@ -90,6 +92,8 @@ public static class NotificationKindText
         NotificationKind.MoneyCameBack => Icons.Material.Outlined.Savings,
         NotificationKind.SettledUp => Icons.Material.Outlined.Handshake,
         NotificationKind.SettleUpPaymentSeen => Icons.Material.Outlined.Handshake,
+        NotificationKind.AssetValueDue => Icons.Material.Outlined.Update,
+        NotificationKind.MortgageDealEnds => Icons.Material.Outlined.House,
         _ => Icons.Material.Outlined.Notifications
     };
 }

@@ -1,0 +1,13 @@
+/* The value with its remove button beside it */
+.ft-asset-value__end {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* The mortgages equity is worked out from, wrapping on a phone */
+.ft-asset-details__mortgages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}

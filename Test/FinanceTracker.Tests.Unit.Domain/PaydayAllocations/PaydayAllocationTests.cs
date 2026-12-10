@@ -192,6 +192,53 @@ public class PaydayAllocationTests
     }
 
     [Test]
+    public async Task ReplaceLines_ElsewhereIntoAnAsset_IsKept()
+    {
+        // Arrange
+        PaydayAllocation allocation = Allocation();
+        Guid pension = Guid.NewGuid();
+
+        // Act
+        allocation.ReplaceLines([Pension(pension)]);
+
+        // Assert
+        await Assert.That(allocation.Lines[0].TargetId).IsEqualTo(pension);
+    }
+
+    [Test]
+    public async Task RemoveDeletedAsset_TakesItOffItsLines_LeavingThemGoingElsewhere()
+    {
+        // Arrange
+        PaydayAllocation allocation = Allocation();
+        Guid pension = Guid.NewGuid();
+        Guid isa = Guid.NewGuid();
+        allocation.ReplaceLines([Pension(pension), Pension(isa)]);
+
+        // Act
+        bool removed = allocation.RemoveDeletedAsset(pension);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(removed).IsTrue();
+            await Assert.That(allocation.Lines[0].TargetId).IsNull();
+            await Assert.That(allocation.Lines[0].Name).IsEqualTo("Pension top-up");
+            await Assert.That(allocation.Lines[1].TargetId).IsEqualTo(isa);
+        }
+    }
+
+    [Test]
+    public async Task RemoveDeletedAsset_NoLineForIt_ChangesNothing()
+    {
+        // Arrange
+        PaydayAllocation allocation = Allocation();
+        allocation.ReplaceLines([Pension(Guid.NewGuid())]);
+
+        // Act, Assert
+        await Assert.That(allocation.RemoveDeletedAsset(Guid.NewGuid())).IsFalse();
+    }
+
+    [Test]
     public async Task ReplaceLines_ElsewhereWithoutAName_Throws()
     {
         // Act, Assert
@@ -279,6 +326,12 @@ public class PaydayAllocationTests
     }
 
     private static PaydayAllocation Allocation() => new(UserId, Current, AllocationBasis.Pay, fixedAmount: null);
+
+    private static AllocationLine Pension(Guid assetId) => Line(AllocationLineKind.Elsewhere) with
+    {
+        TargetId = assetId, Name = "Pension top-up", Destination = AllocationDestination.OffFinTrack,
+        Amount = AllocationAmount.Fixed, Value = 200m
+    };
 
     private static AllocationLine Line(AllocationLineKind kind) => new(Guid.NewGuid(), kind, TargetId: null,
         Name: null, AllocationDestination.StaysInAccount, DestinationAccountId: null, AllocationAmount.Suggested,

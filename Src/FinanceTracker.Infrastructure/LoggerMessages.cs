@@ -337,6 +337,20 @@ public static partial class LoggerMessages
     public static partial void LogDeletedDebt(this ILogger logger, Guid userId, Guid debtId, int payments, int rules);
 
     /// <summary>
+    /// Logs at information: <c>Deleted asset {assetId} for user {userId}, {payments} payments and {rules} rules no
+    /// longer pay into it</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="assetId">The asset.</param>
+    /// <param name="payments">How many payments.</param>
+    /// <param name="rules">How many rules.</param>
+    [LoggerMessage(LogLevel.Information,
+        "Deleted asset {assetId} for user {userId}, {payments} payments and {rules} rules no longer pay into it")]
+    public static partial void LogDeletedAsset(this ILogger logger, Guid userId, Guid assetId, int payments,
+        int rules);
+
+    /// <summary>
     /// Logs at information: <c>Notified user {userId} of {kind} with notification {notificationId}: in app {inApp},
     /// emailed {emailed}, webhook {webhook}</c>.
     /// </summary>

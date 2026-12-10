@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Common;
@@ -18,6 +19,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// The bank's category for a card purchase, see <see cref="IsRefund"/>.
     /// </summary>
     private const string PurchaseCategory = "PURCHASE";
+
+    /// <summary>
+    /// The bank's category for interest, paid or charged, see <see cref="IsInterest"/>.
+    /// </summary>
+    private const string InterestCategory = "INTEREST";
 
     /// <summary>
     /// The longest <see cref="Note"/>.
@@ -140,6 +146,12 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     public DebtPayment? DebtPayment { get; private set; }
 
     /// <summary>
+    /// Whether this is money paid into an <see cref="Asset"/> or taken out of one, null until a rule or the user
+    /// decides.
+    /// </summary>
+    public AssetPayment? AssetPayment { get; private set; }
+
+    /// <summary>
     /// Whether the transaction belongs in income and spending totals, every transaction does unless it's decided to
     /// be a transfer.
     /// </summary>
@@ -151,6 +163,47 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// </summary>
     public bool IsRefund =>
         Amount > 0 && string.Equals(Category, PurchaseCategory, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the user says it's interest earned, or isn't, null to go by the bank's category.
+    /// </summary>
+    public bool? InterestChosen { get; private set; }
+
+    /// <summary>
+    /// Whether it's interest earned, as the user says or else as the bank's category says. Only money in, as
+    /// interest charged comes under the same category.
+    /// </summary>
+    public bool IsInterest => InterestChosen ?? IsInterestByBank;
+
+    /// <summary>
+    /// Whether the bank's category says it's interest earned.
+    /// </summary>
+    private bool IsInterestByBank =>
+        Amount > 0 && string.Equals(Category, InterestCategory, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Records whether it's interest earned. The same as the bank's category goes back to following it.
+    /// </summary>
+    /// <param name="isInterest">Whether it's interest earned.</param>
+    /// <returns>Whether that changed.</returns>
+    /// <exception cref="DomainRuleException">It's money out, which can't be interest earned.</exception>
+    public bool ChooseInterest(bool isInterest)
+    {
+        if (isInterest && Amount <= 0)
+        {
+            throw new DomainRuleException("Only money in can be interest earned.");
+        }
+
+        bool? chosen = isInterest;
+        if (isInterest == IsInterestByBank)
+        {
+            chosen = null;
+        }
+
+        bool changed = chosen != InterestChosen;
+        InterestChosen = chosen;
+        return changed;
+    }
 
     /// <summary>
     /// Tags supplied by the provider, all of them. Rules look at these, the user sees
@@ -548,6 +601,59 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     }
 
     /// <summary>
+    /// Whether this is money paid into <paramref name="assetId"/> or taken out of it.
+    /// </summary>
+    /// <param name="assetId">The asset to check.</param>
+    public bool PaysIntoAsset(Guid assetId) => AssetPayment?.AssetId == assetId;
+
+    /// <summary>
+    /// The user says this is money paid into <paramref name="asset"/>, or taken out of it, which rules then leave
+    /// alone.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    /// <param name="by">Who says so, the owner or someone they let change it. Only their own assets can be used, or
+    /// one shared with them.</param>
+    /// <param name="decidedAt">When they said so.</param>
+    /// <param name="sharedWithThem">Whether the asset is shared with <paramref name="by"/>.</param>
+    /// <exception cref="DomainRuleException">The asset is neither <paramref name="by"/>'s nor shared with them.
+    /// </exception>
+    public void PayIntoAsset(Asset asset, Guid by, DateTime decidedAt, bool sharedWithThem = false)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.UserId != by && !sharedWithThem)
+        {
+            throw new DomainRuleException("Cannot link another user's asset to this transaction.");
+        }
+
+        EnsureEitherOfTheirs(asset.UserId, by, "asset");
+
+        AssetPayment = new AssetPayment(asset.Id, DecisionSource.User, decidedAt);
+    }
+
+    /// <summary>
+    /// The user says this is for no asset, which rules then leave alone.
+    /// </summary>
+    /// <param name="decidedAt">When they said so.</param>
+    public void PayIntoNoAsset(DateTime decidedAt) =>
+        AssetPayment = new AssetPayment(null, DecisionSource.User, decidedAt);
+
+    /// <summary>
+    /// Drops the link to an asset being deleted, whoever decided it.
+    /// </summary>
+    /// <param name="assetId">The asset being deleted.</param>
+    /// <returns>Whether it was linked to the asset.</returns>
+    public bool RemoveDeletedAsset(Guid assetId)
+    {
+        if (!PaysIntoAsset(assetId))
+        {
+            return false;
+        }
+
+        AssetPayment = null;
+        return true;
+    }
+
+    /// <summary>
     /// The user tags the transaction, which from now on rules leave its tags alone, see <see cref="TagsSetByUser"/>.
     /// </summary>
     /// <param name="classification">The tag to add.</param>
@@ -814,14 +920,15 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     }
 
     /// <summary>
-    /// Whether rule <paramref name="ruleId"/> added one of its tags, gave its transfer answer or said which bill or
-    /// debt it pays, so re-applying the rules here can take back what that rule no longer gives.
+    /// Whether rule <paramref name="ruleId"/> added one of its tags, gave its transfer answer or said which bill,
+    /// debt or asset it pays, so re-applying the rules here can take back what that rule no longer gives.
     /// </summary>
     /// <param name="ruleId">The rule to check.</param>
     public bool WasDecidedBy(Guid ruleId) =>
         _ruleTags.Exists(x => x.RuleId == ruleId) || Transfer?.RuleId == ruleId ||
         _hiddenClassifications.Exists(x => x.RuleId == ruleId) || BillPayment?.RuleId == ruleId ||
-        DebtPayment?.RuleId == ruleId || SplitRuleId == ruleId || NoteRuleId == ruleId;
+        DebtPayment?.RuleId == ruleId || AssetPayment?.RuleId == ruleId || SplitRuleId == ruleId ||
+        NoteRuleId == ruleId;
 
     /// <summary>
     /// Hides one of the bank's classifications by hand. A rule hiding it too no longer counts, the user's stands.
@@ -870,9 +977,9 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
 
     /// <summary>
     /// Records what the user's rules decided, from <see cref="RuleEvaluator.Evaluate"/>. Tags, a transfer answer, a
-    /// bill, a debt, a split and a note a rule gave before but no longer does are removed, so editing or disabling a
-    /// rule undoes what it did. Tags and splits are left alone once <see cref="TagsSetByUser"/>, the note once
-    /// <see cref="NoteSetByUser"/>, and the user's transfer, bill and debt decisions are never replaced.
+    /// bill, a debt, an asset, a split and a note a rule gave before but no longer does are removed, so editing or
+    /// disabling a rule undoes what it did. Tags and splits are left alone once <see cref="TagsSetByUser"/>, the note
+    /// once <see cref="NoteSetByUser"/>, and the user's transfer, bill, debt and asset decisions are never replaced.
     /// </summary>
     /// <param name="outcome">What the rules decided.</param>
     /// <param name="decidedAt">When they decided.</param>
@@ -889,9 +996,10 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         bool hiddenChanged = ApplyRuleHiding(outcome.HiddenClassifications);
         bool billChanged = ApplyRuleBill(outcome.Bill, decidedAt);
         bool debtChanged = ApplyRuleDebt(outcome.Debt, decidedAt);
+        bool assetChanged = ApplyRuleAsset(outcome.Asset, decidedAt);
 
         return splitChanged || tagsChanged || noteChanged || transferChanged || hiddenChanged || billChanged ||
-               debtChanged;
+               debtChanged || assetChanged;
     }
 
     /// <summary>
@@ -1030,6 +1138,41 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         }
 
         DebtPayment = payment;
+        return true;
+    }
+
+    /// <summary>
+    /// Records the asset the rules say it's paid into, or takes back a rule's earlier answer when they no longer say.
+    /// </summary>
+    /// <param name="asset">The asset the rules say, null for none.</param>
+    /// <param name="decidedAt">When they decided.</param>
+    /// <returns>Whether it changed.</returns>
+    private bool ApplyRuleAsset(RuleAsset? asset, DateTime decidedAt)
+    {
+        if (asset is null)
+        {
+            // Only a rule's own answer is taken back, the user's stays
+            if (AssetPayment?.Source != DecisionSource.Rule)
+            {
+                return false;
+            }
+
+            AssetPayment = null;
+            return true;
+        }
+
+        if (AssetPayment?.Source == DecisionSource.User)
+        {
+            return false;
+        }
+
+        AssetPayment payment = AssetPayment.FromRule(asset.AssetId, asset.RuleId, decidedAt);
+        if (payment.IsSameAs(AssetPayment))
+        {
+            return false;
+        }
+
+        AssetPayment = payment;
         return true;
     }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceTracker.Client.Components.TaxYears;
 using FinanceTracker.Contracts.Reviews;
 
 namespace FinanceTracker.Client.Components.Reviews;
@@ -9,25 +10,15 @@ namespace FinanceTracker.Client.Components.Reviews;
 public static class YearReviewText
 {
     /// <summary>
-    /// The month a UK tax year starts in.
-    /// </summary>
-    private const int TaxYearMonth = 4;
-
-    /// <summary>
-    /// The day a UK tax year starts on.
-    /// </summary>
-    private const int TaxYearDay = 6;
-
-    /// <summary>
     /// The year <paramref name="day"/> is in, the year a tax year starts in for one.
     /// </summary>
     /// <param name="day">The day.</param>
     /// <param name="taxYear">Whether it's the tax year.</param>
     public static int YearContaining(DateOnly day, bool taxYear)
     {
-        if (taxYear && day < new DateOnly(day.Year, TaxYearMonth, TaxYearDay))
+        if (taxYear)
         {
-            return day.Year - 1;
+            return TaxYearDates.StartYearOf(day);
         }
 
         return day.Year;

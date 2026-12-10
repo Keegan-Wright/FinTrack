@@ -1,0 +1,31 @@
+.ft-tax-year__picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ft-tax-year__picker ::deep .ft-tax-year__label {
+    min-width: 6em;
+    text-align: center;
+}
+
+/* The two allowances side by side once there's room, stacked on phones and tablets */
+.ft-tax-year__pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+@media (min-width: 960px) {
+    .ft-tax-year__pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Where to mark ISAs, wrapping onto two lines on a phone */
+.ft-tax-year__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}

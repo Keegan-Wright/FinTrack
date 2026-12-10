@@ -14,9 +14,9 @@ public class NetWorthPoint
     public DateOnly Date { get; init; }
 
     /// <summary>
-    /// The accounts in credit.
+    /// The accounts in credit and the assets.
     /// </summary>
-    [Description("The accounts in credit")]
+    [Description("The accounts in credit and the assets")]
     public decimal Assets { get; init; }
 
     /// <summary>

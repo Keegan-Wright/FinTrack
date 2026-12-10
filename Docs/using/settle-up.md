@@ -66,8 +66,8 @@ and choose **This is** them, to settle up from your side too.
 
 **Sharing** has a **Recent activity** list of what the people you share with changed of yours, such as "Sam Smith
 changed 3 of your transactions" or "Sam Smith changed the Food budget". That's whatever you shared with changes
-allowed: transactions on a shared account, tags, bills, debts, rules, budgets, savings goals, calendar events and
-saved views.
+allowed: transactions on a shared account, tags, bills, debts, rules, budgets, savings goals, calendar events, saved
+views and assets.
 A day's changes of one kind are one line. It's kept for 90 days.
 
 What rules do isn't listed, as a transaction already says which rule changed it.

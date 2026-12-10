@@ -54,6 +54,18 @@
                     }
                 </MudSelect>
             }
+            else if (Change == BulkChange.PayIntoAsset)
+            {
+                <MudSelect T="Guid" Label="Asset" @bind-Value="_assetId"
+                           ToStringFunc="@(id => NameOf(AssetChoices, id, "No asset"))"
+                           HelperText="Money out adds to its value, money in takes value off">
+                    <MudSelectItem T="Guid" Value="@Guid.Empty">No asset</MudSelectItem>
+                    @foreach (TransactionLinkFilter asset in AssetChoices)
+                    {
+                        <MudSelectItem T="Guid" Value="@asset.Id">@asset.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             else if (Change == BulkChange.ExpectMoneyBack)
             {
                 <MudTextField T="string" @bind-Value="_from" Label="Who from" MaxLength="@ExpectMoneyBack.MaxFromLength"
@@ -106,9 +118,15 @@
     /// </summary>
     [Parameter] public IReadOnlyList<TransactionLinkFilter> Debts { get; set; } = [];
 
+    /// <summary>
+    /// The assets the user can change.
+    /// </summary>
+    [Parameter] public IReadOnlyList<TransactionLinkFilter> AssetChoices { get; set; } = [];
+
     private readonly HashSet<Guid> _tagIds = [];
     private Guid _billId;
     private Guid _debtId;
+    private Guid _assetId;
     private string? _from;
 
     /// <summary>
@@ -127,6 +145,7 @@
         BulkChange.MarkNotATransfer => "They'll count as income or spending.",
         BulkChange.PayBill => "Each one counts towards the bill chosen.",
         BulkChange.PayDebt => "Each one counts towards paying off the debt chosen.",
+        BulkChange.PayIntoAsset => "Each one moves the value of the asset chosen.",
         BulkChange.ExpectMoneyBack => "FinTrack ticks each one off when the money comes in.",
         _ => string.Empty
     };
@@ -174,6 +193,7 @@
             TagIds = _tagIds.ToList(),
             BillId = IdOrNone(_billId),
             DebtId = IdOrNone(_debtId),
+            AssetId = IdOrNone(_assetId),
             From = _from
         };
         MudDialog.Close(DialogResult.Ok(change));

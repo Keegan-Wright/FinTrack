@@ -54,4 +54,22 @@ public class SaveDebt
     /// </summary>
     [Description("When the user wants the debt paid off by")]
     public DateOnly? PayOffGoal { get; set; }
+
+    /// <summary>
+    /// Whether it's a mortgage.
+    /// </summary>
+    [Description("Whether the debt is a mortgage")]
+    public bool IsMortgage { get; set; }
+
+    /// <summary>
+    /// The day a mortgage's deal ends, null when the user doesn't say. Only for a mortgage.
+    /// </summary>
+    [Description("When the mortgage's deal ends, only for a mortgage")]
+    public DateOnly? DealEndsOn { get; set; }
+
+    /// <summary>
+    /// The property asset a mortgage is on, null when the user doesn't say. Only for a mortgage.
+    /// </summary>
+    [Description("The property asset the mortgage is on, only for a mortgage")]
+    public Guid? PropertyId { get; set; }
 }

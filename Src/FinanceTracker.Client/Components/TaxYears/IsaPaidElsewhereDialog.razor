@@ -1,0 +1,62 @@
+@* What the user paid into one of their ISA assets in a tax year from somewhere FinTrack doesn't see, e.g. an account
+   that isn't connected. It's added to the linked payments and payday lines. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.TaxYears
+@using FluentValidation
+@inject IValidator<ChangeIsaPaidElsewhere> Validator
+
+<DialogBase TResponse="ChangeIsaPaidElsewhere" Title="@($"Paid into {Asset.Name} elsewhere")"
+            ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <MudTextField T="decimal" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
+                          InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                          AdornmentText="@CurrencySymbol" Immediate="true" HelperText="@Help"
+                          Validation="@(Validator.ValidateValue(_model, nameof(ChangeIsaPaidElsewhere.Amount)))"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The ISA.
+    /// </summary>
+    [Parameter] [EditorRequired] public required TaxYearIsaAsset Asset { get; set; }
+
+    /// <summary>
+    /// The tax year, as the user knows it, e.g. <c>2026 to 2027</c>.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string YearName { get; set; }
+
+    private ChangeIsaPaidElsewhere _model = new();
+    private MudForm _form = null!;
+
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// What counts here, and what's counted already.
+    /// </summary>
+    private string Help =>
+        $"Paid in during {YearName} from somewhere FinTrack doesn't see. Linked payments and payday lines are " +
+        "counted already";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = new ChangeIsaPaidElsewhere { Amount = Asset.PaidElsewhere };
+
+    /// <summary>
+    /// The amount once it's valid, null to keep the dialog open.
+    /// </summary>
+    private async Task<ChangeIsaPaidElsewhere?> BuildResponse()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

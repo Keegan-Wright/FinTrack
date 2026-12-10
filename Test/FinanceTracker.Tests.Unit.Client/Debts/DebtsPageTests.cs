@@ -17,6 +17,7 @@ public class DebtsPageTests : ComponentTestBase
     private static readonly DateTime Now = new(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly IDebtsService _debtsService = Substitute.For<IDebtsService>();
+    private readonly IAssetsService _assetsService = Substitute.For<IAssetsService>();
     private readonly ApplicationState _applicationState = new();
 
     public DebtsPageTests()
@@ -27,6 +28,9 @@ public class DebtsPageTests : ComponentTestBase
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
 
         Services.AddSingleton(_debtsService);
+        _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<FinanceTracker.Contracts.Assets.Asset>());
+        Services.AddSingleton(_assetsService);
         Services.AddSingleton(transactionsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
     }

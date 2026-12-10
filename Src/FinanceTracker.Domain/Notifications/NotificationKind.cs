@@ -165,5 +165,17 @@ public enum NotificationKind
     /// A payment to or from a household member may settle up some of what's owed, for the user to say. Said once
     /// for each.
     /// </summary>
-    SettleUpPaymentSeen = 30
+    SettleUpPaymentSeen = 30,
+
+    /// <summary>
+    /// An asset's value hasn't been updated for as long as the user asked to be reminded after. Said once for each
+    /// value.
+    /// </summary>
+    AssetValueDue = 31,
+
+    /// <summary>
+    /// A mortgage's deal ends in about 3 months, time to look at new deals before it moves onto the lender's standard
+    /// rate. Said once for each deal end.
+    /// </summary>
+    MortgageDealEnds = 32
 }

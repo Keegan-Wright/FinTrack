@@ -13,7 +13,7 @@ public static class BulkChangeText
     public static IReadOnlyList<BulkChange> All { get; } =
     [
         BulkChange.AddTags, BulkChange.RemoveTags, BulkChange.MarkAsTransfer, BulkChange.MarkNotATransfer,
-        BulkChange.PayBill, BulkChange.PayDebt, BulkChange.ExpectMoneyBack
+        BulkChange.PayBill, BulkChange.PayDebt, BulkChange.PayIntoAsset, BulkChange.ExpectMoneyBack
     ];
 
     /// <summary>
@@ -28,6 +28,7 @@ public static class BulkChangeText
         BulkChange.MarkNotATransfer => "Not a transfer",
         BulkChange.PayBill => "Pays a bill",
         BulkChange.PayDebt => "Pays off a debt",
+        BulkChange.PayIntoAsset => "Into or out of an asset",
         BulkChange.ExpectMoneyBack => "Expecting money back",
         _ => change.ToString()
     };
@@ -44,6 +45,7 @@ public static class BulkChangeText
         BulkChange.MarkNotATransfer => "Mark",
         BulkChange.PayBill => "Link",
         BulkChange.PayDebt => "Link",
+        BulkChange.PayIntoAsset => "Link",
         BulkChange.ExpectMoneyBack => "Expect",
         _ => "Change"
     };
@@ -61,6 +63,7 @@ public static class BulkChangeText
         BulkChange.MarkNotATransfer => $"Mark {Count(count)} as not transfers",
         BulkChange.PayBill => $"Link {Count(count)} to a bill",
         BulkChange.PayDebt => $"Link {Count(count)} to a debt",
+        BulkChange.PayIntoAsset => $"Link {Count(count)} to an asset",
         BulkChange.ExpectMoneyBack => $"Expect money back for {Count(count)}",
         _ => $"Change {Count(count)}"
     };
@@ -81,6 +84,7 @@ public static class BulkChangeText
             BulkChange.MarkNotATransfer => $"Marked {Count(changed.Changed)} as not transfers",
             BulkChange.PayBill => $"Linked {Count(changed.Changed)}",
             BulkChange.PayDebt => $"Linked {Count(changed.Changed)}",
+            BulkChange.PayIntoAsset => $"Linked {Count(changed.Changed)}",
             BulkChange.ExpectMoneyBack => $"Expecting money back for {Count(changed.Changed)}",
             _ => $"Changed {Count(changed.Changed)}"
         };

@@ -1,0 +1,11 @@
+/* The name sits on its own line and is cut short on a phone rather than wrapping */
+.ft-asset-row__main ::deep .mud-link {
+    display: block;
+}
+
+/* The value with its menu beside it */
+.ft-asset-row__end {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}

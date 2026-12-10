@@ -43,6 +43,7 @@ public static class RuleEvaluator
         RuleTransfer? transfer = null;
         RuleBill? bill = null;
         RuleDebt? debt = null;
+        RuleAsset? asset = null;
         RuleSplit? split = null;
         RuleNote? note = null;
         List<Guid> matched = [];
@@ -66,7 +67,7 @@ public static class RuleEvaluator
                 }
 
                 matched.Add(rule.Id);
-                Collect(rule, tags, hidden, ref transfer, ref bill, ref debt);
+                Collect(rule, tags, hidden, ref transfer, ref bill, ref debt, ref asset);
                 split ??= SplitFrom(rule, transaction);
                 note ??= NoteFrom(rule);
 
@@ -80,6 +81,7 @@ public static class RuleEvaluator
         return new RuleOutcome(tags, transfer, hidden, bill, debt)
         {
             MatchedRuleIds = matched,
+            Asset = asset,
             Split = split,
             Note = note
         };
@@ -147,8 +149,9 @@ public static class RuleEvaluator
     /// <param name="transfer">The transfer answer so far.</param>
     /// <param name="bill">The bill so far.</param>
     /// <param name="debt">The debt so far.</param>
+    /// <param name="asset">The asset so far.</param>
     private static void Collect(Rule rule, List<RuleTag> tags, List<HiddenClassification> hidden,
-        ref RuleTransfer? transfer, ref RuleBill? bill, ref RuleDebt? debt)
+        ref RuleTransfer? transfer, ref RuleBill? bill, ref RuleDebt? debt, ref RuleAsset? asset)
     {
         foreach (RuleAction action in rule.Actions)
         {
@@ -165,6 +168,9 @@ public static class RuleEvaluator
                     break;
                 case RuleActionType.PayDebt:
                     debt ??= new RuleDebt(action.DebtId!.Value, rule.Id);
+                    break;
+                case RuleActionType.PayIntoAsset:
+                    asset ??= new RuleAsset(action.AssetId!.Value, rule.Id);
                     break;
                 case RuleActionType.SplitPart:
                 case RuleActionType.AddNote:

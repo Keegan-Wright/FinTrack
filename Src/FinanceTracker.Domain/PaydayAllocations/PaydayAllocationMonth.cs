@@ -242,7 +242,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
         AllocationMonthLine? before = _lines.Find(x => x.LineId == line.Id);
         AllocationMonthLine fresh = new(line.Id, line.Kind, allocated.Name, line.Destination,
             line.DestinationAccountId, allocated.Given, before?.AmountThisMonth, AllocationLineProgress.Waiting,
-            TransactionId: null, DoneOn: null, KeptOpen: false);
+            TransactionId: null, DoneOn: null, KeptOpen: false, AssetOf(line));
 
         if (line.Destination == AllocationDestination.StaysInAccount || allocated.Given == 0)
         {
@@ -285,6 +285,47 @@ public sealed class PaydayAllocationMonth : AggregateRoot
         }
 
         return line.Destination == AllocationDestination.OffFinTrack && moneyOut.ToAccountId is null;
+    }
+
+    /// <summary>
+    /// This payday's lines tied to <paramref name="assetId"/> whose money was moved into it, seen leaving the account
+    /// or ticked off by hand. A line seen by a transaction that's itself linked to the asset is left out, as the
+    /// transaction already counts.
+    /// </summary>
+    /// <param name="assetId">The asset.</param>
+    /// <param name="linkedTransactionIds">The transactions linked to the asset.</param>
+    public IEnumerable<AllocationMonthLine> LinesInto(Guid assetId, IReadOnlySet<Guid> linkedTransactionIds)
+    {
+        ArgumentNullException.ThrowIfNull(linkedTransactionIds);
+
+        foreach (AllocationMonthLine line in _lines)
+        {
+            if (line.AssetId != assetId || !line.WasMoved || line.DoneOn is null || line.Given <= 0)
+            {
+                continue;
+            }
+
+            if (line.TransactionId is { } transactionId && linkedTransactionIds.Contains(transactionId))
+            {
+                continue;
+            }
+
+            yield return line;
+        }
+    }
+
+    /// <summary>
+    /// The asset <paramref name="line"/>'s money goes into, for an elsewhere line tied to one.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    private static Guid? AssetOf(AllocationLine line)
+    {
+        if (line.Kind != AllocationLineKind.Elsewhere)
+        {
+            return null;
+        }
+
+        return line.TargetId;
     }
 
     /// <summary>

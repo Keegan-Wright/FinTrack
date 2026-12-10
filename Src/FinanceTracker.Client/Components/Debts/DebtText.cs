@@ -54,6 +54,101 @@ public static class DebtText
     }
 
     /// <summary>
+    /// A mortgage's loan to value and deal end, e.g. <c>Mortgage · 72% loan to value · Deal ends 1 Mar 2027</c>. Null
+    /// when it isn't a mortgage.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    /// <param name="today">Today where the user is.</param>
+    public static string? Mortgage(Debt debt, DateOnly today)
+    {
+        if (!debt.IsMortgage)
+        {
+            return null;
+        }
+
+        List<string> parts = ["Mortgage"];
+        if (debt.LoanToValue is { } loanToValue)
+        {
+            parts.Add($"{Percent(loanToValue.Percent)} loan to value");
+        }
+
+        if (DealEnds(debt, today) is { } dealEnds)
+        {
+            parts.Add(dealEnds);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// When a mortgage's deal ends, e.g. <c>Deal ends 1 Mar 2027</c> or <c>Deal ended 1 Mar 2026</c>. Null when the
+    /// user hasn't said.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    /// <param name="today">Today where the user is.</param>
+    public static string? DealEnds(Debt debt, DateOnly today)
+    {
+        if (debt.DealEndsOn is not { } dealEnds)
+        {
+            return null;
+        }
+
+        if (dealEnds < today)
+        {
+            return $"Deal ended {Day(dealEnds)}";
+        }
+
+        return $"Deal ends {Day(dealEnds)}";
+    }
+
+    /// <summary>
+    /// Whether a mortgage's deal ends within <paramref name="days"/>, time to look at new deals.
+    /// </summary>
+    /// <param name="debt">The debt.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="days">How many days ahead counts as soon.</param>
+    public static bool DealEndsSoon(Debt debt, DateOnly today, int days) =>
+        debt.DealEndsOn is { } dealEnds && dealEnds >= today && dealEnds.DayNumber - today.DayNumber <= days;
+
+    /// <summary>
+    /// What's owed against the property, e.g. <c>72.4% of Home's £250,000.00</c>.
+    /// </summary>
+    /// <param name="loanToValue">The loan to value.</param>
+    /// <param name="propertyName">The property's name.</param>
+    public static string LoanToValue(DebtLoanToValue loanToValue, string? propertyName)
+    {
+        string value = CurrencyFormatter.Format(loanToValue.PropertyValue);
+        if (propertyName is null)
+        {
+            return $"{Percent(loanToValue.Percent)} of the property's {value}";
+        }
+
+        return $"{Percent(loanToValue.Percent)} of {propertyName}'s {value}";
+    }
+
+    /// <summary>
+    /// How much more paying off reaches the next band down, e.g. <c>Pay off £4,200.00 more to reach 75%</c>, or that
+    /// it's in the lowest.
+    /// </summary>
+    /// <param name="loanToValue">The loan to value.</param>
+    public static string NextBand(DebtLoanToValue loanToValue)
+    {
+        if (loanToValue.NextBand is not { } band || loanToValue.ToNextBand is not { } toBand)
+        {
+            return "It's in the lowest band lenders usually price at";
+        }
+
+        return $"Pay off {CurrencyFormatter.Format(toBand)} more to reach {band}%, which can mean a better rate";
+    }
+
+    /// <summary>
+    /// A percentage to 1 place, e.g. <c>72.4%</c>, or <c>72%</c> when whole.
+    /// </summary>
+    /// <param name="percent">The percentage.</param>
+    private static string Percent(decimal percent) =>
+        $"{percent.ToString("0.#", CultureInfo.CurrentCulture)}%";
+
+    /// <summary>
     /// e.g. <c>6.9% APR</c>, or <c>No interest</c>.
     /// </summary>
     /// <param name="interestRate">The yearly rate (APR) as a percentage.</param>
@@ -121,15 +216,23 @@ public static class DebtText
     }
 
     /// <summary>
-    /// What paying <paramref name="monthlyPayment"/> a month does against its forecast now, e.g.
-    /// <c>Paid off by Oct 2027, 7 months sooner, saving £120.00 interest</c>.
+    /// What paying <paramref name="oneOffPayment"/> now and <paramref name="monthlyPayment"/> a month does against its
+    /// forecast now, e.g. <c>At £300.00 a month it's paid off by Oct 2027, 7 months sooner, saving £120.00
+    /// interest</c>.
     /// </summary>
     /// <param name="now">The forecast paying what's paid now.</param>
     /// <param name="payingMore">The forecast paying more.</param>
-    /// <param name="monthlyPayment">What's paid each month now.</param>
-    public static string Compare(DebtForecast now, DebtForecast payingMore, decimal monthlyPayment)
+    /// <param name="monthlyPayment">What would be paid each month.</param>
+    /// <param name="oneOffPayment">What would be paid off now on top, 0 for nothing.</param>
+    public static string Compare(DebtForecast now, DebtForecast payingMore, decimal monthlyPayment,
+        decimal oneOffPayment = 0)
     {
         string paying = $"At {CurrencyFormatter.Format(monthlyPayment)} a month";
+        if (oneOffPayment > 0)
+        {
+            paying = $"With {CurrencyFormatter.Format(oneOffPayment)} now and " +
+                     $"{CurrencyFormatter.Format(monthlyPayment)} a month";
+        }
 
         if (payingMore.PaidOffOn is not { } paidOffOn || payingMore.Months is not { } months)
         {

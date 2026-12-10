@@ -195,8 +195,7 @@
                         @foreach (CalendarDebtItem debt in SelectedDay.Debts)
                         {
                             <div class="ft-list__row">
-                                <MudIcon Icon="@Icons.Material.Outlined.CreditScore"
-                                         Color="@(debt.OnTrack == false ? Color.Warning : Color.Success)"/>
+                                <MudIcon Icon="@CalendarText.DebtIcon(debt)" Color="@CalendarText.DebtColor(debt)"/>
                                 <div class="ft-list__main">
                                     <MudLink Href="@($"Debts/{debt.DebtId}")" Typo="Typo.body2" Class="text-truncate">
                                         @debt.Name

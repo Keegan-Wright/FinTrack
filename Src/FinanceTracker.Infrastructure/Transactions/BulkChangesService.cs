@@ -8,6 +8,7 @@ using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Bills;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Debts;
@@ -17,6 +18,7 @@ using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using DomainDebt = FinanceTracker.Domain.Debts.Debt;
 
@@ -96,6 +98,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
             TransferDecisions.MarkNotATransfer, cancellationToken),
         BulkChange.PayBill => PayBillAsync(context, ids, request.BillId, cancellationToken),
         BulkChange.PayDebt => PayDebtAsync(context, ids, request.DebtId, cancellationToken),
+        BulkChange.PayIntoAsset => PayIntoAssetAsync(context, ids, request.AssetId, cancellationToken),
         BulkChange.ExpectMoneyBack => ExpectMoneyBackAsync(context, ids, request.From, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Change, null)
     };
@@ -335,6 +338,38 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         }
 
         await SaveAsync(context, "set the debt paid by", transactions.Count, cancellationToken);
+        return transactions.Count;
+    }
+
+    /// <summary>
+    /// Says each transaction paid money into the asset or took it out, or is for no asset.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="ids">The transactions.</param>
+    /// <param name="assetId">The asset, null for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many it changed.</returns>
+    /// <exception cref="NotFoundException">The user can't change the asset.</exception>
+    private async Task<int> PayIntoAssetAsync(FinanceTrackerContext context, List<Guid> ids, Guid? assetId,
+        CancellationToken cancellationToken)
+    {
+        // Linking moves its value, so only one they can change
+        VisibleItem<DomainAsset>? asset = null;
+        if (assetId is { } id)
+        {
+            asset = (await SharedAssets.ForAsync(context, UserId, justMine: false, cancellationToken))
+                    .SingleOrDefault(x => x.Item.Id == id && x.CanChange)
+                    ?? throw new NotFoundException($"No asset {id} the user can change was found.");
+        }
+
+        List<BankTransaction> transactions = await ChangeableAsync(context, ids, cancellationToken);
+        DateTime now = _timeProvider.UtcNow;
+        foreach (BankTransaction transaction in transactions)
+        {
+            await AssetPayments.PayAsync(context, UserId, transaction, asset, now, cancellationToken);
+        }
+
+        await SaveAsync(context, "set the asset paid into by", transactions.Count, cancellationToken);
         return transactions.Count;
     }
 

@@ -38,6 +38,6 @@ public class BulkChangeTextTests
     public async Task All_HasALabelForEach() =>
         await Assert.That(BulkChangeText.All.Select(BulkChangeText.Label)).IsEquivalentTo([
             "Add tags", "Remove tags", "It's a transfer", "Not a transfer", "Pays a bill", "Pays off a debt",
-            "Expecting money back"
+            "Into or out of an asset", "Expecting money back"
         ]);
 }

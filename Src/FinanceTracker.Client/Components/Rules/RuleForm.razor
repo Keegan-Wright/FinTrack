@@ -167,6 +167,18 @@
                                 }
                             </MudSelect>
                         }
+                        @if (action.Type == RuleActionType.PayIntoAsset)
+                        {
+                            <MudSelect T="Guid?" Label="Asset" @bind-Value="action.AssetId" ToStringFunc="@AssetName"
+                                       For="@(() => action.AssetId)" Variant="Variant.Outlined"
+                                       Margin="Margin.Dense" Class="ft-rule-form__tag"
+                                       Validation="@(new Func<Guid?, string?>(AssetError))">
+                                @foreach ((Guid assetId, string assetName) in AssetNames.OrderBy(static x => x.Value))
+                                {
+                                    <MudSelectItem T="Guid?" Value="@assetId">@assetName</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
                         <span class="ft-rule-form__end">
                             <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small"
                                            Disabled="@(Model.Actions.Count == 1)" aria-label="Remove action"
@@ -207,6 +219,14 @@
                     <MudLink Href="Debts" Typo="Typo.caption">add one</MudLink>
                     to pay it off
                     with a rule.
+                </MudText>
+            }
+            @if (AssetNames.Count == 0 && Model.Actions.Exists(static x => x.Type == RuleActionType.PayIntoAsset))
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    You have no assets yet,
+                    <MudLink Href="Assets" Typo="Typo.caption">add one</MudLink>
+                    to pay into it with a rule.
                 </MudText>
             }
             @foreach (string error in ErrorsFor(nameof(SaveRule.Actions)))
@@ -254,6 +274,11 @@
     /// The user's debts by id, offered for an action that pays one off.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> DebtNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>
+    /// The user's assets by id, offered for an action that pays into one.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> AssetNames { get; set; } = new Dictionary<Guid, string>();
 
     /// <summary>
     /// The user's household members by id, offered for who a split part is for. None hides the choice.
@@ -385,6 +410,17 @@
     private string? DebtName(Guid? debtId) => debtId is { } id ? DebtNames.GetValueOrDefault(id) : null;
 
     /// <summary>
+    /// The error when no asset is chosen.
+    /// </summary>
+    /// <param name="assetId">The asset, null for none.</param>
+    private static string? AssetError(Guid? assetId) => assetId is null ? "Choose an asset" : null;
+
+    /// <summary>
+    /// What a chosen asset shows as, its name rather than its id.
+    /// </summary>
+    private string? AssetName(Guid? assetId) => assetId is { } id ? AssetNames.GetValueOrDefault(id) : null;
+
+    /// <summary>
     /// The error when no bank classification is entered.
     /// </summary>
     /// <param name="classification">The classification entered.</param>
@@ -449,6 +485,11 @@
         if (type != RuleActionType.PayDebt)
         {
             action.DebtId = null;
+        }
+
+        if (type != RuleActionType.PayIntoAsset)
+        {
+            action.AssetId = null;
         }
     }
 

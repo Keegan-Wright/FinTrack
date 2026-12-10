@@ -1,9 +1,11 @@
 using AngleSharp.Dom;
 using Bunit;
 using FinanceTracker.Client.Components.Debts;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Contracts.Validation;
+using FinanceTracker.Tests.Unit.Client.Assets;
 using FluentValidation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,8 @@ public class DebtDialogTests : ComponentTestBase
     [
         new() { AccountId = LoanAccount, AccountName = "Loan account" }
     ];
+
+    private static readonly Asset Home = AssetsPageTests.Asset("Home", 250_000m);
 
     private IRenderedComponent<MudDialogProvider> _dialogs = null!;
     private IRenderedComponent<MudPopoverProvider> _popovers = null!;
@@ -99,7 +103,93 @@ public class DebtDialogTests : ComponentTestBase
         }
     }
 
-    private async Task OpenAsync(Debt? debt)
+    [Test]
+    public async Task Save_NewMortgage_OnAProperty()
+    {
+        // Arrange
+        await OpenAsync(null);
+        Field("Name").Input("Mortgage");
+        Field("Owed").Input("191000");
+        Field("Monthly payment").Input("1000");
+        Toggle("It's a mortgage");
+        await ChooseAsync("On the property", "Home");
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SaveDebt saved = (SaveDebt)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved.IsMortgage).IsTrue();
+            await Assert.That(saved.PropertyId).IsEqualTo(Home.Id);
+            await Assert.That(saved.DealEndsOn).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Save_Mortgage_KeepsItsDealEndAndProperty()
+    {
+        // Arrange
+        Debt mortgage = DebtTextTests.Mortgage(new DateOnly(2027, 3, 1), null, Home.Id);
+        await OpenAsync(mortgage);
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SaveDebt saved = (SaveDebt)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved.IsMortgage).IsTrue();
+            await Assert.That(saved.DealEndsOn).IsEqualTo(new DateOnly(2027, 3, 1));
+            await Assert.That(saved.PropertyId).IsEqualTo(Home.Id);
+        }
+    }
+
+    [Test]
+    public async Task Save_NoLongerAMortgage_ForgetsItsDealEndAndProperty()
+    {
+        // Arrange
+        await OpenAsync(DebtTextTests.Mortgage(new DateOnly(2027, 3, 1), null, Home.Id));
+        _dialogs.FindAll(".mud-switch")
+            .Single(x => x.TextContent.Trim() == "It's a mortgage")
+            .QuerySelector("input")!
+            .Change(false);
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SaveDebt saved = (SaveDebt)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved.IsMortgage).IsFalse();
+            await Assert.That(saved.DealEndsOn).IsNull();
+            await Assert.That(saved.PropertyId).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Render_MortgageWithNoPropertiesToChoose_SaysToAddOne()
+    {
+        // Act
+        await OpenAsync(DebtTextTests.Mortgage(null, null), properties: []);
+
+        // Assert
+        await Assert.That(_dialogs.Markup).Contains("Add your home on Assets to see your loan to value");
+    }
+
+    private void Toggle(string label) =>
+        _dialogs.FindAll(".mud-switch")
+            .Single(x => x.TextContent.Trim() == label)
+            .QuerySelector("input")!
+            .Change(true);
+
+    private async Task OpenAsync(Debt? debt, List<Asset>? properties = null)
     {
         _popovers = Render<MudPopoverProvider>();
         _dialogs = Render<MudDialogProvider>();
@@ -108,6 +198,7 @@ public class DebtDialogTests : ComponentTestBase
         {
             { x => x.Debt, debt },
             { x => x.Accounts, Accounts },
+            { x => x.Properties, properties ?? [Home] },
             { x => x.Today, Today }
         };
 

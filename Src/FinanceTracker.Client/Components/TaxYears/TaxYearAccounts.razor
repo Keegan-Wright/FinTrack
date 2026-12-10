@@ -1,0 +1,29 @@
+@* Each account's part of a tax year's ISA payments or interest, with its amount. *@
+@using FinanceTracker.Contracts.TaxYears
+
+<div class="ft-list mt-4">
+    @foreach (TaxYearAccount account in Accounts)
+    {
+        <div class="ft-list__row">
+            <div class="ft-list__main">
+                <MudText Typo="Typo.body2" Class="text-truncate">@account.Name</MudText>
+                @if (TaxYearText.AccountCaption(account) is { } caption)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@caption</MudText>
+                }
+            </div>
+            <div class="ft-list__end">
+                <MoneyText Value="@account.Amount"/>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The accounts.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<TaxYearAccount> Accounts { get; set; }
+
+}

@@ -34,7 +34,12 @@ goes and plan what's coming.
 - **Budgets.** Monthly limits on your tags, your accounts or both, e.g. a joint account as a whole, with rollover, and following your pay day if you like.
 - **Payday allocation.** Share out each payday's money over your bills, budgets, goals and more, top line first, ticked off as FinTrack sees it move. See [Payday allocation](Docs/using/payday-allocation.md).
 - **Savings goals and debts.** Track goals against an account or tags, and see when debts will be paid off.
-- **Net worth.** Daily balance history for every account, back-filled from your transactions.
+- **Net worth.** Daily balance history for every account, back-filled from your transactions, plus your home,
+  pension and investments as assets. See [Assets](Docs/using/assets.md).
+- **Mortgages.** When the deal ends, loan to value and equity against your home, and what overpaying would do. See
+  [Mortgages](Docs/using/mortgages.md).
+- **Tax year.** Your ISA allowance and savings interest against your Personal Savings Allowance, 6 April to 5 April.
+  See [Tax year](Docs/using/tax-year.md).
 - **Monthly review.** A look back at each month and year: what stood out, how budgets, goals and debts did, sent to you if you like. See [Monthly review](Docs/using/monthly-review.md).
 - **Reports and exports.** Spending reports, PDF statements and a full backup of your data.
 - **Notifications.** In the app, by email or by webhook, for late bills, budgets, low balances, large payments and more.

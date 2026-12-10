@@ -144,6 +144,9 @@ public sealed class SharingActivityLog : ServiceBase<SharingActivityLog>, IShari
             case SharedThing.SavedView:
                 return (await context.SavedViews.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+            case SharedThing.Asset:
+                return (await context.Assets.AsNoTracking().Where(x => ids.Contains(x.Id))
+                    .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
             default:
                 return [];
         }

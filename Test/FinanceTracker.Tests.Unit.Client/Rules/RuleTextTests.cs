@@ -136,6 +136,28 @@ public class RuleTextTests
     }
 
     [Test]
+    public async Task Describe_PayIntoAsset_NamesTheAssetOrSaysItsGone()
+    {
+        // Arrange
+        Guid assetId = Guid.NewGuid();
+        Dictionary<Guid, string> assetNames = new() { [assetId] = "Pension" };
+
+        // Act
+        string known = RuleText.Describe(new RuleAction { Type = RuleActionType.PayIntoAsset, AssetId = assetId },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+        string deleted = RuleText.Describe(
+            new RuleAction { Type = RuleActionType.PayIntoAsset, AssetId = Guid.NewGuid() },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(known).IsEqualTo("Pay into asset Pension");
+            await Assert.That(deleted).IsEqualTo("Pay into a deleted asset");
+        }
+    }
+
+    [Test]
     public async Task Describe_PayBill_NamesTheBillOrSaysItsGone()
     {
         // Arrange

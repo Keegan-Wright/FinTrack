@@ -1,0 +1,191 @@
+@page "/Assets"
+@* What the user owns that FinTrack can't sync, such as their home or a pension, at the values they give it. What
+   they're worth in all, then each asset, their own and those shared with them. Net worth counts them. *@
+@using FinanceTracker.Client.Components.Assets
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Assets
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IAssetsService AssetsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Assets</PageTitle>
+<PageHeader Title="Assets" Subtitle="What you own that FinTrack can't sync, at the values you give it">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddAsync">Add an asset
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="ft-stack">
+    @if (AssetList is { Count: > 0 })
+    {
+        <StatStrip>
+            <Stat Label="Worth" Value="@AssetList.Sum(static x => x.Value)">@WorthText</Stat>
+        </StatStrip>
+    }
+
+    <Section Title="Your assets" Caption="Counted in your net worth from the day of their first value">
+        @if (AssetList is null or { Count: 0 })
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                None yet. Add your home, a pension or investments to count them in your net worth.
+            </MudText>
+        }
+        else
+        {
+            <div class="ft-list">
+                @foreach (Asset asset in AssetList)
+                {
+                    <AssetRow @key="asset.Id" Asset="@asset" Editable="true"
+                              OnUpdateValue="@(() => UpdateValueAsync(asset))" OnEdit="@(() => EditAsync(asset))"
+                              OnDelete="@(() => DeleteAsync(asset))"/>
+                }
+            </div>
+        }
+    </Section>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The user's assets and those shared with them, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<Asset>? AssetList { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// How many there are and how many are due a new value, e.g. <c>Across 2 assets · 1 due a new value</c>.
+    /// </summary>
+    private string WorthText
+    {
+        get
+        {
+            int count = AssetList?.Count ?? 0;
+            string across = count == 1 ? "Across 1 asset" : $"Across {count} assets";
+            int due = (AssetList ?? []).Count(static x => x.IsUpdateDue && x.CanChange);
+            if (due == 0)
+            {
+                return across;
+            }
+
+            return $"{across} · {due} due a new value";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        AssetList = await LoadOnceAsync(AssetList, "Loading your assets", cancellationToken =>
+            AssetsService.GetAssetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+    }
+
+    /// <summary>
+    /// Whether each is due a new value can change by the next sync.
+    /// </summary>
+    protected override async Task OnSyncedAsync() =>
+        AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+
+    /// <summary>
+    /// Adds an asset from the dialog.
+    /// </summary>
+    private async Task AddAsync()
+    {
+        if (await AssetDialogs.AskForAssetAsync(DialogService, null, Today) is not NewAsset asset)
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name} added", () => AssetsService.AddAssetAsync(asset, PageCancellation));
+    }
+
+    /// <summary>
+    /// Gives an asset a new value from the dialog.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    private async Task UpdateValueAsync(Asset asset)
+    {
+        SetAssetValue? value = await AssetDialogs.AskForValueAsync(DialogService, asset, Today);
+        if (value is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name}'s value saved",
+            () => AssetsService.SetValueAsync(asset.Id, value, PageCancellation));
+    }
+
+    /// <summary>
+    /// Changes an asset in the dialog.
+    /// </summary>
+    /// <param name="existing">The asset.</param>
+    private async Task EditAsync(Asset existing)
+    {
+        SaveAsset? asset = await AssetDialogs.AskForAssetAsync(DialogService, existing, Today);
+        if (asset is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name} saved",
+            () => AssetsService.UpdateAssetAsync(existing.Id, asset, PageCancellation));
+    }
+
+    /// <summary>
+    /// Deletes an asset once the user confirms.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    private async Task DeleteAsync(Asset asset)
+    {
+        if (!await AssetDialogs.ConfirmDeleteAsync(DialogService, asset))
+        {
+            return;
+        }
+
+        await SaveAsync($"{asset.Name} deleted", () => AssetsService.DeleteAssetAsync(asset.Id, PageCancellation));
+    }
+
+    /// <summary>
+    /// Makes a change, then reloads the assets as saved.
+    /// </summary>
+    /// <param name="done">What's said once it's saved.</param>
+    /// <param name="change">The change.</param>
+    private async Task SaveAsync(string done, Func<Task> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await change();
+            AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

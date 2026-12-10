@@ -1,6 +1,8 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Sharing;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -230,6 +232,50 @@ public class DebtSharingTests : InfrastructureTestBase
             await Assert.That(everyone.Breakdown.Select(static x => x.Name)).Contains("Family loan · Sam Taylor's");
             await Assert.That(everyone.Points[^1].Liabilities).IsEqualTo(owed);
             await Assert.That(justMine.Points[^1].Liabilities).IsEqualTo(0m);
+        }
+    }
+
+    [Test]
+    public async Task Mortgage_AlexPutsItOnAPropertySamSees_ButNotOnTheirOwnSamDoesnt()
+    {
+        // Arrange
+        await ShareCardAsync(ShareMode.AllowChanges);
+        Guid alexHome;
+        Guid samHome;
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            Asset alexs = new(Scenario.UserMappings[Alex], "Alex home", AssetKind.Property, 300_000m,
+                Today.AddMonths(-1), null);
+            Asset sams = new(Scenario.UserMappings[Sam], "Sam home", AssetKind.Property, 1_000m, Today.AddMonths(-1),
+                null);
+            context.Assets.AddRange(alexs, sams);
+            await context.SaveChangesAsync(CancellationToken);
+            alexHome = alexs.Id;
+            samHome = sams.Id;
+        }
+
+        await Sharing(Sam).ChangeItemSharesAsync(_linkId, new ChangeItemShares
+        {
+            Items = [new ItemShareChoice { Kind = SharedItemKind.Asset, ItemId = samHome, Mode = ShareMode.ReadOnly }]
+        }, CancellationToken);
+        SaveDebt onAlexs = Save("Credit card", Account("sam-card"));
+        onAlexs.IsMortgage = true;
+        onAlexs.PropertyId = alexHome;
+        SaveDebt onSams = Save("Credit card", Account("sam-card"));
+        onSams.IsMortgage = true;
+        onSams.PropertyId = samHome;
+
+        // Act
+        Func<Task> puttingOnAlexs = () => Debts(Alex).UpdateDebtAsync(_cardDebtId, onAlexs, CancellationToken);
+        Debt saved = await Debts(Alex).UpdateDebtAsync(_cardDebtId, onSams, CancellationToken);
+        Debt samSees = (await Debts(Sam).GetDebtAsync(_cardDebtId, CancellationToken)).Debt;
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(puttingOnAlexs).Throws<NotFoundException>();
+            await Assert.That(saved.PropertyName).IsEqualTo("Sam home");
+            await Assert.That(samSees.LoanToValue!.Percent).IsEqualTo(50m);
         }
     }
 

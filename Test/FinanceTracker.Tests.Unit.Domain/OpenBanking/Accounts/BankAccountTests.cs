@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 
 namespace FinanceTracker.Tests.Unit.Domain.OpenBanking.Accounts;
@@ -385,5 +386,51 @@ public class BankAccountTests
             await Assert.That(account.IsSavings).IsTrue();
             await Assert.That(account.SavingsChosen).IsNull();
         }
+    }
+
+    [Test]
+    public async Task ChooseIsa_Yes_MarksIt()
+    {
+        // Arrange
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "SAVINGS", "Cash ISA", "GBP");
+
+        // Act
+        account.ChooseIsa(true);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.IsIsa).IsTrue();
+            await Assert.That(account.IsaChosen).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ChooseIsa_No_StoresNothing()
+    {
+        // Arrange
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "SAVINGS", "Cash ISA", "GBP");
+        account.ChooseIsa(true);
+
+        // Act
+        account.ChooseIsa(false);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.IsIsa).IsFalse();
+            await Assert.That(account.IsaChosen).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task ChooseIsa_Card_Throws()
+    {
+        // Arrange
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
+            BankAccountKind.Card);
+
+        // Act, Assert
+        await Assert.That(() => account.ChooseIsa(true)).Throws<DomainRuleException>();
     }
 }

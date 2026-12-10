@@ -13,5 +13,10 @@ public enum CalendarDebtDate
     /// <summary>
     /// When the user wants it paid off by.
     /// </summary>
-    Goal = 1
+    Goal = 1,
+
+    /// <summary>
+    /// When a mortgage's deal ends, after which it usually moves to the lender's standard rate.
+    /// </summary>
+    DealEnds = 2
 }
