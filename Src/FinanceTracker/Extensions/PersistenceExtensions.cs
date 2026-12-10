@@ -47,8 +47,7 @@ public static class PersistenceExtensions
     extension(WebApplication app)
     {
         /// <summary>
-        /// Applies pending migrations, then re-encrypts anything still under an older key, documents' files included,
-        /// before the app serves requests.
+        /// Applies pending migrations before the app serves requests.
         /// </summary>
         public async Task MigrateDatabaseAsync()
         {
@@ -61,10 +60,20 @@ public static class PersistenceExtensions
                 await db.Database.MigrateAsync();
             }
 
-            await ActivatorUtilities.CreateInstance<EncryptionKeyRotator<FinanceTrackerContext>>(scope.ServiceProvider)
-                .RotateAsync(CancellationToken.None);
-            await ActivatorUtilities.CreateInstance<DocumentFileKeyRotator>(scope.ServiceProvider)
-                .RotateAsync(CancellationToken.None);
+        }
+
+        /// <summary>
+        /// Re-encrypts anything still under an older key with every <see cref="IEncryptionKeyRotator"/> registered,
+        /// the app's tables, documents' files and any module's tables. Run once every migration has, the modules'
+        /// included.
+        /// </summary>
+        public async Task RotateEncryptionKeysAsync()
+        {
+            await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+            foreach (IEncryptionKeyRotator rotator in scope.ServiceProvider.GetServices<IEncryptionKeyRotator>())
+            {
+                await rotator.RotateAsync(CancellationToken.None);
+            }
         }
     }
 }

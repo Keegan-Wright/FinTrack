@@ -15,6 +15,7 @@ using FinanceTracker.Infrastructure.Common.Tokens;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FinanceTracker.Ai;
 
@@ -33,6 +34,8 @@ public static class AiModuleExtensions
         {
             builder.Services.AddDbContextFactory<FinanceTrackerAiContext>(options =>
                 FinanceTrackerAiContextOptions.Configure(options, connectionString));
+            builder.Services.TryAddEnumerable(ServiceDescriptor
+                .Singleton<IEncryptionKeyRotator, FinanceTrackerAiContextKeyRotator>());
             builder.Services.AddScoped<IAiService, AiService>();
             OllamaSettings ollamaSettings = OllamaSettings.From(builder.Configuration);
             builder.Services.AddSingleton(AiSettings.From(builder.Configuration, ollamaSettings));
@@ -62,8 +65,8 @@ public static class AiModuleExtensions
     extension(WebApplication app)
     {
         /// <summary>
-        /// Applies the AI module's pending migrations, after the app's own, then re-encrypts anything still under an
-        /// older key, the same as the app does for its own tables.
+        /// Applies the AI module's pending migrations, after the app's own. Its tables are re-encrypted with the
+        /// app's, by the rotator it registers.
         /// </summary>
         public async Task MigrateAiDatabaseAsync()
         {
@@ -74,10 +77,6 @@ public static class AiModuleExtensions
             {
                 await db.Database.MigrateAsync();
             }
-
-            await ActivatorUtilities
-                .CreateInstance<EncryptionKeyRotator<FinanceTrackerAiContext>>(scope.ServiceProvider)
-                .RotateAsync(CancellationToken.None);
         }
     }
 }

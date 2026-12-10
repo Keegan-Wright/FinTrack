@@ -3,6 +3,7 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -312,7 +313,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         await AddSettingsAsync(Username, 100m);
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
-        EncryptionKeyRotator<FinanceTrackerContext> rotator = Rotator(rotated);
+        FinanceTrackerContextKeyRotator rotator = Rotator(rotated);
 
         // Act
         await rotator.RotateAsync(CancellationToken);
@@ -485,7 +486,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
-        EncryptionKeyRotator<FinanceTrackerContext> rotator = Rotator(rotated);
+        FinanceTrackerContextKeyRotator rotator = Rotator(rotated);
 
         // Act
         await rotator.RotateAsync(CancellationToken);
@@ -547,7 +548,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         // null, so a rewrite clears the "" and the next run has nothing to do
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
         await SqlAsync("""UPDATE "AspNetUserPasskeys" SET "Data" = json_set("Data", '$.Aaguid', '')""");
-        EncryptionKeyRotator<FinanceTrackerContext> rotator = Rotator(DbContextFactory);
+        FinanceTrackerContextKeyRotator rotator = Rotator(DbContextFactory);
 
         // Act
         int first = await rotator.RotateAsync(CancellationToken);
@@ -651,7 +652,7 @@ public class RowIntegrityTests : InfrastructureTestBase
             .ToListAsync(CancellationToken);
 #pragma warning restore EF1002
 
-    private static EncryptionKeyRotator<FinanceTrackerContext> Rotator(
+    private static FinanceTrackerContextKeyRotator Rotator(
         IDbContextFactory<FinanceTrackerContext> factory) =>
-        new(factory, NullLogger<EncryptionKeyRotator<FinanceTrackerContext>>.Instance);
+        new(factory, NullLogger<FinanceTrackerContextKeyRotator>.Instance);
 }

@@ -8,35 +8,34 @@ using Microsoft.Extensions.Logging;
 namespace FinanceTracker.Infrastructure.Common.Encryption;
 
 /// <summary>
-/// Re-encrypts values written under an older key with the current one, recomputing blind indexes and row integrity
-/// tags as it goes, and tags rows that have none yet. Run at startup after migrations, so rotating a key is to add it
-/// to the keyring, make it current and restart. Old keys can be removed from the keyring once this has run.
+/// Re-encrypts a context's values written under an older key with the current one, recomputing blind indexes and row
+/// integrity tags as it goes, and tags rows that have none yet. Each context has its own, so each can be registered
+/// as an <see cref="IEncryptionKeyRotator"/>.
 /// </summary>
 /// <typeparam name="TContext">The context whose tables it rotates, the core's or a module's.</typeparam>
-public sealed class EncryptionKeyRotator<TContext> where TContext : DbContext, IEncryptedContext
+public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRotator
+    where TContext : DbContext, IEncryptedContext
 {
     /// <summary>
     /// How many rows are re-encrypted at a time.
     /// </summary>
     private const int BatchSize = 500;
 
-    private static readonly MethodInfo ReencryptMethod = typeof(EncryptionKeyRotator<TContext>)
+    private static readonly MethodInfo ReencryptMethod = typeof(ContextEncryptionKeyRotator<TContext>)
         .GetMethod(nameof(ReencryptAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
     private readonly IDbContextFactory<TContext> _dbContextFactory;
-    private readonly ILogger<EncryptionKeyRotator<TContext>> _logger;
+    private readonly ILogger _logger;
 
     /// <param name="dbContextFactory">Makes the contexts it reads and saves through.</param>
-    /// <param name="logger">Its logger.</param>
-    public EncryptionKeyRotator(IDbContextFactory<TContext> dbContextFactory,
-        ILogger<EncryptionKeyRotator<TContext>> logger)
+    /// <param name="logger">The rotator's logger.</param>
+    protected ContextEncryptionKeyRotator(IDbContextFactory<TContext> dbContextFactory, ILogger logger)
     {
         _dbContextFactory = dbContextFactory;
         _logger = logger;
     }
 
-    /// <param name="cancellationToken">Stops the work.</param>
-    /// <returns>How many rows were re-encrypted.</returns>
+    /// <inheritdoc/>
     public async Task<int> RotateAsync(CancellationToken cancellationToken)
     {
         await using TContext context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);

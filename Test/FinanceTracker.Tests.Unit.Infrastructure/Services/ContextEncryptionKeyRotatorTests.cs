@@ -2,6 +2,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -12,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services;
 
-public class EncryptionKeyRotatorTests : InfrastructureTestBase
+public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
 {
     private const string Username = "primary";
 
@@ -108,7 +109,7 @@ public class EncryptionKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
-        EncryptionKeyRotator<FinanceTrackerContext> subject = Rotator(CreateDbContextFactory(_rotated));
+        FinanceTrackerContextKeyRotator subject = Rotator(CreateDbContextFactory(_rotated));
         await subject.RotateAsync(CancellationToken);
 
         // Act
@@ -209,7 +210,7 @@ public class EncryptionKeyRotatorTests : InfrastructureTestBase
 #pragma warning restore EF1002
     }
 
-    private static EncryptionKeyRotator<FinanceTrackerContext> Rotator(
+    private static FinanceTrackerContextKeyRotator Rotator(
         IDbContextFactory<FinanceTrackerContext> factory) =>
-        new(factory, NullLogger<EncryptionKeyRotator<FinanceTrackerContext>>.Instance);
+        new(factory, NullLogger<FinanceTrackerContextKeyRotator>.Instance);
 }

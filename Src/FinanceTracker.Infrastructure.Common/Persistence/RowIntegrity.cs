@@ -32,7 +32,7 @@ internal static class RowIntegrity
 
     /// <summary>
     /// The version of what a tag covers, at the start of every tag. A row tagged in an older version is tagged again
-    /// at startup by <see cref="Encryption.EncryptionKeyRotator{TContext}"/>, and refused if one turns up after that. Version 2 covers
+    /// at startup by <see cref="Encryption.ContextEncryptionKeyRotator{TContext}"/>, and refused if one turns up after that. Version 2 covers
     /// complex types.
     /// </summary>
     public const string FormatVersion = "v2";

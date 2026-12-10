@@ -79,8 +79,7 @@ public sealed class EncryptedContextTests : UnitTestBase, IAsyncDisposable
         Guid id = await AddNoteAsync("Groceries");
 
         // Act
-        int reencrypted = await new EncryptionKeyRotator<TestEncryptedContext>(Factory(_secondKey),
-                NullLogger<EncryptionKeyRotator<TestEncryptedContext>>.Instance)
+        int reencrypted = await new TestEncryptedContextKeyRotator(Factory(_secondKey))
             .RotateAsync(CancellationToken);
 
         // Assert
