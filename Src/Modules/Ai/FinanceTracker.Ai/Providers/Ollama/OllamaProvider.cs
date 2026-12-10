@@ -34,6 +34,11 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
     private const string ThinkingCapability = "thinking";
 
     /// <summary>
+    /// What Ollama calls being able to see images.
+    /// </summary>
+    private const string VisionCapability = "vision";
+
+    /// <summary>
     /// How long to wait for anything but an answer, so a page never hangs on a server that's down.
     /// </summary>
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(5);
@@ -65,7 +70,8 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
                     timeout);
                 return new AiModelAbilities(details.Capabilities?.Contains(ToolsCapability) == true,
                     details.Capabilities?.Contains(ThinkingCapability) == true
-                    && !AlwaysThinks(details.Template));
+                    && !AlwaysThinks(details.Template),
+                    details.Capabilities?.Contains(VisionCapability) == true);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {

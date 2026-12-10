@@ -6,6 +6,7 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Common.Documents;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Infrastructure.Notifications;
@@ -392,6 +393,111 @@ public class DocumentsServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task ReceiptTextStore_Unread_ListsOnlyTheirOwnReceipts()
+    {
+        // Arrange
+        Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+        await AddAsync(Alex, "kettle", "claim.pdf", Pdf, DocumentKind.Warranty);
+        await ShareJointAsync(ShareMode.ReadOnly);
+        await AddAsync(Sam, "sofa", "sofa.pdf", Pdf);
+
+        // Act
+        List<UnreadReceipt> alex = await ReceiptTexts(Alex).GetUnreadReceiptsAsync(CancellationToken);
+        List<UnreadReceipt> jo = await ReceiptTexts(Jo).GetUnreadReceiptsAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(alex).IsEquivalentTo([new UnreadReceipt(till.Id, "image/jpeg")]);
+            await Assert.That(jo).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task ReceiptTextStore_TextSaved_ShowsOnTheDocumentAndIsntReadAgain()
+    {
+        // Arrange
+        Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+        byte[]? file = await ReceiptTexts(Alex).ReadFileAsync(till.Id, CancellationToken);
+
+        // Act
+        await ReceiptTexts(Alex).SaveTextAsync(till.Id, "  KITCHEN SHOP\nKettle 49.99\n  ", CancellationToken);
+
+        // Assert
+        Document shown = await Documents(Alex).GetDocumentAsync(till.Id, CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(file).IsEquivalentTo(Jpeg);
+            await Assert.That(shown.Text).IsEqualTo("KITCHEN SHOP\nKettle 49.99");
+            await Assert.That(await ReceiptTexts(Alex).GetUnreadReceiptsAsync(CancellationToken)).IsEmpty();
+            await Assert.That(await ReceiptTexts(Alex).ReadFileAsync(till.Id, CancellationToken)).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task ReceiptTextStore_NothingRead_IsntReadAgain()
+    {
+        // Arrange
+        Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+
+        // Act
+        await ReceiptTexts(Alex).SaveTextAsync(till.Id, null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That((await Documents(Alex).GetDocumentAsync(till.Id, CancellationToken)).Text).IsNull();
+            await Assert.That(await ReceiptTexts(Alex).GetUnreadReceiptsAsync(CancellationToken)).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task ReceiptTextStore_SomeoneElsesReceipt_IsLeftAlone()
+    {
+        // Arrange
+        Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+
+        // Act
+        byte[]? file = await ReceiptTexts(Jo).ReadFileAsync(till.Id, CancellationToken);
+        await ReceiptTexts(Jo).SaveTextAsync(till.Id, "Not theirs", CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(file).IsNull();
+            await Assert.That((await Documents(Alex).GetDocumentAsync(till.Id, CancellationToken)).Text).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task Search_TextReadFromAReceipt_FindsItsTransactionForAnyoneWhoSeesIt()
+    {
+        // Arrange
+        await ShareJointAsync(ShareMode.ReadOnly);
+        Document receipt = await AddAsync(Sam, "sofa", "sofa.pdf", Pdf);
+        await ReceiptTexts(Sam).SaveTextAsync(receipt.Id, "Corner sofa, velvet, 600.00", CancellationToken);
+
+        // Act
+        List<Transaction> sam = await Transactions(Sam)
+            .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "VELVET" }, CancellationToken)
+            .ToListAsync(CancellationToken);
+        List<Transaction> alex = await Transactions(Alex)
+            .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "velvet" }, CancellationToken)
+            .ToListAsync(CancellationToken);
+        List<Transaction> jo = await Transactions(Jo)
+            .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "velvet" }, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(sam.Select(static x => x.TransactionId)).IsEquivalentTo([Transaction("sofa")]);
+            await Assert.That(alex.Select(static x => x.TransactionId)).IsEquivalentTo([Transaction("sofa")]);
+            await Assert.That(jo).IsEmpty();
+        }
+    }
+
     private async Task<Document> AddAsync(string username, string transaction, string fileName, byte[] content,
         DocumentKind kind = DocumentKind.Receipt)
     {
@@ -430,6 +536,10 @@ public class DocumentsServiceTests : InfrastructureTestBase
 
     private DocumentsService Documents(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<DocumentsService>.Instance,
+            new AccountScope(CurrentUserFor(username)), _fileEncryption, _store, TimeProvider.System);
+
+    private ReceiptTextStore ReceiptTexts(string username) =>
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<ReceiptTextStore>.Instance,
             new AccountScope(CurrentUserFor(username)), _fileEncryption, _store, TimeProvider.System);
 
     private TransactionsService Transactions(string username) =>

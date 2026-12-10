@@ -95,7 +95,8 @@ public static class DocumentsList
     }
 
     /// <summary>
-    /// Whether <paramref name="term"/> is in the transaction's description or one of its documents' names.
+    /// Whether <paramref name="term"/> is in the transaction's description, or one of its documents' names or the text
+    /// read from it.
     /// </summary>
     /// <param name="documented">The transaction.</param>
     /// <param name="term">What to look for.</param>
@@ -107,6 +108,8 @@ public static class DocumentsList
             return true;
         }
 
-        return documented.Documents.Any(x => compare.IndexOf(x.FileName, term, CompareOptions.IgnoreCase) >= 0);
+        return documented.Documents.Any(x => compare.IndexOf(x.FileName, term, CompareOptions.IgnoreCase) >= 0
+                                             || (x.Text is not null
+                                                 && compare.IndexOf(x.Text, term, CompareOptions.IgnoreCase) >= 0));
     }
 }

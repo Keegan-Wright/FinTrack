@@ -15,6 +15,11 @@ public sealed class Document : AggregateRoot
     /// </summary>
     public const int MaxFileNameLength = 200;
 
+    /// <summary>
+    /// The most of the text read from a receipt that's kept, the rest is cut off.
+    /// </summary>
+    public const int MaxTextLength = 8000;
+
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
     private Document()
@@ -63,6 +68,22 @@ public sealed class Document : AggregateRoot
     /// How big the file is, in bytes.
     /// </summary>
     public long Size { get; private set; }
+
+    /// <summary>
+    /// The text read from it, e.g. a receipt's shop, items and total, null when it hasn't been read or had none.
+    /// </summary>
+    public string? Text { get; private set; }
+
+    /// <summary>
+    /// When its text was read, in UTC, null when it hasn't been. Set even when there was no text, so it isn't read
+    /// again.
+    /// </summary>
+    public DateTime? TextReadAt { get; private set; }
+
+    /// <summary>
+    /// Whether its text is still to be read. Only receipts are read.
+    /// </summary>
+    public bool IsUnreadReceipt => Kind == DocumentKind.Receipt && TextReadAt is null;
 
     /// <summary>
     /// A document for <paramref name="transaction"/>, once its content is checked to be one a document can be.
@@ -128,6 +149,23 @@ public sealed class Document : AggregateRoot
 
         Kind = kind;
         return true;
+    }
+
+    /// <summary>
+    /// Keeps the text read from it, trimmed and cut to <see cref="MaxTextLength"/>.
+    /// </summary>
+    /// <param name="text">What was read, null or blank when there was none.</param>
+    /// <param name="readAt">When it was read, in UTC.</param>
+    public void ReadText(string? text, DateTime readAt)
+    {
+        string trimmed = text?.Trim() ?? "";
+        if (trimmed.Length > MaxTextLength)
+        {
+            trimmed = trimmed[..MaxTextLength].TrimEnd();
+        }
+
+        Text = trimmed.Length == 0 ? null : trimmed;
+        TextReadAt = readAt;
     }
 
     /// <summary>

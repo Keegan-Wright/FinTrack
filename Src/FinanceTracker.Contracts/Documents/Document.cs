@@ -67,6 +67,12 @@ public class Document
     public string? AddedBy { get; init; }
 
     /// <summary>
+    /// The text read from a receipt, e.g. its shop, items and total, null when none has been read.
+    /// </summary>
+    [Description("The text read from a receipt, null when none has been read")]
+    public string? Text { get; init; }
+
+    /// <summary>
     /// Whether the user can delete it, as they can change the transaction.
     /// </summary>
     [Description("Whether the user can delete it")]

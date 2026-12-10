@@ -78,6 +78,13 @@
                             <img src="@preview" alt="@document.FileName"/>
                         </button>
                     }
+                    @if (document.Text is not null)
+                    {
+                        <details class="ft-document__read">
+                            <summary>What it says</summary>
+                            <p>@document.Text</p>
+                        </details>
+                    }
                 }
             </div>
 

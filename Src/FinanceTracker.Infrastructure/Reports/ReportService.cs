@@ -492,6 +492,8 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         TransactionCriteria criteria = await TransactionCriteria.From(request)
             .WithSavingsGoalsAsync(context, UserId, _timeProvider.LocalTimeZone, cancellationToken);
 
+        criteria = await criteria.WithDocumentTextsAsync(context, view, cancellationToken);
+
         // A shared transaction's tags are its owner's, so theirs are named too
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
 

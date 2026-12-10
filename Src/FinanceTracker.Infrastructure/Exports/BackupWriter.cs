@@ -290,6 +290,7 @@ public sealed class BackupWriter : IBackupWriter
                 ContentType = document.ContentType,
                 AddedAt = document.AddedAt,
                 AddedBy = document.AddedBy,
+                Text = document.Text,
                 File = path
             });
         }

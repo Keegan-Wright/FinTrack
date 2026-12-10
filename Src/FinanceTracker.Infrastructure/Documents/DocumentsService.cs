@@ -355,6 +355,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
             Size = document.Size,
             AddedAt = document.Created,
             AddedBy = addedBy,
+            Text = document.Text,
             CanDelete = canDelete
         };
     }

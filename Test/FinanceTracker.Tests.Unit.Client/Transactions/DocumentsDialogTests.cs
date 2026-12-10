@@ -55,6 +55,25 @@ public class DocumentsDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Opened_ReceiptWithTextRead_ShowsWhatItSaysUnderIt()
+    {
+        // Arrange
+        Documents(Photo("till.jpg", text: "CORNER SHOP\nMilk 1.20"), Pdf("order.pdf"));
+
+        // Act
+        await OpenAsync(Transaction());
+
+        // Assert
+        IElement read = _dialogs.Find("details.ft-document__read");
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.FindAll("details").Count).IsEqualTo(1);
+            await Assert.That(read.QuerySelector("summary")!.TextContent).IsEqualTo("What it says");
+            await Assert.That(read.QuerySelector("p")!.TextContent).IsEqualTo("CORNER SHOP\nMilk 1.20");
+        }
+    }
+
+    [Test]
     public async Task Opened_NoneYet_SaysSo()
     {
         // Arrange
@@ -315,7 +334,7 @@ public class DocumentsDialogTests : ComponentTestBase
         _documents.GetDocumentsAsync(TransactionId, Arg.Any<CancellationToken>()).Returns([.. documents]);
 
     private static Document Photo(string name, bool canDelete = true,
-        DocumentKind kind = DocumentKind.Receipt) => new()
+        DocumentKind kind = DocumentKind.Receipt, string? text = null) => new()
         {
             Id = Guid.NewGuid(),
             TransactionId = TransactionId,
@@ -324,6 +343,7 @@ public class DocumentsDialogTests : ComponentTestBase
             ContentType = "image/jpeg",
             Size = 820 * 1024,
             AddedAt = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Utc),
+            Text = text,
             CanDelete = canDelete
         };
 

@@ -38,7 +38,8 @@ public class BackupWriterTests : UnitTestBase
         FileName = "till receipt.jpg",
         ContentType = "image/jpeg",
         Size = 6,
-        AddedAt = Now
+        AddedAt = Now,
+        Text = "KITCHEN SHOP\nKettle 49.99"
     };
 
     // As the backup writes it, enums as their names
@@ -249,6 +250,7 @@ public class BackupWriterTests : UnitTestBase
             await Assert.That(listed.Single().FileName).IsEqualTo("till receipt.jpg");
             await Assert.That(listed.Single().Kind).IsEqualTo(DocumentKind.Warranty);
             await Assert.That(listed.Single().TransactionId).IsEqualTo(Till.TransactionId);
+            await Assert.That(listed.Single().Text).IsEqualTo("KITCHEN SHOP\nKettle 49.99");
             await Assert.That(Read<BackupManifest>(zip, "manifest.json").Files["documents.json"]).IsEqualTo(1);
         }
     }

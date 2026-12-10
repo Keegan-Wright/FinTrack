@@ -200,6 +200,74 @@ public class DocumentTests
         await Assert.That(document.TransactionId).IsEqualTo(otherId);
     }
 
+    [Test]
+    public async Task Attach_Receipt_IsUnread()
+    {
+        // Act
+        Document receipt = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "till.jpg", Jpeg);
+        Document warranty = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Warranty, "claim.pdf", Pdf);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(receipt.IsUnreadReceipt).IsTrue();
+            await Assert.That(receipt.Text).IsNull();
+            await Assert.That(warranty.IsUnreadReceipt).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ReadText_KeepsItTrimmedAndWhenItWasRead()
+    {
+        // Arrange
+        Document document = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "till.jpg", Jpeg);
+        DateTime readAt = new(2026, 12, 10, 18, 0, 0, DateTimeKind.Utc);
+
+        // Act
+        document.ReadText("  CORNER SHOP\nMilk 1.20\n", readAt);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(document.Text).IsEqualTo("CORNER SHOP\nMilk 1.20");
+            await Assert.That(document.TextReadAt).IsEqualTo(readAt);
+            await Assert.That(document.IsUnreadReceipt).IsFalse();
+        }
+    }
+
+    [Test]
+    [Arguments(null)]
+    [Arguments("")]
+    [Arguments("  \n ")]
+    public async Task ReadText_Nothing_IsReadWithoutText(string? text)
+    {
+        // Arrange
+        Document document = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "till.jpg", Jpeg);
+
+        // Act
+        document.ReadText(text, DateTime.UtcNow);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(document.Text).IsNull();
+            await Assert.That(document.IsUnreadReceipt).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ReadText_TooLong_IsCut()
+    {
+        // Arrange
+        Document document = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "till.jpg", Jpeg);
+
+        // Act
+        document.ReadText(new string('a', Document.MaxTextLength + 100), DateTime.UtcNow);
+
+        // Assert
+        await Assert.That(document.Text!.Length).IsEqualTo(Document.MaxTextLength);
+    }
+
     private static BankTransaction Transaction(bool pending = false) =>
         BankTransaction.Import(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Current", "GBP"),
             new TransactionDetails(Guid.NewGuid().ToString(), "SHOP", TransactionType.Debit, "PURCHASE", -49.99m,

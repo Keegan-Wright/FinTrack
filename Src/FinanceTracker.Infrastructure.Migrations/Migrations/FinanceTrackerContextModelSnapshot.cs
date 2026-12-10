@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210135429_Documents";
+    public override string LastMigrationId => "20261210193347_DocumentText";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -737,6 +737,14 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Size")
                     .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Text")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("TextReadAt")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 

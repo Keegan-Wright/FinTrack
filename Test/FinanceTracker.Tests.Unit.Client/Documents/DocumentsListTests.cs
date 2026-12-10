@@ -42,10 +42,12 @@ public class DocumentsListTests
     [Test]
     [Arguments("kettle")]
     [Arguments("TILL")]
-    public async Task Filter_Search_LooksInTheDescriptionAndFileNames(string search)
+    [Arguments("descaler")]
+    public async Task Filter_Search_LooksInTheDescriptionFileNamesAndTextRead(string search)
     {
         // Arrange
-        DocumentedTransaction kettle = Documented("KETTLE", documents: [Kept("till.jpg", DocumentKind.Receipt)]);
+        DocumentedTransaction kettle = Documented("KETTLE",
+            documents: [Kept("till.jpg", DocumentKind.Receipt, text: "Kettle 39.99\nDescaler 10.00")]);
         DocumentedTransaction sofa = Documented("SOFA", documents: [Kept("claim.pdf", DocumentKind.Warranty)]);
 
         // Act
@@ -112,7 +114,8 @@ public class DocumentsListTests
         };
     }
 
-    internal static Document Kept(string fileName, DocumentKind kind, bool canDelete = true) => new()
+    internal static Document Kept(string fileName, DocumentKind kind, bool canDelete = true,
+        string? text = null) => new()
     {
         Id = Guid.NewGuid(),
         Kind = kind,
@@ -120,6 +123,7 @@ public class DocumentsListTests
         ContentType = "image/jpeg",
         Size = 2048,
         AddedAt = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Utc),
+        Text = text,
         CanDelete = canDelete
     };
 }

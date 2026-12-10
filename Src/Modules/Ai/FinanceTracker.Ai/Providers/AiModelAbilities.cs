@@ -5,10 +5,11 @@ namespace FinanceTracker.Ai.Providers;
 /// </summary>
 /// <param name="Tools">Whether it can call tools.</param>
 /// <param name="Thinking">Whether it can be told to think before it answers, or not to.</param>
-public sealed record AiModelAbilities(bool Tools, bool Thinking)
+/// <param name="Vision">Whether it can see images, e.g. to read a receipt.</param>
+public sealed record AiModelAbilities(bool Tools, bool Thinking, bool Vision = false)
 {
     /// <summary>
     /// What a model the provider doesn't have can do.
     /// </summary>
-    public static AiModelAbilities None { get; } = new(Tools: false, Thinking: false);
+    public static AiModelAbilities None { get; } = new(Tools: false, Thinking: false, Vision: false);
 }

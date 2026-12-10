@@ -28,5 +28,9 @@ internal sealed class DocumentConfiguration : AggregateRootConfiguration<Documen
         builder.Property(x => x.FileName).Encrypted();
         builder.Property(x => x.FileType).Encrypted();
         builder.Property(x => x.Size).Encrypted();
+
+        // What a receipt says is as private as the file, and when it was read only needs asking whether it's set
+        builder.Property(x => x.Text).Encrypted();
+        builder.Property(x => x.TextReadAt).Encrypted();
     }
 }

@@ -59,6 +59,23 @@
     min-width: 0;
 }
 
+/* The text read from a receipt, kept as it was laid out, under the document it's from */
+.ft-document__read summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-caption-size);
+}
+
+.ft-document__read p {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 40vh;
+    overflow-y: auto;
+    font-size: var(--mud-typography-body2-size);
+}
+
 /* Adding sits under its own line and heading, the kind beside the button, stacked on a phone */
 .ft-documents__add,
 .ft-documents__full {

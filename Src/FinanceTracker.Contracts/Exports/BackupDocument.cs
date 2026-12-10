@@ -56,6 +56,12 @@ public class BackupDocument
     public string? AddedBy { get; init; }
 
     /// <summary>
+    /// The text read from a receipt, null when none has been read.
+    /// </summary>
+    [Description("The text read from a receipt, null when none has been read")]
+    public string? Text { get; init; }
+
+    /// <summary>
     /// Where its file is in the zip, e.g. <c>documents/till.jpg</c>, or <c>documents/till (2).jpg</c> when another
     /// has the same name.
     /// </summary>
