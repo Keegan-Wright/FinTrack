@@ -49,6 +49,9 @@ Below that are the model, when it answered, how long it took and how many tokens
 Whoever runs FinTrack chooses the models you can use. Pick your usual one on **Your profile**. With more than one, you
 can change it for any question beside the **Ask** button.
 
+A model that can see images also reads the text of your receipts, so you can search for what you bought. See
+[Text from receipts](documents.md#text-from-receipts).
+
 **Think first** has the model think before it answers. Turn it off for faster answers that are more often wrong. It's
 kept with each chat, on to start with, and only shows for models that can do either.
 

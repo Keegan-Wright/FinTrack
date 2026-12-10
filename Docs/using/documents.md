@@ -8,6 +8,7 @@ with the seller, or anything else you'd want to find again.
 - [Looking at them](#looking-at-them)
 - [The Documents page](#the-documents-page)
 - [What can be added](#what-can-be-added)
+- [Text from receipts](#text-from-receipts)
 - [Shared accounts](#shared-accounts)
 - [How they're kept](#how-theyre-kept)
 - [In a backup](#in-a-backup)
@@ -64,7 +65,7 @@ Like **Transactions**, it shows accounts shared with you unless you chose **Just
 
 To narrow the list, pick one or more kinds, for example **Warranty** and **Other**. Tap a kind again to take it off.
 With none picked, every kind shows. **Search documents**
-looks in the payments' descriptions and the documents' file names.
+looks in the payments' descriptions, the documents' file names and any [text read from a receipt](#text-from-receipts).
 
 ## What can be added
 
@@ -76,6 +77,25 @@ with a `.jpg` name. One added with the wrong extension is kept with the right on
 saved as `till.pdf`.
 
 Files are kept exactly as added, not resized or changed.
+
+## Text from receipts
+
+On an install with [AI chat](ai-chat.md), FinTrack reads the text of your receipts once you've turned AI on, so you can
+search for what you bought. Search on **Transactions** or **Documents**, for example for "descaler", and the payment
+whose receipt lists it shows.
+
+- **PDFs** have their text taken out directly. A scanned PDF is only a picture, so it has none.
+- **Photos** are read by your model on the install's own AI server, if it can see images. **Your profile** says whether
+  yours can, under the model you chose. Photos wait until you choose one that can.
+- **HEIC photos** can't be read.
+
+Only documents marked **Receipt** are read, each once, a minute or so after you add it. Only ones you added are read,
+with your model. Nothing is sent outside FinTrack.
+
+Open the documents to see what was read, under **What it says**. Models can misread things, so check the receipt itself
+before relying on it.
+
+The text is kept encrypted with the rest of the document, and is in a [backup](#in-a-backup)'s `documents.json`.
 
 ## Shared accounts
 

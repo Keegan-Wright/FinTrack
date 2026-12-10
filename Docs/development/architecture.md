@@ -114,6 +114,10 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 - Every tool's description goes with every question, so a new one leaves less room for the chat. Prefer widening a tool
   to adding one.
 - Answers are parsed as Markdown and drawn from a short list of plain elements. Never HTML, links or images.
+- `ReceiptReadingService` reads receipts in the background, every minute, for each user with AI on. It works as each
+  user through `IUserScopeFactory`, and reads and saves through `IReceiptTextStore`, both in Infrastructure.Common.
+  The text goes in the core's `Documents.Text`, so search finds it without the module. It isn't a Quartz job, as the
+  module can't reach the core's job store.
 
 ## Data
 
