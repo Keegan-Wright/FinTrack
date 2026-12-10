@@ -1,7 +1,7 @@
 @page "/Documents"
 @* Every transaction with documents kept with it, or a day to return what was bought by or its warranty's end
    (IDocumentsService). Those still returnable or under warranty first, ending soonest first, then the rest newest
-   first. Narrowed to a kind of document and a search. Documents and dates open in the same dialogs as on the
+   first. Narrowed to some kinds of document and a search. Documents and dates open in the same dialogs as on the
    transactions page. *@
 @using FinanceTracker.Client.Components.Documents
 @using FinanceTracker.Client.Components.Transactions
@@ -42,9 +42,9 @@
             }
             else
             {
-                <MudChipSet T="DocumentKind" @bind-SelectedValue="_kind" SelectionMode="SelectionMode.ToggleSelection"
+                <MudChipSet T="DocumentKind" @bind-SelectedValues="_kinds" SelectionMode="SelectionMode.MultiSelection"
                             CheckMark="true" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                            aria-label="Show only one kind of document">
+                            aria-label="Show only some kinds of document">
                     @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
                     {
                         <MudChip T="DocumentKind" Value="@kind" Text="@DocumentText.Label(kind)"/>
@@ -100,7 +100,7 @@
     private string _search = string.Empty;
 
     // No kind chosen shows every kind
-    private DocumentKind _kind;
+    private IReadOnlyCollection<DocumentKind> _kinds = [];
 
     /// <summary>
     /// The user's today.
@@ -110,7 +110,7 @@
     /// <summary>
     /// What the kind and search leave.
     /// </summary>
-    private List<DocumentedTransaction> Shown => DocumentsList.Filter(_documented, _kind, _search);
+    private List<DocumentedTransaction> Shown => DocumentsList.Filter(_documented, _kinds, _search);
 
     /// <summary>
     /// Those still returnable or under warranty.

@@ -65,7 +65,33 @@ public class DocumentsPageTests : ComponentTestBase
     }
 
     [Test]
-    public async Task KindChosen_ShowsOnlyThoseWithIt()
+    public async Task KindsChosen_ShowOnlyThoseWithOneOfThem()
+    {
+        // Arrange
+        Show(DocumentsListTests.Documented("KETTLE",
+                documents: [DocumentsListTests.Kept("till.jpg", DocumentKind.Receipt)]),
+            DocumentsListTests.Documented("SOFA",
+                documents: [DocumentsListTests.Kept("claim.pdf", DocumentKind.Warranty)]),
+            DocumentsListTests.Documented("LAPTOP",
+                documents: [DocumentsListTests.Kept("chat.pdf", DocumentKind.Other)]));
+        IRenderedComponent<DocumentsPage> cut = RenderPage();
+        cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
+
+        // Act
+        await KindChip(cut, "Warranty").ClickAsync(new());
+        await KindChip(cut, "Other").ClickAsync(new());
+
+        // Assert
+        cut.WaitForState(() => !cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("SOFA");
+            await Assert.That(cut.Markup).Contains("LAPTOP");
+        }
+    }
+
+    [Test]
+    public async Task KindChosenAgain_ShowsEveryKindOnceNoneAreLeft()
     {
         // Arrange
         Show(DocumentsListTests.Documented("KETTLE",
@@ -74,12 +100,14 @@ public class DocumentsPageTests : ComponentTestBase
                 documents: [DocumentsListTests.Kept("claim.pdf", DocumentKind.Warranty)]));
         IRenderedComponent<DocumentsPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
+        await KindChip(cut, "Warranty").ClickAsync(new());
+        cut.WaitForState(() => !cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
 
         // Act
-        await cut.FindAll(".mud-chip").Single(static x => x.TextContent.Trim() == "Warranty").ClickAsync(new());
+        await KindChip(cut, "Warranty").ClickAsync(new());
 
         // Assert
-        cut.WaitForState(() => !cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
+        cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
         await Assert.That(cut.Markup).Contains("SOFA");
     }
 
@@ -146,6 +174,9 @@ public class DocumentsPageTests : ComponentTestBase
         List<string> buttons = cut.FindAll(".ft-list .mud-button").Select(static x => x.TextContent.Trim()).ToList();
         await Assert.That(buttons).IsEquivalentTo(["Documents (1)"]);
     }
+
+    private static AngleSharp.Dom.IElement KindChip(IRenderedComponent<DocumentsPage> cut, string kind) =>
+        cut.FindAll(".mud-chip").Single(x => x.TextContent.Trim() == kind);
 
     private void Show(params DocumentedTransaction[] documented) =>
         _documentsService.GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>()).Returns([.. documented]);

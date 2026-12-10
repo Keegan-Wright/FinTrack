@@ -4,8 +4,7 @@ using FinanceTracker.Contracts.Documents;
 namespace FinanceTracker.Contracts.Exports;
 
 /// <summary>
-/// A document in a backup's <c>documents.json</c>, with where its file is in the zip. The file is under its id rather
-/// than its name, as names in a zip can be read even with a password.
+/// A document in a backup's <c>documents.json</c>, with where its file is in the zip, under its own name.
 /// </summary>
 public class BackupDocument
 {
@@ -57,18 +56,9 @@ public class BackupDocument
     public string? AddedBy { get; init; }
 
     /// <summary>
-    /// Where its file is in the zip, e.g. <c>documents/0f8fad5bd9cb469fa16570867728950e.jpg</c>.
+    /// Where its file is in the zip, e.g. <c>documents/till.jpg</c>, or <c>documents/till (2).jpg</c> when another
+    /// has the same name.
     /// </summary>
     [Description("Where the file is in the zip")]
     public required string File { get; init; }
-
-    /// <summary>
-    /// Where <paramref name="document"/>'s file goes in the zip, under its id with its name's extension.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    public static string PathFor(Document document)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-        return $"{Folder}/{document.Id:N}{Path.GetExtension(document.FileName)}";
-    }
 }

@@ -6,24 +6,26 @@ namespace FinanceTracker.Client.Components.Documents;
 
 /// <summary>
 /// What the Documents page shows. Transactions still returnable or under warranty first, ending soonest first, then
-/// the rest newest first, narrowed to a kind of document and a search.
+/// the rest newest first, narrowed to some kinds of document and a search.
 /// </summary>
 public static class DocumentsList
 {
     /// <summary>
-    /// Those with a document of <paramref name="kind"/>, every one when it's none, whose description or a document's
-    /// name has <paramref name="search"/> in it.
+    /// Those with a document of one of <paramref name="kinds"/>, every one when there are none, whose description or
+    /// a document's name has <paramref name="search"/> in it.
     /// </summary>
     /// <param name="documented">The transactions.</param>
-    /// <param name="kind">The kind of document, or <c>0</c> for any.</param>
+    /// <param name="kinds">The kinds of document, empty for any.</param>
     /// <param name="search">What to look for, null or blank for anything.</param>
     public static List<DocumentedTransaction> Filter(IEnumerable<DocumentedTransaction> documented,
-        DocumentKind kind, string? search)
+        IReadOnlyCollection<DocumentKind> kinds, string? search)
     {
+        ArgumentNullException.ThrowIfNull(kinds);
+
         IEnumerable<DocumentedTransaction> shown = documented;
-        if (Enum.IsDefined(kind))
+        if (kinds.Count > 0)
         {
-            shown = shown.Where(x => x.Documents.Any(document => document.Kind == kind));
+            shown = shown.Where(x => x.Documents.Any(document => kinds.Contains(document.Kind)));
         }
 
         if (!string.IsNullOrWhiteSpace(search))

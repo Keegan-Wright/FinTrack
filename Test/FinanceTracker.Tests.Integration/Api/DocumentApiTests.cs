@@ -128,7 +128,7 @@ public class DocumentApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await SeedShopAsync();
         ApiSession api = ApiFor(user);
-        Document added = await AddAsync(api.Get<IDocumentsService>(), "till.jpg", Jpeg);
+        await AddAsync(api.Get<IDocumentsService>(), "till.jpg", Jpeg);
         using MemoryStream backup = new();
 
         // Act
@@ -138,7 +138,7 @@ public class DocumentApiTests : IntegrationTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
-        await using Stream file = await zip.GetEntry($"documents/{added.Id:N}.jpg")!.OpenAsync(CancellationToken);
+        await using Stream file = await zip.GetEntry("documents/till.jpg")!.OpenAsync(CancellationToken);
         using MemoryStream copy = new();
         await file.CopyToAsync(copy, CancellationToken);
         using (Assert.Multiple())

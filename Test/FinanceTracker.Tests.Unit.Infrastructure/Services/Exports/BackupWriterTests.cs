@@ -227,7 +227,7 @@ public class BackupWriterTests : UnitTestBase
     }
 
     [Test]
-    public async Task WriteAsync_WithDocuments_AddsEachFileUnderItsIdAndListsThem()
+    public async Task WriteAsync_WithDocuments_AddsEachFileUnderItsNameAndListsThem()
     {
         // Arrange
         IDocumentsService documents = DocumentsWith(Till);
@@ -240,7 +240,7 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
-        string path = $"documents/{Till.Id:N}.jpg";
+        const string path = "documents/till receipt.jpg";
         List<BackupDocument> listed = Read<List<BackupDocument>>(zip, "documents.json");
         using (Assert.Multiple())
         {
@@ -254,7 +254,7 @@ public class BackupWriterTests : UnitTestBase
     }
 
     [Test]
-    public async Task WriteAsync_WithDocumentsAndAPassword_EncryptsTheFilesAndHidesTheirNames()
+    public async Task WriteAsync_WithDocumentsAndAPassword_EncryptsTheFiles()
     {
         // Arrange
         MemoryStream backup = new();
@@ -269,14 +269,43 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
-        ZipArchiveEntry file = zip.GetEntry($"documents/{Till.Id:N}.jpg")!;
+        ZipArchiveEntry file = zip.GetEntry("documents/till receipt.jpg")!;
+        ZipArchiveEntry listed = zip.GetEntry("documents.json")!;
         using (Assert.Multiple())
         {
             await Assert.That(file.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
+            await Assert.That(listed.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
             await Assert.That(Bytes(zip, file.FullName, Password)).IsEquivalentTo(TillContent);
-            await Assert.That(zip.Entries.Any(static x => x.FullName.Contains("till", StringComparison.Ordinal)))
-                .IsFalse();
+            await Assert.That(() => file.Open()).Throws<InvalidDataException>();
         }
+    }
+
+    [Test]
+    public async Task WriteAsync_WithDocumentsOfTheSameName_NumbersTheLaterOnes()
+    {
+        // Arrange
+        Document another = new()
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = Guid.NewGuid(),
+            Kind = DocumentKind.Receipt,
+            FileName = "Till Receipt.jpg",
+            ContentType = "image/jpeg",
+            Size = 6,
+            AddedAt = Now
+        };
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, DocumentsWith(Till, another))
+            .WriteAsync(backup, new ExportBackup { IncludeDocuments = true }, CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        await Assert.That(Read<List<BackupDocument>>(zip, "documents.json").Select(static x => x.File))
+            .IsEquivalentTo(["documents/till receipt.jpg", "documents/Till Receipt (2).jpg"],
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     /// <summary>

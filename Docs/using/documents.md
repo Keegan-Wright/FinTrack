@@ -55,12 +55,15 @@ is in its ⋮ menu. Deleting asks first, and the file goes for good.
   soonest at the top.
 - **Everything else** follows, newest first.
 
+![The Documents page, with two payments still covered and one kept for its support chat](../images/documents-desktop.png)
+
 Each payment shows its dates and its documents. Tap a document, or **Documents (2)**, to open them. Payments you can
 change also have a button for their return and warranty dates.
 
 Like **Transactions**, it shows accounts shared with you unless you chose **Just mine**.
 
-To narrow the list, pick a kind, for example **Warranty**. Tap it again to show every kind. **Search documents**
+To narrow the list, pick one or more kinds, for example **Warranty** and **Other**. Tap a kind again to take it off.
+With none picked, every kind shows. **Search documents**
 looks in the payments' descriptions and the documents' file names.
 
 ## What can be added

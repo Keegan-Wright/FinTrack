@@ -257,7 +257,7 @@ public sealed class BackupWriter : IBackupWriter
 
     /// <summary>
     /// Writes the documents on the transactions in the backup to <c>documents.json</c>, and each one's file, as it was
-    /// added, under <see cref="BackupDocument.Folder"/>.
+    /// added and under its own name, in <see cref="BackupDocument.Folder"/>.
     /// </summary>
     /// <param name="zip">The backup.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -269,9 +269,10 @@ public sealed class BackupWriter : IBackupWriter
             .ToList();
 
         List<BackupDocument> listed = [];
+        HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
         foreach (Document document in documents)
         {
-            string path = BackupDocument.PathFor(document);
+            string path = UniquePath(document.FileName, taken);
 
             // Photos and PDFs are compressed already
             await using (Stream entry = await zip.OpenEntryAsync(path, CompressionLevel.NoCompression,
@@ -294,6 +295,28 @@ public sealed class BackupWriter : IBackupWriter
         }
 
         return await WriteListAsync(zip, "documents.json", listed.ToAsyncEnumerable(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Where a document's file goes in the zip, under its own name, numbered when another has the name already, e.g.
+    /// <c>documents/till (2).jpg</c>.
+    /// </summary>
+    /// <param name="fileName">The document's file name, without folders as it's kept.</param>
+    /// <param name="taken">The paths given so far, which this one joins.</param>
+    private static string UniquePath(string fileName, HashSet<string> taken)
+    {
+        string path = $"{BackupDocument.Folder}/{fileName}";
+        string name = Path.GetFileNameWithoutExtension(fileName);
+        string extension = Path.GetExtension(fileName);
+        int number = 1;
+        while (taken.Contains(path))
+        {
+            number++;
+            path = $"{BackupDocument.Folder}/{name} ({number}){extension}";
+        }
+
+        taken.Add(path);
+        return path;
     }
 
     /// <param name="zip">The backup.</param>

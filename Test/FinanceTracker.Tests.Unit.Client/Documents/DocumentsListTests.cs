@@ -9,18 +9,20 @@ public class DocumentsListTests
     private static readonly DateOnly Today = new(2026, 11, 4);
 
     [Test]
-    public async Task Filter_ByKind_KeepsThoseWithADocumentOfIt()
+    public async Task Filter_ByKinds_KeepsThoseWithADocumentOfOneOfThem()
     {
         // Arrange
         DocumentedTransaction kettle = Documented("KETTLE", documents: [Kept("till.jpg", DocumentKind.Receipt)]);
         DocumentedTransaction sofa = Documented("SOFA", documents: [Kept("claim.pdf", DocumentKind.Warranty)]);
+        DocumentedTransaction chat = Documented("LAPTOP", documents: [Kept("chat.pdf", DocumentKind.Other)]);
         DocumentedTransaction toaster = Documented("TOASTER", warrantyUntil: new DateOnly(2027, 1, 1));
 
         // Act
-        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, sofa, toaster], DocumentKind.Warranty, null);
+        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, sofa, chat, toaster],
+            [DocumentKind.Warranty, DocumentKind.Other], null);
 
         // Assert
-        await Assert.That(shown).IsEquivalentTo([sofa]);
+        await Assert.That(shown).IsEquivalentTo([sofa, chat]);
     }
 
     [Test]
@@ -31,7 +33,7 @@ public class DocumentsListTests
         DocumentedTransaction toaster = Documented("TOASTER", warrantyUntil: new DateOnly(2027, 1, 1));
 
         // Act
-        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, toaster], default, "  ");
+        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, toaster], [], "  ");
 
         // Assert
         await Assert.That(shown).IsEquivalentTo([kettle, toaster]);
@@ -47,7 +49,7 @@ public class DocumentsListTests
         DocumentedTransaction sofa = Documented("SOFA", documents: [Kept("claim.pdf", DocumentKind.Warranty)]);
 
         // Act
-        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, sofa], default, search);
+        List<DocumentedTransaction> shown = DocumentsList.Filter([kettle, sofa], [], search);
 
         // Assert
         await Assert.That(shown).IsEquivalentTo([kettle]);

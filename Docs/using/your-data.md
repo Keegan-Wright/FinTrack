@@ -38,11 +38,10 @@ the backup much bigger. See [Documents](documents.md).
 With it on, the backup also has
 - `documents.json`, listing each document with the transaction it's kept with, what kind it is, its file name and
   where its file is in the zip
-- a `documents` folder with each file exactly as it was added, named by the document's id, for example
-  `documents/0f8fad5bd9cb469fa16570867728950e.jpg`
+- a `documents` folder with each file exactly as it was added, under its own name, for example `documents/till.jpg`.
+  When two have the same name, the later ones are numbered, for example `documents/till (2).jpg`
 
-Files are named by id rather than their own names, because the names of files in a zip can be seen even with a
-password. Documents on accounts someone shares with you are in it when their transactions are, that is unless you
+With a password, the files are encrypted like the rest, though their names can still be seen. Documents on accounts someone shares with you are in it when their transactions are, that is unless you
 chose **Just mine**.
 
 ### Protecting it with a password
