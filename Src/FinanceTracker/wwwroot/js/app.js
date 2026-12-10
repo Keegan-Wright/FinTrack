@@ -34,6 +34,17 @@ async function ftDownloadFile(fileName, contentType, streamReference) {
     URL.revokeObjectURL(url);
 }
 
+// Gives a file the app has fetched, e.g. a document's photo, an address an image can show it from
+// (FinanceTracker.Client.Common.Extensions.ObjectUrlExtensions). Let go of with ftRevokeObjectUrl when it's not shown.
+async function ftCreateObjectUrl(contentType, streamReference) {
+    const buffer = await streamReference.arrayBuffer();
+    return URL.createObjectURL(new Blob([buffer], {type: contentType}));
+}
+
+function ftRevokeObjectUrl(url) {
+    URL.revokeObjectURL(url);
+}
+
 // Scrolls the element matching the selector back to its start, e.g. the transactions grid for new filters, which
 // otherwise stays scrolled down a list that's changed under it (YourTransactions.razor).
 function ftScrollToTop(selector) {

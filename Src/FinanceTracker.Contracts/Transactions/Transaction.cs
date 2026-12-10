@@ -186,4 +186,10 @@ public class Transaction
     /// </summary>
     [Description("The last day what was bought is under warranty, null for none")]
     public DateOnly? WarrantyUntil { get; init; }
+
+    /// <summary>
+    /// What each of the photos and PDFs kept with it is, oldest first, empty for none.
+    /// </summary>
+    [Description("What each document kept with it is, e.g. a receipt, empty for none")]
+    public List<FinanceTracker.Contracts.Documents.DocumentKind> DocumentKinds { get; init; } = [];
 }

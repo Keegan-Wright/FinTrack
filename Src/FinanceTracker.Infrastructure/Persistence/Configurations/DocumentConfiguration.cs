@@ -1,0 +1,32 @@
+using FinanceTracker.Domain.Documents;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Infrastructure.Common.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace FinanceTracker.Infrastructure.Persistence.Configurations;
+
+/// <summary>
+/// Maps <see cref="Document"/> to its table. The files themselves are kept outside the database.
+/// </summary>
+internal sealed class DocumentConfiguration : AggregateRootConfiguration<Document>
+{
+    /// <inheritdoc/>
+    protected override void ConfigureAggregate(EntityTypeBuilder<Document> builder)
+    {
+        builder.ToTable("Documents");
+
+        // Gone with its transaction, though only pending transactions are ever deleted, and they can't have documents
+        builder.HasOne<BankTransaction>()
+            .WithMany()
+            .HasForeignKey(x => x.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A file's name can say what was bought, so it's encrypted like a transaction's description, and the rest with
+        // it
+        builder.Property(x => x.Kind).Encrypted();
+        builder.Property(x => x.FileName).Encrypted();
+        builder.Property(x => x.FileType).Encrypted();
+        builder.Property(x => x.Size).Encrypted();
+    }
+}

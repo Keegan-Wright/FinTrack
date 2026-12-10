@@ -99,6 +99,14 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// One transaction the user sees, their own or one on an account shared with them, e.g. to show it again after
+    /// a document is added.
+    /// </summary>
+    /// <exception cref="NotFoundException">The user sees no transaction with <paramref name="transactionId"/>.
+    /// </exception>
+    Task<Transaction> GetTransactionAsync(Guid transactionId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The user's accounts, for the account filter.
     /// </summary>
     IAsyncEnumerable<TransactionAccountFilter> GetAccountsForTransactionFiltersAsync(

@@ -32,6 +32,23 @@ public class ExpectedFailureFilterTests
     }
 
     [Test]
+    public async Task BodyTooLarge_Answers413()
+    {
+        object? result = await InvokeAsync(new BadHttpRequestException("Request body too large.",
+            StatusCodes.Status413PayloadTooLarge));
+
+        ProblemHttpResult problem = (ProblemHttpResult)result!;
+        await Assert.That(problem.StatusCode).IsEqualTo(StatusCodes.Status413PayloadTooLarge);
+    }
+
+    [Test]
+    public async Task OtherBadRequest_GoesOn()
+    {
+        await Assert.That(() => InvokeAsync(new BadHttpRequestException("Unexpected end of request content.")))
+            .Throws<BadHttpRequestException>();
+    }
+
+    [Test]
     public async Task AnythingElse_IsABug_AndGoesOn()
     {
         await Assert.That(() => InvokeAsync(new InvalidOperationException("Sequence contains no elements")))

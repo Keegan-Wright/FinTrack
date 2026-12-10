@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
@@ -252,6 +253,7 @@ internal static class JointAccounts
         }
 
         await CopyAnnotationsAsync(context, link, hidden.Id, shown.Id, withSplits: false, now, cancellationToken);
+        await MoveDocumentsAsync(context, hidden.Id, shown.Id, cancellationToken);
         await ClearTransfersAsync(context, hidden.Id, cancellationToken);
         await MoveBudgetsAsync(context, hidden.Id, shown.Id, cancellationToken);
         await MovePaydayAllocationsAsync(context, hidden.Id, shown.Id, cancellationToken);
@@ -382,6 +384,45 @@ internal static class JointAccounts
         }
 
         await ShareForeignTagsAsync(context, link, pairs.Select(static x => x.To).ToList(), now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Moves the documents on <paramref name="fromAccountId"/>'s transactions onto the same transactions in
+    /// <paramref name="toAccountId"/>, so they show where the transaction is shown. Moved rather than copied, as each
+    /// is one file. Left where they are on a transaction with no match.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="fromAccountId">The copy being hidden.</param>
+    /// <param name="toAccountId">The copy being shown.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task MoveDocumentsAsync(FinanceTrackerContext context, Guid fromAccountId, Guid toAccountId,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<Guid> fromIds = context.BankTransactions.Where(x => x.AccountId == fromAccountId)
+            .Select(static x => x.Id);
+        List<Document> documents = await context.Documents.Where(x => fromIds.Contains(x.TransactionId))
+            .ToListAsync(cancellationToken);
+        if (documents.Count == 0)
+        {
+            return;
+        }
+
+        List<BankTransaction> from = await context.BankTransactions.AsNoTracking()
+            .Where(x => x.AccountId == fromAccountId)
+            .ToListAsync(cancellationToken);
+        List<BankTransaction> to = await context.BankTransactions.AsNoTracking()
+            .Where(x => x.AccountId == toAccountId)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, Guid> sameTransaction = SameTransactions(from, to)
+            .ToDictionary(static x => x.From.Id, static x => x.To.Id);
+        foreach (Document document in documents)
+        {
+            if (sameTransaction.TryGetValue(document.TransactionId, out Guid targetId))
+            {
+                document.MoveTo(targetId);
+            }
+        }
     }
 
     /// <summary>

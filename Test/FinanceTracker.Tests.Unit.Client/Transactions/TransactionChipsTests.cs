@@ -1,5 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Components.Transactions;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Tests.Unit.Client.Transactions;
@@ -233,5 +234,21 @@ public class TransactionChipsTests : ComponentTestBase
                 ("Warranty to 4 Oct 2028", "Under warranty until 4 October 2028")
             ],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task For_Documents_SaysWhatTheyAreOnThePhoneListToo(bool linksOnly)
+    {
+        // Arrange
+        Transaction transaction = TransactionListTests.Transaction("ELECTRICALS", -49.99m,
+            documentKinds: [DocumentKind.Warranty, DocumentKind.Receipt, DocumentKind.Warranty]);
+
+        // Act
+        IReadOnlyList<TransactionChip> chips = TransactionChips.For(transaction, linksOnly);
+
+        // Assert
+        await Assert.That(chips.Select(static x => x.Text)).IsEquivalentTo(["Receipt, warranty"]);
     }
 }

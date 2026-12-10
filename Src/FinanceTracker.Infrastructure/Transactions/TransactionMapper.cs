@@ -13,6 +13,7 @@ using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
+using DocumentKind = FinanceTracker.Contracts.Documents.DocumentKind;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Infrastructure.Transactions;
@@ -46,6 +47,9 @@ internal sealed class TransactionMapper
     // Who owns the other half's account, for the user's own transfers with someone else's account, by account
     private readonly Dictionary<Guid, Guid> _partnerAccountOwners;
 
+    // What each document on each transaction is, oldest first, by transaction, those with none left out
+    private readonly Dictionary<Guid, List<DocumentKind>> _documentKinds;
+
     /// <param name="customTags">The tags' names, by id.</param>
     /// <param name="accountNames">The accounts' names, by id.</param>
     /// <param name="householdMemberNames">Household members' names, by id.</param>
@@ -60,12 +64,13 @@ internal sealed class TransactionMapper
     /// <param name="sharedBy">Who shares each shared account, by account.</param>
     /// <param name="ownerNames">Other people's names, by user.</param>
     /// <param name="partnerAccountOwners">Who owns the account at the other end of a transfer, by account.</param>
+    /// <param name="documentKinds">What each document on each transaction is, by transaction.</param>
     private TransactionMapper(IReadOnlyDictionary<Guid, string> customTags, Dictionary<Guid, string> accountNames,
         Dictionary<Guid, string> householdMemberNames, Dictionary<Guid, BankTransaction> partners,
         Dictionary<Guid, string> ruleNames, Dictionary<Guid, Bill> bills, Dictionary<Guid, Debt> debts,
         Dictionary<Guid, Asset> assets, List<SavingsGoal> savingsGoals, TimeZoneInfo timeZone, AccountsInView view,
         Dictionary<Guid, string> sharedBy, Dictionary<Guid, string> ownerNames,
-        Dictionary<Guid, Guid> partnerAccountOwners)
+        Dictionary<Guid, Guid> partnerAccountOwners, Dictionary<Guid, List<DocumentKind>> documentKinds)
     {
         _customTags = customTags;
         _accountNames = accountNames;
@@ -81,6 +86,7 @@ internal sealed class TransactionMapper
         _sharedBy = sharedBy;
         _ownerNames = ownerNames;
         _partnerAccountOwners = partnerAccountOwners;
+        _documentKinds = documentKinds;
     }
 
     /// <summary>
@@ -155,8 +161,11 @@ internal sealed class TransactionMapper
             ],
             cancellationToken);
 
+        Dictionary<Guid, List<DocumentKind>> documentKinds =
+            await LoadDocumentKindsAsync(context, transactions, cancellationToken);
+
         return new TransactionMapper(customTags, accountNames, householdMemberNames, partners, ruleNames, bills,
-            debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners);
+            debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners, documentKinds);
     }
 
     /// <summary>
@@ -188,6 +197,28 @@ internal sealed class TransactionMapper
         return await context.BankAccounts.AsNoTracking()
             .Where(x => accountIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.UserId, cancellationToken);
+    }
+
+    /// <summary>
+    /// What each document on <paramref name="transactions"/> is, oldest first, by transaction, those with none left
+    /// out. Read rather than grouped in the database, as the kind is encrypted.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, List<DocumentKind>>> LoadDocumentKindsAsync(
+        FinanceTrackerContext context, IReadOnlyCollection<BankTransaction> transactions,
+        CancellationToken cancellationToken)
+    {
+        List<Guid> ids = transactions.Select(static x => x.Id).ToList();
+        var documents = await context.Documents
+            .Where(x => ids.Contains(x.TransactionId))
+            .OrderBy(static x => x.Created)
+            .Select(static x => new { x.TransactionId, x.Kind })
+            .ToListAsync(cancellationToken);
+
+        return documents.GroupBy(static x => x.TransactionId)
+            .ToDictionary(static x => x.Key, static x => x.Select(static y => (DocumentKind)y.Kind).ToList());
     }
 
     /// <summary>
@@ -420,6 +451,7 @@ internal sealed class TransactionMapper
         IsInterest = transaction.IsInterest,
         ReturnBy = transaction.ReturnBy,
         WarrantyUntil = transaction.WarrantyUntil,
+        DocumentKinds = _documentKinds.GetValueOrDefault(transaction.Id) ?? [],
         NoteRuleName = transaction.NoteRuleId is { } noteRuleId ? _ruleNames.GetValueOrDefault(noteRuleId) : null,
         SplitRuleName = transaction.SplitRuleId is { } splitRuleId ? _ruleNames.GetValueOrDefault(splitRuleId) : null,
         CustomTags = transaction.CustomClassificationIds

@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -186,6 +187,35 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             await Assert.That(budget.AccountIds).IsEquivalentTo([Account("sam-joint")]);
             await Assert.That(overview.Budgets.Single().Spent).IsEqualTo(40m);
+        }
+    }
+
+    [Test]
+    public async Task Merging_MovesADocumentOnTheHiddenCopyToTheShownOnesTransaction()
+    {
+        // Arrange, Alex keeps a document on their copy's shop, which merging hides behind Sam's
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            BankTransaction shop = await context.BankTransactions.SingleAsync(x => x.Id == Transaction("shop-alex"),
+                CancellationToken);
+            context.Documents.Add(Document.Attach(Scenario.UserMappings[Alex], shop, 0, DocumentKind.Receipt, "till.pdf",
+                "%PDF-1.7"u8));
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        await ShareSamsJointAsync();
+
+        // Act
+        await MergeAsync();
+
+        // Assert
+        await using FinanceTrackerContext after = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Document document = await after.Documents.AsNoTracking().SingleAsync(CancellationToken);
+        Transaction seenByAlex = (await SeenBy(Alex)).Single(x => x.TransactionId == Transaction("shop-sam"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(document.TransactionId).IsEqualTo(Transaction("shop-sam"));
+            await Assert.That(seenByAlex.DocumentKinds.Count).IsEqualTo(1);
         }
     }
 

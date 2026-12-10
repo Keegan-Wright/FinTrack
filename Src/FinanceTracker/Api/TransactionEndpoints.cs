@@ -93,6 +93,10 @@ public static class TransactionEndpoints
                     CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.ChangePurchaseDatesAsync(id, request, cancellationToken)));
 
+            transactions.MapGet("{id:guid}", async Task<Ok<Transaction>> (Guid id, ITransactionsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetTransactionAsync(id, cancellationToken)));
+
             RouteGroupBuilder filters = transactions.MapGroup("filters");
 
             filters.MapGet("accounts", (ITransactionsService service, CancellationToken cancellationToken) =>

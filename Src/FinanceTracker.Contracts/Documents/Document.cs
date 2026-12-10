@@ -1,0 +1,74 @@
+using System.ComponentModel;
+
+namespace FinanceTracker.Contracts.Documents;
+
+/// <summary>
+/// A photo or PDF kept with a transaction, e.g. its receipt or a warranty claim, without the file itself, which is
+/// fetched on its own.
+/// </summary>
+public class Document
+{
+    /// <summary>
+    /// The largest a document can be, 10 MB.
+    /// </summary>
+    public const long MaxSize = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// How many documents one transaction can have.
+    /// </summary>
+    public const int MaxPerTransaction = 10;
+
+    /// <summary>
+    /// Its id.
+    /// </summary>
+    [Description("The document's id")]
+    public Guid Id { get; init; }
+
+    /// <summary>
+    /// The transaction it's for.
+    /// </summary>
+    [Description("The id of the transaction it's for")]
+    public Guid TransactionId { get; init; }
+
+    /// <summary>
+    /// What it is, e.g. the receipt or a warranty claim.
+    /// </summary>
+    [Description("What the document is, a receipt, warranty, support or other")]
+    public DocumentKind Kind { get; init; }
+
+    /// <summary>
+    /// What the file was called, ending in its kind's extension.
+    /// </summary>
+    [Description("What the file is called")]
+    public required string FileName { get; init; }
+
+    /// <summary>
+    /// Its media type, e.g. <c>image/jpeg</c> or <c>application/pdf</c>, from the file's content.
+    /// </summary>
+    [Description("The file's media type, e.g. image/jpeg or application/pdf")]
+    public required string ContentType { get; init; }
+
+    /// <summary>
+    /// How big the file is, in bytes.
+    /// </summary>
+    [Description("How big the file is, in bytes")]
+    public long Size { get; init; }
+
+    /// <summary>
+    /// When it was added, in UTC.
+    /// </summary>
+    [Description("When it was added")]
+    public DateTime AddedAt { get; init; }
+
+    /// <summary>
+    /// Who added it, null when it was the user.
+    /// </summary>
+    [Description("Who added it, null when it was the user")]
+    public string? AddedBy { get; init; }
+
+    /// <summary>
+    /// Whether the user can delete it, as they can change the transaction.
+    /// </summary>
+    [Description("Whether the user can delete it")]
+    public bool CanDelete { get; init; }
+}

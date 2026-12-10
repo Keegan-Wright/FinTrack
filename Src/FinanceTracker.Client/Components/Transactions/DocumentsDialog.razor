@@ -1,0 +1,398 @@
+@* The documents kept with a transaction, e.g. its receipt, a warranty claim or a support chat. Photos are shown small
+   and tapped to see them whole, PDFs and HEIC photos downloaded. Whoever can change the transaction adds them, each
+   saved as soon as it's picked, says what each is, and deletes them. *@
+@implements IAsyncDisposable
+@using FinanceTracker.Client.Common.Extensions
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Documents
+@using FinanceTracker.Contracts.Transactions
+@using Microsoft.AspNetCore.Components.Forms
+@inject IDocumentsService DocumentsService
+@inject IDialogService DialogService
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>Documents</TitleContent>
+    <DialogContent>
+        <LoadingFrame Loading="@(_documents is null || _working is not null)" Message="@(_working ?? "Getting them")"
+                      MinHeight="120">
+            <div class="ft-documents">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @Transaction.Description on @PurchaseDatesText.Day(BoughtOn)
+                </MudText>
+                @if (_documents is { Count: 0 })
+                {
+                    <MudText Typo="Typo.body2">No documents yet.</MudText>
+                }
+                @foreach (Document document in _documents ?? [])
+                {
+                    <div class="ft-document">
+                        @if (_previews.TryGetValue(document.Id, out string? preview))
+                        {
+                            <button type="button" class="ft-document__preview" @onclick="@(() => Expand(document))"
+                                    aria-label="@($"Show {document.FileName} whole")">
+                                <img src="@preview" alt="@document.FileName"/>
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="ft-document__icon">
+                                <MudIcon Icon="@DocumentText.Icon(document)" Color="Color.Primary"/>
+                            </div>
+                        }
+                        <div class="ft-document__text">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@document.FileName</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @DocumentText.Details(document)
+                            </MudText>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Outlined.Download" Size="Size.Small"
+                                       aria-label="@($"Download {document.FileName}")"
+                                       OnClick="@(() => DownloadAsync(document))"/>
+                        @if (document.CanDelete)
+                        {
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                     AriaLabel="@($"Actions for {document.FileName}")">
+                                @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
+                                {
+                                    @if (kind != document.Kind)
+                                    {
+                                        <MudMenuItem Icon="@DocumentText.KindIcon(kind)"
+                                                     OnClick="@(() => ChangeKindAsync(document, kind))">
+                                            @DocumentText.MarkAs(kind)
+                                        </MudMenuItem>
+                                    }
+                                }
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                                             OnClick="@(() => DeleteAsync(document))">Delete
+                                </MudMenuItem>
+                            </MudMenu>
+                        }
+                    </div>
+                    @if (_expanded == document.Id && preview is not null)
+                    {
+                        <button type="button" class="ft-document__whole" @onclick="@(() => Expand(document))"
+                                aria-label="@($"Show {document.FileName} small")">
+                            <img src="@preview" alt="@document.FileName"/>
+                        </button>
+                    }
+                }
+                @if (CanAdd)
+                {
+                    <MudSelect T="DocumentKind" @bind-Value="_kind" Label="What it is"
+                               HelperText="A photo or PDF up to 10 MB, kept encrypted">
+                        @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
+                        {
+                            <MudSelectItem Value="@kind">@DocumentText.Label(kind)</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            </div>
+        </LoadingFrame>
+    </DialogContent>
+    <DialogActions>
+        @if (CanAdd)
+        {
+            <MudFileUpload T="IBrowserFile" Accept="@DocumentText.Accept" FilesChanged="@AddAsync">
+                <CustomContent>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.AddAPhoto"
+                               OnClick="@context.OpenFilePickerAsync">Add a document
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    private readonly CancellationTokenSource _cts = new();
+
+    // Addresses the photos are shown from, by document, let go of when the dialog closes
+    private readonly Dictionary<Guid, string> _previews = [];
+
+    private List<Document>? _documents;
+
+    // What the next document added is
+    private DocumentKind _kind = DocumentKind.Receipt;
+    private Guid? _expanded;
+
+    // What's being saved, covering the documents until it's done, null when nothing is
+    private string? _working;
+
+    /// <summary>
+    /// The transaction the documents are for.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+
+    /// <summary>
+    /// Called after a document is added or deleted, so the transaction can be shown again with its count.
+    /// </summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>
+    /// The day it was bought where the user is.
+    /// </summary>
+    private DateOnly BoughtOn => DateOnly.FromDateTime(Transaction.TransactionTime.ToLocalTime());
+
+    /// <summary>
+    /// Whether another document can be added. The user can change it, the bank has settled it, and it has room.
+    /// </summary>
+    private bool CanAdd => !Transaction.IsReadOnly && !Transaction.Pending && _documents is not null &&
+                           _documents.Count < Document.MaxPerTransaction;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _documents = await DocumentsService.GetDocumentsAsync(Transaction.TransactionId, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            _documents = [];
+            Snackbar.Add("Couldn't get the documents, try again", Severity.Error);
+            return;
+        }
+
+        foreach (Document document in _documents)
+        {
+            await PreviewAsync(document);
+        }
+    }
+
+    /// <summary>
+    /// Adds the file the user picked, checked here for size first so a big one isn't sent for nothing.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    private async Task AddAsync(IBrowserFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.Size > Document.MaxSize)
+        {
+            Snackbar.Add("A document can be up to 10 MB", Severity.Warning);
+            return;
+        }
+
+        _working = "Adding it";
+        try
+        {
+            await using Stream content = file.OpenReadStream(Document.MaxSize, _cts.Token);
+            Document added = await DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, file.Name,
+                content,
+                _cts.Token);
+            _documents?.Add(added);
+            await PreviewAsync(added);
+            Snackbar.Add($"{DocumentText.Label(added.Kind)} added", Severity.Success);
+            await OnChanged.InvokeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't add the document, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// Says what a document is, e.g. that it's a warranty claim rather than the receipt.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="kind">What it is.</param>
+    private async Task ChangeKindAsync(Document document, DocumentKind kind)
+    {
+        _working = "Saving";
+        try
+        {
+            Document changed = await DocumentsService.ChangeDocumentKindAsync(document.Id,
+                new ChangeDocumentKind { Kind = kind }, _cts.Token);
+            int index = _documents?.IndexOf(document) ?? -1;
+            if (index >= 0)
+            {
+                _documents![index] = changed;
+            }
+
+            await OnChanged.InvokeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That document can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// Deletes a document once the user confirms.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    private async Task DeleteAsync(Document document)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {document.FileName}?",
+            "The file is deleted for good.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _working = "Deleting it";
+        try
+        {
+            await DocumentsService.DeleteDocumentAsync(document.Id, _cts.Token);
+            _documents?.Remove(document);
+            await ForgetPreviewAsync(document.Id);
+            Snackbar.Add("Document deleted", Severity.Success);
+            await OnChanged.InvokeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That document can't be deleted any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete the document, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// Saves a document's file in the browser, under the name it was added with.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    private async Task DownloadAsync(Document document)
+    {
+        _working = "Getting it";
+        try
+        {
+            using MemoryStream content = new();
+            await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
+            content.Position = 0;
+            if (!await JsRuntime.SaveFileAsync(document.FileName, document.ContentType, content, _cts.Token))
+            {
+                Snackbar.Add("Your browser didn't save the file", Severity.Warning);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't get the document, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// Shows a photo whole under its row, or small again when it already is.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    private void Expand(Document document)
+    {
+        if (_expanded == document.Id)
+        {
+            _expanded = null;
+            return;
+        }
+
+        _expanded = document.Id;
+    }
+
+    /// <summary>
+    /// Fetches a photo the browser can show, to show it small. Others, and any that can't be fetched, show an icon.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    private async Task PreviewAsync(Document document)
+    {
+        if (!DocumentText.Previewable(document))
+        {
+            return;
+        }
+
+        try
+        {
+            using MemoryStream content = new();
+            await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
+            content.Position = 0;
+            if (await JsRuntime.CreateObjectUrlAsync(document.ContentType, content, _cts.Token) is { } url)
+            {
+                _previews[document.Id] = url;
+            }
+        }
+        catch (Exception)
+        {
+            // Shown with an icon instead, it can still be downloaded
+        }
+    }
+
+    /// <summary>
+    /// Lets go of a document's photo.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    private async Task ForgetPreviewAsync(Guid documentId)
+    {
+        if (_previews.Remove(documentId, out string? url))
+        {
+            await JsRuntime.RevokeObjectUrlAsync(url);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+        foreach (string url in _previews.Values)
+        {
+            await JsRuntime.RevokeObjectUrlAsync(url);
+        }
+
+        _previews.Clear();
+    }
+
+}

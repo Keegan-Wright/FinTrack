@@ -252,6 +252,23 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public async Task<Transaction> GetTransactionAsync(Guid transactionId, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
+        BankTransaction transaction = await context.BankTransactions.InView(view).AsNoTracking()
+            .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
+
+        TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
+            _timeProvider.LocalTimeZone, cancellationToken);
+
+        return mapper.ToContract(transaction);
+    }
+
     /// <summary>
     /// Checks the parts given to household members are for the user's own members, and not on a joint account,
     /// whose spending is already shared.

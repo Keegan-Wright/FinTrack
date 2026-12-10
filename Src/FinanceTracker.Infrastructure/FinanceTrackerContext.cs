@@ -4,6 +4,7 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.Identity;
@@ -127,6 +128,12 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Money users expect back for their payments, see <see cref="Domain.MoneyOwed.ExpectedMoney"/>.
     /// </summary>
     public DbSet<ExpectedMoney> ExpectedMoney { get; private set; }
+
+    /// <summary>
+    /// Photos and PDFs kept with transactions, e.g. receipts and warranty claims, their files kept outside the database, see
+    /// <see cref="Domain.Documents.Document"/>.
+    /// </summary>
+    public DbSet<Document> Documents { get; private set; }
 
     /// <summary>
     /// Money that settled up what's owed between users and their household members, see

@@ -1,6 +1,7 @@
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Infrastructure.Documents;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Extensions;
@@ -36,6 +37,8 @@ public static class PersistenceExtensions
                 builder.Configuration.GetValue<int>(FinTrackEnvironment.EncryptionCurrentKeyId));
 
             builder.Services.AddSingleton(encryptionConfig);
+            builder.Services.AddSingleton(DocumentStorageSettings.From(
+                builder.Configuration.GetValue<string>(FinTrackEnvironment.DocumentsPath)));
 
             return builder;
         }
@@ -44,8 +47,8 @@ public static class PersistenceExtensions
     extension(WebApplication app)
     {
         /// <summary>
-        /// Applies pending migrations, then re-encrypts anything still under an older key before the app serves
-        /// requests.
+        /// Applies pending migrations, then re-encrypts anything still under an older key, documents' files included,
+        /// before the app serves requests.
         /// </summary>
         public async Task MigrateDatabaseAsync()
         {
@@ -59,6 +62,8 @@ public static class PersistenceExtensions
             }
 
             await ActivatorUtilities.CreateInstance<EncryptionKeyRotator<FinanceTrackerContext>>(scope.ServiceProvider)
+                .RotateAsync(CancellationToken.None);
+            await ActivatorUtilities.CreateInstance<DocumentFileKeyRotator>(scope.ServiceProvider)
                 .RotateAsync(CancellationToken.None);
         }
     }
