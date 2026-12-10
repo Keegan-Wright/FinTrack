@@ -1,6 +1,7 @@
 # Encryption keys
 
 FinTrack encrypts most of what it stores, such as amounts, descriptions, names, account details and bank tokens.
+Documents, the photos and PDFs kept with transactions, are encrypted too, see [Document files](#document-files).
 
 - Values are encrypted with AES-256-GCM, with a random nonce per value.
 - Encrypted values that need searching, such as a transaction's id at the bank, also get a blind index, an
@@ -68,6 +69,12 @@ counts it in `fintrack.row_integrity.failed`. See [Monitoring](monitoring.md#ale
 
 A row that fails its check while FinTrack is re-encrypting after a key rotation stops it starting, with the same log
 line naming the row.
+
+## Document files
+
+Documents are files in their own volume rather than the database. Each is encrypted whole with AES-256-GCM, under a key
+derived from yours with HKDF-SHA256 for files alone. The file's id is bound in, so one document's file can't be passed
+off as another's, and a changed file fails to decrypt. Rotating your key re-encrypts them at start too.
 
 ## Making a key
 
