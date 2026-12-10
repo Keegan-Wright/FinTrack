@@ -195,7 +195,8 @@ public class DocumentsDialogTests : ComponentTestBase
     {
         // Arrange
         Documents();
-        _documents.AddDocumentAsync(Arg.Any<Guid>(), Arg.Any<DocumentKind>(), Arg.Any<string>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+        _documents.AddDocumentAsync(Arg.Any<Guid>(), Arg.Any<DocumentKind>(), Arg.Any<string>(), Arg.Any<Stream>(),
+                Arg.Any<CancellationToken>())
             .ThrowsAsync(new RuleBrokenException("A document can be a photo (JPEG, PNG, WebP or HEIC) or a PDF."));
         await OpenAsync(Transaction());
 
@@ -211,7 +212,7 @@ public class DocumentsDialogTests : ComponentTestBase
     }
 
     [Test]
-    public async Task Full_OffersNoMoreAdding()
+    public async Task Full_OffersNoMoreAdding_AndSaysWhy()
     {
         // Arrange
         Documents([.. Enumerable.Range(1, Document.MaxPerTransaction).Select(static x => Photo($"page-{x}.jpg"))]);
@@ -220,8 +221,30 @@ public class DocumentsDialogTests : ComponentTestBase
         await OpenAsync(Transaction());
 
         // Assert
-        await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Add a document"))
-            .IsFalse();
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Choose a file"))
+                .IsFalse();
+            await Assert.That(_dialogs.Markup).Contains("Delete one to add another.");
+        }
+    }
+
+    [Test]
+    public async Task Opened_AddingIsItsOwnPart_ApartFromTheList()
+    {
+        // Arrange
+        Documents(Photo("till.jpg"));
+
+        // Act
+        await OpenAsync(Transaction());
+
+        // Assert
+        AngleSharp.Dom.IElement add = _dialogs.Find("section[aria-label='Add a document']");
+        using (Assert.Multiple())
+        {
+            await Assert.That(add.TextContent).Contains("What it is").And.Contains("Choose a file");
+            await Assert.That(_dialogs.Find(".ft-documents").TextContent).DoesNotContain("What it is");
+        }
     }
 
     [Test]
@@ -236,7 +259,7 @@ public class DocumentsDialogTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Add a document"))
+            await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Choose a file"))
                 .IsFalse();
             await Assert.That(_dialogs.FindAll("button[aria-label='Actions for till.jpg']")).IsEmpty();
             await Assert.That(_dialogs.FindAll("button[aria-label='Download till.jpg']")).IsNotEmpty();

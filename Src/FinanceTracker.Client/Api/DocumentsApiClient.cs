@@ -67,6 +67,14 @@ public sealed class DocumentsApiClient : IDocumentsService
     }
 
     /// <inheritdoc/>
+    public async Task<List<DocumentedTransaction>> GetDocumentedTransactionsAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Documents, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<List<DocumentedTransaction>>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<Document> ChangeDocumentKindAsync(Guid documentId, ChangeDocumentKind request,
         CancellationToken cancellationToken)
     {

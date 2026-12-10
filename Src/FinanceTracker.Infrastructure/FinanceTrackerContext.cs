@@ -130,8 +130,8 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<ExpectedMoney> ExpectedMoney { get; private set; }
 
     /// <summary>
-    /// Photos and PDFs kept with transactions, e.g. receipts and warranty claims, their files kept outside the database, see
-    /// <see cref="Domain.Documents.Document"/>.
+    /// Photos and PDFs kept with transactions, e.g. receipts and warranty claims, their files kept outside the
+    /// database, see <see cref="Domain.Documents.Document"/>.
     /// </summary>
     public DbSet<Document> Documents { get; private set; }
 

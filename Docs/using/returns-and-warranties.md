@@ -24,6 +24,8 @@ them, or clear a date to take it off.
   a phone, under the description.
 - **Details.** The transaction's details list both dates.
 - **Calendar.** On their days, as **Last day to return it** and **Warranty ends**. Each links to the transaction.
+- **Documents.** The [Documents page](documents.md#the-documents-page) lists payments still covered first, ending
+  soonest first.
 - **Export CSV and backups.** In the **Return by** and **Warranty until** columns.
 - **AI.** AI clients can read them where FinTrack runs with AI.
 

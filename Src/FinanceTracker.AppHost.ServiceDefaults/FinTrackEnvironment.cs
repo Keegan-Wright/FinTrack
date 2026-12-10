@@ -142,8 +142,8 @@ public static class FinTrackEnvironment
     public const string OidcAllowHttp = "OIDC_AllowHttp";
 
     /// <summary>
-    /// The folder documents' files are kept in, encrypted. The image sets it to <c>/documents</c>, a volume in the compose
-    /// file. Unset, a <c>FinTrack/documents</c> folder in the user's local app data, for running from an IDE.
+    /// The folder documents' files are kept in, encrypted. The image sets it to <c>/documents</c>, a volume in the
+    /// compose file. Unset, a <c>FinTrack/documents</c> folder in the user's local app data, for running from an IDE.
     /// </summary>
     public const string DocumentsPath = "DOCUMENTS_PATH";
 }

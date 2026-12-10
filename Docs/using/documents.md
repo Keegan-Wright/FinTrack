@@ -6,17 +6,20 @@ with the seller, or anything else you'd want to find again.
 - [Adding a document](#adding-a-document)
 - [What each one is](#what-each-one-is)
 - [Looking at them](#looking-at-them)
+- [The Documents page](#the-documents-page)
 - [What can be added](#what-can-be-added)
 - [Shared accounts](#shared-accounts)
 - [How they're kept](#how-theyre-kept)
+- [In a backup](#in-a-backup)
 
 ## Adding a document
 
 On **Transactions**, open a payment's menu and choose **Add a document**. On a phone it's under the transaction's
-details. Choose what it is under **What it is**, then **Add a document**, and pick a file. On a phone you can take a
-photo there and then.
+details. The dialog lists what's kept already, with **Add a document** underneath. Choose what it is under **What it
+is**, then press **Choose a file** and pick one. On a phone you can take a photo there and then.
 
-It's saved as soon as you pick it. Add more the same way, up to 10 on one transaction.
+It's saved as soon as you pick it. Add more the same way, up to 10 on one transaction. Once it has 10, the dialog says
+so instead.
 
 Documents can be added once the bank has settled the payment. A pending one can be replaced when it settles, so it has
 no menu item until then.
@@ -42,6 +45,23 @@ menu says how many, for example **Documents (2)**. Open it to see them:
 
 Each says what it is, its size and when it was added. The download button saves the file as it was added. **Delete**
 is in its ⋮ menu. Deleting asks first, and the file goes for good.
+
+## The Documents page
+
+**Documents**, under **Money**, lists every payment with documents, or with a
+[return or warranty date](returns-and-warranties.md):
+
+- **Still covered** comes first. These can still be returned or are still under warranty, with the one ending
+  soonest at the top.
+- **Everything else** follows, newest first.
+
+Each payment shows its dates and its documents. Tap a document, or **Documents (2)**, to open them. Payments you can
+change also have a button for their return and warranty dates.
+
+Like **Transactions**, it shows accounts shared with you unless you chose **Just mine**.
+
+To narrow the list, pick a kind, for example **Warranty**. Tap it again to show every kind. **Search documents**
+looks in the payments' descriptions and the documents' file names.
 
 ## What can be added
 
@@ -71,4 +91,7 @@ names, and what each document is, are encrypted in the database like the rest of
 API tokens can read documents and download their files, but not add, change or delete them. See
 [Reading your data from scripts and other apps](api-tokens.md).
 
-Documents aren't in the **Your data** backup yet.
+## In a backup
+
+Documents aren't in a backup unless you ask. On **Your data**, turn on **Include documents** before pressing
+**Download backup**. They can make the backup much bigger. See [Your data](your-data.md#documents).

@@ -9,9 +9,11 @@ using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Sharing;
+using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ChangeDocumentKind = FinanceTracker.Contracts.Documents.ChangeDocumentKind;
+using DocumentedTransaction = FinanceTracker.Contracts.Documents.DocumentedTransaction;
 using DocumentContract = FinanceTracker.Contracts.Documents.Document;
 using DocumentKindContract = FinanceTracker.Contracts.Documents.DocumentKind;
 
@@ -25,6 +27,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     private readonly IAccountScope _accountScope;
     private readonly IFileEncryptionService _fileEncryptionService;
     private readonly IDocumentFileStore _documentFileStore;
+    private readonly TimeProvider _timeProvider;
 
     /// <param name="currentUser">The signed in user.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
@@ -32,14 +35,17 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     /// <param name="accountScope">Which accounts the user can see and change.</param>
     /// <param name="fileEncryptionService">Encrypts the files.</param>
     /// <param name="documentFileStore">Keeps the files.</param>
+    /// <param name="timeProvider">The clock, for the user's time zone.</param>
     public DocumentsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<DocumentsService> logger,
-        IAccountScope accountScope, IFileEncryptionService fileEncryptionService, IDocumentFileStore documentFileStore)
+        IAccountScope accountScope, IFileEncryptionService fileEncryptionService, IDocumentFileStore documentFileStore,
+        TimeProvider timeProvider)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _accountScope = accountScope;
         _fileEncryptionService = fileEncryptionService;
         _documentFileStore = documentFileStore;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -63,6 +69,58 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
 
         return documents.OrderBy(static x => x.Created)
             .Select(x => ToContract(x, names, canChange))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public async Task<List<DocumentedTransaction>> GetDocumentedTransactionsAsync(CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Everyone or just theirs, as the user chose for the money views
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
+        // The dates are encrypted, so only whether they're set can be asked of the database
+        List<BankTransaction> transactions = await context.BankTransactions.InView(view).AsNoTracking()
+            .Where(x => x.ReturnBy != null || x.WarrantyUntil != null ||
+                        context.Documents.Any(d => d.TransactionId == x.Id))
+            .ToListAsync(cancellationToken);
+
+        if (transactions.Count == 0)
+        {
+            return [];
+        }
+
+        List<Guid> ids = transactions.Select(static x => x.Id).ToList();
+
+        List<Document> documents = await context.Documents.AsNoTracking()
+            .Where(x => ids.Contains(x.TransactionId))
+            .ToListAsync(cancellationToken);
+
+        AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
+        HashSet<Guid> changeableIds = (await context.BankTransactions.ChangeableIn(changeable)
+                .Where(x => ids.Contains(x.Id))
+                .Select(static x => x.Id)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        Dictionary<Guid, string> names = await AddedByNamesAsync(context, documents, cancellationToken);
+
+        TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, transactions,
+            _timeProvider.LocalTimeZone, cancellationToken);
+
+        ILookup<Guid, Document> byTransaction = documents.ToLookup(static x => x.TransactionId);
+
+        return transactions.OrderByDescending(static x => x.OccurredAt)
+            .Select(x => new DocumentedTransaction
+            {
+                Transaction = mapper.ToContract(x),
+                Documents = byTransaction[x.Id].OrderBy(static y => y.Created)
+                    .Select(y => ToContract(y, names, changeableIds.Contains(x.Id)))
+                    .ToList()
+            })
             .ToList();
     }
 

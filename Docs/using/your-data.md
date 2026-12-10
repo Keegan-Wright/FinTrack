@@ -30,6 +30,21 @@ it holds. Your bank connections' access and your sign in password are never in i
 
 Press **Download backup**. Only you can make a backup of your data, signed in on the site. API tokens can't.
 
+### Documents
+
+The photos and PDFs kept with your transactions are left out unless you turn on **Include documents**. They can make
+the backup much bigger. See [Documents](documents.md).
+
+With it on, the backup also has
+- `documents.json`, listing each document with the transaction it's kept with, what kind it is, its file name and
+  where its file is in the zip
+- a `documents` folder with each file exactly as it was added, named by the document's id, for example
+  `documents/0f8fad5bd9cb469fa16570867728950e.jpg`
+
+Files are named by id rather than their own names, because the names of files in a zip can be seen even with a
+password. Documents on accounts someone shares with you are in it when their transactions are, that is unless you
+chose **Just mine**.
+
 ### Protecting it with a password
 
 A plain backup is your financial data in plain text. Anyone who finds the file can read it. To stop that, turn on

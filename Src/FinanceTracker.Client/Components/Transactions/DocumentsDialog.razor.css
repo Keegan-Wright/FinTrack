@@ -58,3 +58,34 @@
 .ft-document__text {
     min-width: 0;
 }
+
+/* Adding sits under its own line and heading, the kind beside the button, stacked on a phone */
+.ft-documents__add,
+.ft-documents__full {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.ft-documents__add {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ft-documents__add-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+}
+
+::deep .ft-documents__kind {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 599.98px) {
+    .ft-documents__add-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

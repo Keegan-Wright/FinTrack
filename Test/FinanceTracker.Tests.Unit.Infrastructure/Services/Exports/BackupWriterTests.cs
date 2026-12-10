@@ -5,6 +5,7 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.NetWorth;
@@ -26,6 +27,27 @@ public class BackupWriterTests : UnitTestBase
 {
     private static readonly DateTime Now = new(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc);
     private const string Password = "Placeholder backup password";
+
+    private static readonly byte[] TillContent = [0xFF, 0xD8, 0xFF, 0xE0, 0x01, 0x02];
+
+    private static readonly Document Till = new()
+    {
+        Id = Guid.NewGuid(),
+        TransactionId = Guid.NewGuid(),
+        Kind = DocumentKind.Warranty,
+        FileName = "till receipt.jpg",
+        ContentType = "image/jpeg",
+        Size = 6,
+        AddedAt = Now
+    };
+
+    // As the backup writes it, enums as their names
+    private static readonly JsonSerializerOptions BackupJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
+
+    private static readonly ExportBackup Protected = new() { Password = Password, ConfirmPassword = Password };
 
     private static readonly string[] Files =
     [
@@ -87,8 +109,8 @@ public class BackupWriterTests : UnitTestBase
         MemoryStream backup = new();
 
         // Act
-        await BuildWriter(_transactionsService, _accountService, section)
-            .WriteAsync(backup, Password, CancellationToken);
+        await BuildWriter(_transactionsService, _accountService, sections: section)
+            .WriteAsync(backup, Protected, CancellationToken);
 
         // Assert
         backup.Position = 0;
@@ -141,7 +163,7 @@ public class BackupWriterTests : UnitTestBase
         AsyncWritesOnlyStream response = new();
 
         // Act
-        await BuildWriter(_transactionsService, _accountService).WriteAsync(response, Password, CancellationToken);
+        await BuildWriter(_transactionsService, _accountService).WriteAsync(response, Protected, CancellationToken);
 
         // Assert
         response.Written.Position = 0;
@@ -183,12 +205,111 @@ public class BackupWriterTests : UnitTestBase
         await Assert.That(Text(zip, "accounts.json").Trim()).IsEqualTo("[]");
     }
 
+    [Test]
+    public async Task WriteAsync_WithoutDocuments_LeavesThemOut()
+    {
+        // Arrange
+        IDocumentsService documents = DocumentsWith(Till);
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, documents)
+            .WriteAsync(backup, new ExportBackup(), CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        using (Assert.Multiple())
+        {
+            await Assert.That(zip.Entries.Select(static x => x.FullName)).IsEquivalentTo([.. Files, "manifest.json"]);
+            await documents.DidNotReceive().GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task WriteAsync_WithDocuments_AddsEachFileUnderItsIdAndListsThem()
+    {
+        // Arrange
+        IDocumentsService documents = DocumentsWith(Till);
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, documents)
+            .WriteAsync(backup, new ExportBackup { IncludeDocuments = true }, CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        string path = $"documents/{Till.Id:N}.jpg";
+        List<BackupDocument> listed = Read<List<BackupDocument>>(zip, "documents.json");
+        using (Assert.Multiple())
+        {
+            await Assert.That(Bytes(zip, path)).IsEquivalentTo(TillContent);
+            await Assert.That(listed.Single().File).IsEqualTo(path);
+            await Assert.That(listed.Single().FileName).IsEqualTo("till receipt.jpg");
+            await Assert.That(listed.Single().Kind).IsEqualTo(DocumentKind.Warranty);
+            await Assert.That(listed.Single().TransactionId).IsEqualTo(Till.TransactionId);
+            await Assert.That(Read<BackupManifest>(zip, "manifest.json").Files["documents.json"]).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task WriteAsync_WithDocumentsAndAPassword_EncryptsTheFilesAndHidesTheirNames()
+    {
+        // Arrange
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, DocumentsWith(Till))
+            .WriteAsync(backup, new ExportBackup
+            {
+                Password = Password, ConfirmPassword = Password, IncludeDocuments = true
+            }, CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        ZipArchiveEntry file = zip.GetEntry($"documents/{Till.Id:N}.jpg")!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(file.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
+            await Assert.That(Bytes(zip, file.FullName, Password)).IsEquivalentTo(TillContent);
+            await Assert.That(zip.Entries.Any(static x => x.FullName.Contains("till", StringComparison.Ordinal)))
+                .IsFalse();
+        }
+    }
+
+    /// <summary>
+    /// Documents on one transaction, each file written as <see cref="TillContent"/>.
+    /// </summary>
+    private static IDocumentsService DocumentsWith(params Document[] kept)
+    {
+        IDocumentsService documents = Substitute.For<IDocumentsService>();
+        documents.GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new DocumentedTransaction
+            {
+                Transaction = TransactionCsvTests.Transaction("ELECTRICALS", -49.99m),
+                Documents = [.. kept]
+            }
+        ]);
+        documents.WriteDocumentFileAsync(Arg.Any<Guid>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Stream>().WriteAsync(TillContent).AsTask());
+        return documents;
+    }
+
     /// <summary>
     /// A <see cref="BackupWriter"/> whose services have nothing, apart from those given.
     /// </summary>
     internal static BackupWriter BuildWriter(ITransactionsService? transactions = null,
-        IAccountService? accounts = null, params IBackupSection[] sections)
+        IAccountService? accounts = null, IDocumentsService? documents = null, params IBackupSection[] sections)
     {
+        if (documents is null)
+        {
+            documents = Substitute.For<IDocumentsService>();
+            documents.GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        }
+
         if (accounts is null)
         {
             accounts = Substitute.For<IAccountService>();
@@ -256,14 +377,16 @@ public class BackupWriterTests : UnitTestBase
         });
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, taxYear,
+            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, taxYear, documents,
             new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)
     {
         MemoryStream backup = new();
-        await BuildWriter(_transactionsService, _accountService).WriteAsync(backup, password, CancellationToken);
+        await BuildWriter(_transactionsService, _accountService)
+            .WriteAsync(backup, new ExportBackup { Password = password, ConfirmPassword = password },
+                CancellationToken);
         backup.Position = 0;
         return new ZipArchive(backup, ZipArchiveMode.Read);
     }
@@ -288,5 +411,5 @@ public class BackupWriterTests : UnitTestBase
         System.Text.Encoding.UTF8.GetString(Bytes(zip, name));
 
     private static T Read<T>(ZipArchive zip, string name) =>
-        JsonSerializer.Deserialize<T>(Bytes(zip, name), JsonSerializerOptions.Web)!;
+        JsonSerializer.Deserialize<T>(Bytes(zip, name), BackupJson)!;
 }

@@ -61,6 +61,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
             .Do(s => s.BankConnectionScenario.WithConnection("alex-bank", Alex))
             .Do(s => s.BankAccountScenario.WithAccount("alex-current", "alex-bank"))
             .Do(s => s.TransactionScenario.WithTransaction("kettle", "alex-current", Details(-49.99m)))
+            .Do(s => s.TransactionScenario.WithTransaction("toaster", "alex-current", Details(-30m)))
             .Do(s => s.TransactionScenario.WithTransaction("pending", "alex-current",
                 Details(-12m) with { IsPending = true }))
             .Do(s => s.BankConnectionScenario.WithConnection("sam-bank", Sam))
@@ -128,6 +129,81 @@ public class DocumentsServiceTests : InfrastructureTestBase
                 .IsEquivalentTo([DocumentKind.Receipt, DocumentKind.Warranty],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
+    }
+
+    [Test]
+    public async Task GetDocumentedTransactionsAsync_ListsThoseWithDocumentsOrDates_WithTheirDocuments()
+    {
+        // Arrange
+        Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+        Document claim = await AddAsync(Alex, "kettle", "claim.pdf", Pdf, DocumentKind.Warranty);
+        await Transactions(Alex).ChangePurchaseDatesAsync(Transaction("toaster"),
+            new ChangePurchaseDates { WarrantyUntil = new DateOnly(2030, 1, 1) }, CancellationToken);
+
+        // Act
+        List<DocumentedTransaction> documented =
+            await Documents(Alex).GetDocumentedTransactionsAsync(CancellationToken);
+
+        // Assert
+        DocumentedTransaction kettle = documented.Single(x => x.Transaction.TransactionId == Transaction("kettle"));
+        DocumentedTransaction toaster = documented.Single(x => x.Transaction.TransactionId == Transaction("toaster"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(documented.Count).IsEqualTo(2);
+            await Assert.That(kettle.Documents.Select(static x => x.Id))
+                .IsEquivalentTo([till.Id, claim.Id], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(kettle.Documents.All(static x => x.CanDelete)).IsTrue();
+            await Assert.That(toaster.Documents).IsEmpty();
+            await Assert.That(toaster.Transaction.WarrantyUntil).IsEqualTo(new DateOnly(2030, 1, 1));
+        }
+    }
+
+    [Test]
+    public async Task GetDocumentedTransactionsAsync_SharedReadOnly_ShowsThemButNotAsDeletable()
+    {
+        // Arrange
+        await ShareJointAsync(ShareMode.ReadOnly);
+        await AddAsync(Sam, "sofa", "sofa.pdf", Pdf);
+
+        // Act
+        List<DocumentedTransaction> documented =
+            await Documents(Alex).GetDocumentedTransactionsAsync(CancellationToken);
+
+        // Assert
+        Document seen = documented.Single().Documents.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(seen.CanDelete).IsFalse();
+            await Assert.That(seen.AddedBy).IsEqualTo("Sam Taylor");
+        }
+    }
+
+    [Test]
+    public async Task GetDocumentedTransactionsAsync_JustMine_LeavesSharedAccountsOut()
+    {
+        // Arrange
+        await ShareJointAsync(ShareMode.ReadOnly);
+        await AddAsync(Sam, "sofa", "sofa.pdf", Pdf);
+        await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+        await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
+
+        // Act
+        List<DocumentedTransaction> documented =
+            await Documents(Alex).GetDocumentedTransactionsAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(documented.Select(static x => x.Transaction.TransactionId))
+            .IsEquivalentTo([Transaction("kettle")]);
+    }
+
+    [Test]
+    public async Task GetDocumentedTransactionsAsync_SomeoneElses_AreLeftOut()
+    {
+        // Arrange
+        await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
+
+        // Act & Assert
+        await Assert.That(await Documents(Jo).GetDocumentedTransactionsAsync(CancellationToken)).IsEmpty();
     }
 
     [Test]
@@ -354,7 +430,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
 
     private DocumentsService Documents(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<DocumentsService>.Instance,
-            new AccountScope(CurrentUserFor(username)), _fileEncryption, _store);
+            new AccountScope(CurrentUserFor(username)), _fileEncryption, _store, TimeProvider.System);
 
     private TransactionsService Transactions(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<TransactionsService>.Instance, TimeProvider.System,

@@ -1,0 +1,51 @@
+/* The text and amount on top, then the dates and documents, then the buttons */
+.ft-documented {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ft-documented__line {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ft-documented__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ft-documented__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+}
+
+/* A long file name is cut short rather than widening the row */
+.ft-documented__name {
+    display: inline-block;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.ft-documented__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (max-width: 599.98px) {
+    .ft-documented__name {
+        max-width: 160px;
+    }
+}

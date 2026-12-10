@@ -3,8 +3,8 @@ using FinanceTracker.Contracts.Documents;
 namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
-/// Photos and PDFs kept with the transactions the user sees, e.g. receipts, warranty claims and support chats. Anyone who sees a transaction sees its documents, and
-/// whoever can change it can add or delete them.
+/// Photos and PDFs kept with the transactions the user sees, e.g. receipts, warranty claims and support chats.
+/// Anyone who sees a transaction sees its documents, and whoever can change it can add, change or delete them.
 /// </summary>
 public interface IDocumentsService
 {
@@ -14,6 +14,13 @@ public interface IDocumentsService
     /// <exception cref="NotFoundException">The user sees no transaction with <paramref name="transactionId"/>.
     /// </exception>
     Task<List<Document>> GetDocumentsAsync(Guid transactionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every transaction in the user's view with documents, or with a day to return what was bought by or its
+    /// warranty's end, newest first, each with its documents. Shared accounts' are left out when the user chose just
+    /// their own.
+    /// </summary>
+    Task<List<DocumentedTransaction>> GetDocumentedTransactionsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Adds a document to a transaction the user can change. The file is checked from its content. It can be a JPEG,

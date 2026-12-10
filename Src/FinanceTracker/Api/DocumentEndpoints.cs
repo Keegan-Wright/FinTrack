@@ -53,6 +53,11 @@ public static class DocumentEndpoints
             RouteGroupBuilder documents = api.MapGroup(ApiRoutes.Documents)
                 .ReadableWithToken();
 
+            // The Documents page, every transaction with documents or purchase dates
+            documents.MapGet("", async Task<Ok<List<DocumentedTransaction>>> (IDocumentsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetDocumentedTransactionsAsync(cancellationToken)));
+
             documents.MapGet("{id:guid}", async Task<Ok<Document>> (Guid id, IDocumentsService service,
                     CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.GetDocumentAsync(id, cancellationToken)));

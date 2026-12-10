@@ -19,4 +19,11 @@ public class ExportBackup
     /// </summary>
     [Description("The password typed again")]
     public string? ConfirmPassword { get; set; }
+
+    /// <summary>
+    /// Whether the photos and PDFs kept with transactions go in too, which can make it much bigger. Off unless asked
+    /// for.
+    /// </summary>
+    [Description("Whether to include the documents kept with transactions, their photos and PDFs")]
+    public bool IncludeDocuments { get; set; }
 }

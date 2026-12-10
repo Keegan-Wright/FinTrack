@@ -1,8 +1,10 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Documents;
+using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.Identity;
@@ -60,7 +62,8 @@ public class DocumentApiTests : IntegrationTestBase
             AddAsync(documents, "photo.jpg", "<html><script>alert(1)</script>"u8.ToArray()));
 
         // Assert
-        await Assert.That(exception!.Message).IsEqualTo("A document can be a photo (JPEG, PNG, WebP or HEIC) or a PDF.");
+        await Assert.That(exception!.Message)
+            .IsEqualTo("A document can be a photo (JPEG, PNG, WebP or HEIC) or a PDF.");
     }
 
     [Test]
@@ -97,6 +100,51 @@ public class DocumentApiTests : IntegrationTestBase
             await Assert.ThrowsAsync<NotFoundException>(() => AddAsync(theirs, "mine.jpg", Jpeg));
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 theirs.DeleteDocumentAsync(added.Id, CancellationToken));
+        }
+    }
+
+    [Test]
+    public async Task DocumentedTransactions_ListsTheTransactionWithItsDocuments()
+    {
+        // Arrange
+        SignedInUser user = await SeedShopAsync();
+        IDocumentsService documents = ApiFor(user).Get<IDocumentsService>();
+        Document added = await AddAsync(documents, "till.jpg", Jpeg);
+
+        // Act
+        List<DocumentedTransaction> documented = await documents.GetDocumentedTransactionsAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(documented.Single().Transaction.TransactionId).IsEqualTo(Shop);
+            await Assert.That(documented.Single().Documents.Select(static x => x.Id)).IsEquivalentTo([added.Id]);
+        }
+    }
+
+    [Test]
+    public async Task Backup_WithDocuments_HoldsEachFileAsItWasAdded()
+    {
+        // Arrange
+        SignedInUser user = await SeedShopAsync();
+        ApiSession api = ApiFor(user);
+        Document added = await AddAsync(api.Get<IDocumentsService>(), "till.jpg", Jpeg);
+        using MemoryStream backup = new();
+
+        // Act
+        await api.Get<IExportsService>().WriteBackupAsync(new ExportBackup { IncludeDocuments = true }, backup,
+            CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        await using Stream file = await zip.GetEntry($"documents/{added.Id:N}.jpg")!.OpenAsync(CancellationToken);
+        using MemoryStream copy = new();
+        await file.CopyToAsync(copy, CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(copy.ToArray()).IsEquivalentTo(Jpeg);
+            await Assert.That(zip.GetEntry("documents.json")).IsNotNull();
         }
     }
 

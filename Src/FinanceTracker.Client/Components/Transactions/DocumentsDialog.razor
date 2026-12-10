@@ -79,32 +79,43 @@
                         </button>
                     }
                 }
-                @if (CanAdd)
-                {
-                    <MudSelect T="DocumentKind" @bind-Value="_kind" Label="What it is"
-                               HelperText="A photo or PDF up to 10 MB, kept encrypted">
-                        @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
-                        {
-                            <MudSelectItem Value="@kind">@DocumentText.Label(kind)</MudSelectItem>
-                        }
-                    </MudSelect>
-                }
             </div>
+
+            @* Apart from the list, so what it is reads as being for the next one, not the last one listed *@
+            @if (CanAdd)
+            {
+                <section class="ft-documents__add" aria-label="Add a document">
+                    <MudText Typo="Typo.subtitle2">Add a document</MudText>
+                    <div class="ft-documents__add-row">
+                        <MudSelect T="DocumentKind" @bind-Value="_kind" Label="What it is"
+                                   Class="ft-documents__kind">
+                            @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
+                            {
+                                <MudSelectItem Value="@kind">@DocumentText.Label(kind)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudFileUpload T="IBrowserFile" Accept="@DocumentText.Accept" FilesChanged="@AddAsync">
+                            <CustomContent>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Outlined.UploadFile"
+                                           OnClick="@context.OpenFilePickerAsync">Choose a file
+                                </MudButton>
+                            </CustomContent>
+                        </MudFileUpload>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        A photo or PDF up to 10 MB.
+                    </MudText>
+                </section>
+            }
+            else if (IsFull)
+            {
+                <MudText Typo="Typo.caption" Class="ft-documents__full mud-text-secondary">
+                    A transaction can have @Document.MaxPerTransaction documents. Delete one to add another.
+                </MudText>
+            }
         </LoadingFrame>
     </DialogContent>
-    <DialogActions>
-        @if (CanAdd)
-        {
-            <MudFileUpload T="IBrowserFile" Accept="@DocumentText.Accept" FilesChanged="@AddAsync">
-                <CustomContent>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Outlined.AddAPhoto"
-                               OnClick="@context.OpenFilePickerAsync">Add a document
-                    </MudButton>
-                </CustomContent>
-            </MudFileUpload>
-        }
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -141,8 +152,17 @@
     /// <summary>
     /// Whether another document can be added. The user can change it, the bank has settled it, and it has room.
     /// </summary>
-    private bool CanAdd => !Transaction.IsReadOnly && !Transaction.Pending && _documents is not null &&
-                           _documents.Count < Document.MaxPerTransaction;
+    private bool CanAdd => CanChange && _documents is not null && _documents.Count < Document.MaxPerTransaction;
+
+    /// <summary>
+    /// Whether the user could add one but it has as many as it can.
+    /// </summary>
+    private bool IsFull => CanChange && _documents is not null && _documents.Count >= Document.MaxPerTransaction;
+
+    /// <summary>
+    /// Whether the user can add documents to it at all, a settled transaction they can change.
+    /// </summary>
+    private bool CanChange => !Transaction.IsReadOnly && !Transaction.Pending;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()

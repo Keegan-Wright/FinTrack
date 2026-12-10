@@ -107,7 +107,8 @@ public class TransactionListTests : ComponentTestBase
         TransactionTransfer? transfer = null, string category = "PURCHASE", TransactionBill? bill = null,
         TransactionDebt? debt = null, List<TransactionSplitPart>? splits = null, Guid? id = null,
         string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null, DateOnly? returnBy = null,
-        DateOnly? warrantyUntil = null, int documentCount = 0, List<DocumentKind>? documentKinds = null) => new()
+        DateOnly? warrantyUntil = null, int documentCount = 0, List<DocumentKind>? documentKinds = null,
+        DateTime? at = null) => new()
     {
         DocumentKinds = documentKinds ?? Enumerable.Repeat(DocumentKind.Receipt, documentCount).ToList(),
         ReturnBy = returnBy,
@@ -118,7 +119,7 @@ public class TransactionListTests : ComponentTestBase
         TransactionCategory = category,
         Amount = amount,
         Currency = "GBP",
-        TransactionTime = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
+        TransactionTime = at ?? new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
         Pending = pending,
         Tags = [],
         AccountName = "Current",

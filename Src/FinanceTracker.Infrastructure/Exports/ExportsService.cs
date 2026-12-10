@@ -74,14 +74,28 @@ public sealed class ExportsService : IExportsService
     {
         ArgumentNullException.ThrowIfNull(backup);
 
-        await _backupWriter.WriteAsync(destination, backup.Password, cancellationToken);
-        if (backup.Password is null)
+        await _backupWriter.WriteAsync(destination, backup, cancellationToken);
+        _logger.LogExported(_currentUser.UserId, WhatWasBackedUp(backup));
+    }
+
+    /// <summary>
+    /// What was exported, for the log, e.g. <c>a password protected backup with documents</c>.
+    /// </summary>
+    /// <param name="backup">How the backup was made.</param>
+    private static string WhatWasBackedUp(ExportBackup backup)
+    {
+        string what = "a backup";
+        if (backup.Password is not null)
         {
-            _logger.LogExported(_currentUser.UserId, "a backup");
-            return;
+            what = "a password protected backup";
         }
 
-        _logger.LogExported(_currentUser.UserId, "a password protected backup");
+        if (backup.IncludeDocuments)
+        {
+            return $"{what} with documents";
+        }
+
+        return what;
     }
 
     /// <inheritdoc/>

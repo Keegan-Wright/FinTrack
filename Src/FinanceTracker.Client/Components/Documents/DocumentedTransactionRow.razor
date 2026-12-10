@@ -1,0 +1,99 @@
+@* A transaction on the Documents page. What it was, when it was bought and how much, its return and warranty days,
+   and the documents kept with it, which open from here, as do the dates for whoever can change them. *@
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts.Documents
+
+<div class="ft-documented">
+    <div class="ft-documented__line">
+        <div class="ft-documented__text">
+            <MudText Typo="Typo.body2" Class="text-truncate">@Documented.Transaction.Description</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Bought @PurchaseDatesText.Day(BoughtOn)
+            </MudText>
+        </div>
+        <MoneyText Value="@Documented.Transaction.Amount" Signed="true"/>
+    </div>
+
+    @if (HasChips)
+    {
+        <div class="ft-documented__chips">
+            @if (Documented.Transaction.ReturnBy is { } returnBy)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                         Icon="@Icons.Material.Outlined.AssignmentReturn"
+                         title="@PurchaseDatesText.ReturnByTitle(returnBy)">
+                    @PurchaseDatesText.ReturnByChip(returnBy)
+                </MudChip>
+            }
+            @if (Documented.Transaction.WarrantyUntil is { } warrantyUntil)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                         Icon="@Icons.Material.Outlined.VerifiedUser"
+                         title="@PurchaseDatesText.WarrantyTitle(warrantyUntil)">
+                    @PurchaseDatesText.WarrantyChip(warrantyUntil)
+                </MudChip>
+            }
+            @foreach (Document document in Documented.Documents)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text"
+                         Icon="@DocumentText.KindIcon(document.Kind)" OnClick="@OnShowDocuments"
+                         title="@DocumentText.Details(document)">
+                    <span class="ft-documented__name">@document.FileName</span>
+                </MudChip>
+            }
+        </div>
+    }
+
+    <div class="ft-documented__actions">
+        @if (DocumentText.Offered(Documented.Transaction))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Description" OnClick="@OnShowDocuments">
+                @DocumentText.ActionLabel(Documented.Transaction)
+            </MudButton>
+        }
+        @if (CanChangeDates)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Event" OnClick="@OnChangeDates">
+                @PurchaseDatesText.ActionLabel(Documented.Transaction)
+            </MudButton>
+        }
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The transaction and its documents.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DocumentedTransaction Documented { get; set; }
+
+    /// <summary>
+    /// The user wants to see, add or change its documents.
+    /// </summary>
+    [Parameter] public EventCallback OnShowDocuments { get; set; }
+
+    /// <summary>
+    /// The user wants to change its return and warranty days.
+    /// </summary>
+    [Parameter] public EventCallback OnChangeDates { get; set; }
+
+    /// <summary>
+    /// The user's day it was bought on.
+    /// </summary>
+    private DateOnly BoughtOn => DateOnly.FromDateTime(Documented.Transaction.TransactionTime.ToLocalTime());
+
+    /// <summary>
+    /// Whether there are dates or documents to show.
+    /// </summary>
+    private bool HasChips => Documented.Transaction.ReturnBy is not null ||
+                             Documented.Transaction.WarrantyUntil is not null || Documented.Documents.Count > 0;
+
+    /// <summary>
+    /// Whether the user can change its dates, as on the transactions page.
+    /// </summary>
+    private bool CanChangeDates =>
+        !Documented.Transaction.IsReadOnly && PurchaseDatesText.Offered(Documented.Transaction);
+
+}
