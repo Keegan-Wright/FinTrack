@@ -100,6 +100,7 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
         {
             TotalIn = counted.Where(static x => !decimal.IsNegative(x)).Sum(),
             TotalOut = counted.Where(decimal.IsNegative).Sum(),
+            TotalTransactions = counted.Count,
             TransferredIn = transferred.Where(static x => !decimal.IsNegative(x)).Sum(),
             TransferredOut = transferred.Where(decimal.IsNegative).Sum()
         };

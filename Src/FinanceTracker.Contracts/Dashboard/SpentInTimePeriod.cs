@@ -20,6 +20,12 @@ public class SpentInTimePeriod
     public decimal TotalOut { get; init; }
 
     /// <summary>
+    /// How many transactions make up <see cref="TotalIn"/> and <see cref="TotalOut"/>, transfers left out.
+    /// </summary>
+    [Description("How many transactions were received or spent in the time period, transfers left out")]
+    public int TotalTransactions { get; init; }
+
+    /// <summary>
     /// Money in that was moved between the user's own accounts or within their household, left out of
     /// <see cref="TotalIn"/>. 0 or more.
     /// </summary>

@@ -11,10 +11,11 @@ using FinanceTracker.Contracts.Transactions;
 namespace FinanceTracker.Client.Components.Dashboard;
 
 /// <summary>
-/// Everything the dashboard shows for one date range. Persisted from the prerender as one value, with its range, so
-/// the browser shows exactly what the server loaded.
+/// Everything the dashboard shows for one date range. Each part is loaded on its own, see <see cref="DashboardPart"/>,
+/// and noted in <see cref="Loaded"/> once it's in. Persisted from the prerender as one value, with its range, so the
+/// browser shows exactly what the server loaded.
 /// </summary>
-public sealed class DashboardData
+public sealed record DashboardData
 {
     /// <summary>
     /// Nothing loaded yet.
@@ -55,14 +56,27 @@ public sealed class DashboardData
     public decimal? TrendOut { get; init; }
 
     /// <summary>
-    /// The total of the user's account balances.
+    /// The parts loaded so far, for the current range.
     /// </summary>
-    public decimal TotalBalance { get; init; }
+    public List<DashboardPart> Loaded { get; init; } = [];
 
     /// <summary>
-    /// The household's income for the range, null when no one's income is given.
+    /// The total of the user's account balances.
     /// </summary>
-    public HouseholdIncomeInRange? HouseholdIncome { get; init; }
+    [JsonIgnore]
+    public decimal TotalBalance => Accounts.Sum(static x => x.AccountBalance);
+
+    /// <summary>
+    /// What the household takes home a month, 0 when no member's income is known.
+    /// </summary>
+    public decimal MonthlyHouseholdIncome { get; init; }
+
+    /// <summary>
+    /// The household's income over the range, null when it isn't known.
+    /// </summary>
+    [JsonIgnore]
+    public HouseholdIncomeInRange? HouseholdIncome =>
+        HouseholdIncomeInRange.For(MonthlyHouseholdIncome, Preset, DateOnly.FromDateTime(ToDate));
 
     /// <summary>
     /// The range's transactions, for the charts, capped at <see cref="ChartNote"/>'s limit.
@@ -124,4 +138,10 @@ public sealed class DashboardData
     /// </summary>
     [JsonIgnore]
     public decimal Net => (Spent?.TotalIn ?? 0) + (Spent?.TotalOut ?? 0);
+
+    /// <summary>
+    /// Whether every one of <paramref name="parts"/> is loaded.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    public bool HasLoaded(IEnumerable<DashboardPart> parts) => parts.All(Loaded.Contains);
 }

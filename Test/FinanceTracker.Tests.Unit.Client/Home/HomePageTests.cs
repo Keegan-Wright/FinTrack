@@ -38,6 +38,8 @@ public class HomePageTests : ComponentTestBase
     private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
     private readonly IReportService _reportService = Substitute.For<IReportService>();
     private readonly IDashboardLayoutService _layoutService = Substitute.For<IDashboardLayoutService>();
+    private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
+    private readonly INetWorthService _netWorthService = Substitute.For<INetWorthService>();
     private readonly ApplicationState _applicationState = new();
 
     public HomePageTests()
@@ -48,8 +50,7 @@ public class HomePageTests : ComponentTestBase
         IAccountService accountService = Substitute.For<IAccountService>();
         accountService.GetAccountsAndMostRecentTransactionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountAndTransactions>());
-        ITransactionsService transactionsService = Substitute.For<ITransactionsService>();
-        transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+        _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Transaction>());
         ISavingsGoalsService goalsService = Substitute.For<ISavingsGoalsService>();
         goalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
@@ -59,8 +60,7 @@ public class HomePageTests : ComponentTestBase
         IHouseholdMemberService householdService = Substitute.For<IHouseholdMemberService>();
         householdService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<HouseholdMember>());
-        INetWorthService netWorthService = Substitute.For<INetWorthService>();
-        netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(new NetWorthHistory());
 
         _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
@@ -70,7 +70,7 @@ public class HomePageTests : ComponentTestBase
 
         Services.AddSingleton(_dashboardService);
         Services.AddSingleton(accountService);
-        Services.AddSingleton(transactionsService);
+        Services.AddSingleton(_transactionsService);
         Services.AddSingleton(goalsService);
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
@@ -89,7 +89,7 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(_layoutService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
-        Services.AddSingleton(netWorthService);
+        Services.AddSingleton(_netWorthService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
@@ -392,6 +392,135 @@ public class HomePageTests : ComponentTestBase
         // Assert
         cut.WaitForAssertion(() =>
             _savedViewsService.Received(1).PinSavedViewAsync(viewId, true, Arg.Any<CancellationToken>()));
+    }
+
+    [Test]
+    public async Task Render_ChartsHidden_DoesntLoadTheTransactions_SummaryCountsFromTheTotals()
+    {
+        // Arrange
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards
+        {
+            Order = [DashboardCard.Summary, DashboardCard.CashFlow, DashboardCard.TopSpending],
+            Hidden = [DashboardCard.CashFlow, DashboardCard.TopSpending]
+        });
+        _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new SpentInTimePeriod { TotalIn = 100m, TotalTransactions = 7 });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("7 transactions in range"));
+        _transactionsService.DidNotReceive()
+            .GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>());
+        await Assert.That(cut.Markup).Contains("7 transactions in range");
+    }
+
+    [Test]
+    public async Task Render_NetWorthHidden_DoesntLoadIt()
+    {
+        // Arrange
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards
+        {
+            Order = [DashboardCard.NetWorth], Hidden = [DashboardCard.NetWorth]
+        });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        cut.WaitForState(() => SectionTitles(cut).Contains("Budgets"));
+        await _netWorthService.DidNotReceive().GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RangeChanged_ReloadsOnlyWhatFollowsTheRange()
+    {
+        // Arrange
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+        cut.WaitForState(() => SectionTitles(cut).Contains("Budgets"));
+        _forecastService.ClearReceivedCalls();
+        _budgetsService.ClearReceivedCalls();
+        _netWorthService.ClearReceivedCalls();
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "This year").ClickAsync(new());
+
+        // Assert, net worth from the start of the year, what doesn't follow the range left as it was
+        cut.WaitForAssertion(() =>
+            _netWorthService.Received(1).GetNetWorthAsync(new DateOnly(2026, 1, 1), Arg.Any<CancellationToken>()));
+        await _forecastService.DidNotReceive().GetForecastAsync(Arg.Any<CancellationToken>());
+        await _budgetsService.DidNotReceive()
+            .GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Render_OnePartStillLoading_SpinsOnlyItsCard()
+    {
+        // Arrange, the forecast slow to come back
+        TaskCompletionSource<CashFlowForecast> forecast = new();
+        _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(forecast.Task);
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+        cut.WaitForState(() => cut.FindAll(".ft-loading-frame__overlay").Count == 1);
+        string spinning = cut.Find(".ft-loading-frame:has(.ft-loading-frame__overlay)").TextContent;
+        await cut.InvokeAsync(() => forecast.SetResult(new CashFlowForecast()));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(spinning).Contains("Safe to spend");
+            cut.WaitForState(() => cut.FindAll(".ft-loading-frame__overlay").Count == 0);
+            await Assert.That(cut.FindAll(".ft-loading-frame__overlay")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Edit_HiddenCardSwitchedOn_LoadsOnlyWhatItNeeds()
+    {
+        // Arrange
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards
+        {
+            Order = [DashboardCard.NetWorth], Hidden = [DashboardCard.NetWorth]
+        });
+        IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+        cut.WaitForState(() => SectionTitles(cut).Contains("Budgets"));
+        _budgetsService.ClearReceivedCalls();
+
+        // Act
+        Task editing = StartEditing(cut);
+        dialogs.WaitForElement("input[aria-label='Show Net worth']").Change(true);
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            _netWorthService.Received(1).GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()));
+        cut.WaitForState(() => SectionTitles(cut).Contains("Net worth"));
+        await _budgetsService.DidNotReceive()
+            .GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RangeChanged_WhileTheLastStillLoads_KeepsTheNewRangesFigures()
+    {
+        // Arrange, this month's totals slow, this year's quick
+        TaskCompletionSource<SpentInTimePeriod> thisMonth = new();
+        _dashboardService.GetSpentInTimePeriod(new DateTime(2026, 11, 1), Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>()).Returns(thisMonth.Task);
+        _dashboardService.GetSpentInTimePeriod(new DateTime(2026, 1, 1), Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>()).Returns(new SpentInTimePeriod { TotalIn = 900m, TotalTransactions = 9 });
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Act, this year chosen, then this month's totals arrive late
+        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "This year").ClickAsync(new());
+        cut.WaitForState(() => cut.Markup.Contains("9 transactions in range"));
+        await cut.InvokeAsync(() => thisMonth.SetResult(new SpentInTimePeriod { TotalIn = 1m, TotalTransactions = 1 }));
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("9 transactions in range");
     }
 
     /// <summary>

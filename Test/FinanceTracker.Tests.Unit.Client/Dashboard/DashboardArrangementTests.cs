@@ -12,6 +12,24 @@ public class DashboardArrangementTests
             .IsEquivalentTo(Enum.GetValues<DashboardCard>(), CollectionOrdering.Matching);
 
     [Test]
+    public async Task Parts_EveryCardHasSome_AndThoseFollowingTheRangeAreUsed()
+    {
+        // Act
+        List<DashboardCard> withoutParts = Enum.GetValues<DashboardCard>()
+            .Where(static x => DashboardParts.For(x).Count == 0)
+            .ToList();
+        HashSet<DashboardPart> used = DashboardParts.For(Enum.GetValues<DashboardCard>());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(withoutParts).IsEmpty();
+            await Assert.That(used).IsEquivalentTo(Enum.GetValues<DashboardPart>());
+            await Assert.That(DashboardParts.FollowTheRange.All(used.Contains)).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task From_NothingSaved_IsTheDefault()
     {
         // Act

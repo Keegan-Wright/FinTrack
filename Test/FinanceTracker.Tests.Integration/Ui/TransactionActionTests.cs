@@ -156,6 +156,27 @@ public partial class TransactionActionTests : UiTestBase
     }
 
     [Test]
+    public async Task TransferChip_LongLabelOnATablet_StaysInItsColumn()
+    {
+        // Arrange, a household's long names as the label, wider than the column
+        SignedInUser user = await RegisterSeededUserAsync();
+        IPage page = await OpenAsync(ScreenSize.Tablet, user);
+        await GoToAsync(page, "/Transactions");
+        await WaitUntilLoadedAsync(page);
+        ILocator row = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = SeededUser.ToSavings });
+        ILocator chip = row.Locator(".ft-transfer-chip");
+        await chip.Locator(".mud-chip-content").EvaluateAsync(
+            "x => x.lastChild.textContent = 'Transfer · Alex Example and Sam Example Household'");
+
+        // Act
+        LocatorBoundingBoxResult chipBox = (await chip.BoundingBoxAsync())!;
+        LocatorBoundingBoxResult cellBox = (await row.Locator("td:has(.ft-transfer-chip)").BoundingBoxAsync())!;
+
+        // Assert
+        await Assert.That(chipBox.X + chipBox.Width).IsLessThanOrEqualTo(cellBox.X + cellBox.Width);
+    }
+
+    [Test]
     public async Task TransferChip_FromTheKeyboard_OpensItsMenu()
     {
         // Arrange
