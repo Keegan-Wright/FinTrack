@@ -5,3 +5,7 @@
 .ft-search ::deep .mud-input-control {
     margin-top: 0;
 }
+
+.ft-search--wide {
+    width: 100%;
+}

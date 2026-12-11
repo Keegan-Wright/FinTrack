@@ -1,0 +1,484 @@
+@* Search across the app, opened with Ctrl+K or the app bar's button. Finds pages and the user's things by name in the
+   browser, and the top few transactions on the server, with "See all" for the rest. Up and down move through the
+   list, Enter opens, Escape closes. Opened empty, it shows the last few searches, the same on every device. *@
+@using FinanceTracker.Contracts.Auth
+@using FinanceTracker.Contracts.Search
+@using FinanceTracker.Contracts.Transactions
+@implements IDisposable
+@inject ISearchService SearchService
+@inject ITransactionsService TransactionsService
+@inject IEnumerable<ISearchAction> SearchActions
+@inject IPageLinks PageLinks
+@inject IJSRuntime JS
+
+<MudDialog>
+    <DialogContent>
+        <div class="ft-search-dialog">
+            <SearchField Value="@_query" ValueChanged="@OnQueryChangedAsync" Wide="true"
+                         InputId="@InputId" OnKeyDown="@OnKeyDownAsync" InputAttributes="@InputAttributes"
+                         Placeholder="Search pages, names and transactions"/>
+
+            <div class="ft-search-dialog__results">
+                @if (_options.Count > 0)
+                {
+                    <div id="@ListId" class="ft-list ft-list--scroll" role="listbox" aria-label="@ListLabel">
+                        @for (int index = 0; index < _options.Count; index++)
+                        {
+                            SearchOption option = _options[index];
+                            int at = index;
+                            @if (index == 0 || _options[index - 1].Group != option.Group)
+                            {
+                                <div class="ft-search-dialog__group" role="presentation">
+                                    <span>@option.Group</span>
+                                    @if (option.Group == RecentGroup)
+                                    {
+                                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                                   StartIcon="@Icons.Material.Outlined.ClearAll"
+                                                   OnClick="@ClearRecentAsync">Clear
+                                        </MudButton>
+                                    }
+                                </div>
+                            }
+                            <div id="@OptionId(at)" role="option" aria-selected="@(at == _active ? "true" : "false")"
+                                 class="@OptionClass(at)" @onclick="@(() => OpenAsync(option))"
+                                 @onmouseenter="@(() => _active = at)">
+                                <MudIcon Icon="@option.Icon" Size="Size.Small" aria-hidden="true"/>
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2" Class="ft-search-dialog__title">@option.Title</MudText>
+                                    @if (option.Detail is not null)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary ft-search-dialog__title">
+                                            @option.Detail
+                                        </MudText>
+                                    }
+                                </div>
+                                @if (option.Amount is { } amount)
+                                {
+                                    <div class="ft-list__end">
+                                        <MoneyText Value="@amount" Signed="true"/>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (_searchingTransactions)
+                {
+                    <div class="ft-search-dialog__note" role="status">
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-hidden="true"/>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Searching transactions</MudText>
+                    </div>
+                }
+                else if (Typed && _options.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary ft-search-dialog__note" role="status">
+                        Nothing matches "@_query.Trim()"
+                    </MudText>
+                }
+                else if (!Typed && _options.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary ft-search-dialog__note">
+                        Find pages, accounts, tags, budgets, savings goals, bills, debts, household members and
+                        transactions.
+                    </MudText>
+                }
+            </div>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary ft-search-dialog__keys">
+                Up and down to move, Enter to open, Esc to close
+            </MudText>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+
+    /// <summary>
+    /// The heading over the recent searches.
+    /// </summary>
+    internal const string RecentGroup = "Recent searches";
+
+    /// <summary>
+    /// How many transactions are shown, the rest behind "See all".
+    /// </summary>
+    internal const int MostTransactions = 5;
+
+    /// <summary>
+    /// How long typing has to pause before transactions are searched, so each key doesn't ask the server.
+    /// </summary>
+    internal static TimeSpan TypingPause { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    private const string InputId = "ft-search-input";
+    private const string ListId = "ft-search-results";
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// Who's signed in, for whether admin pages are found.
+    /// </summary>
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = null!;
+
+    private string _query = string.Empty;
+    private List<SearchOption> _options = [];
+    private int _active;
+    private bool _isAdmin;
+    private bool _searchingTransactions;
+    private List<SearchName> _names = [];
+    private List<string> _recent = [];
+    private List<Transaction> _transactions = [];
+    private int _totalTransactions;
+    private List<ISearchAction> _actions = [];
+    private CancellationTokenSource? _transactionSearch;
+    private readonly CancellationTokenSource _closing = new();
+
+    /// <summary>
+    /// Whether anything is typed.
+    /// </summary>
+    private bool Typed => !string.IsNullOrWhiteSpace(_query);
+
+    /// <summary>
+    /// What the list is called, for screen readers.
+    /// </summary>
+    private string ListLabel => Typed ? "Results" : RecentGroup;
+
+    /// <summary>
+    /// The text box's ARIA, saying it picks from the list and which row is chosen.
+    /// </summary>
+    private Dictionary<string, object?> InputAttributes => new()
+    {
+        ["role"] = "combobox",
+        ["aria-label"] = "Search",
+        ["aria-expanded"] = _options.Count > 0 ? "true" : "false",
+        ["aria-controls"] = ListId,
+        ["aria-autocomplete"] = "list",
+        ["aria-activedescendant"] = _options.Count > 0 ? OptionId(_active) : null
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState authentication = await AuthenticationStateTask;
+        _isAdmin = authentication.User.IsInRole(FinTrackRoles.Admin);
+
+        Task<List<SearchName>> names = LoadAsync(SearchService.GetNamesAsync);
+        Task<List<string>> recent = LoadAsync(SearchService.GetRecentSearchesAsync);
+        _actions = await AvailableActionsAsync();
+        _names = await names;
+        _recent = await recent;
+        Rebuild();
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CallScriptAsync("ftKeepArrowsForResults", InputId);
+            await CallScriptAsync("ftFocusWhenOpen", InputId);
+        }
+    }
+
+    /// <summary>
+    /// Finds pages and names straight away, and transactions once typing pauses.
+    /// </summary>
+    /// <param name="query">What's typed.</param>
+    private async Task OnQueryChangedAsync(string? query)
+    {
+        _query = query ?? string.Empty;
+        _active = 0;
+        CancelTransactionSearch();
+        _transactions = [];
+        _totalTransactions = 0;
+        Rebuild();
+
+        if (!Typed)
+        {
+            return;
+        }
+
+        CancellationTokenSource search = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        _transactionSearch = search;
+        _searchingTransactions = true;
+        await SearchTransactionsAsync(_query.Trim(), search.Token);
+    }
+
+    /// <summary>
+    /// The top few transactions matching <paramref name="query"/>, after a pause in typing. Left alone once more is
+    /// typed, which starts its own.
+    /// </summary>
+    private async Task SearchTransactionsAsync(string query, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TypingPause, cancellationToken);
+            TransactionPage page = await TransactionsService.GetTransactionPageAsync(new TransactionPageRequest
+            {
+                Filter = new FilterTransactions { SearchTerm = query },
+                PageSize = MostTransactions
+            }, cancellationToken);
+            _transactions = page.Transactions.ToList();
+            _totalTransactions = page.TotalCount;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            // Pages and names still show, and "See all" opens the transactions page
+            _transactions = [];
+            _totalTransactions = 0;
+        }
+
+        _searchingTransactions = false;
+        Rebuild();
+    }
+
+    /// <summary>
+    /// Moves through the list, or opens the chosen row.
+    /// </summary>
+    /// <param name="e">The key.</param>
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (_options.Count == 0)
+        {
+            return;
+        }
+
+        if (e.Key == "ArrowDown")
+        {
+            _active = Math.Min(_active + 1, _options.Count - 1);
+            await CallScriptAsync("ftScrollIntoView", OptionId(_active));
+        }
+        else if (e.Key == "ArrowUp")
+        {
+            _active = Math.Max(_active - 1, 0);
+            await CallScriptAsync("ftScrollIntoView", OptionId(_active));
+        }
+        else if (e.Key == "Enter")
+        {
+            await OpenAsync(_options[_active]);
+        }
+    }
+
+    /// <summary>
+    /// Does what the row is for.
+    /// </summary>
+    private Task OpenAsync(SearchOption option) => option.Open();
+
+    /// <summary>
+    /// Goes to <paramref name="href"/>, remembering what was searched for first.
+    /// </summary>
+    private async Task GoAsync(string href)
+    {
+        if (Typed)
+        {
+            await RememberAsync(_query.Trim());
+        }
+
+        MudDialog.Close();
+        PageLinks.Follow(href);
+    }
+
+    /// <summary>
+    /// Searches for a recent search again.
+    /// </summary>
+    private Task SearchAgainAsync(string search) => OnQueryChangedAsync(search);
+
+    /// <summary>
+    /// Forgets the recent searches.
+    /// </summary>
+    private async Task ClearRecentAsync()
+    {
+        try
+        {
+            await SearchService.ClearRecentSearchesAsync(_closing.Token);
+            _recent = [];
+            _active = 0;
+            Rebuild();
+        }
+        catch (HttpRequestException)
+        {
+            // They stay listed, and can be cleared again
+        }
+    }
+
+    /// <summary>
+    /// Puts a search first among the recent ones. Not remembered, it just isn't listed next time.
+    /// </summary>
+    private async Task RememberAsync(string search)
+    {
+        try
+        {
+            await SearchService.RememberSearchAsync(new RememberSearch { Search = search }, _closing.Token);
+        }
+        catch (HttpRequestException)
+        {
+            // Not remembered, the search itself still opens
+        }
+    }
+
+    /// <summary>
+    /// The rows for what's typed, or the recent searches when nothing is.
+    /// </summary>
+    private void Rebuild()
+    {
+        if (!Typed)
+        {
+            _options = _recent
+                .Select(x => new SearchOption(RecentGroup, x, null, Icons.Material.Outlined.History,
+                    () => SearchAgainAsync(x)))
+                .ToList();
+            return;
+        }
+
+        string query = _query.Trim();
+        List<SearchOption> options = [];
+        foreach (SearchResult page in SearchMatcher.Pages(query, _isAdmin))
+        {
+            options.Add(ToOption("Pages", page));
+        }
+
+        foreach (SearchResult name in SearchMatcher.Names(_names, query))
+        {
+            options.Add(ToOption("Your things", name));
+        }
+
+        foreach (Transaction transaction in _transactions)
+        {
+            options.Add(new SearchOption("Transactions", transaction.Description, TransactionDetail(transaction),
+                Icons.Material.Outlined.ReceiptLong, () => GoAsync(SearchMatcher.Transaction(transaction)),
+                transaction.Amount));
+        }
+
+        if (!_searchingTransactions)
+        {
+            options.Add(new SearchOption("Transactions", SeeAllTitle(query), null, Icons.Material.Outlined.Search,
+                () => GoAsync(SearchMatcher.AllTransactions(query))));
+        }
+
+        foreach (ISearchAction action in _actions)
+        {
+            options.Add(new SearchOption("More", action.LabelFor(query), null, action.Icon,
+                () => GoAsync(action.HrefFor(query))));
+        }
+
+        _options = options;
+        _active = Math.Min(_active, Math.Max(options.Count - 1, 0));
+    }
+
+    /// <summary>
+    /// A page or named thing as a row.
+    /// </summary>
+    private SearchOption ToOption(string group, SearchResult result) =>
+        new(group, result.Title, result.Kind, result.Icon, () => GoAsync(result.Href));
+
+    /// <summary>
+    /// What "See all" says, with how many there are once known.
+    /// </summary>
+    private string SeeAllTitle(string query)
+    {
+        if (_totalTransactions > _transactions.Count)
+        {
+            return $"See all {_totalTransactions:n0} transactions matching \"{query}\"";
+        }
+
+        return $"Search transactions for \"{query}\"";
+    }
+
+    /// <summary>
+    /// A transaction's day and account.
+    /// </summary>
+    private static string TransactionDetail(Transaction transaction) =>
+        $"{transaction.TransactionTime:d MMM yyyy} · {transaction.AccountName}";
+
+    /// <summary>
+    /// The modules' actions the user can use now, e.g. asking the AI.
+    /// </summary>
+    private async Task<List<ISearchAction>> AvailableActionsAsync()
+    {
+        List<ISearchAction> available = [];
+        foreach (ISearchAction action in SearchActions)
+        {
+            if (await action.IsAvailableAsync())
+            {
+                available.Add(action);
+            }
+        }
+
+        return available;
+    }
+
+    /// <summary>
+    /// Loads a list, empty when the server can't be reached, so search still finds what it can.
+    /// </summary>
+    private async Task<List<T>> LoadAsync<T>(Func<CancellationToken, Task<List<T>>> load)
+    {
+        try
+        {
+            return await load(_closing.Token);
+        }
+        catch (HttpRequestException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Calls the app's script, which a test without it, or a page leaving, can miss.
+    /// </summary>
+    private async Task CallScriptAsync(string function, string id)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(function, id);
+        }
+        catch (JSException)
+        {
+            // Nothing lost, the list still works
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is closing
+        }
+    }
+
+    /// <summary>
+    /// A row's element id, for the text box to say which is chosen.
+    /// </summary>
+    private static string OptionId(int index) => $"ft-search-option-{index}";
+
+    /// <summary>
+    /// A row's classes, the chosen one highlighted.
+    /// </summary>
+    private string OptionClass(int index)
+    {
+        if (index == _active)
+        {
+            return "ft-list__row ft-list__row--link ft-list__row--selected";
+        }
+
+        return "ft-list__row ft-list__row--link";
+    }
+
+    /// <summary>
+    /// Stops a transaction search still waiting or running.
+    /// </summary>
+    private void CancelTransactionSearch()
+    {
+        // Cancelled, not disposed, as the search still reads its token once it resumes
+        _transactionSearch?.Cancel();
+        _transactionSearch = null;
+        _searchingTransactions = false;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        CancelTransactionSearch();
+        // Cancelled, not disposed, for the same reason
+        _closing.Cancel();
+    }
+
+}

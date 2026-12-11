@@ -57,6 +57,7 @@ public static class ApiEndpoints
                 .MapMoneyOwedEndpoints()
                 .MapSettleUpEndpoints()
                 .MapSavedViewEndpoints()
+                .MapSearchEndpoints()
                 .MapDocumentEndpoints()
                 .MapRuleEndpoints()
                 .MapSavingsGoalEndpoints()

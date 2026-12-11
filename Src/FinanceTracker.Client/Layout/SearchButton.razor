@@ -1,0 +1,98 @@
+@* The app bar's search, opening the search dialog. Ctrl+K, or Cmd+K on a Mac, opens it from anywhere, so on a wide
+   screen the button says so. On a phone it's an icon, like the others in the bar. *@
+@using FinanceTracker.Client.Components.Search
+@implements IAsyncDisposable
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+
+<span class="ft-search-button">
+    <MudButton Class="ft-search-button__wide" Variant="Variant.Outlined" Color="Color.Inherit"
+               StartIcon="@Icons.Material.Outlined.Search" OnClick="@OpenSearchAsync" aria-label="Search, Ctrl K">
+        <span class="ft-search-button__text">Search</span>
+        <kbd class="ft-search-button__keys">Ctrl K</kbd>
+    </MudButton>
+    <MudTooltip Text="Search">
+        <MudIconButton Class="ft-search-button__icon" Icon="@Icons.Material.Outlined.Search" Color="Color.Inherit"
+                       OnClick="@OpenSearchAsync" aria-label="Search"/>
+    </MudTooltip>
+</span>
+
+@code {
+
+    private DotNetObjectReference<SearchButton>? _self;
+    private IDialogReference? _open;
+
+    /// <summary>
+    /// How the dialog shows, near the top so results have room below, without a title bar as the box says what it's
+    /// for.
+    /// </summary>
+    internal static DialogOptions Options { get; } = new()
+    {
+        NoHeader = true,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        Position = DialogPosition.TopCenter,
+        CloseOnEscapeKey = true,
+        DefaultFocus = DefaultFocus.None
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _self = DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("ftListenForSearchKey", _self);
+        }
+        catch (JSException)
+        {
+            // No shortcut, the button still opens it
+        }
+    }
+
+    /// <summary>
+    /// Opens the search dialog, unless it's open already.
+    /// </summary>
+    [JSInvokable]
+    public async Task OpenSearchAsync()
+    {
+        if (_open is not null)
+        {
+            return;
+        }
+
+        _open = await DialogService.ShowAsync<SearchDialog>("Search", Options);
+        await _open.Result;
+        _open = null;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        if (_self is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("ftStopListeningForSearchKey");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is closing, its listener goes with it
+        }
+        catch (JSException)
+        {
+            // Nothing was listening
+        }
+
+        _self.Dispose();
+    }
+
+}

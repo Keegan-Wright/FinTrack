@@ -136,6 +136,17 @@ else
     private Guid? ChatId { get; set; }
 
     /// <summary>
+    /// A question to type in for the user to send, e.g. from search. Null for none.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "ask")]
+    private string? Ask { get; set; }
+
+    /// <summary>
+    /// Whether <see cref="Ask"/> has been typed in, so it's done once.
+    /// </summary>
+    private bool _askTypedIn;
+
+    /// <summary>
     /// Where the user stands, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
     /// </summary>
     [PersistentState]
@@ -287,6 +298,12 @@ else
         {
             _goToEnd = false;
             await _script.GoToEndAsync();
+        }
+
+        if (!_askTypedIn && !string.IsNullOrWhiteSpace(Ask) && _composer is not null)
+        {
+            _askTypedIn = true;
+            _composer.PutBack(Ask);
         }
     }
 

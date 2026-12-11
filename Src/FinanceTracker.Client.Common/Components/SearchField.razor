@@ -1,8 +1,10 @@
-@* A compact search box for filtering a list as you type, sized to sit in a section's actions. *@
-<div class="ft-search">
+@* A compact search box for filtering a list as you type, sized to sit in a section's actions. Wide, it takes the
+   width it's in, e.g. app search's box. *@
+<div class="@CssClass">
     <MudTextField T="string" Value="@Value" ValueChanged="@ValueChanged" Placeholder="@Placeholder" Immediate="true"
                   Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search"
-                  Variant="Variant.Outlined" Margin="Margin.Dense"/>
+                  Variant="Variant.Outlined" Margin="Margin.Dense" AutoFocus="@AutoFocus" InputId="@InputId"
+                  OnKeyDown="@OnKeyDown" UserAttributes="@Attributes"/>
 </div>
 
 @code {
@@ -21,5 +23,40 @@
     /// What the box says while empty.
     /// </summary>
     [Parameter] public string Placeholder { get; set; } = "Search";
+
+    /// <summary>
+    /// Whether it takes the width it's in, rather than sitting compact among a section's actions.
+    /// </summary>
+    [Parameter] public bool Wide { get; set; }
+
+    /// <summary>
+    /// Whether it has the focus once shown.
+    /// </summary>
+    [Parameter] public bool AutoFocus { get; set; }
+
+    /// <summary>
+    /// The text box's id, null for one of MudBlazor's.
+    /// </summary>
+    [Parameter] public string? InputId { get; set; }
+
+    /// <summary>
+    /// Called with each key pressed in the box.
+    /// </summary>
+    [Parameter] public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
+
+    /// <summary>
+    /// Other attributes for the text box, e.g. the ARIA ones of a box that picks from a list.
+    /// </summary>
+    [Parameter] public Dictionary<string, object?>? InputAttributes { get; set; }
+
+    /// <summary>
+    /// The text box's other attributes, none unless given, as MudBlazor reads them.
+    /// </summary>
+    private Dictionary<string, object?> Attributes => InputAttributes ?? [];
+
+    /// <summary>
+    /// The wrapper's classes.
+    /// </summary>
+    private string CssClass => Wide ? "ft-search ft-search--wide" : "ft-search";
 
 }

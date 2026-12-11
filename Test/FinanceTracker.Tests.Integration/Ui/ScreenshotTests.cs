@@ -626,6 +626,35 @@ public class ScreenshotTests : UiTestBase
             .ToList();
     }
 
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Search_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the search docs, the made up user's gym found by name, and its payments
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/");
+        await WaitUntilLoadedAsync(page);
+
+        // Act
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Search" })
+            .Locator("visible=true").ClickAsync();
+        await page.GetByRole(AriaRole.Combobox, new PageGetByRoleOptions { Name = "Search" }).FillAsync("gym");
+        await page.GetByRole(AriaRole.Option).Filter(new LocatorFilterOptions { HasText = "matching \"gym\"" })
+            .Or(page.GetByRole(AriaRole.Option).Filter(new LocatorFilterOptions
+            {
+                HasText = "Search transactions for \"gym\""
+            }))
+            .WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"search-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
     /// <summary>
     /// Adds a one line PDF called <paramref name="fileName"/> to the transaction.
     /// </summary>

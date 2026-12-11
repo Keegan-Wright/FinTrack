@@ -25,6 +25,7 @@ public static class AiModuleClientExtensions
             services.AddSingleton<IAiChatService, AiChatApiClient>();
             services.AddSingleton<IAiReviewSummaryService, AiReviewSummaryApiClient>();
             services.AddSingleton<AiStatusState>();
+            services.AddSingleton<ISearchAction, AskAiSearchAction>();
             return services;
         }
     }
