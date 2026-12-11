@@ -13,36 +13,13 @@ public partial class _20261211221530_QuartzSchema410 : Migration
         migrationBuilder.Sql("""
                              DO $$
                              BEGIN
-                               IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                                              WHERE table_name = 'qrtz_execution_history' AND column_name = 'requested_by') THEN
-                                 ALTER TABLE qrtz_execution_history ADD COLUMN requested_by varchar(200) null;
+                               IF to_regclass('qrtz_execution_history') IS NOT NULL THEN
+                                 ALTER TABLE qrtz_execution_history ADD COLUMN IF NOT EXISTS requested_by varchar(200) NULL;
+                                 ALTER TABLE qrtz_execution_history ADD COLUMN IF NOT EXISTS items text NULL;
+                                 ALTER TABLE qrtz_execution_history ADD COLUMN IF NOT EXISTS item_count integer NULL;
+                                 ALTER TABLE qrtz_execution_history ADD COLUMN IF NOT EXISTS failed_item_count integer NULL;
                                END IF;
                              END $$;
-
-                             DO $$
-                             BEGIN
-                               IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                                              WHERE table_name = 'qrtz_execution_history' AND column_name = 'items') THEN
-                                 ALTER TABLE qrtz_execution_history ADD COLUMN items text null;
-                               END IF;
-                             END $$;
-
-                             DO $$
-                             BEGIN
-                               IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                                              WHERE table_name = 'qrtz_execution_history' AND column_name = 'item_count') THEN
-                                 ALTER TABLE qrtz_execution_history ADD COLUMN item_count integer null;
-                               END IF;
-                             END $$;
-
-                             DO $$
-                             BEGIN
-                               IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                                              WHERE table_name = 'qrtz_execution_history' AND column_name = 'failed_item_count') THEN
-                                 ALTER TABLE qrtz_execution_history ADD COLUMN failed_item_count integer null;
-                               END IF;
-                             END $$;
-
                              """);
     }
 
