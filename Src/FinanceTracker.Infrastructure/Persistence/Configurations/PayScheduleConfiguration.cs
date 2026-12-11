@@ -16,6 +16,9 @@ internal sealed class PayScheduleConfiguration : AggregateRootConfiguration<PayS
     {
         builder.ToTable("PaySchedules");
 
+        builder.Property(x => x.IsChosen).Encrypted();
+        builder.Property(x => x.IsOff).Encrypted();
+
         // Who pays the user, how much and when, encrypted like their transactions
         builder.Property(x => x.Key).Encrypted();
         builder.Property(x => x.Name).Encrypted();

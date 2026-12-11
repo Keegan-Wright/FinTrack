@@ -15,6 +15,9 @@ internal sealed class NetWorthSnapshotConfiguration : AggregateRootConfiguration
     {
         builder.ToTable("NetWorthSnapshots");
 
+        builder.Property(x => x.IsDerived).Encrypted();
+        builder.Property(x => x.IsStale).Encrypted();
+
         // Not encrypted, like a balance snapshot's date
         builder.HasIndex(x => new { x.UserId, x.Date }).IsUnique();
 

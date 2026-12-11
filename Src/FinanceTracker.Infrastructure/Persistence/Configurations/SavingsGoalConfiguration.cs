@@ -23,12 +23,10 @@ internal sealed class SavingsGoalConfiguration : AggregateRootConfiguration<Savi
 
         // Where the saved amount comes from. The account and tags are ids, like a budget's, the day is encrypted with
         // the amounts
-        builder.Property(x => x.Source).HasConversion<string>().HasDefaultValue(SavingsGoalSource.Manual)
-            .HasSentinel((SavingsGoalSource)0);
+        builder.Property(x => x.Source).Encrypted();
         builder.Property(x => x.TrackedFrom).Encrypted();
 
-        // Goals from before it existed all counted money in, as a tag goal into an account here still does
-        builder.Property(x => x.Direction).HasConversion<string>().HasDefaultValue(SavingsDirection.MoneyIn);
+        builder.Property(x => x.Direction).Encrypted();
         builder.PrimitiveCollection(x => x.TagIds).HasField("_tagIds");
         builder.Ignore(x => x.CoversNothing);
 

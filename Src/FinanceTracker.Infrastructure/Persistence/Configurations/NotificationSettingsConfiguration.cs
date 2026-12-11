@@ -15,6 +15,9 @@ internal sealed class NotificationSettingsConfiguration : AggregateRootConfigura
     {
         builder.ToTable("NotificationSettings");
 
+        builder.Property(x => x.ShowAmountsOnLockScreen).Encrypted();
+        builder.Property(x => x.YearInReviewByTaxYear).Encrypted();
+
         // One per user
         builder.HasIndex(x => x.UserId).IsUnique();
 

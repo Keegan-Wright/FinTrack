@@ -15,6 +15,8 @@ internal sealed class NotificationConfiguration : AggregateRootConfiguration<Not
     {
         builder.ToTable("Notifications");
 
+        builder.Property(x => x.Kind).Encrypted();
+
         // They name the user's banks, so they're encrypted like the bank's data. The key only holds ids and dates
         builder.Property(x => x.Title).Encrypted();
         builder.Property(x => x.Message).Encrypted();

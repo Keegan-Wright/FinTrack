@@ -25,7 +25,8 @@ internal sealed class BankAccountConfiguration : AggregateRootConfiguration<Bank
         builder.Ignore(x => x.IsIsa);
 
         // Whether it's an account or a card, which says no more than the account type next to it
-        builder.Property(x => x.Kind).HasConversion<string>();
+        builder.Property(x => x.Kind).Encrypted();
+        builder.Property(x => x.HistoryBackfilled).Encrypted();
 
         builder.HasOne<BankConnection>()
             .WithMany()

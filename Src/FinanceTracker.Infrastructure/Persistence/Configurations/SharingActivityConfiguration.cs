@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,6 +15,9 @@ internal sealed class SharingActivityConfiguration : AggregateRootConfiguration<
     protected override void ConfigureAggregate(EntityTypeBuilder<SharingActivity> builder)
     {
         builder.ToTable("SharingActivities");
+
+        builder.Property(x => x.Thing).Encrypted();
+        builder.Property(x => x.Change).Encrypted();
 
         // Read by owner and time, and pruned by time
         builder.HasIndex(x => new { x.UserId, x.At });

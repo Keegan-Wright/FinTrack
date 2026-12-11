@@ -33,6 +33,7 @@ internal sealed class BalanceSnapshotConfiguration : AggregateRootConfiguration<
             balance.Property(x => x.CreditLimit).HasColumnName("Balance_CreditLimit").Encrypted();
         });
 
-        builder.Property(x => x.Source).HasConversion<string>();
+        builder.Property(x => x.Source).Encrypted();
+        builder.Property(x => x.IsStale).Encrypted();
     }
 }
