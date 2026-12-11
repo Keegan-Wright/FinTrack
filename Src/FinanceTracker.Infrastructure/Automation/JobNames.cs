@@ -36,6 +36,11 @@ public static class JobNames
     public const string NotifyTokens = "NotifyExpiringApiTokensAsync";
 
     /// <summary>
+    /// Backs up the whole instance to the backup folder, on a schedule, only when backups are turned on.
+    /// </summary>
+    public const string Backup = "RunScheduledBackupAsync";
+
+    /// <summary>
     /// The job data key for the user a <see cref="SyncUser"/> run syncs.
     /// </summary>
     public const string UserIdKey = "userId";

@@ -532,4 +532,22 @@ public static partial class LoggerMessages
     [LoggerMessage(LogLevel.Error,
         "The saved backup settings don't match their integrity tag, so the backup password wasn't re-encrypted")]
     public static partial void LogBackupSettingsTampered(this ILogger logger);
+
+    /// <summary>
+    /// Logs at information <c>Made backup {name}, {size} bytes, and removed {removed} older ones</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="name">The backup's file name.</param>
+    /// <param name="size">Its size in bytes.</param>
+    /// <param name="removed">How many older backups were removed.</param>
+    [LoggerMessage(LogLevel.Information, "Made backup {name}, {size} bytes, and removed {removed} older ones")]
+    public static partial void LogBackupMade(this ILogger logger, string name, long size, int removed);
+
+    /// <summary>
+    /// Logs at warning <c>Removed {count} unfinished backups left by a run that didn't finish</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many.</param>
+    [LoggerMessage(LogLevel.Warning, "Removed {count} unfinished backups left by a run that didn't finish")]
+    public static partial void LogUnfinishedBackupsRemoved(this ILogger logger, int count);
 }

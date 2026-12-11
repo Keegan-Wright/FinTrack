@@ -68,6 +68,7 @@ public class PageAccessTests : IntegrationTestBase
 
     [Test]
     [Arguments("/Automation")]
+    [Arguments("/Backups")]
     [Arguments("/Users")]
     public async Task AdminPage_RendersForAnAdmin(string path)
     {
@@ -83,6 +84,7 @@ public class PageAccessTests : IntegrationTestBase
 
     [Test]
     [Arguments("/Automation")]
+    [Arguments("/Backups")]
     [Arguments("/Users")]
     public async Task AdminPage_SendsNonAdminsToAccessDenied(string path)
     {

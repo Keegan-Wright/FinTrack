@@ -30,7 +30,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     public async Task RotateAsync_UnderAnOlderKey_WritesThePasswordAndTagUnderTheCurrentOne()
     {
         // Arrange
-        await CreateStore(_underKey1).SavePasswordAsync(Password, CancellationToken);
+        await CreateSettingsService(_underKey1).SaveAsync(Password, 7, CancellationToken);
 
         // Act
         int rotated = await CreateSubject(_underKey2).RotateAsync(CancellationToken);
@@ -42,7 +42,8 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
             await Assert.That(rotated).IsEqualTo(1);
             await Assert.That(_underKey2.KeyIdOf(stored.Password)).IsEqualTo(2);
             await Assert.That(_underKey2.KeyIdOf(stored.Tag)).IsEqualTo(2);
-            await Assert.That(await CreateStore(_underKey2).GetPasswordAsync(CancellationToken)).IsEqualTo(Password);
+            await Assert.That((await CreateSettingsService(_underKey2).GetAsync(CancellationToken))!.Password)
+                .IsEqualTo(Password);
         }
     }
 
@@ -50,7 +51,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     public async Task RotateAsync_UnderTheCurrentKey_LeavesItAlone()
     {
         // Arrange
-        await CreateStore(_underKey2).SavePasswordAsync(Password, CancellationToken);
+        await CreateSettingsService(_underKey2).SaveAsync(Password, 7, CancellationToken);
         StoredBackupSettings before = await LoadAsync();
 
         // Act
@@ -66,10 +67,10 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task RotateAsync_TagDoesntMatch_LeavesItForTheStoreToRefuse()
+    public async Task RotateAsync_TagDoesntMatch_LeavesItForTheServiceToRefuse()
     {
         // Arrange, the password swapped outside the app while it was under the old key
-        await CreateStore(_underKey1).SavePasswordAsync(Password, CancellationToken);
+        await CreateSettingsService(_underKey1).SaveAsync(Password, 7, CancellationToken);
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             StoredBackupSettings stored = await context.BackupSettings.SingleAsync(CancellationToken);
@@ -85,7 +86,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
         {
             await Assert.That(rotated).IsEqualTo(0);
             await Assert.That(_underKey2.KeyIdOf((await LoadAsync()).Tag)).IsEqualTo(1);
-            await Assert.That(() => CreateStore(_underKey2).GetPasswordAsync(CancellationToken))
+            await Assert.That(() => CreateSettingsService(_underKey2).GetAsync(CancellationToken))
                 .Throws<BackupSettingsTamperedException>();
         }
     }
@@ -93,7 +94,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     private BackupPasswordKeyRotator CreateSubject(IBackupPasswordProtector protector) =>
         new(DbContextFactory, protector, NullLogger<BackupPasswordKeyRotator>.Instance);
 
-    private BackupPasswordStore CreateStore(IBackupPasswordProtector protector) =>
+    private BackupSettingsService CreateSettingsService(IBackupPasswordProtector protector) =>
         new(DbContextFactory, protector, TimeProvider.System);
 
     private async Task<StoredBackupSettings> LoadAsync()

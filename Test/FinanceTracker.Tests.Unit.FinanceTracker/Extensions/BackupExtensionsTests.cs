@@ -1,4 +1,5 @@
 using FinanceTracker.AppHost.ServiceDefaults;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Extensions;
 using FinanceTracker.Infrastructure.Backups;
 using FinanceTracker.Infrastructure.Common.Encryption;
@@ -26,6 +27,7 @@ public class BackupExtensionsTests
             await Assert.That(services.GetRequiredService<BackupStorageSettings>().IsEnabled).IsFalse();
             await Assert.That(services.GetService<BackupKeyring>()).IsNull();
             await Assert.That(services.GetServices<IEncryptionKeyRotator>()).IsEmpty();
+            await Assert.That(services.GetRequiredService<IBackupService>()).IsTypeOf<DisabledBackupService>();
         }
     }
 
@@ -61,6 +63,8 @@ public class BackupExtensionsTests
         {
             await Assert.That(services.GetRequiredService<BackupStorageSettings>().Folder).IsEqualTo("/backups");
             await Assert.That(services.GetRequiredService<IBackupPasswordProtector>().CurrentKeyId).IsEqualTo(2);
+            await Assert.That(builder.Services.Single(static x => x.ServiceType == typeof(IEncryptionKeyRotator))
+                .ImplementationType).IsEqualTo(typeof(BackupPasswordKeyRotator));
         }
     }
 }

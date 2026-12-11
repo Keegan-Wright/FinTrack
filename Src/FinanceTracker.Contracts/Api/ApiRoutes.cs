@@ -32,6 +32,11 @@ public static class ApiRoutes
     public const string Sync = "api/sync";
 
     /// <summary>
+    /// Scheduled backups, from <see cref="Services.IBackupService"/>, admins only.
+    /// </summary>
+    public const string Backups = "api/backups";
+
+    /// <summary>
     /// <see cref="Services.IAssetsService"/>.
     /// </summary>
     public const string Assets = "api/assets";

@@ -55,6 +55,13 @@ public sealed class EncryptionConfiguration
     }
 
     /// <summary>
+    /// The keys written as <see cref="Parse"/> reads them, <c>id:base64key</c> pairs separated by <c>;</c>, e.g. for a
+    /// backup to hold. A string can't be wiped, so keep it no longer than needed.
+    /// </summary>
+    public string Format() => string.Join(';', Keys.OrderBy(static x => x.Key).Select(static x =>
+        string.Create(CultureInfo.InvariantCulture, $"{x.Key}:{Convert.ToBase64String(x.Value)}")));
+
+    /// <summary>
     /// A new random key, base64 encoded, for adding to the keyring.
     /// </summary>
     public static string GenerateKey() =>

@@ -1,0 +1,38 @@
+@* The Backups page's link in the admin settings, only when scheduled backups are turned on. Only rendered for admins,
+   so only they ask. *@
+@using FinanceTracker.Contracts.Backups
+@implements IDisposable
+@inject IBackupService BackupService
+
+@if (_enabled)
+{
+    <MudNavLink Href="Backups" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Backup">Backups</MudNavLink>
+}
+
+@code {
+
+    private readonly CancellationTokenSource _cts = new();
+    private bool _enabled;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            BackupStatus status = await BackupService.GetStatusAsync(_cts.Token);
+            _enabled = status.IsEnabled;
+        }
+        catch (Exception) when (!_cts.IsCancellationRequested)
+        {
+            // The link stays hidden, the page is still there for anyone who knows it
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+}

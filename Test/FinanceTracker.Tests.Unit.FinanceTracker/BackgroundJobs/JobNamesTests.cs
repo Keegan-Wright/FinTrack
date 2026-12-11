@@ -20,6 +20,7 @@ public class JobNamesTests
             await Assert.That(JobNames.MoveGoalsOn).IsEqualTo(nameof(MoveEventSavingsGoalsOnAsync));
             await Assert.That(JobNames.PruneNotifications).IsEqualTo(nameof(PruneReadNotificationsAsync));
             await Assert.That(JobNames.NotifyTokens).IsEqualTo(nameof(NotifyExpiringApiTokensAsync));
+            await Assert.That(JobNames.Backup).IsEqualTo(nameof(RunScheduledBackupAsync));
         }
     }
 
@@ -28,7 +29,7 @@ public class JobNamesTests
     {
         using (Assert.Multiple())
         {
-            foreach (ScheduledJob job in ScheduledJobs.All)
+            foreach (ScheduledJob job in ScheduledJobs.All.Concat(BackupScheduledJobs.All))
             {
                 await Assert.That(JobSchedules.IsReadable(job.Expression)).IsTrue().Because(job.Function);
             }

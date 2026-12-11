@@ -106,6 +106,7 @@ public partial class Program
         await app.RotateEncryptionKeysAsync();
         await app.EnsureAdminAsync();
         await app.RemoveUnloadableJobsAsync();
+        await app.RemoveBackupJobWhenOffAsync();
 
         app.UseAppVersionHeader();
         app.MapDefaultEndpoints();

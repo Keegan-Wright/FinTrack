@@ -9,6 +9,7 @@ using FinanceTracker.Client.Ai;
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
 #endif
 using FinanceTracker.Client.Common.Modules;
+using FinanceTracker.Contracts.Backups;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,10 @@ public abstract class ComponentTestBase : BunitContext
         Services.AddSingleton(Substitute.For<IAiChatService>());
         Services.AddSingleton(Substitute.For<IAiReviewSummaryService>());
 #endif
+        // The admin menu's Backups link asks whether backups are on, off unless a test says otherwise
+        IBackupService backups = Substitute.For<IBackupService>();
+        backups.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(new BackupStatus { IsEnabled = false });
+        Services.AddSingleton(backups);
         Services.TryAddSingleton<IClientModules, NoClientModules>();
     }
 }

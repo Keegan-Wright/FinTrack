@@ -1,0 +1,340 @@
+@page "/Backups"
+@* Scheduled backups of the whole instance, through IBackupService. It sets when they run, how many are kept and the
+   zip password, and lists the backups made so far. Only admins, as a backup holds every user's data and the keys to read it. When no backup
+   folder is configured the page only says they're off, and the nav doesn't link to it. *@
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Auth
+@using FinanceTracker.Contracts.Automation
+@using FinanceTracker.Contracts.Backups
+@using FinanceTracker.Contracts.Exports
+@using FluentValidation
+@using Microsoft.AspNetCore.Authorization
+@using Severity = MudBlazor.Severity
+@inherits PageComponent
+
+@attribute [Authorize(Roles = FinTrackRoles.Admin)]
+@inject IBackupService BackupService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IValidator<SaveBackupSettings> SettingsValidator
+
+<PageTitle>FinTrack - Backups</PageTitle>
+<PageHeader Title="Backups" Subtitle="Scheduled backups of every user's data, admins only"/>
+
+<div class="ft-stack">
+    @if (Status is { IsEnabled: false })
+    {
+        <Section Title="Scheduled backups are off">
+            <MudText Typo="Typo.body2">
+                They turn on when FinTrack is given a folder to write them to, with BACKUP_PATH and a backup key ring.
+                See the self-hosting configuration docs.
+            </MudText>
+        </Section>
+    }
+    else if (Status is not null)
+    {
+        @if (Status.SettingsRejected)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                The saved backup settings were changed outside FinTrack, so backups won't run. Save the password again
+                to put them right.
+            </MudAlert>
+        }
+        else if (!Status.HasPassword)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+                Backups won't run until a password is saved.
+            </MudAlert>
+        }
+
+        <MudForm @ref="_form" Model="@_settings">
+            <div class="ft-stack">
+                <Section Title="Schedule" Caption="Times are in UTC, as every job's schedule is">
+                    <div class="ft-backups__fields">
+                        <MudSelect T="BackupFrequency" @bind-Value="_settings.Frequency" Label="How often"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   For="@(() => _settings.Frequency)" Class="ft-backups__field">
+                            <MudSelectItem T="BackupFrequency" Value="BackupFrequency.Daily">Every day</MudSelectItem>
+                            <MudSelectItem T="BackupFrequency" Value="BackupFrequency.Weekly">Every week
+                            </MudSelectItem>
+                            @if (Status.Frequency == BackupFrequency.Custom)
+                            {
+                                <MudSelectItem T="BackupFrequency" Value="BackupFrequency.Custom">As set on the
+                                    Automation page
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+
+                        @if (_settings.Frequency == BackupFrequency.Weekly)
+                        {
+                            <MudSelect T="DayOfWeek" @bind-Value="_settings.Day" Label="Day"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense"
+                                       For="@(() => _settings.Day)" Class="ft-backups__field">
+                                @foreach (DayOfWeek day in Days)
+                                {
+                                    <MudSelectItem T="DayOfWeek" Value="@day">@day</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
+
+                        @if (_settings.Frequency == BackupFrequency.Custom)
+                        {
+                            <MudText Typo="Typo.body2" Class="ft-backups__custom">
+                                Runs on @Status.Expression. Choose every day or every week to set a time here.
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudTimePicker @bind-Time="_time" Label="Time (UTC)" Variant="Variant.Outlined"
+                                           Margin="Margin.Dense" AmPm="false" Class="ft-backups__field"/>
+                        }
+
+                        <MudNumericField T="int" @bind-Value="_settings.Keep" Label="Backups to keep"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Min="@BackupKeepRules.Minimum" Max="@BackupKeepRules.Maximum"
+                                         HelperText="The oldest past this are removed after each backup"
+                                         For="@(() => _settings.Keep)"
+                                         Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.Keep)))"
+                                         Class="ft-backups__field"/>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@NextRunText</MudText>
+                </Section>
+
+                <Section Title="Password" Caption="@PasswordCaption">
+                    <div class="ft-backups__password">
+                        <MudTextField T="string" @bind-Value="_settings.Password" Label="@PasswordLabel"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
+                                      For="@(() => _settings.Password)" UserAttributes="@NewPassword"
+                                      Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.Password)))"/>
+                        <MudTextField T="string" @bind-Value="_settings.ConfirmPassword" Label="Confirm password"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      InputType="InputType.Password" For="@(() => _settings.ConfirmPassword)"
+                                      UserAttributes="@NewPassword"
+                                      Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.ConfirmPassword)))"/>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        It opens every backup, and each backup holds the keys to all the data in it. Make it long and
+                        keep it somewhere safe away from the server, e.g. a password manager.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        FinTrack keeps it encrypted so backups can run on their own. It's then only as safe as the
+                        server's settings.
+                    </MudText>
+                </Section>
+
+                <div class="ft-backups__actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Save" OnClick="@SaveAsync">Save
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Backup" Disabled="@(!CanBackUp)"
+                               OnClick="@BackUpNowAsync">Back up now
+                    </MudButton>
+                </div>
+            </div>
+        </MudForm>
+
+        <Section Title="Backups" Caption="@FolderCaption">
+            @if (Status.Backups.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">No backups yet.</MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @foreach (BackupFile backup in Status.Backups)
+                    {
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@Icons.Material.Outlined.FolderZip" aria-hidden="true"/>
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="ft-backups__name">@backup.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @backup.Created.ToString("d MMM yyyy HH:mm"), @DocumentText.Size(backup.Size)
+                                </MudText>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Each run and why any failed shows on the <MudLink Href="Automation">Automation page</MudLink>.
+            </MudText>
+        </Section>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The days a weekly backup can run on, from Monday.
+    /// </summary>
+    private static readonly DayOfWeek[] Days =
+    [
+        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday,
+        DayOfWeek.Saturday, DayOfWeek.Sunday
+    ];
+
+    /// <summary>
+    /// Tells password managers the fields are a new password, not the admin's sign in one.
+    /// </summary>
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
+
+    private SaveBackupSettings _settings = new();
+    private TimeSpan? _time;
+    private MudForm? _form;
+
+    /// <summary>
+    /// The settings and backups, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public BackupStatus? Status { get; set; }
+
+    /// <summary>
+    /// Whether a backup can be run now, with a password saved and the settings accepted.
+    /// </summary>
+    private bool CanBackUp => Status is { HasPassword: true, SettingsRejected: false };
+
+    private string PasswordLabel => Status is { HasPassword: true } ? "New password" : "Password";
+
+    private string PasswordCaption => Status is { HasPassword: true }
+        ? "A password is saved. Enter a new one only to change it"
+        : "Needed before backups can run";
+
+    private string FolderCaption => Status is null
+        ? string.Empty
+        : $"Newest first, {Status.Backups.Count} of up to {Status.Keep} kept";
+
+    private string NextRunText
+    {
+        get
+        {
+            if (Status is not { IsScheduled: true })
+            {
+                return "Paused on the Automation page, so backups only run when asked to.";
+            }
+
+            if (Status.NextRun is not { } next)
+            {
+                return string.Empty;
+            }
+
+            return $"Next backup {next:dddd d MMM HH:mm}, your server's time.";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Status = await LoadOnceAsync(Status, "Loading backups", BackupService.GetStatusAsync);
+        FillForm();
+    }
+
+    /// <summary>
+    /// The form as saved.
+    /// </summary>
+    private void FillForm()
+    {
+        if (Status is not { IsEnabled: true })
+        {
+            return;
+        }
+
+        _settings = new SaveBackupSettings
+        {
+            Frequency = Status.Frequency,
+            Day = Status.Day,
+            Time = Status.Time,
+            Keep = Status.Keep
+        };
+        _time = Status.Frequency == BackupFrequency.Custom ? new TimeSpan(3, 0, 0) : Status.Time.ToTimeSpan();
+    }
+
+    /// <summary>
+    /// Saves the schedule, how many are kept and any new password. A password is needed the first time, or when the
+    /// saved settings were refused.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        bool needsPassword = Status is not { HasPassword: true } || Status.SettingsRejected;
+        if (string.IsNullOrEmpty(_settings.Password))
+        {
+            // Empty rather than null makes the validator ask for one
+            _settings.Password = needsPassword ? string.Empty : null;
+            _settings.ConfirmPassword = needsPassword ? string.Empty : null;
+        }
+
+        await _form!.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return;
+        }
+
+        SaveBackupSettings request = new()
+        {
+            Frequency = _settings.Frequency,
+            Day = _settings.Day,
+            Time = TimeOnly.FromTimeSpan(_time ?? TimeSpan.Zero),
+            Keep = _settings.Keep,
+            Password = _settings.Password,
+            ConfirmPassword = _settings.ConfirmPassword
+        };
+
+        SetLoadingState(true, "Saving");
+        try
+        {
+            await BackupService.SaveSettingsAsync(request, PageCancellation);
+            Status = await BackupService.GetStatusAsync(PageCancellation);
+            FillForm();
+            Snackbar.Add("Backup settings saved", Severity.Success);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Couldn't save the backup settings, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Queues a backup now, after asking.
+    /// </summary>
+    private async Task BackUpNowAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Back up now?",
+            "It backs up every user's data straight away, on top of the schedule.", yesText: "Back up now",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await BackupService.BackUpNowAsync(PageCancellation);
+            Snackbar.Add("Backup started. It shows here and on the Automation page once it's done",
+                Severity.Success);
+        }
+        catch (JobAlreadyRunningException)
+        {
+            Snackbar.Add("A backup is already running", Severity.Warning);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Couldn't start a backup, try again", Severity.Error);
+        }
+    }
+
+}

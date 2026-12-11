@@ -1,6 +1,11 @@
 using FinanceTracker.AppHost.ServiceDefaults;
+using FinanceTracker.BackgroundJobs;
+using FinanceTracker.Contracts.Services;
+using FinanceTracker.Infrastructure.Automation;
 using FinanceTracker.Infrastructure.Backups;
+using FinanceTracker.Infrastructure.Common.Automation;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using Quartz;
 
 namespace FinanceTracker.Extensions;
 
@@ -12,8 +17,9 @@ public static class BackupExtensions
     extension(WebApplicationBuilder builder)
     {
         /// <summary>
-        /// Where scheduled backups go, and when that's set, the backup key ring and what uses it. Startup stops with a
-        /// clear message when the folder is set without the key ring.
+        /// Where scheduled backups go, and when that's set, the backup key ring, what uses it and the backup job.
+        /// Startup stops with a clear message when the folder is set without the key ring. The services are registered
+        /// by hand rather than by attribute, as most need the key ring, which is only there when backups are on.
         /// </summary>
         public WebApplicationBuilder AddFinTrackBackups()
         {
@@ -23,6 +29,7 @@ public static class BackupExtensions
 
             if (!storageSettings.IsEnabled)
             {
+                builder.Services.AddScoped<IBackupService, DisabledBackupService>();
                 return builder;
             }
 
@@ -36,10 +43,46 @@ public static class BackupExtensions
 
             builder.Services.AddSingleton(keyring);
             builder.Services.AddSingleton<IBackupPasswordProtector, BackupPasswordProtector>();
-            builder.Services.AddSingleton<IBackupPasswordStore, BackupPasswordStore>();
+            builder.Services.AddSingleton<IBackupSettingsService, BackupSettingsService>();
             builder.Services.AddSingleton<IEncryptionKeyRotator, BackupPasswordKeyRotator>();
+            builder.Services.AddSingleton<IBackupFolder, BackupFolder>();
+            builder.Services.AddSingleton<IPostgresDumper>(static _ => new PostgresDumper());
+            builder.Services.AddSingleton<IBackupRunner, BackupRunner>();
+            builder.Services.AddScoped<IBackupService, BackupService>();
+
+            // Quartz merges this with the app's own AddQuartz, declared the same way as the other jobs
+            builder.Services.AddQuartz(static quartz =>
+            {
+                quartz.AddJob<RunScheduledBackupAsync>(static job =>
+                    job.WithIdentity(JobNames.Backup)
+                        .StoreDurably());
+
+                foreach (ScheduledJob job in BackupScheduledJobs.All)
+                {
+                    quartz.AddTrigger(trigger => JobSchedules.Configure(trigger, job.Function, job.Description,
+                        job.Expression, job.Retries, job.RetryIntervals));
+                }
+            });
 
             return builder;
+        }
+    }
+
+    extension(WebApplication app)
+    {
+        /// <summary>
+        /// Removes the backup job and its schedule from Quartz's store when backups are off, e.g. after their folder was
+        /// unset, so the scheduler never fires a job whose services aren't registered. Run before the app starts.
+        /// </summary>
+        public async Task RemoveBackupJobWhenOffAsync()
+        {
+            if (app.Services.GetRequiredService<BackupStorageSettings>().IsEnabled)
+            {
+                return;
+            }
+
+            IScheduler scheduler = await app.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
+            await scheduler.DeleteJob(new JobKey(JobNames.Backup));
         }
     }
 }

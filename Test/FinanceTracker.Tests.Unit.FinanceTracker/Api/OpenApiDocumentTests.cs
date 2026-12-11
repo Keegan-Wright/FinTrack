@@ -157,6 +157,7 @@ public class OpenApiDocumentTests
         Program.AddFinanceTrackerExternalServices(builder.Services);
         builder.Services.AddFinTrackAccountServices();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.AddFinTrackBackups();
         builder.Services.AddAuthorization();
         builder.Services.AddSignalR();
 #if FINTRACK_AI
