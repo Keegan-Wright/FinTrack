@@ -10,14 +10,15 @@ namespace FinanceTracker.Tests.Unit.Client.Dashboard;
 public class DashboardDataTests
 {
     [Test]
-    public async Task Json_WithHouseholdIncome_ReadsBackAsItWas()
+    public async Task Json_WithHouseholdIncomeAndParts_ReadsBackAsItWas()
     {
         // Arrange
         DashboardData data = new()
         {
             Preset = DashboardRangePreset.ThisMonth,
-            HouseholdIncome = HouseholdIncomeInRange.For(3_000m, DashboardRangePreset.ThisMonth,
-                new DateOnly(2026, 11, 6))
+            ToDate = new DateTime(2026, 11, 6),
+            MonthlyHouseholdIncome = 3_000m,
+            Loaded = [DashboardPart.HouseholdIncome, DashboardPart.Totals]
         };
 
         // Act
@@ -25,6 +26,10 @@ public class DashboardDataTests
         DashboardData? read = JsonSerializer.Deserialize<DashboardData>(json, JsonSerializerOptions.Web);
 
         // Assert
-        await Assert.That(read!.HouseholdIncome).IsEqualTo(new HouseholdIncomeInRange(3_000m, "a month"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(read!.HouseholdIncome).IsEqualTo(new HouseholdIncomeInRange(3_000m, "a month"));
+            await Assert.That(read.Loaded).IsEquivalentTo(data.Loaded);
+        }
     }
 }

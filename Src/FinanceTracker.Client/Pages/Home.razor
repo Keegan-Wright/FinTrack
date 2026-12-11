@@ -9,8 +9,14 @@
 @using FinanceTracker.Client.Components.Transactions
 @using FinanceTracker.Contracts.Reports.SpentInTimePeriod
 @using FinanceTracker.Contracts.SavedViews
+@using FinanceTracker.Contracts.SavingsGoals
+@using FinanceTracker.Contracts.Account
 @using FinanceTracker.Contracts.Auth
+@using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.Dashboard
+@using FinanceTracker.Contracts.Health
+@using FinanceTracker.Contracts.NetWorth
+@using FinanceTracker.Contracts.PaydayAllocations
 @using FinanceTracker.Contracts.PayPeriods
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -65,11 +71,12 @@
     {
         DashboardCardWidth width = Widths[card];
         <MudItem xs="12" md="@width.Medium" lg="@width.Large" @key="@card">
+            <LoadingFrame Loading="@(!View.HasLoaded(DashboardParts.For(card)))" MinHeight="@CardLoadingHeight">
             @switch (card)
             {
                 case DashboardCard.Summary:
                     <DashboardKpis Spent="@View.Spent" TrendIn="@View.TrendIn" TrendOut="@View.TrendOut"
-                                   Net="@View.Net" TransactionCount="@View.Transactions.Count"
+                                   Net="@View.Net" TransactionCount="@(View.Spent?.TotalTransactions ?? 0)"
                                    TotalBalance="@View.TotalBalance" HouseholdIncome="@View.HouseholdIncome"/>
                     break;
                 case DashboardCard.SafeToSpend:
@@ -107,6 +114,7 @@
                     <SavingsGoalsCard SavingsGoals="@View.SavingsGoals"/>
                     break;
             }
+            </LoadingFrame>
         </MudItem>
     }
 </MudGrid>
@@ -124,7 +132,13 @@
     [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = null!;
 
     /// <summary>
-    /// The dashboard for the chosen range, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// How tall a card is held while it loads, so its spinner has room.
+    /// </summary>
+    private const int CardLoadingHeight = 120;
+
+    /// <summary>
+    /// The dashboard for the chosen range, filled in part by part. The server loads it all while prerendering, and
+    /// the browser picks up that copy rather than loading it again.
     /// </summary>
     [PersistentState]
     public DashboardData? Data { get; set; }
@@ -143,6 +157,12 @@
     private string? _userName;
 
     /// <summary>
+    /// The latest load of each part, so an older one finishing after it, e.g. from the range before, is ignored.
+    /// </summary>
+    private readonly Dictionary<DashboardPart, int> _latestLoads = [];
+    private int _loadCount;
+
+    /// <summary>
     /// The cards in the user's order, and which are shown.
     /// </summary>
     private DashboardArrangement Arrangement => DashboardArrangement.From(Layout ?? new DashboardCards());
@@ -158,6 +178,11 @@
     private Dictionary<DashboardCard, DashboardCardWidth> Widths => DashboardCardWidths.For(DrawnCards);
 
     /// <summary>
+    /// The parts the shown cards are drawn from, the only ones loaded.
+    /// </summary>
+    private HashSet<DashboardPart> NeededParts => DashboardParts.For(Arrangement.Shown);
+
+    /// <summary>
     /// What this month is called, a pay period when months follow pay.
     /// </summary>
     private string ThisMonthText => View.FollowsPay ? "This pay period" : "This month";
@@ -169,8 +194,11 @@
         var authState = await AuthenticationStateTask;
         _userName = authState.User.Claims.FirstOrDefault(x => x.Type == CustomClaims.FirstName)?.Value ?? authState.User.Identity!.Name;
         Layout = await LoadOnceAsync(Layout, "Loading your dashboard", DashboardLayoutService.GetLayoutAsync);
-        Data = await LoadOnceAsync(Data, "Loading your dashboard",
-            cancellationToken => LoadDashboardAsync(DashboardRangePreset.ThisMonth, cancellationToken));
+        if (Data is null)
+        {
+            Data = new DashboardData();
+            await LoadPartsAsync(DashboardRangePreset.ThisMonth, NeededParts);
+        }
     }
 
     /// <summary>
@@ -232,12 +260,19 @@
 
             if (edit.Pins.Count > 0)
             {
-                Data = await LoadDashboardAsync(View.Preset, PageCancellation);
+                ForgetParts([DashboardPart.PinnedViews]);
             }
         }
         finally
         {
             SetLoadingState(false);
+        }
+
+        // A card switched back on, or the pinned views changed, loads what it's missing
+        List<DashboardPart> missing = NeededParts.Where(x => !View.Loaded.Contains(x)).ToList();
+        if (missing.Count > 0)
+        {
+            await LoadPartsAsync(View.Preset, missing);
         }
     }
 
@@ -258,9 +293,15 @@
     }
 
     /// <summary>
-    /// The same range again, with what the sync brought in.
+    /// The same range again, with what the sync brought in. The shown cards keep what they show until their parts
+    /// arrive, and parts only hidden cards use are forgotten, as they're out of date now.
     /// </summary>
-    protected override async Task OnSyncedAsync() => Data = await LoadDashboardAsync(View.Preset, PageCancellation);
+    protected override async Task OnSyncedAsync()
+    {
+        HashSet<DashboardPart> needed = NeededParts;
+        ForgetParts(View.Loaded.Where(x => !needed.Contains(x)).ToList());
+        await LoadPartsAsync(View.Preset, needed);
+    }
 
     /// <summary>
     /// Shows another range.
@@ -271,16 +312,18 @@
         if (View.Preset == preset)
             return;
 
-        SetLoadingState(true, "Loading your dashboard");
-        try
-        {
-            Data = await LoadDashboardAsync(preset, PageCancellation);
-        }
-        finally
-        {
-            SetLoadingState(false);
-        }
+        // Every part that follows the range is out of date now, hidden cards' too, the shown ones reload
+        ForgetParts(DashboardParts.FollowTheRange);
+        Data = View with { Preset = preset };
+        await LoadPartsAsync(preset, NeededParts.Where(DashboardParts.FollowTheRange.Contains).ToList());
     }
+
+    /// <summary>
+    /// Takes <paramref name="parts"/> out of what's loaded, so their cards show a spinner until loaded again.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    private void ForgetParts(IReadOnlyCollection<DashboardPart> parts) =>
+        Data = View with { Loaded = View.Loaded.Where(x => !parts.Contains(x)).ToList() };
 
     /// <param name="preset">The range chosen.</param>
     /// <param name="currentPeriod">Today's period, where this month starts.</param>
@@ -299,65 +342,118 @@
     }
 
     /// <summary>
-    /// Loads everything the dashboard shows for a range.
+    /// Loads <paramref name="parts"/> for a range, each on its own and all at once, drawing each card as soon as its
+    /// parts are in.
     /// </summary>
     /// <param name="preset">The range.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<DashboardData> LoadDashboardAsync(DashboardRangePreset preset, CancellationToken cancellationToken)
+    /// <param name="parts">The parts to load.</param>
+    private async Task LoadPartsAsync(DashboardRangePreset preset, IReadOnlyCollection<DashboardPart> parts)
     {
-        YourPay pay = await PayPeriodsService.GetYourPayAsync(cancellationToken);
+        YourPay pay = await PayPeriodsService.GetYourPayAsync(PageCancellation);
         (DateTime fromDate, DateTime toDate) = GetPresetRange(preset, pay.CurrentPeriod);
+        DashboardRange range = new(preset, pay.FollowsPay, fromDate, toDate, pay.CurrentPeriod.Month);
+        Data = View with { Preset = preset, FollowsPay = pay.FollowsPay, FromDate = fromDate, ToDate = toDate };
 
-        var periodDays = (toDate.Date - fromDate.Date).Days + 1;
-        // Always this month's budgets whatever the range, the pay period's when the months follow pay
-        DateOnly month = pay.CurrentPeriod.Month;
+        await Task.WhenAll(parts.Select(part => LoadPartAsync(part, range)));
+    }
 
-        var spentTask = DashboardService.GetSpentInTimePeriod(fromDate, toDate, cancellationToken);
-        var previousTask = DashboardService.GetSpentInTimePeriod(fromDate.AddDays(-periodDays), fromDate, cancellationToken);
-        var upcomingPaymentsTask = DashboardService.GetUpcomingPaymentsAsync(8, cancellationToken).ToListAsync(cancellationToken).AsTask();
-        var accountsTask = AccountService.GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken).AsTask();
-        var savingsGoalsTask = SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask();
-        var budgetsTask = BudgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
-        var netWorthTask = NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(fromDate), cancellationToken);
-        var householdIncomeTask = LoadMonthlyHouseholdIncomeAsync(cancellationToken);
-        var chartTask = LoadChartTransactionsAsync(fromDate, toDate, cancellationToken);
-        var paydayAllocationTask = PaydayAllocationService.GetAllocationAsync(cancellationToken);
-        var forecastTask = ForecastService.GetForecastAsync(cancellationToken);
-        var healthTask = HealthService.GetHealthAsync(cancellationToken);
-        var pinnedViewsTask = LoadPinnedViewsAsync(cancellationToken);
+    /// <summary>
+    /// Loads one part and puts it in, unless a later load of it has started since.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="range">The dates it covers.</param>
+    private async Task LoadPartAsync(DashboardPart part, DashboardRange range)
+    {
+        int load = ++_loadCount;
+        _latestLoads[part] = load;
 
-        await Task.WhenAll(spentTask, previousTask, upcomingPaymentsTask, accountsTask, savingsGoalsTask, budgetsTask,
-            netWorthTask, householdIncomeTask, chartTask, paydayAllocationTask, forecastTask, healthTask,
-            pinnedViewsTask);
-
-        var spent = await spentTask;
-        var previous = await previousTask;
-        var accounts = await accountsTask;
-        (List<Transaction> transactions, string? chartNote) = await chartTask;
-
-        return new DashboardData
+        Func<DashboardData, DashboardData> putIn = await FetchPartAsync(part, range, PageCancellation);
+        if (_latestLoads[part] != load)
         {
-            Preset = preset,
-            FollowsPay = pay.FollowsPay,
-            FromDate = fromDate,
-            ToDate = toDate,
-            Spent = spent,
-            TrendIn = CalculateTrendPercentage(spent.TotalIn, previous.TotalIn),
-            TrendOut = CalculateTrendPercentage(Math.Abs(spent.TotalOut), Math.Abs(previous.TotalOut)),
-            TotalBalance = accounts.Sum(x => x.AccountBalance),
-            HouseholdIncome = HouseholdIncomeInRange.For(await householdIncomeTask, preset, DateOnly.FromDateTime(toDate)),
-            Transactions = transactions,
-            ChartNote = chartNote,
-            UpcomingPayments = await upcomingPaymentsTask,
-            Accounts = accounts,
-            SavingsGoals = await savingsGoalsTask,
-            Budgets = await budgetsTask,
-            NetWorth = await netWorthTask,
-            PaydayAllocation = await paydayAllocationTask,
-            SafeToSpend = SafeToSpend.From(await forecastTask),
-            Health = await healthTask,
-            PinnedViews = await pinnedViewsTask
-        };
+            return;
+        }
+
+        DashboardData updated = putIn(View);
+        Data = updated with { Loaded = [.. updated.Loaded.Where(x => x != part), part] };
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Fetches one part, giving how to put it into the dashboard's data.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="range">The dates it covers.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Func<DashboardData, DashboardData>> FetchPartAsync(DashboardPart part, DashboardRange range,
+        CancellationToken cancellationToken)
+    {
+        switch (part)
+        {
+            case DashboardPart.Totals:
+                return await FetchTotalsAsync(range, cancellationToken);
+            case DashboardPart.Accounts:
+                List<AccountAndTransactions> accounts = await AccountService
+                    .GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken);
+                return data => data with { Accounts = accounts };
+            case DashboardPart.HouseholdIncome:
+                decimal income = await LoadMonthlyHouseholdIncomeAsync(cancellationToken);
+                return data => data with { MonthlyHouseholdIncome = income };
+            case DashboardPart.Transactions:
+                (List<Transaction> transactions, string? chartNote) =
+                    await LoadChartTransactionsAsync(range.From, range.To, cancellationToken);
+                return data => data with { Transactions = transactions, ChartNote = chartNote };
+            case DashboardPart.Forecast:
+                SafeToSpend? safeToSpend = SafeToSpend.From(await ForecastService.GetForecastAsync(cancellationToken));
+                return data => data with { SafeToSpend = safeToSpend };
+            case DashboardPart.Health:
+                HealthFigures health = await HealthService.GetHealthAsync(cancellationToken);
+                return data => data with { Health = health };
+            case DashboardPart.PaydayAllocation:
+                YourPaydayAllocation allocation = await PaydayAllocationService.GetAllocationAsync(cancellationToken);
+                return data => data with { PaydayAllocation = allocation };
+            case DashboardPart.PinnedViews:
+                List<PinnedViewTotals> pinned = await LoadPinnedViewsAsync(cancellationToken);
+                return data => data with { PinnedViews = pinned };
+            case DashboardPart.NetWorth:
+                NetWorthHistory netWorth =
+                    await NetWorthService.GetNetWorthAsync(DateOnly.FromDateTime(range.From), cancellationToken);
+                return data => data with { NetWorth = netWorth };
+            case DashboardPart.UpcomingPayments:
+                List<UpcomingPayment> upcoming = await DashboardService
+                    .GetUpcomingPaymentsAsync(8, cancellationToken).ToListAsync(cancellationToken);
+                return data => data with { UpcomingPayments = upcoming };
+            case DashboardPart.Budgets:
+                BudgetMonthOverview budgets =
+                    await BudgetsService.GetMonthAsync(range.Month.Year, range.Month.Month, cancellationToken);
+                return data => data with { Budgets = budgets };
+            case DashboardPart.SavingsGoals:
+                List<SavingsGoal> goals =
+                    await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken);
+                return data => data with { SavingsGoals = goals };
+            default:
+                throw new ArgumentOutOfRangeException(nameof(part), part, "A part the dashboard can't load.");
+        }
+    }
+
+    /// <summary>
+    /// Money in and out over the range, and its change against the range of the same length before it.
+    /// </summary>
+    /// <param name="range">The dates.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Func<DashboardData, DashboardData>> FetchTotalsAsync(DashboardRange range,
+        CancellationToken cancellationToken)
+    {
+        int days = (range.To.Date - range.From.Date).Days + 1;
+        Task<SpentInTimePeriod> currentTask =
+            DashboardService.GetSpentInTimePeriod(range.From, range.To, cancellationToken);
+        Task<SpentInTimePeriod> previousTask =
+            DashboardService.GetSpentInTimePeriod(range.From.AddDays(-days), range.From, cancellationToken);
+        SpentInTimePeriod current = await currentTask;
+        SpentInTimePeriod previous = await previousTask;
+
+        decimal? trendIn = CalculateTrendPercentage(current.TotalIn, previous.TotalIn);
+        decimal? trendOut = CalculateTrendPercentage(Math.Abs(current.TotalOut), Math.Abs(previous.TotalOut));
+        return data => data with { Spent = current, TrendIn = trendIn, TrendOut = trendOut };
     }
 
     /// <summary>
@@ -367,13 +463,10 @@
     private async Task<List<PinnedViewTotals>> LoadPinnedViewsAsync(CancellationToken cancellationToken)
     {
         List<SavedView> views = await SavedViewsService.GetSavedViewsAsync(cancellationToken);
-        List<PinnedViewTotals> pinned = [];
-        foreach (SavedView view in views.Where(static x => x.IsPinned))
-        {
-            pinned.Add(await LoadPinnedViewAsync(view, cancellationToken));
-        }
-
-        return pinned;
+        PinnedViewTotals[] pinned = await Task.WhenAll(views
+            .Where(static x => x.IsPinned)
+            .Select(view => LoadPinnedViewAsync(view, cancellationToken)));
+        return pinned.ToList();
     }
 
     /// <summary>
