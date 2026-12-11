@@ -371,3 +371,51 @@ function ftRememberClosedNavSections(sections) {
         // Not kept, the sections open again when the app next loads
     }
 }
+
+// Opens search on Ctrl+K, or Cmd+K on a Mac, from anywhere in the app. Called again, it replaces the earlier listener
+let ftSearchKeyListener = null;
+
+function ftListenForSearchKey(dotNet) {
+    ftStopListeningForSearchKey();
+    ftSearchKeyListener = event => {
+        const modifier = event.ctrlKey || event.metaKey;
+        if (modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+            event.preventDefault();
+            dotNet.invokeMethodAsync("OpenSearchAsync");
+        }
+    };
+    document.addEventListener("keydown", ftSearchKeyListener);
+}
+
+function ftStopListeningForSearchKey() {
+    if (ftSearchKeyListener) {
+        document.removeEventListener("keydown", ftSearchKeyListener);
+        ftSearchKeyListener = null;
+    }
+}
+
+// Up and down move through search's results, rather than the caret to either end of the box
+function ftKeepArrowsForResults(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input || input.dataset.ftArrows) {
+        return;
+    }
+
+    input.dataset.ftArrows = "true";
+    input.addEventListener("keydown", event => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+        }
+    });
+}
+
+// Puts the cursor in the box once the dialog it's in has opened. MudBlazor's dialog takes focus as it opens, after
+// the box would have taken it itself
+function ftFocusWhenOpen(inputId) {
+    requestAnimationFrame(() => document.getElementById(inputId)?.focus());
+}
+
+// Keeps the chosen result in view as the arrows move through a long list
+function ftScrollIntoView(id) {
+    document.getElementById(id)?.scrollIntoView({ block: "nearest" });
+}

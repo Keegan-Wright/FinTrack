@@ -1,3 +1,5 @@
+using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Navigation;
 using Bunit;
 #if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
@@ -31,6 +33,7 @@ public abstract class ComponentTestBase : BunitContext
         DefaultWaitTimeout = TestTimeouts.Wait;
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddScoped<IPageLinks, PageLinks>();
 
         // The money pages' Everyone or Just mine switch, hidden as nothing's shared. A test about sharing registers
         // its own, which wins

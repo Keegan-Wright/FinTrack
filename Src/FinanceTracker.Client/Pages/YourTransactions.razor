@@ -28,6 +28,7 @@
 
 @attribute [Authorize]
 @inject ITransactionsService TransactionsService
+@inject IPageLinks PageLinks
 @inject IClassificationService ClassificationsService
 @inject ITransfersService TransfersService
 @inject IDialogService DialogService
@@ -417,6 +418,60 @@
         // A pinned view on the dashboard opens with its filters, and says which it is
         Guid? viewId = ViewIdInAddress();
         _currentView = Views.FirstOrDefault(x => x.Id == viewId);
+
+        // A link to the page while it's open, e.g. search's "See all", only changes the address
+        PageLinks.FollowedOnPage += OnFollowedOnPage;
+        PageCancellation.Register(() => PageLinks.FollowedOnPage -= OnFollowedOnPage);
+    }
+
+    /// <summary>
+    /// Opens the filters of a link to the page followed while it's open.
+    /// </summary>
+    /// <param name="address">Where the user went.</param>
+    private void OnFollowedOnPage(string address) =>
+        _ = InvokeAsync(() => OpenLinkAsync(address));
+
+    /// <summary>
+    /// Shows the transactions a link to this page filters to, and the saved view it names. Links elsewhere, and
+    /// ones without filters, are left alone.
+    /// </summary>
+    /// <param name="address">Where the user went.</param>
+    private async Task OpenLinkAsync(string address)
+    {
+        string path = NavigationManager.ToBaseRelativePath(address);
+        int end = path.IndexOfAny(['?', '#']);
+        if (end >= 0)
+        {
+            path = path[..end];
+        }
+
+        TransactionFilterLink link = TransactionFilterLink.Read(address);
+        if (!string.Equals(path, "Transactions", StringComparison.OrdinalIgnoreCase) || link.IsEmpty)
+        {
+            return;
+        }
+
+        // A saved view's link names it, e.g. from search, so the page says which it is
+        Guid? viewId = ViewIdIn(address);
+        _currentView = Views.FirstOrDefault(x => x.Id == viewId);
+        _filtersKey++;
+        await SearchTransactionsAsync(ActiveTransactionFilters.From(link, TimeProvider.GetLocalNow().DateTime));
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The saved view <paramref name="address"/> names with <c>view=</c>, if any.
+    /// </summary>
+    /// <param name="address">A link to the page.</param>
+    private static Guid? ViewIdIn(string address)
+    {
+        string? view = System.Web.HttpUtility.ParseQueryString(new Uri(address).Query)["view"];
+        if (Guid.TryParse(view, out Guid id))
+        {
+            return id;
+        }
+
+        return null;
     }
 
     /// <summary>

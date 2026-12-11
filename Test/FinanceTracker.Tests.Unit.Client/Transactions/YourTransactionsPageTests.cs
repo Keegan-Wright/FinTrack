@@ -211,6 +211,25 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Link_FollowedWhileOpen_AppliesItsFilters()
+    {
+        // Arrange, e.g. search's "See all" from the page itself, which only changes the address
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Transactions");
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await cut.InvokeAsync(() => Services.GetRequiredService<IPageLinks>().Follow("/Transactions#text=Coffee"));
+
+        // Assert
+        cut.WaitForAssertion(() => _transactionsService.Received().GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x => x.Filter.SearchTerm == "Coffee"),
+            Arg.Any<CancellationToken>()));
+        await Assert.That(cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value"))
+            .IsEqualTo("Coffee");
+    }
+
+    [Test]
     public async Task Menu_Pending_CantBeSplitYet()
     {
         // Arrange
@@ -303,6 +322,29 @@ public class YourTransactionsPageTests : ComponentTestBase
             Arg.Is<TransactionPageRequest>(static x =>
                 x.Filter.Tags!.SequenceEqual(new[] { "Bills" }) && x.Filter.FromDate == null),
             Arg.Any<CancellationToken>()));
+        await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Joint bills")).IsTrue();
+    }
+
+    [Test]
+    public async Task SavedViewLink_FollowedWhileOpen_ShowsThatView()
+    {
+        // Arrange, e.g. a saved view found with search from the page itself
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        Guid viewId = Guid.NewGuid();
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>())
+            .Returns([new SavedView { Id = viewId, Name = "Joint bills", Link = "#tag=Bills" }]);
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Transactions");
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await cut.InvokeAsync(() =>
+            Services.GetRequiredService<IPageLinks>().Follow($"/Transactions?view={viewId}#tag=Bills"));
+
+        // Assert
+        cut.WaitForAssertion(() => _transactionsService.Received(1).GetTransactionPageAsync(
+            Arg.Is<TransactionPageRequest>(static x => x.Filter.Tags!.SequenceEqual(new[] { "Bills" })),
+            Arg.Any<CancellationToken>()));
+        cut.WaitForState(() => cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Joint bills"));
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Joint bills")).IsTrue();
     }
 

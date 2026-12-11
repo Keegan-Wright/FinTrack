@@ -209,6 +209,11 @@ public static class ApiRoutes
     public const string SavedViews = "api/saved-views";
 
     /// <summary>
+    /// <see cref="Services.ISearchService"/>.
+    /// </summary>
+    public const string Search = "api/search";
+
+    /// <summary>
     /// <see cref="Services.ISharingService"/>'s changes others made to the user's things.
     /// </summary>
     public const string SharingActivity = "api/sharing/activity";

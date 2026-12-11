@@ -1,0 +1,43 @@
+.ft-search-button {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Phones get the icon, wider screens a box saying the shortcut */
+.ft-search-button ::deep .ft-search-button__wide {
+    display: none;
+}
+
+@media (min-width: 960px) {
+    .ft-search-button {
+        margin-right: 8px;
+    }
+
+    .ft-search-button ::deep .ft-search-button__wide {
+        display: inline-flex;
+        min-width: 200px;
+        justify-content: flex-start;
+        text-transform: none;
+        border-color: currentColor;
+        opacity: 0.9;
+    }
+
+    .ft-search-button ::deep .ft-search-button__icon {
+        display: none;
+    }
+}
+
+.ft-search-button__text {
+    flex: 1 1 auto;
+    text-align: left;
+}
+
+.ft-search-button__keys {
+    margin-left: 16px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.75rem;
+    opacity: 0.8;
+}
