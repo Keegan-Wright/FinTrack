@@ -108,6 +108,7 @@ public partial class Program
         await app.EnsureAdminAsync();
         await app.RemoveUnloadableJobsAsync();
         await app.RemoveBackupJobsWhenOffAsync();
+        await app.ReportBackupMetricsAsync();
 
         app.UseAppVersionHeader();
         app.MapDefaultEndpoints();

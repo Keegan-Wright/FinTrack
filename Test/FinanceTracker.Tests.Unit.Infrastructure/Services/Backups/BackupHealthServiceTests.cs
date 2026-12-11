@@ -1,5 +1,7 @@
 using FinanceTracker.Infrastructure.Backups;
+using FinanceTracker.Telemetry;
 using FinanceTracker.Tests.Unit.Shared;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NSubstitute;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Backups;
@@ -12,6 +14,8 @@ public class BackupHealthServiceTests : InfrastructureTestBase
     private static readonly DateTime Tuesday = Monday.AddDays(1);
 
     private readonly IBackupAdminNotices _notices = Substitute.For<IBackupAdminNotices>();
+    private readonly IBackupFolder _backupFolder = Substitute.For<IBackupFolder>();
+    private readonly TestMetrics _metrics = new();
 
     [Test]
     public async Task GetAsync_NothingRecorded_IsNull()
@@ -115,6 +119,105 @@ public class BackupHealthServiceTests : InfrastructureTestBase
             CheckPassed: false));
     }
 
+    [Test]
+    public async Task RecordFailureThenPassingCheck_ReportsFailingThenNot()
+    {
+        // Arrange
+        using MetricCollector<long> failing = _metrics.Collect<long>(FinTrackMetrics.BackupFailingName);
+
+        // Act
+        await CreateSubject(Monday).RecordFailureAsync("The backup failed. Disk full.", CancellationToken);
+        await CreateSubject(Tuesday).RecordCheckAsync(BackupCheckResult.Passed(Backup), CancellationToken);
+
+        // Assert
+        await Assert.That(failing.GetMeasurementSnapshot().Select(static x => x.Value)).IsEquivalentTo([1L, 0L],
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task RecordCheckAsync_NothingToCheckWhileFailing_StillReportsFailing()
+    {
+        // Arrange
+        await CreateSubject(Monday).RecordFailureAsync("The backup failed. Disk full.", CancellationToken);
+        using MetricCollector<long> failing = _metrics.Collect<long>(FinTrackMetrics.BackupFailingName);
+
+        // Act
+        await CreateSubject(Tuesday).RecordCheckAsync(BackupCheckResult.NothingToCheck, CancellationToken);
+
+        // Assert
+        await Assert.That(failing.LastMeasurement!.Value).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReportMetricsAsync_ABackupAndAFailure_ReportsBoth()
+    {
+        // Arrange
+        string file = Path.Combine(Path.GetTempPath(), $"fintrack-backup-{Guid.NewGuid():N}.zip");
+        await File.WriteAllBytesAsync(file, new byte[1500], CancellationToken);
+        _backupFolder.Newest().Returns(new FolderBackup(Backup, file, Monday));
+        await CreateSubject(Monday).RecordFailureAsync("The backup failed. Disk full.", CancellationToken);
+        using MetricCollector<double> age = _metrics.Collect<double>(FinTrackMetrics.BackupNewestAgeName);
+        using MetricCollector<long> size = _metrics.Collect<long>(FinTrackMetrics.BackupNewestSizeName);
+        using MetricCollector<long> failing = _metrics.Collect<long>(FinTrackMetrics.BackupFailingName);
+
+        try
+        {
+            // Act
+            await CreateSubject(Monday).ReportMetricsAsync(CancellationToken);
+            age.RecordObservableInstruments();
+
+            // Assert
+            using (Assert.Multiple())
+            {
+                await Assert.That(age.GetMeasurementSnapshot()).IsNotEmpty();
+                await Assert.That(size.LastMeasurement!.Value).IsEqualTo(1500);
+                await Assert.That(failing.LastMeasurement!.Value).IsEqualTo(1);
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task ReportMetricsAsync_NothingYet_ReportsWorkingAndNoAge()
+    {
+        // Arrange
+        using MetricCollector<double> age = _metrics.Collect<double>(FinTrackMetrics.BackupNewestAgeName);
+        using MetricCollector<long> failing = _metrics.Collect<long>(FinTrackMetrics.BackupFailingName);
+
+        // Act
+        await CreateSubject(Monday).ReportMetricsAsync(CancellationToken);
+        age.RecordObservableInstruments();
+
+        // Assert, no age before the first backup, so an alert on it doesn't fire then
+        using (Assert.Multiple())
+        {
+            await Assert.That(age.GetMeasurementSnapshot()).IsEmpty();
+            await Assert.That(failing.LastMeasurement!.Value).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task ReportMetricsAsync_NewestGoneSinceListed_ReportsNoSize()
+    {
+        // Arrange
+        _backupFolder.Newest().Returns(new FolderBackup(Backup,
+            Path.Combine(Path.GetTempPath(), $"gone-{Guid.NewGuid():N}.zip"), Monday));
+        using MetricCollector<long> size = _metrics.Collect<long>(FinTrackMetrics.BackupNewestSizeName);
+
+        // Act
+        await CreateSubject(Monday).ReportMetricsAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(size.GetMeasurementSnapshot()).IsEmpty();
+    }
+
+    [After(Test)]
+    public void DisposeMetrics() => _metrics.Dispose();
+
     private BackupHealthService CreateSubject(DateTime now) =>
-        new(DbContextFactory, _notices, new FixedTimeProvider(now), new CapturingLogger<BackupHealthService>());
+        new(DbContextFactory, _notices, _backupFolder, _metrics.Metrics, new FixedTimeProvider(now),
+            new CapturingLogger<BackupHealthService>());
 }

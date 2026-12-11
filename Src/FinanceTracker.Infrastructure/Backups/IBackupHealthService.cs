@@ -27,4 +27,11 @@ public interface IBackupHealthService
     /// <param name="result">What the check found.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task RecordCheckAsync(BackupCheckResult result, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gives FinTrack's backup gauges the newest backup and whether backups need attention, so they read right from
+    /// the first export rather than after the next backup or check. Run at startup.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task ReportMetricsAsync(CancellationToken cancellationToken);
 }

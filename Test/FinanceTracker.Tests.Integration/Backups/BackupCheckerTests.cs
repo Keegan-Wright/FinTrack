@@ -78,7 +78,8 @@ public class BackupCheckerTests : IntegrationTestBase
     private BackupRunner CreateRunner() =>
         new(DbContextFactory, new FixedBackupSettings(new BackupSettings(Password, 7)), Folder(),
             PostgresInDocker.Client, Documents(), FinTrackAppFixture.EncryptionConfiguration,
-            new BackupKeyring(_backupKeys), TimeProvider.System, NullLogger<BackupRunner>.Instance);
+            new BackupKeyring(_backupKeys), TestMetrics.Unobserved, TimeProvider.System,
+            NullLogger<BackupRunner>.Instance);
 
     private BackupChecker CreateChecker() =>
         new(new FixedBackupSettings(new BackupSettings(Password, 7)), Folder(), PostgresInDocker.Client,

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
@@ -8,6 +9,7 @@ using FinanceTracker.Contracts.Backups;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Infrastructure.Exports;
+using FinanceTracker.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -18,7 +20,8 @@ namespace FinanceTracker.Infrastructure.Backups;
 /// <see cref="IBackupRunner"/>. One AES-256 zip under the saved password holding <c>keys.env</c> with the column and
 /// backup key rings, the documents' files under <c>documents/</c> as they're kept, encrypted, <c>database.dump</c>,
 /// pg_dump's custom format of the whole database, and <c>manifest.json</c>. The rows are counted and dumped in one
-/// snapshot, so the manifest matches the dump. The dump streams straight into the zip, never written out plain.
+/// snapshot, so the manifest matches the dump. The dump streams straight into the zip, never written out plain. Each
+/// attempt's time, and the backup made, go to <see cref="FinTrackMetrics"/>.
 /// </summary>
 /// <remarks>
 /// Not registered by attribute, as it needs the backup key ring, only configured when backups are turned on.
@@ -38,6 +41,7 @@ public sealed class BackupRunner : IBackupRunner
     private readonly IDocumentFileStore _documentFileStore;
     private readonly EncryptionConfiguration _encryptionConfiguration;
     private readonly BackupKeyring _backupKeyring;
+    private readonly FinTrackMetrics _metrics;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BackupRunner> _logger;
 
@@ -48,12 +52,14 @@ public sealed class BackupRunner : IBackupRunner
     /// <param name="documentFileStore">The documents' files.</param>
     /// <param name="encryptionConfiguration">The column key ring, written into the backup.</param>
     /// <param name="backupKeyring">The backup key ring, written into the backup.</param>
+    /// <param name="metrics">Times each backup and is told of each one made.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="logger">Its logger.</param>
     public BackupRunner(IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
         IBackupSettingsService backupSettingsService, IBackupFolder backupFolder, IPostgresClient postgresClient,
         IDocumentFileStore documentFileStore, EncryptionConfiguration encryptionConfiguration,
-        BackupKeyring backupKeyring, TimeProvider timeProvider, ILogger<BackupRunner> logger)
+        BackupKeyring backupKeyring, FinTrackMetrics metrics, TimeProvider timeProvider,
+        ILogger<BackupRunner> logger)
     {
         _financeTrackerContextFactory = financeTrackerContextFactory;
         _backupSettingsService = backupSettingsService;
@@ -62,12 +68,35 @@ public sealed class BackupRunner : IBackupRunner
         _documentFileStore = documentFileStore;
         _encryptionConfiguration = encryptionConfiguration;
         _backupKeyring = backupKeyring;
+        _metrics = metrics;
         _timeProvider = timeProvider;
         _logger = logger;
     }
 
     /// <inheritdoc/>
     public async Task<BackupFile> RunAsync(CancellationToken cancellationToken)
+    {
+        long startedAt = Stopwatch.GetTimestamp();
+        BackupFile backup;
+        try
+        {
+            backup = await MakeAsync(cancellationToken);
+        }
+        catch
+        {
+            _metrics.BackupRan(Stopwatch.GetElapsedTime(startedAt), succeeded: false);
+            throw;
+        }
+
+        _metrics.BackupRan(Stopwatch.GetElapsedTime(startedAt), succeeded: true);
+        return backup;
+    }
+
+    /// <summary>
+    /// Makes the backup, see <see cref="RunAsync"/>.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work, leaving no backup.</param>
+    private async Task<BackupFile> MakeAsync(CancellationToken cancellationToken)
     {
         BackupSettings settings = await _backupSettingsService.GetAsync(cancellationToken)
                                   ?? throw new BackupFailedException(
@@ -136,6 +165,7 @@ public sealed class BackupRunner : IBackupRunner
         int removed = _backupFolder.RemoveOldest(settings.Keep);
         FileInfo made = new(paths.Finished);
         _logger.LogBackupMade(made.Name, made.Length, removed);
+        _metrics.NewestBackupFound(new DateTimeOffset(DateTime.SpecifyKind(madeAt, DateTimeKind.Utc)), made.Length);
 
         return new BackupFile(made.Name, _timeProvider.ToLocal(madeAt), made.Length);
     }

@@ -95,6 +95,26 @@ public sealed class FinTrackMetrics
     public const string SnapshotsRefreshedName = "fintrack.balances.snapshots_refreshed";
 
     /// <summary>
+    /// How long each scheduled backup took, by outcome.
+    /// </summary>
+    public const string BackupDurationName = "fintrack.backup.duration";
+
+    /// <summary>
+    /// How long ago the newest backup was made.
+    /// </summary>
+    public const string BackupNewestAgeName = "fintrack.backup.newest_age";
+
+    /// <summary>
+    /// The newest backup's size.
+    /// </summary>
+    public const string BackupNewestSizeName = "fintrack.backup.newest_size";
+
+    /// <summary>
+    /// Whether backups need attention.
+    /// </summary>
+    public const string BackupFailingName = "fintrack.backup.failing";
+
+    /// <summary>
     /// A tag value. The outcome when it worked.
     /// </summary>
     private const string Succeeded = "succeeded";
@@ -162,6 +182,9 @@ public sealed class FinTrackMetrics
     // A sync takes seconds to minutes, the default buckets are for milliseconds
     private static readonly double[] SyncDurationBuckets = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300];
 
+    // A backup takes seconds on a small instance and minutes once documents pile up
+    private static readonly double[] BackupDurationBuckets = [1, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600];
+
     // Most calls don't wait at all, a busy sync's queue holds them for seconds
     private static readonly double[] ThrottleWaitBuckets = [0, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60];
 
@@ -184,10 +207,16 @@ public sealed class FinTrackMetrics
     private readonly Counter<long> _billTransactionsMatched;
     private readonly Counter<long> _subscriptionsSuggested;
     private readonly Counter<long> _snapshotsRefreshed;
+    private readonly Histogram<double> _backupDuration;
+    private readonly Gauge<long> _backupNewestSize;
+    private readonly Gauge<long> _backupFailing;
     private readonly TimeProvider _timeProvider;
 
     // When the connection that's waited longest for a sync last synced, read when the age gauge is collected
     private DateTimeOffset? _oldestSyncedAt;
+
+    // When the newest backup was made, read when its age gauge is collected
+    private DateTimeOffset? _newestBackupAt;
 
     /// <summary>
     /// Creates the metrics on the <see cref="MeterName"/> meter.
@@ -246,6 +275,17 @@ public sealed class FinTrackMetrics
             "New subscriptions suggested from repeating payments");
         _snapshotsRefreshed = meter.CreateCounter<long>(SnapshotsRefreshedName, "{snapshot}",
             "Account balance snapshots refreshed for the day, the history the net worth chart draws");
+        _backupDuration = meter.CreateHistogram(BackupDurationName, "s",
+            "How long each scheduled backup took, each attempt counted, by whether it was made",
+            advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = BackupDurationBuckets });
+        meter.CreateObservableGauge(BackupNewestAgeName, ObserveNewestBackupAge, "s",
+            "How long ago the newest backup was made, climbing while none are. Nothing while backups are off or "
+            + "before the first");
+        _backupNewestSize = meter.CreateGauge<long>(BackupNewestSizeName, "By",
+            "The newest backup's size, documents and all");
+        _backupFailing = meter.CreateGauge<long>(BackupFailingName, "1",
+            "1 while backups need attention, from a failed backup or a check the newest couldn't pass, 0 once a "
+            + "check passes. Admins are notified in FinTrack too");
     }
 
     /// <summary>
@@ -470,6 +510,54 @@ public sealed class FinTrackMetrics
             default:
                 throw new ArgumentOutOfRangeException(nameof(reason), reason, null);
         }
+    }
+
+    /// <summary>
+    /// One scheduled backup attempt, from starting to the zip being in the folder or failing.
+    /// </summary>
+    /// <param name="took">How long it took.</param>
+    /// <param name="succeeded">Whether it was made.</param>
+    public void BackupRan(TimeSpan took, bool succeeded) =>
+        _backupDuration.Record(took.TotalSeconds, OutcomeTag(succeeded));
+
+    /// <summary>
+    /// The newest backup in the folder. The age gauge counts up from when it was made each time it's collected, so
+    /// it keeps climbing if backups stop.
+    /// </summary>
+    /// <param name="madeAt">When it was made.</param>
+    /// <param name="size">Its size, in bytes.</param>
+    public void NewestBackupFound(DateTimeOffset madeAt, long size)
+    {
+        _newestBackupAt = madeAt;
+        _backupNewestSize.Record(size);
+    }
+
+    /// <summary>
+    /// Whether backups need attention, see <see cref="BackupFailingName"/>.
+    /// </summary>
+    /// <param name="failing">Whether they do.</param>
+    public void BackupHealthFound(bool failing)
+    {
+        if (failing)
+        {
+            _backupFailing.Record(1);
+            return;
+        }
+
+        _backupFailing.Record(0);
+    }
+
+    /// <summary>
+    /// How long ago the newest backup was made, in seconds. Nothing before the first.
+    /// </summary>
+    private IEnumerable<Measurement<double>> ObserveNewestBackupAge()
+    {
+        if (_newestBackupAt is not { } madeAt)
+        {
+            return [];
+        }
+
+        return [new Measurement<double>((_timeProvider.GetUtcNow() - madeAt).TotalSeconds)];
     }
 
     /// <summary>

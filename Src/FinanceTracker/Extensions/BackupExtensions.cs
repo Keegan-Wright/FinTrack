@@ -79,6 +79,21 @@ public static class BackupExtensions
     extension(WebApplication app)
     {
         /// <summary>
+        /// Gives the backup gauges the newest backup and whether backups need attention, so they read right from the
+        /// first export rather than after the next backup. Nothing when backups are off. Run once the database is
+        /// migrated.
+        /// </summary>
+        public async Task ReportBackupMetricsAsync()
+        {
+            if (!app.Services.GetRequiredService<BackupStorageSettings>().IsEnabled)
+            {
+                return;
+            }
+
+            await app.Services.GetRequiredService<IBackupHealthService>().ReportMetricsAsync(CancellationToken.None);
+        }
+
+        /// <summary>
         /// Removes the backup jobs and their schedules from Quartz's store when backups are off, e.g. after their folder
         /// was unset, so the scheduler never fires a job whose services aren't registered. Run before the app starts.
         /// </summary>

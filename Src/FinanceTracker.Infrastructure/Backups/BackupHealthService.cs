@@ -1,10 +1,12 @@
+using FinanceTracker.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace FinanceTracker.Infrastructure.Backups;
 
 /// <summary>
-/// <see cref="IBackupHealthService"/> over the one <see cref="StoredBackupHealth"/> row.
+/// <see cref="IBackupHealthService"/> over the one <see cref="StoredBackupHealth"/> row. Each change is reported to
+/// <see cref="FinTrackMetrics.BackupHealthFound"/> as well.
 /// </summary>
 /// <remarks>
 /// Not registered by attribute, as it's only used when backups are turned on.
@@ -18,18 +20,25 @@ public sealed class BackupHealthService : IBackupHealthService
 
     private readonly IDbContextFactory<FinanceTrackerContext> _financeTrackerContextFactory;
     private readonly IBackupAdminNotices _backupAdminNotices;
+    private readonly IBackupFolder _backupFolder;
+    private readonly FinTrackMetrics _metrics;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BackupHealthService> _logger;
 
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
     /// <param name="backupAdminNotices">Tells admins.</param>
+    /// <param name="backupFolder">The backups made, for the newest one's gauges.</param>
+    /// <param name="metrics">Told whether backups need attention.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="logger">Its logger.</param>
     public BackupHealthService(IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
-        IBackupAdminNotices backupAdminNotices, TimeProvider timeProvider, ILogger<BackupHealthService> logger)
+        IBackupAdminNotices backupAdminNotices, IBackupFolder backupFolder, FinTrackMetrics metrics,
+        TimeProvider timeProvider, ILogger<BackupHealthService> logger)
     {
         _financeTrackerContextFactory = financeTrackerContextFactory;
         _backupAdminNotices = backupAdminNotices;
+        _backupFolder = backupFolder;
+        _metrics = metrics;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -60,6 +69,7 @@ public sealed class BackupHealthService : IBackupHealthService
         StoredBackupHealth stored = await FindOrAddAsync(context, cancellationToken);
         DateTime failingSince = MarkFailing(stored, problem);
         await context.SaveChangesAsync(cancellationToken);
+        _metrics.BackupHealthFound(true);
 
         await _backupAdminNotices.NotifyAsync(failingSince, stored.Problem!, cancellationToken);
     }
@@ -81,6 +91,7 @@ public sealed class BackupHealthService : IBackupHealthService
         {
             DateTime failingSince = MarkFailing(stored, result.Problem ?? "The backup check failed.");
             await context.SaveChangesAsync(cancellationToken);
+            _metrics.BackupHealthFound(true);
             await _backupAdminNotices.NotifyAsync(failingSince, stored.Problem!, cancellationToken);
             return;
         }
@@ -93,6 +104,30 @@ public sealed class BackupHealthService : IBackupHealthService
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        _metrics.BackupHealthFound(stored.FailingSince is not null);
+    }
+
+    /// <inheritdoc/>
+    public async Task ReportMetricsAsync(CancellationToken cancellationToken)
+    {
+        BackupHealth? health = await GetAsync(cancellationToken);
+        _metrics.BackupHealthFound(health?.FailingSince is not null);
+
+        FolderBackup? newest = _backupFolder.Newest();
+        if (newest is null)
+        {
+            return;
+        }
+
+        FileInfo file = new(newest.Path);
+        if (!file.Exists)
+        {
+            // Removed since the folder was read, the next backup reports one
+            return;
+        }
+
+        _metrics.NewestBackupFound(new DateTimeOffset(DateTime.SpecifyKind(newest.MadeAt, DateTimeKind.Utc)),
+            file.Length);
     }
 
     /// <summary>

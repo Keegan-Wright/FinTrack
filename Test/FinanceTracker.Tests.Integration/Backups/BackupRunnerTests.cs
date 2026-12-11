@@ -5,7 +5,9 @@ using FinanceTracker.Contracts.Backups;
 using FinanceTracker.Infrastructure.Backups;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
+using FinanceTracker.Telemetry;
 using FinanceTracker.Tests.Unit.Shared;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Tests.Integration.Backups;
@@ -41,9 +43,12 @@ public class BackupRunnerTests : IntegrationTestBase
         await RegisterUserAsync();
         DocumentFileStore documents = new(new DocumentStorageSettings(Path.Combine(_folder, "documents")));
         await documents.WriteAsync(DocumentId, DocumentContent, CancellationToken);
+        using TestMetrics metrics = new();
+        using MetricCollector<double> durations = metrics.Collect<double>(FinTrackMetrics.BackupDurationName);
+        using MetricCollector<long> size = metrics.Collect<long>(FinTrackMetrics.BackupNewestSizeName);
 
         // Act
-        BackupFile made = await CreateSubject(PostgresInDocker.Client, documents, keep: 7)
+        BackupFile made = await CreateSubject(PostgresInDocker.Client, documents, keep: 7, metrics: metrics.Metrics)
             .RunAsync(CancellationToken);
 
         // Assert
@@ -74,6 +79,9 @@ public class BackupRunnerTests : IntegrationTestBase
             await Assert.That(keys).Contains($"FINTRACK_BACKUP_ENCRYPTION_KEYS={_backupKeys.Format()}");
             await Assert.That(keys).Contains("FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID=2");
             await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).Count().IsEqualTo(1);
+
+            await Assert.That(durations.LastMeasurement!.Tags[TelemetryTags.Outcome]).IsEqualTo("succeeded");
+            await Assert.That(size.LastMeasurement!.Value).IsEqualTo(made.Size);
         }
     }
 
@@ -99,22 +107,29 @@ public class BackupRunnerTests : IntegrationTestBase
     public async Task RunAsync_PgDumpOfAnotherVersion_RefusesBeforeWriting()
     {
         // Act & Assert
-        await Assert.That(() => CreateSubject(new OtherVersionClient(), keep: 7).RunAsync(CancellationToken))
+        using TestMetrics metrics = new();
+        using MetricCollector<double> durations = metrics.Collect<double>(FinTrackMetrics.BackupDurationName);
+        await Assert.That(() => CreateSubject(new OtherVersionClient(), keep: 7, metrics: metrics.Metrics)
+                .RunAsync(CancellationToken))
             .Throws<BackupFailedException>()
             .WithMessageContaining("same major version");
-        await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).IsEmpty();
+        using (Assert.Multiple())
+        {
+            await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).IsEmpty();
+            await Assert.That(durations.LastMeasurement!.Tags[TelemetryTags.Outcome]).IsEqualTo("failed");
+        }
     }
 
     private BackupRunner CreateSubject(IPostgresClient postgresClient, IDocumentFileStore? documents = null,
-        int keep = 7)
+        int keep = 7, FinTrackMetrics? metrics = null)
     {
         BackupStorageSettings storage = new(Path.Combine(_folder, "backups"));
         documents ??= new DocumentFileStore(new DocumentStorageSettings(Path.Combine(_folder, "documents")));
 
         return new BackupRunner(DbContextFactory, new FixedBackupSettings(new BackupSettings(Password, keep)),
             new BackupFolder(storage, TimeProvider.System), postgresClient, documents,
-            FinTrackAppFixture.EncryptionConfiguration, new BackupKeyring(_backupKeys), TimeProvider.System,
-            NullLogger<BackupRunner>.Instance);
+            FinTrackAppFixture.EncryptionConfiguration, new BackupKeyring(_backupKeys),
+            metrics ?? TestMetrics.Unobserved, TimeProvider.System, NullLogger<BackupRunner>.Instance);
     }
 
     private static byte[] Bytes(ZipArchive zip, string name)
