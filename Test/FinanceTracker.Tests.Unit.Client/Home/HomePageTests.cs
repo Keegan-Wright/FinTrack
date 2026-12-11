@@ -37,6 +37,7 @@ public class HomePageTests : ComponentTestBase
     private readonly IHealthService _healthService = Substitute.For<IHealthService>();
     private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
     private readonly IReportService _reportService = Substitute.For<IReportService>();
+    private readonly IDashboardLayoutService _layoutService = Substitute.For<IDashboardLayoutService>();
     private readonly ApplicationState _applicationState = new();
 
     public HomePageTests()
@@ -82,6 +83,10 @@ public class HomePageTests : ComponentTestBase
         _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddSingleton(_savedViewsService);
         Services.AddSingleton(_reportService);
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards());
+        _layoutService.SaveLayoutAsync(Arg.Any<DashboardCards>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<DashboardCards>());
+        Services.AddSingleton(_layoutService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
         Services.AddSingleton(netWorthService);
@@ -276,4 +281,130 @@ public class HomePageTests : ComponentTestBase
         await _dashboardService.Received(1).GetSpentInTimePeriod(new DateTime(2026, 1, 1), Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task Render_NoLayoutSaved_DrawsTheCardsInTheirUsualOrder()
+    {
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(SectionTitles(cut)).IsEquivalentTo(
+            ["Safe to spend", "Cash flow", "Top spending", "Net worth", "Accounts", "Upcoming payments", "Budgets",
+                "Savings goals"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Render_LayoutSaved_DrawsItsOrder_WithoutThoseHidden()
+    {
+        // Arrange
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards
+        {
+            Order = [DashboardCard.Budgets, DashboardCard.Accounts, DashboardCard.NetWorth],
+            Hidden = [DashboardCard.NetWorth, DashboardCard.CashFlow]
+        });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert, those placed first, the rest after in their usual order
+        await Assert.That(SectionTitles(cut)).IsEquivalentTo(
+            ["Budgets", "Accounts", "Safe to spend", "Top spending", "Upcoming payments", "Savings goals"],
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Render_EverythingHidden_SaysHowToGetCardsBack()
+    {
+        // Arrange
+        List<DashboardCard> every = Enum.GetValues<DashboardCard>().ToList();
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>())
+            .Returns(new DashboardCards { Order = every, Hidden = every });
+
+        // Act
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(SectionTitles(cut)).IsEquivalentTo(["Nothing to show"]);
+            await Assert.That(cut.Markup).Contains("Choose Edit dashboard to switch some back on");
+        }
+    }
+
+    [Test]
+    public async Task Edit_CardSwitchedOff_SavesTheLayout_AndHidesIt()
+    {
+        // Arrange
+        IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task editing = StartEditing(cut);
+        dialogs.WaitForElement("input[aria-label='Show Net worth']").Change(false);
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _layoutService.Received(1).SaveLayoutAsync(
+            Arg.Is<DashboardCards>(static x => x.Hidden.SequenceEqual(new[] { DashboardCard.NetWorth })),
+            Arg.Any<CancellationToken>()));
+        cut.WaitForState(() => !SectionTitles(cut).Contains("Net worth"));
+        await Assert.That(SectionTitles(cut)).DoesNotContain("Net worth");
+    }
+
+    [Test]
+    public async Task Edit_ResetToUsual_ForgetsTheLayout()
+    {
+        // Arrange
+        _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>())
+            .Returns(new DashboardCards { Order = [DashboardCard.Budgets], Hidden = [DashboardCard.Budgets] });
+        IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task editing = StartEditing(cut);
+        dialogs.WaitForElement("button.mr-auto").Click();
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() => _layoutService.Received(1).ResetLayoutAsync(Arg.Any<CancellationToken>()));
+        await _layoutService.DidNotReceive().SaveLayoutAsync(Arg.Any<DashboardCards>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Edit_ViewPinned_PinsIt_AndShowsIt()
+    {
+        // Arrange
+        Guid viewId = Guid.NewGuid();
+        _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>())
+            .Returns([new SavedView { Id = viewId, Name = "Joint bills", Link = "#tag=Bills" }]);
+        IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
+        IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task editing = StartEditing(cut);
+        dialogs.WaitForElement("input[aria-label='Pin Joint bills']").Change(true);
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        await editing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        cut.WaitForAssertion(() =>
+            _savedViewsService.Received(1).PinSavedViewAsync(viewId, true, Arg.Any<CancellationToken>()));
+    }
+
+    /// <summary>
+    /// Presses Edit dashboard, without waiting for the editor to close.
+    /// </summary>
+    private static Task StartEditing(IRenderedComponent<HomePage> cut) =>
+        cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Edit dashboard").ClickAsync(new());
+
+    /// <summary>
+    /// Each card's title, first to last, as drawn.
+    /// </summary>
+    private static List<string> SectionTitles(IRenderedComponent<HomePage> cut) =>
+        cut.FindAll(".ft-section__heading > .mud-typography-subtitle1")
+            .Select(static x => x.TextContent.Trim())
+            .ToList();
 }

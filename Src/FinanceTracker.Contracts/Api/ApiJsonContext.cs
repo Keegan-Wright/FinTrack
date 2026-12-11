@@ -142,6 +142,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.SavedViews.SaveSavedView))]
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Search.SearchName>))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Search.RememberSearch))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Dashboard.DashboardCards))]
 [JsonSerializable(typeof(System.Collections.Generic.List<string>))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Assets.SetAssetValue))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.SharingActivityLine))]

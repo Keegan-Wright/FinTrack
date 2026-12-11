@@ -2,6 +2,8 @@
 
 - [Getting started](getting-started.md). Connecting your bank, and what happens next.
 - [Search](search.md). Finding a page, one of your things or a transaction with Ctrl+K.
+- [Arranging your dashboard](dashboard.md). Putting the dashboard's cards in your order and switching off the ones
+  you don't need.
 - [Changing many transactions at once](changing-many-transactions.md). Tagging, transfers, bills, debts and money
   owed for many transactions in one go.
 - [Rules](rules.md). Tagging, splitting and noting transactions as they arrive.

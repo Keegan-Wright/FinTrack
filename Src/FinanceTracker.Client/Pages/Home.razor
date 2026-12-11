@@ -2,13 +2,15 @@
 @* The dashboard in/out KPIs, safe to spend until payday, health figures, cash flow, top spending, accounts, upcoming
    payments, this month's budgets and savings goals, for a chosen date range. The health figures are always the month
    just ended. "This month" is the pay period once the user's pay is picked up (IPayPeriodsService), so it starts on
-   pay day rather than the 1st. *@
+   pay day rather than the 1st. The cards are in the order the user arranged them, without those they hid, the same
+   on every device (IDashboardLayoutService). *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dashboard
 @using FinanceTracker.Client.Components.Transactions
 @using FinanceTracker.Contracts.Reports.SpentInTimePeriod
 @using FinanceTracker.Contracts.SavedViews
 @using FinanceTracker.Contracts.Auth
+@using FinanceTracker.Contracts.Dashboard
 @using FinanceTracker.Contracts.PayPeriods
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
@@ -28,6 +30,8 @@
 @inject IHealthService HealthService
 @inject ISavedViewsService SavedViewsService
 @inject IReportService ReportService
+@inject IDashboardLayoutService DashboardLayoutService
+@inject IDialogService DialogService
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Dashboard</PageTitle>
@@ -43,58 +47,68 @@
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                    StartIcon="@Icons.Material.Outlined.EventNote" Href="MonthlyReview">Monthly review
         </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.DashboardCustomize" OnClick="@EditAsync">Edit dashboard
+        </MudButton>
     </Actions>
 </PageHeader>
+@if (DrawnCards.Count == 0)
+{
+    <Section Title="Nothing to show">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Every card is switched off. Choose Edit dashboard to switch some back on.
+        </MudText>
+    </Section>
+}
 <MudGrid Spacing="4">
-    <MudItem xs="12">
-        <DashboardKpis Spent="@View.Spent" TrendIn="@View.TrendIn" TrendOut="@View.TrendOut" Net="@View.Net"
-                       TransactionCount="@View.Transactions.Count" TotalBalance="@View.TotalBalance"
-                       HouseholdIncome="@View.HouseholdIncome"/>
-    </MudItem>
-    <MudItem xs="12">
-        <SafeToSpendCard Forecast="@View.SafeToSpend"/>
-    </MudItem>
-    @if (View.Health is { Months.Count: > 0 })
+    @foreach (DashboardCard card in DrawnCards)
     {
-        <MudItem xs="12">
-            <HealthTiles Figures="@View.Health"/>
+        DashboardCardWidth width = Widths[card];
+        <MudItem xs="12" md="@width.Medium" lg="@width.Large" @key="@card">
+            @switch (card)
+            {
+                case DashboardCard.Summary:
+                    <DashboardKpis Spent="@View.Spent" TrendIn="@View.TrendIn" TrendOut="@View.TrendOut"
+                                   Net="@View.Net" TransactionCount="@View.Transactions.Count"
+                                   TotalBalance="@View.TotalBalance" HouseholdIncome="@View.HouseholdIncome"/>
+                    break;
+                case DashboardCard.SafeToSpend:
+                    <SafeToSpendCard Forecast="@View.SafeToSpend"/>
+                    break;
+                case DashboardCard.Health:
+                    <HealthTiles Figures="@(View.Health!)"/>
+                    break;
+                case DashboardCard.PaydayAllocation:
+                    <PaydayAllocationCard Allocation="@(View.PaydayAllocation!)"/>
+                    break;
+                case DashboardCard.PinnedViews:
+                    <PinnedViewsCard Views="@View.PinnedViews"/>
+                    break;
+                case DashboardCard.CashFlow:
+                    <CashflowChart Transactions="@View.Transactions" FromDate="@View.FromDate" ToDate="@View.ToDate"
+                                   Note="@View.ChartNote"/>
+                    break;
+                case DashboardCard.TopSpending:
+                    <TopCategories Transactions="@View.Transactions"/>
+                    break;
+                case DashboardCard.NetWorth:
+                    <NetWorthCard History="@View.NetWorth" From="@DateOnly.FromDateTime(View.FromDate)"/>
+                    break;
+                case DashboardCard.Accounts:
+                    <AccountsSnapshot Accounts="@View.Accounts"/>
+                    break;
+                case DashboardCard.UpcomingPayments:
+                    <UpcomingPayments Payments="@View.UpcomingPayments"/>
+                    break;
+                case DashboardCard.Budgets:
+                    <BudgetsCard Overview="@View.Budgets"/>
+                    break;
+                case DashboardCard.SavingsGoals:
+                    <SavingsGoalsCard SavingsGoals="@View.SavingsGoals"/>
+                    break;
+            }
         </MudItem>
     }
-    @* Until every line's money has moved, then it's done with till next payday *@
-    @if (View.PaydayAllocation is { IsSetUp: true, Payday.IsDone: false } allocation)
-    {
-        <MudItem xs="12">
-            <PaydayAllocationCard Allocation="@allocation"/>
-        </MudItem>
-    }
-    @if (View.PinnedViews.Count > 0)
-    {
-        <MudItem xs="12">
-            <PinnedViewsCard Views="@View.PinnedViews"/>
-        </MudItem>
-    }
-    <MudItem xs="12" lg="8">
-        <CashflowChart Transactions="@View.Transactions" FromDate="@View.FromDate" ToDate="@View.ToDate"
-                       Note="@View.ChartNote"/>
-    </MudItem>
-    <MudItem xs="12" lg="4">
-        <TopCategories Transactions="@View.Transactions"/>
-    </MudItem>
-    <MudItem xs="12">
-        <NetWorthCard History="@View.NetWorth" From="@DateOnly.FromDateTime(View.FromDate)"/>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <AccountsSnapshot Accounts="@View.Accounts"/>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <UpcomingPayments Payments="@View.UpcomingPayments"/>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <BudgetsCard Overview="@View.Budgets"/>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <SavingsGoalsCard SavingsGoals="@View.SavingsGoals"/>
-    </MudItem>
 </MudGrid>
 
 @code {
@@ -120,7 +134,28 @@
     /// </summary>
     private DashboardData View => Data ?? DashboardData.Empty;
 
+    /// <summary>
+    /// How the user arranged their dashboard, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public DashboardCards? Layout { get; set; }
+
     private string? _userName;
+
+    /// <summary>
+    /// The cards in the user's order, and which are shown.
+    /// </summary>
+    private DashboardArrangement Arrangement => DashboardArrangement.From(Layout ?? new DashboardCards());
+
+    /// <summary>
+    /// The cards drawn, those shown that have something to show.
+    /// </summary>
+    private List<DashboardCard> DrawnCards => Arrangement.Shown.Where(HasSomethingToShow).ToList();
+
+    /// <summary>
+    /// How wide each drawn card is.
+    /// </summary>
+    private Dictionary<DashboardCard, DashboardCardWidth> Widths => DashboardCardWidths.For(DrawnCards);
 
     /// <summary>
     /// What this month is called, a pay period when months follow pay.
@@ -133,8 +168,93 @@
         await base.OnInitializedAsync();
         var authState = await AuthenticationStateTask;
         _userName = authState.User.Claims.FirstOrDefault(x => x.Type == CustomClaims.FirstName)?.Value ?? authState.User.Identity!.Name;
+        Layout = await LoadOnceAsync(Layout, "Loading your dashboard", DashboardLayoutService.GetLayoutAsync);
         Data = await LoadOnceAsync(Data, "Loading your dashboard",
             cancellationToken => LoadDashboardAsync(DashboardRangePreset.ThisMonth, cancellationToken));
+    }
+
+    /// <summary>
+    /// Whether a card has anything to show. Health needs a month to look back on, payday allocation to be set up
+    /// with money still to move, and pinned views a view pinned.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    private bool HasSomethingToShow(DashboardCard card)
+    {
+        switch (card)
+        {
+            case DashboardCard.Health:
+                return View.Health is { Months.Count: > 0 };
+            case DashboardCard.PaydayAllocation:
+                return View.PaydayAllocation is { IsSetUp: true, Payday.IsDone: false };
+            case DashboardCard.PinnedViews:
+                return View.PinnedViews.Count > 0;
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// Opens the editor, then keeps what the user chose, and pins or unpins the views they changed.
+    /// </summary>
+    private async Task EditAsync()
+    {
+        List<SavedView> views;
+        SetLoadingState(true, "Loading your views");
+        try
+        {
+            views = await SavedViewsService.GetSavedViewsAsync(PageCancellation);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        DialogParameters<EditDashboardDialog> parameters = new()
+        {
+            { x => x.Arrangement, Arrangement },
+            { x => x.SavedViews, views }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<EditDashboardDialog>("Edit dashboard", parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is not { Canceled: false, Data: DashboardEdit edit })
+        {
+            return;
+        }
+
+        SetLoadingState(true, "Saving your dashboard");
+        try
+        {
+            Layout = await SaveLayoutAsync(edit.Arrangement);
+            foreach ((Guid viewId, bool pinned) in edit.Pins)
+            {
+                await SavedViewsService.PinSavedViewAsync(viewId, pinned, PageCancellation);
+            }
+
+            if (edit.Pins.Count > 0)
+            {
+                Data = await LoadDashboardAsync(View.Preset, PageCancellation);
+            }
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="arrangement"/>. The usual one is kept by forgetting the user's, so cards added later
+    /// take their usual place.
+    /// </summary>
+    /// <param name="arrangement">The cards in order, and which are shown.</param>
+    private async Task<DashboardCards> SaveLayoutAsync(DashboardArrangement arrangement)
+    {
+        if (arrangement.IsDefault)
+        {
+            await DashboardLayoutService.ResetLayoutAsync(PageCancellation);
+            return new DashboardCards();
+        }
+
+        return await DashboardLayoutService.SaveLayoutAsync(arrangement.ToCards(), PageCancellation);
     }
 
     /// <summary>

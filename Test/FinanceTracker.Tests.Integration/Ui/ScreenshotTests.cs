@@ -655,6 +655,30 @@ public class ScreenshotTests : UiTestBase
         await Assert.That(File.Exists(file)).IsTrue();
     }
 
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task DashboardEditor_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the dashboard docs, the made up user's editor with net worth switched off
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/");
+        await WaitUntilLoadedAsync(page);
+
+        // Act
+        await Button(page, "Edit dashboard").ClickAsync();
+        await page.GetByLabel("Show Net worth", new PageGetByLabelOptions { Exact = true }).UncheckAsync();
+        await page.Locator(".mud-dialog-content").EvaluateAsync("element => element.scrollTop = 0");
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"dashboard-editor-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
     /// <summary>
     /// Adds a one line PDF called <paramref name="fileName"/> to the transaction.
     /// </summary>

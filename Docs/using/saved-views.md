@@ -29,6 +29,8 @@ A pinned view shows on your dashboard with its total, money in less money out, a
 matches. Each uses its own dates, not the range chosen at the top of the dashboard. Press it to open its
 transactions.
 
+You can also pin and unpin views from **Edit dashboard**, see [Arranging your dashboard](dashboard.md).
+
 ## Sharing a view
 
 On **Sharing**, open the person and choose the **Views** tab. Tick the views they can open. With **Change**, they

@@ -1,0 +1,198 @@
+@* Arranges the dashboard. Cards are dragged by their handle, or moved with their arrows, which a phone shows rather
+   than the handle. Each can be switched off, and saved views pinned to show on the pinned views card. *@
+@using FinanceTracker.Contracts.Dashboard
+@using FinanceTracker.Contracts.SavedViews
+
+<MudDialog>
+    <TitleContent>Edit dashboard</TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Move cards with their arrows, or drag them on a bigger screen. Switch off the ones you don't need.
+        </MudText>
+        <div class="ft-dashboard-editor">
+            @* Keyed on the order so a move from either the arrows or a drop rebuilds the zone in the new order *@
+            <MudDropContainer T="DashboardCard" @key="@OrderKey" Items="@_arrangement.Order"
+                              ItemsSelector="@((_, _) => true)" ItemDropped="@OnDropped"
+                              ItemDraggingClass="ft-dashboard-editor__card--dragging">
+                <ChildContent>
+                    <MudDropZone T="DashboardCard" Identifier="@ZoneIdentifier" AllowReorder="true"/>
+                </ChildContent>
+                <ItemRenderer>
+                    @{
+                        DashboardCardInfo card = DashboardCardCatalogue.For(context);
+                        int index = IndexOf(context);
+                        bool shown = _arrangement.IsShown(context);
+                    }
+                    <div class="@CardClass(shown)" data-card="@context">
+                        <MudDragHandle T="DashboardCard">
+                            <span class="ft-dashboard-editor__handle" title="Drag to move">
+                                <MudIcon Icon="@Icons.Material.Outlined.DragIndicator" Size="Size.Small"/>
+                            </span>
+                        </MudDragHandle>
+                        <div class="ft-dashboard-editor__main">
+                            <MudText Typo="Typo.body2">@card.Title</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@card.Description</MudText>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Outlined.ArrowUpward" Size="Size.Small"
+                                       Disabled="@(index == 0)" aria-label="@($"Move {card.Title} up")"
+                                       OnClick="@(() => Move(context, index - 1))"/>
+                        <MudIconButton Icon="@Icons.Material.Outlined.ArrowDownward" Size="Size.Small"
+                                       Disabled="@(index == _arrangement.Order.Count - 1)"
+                                       aria-label="@($"Move {card.Title} down")"
+                                       OnClick="@(() => Move(context, index + 1))"/>
+                        <MudSwitch T="bool" Value="@shown" Color="Color.Primary"
+                                   ValueChanged="@(value => _arrangement.Show(context, value))"
+                                   aria-label="@($"Show {card.Title}")"/>
+                    </div>
+                </ItemRenderer>
+            </MudDropContainer>
+        </div>
+
+        @if (SavedViews.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-4">Saved views</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Pinned views show on the pinned views card, with their totals.
+            </MudText>
+            <div class="ft-dashboard-editor">
+                @foreach (SavedView view in SavedViews)
+                {
+                    <div class="ft-dashboard-editor__card">
+                        <div class="ft-dashboard-editor__main">
+                            <MudText Typo="Typo.body2">@view.Name</MudText>
+                            @if (view.SharedBy is not null)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    Shared by @view.SharedBy
+                                </MudText>
+                            }
+                        </div>
+                        <MudSwitch T="bool" Value="@IsPinned(view)" Color="Color.Primary"
+                                   ValueChanged="@(value => Pin(view, value))"
+                                   aria-label="@($"Pin {view.Name}")"/>
+                    </div>
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.RestartAlt"
+                   Disabled="@_arrangement.IsDefault" OnClick="@Reset" Class="mr-auto">Reset
+        </MudButton>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    /// <summary>
+    /// The drop zone the cards are dragged within.
+    /// </summary>
+    private const string ZoneIdentifier = "dashboard-cards";
+
+    /// <summary>
+    /// The dialog it's shown in.
+    /// </summary>
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// The dashboard as it is, left unchanged until saved.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DashboardArrangement Arrangement { get; set; }
+
+    /// <summary>
+    /// The user's saved views, to pin or unpin.
+    /// </summary>
+    [Parameter] public IReadOnlyList<SavedView> SavedViews { get; set; } = [];
+
+    private DashboardArrangement _arrangement = DashboardArrangement.Default;
+    private readonly Dictionary<Guid, bool> _pins = [];
+
+    /// <summary>
+    /// The cards' order, so the list redraws when it changes.
+    /// </summary>
+    private string OrderKey => string.Join(',', _arrangement.Order);
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _arrangement = Arrangement.Copy();
+
+    /// <summary>
+    /// A card row's classes, dimmed when it's switched off.
+    /// </summary>
+    /// <param name="shown">Whether it's shown.</param>
+    private static string CardClass(bool shown) =>
+        shown ? "ft-dashboard-editor__card" : "ft-dashboard-editor__card ft-dashboard-editor__card--off";
+
+    /// <summary>
+    /// Where a card is in the list.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    private int IndexOf(DashboardCard card)
+    {
+        for (int index = 0; index < _arrangement.Order.Count; index++)
+        {
+            if (_arrangement.Order[index] == card)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Moves a dragged card to where it was dropped.
+    /// </summary>
+    /// <param name="drop">Where it was dropped.</param>
+    internal void OnDropped(MudItemDropInfo<DashboardCard> drop) => Move(drop.Item, drop.IndexInZone);
+
+    /// <summary>
+    /// Moves a card to <paramref name="toIndex"/>.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <param name="toIndex">Where it goes.</param>
+    private void Move(DashboardCard card, int toIndex) => _arrangement.Move(card, toIndex);
+
+    /// <summary>
+    /// Whether a saved view is pinned, as changed here or as it was.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private bool IsPinned(SavedView view)
+    {
+        if (_pins.TryGetValue(view.Id, out bool pinned))
+        {
+            return pinned;
+        }
+
+        return view.IsPinned;
+    }
+
+    /// <summary>
+    /// Pins or unpins a saved view, noting it only while it differs from how it was.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    /// <param name="pinned">Whether it's pinned.</param>
+    private void Pin(SavedView view, bool pinned)
+    {
+        if (pinned == view.IsPinned)
+        {
+            _pins.Remove(view.Id);
+        }
+        else
+        {
+            _pins[view.Id] = pinned;
+        }
+    }
+
+    /// <summary>
+    /// Puts every card back in its usual place, shown.
+    /// </summary>
+    private void Reset() => _arrangement = DashboardArrangement.Default;
+
+    /// <summary>
+    /// Closes with the changes.
+    /// </summary>
+    private void Save() => MudDialog.Close(DialogResult.Ok(new DashboardEdit(_arrangement, _pins)));
+
+}

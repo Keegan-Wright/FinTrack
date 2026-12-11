@@ -10,6 +10,7 @@ namespace FinanceTracker.Client.State;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(FinanceTracker.Client.Components.Dashboard.DashboardData))]
 [JsonSerializable(typeof(FinanceTracker.Client.Components.Transactions.TransactionFilterOptions))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Dashboard.DashboardCards))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Assets.Asset))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Bills.BillMonthOverview))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Debts.DebtDetail))]
