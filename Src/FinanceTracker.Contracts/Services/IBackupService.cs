@@ -30,4 +30,13 @@ public interface IBackupService
     /// <exception cref="InvalidOperationException">Backups are off, or no password is saved.</exception>
     /// <exception cref="Automation.JobAlreadyRunningException">A backup is running.</exception>
     Task BackUpNowAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Queues a check of the newest backup straight away, on top of the weekly one, e.g. after putting a problem right.
+    /// It shows in the check job's runs on the Automation page.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="InvalidOperationException">Backups are off.</exception>
+    /// <exception cref="Automation.JobAlreadyRunningException">A check is running.</exception>
+    Task CheckNowAsync(CancellationToken cancellationToken);
 }

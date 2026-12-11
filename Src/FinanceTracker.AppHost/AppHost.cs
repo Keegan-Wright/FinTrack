@@ -85,6 +85,20 @@ if (builder.ExecutionContext.IsRunMode)
         .WaitFor(mail);
 }
 
+// Scheduled backups are optional, only wired up when a folder for them is configured, with their key ring beside it.
+// FinTrack runs on this machine, so it needs PostgreSQL 18's client tools on the PATH to make them
+if (!string.IsNullOrEmpty(builder.Configuration["Backups:Path"]))
+{
+    finTrack
+        .WithEnvironment(FinTrackEnvironment.BackupPath,
+            builder.AddParameterFromConfiguration("FinTrack-Backup-Path", "Backups:Path"))
+        .WithEnvironment(FinTrackEnvironment.BackupEncryptionKeys,
+            builder.AddParameterFromConfiguration("FinTrack-Backup-Encryption-Keys", "Backups:EncryptionKeys",
+                secret: true))
+        .WithEnvironment(FinTrackEnvironment.BackupEncryptionCurrentKeyId,
+            builder.AddParameterFromConfiguration("FinTrack-Backup-Encryption-Current-Key-Id", "Backups:CurrentKeyId"));
+}
+
 // OIDC sign in is optional, it's only wired up when an authority is configured
 #if FINTRACK_AI
 // Ollama for the AI module, on this machine's GPU when it has one

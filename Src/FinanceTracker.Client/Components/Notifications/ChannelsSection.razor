@@ -1,5 +1,7 @@
 @* Which kinds of notification go where. In the app, by email, to their webhook and pushed to their devices. A column
-   only for a channel that's set up, and a kind turned off in all of them isn't raised at all. *@
+   only for a channel that's set up, and a kind turned off in all of them isn't raised at all. Kinds only admins are
+   sent show only for admins. *@
+@using FinanceTracker.Contracts.Auth
 @using FinanceTracker.Contracts.Notifications
 @implements IDisposable
 @inject INotificationsService NotificationsService
@@ -31,7 +33,7 @@
             </tr>
             </thead>
             <tbody>
-            @foreach (NotificationKind kind in NotificationKindText.All)
+            @foreach (NotificationKind kind in Kinds)
             {
                 <tr>
                     <th scope="row">@NotificationKindText.Label(kind)</th>
@@ -91,7 +93,28 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
     private readonly CancellationTokenSource _cts = new();
+    private bool _isAdmin;
+
+    /// <summary>
+    /// The kinds they can be sent, those only for admins left out for everyone else.
+    /// </summary>
+    private IEnumerable<NotificationKind> Kinds =>
+        NotificationKindText.All.Where(kind => _isAdmin || !NotificationKindText.IsAdminOnly(kind));
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is null)
+        {
+            return;
+        }
+
+        AuthenticationState authentication = await AuthenticationStateTask;
+        _isAdmin = authentication.User.IsInRole(FinTrackRoles.Admin);
+    }
 
     /// <summary>
     /// Whether email can be sent, a mail server and a confirmed address.

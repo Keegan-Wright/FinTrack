@@ -338,6 +338,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// </summary>
     public DbSet<StoredBackupSettings> BackupSettings { get; private set; }
 
+    /// <summary>
+    /// How scheduled backups are going, one row, see <see cref="StoredBackupHealth"/>.
+    /// </summary>
+    public DbSet<StoredBackupHealth> BackupHealth { get; private set; }
+
 
     /// <summary>
     /// The version of Identity's tables, the one with passkeys. Identity reads it from the app's settings, see

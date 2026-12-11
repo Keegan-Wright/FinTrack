@@ -70,17 +70,6 @@ public class SaveBackupSettingsValidatorTests : UnitTestBase
             .Contains(nameof(SaveBackupSettings.Keep));
     }
 
-    [Test]
-    public async Task ValidateAsync_UnknownFrequency_IsInvalid()
-    {
-        // Act
-        ValidationResult result = await _subject.ValidateAsync(
-            new SaveBackupSettings { Frequency = (BackupFrequency)9 }, CancellationToken);
-
-        // Assert
-        await Assert.That(result.IsValid).IsFalse();
-    }
-
     private static SaveBackupSettings WithPassword(string password) =>
         new() { Password = password, ConfirmPassword = password };
 }

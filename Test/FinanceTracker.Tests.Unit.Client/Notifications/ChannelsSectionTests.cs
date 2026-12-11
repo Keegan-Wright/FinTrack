@@ -1,5 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Components.Notifications;
+using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,9 +28,36 @@ public class ChannelsSectionTests : ComponentTestBase
             await Assert.That(cut.FindAll(".ft-channels thead th").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["Notification", "In app", "Email"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
-            await Assert.That(BoxCount(cut, "In app:")).IsEqualTo(Kinds);
+            await Assert.That(BoxCount(cut, "In app:")).IsEqualTo(KindsForEveryone);
             await Assert.That(BoxCount(cut, "Webhook:")).IsEqualTo(0);
         }
+    }
+
+    [Test]
+    public async Task Render_NotAnAdmin_LeavesOutWhatOnlyAdminsAreSent()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("someone");
+
+        // Act
+        IRenderedComponent<ChannelsSection> cut = RenderSection(Create());
+
+        // Assert
+        await Assert.That(RowNames(cut)).DoesNotContain("Backups needing attention");
+    }
+
+    [Test]
+    public async Task Render_AnAdmin_ListsWhatOnlyAdminsAreSent()
+    {
+        // Arrange
+        AddAuthorization().SetAuthorized("admin").SetRoles(FinTrackRoles.Admin);
+
+        // Act
+        IRenderedComponent<ChannelsSection> cut = RenderSection(Create());
+
+        // Assert
+        cut.WaitForState(() => RowNames(cut).Contains("Backups needing attention"));
+        await Assert.That(BoxCount(cut, "In app:")).IsEqualTo(Kinds);
     }
 
     [Test]
@@ -147,6 +175,9 @@ public class ChannelsSectionTests : ComponentTestBase
                                                     && x.Emailed.Count == Kinds),
             Arg.Any<CancellationToken>());
     }
+
+    private static List<string> RowNames(IRenderedComponent<ChannelsSection> cut) =>
+        cut.FindAll(".ft-channels tbody th").Select(static x => x.TextContent.Trim()).ToList();
 
     private IRenderedComponent<ChannelsSection> RenderSection(NotificationSettings settings) =>
         Render<ChannelsSection>(p => p

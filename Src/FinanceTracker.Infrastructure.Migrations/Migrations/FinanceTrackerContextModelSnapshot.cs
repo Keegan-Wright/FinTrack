@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211154433_BackupKeep";
+    public override string LastMigrationId => "20261211165403_BackupHealth";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3568,6 +3568,33 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.ToTable("TaxYearSettings");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Infrastructure.Backups.StoredBackupHealth", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("CheckPassed")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("CheckedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CheckedBackup")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<DateTime?>("FailingSince")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Problem")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.HasKey("Id");
+
+                b.ToTable("BackupHealth");
             });
 
         modelBuilder.Entity("FinanceTracker.Infrastructure.Backups.StoredBackupSettings", b =>

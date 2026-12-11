@@ -46,8 +46,11 @@ public static class BackupExtensions
             builder.Services.AddSingleton<IBackupSettingsService, BackupSettingsService>();
             builder.Services.AddSingleton<IEncryptionKeyRotator, BackupPasswordKeyRotator>();
             builder.Services.AddSingleton<IBackupFolder, BackupFolder>();
-            builder.Services.AddSingleton<IPostgresDumper>(static _ => new PostgresDumper());
+            builder.Services.AddSingleton<IPostgresClient>(static _ => new PostgresClient());
             builder.Services.AddSingleton<IBackupRunner, BackupRunner>();
+            builder.Services.AddSingleton<IBackupAdminNotices, BackupAdminNotices>();
+            builder.Services.AddSingleton<IBackupHealthService, BackupHealthService>();
+            builder.Services.AddSingleton<IBackupChecker, BackupChecker>();
             builder.Services.AddScoped<IBackupService, BackupService>();
 
             // Quartz merges this with the app's own AddQuartz, declared the same way as the other jobs
@@ -56,6 +59,11 @@ public static class BackupExtensions
                 quartz.AddJob<RunScheduledBackupAsync>(static job =>
                     job.WithIdentity(JobNames.Backup)
                         .StoreDurably());
+                quartz.AddJob<CheckScheduledBackupAsync>(static job =>
+                    job.WithIdentity(JobNames.BackupCheck)
+                        .StoreDurably());
+                quartz.AddJobListener<BackupFailureListener>(
+                    [NameMatcher<JobKey>.NameEquals(JobNames.Backup)]);
 
                 foreach (ScheduledJob job in BackupScheduledJobs.All)
                 {
@@ -71,10 +79,10 @@ public static class BackupExtensions
     extension(WebApplication app)
     {
         /// <summary>
-        /// Removes the backup job and its schedule from Quartz's store when backups are off, e.g. after their folder was
-        /// unset, so the scheduler never fires a job whose services aren't registered. Run before the app starts.
+        /// Removes the backup jobs and their schedules from Quartz's store when backups are off, e.g. after their folder
+        /// was unset, so the scheduler never fires a job whose services aren't registered. Run before the app starts.
         /// </summary>
-        public async Task RemoveBackupJobWhenOffAsync()
+        public async Task RemoveBackupJobsWhenOffAsync()
         {
             if (app.Services.GetRequiredService<BackupStorageSettings>().IsEnabled)
             {
@@ -82,7 +90,10 @@ public static class BackupExtensions
             }
 
             IScheduler scheduler = await app.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
-            await scheduler.DeleteJob(new JobKey(JobNames.Backup));
+            foreach (ScheduledJob job in BackupScheduledJobs.All)
+            {
+                await scheduler.DeleteJob(new JobKey(job.Function));
+            }
         }
     }
 }

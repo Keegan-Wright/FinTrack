@@ -1,19 +1,7 @@
-/* The schedule's fields side by side on wider screens, stacked on a phone */
-.ft-backups__fields {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 8px;
-}
-
-::deep .ft-backups__field {
-    flex: 1 1 180px;
+/* How many are kept at a readable width, the full width on a phone */
+.ft-backups__keep {
     max-width: 240px;
-}
-
-.ft-backups__custom {
-    flex: 1 1 100%;
+    margin-bottom: 8px;
 }
 
 /* The password fields at a readable width, the full width on a phone */
@@ -32,12 +20,13 @@
 }
 
 /* A backup's name is long and unbroken, so it breaks rather than widening the page on a phone */
-::deep .ft-backups__name {
+::deep .ft-backups__name,
+::deep .ft-backups__check {
     overflow-wrap: anywhere;
 }
 
 @media (max-width: 600px) {
-    ::deep .ft-backups__field {
+    .ft-backups__keep {
         max-width: none;
     }
 }

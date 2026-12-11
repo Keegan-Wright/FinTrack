@@ -1,9 +1,10 @@
 namespace FinanceTracker.Infrastructure.Backups;
 
 /// <summary>
-/// Runs Postgres' <c>pg_dump</c>, found on the PATH, to copy the database.
+/// Runs Postgres' client tools, found on the PATH. <c>pg_dump</c> to copy the database, and <c>pg_restore</c> to check
+/// a copy can be read back.
 /// </summary>
-public interface IPostgresDumper
+public interface IPostgresClient
 {
     /// <summary>
     /// The installed pg_dump's version.
@@ -23,4 +24,14 @@ public interface IPostgresDumper
     /// <param name="cancellationToken">Stops the work, ending pg_dump.</param>
     /// <exception cref="BackupFailedException">pg_dump failed, with what it said.</exception>
     Task DumpAsync(string connectionString, string snapshot, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Has <c>pg_restore</c> list what a dump in pg_dump's custom format holds, which it can only do for one it can read.
+    /// </summary>
+    /// <param name="dump">The dump, read from where it is.</param>
+    /// <param name="cancellationToken">Stops the work, ending pg_restore.</param>
+    /// <returns>How many items it lists, e.g. tables, their data and indexes.</returns>
+    /// <exception cref="BackupFailedException">pg_restore isn't installed or couldn't read the dump, with what it said.
+    /// </exception>
+    Task<int> ListAsync(Stream dump, CancellationToken cancellationToken);
 }

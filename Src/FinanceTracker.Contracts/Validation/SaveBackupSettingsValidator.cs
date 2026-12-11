@@ -7,7 +7,7 @@ using FluentValidation;
 namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
-/// A known frequency, a number kept within <see cref="BackupKeepRules"/>, and when a new password is given, one of
+/// A number kept within <see cref="BackupKeepRules"/>, and when a new password is given, one of
 /// <see cref="BackupPasswordRules"/> length typed the same twice.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
@@ -19,8 +19,6 @@ public class SaveBackupSettingsValidator : AbstractValidator<SaveBackupSettings>
     /// </summary>
     public SaveBackupSettingsValidator()
     {
-        RuleFor(x => x.Frequency).IsInEnum().WithMessage("Choose how often");
-        RuleFor(x => x.Day).IsInEnum().WithMessage("Choose a day");
         RuleFor(x => x.Keep)
             .InclusiveBetween(BackupKeepRules.Minimum, BackupKeepRules.Maximum)
             .WithMessage($"Keep between {BackupKeepRules.Minimum} and {BackupKeepRules.Maximum}");

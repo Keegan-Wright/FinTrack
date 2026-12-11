@@ -41,6 +41,11 @@ public static class JobNames
     public const string Backup = "RunScheduledBackupAsync";
 
     /// <summary>
+    /// Checks the newest scheduled backup could be restored from, when backups are on.
+    /// </summary>
+    public const string BackupCheck = "CheckScheduledBackupAsync";
+
+    /// <summary>
     /// The job data key for the user a <see cref="SyncUser"/> run syncs.
     /// </summary>
     public const string UserIdKey = "userId";

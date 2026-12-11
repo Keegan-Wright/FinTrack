@@ -189,5 +189,11 @@ public enum NotificationKind
     /// Something bought comes out of warranty in about a month, to check it still works while it's covered. Said once
     /// for each warranty end.
     /// </summary>
-    WarrantyEnds = 34
+    WarrantyEnds = 34,
+
+    /// <summary>
+    /// A scheduled backup failed, or the weekly check found the newest backup couldn't be restored from. Only for
+    /// admins, and said once until a check passes again.
+    /// </summary>
+    BackupFailed = 35
 }

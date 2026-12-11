@@ -70,6 +70,7 @@ public static class NotificationMapper
         DomainKind.MortgageDealEnds => ContractKind.MortgageDealEnds,
         DomainKind.ReturnWindowCloses => ContractKind.ReturnWindowCloses,
         DomainKind.WarrantyEnds => ContractKind.WarrantyEnds,
+        DomainKind.BackupFailed => ContractKind.BackupFailed,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -114,6 +115,7 @@ public static class NotificationMapper
         ContractKind.MortgageDealEnds => DomainKind.MortgageDealEnds,
         ContractKind.ReturnWindowCloses => DomainKind.ReturnWindowCloses,
         ContractKind.WarrantyEnds => DomainKind.WarrantyEnds,
+        ContractKind.BackupFailed => DomainKind.BackupFailed,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

@@ -8,9 +8,8 @@ using Quartz;
 namespace FinanceTracker.Infrastructure.Backups;
 
 /// <summary>
-/// <see cref="IBackupService"/> when backups are on. The schedule is the backup job's Quartz trigger, changed through
-/// <see cref="IAutomationService"/> as the Automation page changes it, and the rest is
-/// <see cref="IBackupSettingsService"/>'s row.
+/// <see cref="IBackupService"/> when backups are on. The schedule is the backup job's Quartz trigger, only changed on
+/// the Automation page, and the rest is <see cref="IBackupSettingsService"/>'s row.
 /// </summary>
 /// <remarks>
 /// Registered by hand, with <see cref="DisabledBackupService"/> in its place when backups are off.
@@ -18,20 +17,24 @@ namespace FinanceTracker.Infrastructure.Backups;
 public sealed class BackupService : IBackupService
 {
     private readonly IBackupSettingsService _backupSettingsService;
+    private readonly IBackupHealthService _backupHealthService;
     private readonly IBackupFolder _backupFolder;
     private readonly IAutomationService _automationService;
     private readonly ISchedulerFactory _schedulerFactory;
     private readonly TimeProvider _timeProvider;
 
     /// <param name="backupSettingsService">The saved password and how many are kept.</param>
+    /// <param name="backupHealthService">How backups and their checks are going.</param>
     /// <param name="backupFolder">The backups made.</param>
-    /// <param name="automationService">Changes and runs the backup job.</param>
+    /// <param name="automationService">Reads and runs the backup job.</param>
     /// <param name="schedulerFactory">Gives Quartz's scheduler, for the job's next run.</param>
     /// <param name="timeProvider">The clock.</param>
-    public BackupService(IBackupSettingsService backupSettingsService, IBackupFolder backupFolder,
-        IAutomationService automationService, ISchedulerFactory schedulerFactory, TimeProvider timeProvider)
+    public BackupService(IBackupSettingsService backupSettingsService, IBackupHealthService backupHealthService,
+        IBackupFolder backupFolder, IAutomationService automationService, ISchedulerFactory schedulerFactory,
+        TimeProvider timeProvider)
     {
         _backupSettingsService = backupSettingsService;
+        _backupHealthService = backupHealthService;
         _backupFolder = backupFolder;
         _automationService = automationService;
         _schedulerFactory = schedulerFactory;
@@ -53,7 +56,7 @@ public sealed class BackupService : IBackupService
         }
 
         AutomationCron job = await BackupJobAsync(cancellationToken);
-        BackupFrequency frequency = BackupSchedule.Read(job.Expression, out DayOfWeek day, out TimeOnly time);
+        BackupHealth? health = await _backupHealthService.GetAsync(cancellationToken);
 
         return new BackupStatus
         {
@@ -61,13 +64,14 @@ public sealed class BackupService : IBackupService
             HasPassword = settings?.HasPassword ?? false,
             SettingsRejected = rejected,
             Keep = settings?.Keep ?? BackupKeepRules.Default,
-            Frequency = frequency,
-            Day = day,
-            Time = time,
-            Expression = job.Expression,
             IsScheduled = job.IsEnabled,
             NextRun = await NextRunAsync(job, cancellationToken),
-            Backups = _backupFolder.List()
+            Backups = _backupFolder.List(),
+            LastChecked = ToLocal(health?.CheckedAt),
+            LastCheckedBackup = health?.CheckedBackup,
+            LastCheckPassed = health?.CheckPassed ?? false,
+            Problem = health?.Problem,
+            FailingSince = ToLocal(health?.FailingSince)
         };
     }
 
@@ -85,23 +89,6 @@ public sealed class BackupService : IBackupService
             // Said as a rule the page shows, putting it right is saving the password again
             throw new InvalidOperationException(ex.Message, ex);
         }
-
-        // A custom schedule from the Automation page is left as it is
-        if (request.Frequency == BackupFrequency.Custom)
-        {
-            return;
-        }
-
-        AutomationCron job = await BackupJobAsync(cancellationToken);
-        await _automationService.UpdateJobSettingsAsync(new UpdateCronJob
-        {
-            Function = job.Function,
-            Description = job.Description,
-            Expression = BackupSchedule.ToExpression(request.Frequency, request.Day, request.Time),
-            Retries = job.Retries,
-            RetryIntervals = job.RetryIntervals,
-            IsEnabled = job.IsEnabled
-        }, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -123,6 +110,24 @@ public sealed class BackupService : IBackupService
         }
 
         await _automationService.RunNowAsync(JobNames.Backup, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task CheckNowAsync(CancellationToken cancellationToken) =>
+        _automationService.RunNowAsync(JobNames.BackupCheck, cancellationToken);
+
+    /// <summary>
+    /// A UTC time in the server's local time, null kept as null.
+    /// </summary>
+    /// <param name="utc">The time, in UTC.</param>
+    private DateTime? ToLocal(DateTime? utc)
+    {
+        if (utc is null)
+        {
+            return null;
+        }
+
+        return _timeProvider.ToLocal(utc.Value);
     }
 
     /// <summary>

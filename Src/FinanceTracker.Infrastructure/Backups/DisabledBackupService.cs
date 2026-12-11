@@ -24,4 +24,7 @@ public sealed class DisabledBackupService : IBackupService
 
     /// <inheritdoc/>
     public Task BackUpNowAsync(CancellationToken cancellationToken) => throw new InvalidOperationException(Off);
+
+    /// <inheritdoc/>
+    public Task CheckNowAsync(CancellationToken cancellationToken) => throw new InvalidOperationException(Off);
 }

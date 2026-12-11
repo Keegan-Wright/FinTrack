@@ -53,6 +53,31 @@ public sealed partial class BackupFolder : IBackupFolder
     }
 
     /// <inheritdoc/>
+    public FolderBackup? Newest()
+    {
+        if (!Directory.Exists(_folder))
+        {
+            return null;
+        }
+
+        FolderBackup? newest = null;
+        foreach (FileInfo file in new DirectoryInfo(_folder).EnumerateFiles($"{Prefix}*{Extension}"))
+        {
+            if (!TryMadeAt(file.Name, out DateTime madeAt))
+            {
+                continue;
+            }
+
+            if (newest is null || string.CompareOrdinal(file.Name, newest.Name) > 0)
+            {
+                newest = new FolderBackup(file.Name, file.FullName, madeAt);
+            }
+        }
+
+        return newest;
+    }
+
+    /// <inheritdoc/>
     public BackupPaths PathsFor(DateTime madeAt)
     {
         string name = string.Create(CultureInfo.InvariantCulture, $"{Prefix}{madeAt.ToString(TimeFormat,

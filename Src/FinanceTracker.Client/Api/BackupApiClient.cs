@@ -39,13 +39,26 @@ public sealed class BackupApiClient : IBackupService
     }
 
     /// <inheritdoc/>
-    public async Task BackUpNowAsync(CancellationToken cancellationToken)
+    public Task BackUpNowAsync(CancellationToken cancellationToken) =>
+        PostAsync("run", "RunScheduledBackupAsync", cancellationToken);
+
+    /// <inheritdoc/>
+    public Task CheckNowAsync(CancellationToken cancellationToken) =>
+        PostAsync("check", "CheckScheduledBackupAsync", cancellationToken);
+
+    /// <summary>
+    /// Queues a backup job straight away.
+    /// </summary>
+    /// <param name="route">Its route under <see cref="ApiRoutes.Backups"/>.</param>
+    /// <param name="function">The job, for the exception when it's already running.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task PostAsync(string route, string function, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Backups}/run", content: null,
+        using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Backups}/{route}", content: null,
             cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
-            throw new JobAlreadyRunningException("RunScheduledBackupAsync");
+            throw new JobAlreadyRunningException(function);
         }
 
         await response.EnsureFoundAsync(cancellationToken);

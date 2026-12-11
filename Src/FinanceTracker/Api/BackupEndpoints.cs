@@ -64,6 +64,26 @@ public static class BackupEndpoints
                 return TypedResults.Accepted((string?)null);
             });
 
+            // Queues a check of the newest backup now on top of the weekly one, unless one is going
+            backups.MapPost("check", async Task<Results<Accepted, ProblemHttpResult>> (IBackupService service,
+                CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    await service.CheckNowAsync(cancellationToken);
+                }
+                catch (JobAlreadyRunningException ex)
+                {
+                    return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status409Conflict);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return TypedResults.Problem(ex.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+                }
+
+                return TypedResults.Accepted((string?)null);
+            });
+
             return api;
         }
     }

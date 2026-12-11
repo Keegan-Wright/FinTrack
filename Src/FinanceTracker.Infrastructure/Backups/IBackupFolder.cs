@@ -13,6 +13,11 @@ public interface IBackupFolder
     IReadOnlyList<BackupFile> List();
 
     /// <summary>
+    /// The newest backup, null when there's none.
+    /// </summary>
+    FolderBackup? Newest();
+
+    /// <summary>
     /// Where a backup made at <paramref name="madeAt"/> is written while it's being made, and where it goes once it's
     /// finished, so a half written one never looks like a backup.
     /// </summary>

@@ -49,6 +49,7 @@ public static class NotificationKindStyle
         NotificationKind.MortgageDealEnds => "Debts",
         NotificationKind.ReturnWindowCloses => "Purchases",
         NotificationKind.WarrantyEnds => "Purchases",
+        NotificationKind.BackupFailed => "Backups",
         _ => "Notification"
     };
 
@@ -94,6 +95,7 @@ public static class NotificationKindStyle
         NotificationKind.MortgageDealEnds => LightPalette.Primary,
         NotificationKind.ReturnWindowCloses => LightPalette.Warning,
         NotificationKind.WarrantyEnds => LightPalette.Primary,
+        NotificationKind.BackupFailed => LightPalette.Error,
         _ => LightPalette.Primary
     };
 }

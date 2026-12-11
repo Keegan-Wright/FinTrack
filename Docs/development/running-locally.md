@@ -31,6 +31,17 @@ Scripts/truelayer-env.sh --sandbox
 Single sign-on is optional. Set `OIDC:Authority`, `OIDC:ClientId` and `OIDC:ClientSecret` to use it, with
 `https://localhost:7180/signin-oidc` as the redirect URI.
 
+Scheduled backups are optional too. Set the folder they're written to and a key ring for them.
+
+```sh
+dotnet user-secrets set "Backups:Path" "$HOME/.local/share/FinTrack/backups"
+dotnet user-secrets set "Backups:EncryptionKeys" "1:$(openssl rand -base64 32)"
+dotnet user-secrets set "Backups:CurrentKeyId" "1"
+```
+
+FinTrack runs on your machine here, not in the image, so making a backup needs PostgreSQL 18's `pg_dump` and
+`pg_restore` on your PATH. Without them the backup fails and says so.
+
 ## Running
 
 From the repo root, with the [Aspire CLI](https://aspire.dev):

@@ -11,8 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace FinanceTracker.Tests.Integration.Backups;
 
 /// <summary>
-/// A scheduled backup of the AppHost's real Postgres. The machine needn't have Postgres' client tools, pg_dump runs in
-/// the same Postgres image the AppHost uses, on the host's network to reach its port.
+/// A scheduled backup of the AppHost's real Postgres, with pg_dump from <see cref="PostgresInDocker"/>.
 /// </summary>
 public class BackupRunnerTests : IntegrationTestBase
 {
@@ -20,9 +19,6 @@ public class BackupRunnerTests : IntegrationTestBase
 
     private static readonly Guid DocumentId = Guid.Parse("0196b3c4-7d2e-7a10-8f00-123456789abc");
     private static readonly byte[] DocumentContent = "an encrypted document, as kept"u8.ToArray();
-
-    private static readonly PostgresDumper DockerDumper = new("docker",
-        ["run", "--rm", "--network", "host", "-e", "PGPASSWORD", "-e", "PGSSLMODE", "postgres:18.7", "pg_dump"]);
 
     private readonly EncryptionConfiguration _backupKeys = TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2);
     private string _folder = null!;
@@ -47,7 +43,8 @@ public class BackupRunnerTests : IntegrationTestBase
         await documents.WriteAsync(DocumentId, DocumentContent, CancellationToken);
 
         // Act
-        BackupFile made = await CreateSubject(DockerDumper, documents, keep: 7).RunAsync(CancellationToken);
+        BackupFile made = await CreateSubject(PostgresInDocker.Client, documents, keep: 7)
+            .RunAsync(CancellationToken);
 
         // Assert
         await using FileStream file = File.OpenRead(Path.Combine(_folder, "backups", made.Name));
@@ -88,7 +85,7 @@ public class BackupRunnerTests : IntegrationTestBase
         await File.WriteAllBytesAsync(older, [1], CancellationToken);
 
         // Act
-        await CreateSubject(DockerDumper, keep: 1).RunAsync(CancellationToken);
+        await CreateSubject(PostgresInDocker.Client, keep: 1).RunAsync(CancellationToken);
 
         // Assert
         using (Assert.Multiple())
@@ -102,19 +99,20 @@ public class BackupRunnerTests : IntegrationTestBase
     public async Task RunAsync_PgDumpOfAnotherVersion_RefusesBeforeWriting()
     {
         // Act & Assert
-        await Assert.That(() => CreateSubject(new OtherVersionDumper(), keep: 7).RunAsync(CancellationToken))
+        await Assert.That(() => CreateSubject(new OtherVersionClient(), keep: 7).RunAsync(CancellationToken))
             .Throws<BackupFailedException>()
             .WithMessageContaining("same major version");
         await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).IsEmpty();
     }
 
-    private BackupRunner CreateSubject(IPostgresDumper dumper, IDocumentFileStore? documents = null, int keep = 7)
+    private BackupRunner CreateSubject(IPostgresClient postgresClient, IDocumentFileStore? documents = null,
+        int keep = 7)
     {
         BackupStorageSettings storage = new(Path.Combine(_folder, "backups"));
         documents ??= new DocumentFileStore(new DocumentStorageSettings(Path.Combine(_folder, "documents")));
 
         return new BackupRunner(DbContextFactory, new FixedBackupSettings(new BackupSettings(Password, keep)),
-            new BackupFolder(storage, TimeProvider.System), dumper, documents,
+            new BackupFolder(storage, TimeProvider.System), postgresClient, documents,
             FinTrackAppFixture.EncryptionConfiguration, new BackupKeyring(_backupKeys), TimeProvider.System,
             NullLogger<BackupRunner>.Instance);
     }

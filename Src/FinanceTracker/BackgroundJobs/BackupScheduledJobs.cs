@@ -11,11 +11,15 @@ namespace FinanceTracker.BackgroundJobs;
 public static class BackupScheduledJobs
 {
     /// <summary>
-    /// Every scheduled backup job. The backup runs every day at 03:00 UTC.
+    /// Every scheduled backup job. The backup runs every day at 03:00 UTC, and its check every Sunday at 05:00 UTC, after
+    /// that day's backup.
     /// </summary>
     public static IReadOnlyList<ScheduledJob> All { get; } =
     [
         new(JobNames.Backup, "Backs up every user's data, and the keys to read it, to the backup folder",
-            "0 0 3 * * ?", 1, [10, 20, 30])
+            "0 0 3 * * ?", 1, [10, 20, 30]),
+
+        new(JobNames.BackupCheck, "Checks the newest backup could be restored from, and tells admins when it couldn't",
+            "0 0 5 ? * SUN", 1, [10, 20, 30])
     ];
 }

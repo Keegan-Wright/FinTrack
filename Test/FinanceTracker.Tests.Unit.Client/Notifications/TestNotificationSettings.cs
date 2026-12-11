@@ -1,3 +1,4 @@
+using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Notifications;
 
 namespace FinanceTracker.Tests.Unit.Client.Notifications;
@@ -15,6 +16,12 @@ internal static class TestNotificationSettings
     /// How many kinds there are, a row of the grid each.
     /// </summary>
     public static readonly int Kinds = Enum.GetValues<NotificationKind>().Length;
+
+    /// <summary>
+    /// How many kinds anyone can be sent, the rows of the grid for someone who isn't an admin.
+    /// </summary>
+    public static readonly int KindsForEveryone =
+        Enum.GetValues<NotificationKind>().Count(static x => !NotificationKindText.IsAdminOnly(x));
 
     public static NotificationSettings Create(string? emailAddress = Address, bool emailAvailable = true,
         string? webhookUrl = null, DeliveryStatus? lastEmail = null, IReadOnlyList<NotificationKind>? inApp = null,

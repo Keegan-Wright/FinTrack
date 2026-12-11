@@ -28,26 +28,6 @@ public sealed record BackupStatus
     public int Keep { get; init; } = BackupKeepRules.Default;
 
     /// <summary>
-    /// How often they run.
-    /// </summary>
-    public BackupFrequency Frequency { get; init; }
-
-    /// <summary>
-    /// The day a weekly backup runs on.
-    /// </summary>
-    public DayOfWeek Day { get; init; }
-
-    /// <summary>
-    /// The time they run at, in UTC as every job's schedule is.
-    /// </summary>
-    public TimeOnly Time { get; init; }
-
-    /// <summary>
-    /// The schedule as a Quartz cron expression, shown when it's <see cref="BackupFrequency.Custom"/>.
-    /// </summary>
-    public string? Expression { get; init; }
-
-    /// <summary>
     /// Whether the job runs on its schedule, turned off on the Automation page.
     /// </summary>
     public bool IsScheduled { get; init; }
@@ -61,4 +41,29 @@ public sealed record BackupStatus
     /// The backups in the folder, newest first.
     /// </summary>
     public IReadOnlyList<BackupFile> Backups { get; init; } = [];
+
+    /// <summary>
+    /// When the newest backup was last checked, in the server's local time, null before the first check.
+    /// </summary>
+    public DateTime? LastChecked { get; init; }
+
+    /// <summary>
+    /// The backup last checked, null when there was none to check.
+    /// </summary>
+    public string? LastCheckedBackup { get; init; }
+
+    /// <summary>
+    /// Whether the last check passed.
+    /// </summary>
+    public bool LastCheckPassed { get; init; }
+
+    /// <summary>
+    /// What's wrong with backups, from a failed backup or check, null while they're working.
+    /// </summary>
+    public string? Problem { get; init; }
+
+    /// <summary>
+    /// Since when backups have needed attention, in the server's local time, null while they're working.
+    /// </summary>
+    public DateTime? FailingSince { get; init; }
 }

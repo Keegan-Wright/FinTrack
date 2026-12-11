@@ -550,4 +550,40 @@ public static partial class LoggerMessages
     /// <param name="count">How many.</param>
     [LoggerMessage(LogLevel.Warning, "Removed {count} unfinished backups left by a run that didn't finish")]
     public static partial void LogUnfinishedBackupsRemoved(this ILogger logger, int count);
+
+    /// <summary>
+    /// Logs at information <c>Checked backup {name}, {items} items in its dump and {documents} documents</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="name">The backup's file name.</param>
+    /// <param name="items">How many items pg_restore listed in its dump.</param>
+    /// <param name="documents">How many documents it holds.</param>
+    [LoggerMessage(LogLevel.Information,
+        "Checked backup {name}, {items} items in its dump and {documents} documents")]
+    public static partial void LogBackupChecked(this ILogger logger, string name, int items, int documents);
+
+    /// <summary>
+    /// Logs at error <c>Backups need attention. {problem}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="problem">What's wrong.</param>
+    [LoggerMessage(LogLevel.Error, "Backups need attention. {problem}")]
+    public static partial void LogBackupProblem(this ILogger logger, string problem);
+
+    /// <summary>
+    /// Logs at information <c>Backups are working again, after failing since {failingSince}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="failingSince">When they started failing, in UTC.</param>
+    [LoggerMessage(LogLevel.Information, "Backups are working again, after failing since {failingSince}")]
+    public static partial void LogBackupsRecovered(this ILogger logger, DateTime failingSince);
+
+    /// <summary>
+    /// Logs at error <c>Couldn't tell admin {userId} that backups need attention</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why.</param>
+    /// <param name="userId">The admin.</param>
+    [LoggerMessage(LogLevel.Error, "Couldn't tell admin {userId} that backups need attention")]
+    public static partial void LogBackupNoticeFailed(this ILogger logger, Exception exception, Guid userId);
 }

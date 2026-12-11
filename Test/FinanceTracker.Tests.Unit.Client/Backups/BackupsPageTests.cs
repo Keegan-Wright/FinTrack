@@ -117,20 +117,39 @@ public class BackupsPageTests : ComponentTestBase
     }
 
     [Test]
-    public async Task Render_CustomSchedule_ShowsItWithoutATime()
+    public async Task Render_Enabled_LeavesWhenTheyRunToTheAutomationPage()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+
+        // Act
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("Next backup Saturday 12 Dec 03:00", StringComparison.Ordinal));
+        using (Assert.Multiple())
+        {
+            await Assert.That(Labels(cut)).DoesNotContain("How often");
+            await Assert.That(Labels(cut)).DoesNotContain("Time (UTC)");
+            await Assert.That(cut.FindAll("a").Select(static x => x.GetAttribute("href"))).Contains("Automation");
+        }
+    }
+
+    [Test]
+    public async Task Render_Paused_SaysSo()
     {
         // Arrange
         _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status() with
         {
-            Frequency = BackupFrequency.Custom, Expression = "0 0 */6 * * ?"
+            IsScheduled = false, NextRun = null
         });
 
         // Act
         IRenderedComponent<BackupsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForState(() => cut.Markup.Contains("Runs on 0 0 */6 * * ?", StringComparison.Ordinal));
-        await Assert.That(Labels(cut)).DoesNotContain("Time (UTC)");
+        cut.WaitForState(() => cut.Markup.Contains("Paused, so backups only run when asked to", StringComparison.Ordinal));
+        await Assert.That(cut.Markup).DoesNotContain("Next backup");
     }
 
     [Test]
@@ -147,8 +166,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         await _backupService.Received(1).SaveSettingsAsync(
-            Arg.Is<SaveBackupSettings>(x => x.Keep == 14 && x.Password == null &&
-                                            x.Frequency == BackupFrequency.Daily && x.Time == new TimeOnly(3, 0)),
+            Arg.Is<SaveBackupSettings>(x => x.Keep == 14 && x.Password == null),
             Arg.Any<CancellationToken>());
     }
 
@@ -234,15 +252,91 @@ public class BackupsPageTests : ComponentTestBase
             StringComparison.Ordinal));
     }
 
+    [Test]
+    public async Task Render_NeverChecked_SaysSo()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+
+        // Act
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-backups__check").Count == 1);
+        await Assert.That(cut.Find(".ft-backups__check").TextContent).IsEqualTo("Not checked yet.");
+    }
+
+    [Test]
+    public async Task Render_CheckPassed_SaysWhenAndWhichBackup()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status() with
+        {
+            LastChecked = new DateTime(2026, 12, 13, 5, 0, 0),
+            LastCheckedBackup = "fintrack-backup-20261213-030000.zip",
+            LastCheckPassed = true
+        });
+
+        // Act
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-backups__check").Count == 1);
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".ft-backups__check").TextContent)
+                .IsEqualTo("Last checked 13 Dec 2026 05:00. fintrack-backup-20261213-030000.zip could be restored from.");
+            await Assert.That(cut.FindAll(".mud-alert")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Render_Problem_ShowsWhatAndSince()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status() with
+        {
+            LastChecked = new DateTime(2026, 12, 13, 5, 0, 0),
+            LastCheckedBackup = "fintrack-backup-20261213-030000.zip",
+            Problem = "pg_restore couldn't read the dump.",
+            FailingSince = new DateTime(2026, 12, 13, 5, 0, 0)
+        });
+
+        // Act
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 1);
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".mud-alert").TextContent).Contains("since 13 Dec 2026 05:00");
+            await Assert.That(cut.Find(".mud-alert").TextContent).Contains("pg_restore couldn't read the dump.");
+            await Assert.That(cut.Find(".ft-backups__check").TextContent).EndsWith("It didn't pass.");
+        }
+    }
+
+    [Test]
+    public async Task CheckNow_StartsOne()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+        IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+        cut.WaitForState(() => cut.FindAll("button").Count > 0);
+
+        // Act
+        await cut.InvokeAsync(() => Button(cut, "Check now").Click());
+
+        // Assert
+        snackbars.WaitForState(() => snackbars.Markup.Contains("Check started", StringComparison.Ordinal));
+        await _backupService.Received(1).CheckNowAsync(Arg.Any<CancellationToken>());
+    }
+
     private static BackupStatus Status() => new()
     {
         IsEnabled = true,
         HasPassword = true,
         Keep = 7,
-        Frequency = BackupFrequency.Daily,
-        Day = DayOfWeek.Sunday,
-        Time = new TimeOnly(3, 0),
-        Expression = "0 0 3 * * ?",
         IsScheduled = true,
         NextRun = new DateTime(2026, 12, 12, 3, 0, 0),
         Backups = []

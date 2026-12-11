@@ -1,26 +1,11 @@
 namespace FinanceTracker.Contracts.Backups;
 
 /// <summary>
-/// Changes to scheduled backups. Validated by <see cref="Validation.SaveBackupSettingsValidator"/>.
+/// Changes to scheduled backups, how many are kept and the password. When they run is the backup job's schedule, set
+/// on the Automation page. Validated by <see cref="Validation.SaveBackupSettingsValidator"/>.
 /// </summary>
 public sealed class SaveBackupSettings
 {
-    /// <summary>
-    /// How often they run, daily or weekly. Leave a <see cref="BackupFrequency.Custom"/> schedule as it is with
-    /// <see cref="BackupFrequency.Custom"/>.
-    /// </summary>
-    public BackupFrequency Frequency { get; set; }
-
-    /// <summary>
-    /// The day a weekly backup runs on.
-    /// </summary>
-    public DayOfWeek Day { get; set; } = DayOfWeek.Sunday;
-
-    /// <summary>
-    /// The time they run at, in UTC.
-    /// </summary>
-    public TimeOnly Time { get; set; } = new(3, 0);
-
     /// <summary>
     /// How many backups are kept.
     /// </summary>

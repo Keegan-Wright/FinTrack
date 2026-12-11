@@ -25,11 +25,6 @@ namespace FinanceTracker.Infrastructure.Backups;
 /// </remarks>
 public sealed class BackupRunner : IBackupRunner
 {
-    private const string ManifestEntry = "manifest.json";
-    private const string KeysEntry = "keys.env";
-    private const string DumpEntry = "database.dump";
-    private const string DocumentsFolder = "documents/";
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private static readonly string AppVersion =
@@ -39,7 +34,7 @@ public sealed class BackupRunner : IBackupRunner
     private readonly IDbContextFactory<FinanceTrackerContext> _financeTrackerContextFactory;
     private readonly IBackupSettingsService _backupSettingsService;
     private readonly IBackupFolder _backupFolder;
-    private readonly IPostgresDumper _postgresDumper;
+    private readonly IPostgresClient _postgresClient;
     private readonly IDocumentFileStore _documentFileStore;
     private readonly EncryptionConfiguration _encryptionConfiguration;
     private readonly BackupKeyring _backupKeyring;
@@ -49,21 +44,21 @@ public sealed class BackupRunner : IBackupRunner
     /// <param name="financeTrackerContextFactory">Gives the database's connection string.</param>
     /// <param name="backupSettingsService">The saved password and how many are kept.</param>
     /// <param name="backupFolder">Where backups go.</param>
-    /// <param name="postgresDumper">Runs pg_dump.</param>
+    /// <param name="postgresClient">Runs pg_dump.</param>
     /// <param name="documentFileStore">The documents' files.</param>
     /// <param name="encryptionConfiguration">The column key ring, written into the backup.</param>
     /// <param name="backupKeyring">The backup key ring, written into the backup.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="logger">Its logger.</param>
     public BackupRunner(IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
-        IBackupSettingsService backupSettingsService, IBackupFolder backupFolder, IPostgresDumper postgresDumper,
+        IBackupSettingsService backupSettingsService, IBackupFolder backupFolder, IPostgresClient postgresClient,
         IDocumentFileStore documentFileStore, EncryptionConfiguration encryptionConfiguration,
         BackupKeyring backupKeyring, TimeProvider timeProvider, ILogger<BackupRunner> logger)
     {
         _financeTrackerContextFactory = financeTrackerContextFactory;
         _backupSettingsService = backupSettingsService;
         _backupFolder = backupFolder;
-        _postgresDumper = postgresDumper;
+        _postgresClient = postgresClient;
         _documentFileStore = documentFileStore;
         _encryptionConfiguration = encryptionConfiguration;
         _backupKeyring = backupKeyring;
@@ -84,7 +79,7 @@ public sealed class BackupRunner : IBackupRunner
             _logger.LogUnfinishedBackupsRemoved(unfinished);
         }
 
-        PostgresClientVersion pgDump = await _postgresDumper.GetVersionAsync(cancellationToken);
+        PostgresClientVersion pgDump = await _postgresClient.GetVersionAsync(cancellationToken);
         string connectionString = await ConnectionStringAsync(cancellationToken);
 
         await using NpgsqlConnection connection = new(connectionString);
@@ -163,7 +158,7 @@ public sealed class BackupRunner : IBackupRunner
             entryNameEncoding: null, cancellationToken);
         BackupZip zip = new(archive, password);
 
-        await using (Stream entry = await zip.OpenEntryAsync(KeysEntry, cancellationToken))
+        await using (Stream entry = await zip.OpenEntryAsync(ScheduledBackupEntries.Keys, cancellationToken))
         {
             await entry.WriteAsync(Encoding.UTF8.GetBytes(KeysFile()), cancellationToken);
         }
@@ -171,13 +166,13 @@ public sealed class BackupRunner : IBackupRunner
         int documents = await WriteDocumentsAsync(zip, cancellationToken);
 
         // pg_dump compresses its custom format itself
-        await using (Stream entry = await zip.OpenEntryAsync(DumpEntry, CompressionLevel.NoCompression,
+        await using (Stream entry = await zip.OpenEntryAsync(ScheduledBackupEntries.Dump, CompressionLevel.NoCompression,
                          cancellationToken))
         {
-            await _postgresDumper.DumpAsync(connectionString, snapshot, entry, cancellationToken);
+            await _postgresClient.DumpAsync(connectionString, snapshot, entry, cancellationToken);
         }
 
-        await using (Stream entry = await zip.OpenEntryAsync(ManifestEntry, cancellationToken))
+        await using (Stream entry = await zip.OpenEntryAsync(ScheduledBackupEntries.Manifest, cancellationToken))
         {
             await JsonSerializer.SerializeAsync(entry, manifest with { Documents = documents }, Json,
                 cancellationToken);
@@ -207,7 +202,7 @@ public sealed class BackupRunner : IBackupRunner
             }
 
             // Encrypted already, so they don't compress
-            string name = $"{DocumentsFolder}{documentId:N}{DocumentFileStore.Extension}";
+            string name = $"{ScheduledBackupEntries.DocumentsFolder}{documentId:N}{DocumentFileStore.Extension}";
             await using Stream entry = await zip.OpenEntryAsync(name, CompressionLevel.NoCompression,
                 cancellationToken);
             await entry.WriteAsync(stored, cancellationToken);
@@ -226,10 +221,10 @@ public sealed class BackupRunner : IBackupRunner
         EncryptionConfiguration backupKeys = _backupKeyring.Configuration;
         return string.Create(CultureInfo.InvariantCulture, $"""
             # The keys this backup's database needs, for FinTrack's .env file. Without them it can't be read.
-            FINTRACK_ENCRYPTION_KEYS={_encryptionConfiguration.Format()}
-            FINTRACK_ENCRYPTION_CURRENT_KEY_ID={_encryptionConfiguration.CurrentKeyId}
-            FINTRACK_BACKUP_ENCRYPTION_KEYS={backupKeys.Format()}
-            FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID={backupKeys.CurrentKeyId}
+            {ScheduledBackupEntries.ColumnKeys}={_encryptionConfiguration.Format()}
+            {ScheduledBackupEntries.ColumnCurrentKeyId}={_encryptionConfiguration.CurrentKeyId}
+            {ScheduledBackupEntries.BackupKeys}={backupKeys.Format()}
+            {ScheduledBackupEntries.BackupCurrentKeyId}={backupKeys.CurrentKeyId}
 
             """);
     }
