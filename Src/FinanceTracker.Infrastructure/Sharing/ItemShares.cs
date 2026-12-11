@@ -304,10 +304,12 @@ internal static class ItemShares
             .Select(static x => new { x.Id, AccountId = x.AccountId!.Value })
             .ToListAsync(cancellationToken);
 
-        var goals = await context.SavingsGoals.OwnedBy(userId).AsNoTracking()
-            .Where(static x => x.Source == Domain.SavingsGoals.SavingsGoalSource.Account && x.AccountId != null)
-            .Select(static x => new { x.Id, AccountId = x.AccountId!.Value })
-            .ToListAsync(cancellationToken);
+        var goals = (await context.SavingsGoals.OwnedBy(userId).AsNoTracking()
+                .Where(static x => x.AccountId != null)
+                .Select(static x => new { x.Id, AccountId = x.AccountId!.Value, x.Source })
+                .ToListAsync(cancellationToken))
+            .Where(static x => x.Source == Domain.SavingsGoals.SavingsGoalSource.Account)
+            .ToList();
 
         return
         [

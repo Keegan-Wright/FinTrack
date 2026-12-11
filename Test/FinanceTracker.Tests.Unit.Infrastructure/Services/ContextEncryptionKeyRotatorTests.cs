@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
+using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
@@ -185,6 +188,116 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
             await Assert.That(await ReadRawAsync("DataProtectionKeys", "Xml")).StartsWith("2:");
             await Assert.That((await reader.DataProtectionKeys.SingleAsync(CancellationToken)).Xml).IsEqualTo(keyXml);
         }
+    }
+
+    [Test]
+    public async Task RotateAsync_ColumnsStillPlain_EncryptsThemAsTheyAre()
+    {
+        // Arrange
+        await SeedAsync();
+        await ExecuteAsync("""
+            UPDATE "SavingsGoals" SET "Direction" = 'MoneyOut', "Source" = 'Manual', "IntegrityTag" = NULL
+            """);
+
+        // Act
+        await Rotator(DbContextFactory)
+            .RotateAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        SavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(goal.Direction).IsEqualTo(SavingsDirection.MoneyOut);
+            await Assert.That(goal.Source).IsEqualTo(SavingsGoalSource.Manual);
+            await Assert.That(await ReadRawAsync("SavingsGoals", "Direction")).StartsWith("1:");
+            await Assert.That(await ReadRawAsync("SavingsGoals", "IntegrityTag")).IsNotNull();
+        }
+    }
+
+    [Test]
+    public async Task RotateAsync_EnumStillStoredAsItsNumber_ReadsBackAsTheSameValue()
+    {
+        // Arrange
+        await SeedAsync();
+        await Scenario.Do(s => s.NotificationScenario.WithNotification("synced", Username, userId =>
+            new Notification(userId, NotificationKind.ConsentEnded, "consent", "Title", "Message", null)));
+        await ExecuteAsync("""
+            UPDATE "Notifications" SET "Kind" = '2', "IntegrityTag" = NULL
+            """);
+
+        // Act
+        await Rotator(DbContextFactory)
+            .RotateAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Notification notification = await context.Notifications.SingleAsync(CancellationToken);
+        await Assert.That(notification.Kind).IsEqualTo(NotificationKind.SyncFailed);
+    }
+
+    [Test]
+    public async Task RotateAsync_JsonValuesStillPlain_EncryptsThemIncludingFlags()
+    {
+        // Arrange
+        await SeedAsync();
+        await Scenario.Do(s => s.RuleScenario.WithRule("savings", Username, userId => new Rule(userId, "Savings", 0,
+            RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, "INVEST")],
+            [RuleAction.MarkAsTransfer()])));
+
+        JsonArray conditions = JsonNode.Parse(await ReadRawAsync("Rules", "Conditions"))!.AsArray();
+        conditions[0]!["Field"] = "Counterparty";
+        conditions[0]!["Operator"] = "Equals";
+        conditions[0]!["IgnoreCase"] = false;
+        await ExecuteAsync("""
+            UPDATE "Rules" SET "Conditions" = {0}, "MatchMode" = 'Any', "IsEnabled" = 'true', "IntegrityTag" = NULL
+            """, conditions.ToJsonString());
+
+        // Act
+        await Rotator(DbContextFactory)
+            .RotateAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Rule rule = await context.Rules.SingleAsync(CancellationToken);
+        RuleCondition condition = rule.Conditions.Single();
+        string raw = await ReadRawAsync("Rules", "Conditions");
+        using (Assert.Multiple())
+        {
+            await Assert.That(rule.MatchMode).IsEqualTo(RuleMatchMode.Any);
+            await Assert.That(rule.IsEnabled).IsTrue();
+            await Assert.That(condition.Field).IsEqualTo(RuleField.Counterparty);
+            await Assert.That(condition.Operator).IsEqualTo(RuleOperator.Equals);
+            await Assert.That(condition.IgnoreCase).IsFalse();
+            await Assert.That(condition.Value).IsEqualTo("INVEST");
+            await Assert.That(raw).DoesNotContain("false").And.DoesNotContain("Counterparty");
+        }
+    }
+
+    [Test]
+    public async Task RotateAsync_PlainValuesEncrypted_NothingLeftForTheNextStart()
+    {
+        // Arrange
+        await SeedAsync();
+        await ExecuteAsync("""
+            UPDATE "SavingsGoals" SET "Direction" = 'MoneyIn', "IntegrityTag" = NULL
+            """);
+        FinanceTrackerContextKeyRotator subject = Rotator(DbContextFactory);
+        await subject.RotateAsync(CancellationToken);
+
+        // Act
+        int second = await subject.RotateAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(second).IsEqualTo(0);
+    }
+
+    private async Task ExecuteAsync(string sql, params object[] parameters)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+#pragma warning disable EF1002 // Test SQL only
+        await context.Database.ExecuteSqlRawAsync(sql, parameters, CancellationToken);
+#pragma warning restore EF1002
     }
 
     private async Task SeedAsync() =>

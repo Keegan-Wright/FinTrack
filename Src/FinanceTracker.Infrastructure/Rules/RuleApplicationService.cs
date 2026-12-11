@@ -155,11 +155,10 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Conditions are encrypted, so which look at the place is found once they're read
+        // Conditions and whether a rule is on are encrypted, so both are checked once they're read
         List<Rule> rules = await context.Rules.OwnedBy(UserId).AsNoTracking()
-            .Where(static x => x.IsEnabled)
             .ToListAsync(cancellationToken);
-        List<Rule> placeRules = rules.Where(LooksAtThePlace).ToList();
+        List<Rule> placeRules = rules.Where(static x => x.IsEnabled).Where(LooksAtThePlace).ToList();
         if (placeRules.Count == 0)
         {
             return 0;

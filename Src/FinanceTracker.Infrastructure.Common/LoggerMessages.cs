@@ -23,6 +23,15 @@ internal static partial class LoggerMessages
     public static partial void LogReencrypted(this ILogger logger, int count, string entityType, int keyId);
 
     /// <summary>
+    /// Logs at information <c>Encrypted plain values in {count} {entityType} rows</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many rows.</param>
+    /// <param name="entityType">The entity's type.</param>
+    [LoggerMessage(LogLevel.Information, "Encrypted plain values in {count} {entityType} rows")]
+    public static partial void LogEncryptedPlainValues(this ILogger logger, int count, string entityType);
+
+    /// <summary>
     /// Logs at critical <c>Row {id} in {table} failed its integrity check, it was changed in the database outside
     /// FinTrack</c>.
     /// </summary>

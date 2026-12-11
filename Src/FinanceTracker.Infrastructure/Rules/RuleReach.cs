@@ -123,9 +123,12 @@ internal sealed class RuleReach
             .Concat(others.Select(static x => x.Other))
             .Distinct()
             .ToList();
-        List<DomainRule> rules = await context.Rules.AsNoTracking()
-            .Where(x => people.Contains(x.UserId) && x.IsEnabled)
-            .ToListAsync(cancellationToken);
+        // Whether a rule is on is encrypted, so it's checked once they're read
+        List<DomainRule> rules = (await context.Rules.AsNoTracking()
+                .Where(x => people.Contains(x.UserId))
+                .ToListAsync(cancellationToken))
+            .Where(static x => x.IsEnabled)
+            .ToList();
 
         var joints = await context.JointAccounts.AsNoTracking()
             .Where(x => accountIds.Contains(x.ShownAccountId) || accountIds.Contains(x.HiddenAccountId))

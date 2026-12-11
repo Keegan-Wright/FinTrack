@@ -56,9 +56,10 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
             recent = await LoadRecentAsync(context, all, newFrom.AddDays(-UnusualActivityChecker.DuplicateDays),
                 cancellationToken);
 
-            endedBills = await context.Bills.OwnedBy(UserId).AsNoTracking()
+            endedBills = (await context.Bills.OwnedBy(UserId).AsNoTracking()
+                    .ToListAsync(cancellationToken))
                 .Where(static x => x.EndedByUser)
-                .ToListAsync(cancellationToken);
+                .ToList();
 
             accountNames = await all.LabelsAsync(context, cancellationToken);
         }

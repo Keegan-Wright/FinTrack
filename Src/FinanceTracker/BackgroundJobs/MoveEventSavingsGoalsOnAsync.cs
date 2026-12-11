@@ -42,10 +42,11 @@ public class MoveEventSavingsGoalsOnAsync : IJob
 
         await using FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Rolling on and the goal are kept in the clear, so only these events are loaded
-        List<CalendarEvent> rolling = await dbContext.CalendarEvents
-            .Where(static x => x.RollsGoalOn && x.SavingsGoalId != null)
-            .ToListAsync(cancellationToken);
+        List<CalendarEvent> rolling = (await dbContext.CalendarEvents
+                .Where(static x => x.SavingsGoalId != null)
+                .ToListAsync(cancellationToken))
+            .Where(static x => x.RollsGoalOn)
+            .ToList();
 
         // A bill's goal is kept in the clear for the same reason
         List<Bill> saving = await dbContext.Bills
