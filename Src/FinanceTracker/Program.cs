@@ -62,6 +62,7 @@ public partial class Program
 
         builder.AddFinTrackAuthentication()
             .AddFinTrackPersistence()
+            .AddFinTrackBackups()
             .AddFinTrackDataProtection()
             .AddOpenBanking()
             .AddBackgroundJobs()

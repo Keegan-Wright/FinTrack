@@ -41,6 +41,16 @@ database, see [Backups](backups-and-upgrades.md#backups).
 |---|---|---|
 | `DOCUMENTS_PATH` | No | The folder documents are kept in. The image sets it to `/documents`, where the compose file mounts the volume. Only change it with the volume. |
 
+## Scheduled backups
+
+Off unless `BACKUP_PATH` is set.
+
+| Setting | Required | Description |
+|---|---|---|
+| `BACKUP_PATH` | No | The folder scheduled backups are written to. Unset, they're off and their settings don't show. |
+| `BACKUP_ENCRYPTION_KEYS` | With `BACKUP_PATH` | The backup key ring, `id:key` pairs separated by `;`, made like your encryption keys. It only encrypts the saved backup password. |
+| `BACKUP_ENCRYPTION_CURRENT_KEY_ID` | With `BACKUP_PATH` | The backup key new values are encrypted with. |
+
 ## Bank connection
 
 See [Your bank connection](open-banking.md).

@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211141306_EncryptRemainingSettings";
+    public override string LastMigrationId => "20261211151758_BackupSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3568,6 +3568,27 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.ToTable("TaxYearSettings");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Infrastructure.Backups.StoredBackupSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Password")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Tag")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("BackupSettings");
             });
 
         modelBuilder.Entity("FinanceTracker.Infrastructure.Notifications.Push.StoredVapidKeys", b =>

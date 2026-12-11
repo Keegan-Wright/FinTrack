@@ -515,4 +515,21 @@ public static partial class LoggerMessages
     /// <param name="jobType">The class it was stored with.</param>
     [LoggerMessage(LogLevel.Warning, "Removed job {job}, this build has no {jobType}")]
     public static partial void LogUnloadableJobRemoved(this ILogger logger, string job, string jobType);
+
+    /// <summary>
+    /// Logs at information <c>Re-encrypted the backup password with backup key {keyId}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="keyId">The key's id.</param>
+    [LoggerMessage(LogLevel.Information, "Re-encrypted the backup password with backup key {keyId}")]
+    public static partial void LogBackupPasswordReencrypted(this ILogger logger, int keyId);
+
+    /// <summary>
+    /// Logs at error <c>The saved backup settings don't match their integrity tag, so the backup password wasn't
+    /// re-encrypted</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(LogLevel.Error,
+        "The saved backup settings don't match their integrity tag, so the backup password wasn't re-encrypted")]
+    public static partial void LogBackupSettingsTampered(this ILogger logger);
 }

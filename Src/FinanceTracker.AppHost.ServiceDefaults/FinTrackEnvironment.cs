@@ -146,4 +146,20 @@ public static class FinTrackEnvironment
     /// compose file. Unset, a <c>FinTrack/documents</c> folder in the user's local app data, for running from an IDE.
     /// </summary>
     public const string DocumentsPath = "DOCUMENTS_PATH";
+
+    /// <summary>
+    /// The folder scheduled backups are written to. Unset, scheduled backups are off and their settings don't show.
+    /// </summary>
+    public const string BackupPath = "BACKUP_PATH";
+
+    /// <summary>
+    /// The backup key ring, <c>id:base64key</c> pairs separated by <c>;</c> as <see cref="EncryptionKeys"/> are. It
+    /// encrypts the stored backup password and nothing else. Needed when <see cref="BackupPath"/> is set.
+    /// </summary>
+    public const string BackupEncryptionKeys = "BACKUP_ENCRYPTION_KEYS";
+
+    /// <summary>
+    /// The backup key ring's id new values are encrypted with.
+    /// </summary>
+    public const string BackupEncryptionCurrentKeyId = "BACKUP_ENCRYPTION_CURRENT_KEY_ID";
 }
