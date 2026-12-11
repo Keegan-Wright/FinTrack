@@ -20,4 +20,10 @@ public static class ApiHeaders
     /// still running the app from before an update can tell.
     /// </summary>
     public const string Version = "X-FinTrack-Version";
+
+    /// <summary>
+    /// What an uploaded file is called, URL encoded, as a header can't carry every character a name can. In a header
+    /// rather than the address, which ends up in logs.
+    /// </summary>
+    public const string FileName = "X-FinTrack-File-Name";
 }

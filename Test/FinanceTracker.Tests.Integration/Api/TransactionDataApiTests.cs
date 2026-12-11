@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Calendar;
@@ -356,6 +357,50 @@ public class TransactionDataApiTests : IntegrationTestBase
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
             await Assert.That(body).Contains("at least two parts");
         }
+    }
+
+    [Test]
+    public async Task ChangePurchaseDates_OnMoneyOut_AreKept()
+    {
+        // Arrange
+        SignedInUser user = await SeedShopAsync(isPending: false);
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+        Guid id = Scenario.TransactionMappings["shop"];
+        Transaction shop = await service.GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
+            .SingleAsync(x => x.TransactionId == id, CancellationToken);
+        DateOnly boughtOn = DateOnly.FromDateTime(shop.TransactionTime);
+
+        // Act
+        Transaction changed = await service.ChangePurchaseDatesAsync(id,
+            new ChangePurchaseDates { ReturnBy = boughtOn.AddDays(30), WarrantyUntil = boughtOn.AddYears(1) },
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.ReturnBy).IsEqualTo(boughtOn.AddDays(30));
+            await Assert.That(changed.WarrantyUntil).IsEqualTo(boughtOn.AddYears(1));
+        }
+    }
+
+    [Test]
+    public async Task ChangePurchaseDates_OnMoneyIn_SaysWhyNot()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("pay", "main",
+                new TransactionDetailsFaker().Generate() with { Amount = 2_000m, Type = TransactionType.Credit }));
+        ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
+
+        // Act
+        RuleBrokenException? exception = await Assert.ThrowsAsync<RuleBrokenException>(() =>
+            service.ChangePurchaseDatesAsync(Scenario.TransactionMappings["pay"],
+                new ChangePurchaseDates { ReturnBy = new DateOnly(2030, 1, 1) }, CancellationToken));
+
+        // Assert
+        await Assert.That(exception!.Message).IsEqualTo("Only money out has a return or warranty date.");
     }
 
     private async Task<SignedInUser> SeedShopAsync(bool isPending)

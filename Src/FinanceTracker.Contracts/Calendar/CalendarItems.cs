@@ -42,9 +42,16 @@ public class CalendarItems
     /// </summary>
     [Description("Debts forecast to be paid off, or the user wants paid off, on this date")]
     public IEnumerable<CalendarDebtItem> Debts { get; init; } = [];
+
     /// <summary>
     /// Bills whose free trial or contract ends on this day.
     /// </summary>
     [Description("Bills whose free trial or contract ends on this day")]
     public IEnumerable<CalendarBillEndItem> BillEnds { get; init; } = [];
+
+    /// <summary>
+    /// Things bought whose last day to return them, or whose warranty, ends on this day.
+    /// </summary>
+    [Description("Things bought whose last day to return them, or whose warranty, ends on this day")]
+    public IEnumerable<CalendarPurchaseItem> PurchaseDates { get; init; } = [];
 }

@@ -175,4 +175,10 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.ChangeIsaPaidElsewhere))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Account.ChangeAccountIsa))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeTransactionInterest))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangePurchaseDates))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Documents.Document))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Documents.ChangeDocumentKind))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Documents.DocumentedTransaction))]
+[JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Documents.DocumentedTransaction>))]
+[JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Documents.Document>))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

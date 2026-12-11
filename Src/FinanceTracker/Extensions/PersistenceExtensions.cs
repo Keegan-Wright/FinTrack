@@ -1,6 +1,7 @@
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Infrastructure.Documents;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Extensions;
@@ -36,6 +37,8 @@ public static class PersistenceExtensions
                 builder.Configuration.GetValue<int>(FinTrackEnvironment.EncryptionCurrentKeyId));
 
             builder.Services.AddSingleton(encryptionConfig);
+            builder.Services.AddSingleton(DocumentStorageSettings.From(
+                builder.Configuration.GetValue<string>(FinTrackEnvironment.DocumentsPath)));
 
             return builder;
         }
@@ -44,8 +47,7 @@ public static class PersistenceExtensions
     extension(WebApplication app)
     {
         /// <summary>
-        /// Applies pending migrations, then re-encrypts anything still under an older key before the app serves
-        /// requests.
+        /// Applies pending migrations before the app serves requests.
         /// </summary>
         public async Task MigrateDatabaseAsync()
         {
@@ -58,8 +60,20 @@ public static class PersistenceExtensions
                 await db.Database.MigrateAsync();
             }
 
-            await ActivatorUtilities.CreateInstance<EncryptionKeyRotator<FinanceTrackerContext>>(scope.ServiceProvider)
-                .RotateAsync(CancellationToken.None);
+        }
+
+        /// <summary>
+        /// Re-encrypts anything still under an older key with every <see cref="IEncryptionKeyRotator"/> registered,
+        /// the app's tables, documents' files and any module's tables. Run once every migration has, the modules'
+        /// included.
+        /// </summary>
+        public async Task RotateEncryptionKeysAsync()
+        {
+            await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+            foreach (IEncryptionKeyRotator rotator in scope.ServiceProvider.GetServices<IEncryptionKeyRotator>())
+            {
+                await rotator.RotateAsync(CancellationToken.None);
+            }
         }
     }
 }

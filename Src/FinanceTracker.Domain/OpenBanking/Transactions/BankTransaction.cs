@@ -296,6 +296,55 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     }
 
     /// <summary>
+    /// The last day what was bought can be taken back, null for none. Only money out has one.
+    /// </summary>
+    public DateOnly? ReturnBy { get; private set; }
+
+    /// <summary>
+    /// The last day what was bought is under warranty, null for none. Only money out has one.
+    /// </summary>
+    public DateOnly? WarrantyUntil { get; private set; }
+
+    /// <summary>
+    /// Sets the last days what was bought can be returned and is under warranty, null to clear either.
+    /// </summary>
+    /// <param name="returnBy">The last day to return it, null for none.</param>
+    /// <param name="warrantyUntil">The last day of its warranty, null for none.</param>
+    /// <param name="timeZone">Where the user is, so the day it was bought is their day.</param>
+    /// <returns>Whether anything changed.</returns>
+    /// <exception cref="DomainRuleException">It's money in, or a date is before the day it was bought.</exception>
+    public bool ChangePurchaseDates(DateOnly? returnBy, DateOnly? warrantyUntil, TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+
+        bool hasDates = returnBy is not null || warrantyUntil is not null;
+        if (hasDates && Amount >= 0)
+        {
+            throw new DomainRuleException("Only money out has a return or warranty date.");
+        }
+
+        DateOnly boughtOn = OccurredAt.LocalDayIn(timeZone);
+        if (returnBy < boughtOn)
+        {
+            throw new DomainRuleException("The return by date can't be before the day it was bought.");
+        }
+
+        if (warrantyUntil < boughtOn)
+        {
+            throw new DomainRuleException("The warranty can't end before the day it was bought.");
+        }
+
+        if (ReturnBy == returnBy && WarrantyUntil == warrantyUntil)
+        {
+            return false;
+        }
+
+        ReturnBy = returnBy;
+        WarrantyUntil = warrantyUntil;
+        return true;
+    }
+
+    /// <summary>
     /// How much of it counts under any of <paramref name="tagIds"/>, e.g. for a budget: the parts tagged with one of
     /// them when it's split, otherwise all of it when it has one of them, otherwise nothing.
     /// </summary>
@@ -803,7 +852,8 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
 
     /// <summary>
     /// Takes the tags and hidden bank classifications on <paramref name="other"/>, the same transaction as another
-    /// person's copy of a joint account has it, adding to its own. With <paramref name="withSplit"/>, its split too
+    /// person's copy of a joint account has it, adding to its own. Its note and return and warranty dates too, where
+    /// it has none. With <paramref name="withSplit"/>, its split too
     /// when it isn't split itself. For merging the two copies of a joint account and splitting them again, the tags
     /// may be either person's.
     /// </summary>
@@ -827,6 +877,9 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         }
 
         NoteSetByUser |= other.NoteSetByUser;
+
+        ReturnBy ??= other.ReturnBy;
+        WarrantyUntil ??= other.WarrantyUntil;
 
         if (IsSplit)
         {

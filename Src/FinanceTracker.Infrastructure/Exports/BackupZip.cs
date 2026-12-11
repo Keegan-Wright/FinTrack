@@ -23,15 +23,25 @@ internal sealed class BackupZip
     /// </summary>
     /// <param name="name">The file's name in the zip, which is never encrypted.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public Task<Stream> OpenEntryAsync(string name, CancellationToken cancellationToken)
+    public Task<Stream> OpenEntryAsync(string name, CancellationToken cancellationToken) =>
+        OpenEntryAsync(name, CompressionLevel.Optimal, cancellationToken);
+
+    /// <summary>
+    /// Adds a file named <paramref name="name"/> compressed as asked and opens it to write, e.g. not at all for a photo
+    /// that's compressed already.
+    /// </summary>
+    /// <param name="name">The file's name in the zip, which is never encrypted.</param>
+    /// <param name="compression">How hard to compress it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public Task<Stream> OpenEntryAsync(string name, CompressionLevel compression, CancellationToken cancellationToken)
     {
         if (_password is null)
         {
-            return _archive.CreateEntry(name, CompressionLevel.Optimal).OpenAsync(cancellationToken);
+            return _archive.CreateEntry(name, compression).OpenAsync(cancellationToken);
         }
 
         // AES-256 in WinZip's format, which 7-Zip and the like open
-        return _archive.CreateEntry(name, CompressionLevel.Optimal, _password, ZipEncryptionMethod.Aes256)
+        return _archive.CreateEntry(name, compression, _password, ZipEncryptionMethod.Aes256)
             .OpenAsync(cancellationToken);
     }
 }

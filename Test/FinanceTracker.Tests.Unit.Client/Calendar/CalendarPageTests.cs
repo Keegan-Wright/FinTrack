@@ -67,6 +67,37 @@ public class CalendarPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_AWarrantyEnding_MarksTheDayWithAShieldAndLinksToTheTransaction()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Month(new CalendarItems
+        {
+            Date = new DateTime(2026, 3, 14),
+            PurchaseDates =
+            [
+                new CalendarPurchaseItem
+                {
+                    TransactionId = Guid.NewGuid(), Description = "ELECTRICALS", Paid = 49.99m,
+                    BoughtOn = new DateOnly(2025, 3, 14), Kind = CalendarPurchaseDate.WarrantyEnds
+                }
+            ]
+        });
+
+        // Act
+        IRenderedComponent<CalendarPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.FindAll("[aria-label='A warranty ends']")).Count().IsEqualTo(1);
+            await Assert.That(cut.FindAll("[aria-label='The last day to return something']")).IsEmpty();
+            await Assert.That(cut.Markup).Contains("Warranty ends, bought 14 March 2025");
+            await Assert.That(cut.FindAll("a[href^='Transactions#']")).Count().IsEqualTo(1);
+        }
+    }
+
+    [Test]
     public async Task Render_QuietDay_StillOffersAnEvent()
     {
         // Arrange

@@ -1,0 +1,81 @@
+@* The last day to return what a transaction bought, and when its warranty ends, each with a reminder before it.
+   Clearing a date takes it off. *@
+@using FinanceTracker.Contracts.Transactions
+
+<DialogBase TResponse="ChangePurchaseDates" Title="@PurchaseDatesText.ActionLabel(Transaction)"
+            ResponseConstructor="BuildResponse">
+    <Content>
+        <div class="ft-purchase-dates">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Bought at @Transaction.Description on @PurchaseDatesText.Day(BoughtOn)
+            </MudText>
+            <MudDatePicker @bind-Date="_returnBy" Label="Return by" Clearable="true" MinDate="@BoughtOnDate"
+                           HelperText="@ReturnByHelp"/>
+            <MudDatePicker @bind-Date="_warrantyUntil" Label="Warranty until" Clearable="true"
+                           MinDate="@BoughtOnDate" HelperText="Optional, you're notified a month before"/>
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    private DateTime? _returnBy;
+    private DateTime? _warrantyUntil;
+
+    /// <summary>
+    /// The transaction it was bought with.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+
+    /// <summary>
+    /// The day it was bought where the user is, the earliest either date can be.
+    /// </summary>
+    private DateOnly BoughtOn => DateOnly.FromDateTime(Transaction.TransactionTime.ToLocalTime());
+
+    /// <summary>
+    /// <see cref="BoughtOn"/> as the pickers take it.
+    /// </summary>
+    private DateTime BoughtOnDate => BoughtOn.ToDateTime(TimeOnly.MinValue);
+
+    /// <summary>
+    /// Says when the reminder comes.
+    /// </summary>
+    private static string ReturnByHelp =>
+        $"Optional, you're notified {ChangePurchaseDates.ReturnByReminderDays} days before";
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _returnBy = Transaction.ReturnBy?.ToDateTime(TimeOnly.MinValue);
+        _warrantyUntil = Transaction.WarrantyUntil?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    /// <summary>
+    /// Gives what the dialog closes with, the pickers stopping a day before it was bought.
+    /// </summary>
+    private Task<ChangePurchaseDates?> BuildResponse()
+    {
+        ChangePurchaseDates request = new()
+        {
+            ReturnBy = DayOf(_returnBy),
+            WarrantyUntil = DayOf(_warrantyUntil)
+        };
+
+        return Task.FromResult<ChangePurchaseDates?>(request);
+    }
+
+    /// <summary>
+    /// The day picked, null for none.
+    /// </summary>
+    /// <param name="picked">What the picker holds.</param>
+    private static DateOnly? DayOf(DateTime? picked)
+    {
+        if (picked is not { } value)
+        {
+            return null;
+        }
+
+        return DateOnly.FromDateTime(value);
+    }
+
+}

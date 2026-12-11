@@ -498,4 +498,21 @@ public static partial class LoggerMessages
     public static partial void LogPushDeviceChangedHands(this ILogger logger, Guid deviceId, Guid previousUserId,
         Guid userId);
 
+    /// <summary>
+    /// Logs at information <c>Re-encrypted {count} document files with encryption key {keyId}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="keyId">The key's id.</param>
+    [LoggerMessage(LogLevel.Information, "Re-encrypted {count} document files with encryption key {keyId}")]
+    public static partial void LogDocumentFilesReencrypted(this ILogger logger, int count, int keyId);
+
+    /// <summary>
+    /// Logs at warning <c>Removed job {job}, this build has no {jobType}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="job">The job's name.</param>
+    /// <param name="jobType">The class it was stored with.</param>
+    [LoggerMessage(LogLevel.Warning, "Removed job {job}, this build has no {jobType}")]
+    public static partial void LogUnloadableJobRemoved(this ILogger logger, string job, string jobType);
 }

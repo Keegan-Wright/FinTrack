@@ -17,14 +17,6 @@ namespace FinanceTracker.Infrastructure.Common.Encryption;
 public class ColumnEncryptionService : IColumnEncryptionService
 {
     /// <summary>
-    /// The AES-GCM nonce's size, in bytes.
-    /// </summary>
-    private const int NonceSize = 12;
-    /// <summary>
-    /// The AES-GCM tag's size, in bytes.
-    /// </summary>
-    private const int TagSize = 16;
-    /// <summary>
     /// Separates a stored value's key id from its ciphertext.
     /// </summary>
     private const char KeyIdSeparator = ':';
@@ -34,45 +26,23 @@ public class ColumnEncryptionService : IColumnEncryptionService
     private static readonly byte[] BlindIndexKeyInfo = "FinTrack blind index v1"u8.ToArray();
     private static readonly byte[] RowIntegrityKeyInfo = "FinTrack row integrity v1"u8.ToArray();
 
-    private readonly Dictionary<int, byte[]> _encryptionKeys;
-    private readonly byte[] _blindIndexKey;
-    private readonly Dictionary<int, byte[]> _rowIntegrityKeys;
+    private readonly DerivedKeyring _encryptionKeys;
+    private readonly DerivedKeyring _blindIndexKeys;
+    private readonly DerivedKeyring _rowIntegrityKeys;
 
     /// <param name="encryptionConfiguration">The keyring.</param>
+    /// <exception cref="ArgumentException">The current key isn't in the keyring, or a key is the wrong size.
+    /// </exception>
     public ColumnEncryptionService(EncryptionConfiguration encryptionConfiguration)
     {
-        ArgumentNullException.ThrowIfNull(encryptionConfiguration);
-
-        if (!encryptionConfiguration.Keys.ContainsKey(encryptionConfiguration.CurrentKeyId))
-        {
-            throw new ArgumentException(
-                $"The current encryption key {encryptionConfiguration.CurrentKeyId} isn't in the keyring.",
-                nameof(encryptionConfiguration));
-        }
-
-        foreach ((int id, byte[] key) in encryptionConfiguration.Keys)
-        {
-            if (key.Length != EncryptionConfiguration.KeySize)
-            {
-                throw new ArgumentException(
-                    $"Encryption key {id} must be {EncryptionConfiguration.KeySize} bytes.",
-                    nameof(encryptionConfiguration));
-            }
-        }
-
-        CurrentKeyId = encryptionConfiguration.CurrentKeyId;
-        _encryptionKeys = encryptionConfiguration.Keys.ToDictionary(
-            static x => x.Key,
-            static x => DeriveKey(x.Value, EncryptionKeyInfo));
-        _blindIndexKey = DeriveKey(encryptionConfiguration.Keys[CurrentKeyId], BlindIndexKeyInfo);
-        _rowIntegrityKeys = encryptionConfiguration.Keys.ToDictionary(
-            static x => x.Key,
-            static x => DeriveKey(x.Value, RowIntegrityKeyInfo));
+        _encryptionKeys = new DerivedKeyring(encryptionConfiguration, EncryptionKeyInfo);
+        _blindIndexKeys = new DerivedKeyring(encryptionConfiguration, BlindIndexKeyInfo);
+        _rowIntegrityKeys = new DerivedKeyring(encryptionConfiguration, RowIntegrityKeyInfo);
         KeyringFingerprint = ComputeFingerprint(encryptionConfiguration);
     }
 
     /// <inheritdoc/>
-    public int CurrentKeyId { get; }
+    public int CurrentKeyId => _encryptionKeys.CurrentKeyId;
 
     /// <inheritdoc/>
     public string KeyringFingerprint { get; }
@@ -87,16 +57,10 @@ public class ColumnEncryptionService : IColumnEncryptionService
         }
 
         byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
-        byte[] payload = new byte[NonceSize + plainBytes.Length + TagSize];
-        Span<byte> nonce = payload.AsSpan(0, NonceSize);
-        Span<byte> cipherBytes = payload.AsSpan(NonceSize, plainBytes.Length);
-        Span<byte> tag = payload.AsSpan(NonceSize + plainBytes.Length, TagSize);
-
-        RandomNumberGenerator.Fill(nonce);
+        byte[] payload = new byte[plainBytes.Length + AesGcmPayload.Overhead];
         try
         {
-            using AesGcm aes = new(_encryptionKeys[CurrentKeyId], TagSize);
-            aes.Encrypt(nonce, plainBytes, cipherBytes, tag);
+            AesGcmPayload.Seal(_encryptionKeys.Current, plainBytes, payload, associatedData: []);
         }
         finally
         {
@@ -125,10 +89,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
             throw new CryptographicException("The value isn't in the encrypted format.");
         }
 
-        if (!_encryptionKeys.TryGetValue(keyId, out byte[]? key))
-        {
-            throw new CryptographicException($"The value was encrypted with key {keyId}, which isn't in the keyring.");
-        }
+        byte[] key = _encryptionKeys.For(keyId, "value");
 
         byte[] payload;
         try
@@ -140,21 +101,9 @@ public class ColumnEncryptionService : IColumnEncryptionService
             throw new CryptographicException("The value isn't in the encrypted format.", ex);
         }
 
-        if (payload.Length < NonceSize + TagSize)
-        {
-            throw new CryptographicException("The value isn't in the encrypted format.");
-        }
-
-        int cipherLength = payload.Length - NonceSize - TagSize;
-        byte[] plainBytes = new byte[cipherLength];
+        byte[] plainBytes = AesGcmPayload.Open(key, payload, associatedData: [], "value");
         try
         {
-            using AesGcm aes = new(key, TagSize);
-            aes.Decrypt(
-                payload.AsSpan(0, NonceSize),
-                payload.AsSpan(NonceSize, cipherLength),
-                payload.AsSpan(NonceSize + cipherLength, TagSize),
-                plainBytes);
             return FromPlainText<T>(Encoding.UTF8.GetString(plainBytes));
         }
         finally
@@ -170,7 +119,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
         byte[] valueBytes = Encoding.UTF8.GetBytes(value);
         try
         {
-            return Convert.ToBase64String(HMACSHA256.HashData(_blindIndexKey, valueBytes));
+            return Convert.ToBase64String(HMACSHA256.HashData(_blindIndexKeys.Current, valueBytes));
         }
         finally
         {
@@ -182,7 +131,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
     public string ComputeRowTag(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        byte[] tag = HMACSHA256.HashData(_rowIntegrityKeys[CurrentKeyId], content);
+        byte[] tag = HMACSHA256.HashData(_rowIntegrityKeys.Current, content);
         return string.Create(CultureInfo.InvariantCulture,
             $"{CurrentKeyId}{KeyIdSeparator}{Convert.ToBase64String(tag)}");
     }
@@ -196,7 +145,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
         int separator = tag.IndexOf(KeyIdSeparator, StringComparison.Ordinal);
         if (separator <= 0 ||
             !int.TryParse(tag.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out int keyId) ||
-            !_rowIntegrityKeys.TryGetValue(keyId, out byte[]? key))
+            _rowIntegrityKeys.Find(keyId) is not { } key)
         {
             return false;
         }
@@ -213,15 +162,6 @@ public class ColumnEncryptionService : IColumnEncryptionService
 
         return CryptographicOperations.FixedTimeEquals(given, HMACSHA256.HashData(key, content));
     }
-
-    /// <summary>
-    /// A key for one use derived from a keyring key with HKDF-SHA256, so encryption and blind indexes never share a
-    /// key. No salt, as RFC 5869 allows when the keyring key is already uniformly random.
-    /// </summary>
-    /// <param name="keyringKey">The keyring key.</param>
-    /// <param name="info">What the key is for.</param>
-    private static byte[] DeriveKey(byte[] keyringKey, byte[] info) =>
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, keyringKey, EncryptionConfiguration.KeySize, salt: [], info);
 
     /// <summary>
     /// A hash of the keyring, which identifies it without revealing it.

@@ -1,0 +1,240 @@
+@page "/Documents"
+@* Every transaction with documents kept with it, or a day to return what was bought by or its warranty's end
+   (IDocumentsService). Those still returnable or under warranty first, ending soonest first, then the rest newest
+   first. Narrowed to some kinds of document and a search. Documents and dates open in the same dialogs as on the
+   transactions page. *@
+@using FinanceTracker.Client.Components.Documents
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Documents
+@using FinanceTracker.Contracts.Transactions
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IDocumentsService DocumentsService
+@inject ITransactionsService TransactionsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Documents</PageTitle>
+<PageHeader Title="Documents" Subtitle="Receipts, warranties and support chats kept with your payments">
+    <Actions>
+        @if (_documented.Count > 0)
+        {
+            <SearchField @bind-Value="_search" Placeholder="Search documents"/>
+        }
+    </Actions>
+</PageHeader>
+
+<LoadingFrame Loading="@_loading" Message="Gathering your documents" MinHeight="320" Cover="false">
+    @if (!_loading)
+    {
+        <div class="ft-stack">
+            @if (_documented.Count == 0)
+            {
+                <Section Title="Nothing kept yet">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        On a payment in Transactions, choose Add a document or Add return or warranty from its menu.
+                    </MudText>
+                </Section>
+            }
+            else
+            {
+                <MudChipSet T="DocumentKind" @bind-SelectedValues="_kinds" SelectionMode="SelectionMode.MultiSelection"
+                            CheckMark="true" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                            aria-label="Show only some kinds of document">
+                    @foreach (DocumentKind kind in Enum.GetValues<DocumentKind>())
+                    {
+                        <MudChip T="DocumentKind" Value="@kind" Text="@DocumentText.Label(kind)"/>
+                    }
+                </MudChipSet>
+
+                @if (Covered.Count > 0)
+                {
+                    <Section Title="Still covered" Caption="Can be returned or under warranty, ending soonest first">
+                        <div class="ft-list">
+                            @foreach (DocumentedTransaction documented in Covered)
+                            {
+                                <div class="ft-list__row" @key="documented.Transaction.TransactionId">
+                                    <DocumentedTransactionRow Documented="@documented"
+                                                              OnShowDocuments="@(() => ShowDocumentsAsync(documented))"
+                                                              OnChangeDates="@(() => ChangeDatesAsync(documented))"/>
+                                </div>
+                            }
+                        </div>
+                    </Section>
+                }
+
+                @if (Rest.Count > 0)
+                {
+                    <Section Title="@RestTitle" Caption="Newest first">
+                        <div class="ft-list">
+                            @foreach (DocumentedTransaction documented in Rest)
+                            {
+                                <div class="ft-list__row" @key="documented.Transaction.TransactionId">
+                                    <DocumentedTransactionRow Documented="@documented"
+                                                              OnShowDocuments="@(() => ShowDocumentsAsync(documented))"
+                                                              OnChangeDates="@(() => ChangeDatesAsync(documented))"/>
+                                </div>
+                            }
+                        </div>
+                    </Section>
+                }
+
+                @if (Shown.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing matches.</MudText>
+                }
+            }
+        </div>
+    }
+</LoadingFrame>
+
+@code {
+
+    private List<DocumentedTransaction> _documented = [];
+    private bool _loading = true;
+    private bool _loaded;
+    private string _search = string.Empty;
+
+    // No kind chosen shows every kind
+    private IReadOnlyCollection<DocumentKind> _kinds = [];
+
+    /// <summary>
+    /// The user's today.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// What the kind and search leave.
+    /// </summary>
+    private List<DocumentedTransaction> Shown => DocumentsList.Filter(_documented, _kinds, _search);
+
+    /// <summary>
+    /// Those still returnable or under warranty.
+    /// </summary>
+    private List<DocumentedTransaction> Covered => DocumentsList.StillCovered(Shown, Today);
+
+    /// <summary>
+    /// The rest.
+    /// </summary>
+    private List<DocumentedTransaction> Rest => DocumentsList.Others(Shown, Today);
+
+    /// <summary>
+    /// <c>Everything else</c> under those still covered, <c>Kept</c> when there are none.
+    /// </summary>
+    private string RestTitle
+    {
+        get
+        {
+            if (Covered.Count > 0)
+            {
+                return "Everything else";
+            }
+
+            return "Kept";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        // The prerender shows the spinner, the browser loads the list once it's interactive
+        if (RendererInfo.IsInteractive && !_loaded)
+        {
+            _loaded = true;
+            await LoadAsync();
+            _loading = false;
+        }
+    }
+
+    /// <summary>
+    /// Shows what a sync changed, e.g. a transaction someone shared.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads every transaction with documents or dates.
+    /// </summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _documented = await DocumentsService.GetDocumentedTransactionsAsync(PageCancellation);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user left the page
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't get your documents, try again", Severity.Error);
+        }
+    }
+
+    /// <summary>
+    /// Shows a transaction's documents, where they're added, changed and deleted, and reads the list again after
+    /// each change.
+    /// </summary>
+    private async Task ShowDocumentsAsync(DocumentedTransaction documented)
+    {
+        var parameters = new DialogParameters<DocumentsDialog>
+        {
+            { x => x.Transaction, documented.Transaction },
+            { x => x.OnChanged, EventCallback.Factory.Create(this, LoadAsync) }
+        };
+
+        // The provider's defaults give it the close button
+        await DialogService.ShowAsync<DocumentsDialog>(null, parameters);
+    }
+
+    /// <summary>
+    /// Asks for a transaction's return and warranty days, then saves them.
+    /// </summary>
+    private async Task ChangeDatesAsync(DocumentedTransaction documented)
+    {
+        var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, documented.Transaction } };
+        IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not ChangePurchaseDates request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await TransactionsService.ChangePurchaseDatesAsync(documented.Transaction.TransactionId, request,
+                PageCancellation);
+            await LoadAsync();
+            Snackbar.Add("Return and warranty dates saved", Severity.Success);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the dates, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

@@ -27,7 +27,9 @@ internal sealed class TransactionReader(TimeProvider timeProvider, IReadOnlyDict
             Bill = transaction.Bill?.BillName,
             Debt = transaction.Debt?.DebtName,
             Splits = SplitsOf(transaction),
-            Note = transaction.Note
+            Note = transaction.Note,
+            ReturnBy = transaction.ReturnBy,
+            WarrantyUntil = transaction.WarrantyUntil
         };
     }
 

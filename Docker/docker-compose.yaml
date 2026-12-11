@@ -103,6 +103,12 @@ services:
       # PYROSCOPE_PROFILING_EXCEPTION_ENABLED: "true"
     expose:
       - 8080
+    # Photos and PDFs kept with transactions, encrypted. Back this up with the database, see the backups docs
+    volumes:
+      - type: "volume"
+        target: "/documents"
+        source: "FinTrack-Documents"
+        read_only: false
     depends_on:
       fintrack-postgres:
         condition: "service_healthy"
@@ -119,4 +125,6 @@ networks:
     external: true
 volumes:
   FinTrack-Postgres-data:
+    driver: "local"
+  FinTrack-Documents:
     driver: "local"

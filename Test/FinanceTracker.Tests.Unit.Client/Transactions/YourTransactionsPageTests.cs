@@ -33,6 +33,7 @@ public class YourTransactionsPageTests : ComponentTestBase
     private readonly IMoneyOwedService _moneyOwedService = Substitute.For<IMoneyOwedService>();
     private readonly ISavedViewsService _savedViewsService = Substitute.For<ISavedViewsService>();
     private readonly IBulkChangesService _bulkChangesService = Substitute.For<IBulkChangesService>();
+    private readonly IDocumentsService _documentsService = Substitute.For<IDocumentsService>();
     private readonly ApplicationState _applicationState = new();
     private readonly List<IBrowserViewportObserver> _viewportObservers = [];
 
@@ -67,6 +68,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddSingleton(_savedViewsService);
         Services.AddSingleton(_bulkChangesService);
+        Services.AddSingleton(_documentsService);
         Services.AddScoped<IValidator<SaveSavedView>, SaveSavedViewValidator>();
         Services.AddSingleton(Substitute.For<IHouseholdMemberService>());
         Services.AddScoped<IValidator<ExpectMoneyBack>, ExpectMoneyBackValidator>();
@@ -619,6 +621,116 @@ public class YourTransactionsPageTests : ComponentTestBase
             Arg.Is<ChangeTransactionNote>(static x => x.Note == "Birthday present"), Arg.Any<CancellationToken>());
         cut.WaitForState(() => cut.FindAll(".ft-transactions__note").Any(static x =>
             x.TextContent.Trim() == "Birthday present"));
+    }
+
+    [Test]
+    public async Task ReturnOrWarranty_Saved_ShowsTheDatesOnTheRow()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Transaction shop = TransactionListTests.Transaction("Supermarket", -49.99m);
+        Show(shop);
+        _transactionsService.ChangePurchaseDatesAsync(shop.TransactionId, Arg.Any<ChangePurchaseDates>(),
+                Arg.Any<CancellationToken>())
+            .Returns(TransactionListTests.Transaction("Supermarket", -49.99m, id: shop.TransactionId,
+                returnBy: new DateOnly(2026, 11, 3)));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        Task changing = await RowMenu.StartAsync(cut, popovers, "Supermarket", "Add return or warranty");
+        dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        await changing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await _transactionsService.Received(1).ChangePurchaseDatesAsync(shop.TransactionId,
+            Arg.Any<ChangePurchaseDates>(), Arg.Any<CancellationToken>());
+        cut.WaitForState(() => cut.Markup.Contains("Return by 3 Nov 2026", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Document_Added_ShowsWhatItIsOnTheRow()
+    {
+        // Arrange
+        Transaction shop = TransactionListTests.Transaction("Supermarket", -49.99m);
+        Show(shop);
+        _documentsService.GetDocumentsAsync(shop.TransactionId, Arg.Any<CancellationToken>()).Returns([]);
+        _documentsService.AddDocumentAsync(shop.TransactionId, FinanceTracker.Contracts.Documents.DocumentKind.Receipt,
+                "till.pdf", Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(new FinanceTracker.Contracts.Documents.Document
+            {
+                Id = Guid.NewGuid(),
+                TransactionId = shop.TransactionId,
+                FileName = "till.pdf",
+                ContentType = "application/pdf",
+                Size = 2048,
+                CanDelete = true
+            });
+        _transactionsService.GetTransactionAsync(shop.TransactionId, Arg.Any<CancellationToken>())
+            .Returns(TransactionListTests.Transaction("Supermarket", -49.99m, id: shop.TransactionId,
+                documentCount: 1));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        await RowMenu.StartAsync(cut, popovers, "Supermarket", "Add a document");
+        dialogs.WaitForState(() => dialogs.Markup.Contains("No documents yet.", StringComparison.Ordinal));
+        dialogs.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>()
+            .UploadFiles(InputFileContent.CreateFromText("%PDF-1.7", "till.pdf", contentType: "application/pdf"));
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".mud-chip").Any(static x => x.TextContent.Trim() == "Receipt"));
+        await _transactionsService.Received(1).GetTransactionAsync(shop.TransactionId, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Menu_Pending_DoesntOfferDocuments()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -20m, pending: true));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> pending = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(pending.Select(static x => x.Text)).DoesNotContain("Add a document");
+    }
+
+    [Test]
+    public async Task Menu_SharedReadOnlyWithDocuments_OffersToLookAtThem()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -20m, isReadOnly: true, sharedBy: "Sam Taylor",
+            documentCount: 2));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).Contains("Documents (2)");
+    }
+
+    [Test]
+    public async Task Menu_MoneyIn_DoesntOfferReturnOrWarranty()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", 20m));
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Supermarket");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).DoesNotContain("Add return or warranty");
     }
 
     [Test]

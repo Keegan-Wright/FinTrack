@@ -102,7 +102,8 @@ GPU (December 2026):
 | `qwen3.5:9b` | Off | 84% | 1 second | 6 GB |
 | `granite4.2:3b` | Off | 77% | 1 second | 4 GB |
 
-The top three are too close to tell apart. The questions are about made up data, so yours may go differently. Now and
+The top three are too close to tell apart. Both `qwen3.5` models can see images too, so they also read the text of
+receipts that are photos, see [Text from receipts](../using/documents.md#text-from-receipts). The questions are about made up data, so yours may go differently. Now and
 then a model finishes without answering, so ask again.
 
 Where a model can answer with or without thinking, each chat has a **Think first** switch, on to start with. Turning it
@@ -140,6 +141,8 @@ FinTrack won't start with a setting it can't use, such as chat on with no endpoi
 
 - Chats are stored encrypted, with the same keys as the rest of your data, and kept until the user deletes them.
 - Chats are in the user's backup.
+- The text read from receipts is stored encrypted with the document, in the core tables, so it stays searchable if you
+  go back to the image without AI. Each user's receipts are read with their own model, once.
 - Logs and traces have how long models took and how many tokens, never what was asked or answered.
 - Answers never contain links, images or HTML. Text from banks and payers reaches the model, so this keeps anything
   hidden in it from sending data out through an answer.

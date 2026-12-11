@@ -30,7 +30,7 @@
     else
     {
         <MudSelect T="string" Value="@Selected" ValueChanged="@ChangeAsync" Disabled="@_busy" Label="Answers come from"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
+                   HelperText="@ReceiptsHelp" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
             <MudSelectItem T="string" Value="@InstallDefault">@($"The default, {_models.Default}")</MudSelectItem>
             @foreach (AiModel model in _models.Models)
             {
@@ -55,6 +55,23 @@
     /// What's chosen.
     /// </summary>
     private string Selected => _models?.Chosen ?? InstallDefault;
+
+    /// <summary>
+    /// Whether the model in use reads receipts that are photos, as well as answering.
+    /// </summary>
+    private string ReceiptsHelp
+    {
+        get
+        {
+            AiModel? current = _models?.Models.FirstOrDefault(x => x.Name == _models.Current);
+            if (current is { CanSeeImages: true })
+            {
+                return "It also reads the text of your receipts, so you can search for what you bought.";
+            }
+
+            return "It can't see photos, so only receipts that are PDFs have their text read.";
+        }
+    }
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()

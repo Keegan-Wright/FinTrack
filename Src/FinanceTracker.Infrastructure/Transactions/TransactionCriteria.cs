@@ -41,6 +41,11 @@ internal sealed record TransactionCriteria(
 
     private TimeZoneInfo _timeZone = TimeZoneInfo.Utc;
 
+    /// <summary>
+    /// The text read from each transaction's documents, by transaction, see <see cref="WithDocumentTextsAsync"/>.
+    /// </summary>
+    private ILookup<Guid, string>? _documentTexts;
+
     public static TransactionCriteria From(FilterTransactions filter) => new(filter.AccountIds, filter.ProviderIds,
         filter.Types, filter.Categories, filter.Tags, filter.SearchTerm, filter.FromDate, filter.ToDate,
         filter.BillIds, filter.DebtIds, filter.SavingsGoalIds);
@@ -66,6 +71,31 @@ internal sealed record TransactionCriteria(
             .ToListAsync(cancellationToken);
 
         return this with { _savingsGoals = goals, _timeZone = timeZone };
+    }
+
+    /// <summary>
+    /// Loads the text read from the documents on transactions the user sees, e.g. a receipt's items, which a search
+    /// looks in too. Only loaded when there's something to search for.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="view">What the user sees.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    public async Task<TransactionCriteria> WithDocumentTextsAsync(FinanceTrackerContext context, AccountsInView view,
+        CancellationToken cancellationToken)
+    {
+        if (SearchTerm is null)
+        {
+            return this;
+        }
+
+        IQueryable<BankTransaction> transactions = context.BankTransactions.InView(view);
+
+        List<KeyValuePair<Guid, string>> texts = await context.Documents.AsNoTracking()
+            .Where(x => x.Text != null && transactions.Any(t => t.Id == x.TransactionId))
+            .Select(static x => new KeyValuePair<Guid, string>(x.TransactionId, x.Text!))
+            .ToListAsync(cancellationToken);
+
+        return this with { _documentTexts = texts.ToLookup(static x => x.Key, static x => x.Value) };
     }
 
     /// <param name="query">The query.</param>
@@ -109,14 +139,31 @@ internal sealed record TransactionCriteria(
     }
 
     /// <summary>
-    /// Whether the description or the note contains <paramref name="term"/>, in any case.
+    /// Whether the description, the note or the text read from one of the transaction's documents contains
+    /// <paramref name="term"/>, in any case.
     /// </summary>
+    /// <param name="transaction">The transaction.</param>
     /// <param name="description">What the user is shown of the description.</param>
-    /// <param name="note">The note, null for none.</param>
     /// <param name="term">What's searched for.</param>
-    private static bool Mentions(string description, string? note, string term) =>
-        description.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
-        note?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true;
+    private bool Mentions(ITransactionFacts transaction, string description, string term)
+    {
+        if (description.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+        {
+            return true;
+        }
+
+        if (transaction.Note?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true)
+        {
+            return true;
+        }
+
+        if (_documentTexts is null)
+        {
+            return false;
+        }
+
+        return _documentTexts[transaction.Id].Any(x => x.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+    }
 
     /// <summary>
     /// Filters on encrypted columns, which can only be compared once decrypted.
@@ -139,7 +186,7 @@ internal sealed record TransactionCriteria(
             return false;
         }
 
-        if (SearchTerm is not null && !Mentions(view.DescriptionOf(transaction), transaction.Note, SearchTerm))
+        if (SearchTerm is not null && !Mentions(transaction, view.DescriptionOf(transaction), SearchTerm))
         {
             return false;
         }

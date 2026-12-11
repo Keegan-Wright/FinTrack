@@ -419,6 +419,51 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Documents_ShowsWhatTheyAre_AndClosesToShowThem()
+    {
+        // Arrange
+        bool shown = false;
+        await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m, documentCount: 2),
+            onShowDocuments: () => shown = true);
+        string markup = _provider.Markup;
+
+        // Act
+        Button("Documents (2)").Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(markup).Contains("Receipt");
+            await Assert.That(shown).IsTrue();
+            await Assert.That(_provider.FindAll(".ft-details")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task ReturnOrWarranty_ShowsTheDates_AndClosesToAskThePage()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        bool change = false;
+        await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m,
+                returnBy: new DateOnly(2026, 11, 3), warrantyUntil: new DateOnly(2028, 10, 4)),
+            onChangePurchaseDates: () => change = true);
+        string markup = _provider.Markup;
+
+        // Act
+        Button("Edit return or warranty").Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(markup).Contains("3 November 2026");
+            await Assert.That(markup).Contains("4 October 2028");
+            await Assert.That(change).IsTrue();
+            await Assert.That(_provider.FindAll(".ft-details")).IsEmpty();
+        }
+    }
+
+    [Test]
     public async Task Render_MoneyIn_DoesNotOfferExpectingMoneyBack()
     {
         // Act
@@ -489,7 +534,8 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     private async Task OpenAsync(Transaction transaction, Action<TransferAction>? onTransferAction = null,
         Action? onAddTags = null, Action? onCreateRule = null, Func<string, Task<Transaction?>>? onHide = null,
         Action? onPayDebt = null, Action? onSplit = null, Action? onUnsplit = null, Action? onExpectMoneyBack = null,
-        Action? onRemoveTags = null, Action? onEditNote = null, Action? onPayIntoAsset = null)
+        Action? onRemoveTags = null, Action? onEditNote = null, Action? onPayIntoAsset = null,
+        Action? onChangePurchaseDates = null, Action? onShowDocuments = null)
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
@@ -506,7 +552,12 @@ public class TransactionDetailsDialogTests : ComponentTestBase
             { x => x.OnPayIntoAsset, EventCallback.Factory.Create(this, onPayIntoAsset ?? (() => { })) },
             { x => x.OnSplit, EventCallback.Factory.Create(this, onSplit ?? (() => { })) },
             { x => x.OnUnsplit, EventCallback.Factory.Create(this, onUnsplit ?? (() => { })) },
-            { x => x.OnExpectMoneyBack, EventCallback.Factory.Create(this, onExpectMoneyBack ?? (() => { })) }
+            { x => x.OnExpectMoneyBack, EventCallback.Factory.Create(this, onExpectMoneyBack ?? (() => { })) },
+            {
+                x => x.OnChangePurchaseDates,
+                EventCallback.Factory.Create(this, onChangePurchaseDates ?? (() => { }))
+            },
+            { x => x.OnShowDocuments, EventCallback.Factory.Create(this, onShowDocuments ?? (() => { })) }
         };
 
         await _provider.InvokeAsync(() => dialogService.ShowAsync<TransactionDetailsDialog>(null, parameters));

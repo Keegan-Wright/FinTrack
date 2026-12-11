@@ -265,10 +265,25 @@
                                             @InterestText.ActionLabel(context.Item)
                                         </MudMenuItem>
                                     }
+                                    @if (PurchaseDatesText.Offered(context.Item))
+                                    {
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.AssignmentReturn"
+                                                     OnClick="@(() => ChangePurchaseDatesAsync(context.Item))">
+                                            @PurchaseDatesText.ActionLabel(context.Item)
+                                        </MudMenuItem>
+                                    }
                                     @* Their rules run on any account they can change, a shared one too *@
                                     <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
                                         Create rule from this
+                                    </MudMenuItem>
+                                }
+                                @* Anyone who sees it sees its documents, only who can change it adds them *@
+                                @if (DocumentText.Offered(context.Item))
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Description"
+                                                 OnClick="@(() => ShowDocumentsAsync(context.Item))">
+                                        @DocumentText.ActionLabel(context.Item)
                                     </MudMenuItem>
                                 }
                                 @* The user's own expectation, so a transaction they can't change can have one *@
@@ -668,6 +683,11 @@
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
             { x => x.OnPayIntoAsset, EventCallback.Factory.Create(this, () => PayIntoAssetAsync(transaction)) },
             { x => x.OnChangeInterest, EventCallback.Factory.Create(this, () => ChangeInterestAsync(transaction)) },
+            {
+                x => x.OnChangePurchaseDates,
+                EventCallback.Factory.Create(this, () => ChangePurchaseDatesAsync(transaction))
+            },
+            { x => x.OnShowDocuments, EventCallback.Factory.Create(this, () => ShowDocumentsAsync(transaction)) },
             {
                 x => x.OnExpectMoneyBack,
                 EventCallback.Factory.Create(this, () => ExpectMoneyBackAsync(transaction))
@@ -1136,6 +1156,80 @@
         finally
         {
             SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Sets the last day to return what a transaction bought, and its warranty's end, from the dialog, or clears them.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task ChangePurchaseDatesAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, transaction } };
+        IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not ChangePurchaseDates request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            Transaction updated = await TransactionsService.ChangePurchaseDatesAsync(transaction.TransactionId,
+                request, PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add("Return and warranty dates saved", Severity.Success);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the dates, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Shows a transaction's documents, where they're added and deleted. Its row is shown again after each change, for
+    /// its count.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task ShowDocumentsAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<DocumentsDialog>
+        {
+            { x => x.Transaction, transaction },
+            { x => x.OnChanged, EventCallback.Factory.Create(this, () => RefreshAsync(transaction)) }
+        };
+
+        // The provider's defaults give it the close button
+        await DialogService.ShowAsync<DocumentsDialog>(null, parameters);
+    }
+
+    /// <summary>
+    /// Fetches a transaction again and shows it as it is now. Left as it was when it can't be fetched.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task RefreshAsync(Transaction transaction)
+    {
+        try
+        {
+            await ReplaceAsync(await TransactionsService.GetTransactionAsync(transaction.TransactionId,
+                PageCancellation));
+        }
+        catch (Exception)
+        {
+            // Shown again with the next search
         }
     }
 

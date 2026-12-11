@@ -45,11 +45,13 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
     }
 
     [Test]
-    [Arguments("""["completion","tools","thinking"]""", true, true)]
-    [Arguments("""["completion","tools"]""", true, false)]
-    [Arguments("""["completion"]""", false, false)]
-    [Arguments("[]", false, false)]
-    public async Task GetAbilitiesAsync_GoesByTheModelsCapabilities(string capabilities, bool tools, bool thinking)
+    [Arguments("""["completion","tools","thinking"]""", true, true, false)]
+    [Arguments("""["completion","tools"]""", true, false, false)]
+    [Arguments("""["completion","vision","tools","thinking"]""", true, true, true)]
+    [Arguments("""["completion"]""", false, false, false)]
+    [Arguments("[]", false, false, false)]
+    public async Task GetAbilitiesAsync_GoesByTheModelsCapabilities(string capabilities, bool tools, bool thinking,
+        bool vision)
     {
         // Arrange
         _ollama.Answer("/api/show", $$"""{"details":{},"model_info":{},"capabilities":{{capabilities}}}""");
@@ -58,7 +60,7 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
         AiModelAbilities abilities = await _ollama.Provider().GetAbilitiesAsync("qwen3:8b", CancellationToken);
 
         // Assert
-        await Assert.That(abilities).IsEqualTo(new AiModelAbilities(tools, thinking));
+        await Assert.That(abilities).IsEqualTo(new AiModelAbilities(tools, thinking, vision));
     }
 
     [Test]
@@ -155,6 +157,29 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
                 await Assert.That(sent.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32())
                     .IsEqualTo(8192);
             }
+        }
+    }
+
+    [Test]
+    public async Task CreateChatClient_Photo_GoesAsAnImageOfTheMessage()
+    {
+        // Arrange
+        _ollama.Answer("/api/chat", Answer);
+        using IChatClient client = _ollama.Provider().CreateChatClient("qwen3.5:9b", think: false);
+        byte[] photo = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+
+        // Act
+        await client.GetResponseAsync(
+            [new ChatMessage(ChatRole.User, [new TextContent("Read this receipt."), new DataContent(photo, "image/jpeg")])],
+            cancellationToken: CancellationToken);
+
+        // Assert
+        using JsonDocument sent = JsonDocument.Parse(_ollama.Requests.Single());
+        JsonElement message = sent.RootElement.GetProperty("messages")[0];
+        using (Assert.Multiple())
+        {
+            await Assert.That(message.GetProperty("content").GetString()).IsEqualTo("Read this receipt.");
+            await Assert.That(message.GetProperty("images")[0].GetString()).IsEqualTo(Convert.ToBase64String(photo));
         }
     }
 

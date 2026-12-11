@@ -102,7 +102,9 @@ public partial class Program
 #if FINTRACK_AI
         await app.MigrateAiDatabaseAsync();
 #endif
+        await app.RotateEncryptionKeysAsync();
         await app.EnsureAdminAsync();
+        await app.RemoveUnloadableJobsAsync();
 
         app.UseAppVersionHeader();
         app.MapDefaultEndpoints();

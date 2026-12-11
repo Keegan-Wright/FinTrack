@@ -42,6 +42,12 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
     public FakeTrueLayer TrueLayer { get; } = new();
 
     /// <summary>
+    /// The folder the app keeps documents' files in for the session, deleted after it.
+    /// </summary>
+    public string DocumentsFolder { get; } =
+        Path.Combine(Path.GetTempPath(), $"fintrack-test-documents-{Guid.NewGuid():N}");
+
+    /// <summary>
     /// The OIDC provider the app's single sign on goes to, see <see cref="FakeOidcProvider"/>.
     /// </summary>
     public FakeOidcProvider Oidc { get; } = new();
@@ -128,7 +134,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
             .WithEnvironment(FinTrackEnvironment.OidcAuthority, Oidc.Issuer)
             .WithEnvironment(FinTrackEnvironment.OidcClientId, FakeOidcProvider.ClientId)
             .WithEnvironment(FinTrackEnvironment.OidcClientSecret, FakeOidcProvider.ClientSecret)
-            .WithEnvironment(FinTrackEnvironment.OidcAllowHttp, "true");
+            .WithEnvironment(FinTrackEnvironment.OidcAllowHttp, "true")
+            // Not the folder a locally run app keeps its documents in
+            .WithEnvironment(FinTrackEnvironment.DocumentsPath, DocumentsFolder);
 #if FINTRACK_AI
         // A real Ollama only when models are being evaluated, see AiEvaluationTests
         builder.CreateResourceBuilder(web)
@@ -183,6 +191,11 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+        if (Directory.Exists(DocumentsFolder))
+        {
+            Directory.Delete(DocumentsFolder, recursive: true);
+        }
+
         TrueLayer.Dispose();
         Oidc.Dispose();
 #if FINTRACK_AI

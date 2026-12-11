@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -41,6 +42,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly INetWorthService _netWorthService;
     private readonly IAssetsService _assetsService;
     private readonly ITaxYearService _taxYearService;
+    private readonly IDocumentsService _documentsService;
     private readonly TimeProvider _timeProvider;
     private readonly IEnumerable<IBackupSection> _sections;
 
@@ -63,6 +65,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="netWorthService">Gives net worth.</param>
     /// <param name="assetsService">Gives the assets.</param>
     /// <param name="taxYearService">Gives the tax year and its allowances.</param>
+    /// <param name="documentsService">Gives the documents kept with transactions and their files.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="sections">The modules' own data, each in its own file.</param>
     public BackupWriter(IAccountService accountService, ITransactionsService transactionsService,
@@ -73,7 +76,8 @@ public sealed class BackupWriter : IBackupWriter
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
-        ITaxYearService taxYearService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
+        ITaxYearService taxYearService, IDocumentsService documentsService, TimeProvider timeProvider,
+        IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;
@@ -94,14 +98,16 @@ public sealed class BackupWriter : IBackupWriter
         _netWorthService = netWorthService;
         _assetsService = assetsService;
         _taxYearService = taxYearService;
+        _documentsService = documentsService;
         _timeProvider = timeProvider;
         _sections = sections;
     }
 
     /// <inheritdoc/>
-    public async Task WriteAsync(Stream destination, string? password, CancellationToken cancellationToken)
+    public async Task WriteAsync(Stream destination, ExportBackup backup, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(backup);
 
         DateTimeOffset exportedAt = _timeProvider.GetUtcNow();
         Dictionary<string, int> files = [];
@@ -110,7 +116,7 @@ public sealed class BackupWriter : IBackupWriter
         // HTTP response refuses
         await using ZipArchive archive = await ZipArchive.CreateAsync(destination, ZipArchiveMode.Create,
             leaveOpen: true, entryNameEncoding: null, cancellationToken);
-        BackupZip zip = new(archive, password);
+        BackupZip zip = new(archive, backup.Password);
 
         // Accounts without their transactions, which have a file of their own
         files["accounts.json"] = await WriteListAsync(zip, "accounts.json",
@@ -201,6 +207,12 @@ public sealed class BackupWriter : IBackupWriter
         files["balance-history.json"] = await WriteListAsync(zip, "balance-history.json",
             _netWorthService.GetBalanceHistoriesAsync(from: null, cancellationToken), cancellationToken);
 
+        // Only when asked for, as the files can make it much bigger
+        if (backup.IncludeDocuments)
+        {
+            files["documents.json"] = await WriteDocumentsAsync(zip, cancellationToken);
+        }
+
         foreach (IBackupSection section in _sections)
         {
             BackupSectionData data = await section.ReadAsync(cancellationToken);
@@ -241,6 +253,71 @@ public sealed class BackupWriter : IBackupWriter
         await using Stream entry = await zip.OpenEntryAsync(name, cancellationToken);
         await JsonSerializer.SerializeAsync(entry, record, Json, cancellationToken);
         return 1;
+    }
+
+    /// <summary>
+    /// Writes the documents on the transactions in the backup to <c>documents.json</c>, and each one's file, as it was
+    /// added and under its own name, in <see cref="BackupDocument.Folder"/>.
+    /// </summary>
+    /// <param name="zip">The backup.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many documents it holds.</returns>
+    private async Task<int> WriteDocumentsAsync(BackupZip zip, CancellationToken cancellationToken)
+    {
+        List<Document> documents = (await _documentsService.GetDocumentedTransactionsAsync(cancellationToken))
+            .SelectMany(static x => x.Documents)
+            .ToList();
+
+        List<BackupDocument> listed = [];
+        HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
+        foreach (Document document in documents)
+        {
+            string path = UniquePath(document.FileName, taken);
+
+            // Photos and PDFs are compressed already
+            await using (Stream entry = await zip.OpenEntryAsync(path, CompressionLevel.NoCompression,
+                             cancellationToken))
+            {
+                await _documentsService.WriteDocumentFileAsync(document.Id, entry, cancellationToken);
+            }
+
+            listed.Add(new BackupDocument
+            {
+                Id = document.Id,
+                TransactionId = document.TransactionId,
+                Kind = document.Kind,
+                FileName = document.FileName,
+                ContentType = document.ContentType,
+                AddedAt = document.AddedAt,
+                AddedBy = document.AddedBy,
+                Text = document.Text,
+                File = path
+            });
+        }
+
+        return await WriteListAsync(zip, "documents.json", listed.ToAsyncEnumerable(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Where a document's file goes in the zip, under its own name, numbered when another has the name already, e.g.
+    /// <c>documents/till (2).jpg</c>.
+    /// </summary>
+    /// <param name="fileName">The document's file name, without folders as it's kept.</param>
+    /// <param name="taken">The paths given so far, which this one joins.</param>
+    private static string UniquePath(string fileName, HashSet<string> taken)
+    {
+        string path = $"{BackupDocument.Folder}/{fileName}";
+        string name = Path.GetFileNameWithoutExtension(fileName);
+        string extension = Path.GetExtension(fileName);
+        int number = 1;
+        while (taken.Contains(path))
+        {
+            number++;
+            path = $"{BackupDocument.Folder}/{name} ({number}){extension}";
+        }
+
+        taken.Add(path);
+        return path;
     }
 
     /// <param name="zip">The backup.</param>

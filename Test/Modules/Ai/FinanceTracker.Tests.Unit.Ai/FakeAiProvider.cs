@@ -18,8 +18,8 @@ public sealed class FakeAiProvider : IAiProvider
     /// </summary>
     public bool Down { get; set; }
 
-    public void Install(string model, bool tools = true, bool thinking = false) =>
-        _models[model] = new AiModelAbilities(tools, thinking);
+    public void Install(string model, bool tools = true, bool thinking = false, bool vision = false) =>
+        _models[model] = new AiModelAbilities(tools, thinking, vision);
 
     public void Remove(string model) => _models.Remove(model);
 

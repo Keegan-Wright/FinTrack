@@ -69,6 +69,14 @@
                     your sign in password are never in it.
                 </MudText>
 
+                <div>
+                    <MudSwitch T="bool" @bind-Value="_includeDocuments" Color="Color.Primary"
+                               Label="Include documents"/>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        The photos and PDFs kept with your transactions. They can make the backup much bigger.
+                    </MudText>
+                </div>
+
                 <MudSwitch T="bool" @bind-Value="_protectBackup" Color="Color.Primary"
                            Label="Protect with a password"/>
 
@@ -163,6 +171,7 @@
     private bool _downloadingStatement;
     private bool _downloadingBackup;
     private bool _protectBackup;
+    private bool _includeDocuments;
     private ExportBackup _backup = new();
     private MudForm? _backupForm;
 
@@ -253,7 +262,7 @@
     /// </summary>
     private async Task DownloadBackupAsync()
     {
-        ExportBackup request = new();
+        ExportBackup request = new() { IncludeDocuments = _includeDocuments };
         if (_protectBackup)
         {
             await _backupForm!.ValidateAsync();
@@ -262,7 +271,12 @@
                 return;
             }
 
-            request = new ExportBackup { Password = _backup.Password, ConfirmPassword = _backup.ConfirmPassword };
+            request = new ExportBackup
+            {
+                Password = _backup.Password,
+                ConfirmPassword = _backup.ConfirmPassword,
+                IncludeDocuments = _includeDocuments
+            };
         }
 
         _downloadingBackup = true;

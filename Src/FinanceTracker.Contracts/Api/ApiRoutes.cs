@@ -142,6 +142,12 @@ public static class ApiRoutes
     public const string ForecastScenarios = "api/forecast/scenarios";
 
     /// <summary>
+    /// <see cref="Services.IDocumentsService"/>, a document and its file. A transaction's are under
+    /// <see cref="Transactions"/>.
+    /// </summary>
+    public const string Documents = "api/documents";
+
+    /// <summary>
     /// <see cref="Services.ITaxYearService"/>.
     /// </summary>
     public const string TaxYear = "api/tax-year";

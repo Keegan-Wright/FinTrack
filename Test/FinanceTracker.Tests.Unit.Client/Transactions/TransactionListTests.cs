@@ -1,5 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Components.Transactions;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Tests.Unit.Client.Transactions;
@@ -105,15 +106,20 @@ public class TransactionListTests : ComponentTestBase
     internal static Transaction Transaction(string description, decimal amount, bool pending = false,
         TransactionTransfer? transfer = null, string category = "PURCHASE", TransactionBill? bill = null,
         TransactionDebt? debt = null, List<TransactionSplitPart>? splits = null, Guid? id = null,
-        string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null) => new()
+        string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null, DateOnly? returnBy = null,
+        DateOnly? warrantyUntil = null, int documentCount = 0, List<DocumentKind>? documentKinds = null,
+        DateTime? at = null) => new()
     {
+        DocumentKinds = documentKinds ?? Enumerable.Repeat(DocumentKind.Receipt, documentCount).ToList(),
+        ReturnBy = returnBy,
+        WarrantyUntil = warrantyUntil,
         TransactionId = id ?? Guid.NewGuid(),
         Description = description,
         TransactionType = amount < 0 ? "Debit" : "Credit",
         TransactionCategory = category,
         Amount = amount,
         Currency = "GBP",
-        TransactionTime = new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
+        TransactionTime = at ?? new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
         Pending = pending,
         Tags = [],
         AccountName = "Current",

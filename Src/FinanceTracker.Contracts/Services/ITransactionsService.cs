@@ -89,6 +89,24 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Sets the last days what one of the user's purchases can be returned and is under warranty, each with a
+    /// reminder before it. Nulls clear them.
+    /// </summary>
+    /// <returns>The transaction as it is now.</returns>
+    /// <exception cref="InvalidOperationException">The user can't change a transaction with
+    /// <paramref name="transactionId"/>, it's money in, or a date is before the day it was bought.</exception>
+    Task<Transaction> ChangePurchaseDatesAsync(Guid transactionId, ChangePurchaseDates request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One transaction the user sees, their own or one on an account shared with them, e.g. to show it again after
+    /// a document is added.
+    /// </summary>
+    /// <exception cref="NotFoundException">The user sees no transaction with <paramref name="transactionId"/>.
+    /// </exception>
+    Task<Transaction> GetTransactionAsync(Guid transactionId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The user's accounts, for the account filter.
     /// </summary>
     IAsyncEnumerable<TransactionAccountFilter> GetAccountsForTransactionFiltersAsync(

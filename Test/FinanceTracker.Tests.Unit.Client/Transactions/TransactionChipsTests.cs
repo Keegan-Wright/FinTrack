@@ -1,5 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Components.Transactions;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Tests.Unit.Client.Transactions;
@@ -211,5 +212,43 @@ public class TransactionChipsTests : ComponentTestBase
             await Assert.That(chip.Text).IsEqualTo("Split 2 ways");
             await Assert.That(chip.Title).IsEqualTo("Split into £60.00 Groceries, £40.00 untagged");
         }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task For_ReturnAndWarrantyDates_AreShownOnThePhoneListToo(bool linksOnly)
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Transaction transaction = TransactionListTests.Transaction("ELECTRICALS", -49.99m,
+            returnBy: new DateOnly(2026, 11, 3), warrantyUntil: new DateOnly(2028, 10, 4));
+
+        // Act
+        IReadOnlyList<TransactionChip> chips = TransactionChips.For(transaction, linksOnly);
+
+        // Assert
+        await Assert.That(chips.Select(static x => (x.Text, x.Title ?? string.Empty))).IsEquivalentTo(
+            [
+                ("Return by 3 Nov 2026", "The last day to return it is 3 November 2026"),
+                ("Warranty to 4 Oct 2028", "Under warranty until 4 October 2028")
+            ],
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task For_Documents_SaysWhatTheyAreOnThePhoneListToo(bool linksOnly)
+    {
+        // Arrange
+        Transaction transaction = TransactionListTests.Transaction("ELECTRICALS", -49.99m,
+            documentKinds: [DocumentKind.Warranty, DocumentKind.Receipt, DocumentKind.Warranty]);
+
+        // Act
+        IReadOnlyList<TransactionChip> chips = TransactionChips.For(transaction, linksOnly);
+
+        // Assert
+        await Assert.That(chips.Select(static x => x.Text)).IsEquivalentTo(["Receipt, warranty"]);
     }
 }

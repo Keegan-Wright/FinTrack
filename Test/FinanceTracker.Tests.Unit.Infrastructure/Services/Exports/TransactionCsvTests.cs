@@ -9,7 +9,7 @@ public class TransactionCsvTests : UnitTestBase
 {
     internal const string Header =
         "Date,Account,Description,Amount,Currency,Type,Category,Tags,Pending,Transfer,Transfer with,Bill,Debt," +
-        "Savings goals,Split,Note";
+        "Savings goals,Split,Note,Return by,Warranty until";
 
     [Test]
     public async Task Write_StartsWithAByteOrderMarkAndAHeaderNamingEachColumn()
@@ -37,7 +37,7 @@ public class TransactionCsvTests : UnitTestBase
 
         // Assert
         await Assert.That(row)
-            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,");
+            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,,,");
     }
 
     [Test]
@@ -197,6 +197,24 @@ public class TransactionCsvTests : UnitTestBase
         }
     }
 
+    [Test]
+    public async Task Row_WritesTheReturnAndWarrantyDatesAsTheAppsCultureDoes()
+    {
+        // Arrange
+        Transaction transaction = Transaction("ELECTRICALS", -249.99m, returnBy: new DateOnly(2026, 11, 3),
+            warrantyUntil: new DateOnly(2028, 10, 4));
+
+        // Act
+        string row = await RowAsync(transaction, TimeZoneInfo.Utc);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(Column(row, "Return by")).IsEqualTo("03/11/2026");
+            await Assert.That(Column(row, "Warranty until")).IsEqualTo("04/10/2028");
+        }
+    }
+
     /// <summary>
     /// The field under <paramref name="column"/> in <paramref name="row"/>, for rows whose fields have no commas.
     /// </summary>
@@ -240,8 +258,10 @@ public class TransactionCsvTests : UnitTestBase
         TransferState? transfer = null, bool pending = false, DateTime? at = null, TransactionBill? bill = null,
         TransactionDebt? debt = null, List<TransactionSavingsGoal>? savingsGoals = null,
         List<TransactionSplitPart>? splits = null, string? transferAccount = null,
-        string? transferHouseholdMember = null) => new()
+        string? transferHouseholdMember = null, DateOnly? returnBy = null, DateOnly? warrantyUntil = null) => new()
     {
+        ReturnBy = returnBy,
+        WarrantyUntil = warrantyUntil,
         Bill = bill,
         Debt = debt,
         SavingsGoals = savingsGoals ?? [],

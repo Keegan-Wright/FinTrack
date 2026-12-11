@@ -101,7 +101,8 @@ public sealed class AiModelService(ICurrentUser currentUser,
         {
             Name = model.Name,
             ParameterSize = model.ParameterSize,
-            CanThink = abilities.Thinking
+            CanThink = abilities.Thinking,
+            CanSeeImages = abilities.Vision
         };
     }
 

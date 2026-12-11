@@ -78,6 +78,46 @@ public class CalendarTextTests
             }))
             .IsEqualTo(expected);
 
+    [Test]
+    [Arguments(CalendarPurchaseDate.ReturnBy, "Last day to return it, bought 2 May 2026")]
+    [Arguments(CalendarPurchaseDate.WarrantyEnds, "Warranty ends, bought 2 May 2026")]
+    public async Task PurchaseDate_SaysWhichDateItIsAndWhenItWasBought(CalendarPurchaseDate kind, string expected)
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        // Act
+        string text = CalendarText.PurchaseDate(Purchase(kind));
+
+        // Assert
+        await Assert.That(text).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(CalendarPurchaseDate.ReturnBy, Icons.Material.Outlined.AssignmentReturn)]
+    [Arguments(CalendarPurchaseDate.WarrantyEnds, Icons.Material.Outlined.VerifiedUser)]
+    public async Task PurchaseIcon_IsTheDatesOwn(CalendarPurchaseDate kind, string expected) =>
+        await Assert.That(CalendarText.PurchaseIcon(kind)).IsEqualTo(expected);
+
+    [Test]
+    public async Task PurchaseLink_OpensTheTransactionsOnTheDayItWasBought_SearchingForIt()
+    {
+        // Act
+        string link = CalendarText.PurchaseLink(Purchase(CalendarPurchaseDate.ReturnBy));
+
+        // Assert
+        await Assert.That(link).IsEqualTo("Transactions#from=2026-05-02&to=2026-05-02&text=ELECTRICALS");
+    }
+
+    private static CalendarPurchaseItem Purchase(CalendarPurchaseDate kind) => new()
+    {
+        TransactionId = Guid.NewGuid(),
+        Description = "ELECTRICALS",
+        Paid = 49.99m,
+        BoughtOn = new DateOnly(2026, 5, 2),
+        Kind = kind
+    };
+
     internal static CalendarEventItem Event(string title = "Birthday", decimal? target = null,
         string? goalName = null, decimal? saved = null, bool yearly = true, string? notes = null) => new()
     {

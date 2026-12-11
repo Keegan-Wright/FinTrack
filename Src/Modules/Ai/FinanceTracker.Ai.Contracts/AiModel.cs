@@ -19,4 +19,9 @@ public sealed class AiModel
     /// Whether it can be told to think before it answers, or not to.
     /// </summary>
     public bool CanThink { get; init; }
+
+    /// <summary>
+    /// Whether it can see images, so it can read the text of receipts that are photos.
+    /// </summary>
+    public bool CanSeeImages { get; init; }
 }

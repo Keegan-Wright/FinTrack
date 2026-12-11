@@ -119,6 +119,10 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         // What the user writes about it, or a rule gives it
         builder.Property(x => x.Note).Encrypted();
         builder.Property(x => x.InterestChosen).Encrypted();
+
+        // What was bought, null when there's none, so those with dates are found without decrypting the rest
+        builder.Property(x => x.ReturnBy).Encrypted();
+        builder.Property(x => x.WarrantyUntil).Encrypted();
         builder.Ignore(x => x.IsInterest);
     }
 }

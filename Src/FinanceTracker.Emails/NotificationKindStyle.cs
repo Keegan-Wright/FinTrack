@@ -47,6 +47,8 @@ public static class NotificationKindStyle
         NotificationKind.SettleUpPaymentSeen => "Settle up",
         NotificationKind.AssetValueDue => "Net worth",
         NotificationKind.MortgageDealEnds => "Debts",
+        NotificationKind.ReturnWindowCloses => "Purchases",
+        NotificationKind.WarrantyEnds => "Purchases",
         _ => "Notification"
     };
 
@@ -90,6 +92,8 @@ public static class NotificationKindStyle
         NotificationKind.SettleUpPaymentSeen => LightPalette.Primary,
         NotificationKind.AssetValueDue => LightPalette.Primary,
         NotificationKind.MortgageDealEnds => LightPalette.Primary,
+        NotificationKind.ReturnWindowCloses => LightPalette.Warning,
+        NotificationKind.WarrantyEnds => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

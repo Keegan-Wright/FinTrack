@@ -1,11 +1,13 @@
 using FinanceTracker.Client.Common.Components;
+using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Calendar;
+using FinanceTracker.Contracts.Transactions;
 using MudBlazor;
 
 namespace FinanceTracker.Client.Components.Calendar;
 
 /// <summary>
-/// How the user's events and debts' dates read in the calendar's day panel.
+/// How the user's events, debts' dates and purchases' dates read in the calendar's day panel.
 /// </summary>
 public static class CalendarText
 {
@@ -110,6 +112,60 @@ public static class CalendarText
         }
 
         return Color.Success;
+    }
+
+    /// <summary>
+    /// What a purchase's date is, e.g. <c>Last day to return it, bought 2 May 2026</c> or <c>Warranty ends, bought
+    /// 2 May 2024</c>.
+    /// </summary>
+    /// <param name="purchase">The purchase's date.</param>
+    public static string PurchaseDate(CalendarPurchaseItem purchase)
+    {
+        ArgumentNullException.ThrowIfNull(purchase);
+        string what = purchase.Kind == CalendarPurchaseDate.ReturnBy ? "Last day to return it" : "Warranty ends";
+        return $"{what}, bought {PurchaseDatesText.Day(purchase.BoughtOn)}";
+    }
+
+    /// <summary>
+    /// The icon a purchase's date shows with, a return arrow for the last day to return it, a shield for a warranty.
+    /// </summary>
+    /// <param name="kind">Which date it is.</param>
+    public static string PurchaseIcon(CalendarPurchaseDate kind)
+    {
+        if (kind == CalendarPurchaseDate.ReturnBy)
+        {
+            return Icons.Material.Outlined.AssignmentReturn;
+        }
+
+        return Icons.Material.Outlined.VerifiedUser;
+    }
+
+    /// <summary>
+    /// What a day's purchase date marker says to screen readers.
+    /// </summary>
+    /// <param name="kind">Which date it is.</param>
+    public static string PurchaseLabel(CalendarPurchaseDate kind)
+    {
+        if (kind == CalendarPurchaseDate.ReturnBy)
+        {
+            return "The last day to return something";
+        }
+
+        return "A warranty ends";
+    }
+
+    /// <summary>
+    /// The transactions page on the day it was bought, searching for it.
+    /// </summary>
+    /// <param name="purchase">The purchase's date.</param>
+    public static string PurchaseLink(CalendarPurchaseItem purchase)
+    {
+        ArgumentNullException.ThrowIfNull(purchase);
+        TransactionFilterLink link = new()
+        {
+            From = purchase.BoughtOn, To = purchase.BoughtOn, Text = purchase.Description
+        };
+        return $"Transactions{link.Write()}";
     }
 
     /// <summary>

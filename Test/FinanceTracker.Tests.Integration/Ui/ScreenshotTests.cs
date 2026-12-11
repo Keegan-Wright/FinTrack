@@ -1,9 +1,11 @@
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Tokens;
+using FinanceTracker.Contracts.Transactions;
 using CustomClassification = FinanceTracker.Domain.Classifications.CustomClassification;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
@@ -508,6 +510,44 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Documents_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the documents docs, the last three online shops, two still covered and one kept for its chat
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        List<(Guid Id, DateTime OccurredAt)> shops = await LatestAsync(user, "Online shop", 3);
+        ApiSession api = ApiFor(user);
+        IDocumentsService documents = api.Get<IDocumentsService>();
+        ITransactionsService transactions = api.Get<ITransactionsService>();
+        DateOnly today = DateOnly.FromDateTime(now);
+
+        await transactions.ChangePurchaseDatesAsync(shops[0].Id,
+            new ChangePurchaseDates { ReturnBy = today.AddDays(12) }, CancellationToken);
+        await AddPdfAsync(documents, shops[0].Id, DocumentKind.Receipt, "order confirmation.pdf");
+
+        await transactions.ChangePurchaseDatesAsync(shops[1].Id,
+            new ChangePurchaseDates { WarrantyUntil = today.AddYears(2) }, CancellationToken);
+        await AddPdfAsync(documents, shops[1].Id, DocumentKind.Receipt, "receipt.pdf");
+        await AddPdfAsync(documents, shops[1].Id, DocumentKind.Warranty, "warranty card.pdf");
+
+        await AddPdfAsync(documents, shops[2].Id, DocumentKind.Support, "support chat.pdf");
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Documents");
+        await page.GetByText("Still covered", new PageGetByTextOptions { Exact = true }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"documents-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task MonthlyReview_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the monthly review docs, the month just ended
@@ -568,6 +608,34 @@ public class ScreenshotTests : UiTestBase
     /// <summary>
     /// Tags each of the user's transactions whose description starts with one of <paramref name="tagIds"/>' keys.
     /// </summary>
+    /// <summary>
+    /// The user's latest <paramref name="count"/> transactions described <paramref name="description"/>, newest first.
+    /// </summary>
+    private async Task<List<(Guid Id, DateTime OccurredAt)>> LatestAsync(SignedInUser user, string description,
+        int count)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Guid userId = Scenario.UserMappings[user.Username];
+        // Descriptions are encrypted, so they're matched once read
+        List<BankTransaction> transactions = await context.BankTransactions.Where(x => x.UserId == userId)
+            .ToListAsync(CancellationToken);
+        return transactions.Where(x => x.Description == description)
+            .OrderByDescending(static x => x.OccurredAt)
+            .Take(count)
+            .Select(static x => (x.Id, x.OccurredAt))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Adds a one line PDF called <paramref name="fileName"/> to the transaction.
+    /// </summary>
+    private async Task AddPdfAsync(IDocumentsService documents, Guid transactionId, DocumentKind kind,
+        string fileName)
+    {
+        using MemoryStream pdf = new("%PDF-1.4\n%%EOF\n"u8.ToArray());
+        await documents.AddDocumentAsync(transactionId, kind, fileName, pdf, CancellationToken);
+    }
+
     private async Task TagByDescriptionAsync(SignedInUser user, Dictionary<string, Guid> tagIds)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);

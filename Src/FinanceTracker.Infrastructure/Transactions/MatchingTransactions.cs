@@ -26,6 +26,7 @@ internal static class MatchingTransactions
     {
         TransactionCriteria criteria = await TransactionCriteria.From(filter)
             .WithSavingsGoalsAsync(context, userId, timeZone, cancellationToken);
+        criteria = await criteria.WithDocumentTextsAsync(context, view, cancellationToken);
 
         List<TransactionFacts> facts = await TransactionFacts
             .Read(criteria.ApplyServerFilters(context.BankTransactions.InView(view), context, view))

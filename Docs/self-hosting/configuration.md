@@ -32,6 +32,15 @@ See [Encryption keys](encryption-keys.md).
 | `FINTRACK_ENCRYPTION_KEYS`, as `ENCRYPTION_KEYS` | Yes | Your keys, as `id:key` pairs separated by `;`. |
 | `FINTRACK_ENCRYPTION_CURRENT_KEY_ID`, as `ENCRYPTION_CURRENT_KEY_ID` | Yes | The key new values are encrypted with. |
 
+## Documents
+
+See [Documents](../using/documents.md). They're kept in the `FinTrack-Documents` volume, which needs backing up with the
+database, see [Backups](backups-and-upgrades.md#backups).
+
+| Setting | Required | Description |
+|---|---|---|
+| `DOCUMENTS_PATH` | No | The folder documents are kept in. The image sets it to `/documents`, where the compose file mounts the volume. Only change it with the volume. |
+
 ## Bank connection
 
 See [Your bank connection](open-banking.md).

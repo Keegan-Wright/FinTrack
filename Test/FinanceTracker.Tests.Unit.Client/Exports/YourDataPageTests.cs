@@ -147,6 +147,38 @@ public class YourDataPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task DownloadBackup_WithDocuments_AsksForThem()
+    {
+        // Arrange
+        IRenderedComponent<YourDataPage> cut = RenderPage();
+        await TurnOnAsync(cut, "Include documents");
+
+        // Act
+        await cut.InvokeAsync(() => DownloadButton(cut).Click());
+
+        // Assert
+        cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+        await _exportsService.Received(1).WriteBackupAsync(
+            Arg.Is<ExportBackup>(static x => x.IncludeDocuments && x.Password == null), Arg.Any<Stream>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DownloadBackup_LeavesDocumentsOutUnlessAsked()
+    {
+        // Arrange
+        IRenderedComponent<YourDataPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => DownloadButton(cut).Click());
+
+        // Assert
+        cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+        await _exportsService.Received(1).WriteBackupAsync(Arg.Is<ExportBackup>(static x => !x.IncludeDocuments),
+            Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task DownloadBackup_WhenItFails_SaysSoAndCanBeTriedAgain()
     {
         // Arrange
@@ -284,7 +316,11 @@ public class YourDataPageTests : ComponentTestBase
         Render<YourDataPage>(p => p.AddCascadingValue(_applicationState));
 
     private static Task ProtectAsync(IRenderedComponent<YourDataPage> cut) =>
-        cut.Find(".mud-switch input").ChangeAsync(new() { Value = true });
+        TurnOnAsync(cut, "Protect with a password");
+
+    private static Task TurnOnAsync(IRenderedComponent<YourDataPage> cut, string label) =>
+        cut.FindAll(".mud-switch").Single(x => x.TextContent.Trim() == label).QuerySelector("input")!
+            .ChangeAsync(new() { Value = true });
 
     private static IElement Field(IRenderedComponent<YourDataPage> cut, string label)
     {

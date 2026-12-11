@@ -111,6 +111,18 @@ public sealed partial record TransactionCsvRow
     [CsvColumn("Note", Index = 15)]
     public string Note { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The last day what was bought can be returned, empty for none.
+    /// </summary>
+    [CsvColumn("Return by", Index = 16)]
+    public string ReturnBy { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The last day what was bought is under warranty, empty for none.
+    /// </summary>
+    [CsvColumn("Warranty until", Index = 17)]
+    public string WarrantyUntil { get; init; } = string.Empty;
+
     /// <param name="transaction">The transaction.</param>
     /// <param name="timeZone">Where the user is, so a transaction falls on the day it was for them.</param>
     public static TransactionCsvRow From(Transaction transaction, TimeZoneInfo timeZone)
@@ -138,8 +150,24 @@ public sealed partial record TransactionCsvRow
             Debt = transaction.Debt?.DebtName ?? string.Empty,
             SavingsGoals = string.Join("; ", transaction.SavingsGoals.Select(static x => x.Name)),
             Split = string.Join("; ", transaction.Splits.Select(SplitPart)),
-            Note = transaction.Note ?? string.Empty
+            Note = transaction.Note ?? string.Empty,
+            ReturnBy = DayText(transaction.ReturnBy),
+            WarrantyUntil = DayText(transaction.WarrantyUntil)
         };
+    }
+
+    /// <summary>
+    /// A day written as <see cref="Date"/> is, empty for none.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static string DayText(DateOnly? day)
+    {
+        if (day is not { } value)
+        {
+            return string.Empty;
+        }
+
+        return value.ToString("d", CultureInfo.CurrentCulture);
     }
 
     /// <summary>

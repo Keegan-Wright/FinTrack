@@ -1,7 +1,8 @@
-namespace FinanceTracker.BackgroundJobs;
+namespace FinanceTracker.Infrastructure.Common.Automation;
 
 /// <summary>
-/// A job that runs on a schedule, and the schedule it starts with, see <see cref="ScheduledJobs"/>.
+/// A job that runs on a schedule, and the schedule it starts with. The app and each module list theirs, and each is
+/// declared to Quartz with <see cref="JobSchedules.Configure"/>.
 /// </summary>
 /// <param name="Function">The job's name, as Quartz knows it.</param>
 /// <param name="Description">What it does, shown on the automation page.</param>

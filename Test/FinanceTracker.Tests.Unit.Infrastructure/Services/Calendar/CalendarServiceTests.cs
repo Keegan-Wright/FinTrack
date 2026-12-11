@@ -528,6 +528,47 @@ public class CalendarServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task GetMonthItemsAsync_PlacesTheLastDayToReturnAndTheWarrantysEnd()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("kettle", "main",
+                new TransactionDetailsFaker().Generate() with
+                {
+                    Description = "ELECTRICALS", Amount = -49.99m, Type = TransactionType.Debit,
+                    OccurredAt = new DateTime(2026, 5, 2, 12, 0, 0, DateTimeKind.Utc)
+                }));
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            BankTransaction kettle = await context.BankTransactions
+                .SingleAsync(x => x.Id == Scenario.TransactionMappings["kettle"], CancellationToken);
+            kettle.ChangePurchaseDates(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30), TimeZoneInfo.Utc);
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        CalendarService subject = BuildSubject();
+
+        // Act
+        List<CalendarItems> june = await subject.GetMonthItemsAsync(6, 2026, CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        CalendarPurchaseItem returnBy = june.Single(x => x.Date.Day == 1).PurchaseDates.Single();
+        CalendarPurchaseItem warranty = june.Single(x => x.Date.Day == 30).PurchaseDates.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(returnBy.Kind).IsEqualTo(CalendarPurchaseDate.ReturnBy);
+            await Assert.That(returnBy.Description).IsEqualTo("ELECTRICALS");
+            await Assert.That(returnBy.Paid).IsEqualTo(49.99m);
+            await Assert.That(returnBy.BoughtOn).IsEqualTo(new DateOnly(2026, 5, 2));
+            await Assert.That(warranty.Kind).IsEqualTo(CalendarPurchaseDate.WarrantyEnds);
+            await Assert.That(june.Sum(x => x.PurchaseDates.Count())).IsEqualTo(2);
+        }
+    }
+
     private static SaveCalendarEvent Birthday(string title = "Birthday") => new()
     {
         Title = title,
