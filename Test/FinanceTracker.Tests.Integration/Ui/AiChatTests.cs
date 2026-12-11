@@ -1,4 +1,5 @@
 using System.Net;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
@@ -133,6 +134,77 @@ public class AiChatTests : UiTestBase
             await WaitUntilInteractiveAsync(page);
         }
 
+        await Assert.That(BrowserErrors).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task RuleAskedFor_OpensDraftedInTheEditor_SavedOnlyByTheUser(ScreenSize screen)
+    {
+        // Arrange
+        string question = $"Never count the corner shop as a transfer ({screen.Name})";
+        App.Ollama.AnswerWithTool(question, "draft_rule", new
+        {
+            conditions = new[] { new { field = "Counterparty", @operator = "Contains", value = "corner shop" } },
+            transfer = false
+        }, "I've drafted that rule, check and save it from the button below.");
+        SignedInUser user = await RegisterWithAiAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Ai");
+        await AskAsync(page, question);
+
+        // Act
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Check and save the rule" }).ClickAsync();
+
+        // Assert, opened filled in and previewed, saved only once the user saves it
+        await Assertions.Expect(page.GetByText("This rule was drafted for you")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Applying it wouldn't change any of your transactions."))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByLabel("Name", new PageGetByLabelOptions { Exact = true }))
+            .ToHaveValueAsync("corner shop");
+        await Assertions.Expect(page.GetByLabel("Text", new PageGetByLabelOptions { Exact = true }))
+            .ToHaveValueAsync("corner shop");
+        await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
+        await Assert.That(await RuleCountAsync(user)).IsEqualTo(0);
+
+        await Button(page, "Save").ClickAsync();
+        await Assertions.Expect(page.GetByText("corner shop saved")).ToBeVisibleAsync();
+        await Assert.That(await RuleCountAsync(user)).IsEqualTo(1);
+        await Assert.That(BrowserErrors).IsEmpty();
+    }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task ViewAskedFor_OpensTheTransactionsAskingToSaveIt_SavedOnlyByTheUser(ScreenSize screen)
+    {
+        // Arrange
+        string question = $"Keep my coffee this month as a view ({screen.Name})";
+        App.Ollama.AnswerWithTool(question, "draft_saved_view", new
+        {
+            name = "Coffee",
+            text = "coffee",
+            period = "this-month"
+        }, "I've drafted that view, check and save it from the button below.");
+        SignedInUser user = await RegisterWithAiAsync();
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Ai");
+        await AskAsync(page, question);
+
+        // Act
+        await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Check and save the view" }).ClickAsync();
+
+        // Assert, the filters on and the name offered, saved only once the user saves it
+        ILocator dialog = page.GetByRole(AriaRole.Dialog);
+        await Assertions.Expect(dialog).ToContainTextAsync("Save this drafted view");
+        await Assertions.Expect(dialog.GetByRole(AriaRole.Textbox)).ToHaveValueAsync("Coffee");
+        await Assert.That(page.Url).DoesNotContain("saveAs");
+        await Assert.That(page.Url).Contains("period=this-month");
+        await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
+        await Assert.That(await ViewCountAsync(user)).IsEqualTo(0);
+
+        await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "OK", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Saved Coffee")).ToBeVisibleAsync();
+        await Assert.That(await ViewCountAsync(user)).IsEqualTo(1);
         await Assert.That(BrowserErrors).IsEmpty();
     }
 
@@ -546,4 +618,16 @@ public class AiChatTests : UiTestBase
     private AiChatApiClient Chat(SignedInUser user) => new(Http(user));
 
     private AiConversationApiClient Conversations(SignedInUser user) => new(Http(user));
+
+    /// <summary>
+    /// How many rules the user has, read over the API.
+    /// </summary>
+    private async Task<int> RuleCountAsync(SignedInUser user) =>
+        await ApiFor(user).Get<IRulesService>().GetRulesAsync(CancellationToken).CountAsync(CancellationToken);
+
+    /// <summary>
+    /// How many saved views the user has, read over the API.
+    /// </summary>
+    private async Task<int> ViewCountAsync(SignedInUser user) =>
+        (await ApiFor(user).Get<ISavedViewsService>().GetSavedViewsAsync(CancellationToken)).Count;
 }

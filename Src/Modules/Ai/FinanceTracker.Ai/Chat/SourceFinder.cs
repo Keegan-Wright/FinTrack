@@ -16,6 +16,12 @@ internal sealed class SourceFinder
     private const string LinkProperty = "link";
 
     /// <summary>
+    /// The property of a tool's result saying what a button opening its link says, see
+    /// <see cref="AiSource.OpenLabel"/>.
+    /// </summary>
+    private const string OpenLabelProperty = "openLabel";
+
+    /// <summary>
     /// The properties holding what was found, or how many transactions there were.
     /// </summary>
     private static readonly HashSet<string> FoundProperties =
@@ -53,7 +59,21 @@ internal sealed class SourceFinder
             return null;
         }
 
-        return new AiSource(name, path, details, SourceData.From(json), FoundNothing(json));
+        return new AiSource(name, path, details, SourceData.From(json), FoundNothing(json), OpenLabelIn(json));
+    }
+
+    /// <summary>
+    /// What a button opening a result's link says, null when it has none.
+    /// </summary>
+    /// <param name="json">The result.</param>
+    private static string? OpenLabelIn(JsonElement json)
+    {
+        if (json.TryGetProperty(OpenLabelProperty, out JsonElement label) && label.ValueKind == JsonValueKind.String)
+        {
+            return label.GetString();
+        }
+
+        return null;
     }
 
     /// <summary>

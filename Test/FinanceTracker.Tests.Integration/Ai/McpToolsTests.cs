@@ -64,7 +64,13 @@ public class McpToolsTests : McpTestBase
             },
             ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
             ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
-            ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-06-15" }
+            ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-06-15" },
+            ["draft_rule"] = new()
+            {
+                ["conditions"] = new[] { new { field = "Counterparty", @operator = "Contains", value = "grocer" } },
+                ["transfer"] = false
+            },
+            ["draft_saved_view"] = new() { ["name"] = "Groceries", ["text"] = "grocer" }
         };
         IList<McpClientTool> tools = await _client.ListToolsAsync(cancellationToken: CancellationToken);
 

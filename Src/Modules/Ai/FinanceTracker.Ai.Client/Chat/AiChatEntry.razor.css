@@ -33,6 +33,13 @@
     min-width: 0;
 }
 
+/* Pages the answer sends the user on to, e.g. a drafted rule to check and save */
+.ai-entry__opens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .ai-entry__progress {
     display: flex;
     align-items: center;

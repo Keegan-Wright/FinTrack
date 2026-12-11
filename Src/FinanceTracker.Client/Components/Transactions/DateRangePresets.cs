@@ -1,4 +1,5 @@
 using FinanceTracker.Client.Components.TaxYears;
+using FinanceTracker.Contracts.Transactions;
 using MudBlazor;
 
 namespace FinanceTracker.Client.Components.Transactions;
@@ -37,12 +38,12 @@ public static class DateRangePresets
         [
             new PresetDateRange(ActiveTransactionFilters.RecentPeriod, "Last 30 days", day.AddDays(-ActiveTransactionFilters.RecentDays),
                 day),
-            new PresetDateRange("this-month", "This month", monthStart, day),
-            new PresetDateRange("last-month", "Last month", monthStart.AddMonths(-1), monthStart.AddDays(-1)),
-            new PresetDateRange("last-3-months", "Last 3 months", day.AddMonths(-3), day),
-            new PresetDateRange("this-year", "This year", new DateTime(day.Year, 1, 1), day),
-            new PresetDateRange("this-tax-year", "This tax year", Day(TaxYearDates.Start(taxYear)), day),
-            new PresetDateRange("last-tax-year", "Last tax year", Day(TaxYearDates.Start(taxYear - 1)),
+            new PresetDateRange(TransactionFilterPeriods.ThisMonth, "This month", monthStart, day),
+            new PresetDateRange(TransactionFilterPeriods.LastMonth, "Last month", monthStart.AddMonths(-1), monthStart.AddDays(-1)),
+            new PresetDateRange(TransactionFilterPeriods.Last3Months, "Last 3 months", day.AddMonths(-3), day),
+            new PresetDateRange(TransactionFilterPeriods.ThisYear, "This year", new DateTime(day.Year, 1, 1), day),
+            new PresetDateRange(TransactionFilterPeriods.ThisTaxYear, "This tax year", Day(TaxYearDates.Start(taxYear)), day),
+            new PresetDateRange(TransactionFilterPeriods.LastTaxYear, "Last tax year", Day(TaxYearDates.Start(taxYear - 1)),
                 Day(TaxYearDates.End(taxYear - 1)))
         ];
     }

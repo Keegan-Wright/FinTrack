@@ -17,6 +17,13 @@ public class SaveSavedView
     public const int MaxLinkLength = 2000;
 
     /// <summary>
+    /// The transactions page's query parameter naming a drafted view, e.g. one an AI drafted from what the user asked
+    /// for. The page opens with the address's filters and asks to save them as a view with this name, which the user
+    /// can change or cancel.
+    /// </summary>
+    public const string DraftNameParameter = "saveAs";
+
+    /// <summary>
     /// What it's called.
     /// </summary>
     public string Name { get; set; } = string.Empty;

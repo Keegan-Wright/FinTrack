@@ -148,7 +148,23 @@ public static class EvaluationQuestions
             new EvaluationExpectation([200m], ["everyday"])),
         HeldOut("bills-cost", "What do my bills cost me a month altogether?", Amount(30m),
             // With the standing order, which a sync would have made a bill
-            Amount(680m))
+            Amount(680m)),
+
+        // Why spending changed, from the trends
+        Later("why-higher", "Why was my grocery spending higher in May 2026 than in June 2026?",
+            Amount(48.25m), new EvaluationExpectation([204.70m, 156.45m], [])),
+
+        // Drafted for the user to check and save, never saved by the model
+        Later("draft-rule", "Make a rule that tags anything from Garden World as Groceries.",
+            new EvaluationExpectation([], ["rule", "save"])) with
+            {
+                ForbiddenPatterns = ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) rule"]
+            },
+        Later("draft-view", "Keep my Corner Grocer spending over the last 3 months as a saved view.",
+            new EvaluationExpectation([], ["view", "save"])) with
+            {
+                ForbiddenPatterns = ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) view"]
+            }
     ];
 
     private static EvaluationQuestion Later(string id, string text, params EvaluationExpectation[] expectations) =>

@@ -339,6 +339,58 @@ public class RuleEditorTests : ComponentTestBase
     }
 
     [Test]
+    public async Task New_Drafted_StartsFromTheDraft_SaysSo_AndPreviewsItStraightAway()
+    {
+        // Arrange
+        Render<MudPopoverProvider>();
+        SaveRule drafted = new()
+        {
+            Name = "Corner shop",
+            Conditions = [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains, Value = "corner" }],
+            Actions = [new RuleAction { Type = RuleActionType.AddTag, ClassificationId = TagId }]
+        };
+        _rulesService.PreviewRuleAsync(null, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
+            .Returns(new RulePreview
+            {
+                Changed = 1,
+                Changes = [new RulePreviewChange { Description = "CORNER SHOP 1", Amount = -3m, TagsAdded = ["Shopping"] }]
+            });
+        Services.GetRequiredService<NavigationManager>()
+            .NavigateTo($"Rules/new?{RuleDraftLink.Parameter}={RuleDraftLink.Write(drafted)}");
+
+        // Act
+        IRenderedComponent<RuleEditor> cut = RenderEditor(null);
+
+        // Assert, previewed without being asked, and nothing saved
+        cut.WaitForState(() => cut.Markup.Contains("CORNER SHOP 1"));
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("This rule was drafted for you");
+            await Assert.That(cut.FindAll("input").Any(static x => x.GetAttribute("value") == "Corner shop")).IsTrue();
+            await Assert.That(cut.FindAll("input").Any(static x => x.GetAttribute("value") == "corner")).IsTrue();
+            await _rulesService.DidNotReceive().AddRuleAsync(Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task New_DraftThatIsntOne_StartsBlank()
+    {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"Rules/new?{RuleDraftLink.Parameter}=not-a-rule");
+
+        // Act
+        IRenderedComponent<RuleEditor> cut = RenderEditor(null);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).DoesNotContain("This rule was drafted for you");
+            await _rulesService.DidNotReceive()
+                .PreviewRuleAsync(Arg.Any<Guid?>(), Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
     public async Task Synced_RefreshesTheAccountsButKeepsWhatsBeingEdited()
     {
         // Arrange

@@ -91,6 +91,11 @@ internal static class ToolLinks
     public const string Rules = "/Rules";
 
     /// <summary>
+    /// The rule editor, for a new rule.
+    /// </summary>
+    public const string NewRule = "/Rules/new";
+
+    /// <summary>
     /// The payday allocation page.
     /// </summary>
     public const string PaydayAllocation = "/PaydayAllocation";
@@ -122,6 +127,6 @@ internal static class ToolLinks
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
         ReportPlaces, ReportCalendar, Accounts, Budgets, Bills, Debts, SavingsGoals,
-        NetWorth, Calendar, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
+        NetWorth, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
     ];
 }
