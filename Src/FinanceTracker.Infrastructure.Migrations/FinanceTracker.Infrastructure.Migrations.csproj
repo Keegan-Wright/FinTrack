@@ -14,4 +14,9 @@
     <Folder Include="Migrations\"/>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Migrations\20261211220615_quarts410.Designer.cs" />
+    <Compile Remove="Migrations\20261211220615_quarts410.cs" />
+  </ItemGroup>
+
 </Project>
