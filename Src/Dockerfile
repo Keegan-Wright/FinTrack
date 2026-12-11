@@ -64,6 +64,28 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
 # runs in this stage, so it builds without emulation
 FROM ubuntu:26.04 AS zlib
 
+# Postgres' pg_dump and pg_restore for scheduled backups, which need the server's major version. Taken from the
+# official image for the target's architecture with the libraries they load beyond glibc, as the chiseled image has no
+# package manager. Built on Debian's older glibc, so they run on the chiseled image's newer one. Nothing runs here
+FROM postgres:18-trixie AS pgsource
+
+# Points the programs at their own libraries, so they never load the app's and the app never loads theirs. patchelf
+# edits either architecture's files, so this runs on the build machine without emulation
+FROM --platform=$BUILDPLATFORM ubuntu:26.04 AS pgclient
+RUN apt-get update && apt-get install -y --no-install-recommends patchelf && rm -rf /var/lib/apt/lists/*
+COPY --from=pgsource /usr/lib/postgresql/18/bin/pg_dump /usr/lib/postgresql/18/bin/pg_restore /opt/pgclient/bin/
+COPY --from=pgsource \
+    /usr/lib/*-linux-gnu/libpq.so.5* /usr/lib/*-linux-gnu/libssl.so.3 /usr/lib/*-linux-gnu/libcrypto.so.3 \
+    /usr/lib/*-linux-gnu/libgssapi_krb5.so.2* /usr/lib/*-linux-gnu/libkrb5.so.3* \
+    /usr/lib/*-linux-gnu/libk5crypto.so.3* /usr/lib/*-linux-gnu/libkrb5support.so.0* \
+    /usr/lib/*-linux-gnu/libcom_err.so.2* /usr/lib/*-linux-gnu/libkeyutils.so.1* \
+    /usr/lib/*-linux-gnu/libldap.so.2* /usr/lib/*-linux-gnu/liblber.so.2* /usr/lib/*-linux-gnu/libsasl2.so.2* \
+    /usr/lib/*-linux-gnu/liblz4.so.1* /usr/lib/*-linux-gnu/libzstd.so.1* /usr/lib/*-linux-gnu/libxxhash.so.0* \
+    /usr/lib/*-linux-gnu/libz.so.1* \
+    /opt/pgclient/lib/
+RUN patchelf --set-rpath '$ORIGIN/../lib' /opt/pgclient/bin/* \
+    && find /opt/pgclient/lib -type f -exec patchelf --set-rpath '$ORIGIN' {} +
+
 # Publish builds the app itself, for the target's architecture only, so the image carries only its native libraries
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
@@ -76,15 +98,18 @@ RUN dotnet publish "Src/FinanceTracker/FinanceTracker.csproj" -c $BUILD_CONFIGUR
     -o /app/publish /p:UseAppHost=false /p:Version=${VERSION#v} /p:SourceRevisionId=$SOURCE_REVISION \
     /p:FinTrackAi=$FINTRACK_AI /p:FinTrackWasmAot=true \
     /p:FinTrackReadyToRun=true
-# The folder documents are kept in. Made here, as the final image has no shell, and owned by the app's user so a new
-# volume mounted over it takes that owner
-RUN mkdir -p /documents
+# The folders documents and scheduled backups are kept in. Made here, as the final image has no shell, and owned by
+# the app's user so a new volume mounted over either takes that owner
+RUN mkdir -p /documents /backups
 
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 COPY --from=publish --chown=$APP_UID:$APP_UID /documents /documents
+COPY --from=publish --chown=$APP_UID:$APP_UID /backups /backups
 ENV DOCUMENTS_PATH=/documents
 COPY --from=profiler /pyroscope /pyroscope
 COPY --from=zlib /usr/lib/*-linux-gnu/libz.so.1* /pyroscope/
+COPY --from=pgclient /opt/pgclient /opt/pgclient
+ENV PATH="/opt/pgclient/bin:${PATH}"
 ENTRYPOINT ["dotnet", "FinanceTracker.dll"]

@@ -43,13 +43,13 @@ database, see [Backups](backups-and-upgrades.md#backups).
 
 ## Scheduled backups
 
-Off unless `BACKUP_PATH` is set.
+Off unless `FINTRACK_BACKUP_PATH` is set, with the backup volume in the compose file uncommented.
 
 | Setting | Required | Description |
 |---|---|---|
-| `BACKUP_PATH` | No | The folder scheduled backups are written to. Unset, they're off and their settings don't show. |
-| `BACKUP_ENCRYPTION_KEYS` | With `BACKUP_PATH` | The backup key ring, `id:key` pairs separated by `;`, made like your encryption keys. It only encrypts the saved backup password. |
-| `BACKUP_ENCRYPTION_CURRENT_KEY_ID` | With `BACKUP_PATH` | The backup key new values are encrypted with. |
+| `FINTRACK_BACKUP_PATH`, as `BACKUP_PATH` | No | The folder scheduled backups are written to, e.g. `/backups`. Unset, they're off and their settings don't show. |
+| `FINTRACK_BACKUP_ENCRYPTION_KEYS`, as `BACKUP_ENCRYPTION_KEYS` | With the path | The backup key ring, `id:key` pairs separated by `;`, made like your encryption keys. It only encrypts the saved backup password. |
+| `FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID`, as `BACKUP_ENCRYPTION_CURRENT_KEY_ID` | With the path | The backup key new values are encrypted with. |
 
 ## Bank connection
 
