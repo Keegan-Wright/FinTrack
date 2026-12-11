@@ -1,6 +1,7 @@
 @page "/Backups"
 @* Scheduled backups of the whole instance, through IBackupService. It sets how many are kept and the zip password,
-   lists the backups made so far, and shows the weekly check of the newest. When they run is the backup job's schedule,
+   lists the backups made so far, and shows the weekly check of the newest. Both update as their jobs finish, heard
+   from the sync hub. When they run is the backup job's schedule,
    set on the Automation page only. Only admins, as a backup holds every user's data and the keys to read it. When no
    backup folder is configured the page only says they're off, and the nav doesn't link to it. *@
 @using FinanceTracker.Client.Components.Transactions
@@ -18,6 +19,7 @@
 @inject IBackupService BackupService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject ISyncNotifications SyncNotifications
 @inject IValidator<SaveBackupSettings> SettingsValidator
 
 <PageTitle>FinTrack - Backups</PageTitle>
@@ -228,6 +230,74 @@
         FillForm();
     }
 
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!firstRender || Status is not { IsEnabled: true })
+        {
+            return;
+        }
+
+        // Only once interactive, a prerender has no connection to the hub. Leaving the page stops it
+        await SubscribeToBackupJobsAsync();
+    }
+
+    /// <summary>
+    /// Listens for the backup and check jobs starting and finishing, to show what they made and found.
+    /// </summary>
+    private async Task SubscribeToBackupJobsAsync()
+    {
+        try
+        {
+            IDisposable subscription = await SyncNotifications.SubscribeToJobsAsync(OnJobChangedAsync,
+                PageCancellation);
+            PageCancellation.Register(subscription.Dispose);
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't connect for live updates, refresh to try again", Severity.Warning);
+        }
+    }
+
+    /// <summary>
+    /// Loads the backups and checks again when one of their jobs changes, other jobs are left alone.
+    /// </summary>
+    /// <param name="function">The job that started or finished.</param>
+    private Task OnJobChangedAsync(string function)
+    {
+        if (function is not (BackupJobs.Backup or BackupJobs.Check))
+        {
+            return Task.CompletedTask;
+        }
+
+        return InvokeAsync(RefreshAsync);
+    }
+
+    /// <summary>
+    /// Loads the status again without the loading overlay. The form is left as it is, so nothing typed is lost.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            Status = await BackupService.GetStatusAsync(PageCancellation);
+            StateHasChanged();
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (HttpRequestException)
+        {
+            // Shown as it was, the next change or a reload catches up
+        }
+    }
+
     /// <summary>
     /// The form as saved.
     /// </summary>
@@ -298,7 +368,7 @@
         try
         {
             await BackupService.CheckNowAsync(PageCancellation);
-            Snackbar.Add("Check started. Reload the page once it's done to see what it found", Severity.Success);
+            Snackbar.Add("Check started. What it finds shows here once it's done", Severity.Success);
         }
         catch (JobAlreadyRunningException)
         {
@@ -330,7 +400,7 @@
         try
         {
             await BackupService.BackUpNowAsync(PageCancellation);
-            Snackbar.Add("Backup started. It shows here and on the Automation page once it's done",
+            Snackbar.Add("Backup started. It shows here once it's done",
                 Severity.Success);
         }
         catch (JobAlreadyRunningException)

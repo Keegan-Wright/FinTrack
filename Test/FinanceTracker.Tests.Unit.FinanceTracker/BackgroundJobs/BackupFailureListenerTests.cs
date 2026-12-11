@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using FinanceTracker;
 using FinanceTracker.BackgroundJobs;
 using FinanceTracker.Infrastructure.Automation;
 using FinanceTracker.Infrastructure.Backups;
@@ -15,6 +16,7 @@ namespace FinanceTracker.Tests.Unit.FinanceTracker.BackgroundJobs;
 public class BackupFailureListenerTests
 {
     private readonly IBackupHealthService _backupHealthService = Substitute.For<IBackupHealthService>();
+    private readonly ISyncNotifier _syncNotifier = Substitute.For<ISyncNotifier>();
     private readonly Attempts _attempts = new();
 
     [Test]
@@ -36,6 +38,7 @@ public class BackupFailureListenerTests
             await Assert.That(attemptsWhenRecorded).IsEqualTo(2);
             await _backupHealthService.Received(1).RecordFailureAsync("The backup failed. The disk is full",
                 Arg.Any<CancellationToken>());
+            await _syncNotifier.Received(1).JobChangedAsync(JobNames.Backup);
         }
     }
 
@@ -75,6 +78,7 @@ public class BackupFailureListenerTests
         ServiceCollection services = new();
         services.AddLogging();
         services.AddSingleton(_backupHealthService);
+        services.AddSingleton(_syncNotifier);
         services.AddSingleton(_attempts);
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = $"backup-{Guid.NewGuid()}" };
         services.AddQuartz(properties, quartz =>

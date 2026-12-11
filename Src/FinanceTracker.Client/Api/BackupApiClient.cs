@@ -40,11 +40,11 @@ public sealed class BackupApiClient : IBackupService
 
     /// <inheritdoc/>
     public Task BackUpNowAsync(CancellationToken cancellationToken) =>
-        PostAsync("run", "RunScheduledBackupAsync", cancellationToken);
+        PostAsync("run", BackupJobs.Backup, cancellationToken);
 
     /// <inheritdoc/>
     public Task CheckNowAsync(CancellationToken cancellationToken) =>
-        PostAsync("check", "CheckScheduledBackupAsync", cancellationToken);
+        PostAsync("check", BackupJobs.Check, cancellationToken);
 
     /// <summary>
     /// Queues a backup job straight away.

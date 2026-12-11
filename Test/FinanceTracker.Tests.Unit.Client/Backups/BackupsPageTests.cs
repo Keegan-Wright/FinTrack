@@ -21,13 +21,22 @@ public class BackupsPageTests : ComponentTestBase
     private const string Password = "a long placeholder passphrase";
 
     private readonly IBackupService _backupService = Substitute.For<IBackupService>();
+    private readonly ISyncNotifications _syncNotifications = Substitute.For<ISyncNotifications>();
     private readonly ApplicationState _applicationState = new();
+    private Func<string, Task>? _onJobChanged;
 
     public BackupsPageTests()
     {
         AddBunitPersistentComponentState();
         AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
         Services.AddSingleton(_backupService);
+        Services.AddSingleton(_syncNotifications);
+        _syncNotifications.SubscribeToJobsAsync(Arg.Any<Func<string, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _onJobChanged = call.Arg<Func<string, Task>>();
+                return Substitute.For<IDisposable>();
+            });
         Services.AddScoped<IValidator<SaveBackupSettings>, SaveBackupSettingsValidator>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
@@ -148,7 +157,8 @@ public class BackupsPageTests : ComponentTestBase
         IRenderedComponent<BackupsPage> cut = RenderPage();
 
         // Assert
-        cut.WaitForState(() => cut.Markup.Contains("Paused, so backups only run when asked to", StringComparison.Ordinal));
+        cut.WaitForState(() =>
+            cut.Markup.Contains("Paused, so backups only run when asked to", StringComparison.Ordinal));
         await Assert.That(cut.Markup).DoesNotContain("Next backup");
     }
 
@@ -236,7 +246,8 @@ public class BackupsPageTests : ComponentTestBase
     {
         // Arrange
         _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
-        _backupService.BackUpNowAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new JobAlreadyRunningException("RunScheduledBackupAsync"));
+        _backupService.BackUpNowAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new JobAlreadyRunningException(BackupJobs.Backup));
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<BackupsPage> cut = RenderPage();
@@ -285,7 +296,8 @@ public class BackupsPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".ft-backups__check").TextContent)
-                .IsEqualTo("Last checked 13 Dec 2026 05:00. fintrack-backup-20261213-030000.zip could be restored from.");
+                .IsEqualTo(
+                    "Last checked 13 Dec 2026 05:00. fintrack-backup-20261213-030000.zip could be restored from.");
             await Assert.That(cut.FindAll(".mud-alert")).IsEmpty();
         }
     }
@@ -330,6 +342,79 @@ public class BackupsPageTests : ComponentTestBase
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Check started", StringComparison.Ordinal));
         await _backupService.Received(1).CheckNowAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task JobChanged_CheckFinished_ShowsWhatItFound()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status(), Status() with
+        {
+            LastChecked = new DateTime(2026, 12, 13, 5, 0, 0),
+            LastCheckedBackup = "fintrack-backup-20261213-030000.zip",
+            LastCheckPassed = true
+        });
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+        cut.WaitForState(() => _onJobChanged is not null);
+
+        // Act
+        await cut.InvokeAsync(() => _onJobChanged!(BackupJobs.Check));
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("fintrack-backup-20261213-030000.zip could be restored from",
+            StringComparison.Ordinal));
+        await _backupService.Received(2).GetStatusAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task JobChanged_BackupFinished_ListsIt()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status(), Status() with
+        {
+            Backups = [new BackupFile("fintrack-backup-20261213-030000.zip", new DateTime(2026, 12, 13, 3, 0, 0), 2048)]
+        });
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+        cut.WaitForState(() => _onJobChanged is not null);
+
+        // Act
+        await cut.InvokeAsync(() => _onJobChanged!(BackupJobs.Backup));
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-backups__name").Count == 1);
+        await Assert.That(cut.Find(".ft-backups__name").TextContent.Trim())
+            .IsEqualTo("fintrack-backup-20261213-030000.zip");
+    }
+
+    [Test]
+    public async Task JobChanged_AnotherJob_LeavesThePageAlone()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+        cut.WaitForState(() => _onJobChanged is not null);
+
+        // Act
+        await cut.InvokeAsync(() => _onJobChanged!("SyncAllUsersAsync"));
+
+        // Assert
+        await _backupService.Received(1).GetStatusAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task JobChanged_WhileTyping_KeepsWhatsTyped()
+    {
+        // Arrange
+        _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+        IRenderedComponent<BackupsPage> cut = RenderPage();
+        cut.WaitForState(() => _onJobChanged is not null);
+        await Field(cut, "Backups to keep").ChangeAsync(new() { Value = "14" });
+
+        // Act
+        await cut.InvokeAsync(() => _onJobChanged!(BackupJobs.Backup));
+
+        // Assert
+        await Assert.That(Field(cut, "Backups to keep").GetAttribute("value")).IsEqualTo("14");
     }
 
     private static BackupStatus Status() => new()

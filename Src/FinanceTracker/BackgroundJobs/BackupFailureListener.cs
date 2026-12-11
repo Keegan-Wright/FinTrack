@@ -6,15 +6,21 @@ namespace FinanceTracker.BackgroundJobs;
 
 /// <summary>
 /// Records a backup that failed once Quartz won't retry it, see <see cref="IBackupHealthService.RecordFailureAsync"/>,
-/// so admins are told of a failure that stands rather than each attempt. Listens only to the backup job.
+/// so admins are told of a failure that stands rather than each attempt. Listens only to the backup job. Tells admins'
+/// pages again once it's recorded, as <see cref="JobChangedListener"/> may have before it was.
 /// </summary>
 public sealed class BackupFailureListener : IJobListener
 {
     private readonly IBackupHealthService _backupHealthService;
+    private readonly ISyncNotifier _syncNotifier;
 
     /// <param name="backupHealthService">Records the failure.</param>
-    public BackupFailureListener(IBackupHealthService backupHealthService) =>
+    /// <param name="syncNotifier">Tells admins' pages it's recorded.</param>
+    public BackupFailureListener(IBackupHealthService backupHealthService, ISyncNotifier syncNotifier)
+    {
         _backupHealthService = backupHealthService;
+        _syncNotifier = syncNotifier;
+    }
 
     /// <inheritdoc/>
     public string Name => nameof(BackupFailureListener);
@@ -41,6 +47,7 @@ public sealed class BackupFailureListener : IJobListener
 
         await _backupHealthService.RecordFailureAsync($"The backup failed. {Reason(jobException).Message}",
             cancellationToken);
+        await _syncNotifier.JobChangedAsync(context.JobDetail.Key.Name);
     }
 
     /// <summary>

@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.Backups;
+
 namespace FinanceTracker.Infrastructure.Automation;
 
 /// <summary>
@@ -38,12 +40,12 @@ public static class JobNames
     /// <summary>
     /// Backs up the whole instance to the backup folder, on a schedule, only when backups are turned on.
     /// </summary>
-    public const string Backup = "RunScheduledBackupAsync";
+    public const string Backup = BackupJobs.Backup;
 
     /// <summary>
     /// Checks the newest scheduled backup could be restored from, when backups are on.
     /// </summary>
-    public const string BackupCheck = "CheckScheduledBackupAsync";
+    public const string BackupCheck = BackupJobs.Check;
 
     /// <summary>
     /// The job data key for the user a <see cref="SyncUser"/> run syncs.
