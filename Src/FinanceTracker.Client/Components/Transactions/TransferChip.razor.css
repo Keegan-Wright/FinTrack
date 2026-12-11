@@ -8,12 +8,13 @@
     white-space: normal;
 }
 
-/* A long account name shortens rather than widening the grid. A cell grows to fit its content, so 100% of it
-   doesn't bound anything, the width is capped against the screen instead. On a phone the grid stacks each row's
-   cells with their values pushed right  */
+/* A long account name shortens rather than running into the next column. Capped against the screen, as a cell
+   sized to its content doesn't bound anything, and against its column too, as the transactions grid's columns are
+   fixed and narrower than that on a smaller screen. On a phone the grid stacks each row's cells with their values
+   pushed right */
 .ft-transfer-anchor {
     display: inline-flex;
-    max-width: min(240px, 50vw);
+    max-width: min(240px, 50vw, 100%);
     vertical-align: middle;
 }
 
