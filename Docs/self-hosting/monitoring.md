@@ -70,7 +70,7 @@ the `CORECLR_*`, `LD_PRELOAD` and `PYROSCOPE_*` lines in the compose file and se
 
 There are six dashboards in [Grafana/dashboards](../../Grafana/dashboards).
 
-- **Overview.** Health, response times and syncing at a glance.
+- **Overview.** Health, response times, syncing and backups at a glance.
 - **Bank sync.** Connections, syncs, TrueLayer and the scheduled jobs.
 - **Notifications and email.** What was sent, and whether it arrived.
 - **Sign-ins and pages.** Sign ins, two-factor codes, passkeys, API tokens, permissions and page use.
@@ -87,8 +87,15 @@ otel-lgtm automatically.
 
 - **Rows failing their integrity check.** Any row refused on load in the last 10 minutes, meaning the database was
   changed outside FinTrack. See [When a row fails its check](encryption-keys.md#when-a-row-fails-its-check).
+- **Newest backup too old.** The newest scheduled backup is over 26 hours old, set for daily backups. Raise it in
+  `fintrack-backups.yaml` if yours run less often.
+- **Backups need attention.** A backup failed after its retries, or the weekly check couldn't restore from the newest.
+  FinTrack tells admins too, this still says something when FinTrack can't, e.g. with its mail server down.
+
+The backup alerts stay quiet while backups are off.
 
 To load them, mount the folder at Grafana's `provisioning/alerting`, for otel-lgtm
 `/otel-lgtm/grafana/conf/provisioning/alerting`. The rules read from the Prometheus datasource with uid `prometheus`,
 otel-lgtm's. Change `datasourceUid` in the file if yours differs. Alerts go to Grafana's default contact point, so set
-that up, or a notification policy for `severity=critical`, to be told.
+that up, or a notification policy for `severity=critical` and `severity=warning`, to be told. Grafana only reads
+alert rules when it starts, so restart it after they change.

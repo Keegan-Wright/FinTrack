@@ -283,7 +283,7 @@ public sealed class FinTrackMetrics
             + "before the first");
         _backupNewestSize = meter.CreateGauge<long>(BackupNewestSizeName, "By",
             "The newest backup's size, documents and all");
-        _backupFailing = meter.CreateGauge<long>(BackupFailingName, "1",
+        _backupFailing = meter.CreateGauge<long>(BackupFailingName, null,
             "1 while backups need attention, from a failed backup or a check the newest couldn't pass, 0 once a "
             + "check passes. Admins are notified in FinTrack too");
     }

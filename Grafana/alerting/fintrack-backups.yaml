@@ -1,0 +1,79 @@
+# FinTrack's scheduled backup alerts, provisioned like the dashboards, see fintrack-alerts.yaml. They say nothing while
+# backups are off, as FinTrack then reports no backup metrics. They work alongside FinTrack's own notification to
+# admins, and still say something when FinTrack can't send that, e.g. with its mail server down.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: FinTrack backups
+    folder: fintrack
+    interval: 5m
+    rules:
+      - uid: fintrack-backup-too-old
+        title: Newest backup too old
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            # otel-lgtm's Prometheus. Change this to your Prometheus datasource's uid if yours differs
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(fintrack_backup_newest_age_seconds)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    # 26 hours, for daily backups with time to retry. Raise it for backups less often than daily
+                    params: [93600]
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: FinTrack hasn't made a backup in over a day
+          description: >-
+            The newest scheduled backup is older than the schedule allows. The backup job may be failing, paused on
+            the Automation page, or the backup folder may be full. See the Backups and Automation pages in FinTrack.
+      - uid: fintrack-backup-failing
+        title: Backups need attention
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(fintrack_backup_failing)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: A FinTrack backup failed, or the newest couldn't be restored from
+          description: >-
+            A scheduled backup failed after its retries, or the weekly check couldn't restore from the newest backup.
+            The Backups page in FinTrack says what's wrong. It clears once a check passes, e.g. with Check now there.
