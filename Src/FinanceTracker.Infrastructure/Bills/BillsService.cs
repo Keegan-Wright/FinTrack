@@ -295,9 +295,11 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        List<DomainBillSuggestion> waiting = await context.BillSuggestions.OwnedBy(UserId).AsNoTracking()
+        // Dismissed is encrypted, so the user's suggestions are read and the dismissed ones left out after
+        List<DomainBillSuggestion> waiting = (await context.BillSuggestions.OwnedBy(UserId).AsNoTracking()
+                .ToListAsync(cancellationToken))
             .Where(static x => !x.IsDismissed)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         List<Guid> paymentIds = waiting.SelectMany(static x => x.PaymentIds).Distinct().ToList();
         Dictionary<Guid, BankTransaction> payments = await context.BankTransactions.OwnedBy(UserId).AsNoTracking()
@@ -323,8 +325,9 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        return await context.BillSuggestions.OwnedBy(UserId).CountAsync(static x => !x.IsDismissed,
-            cancellationToken);
+        List<DomainBillSuggestion> suggestions = await context.BillSuggestions.OwnedBy(UserId).AsNoTracking()
+            .ToListAsync(cancellationToken);
+        return suggestions.Count(static x => !x.IsDismissed);
     }
 
     /// <inheritdoc/>
@@ -335,7 +338,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             DomainBillSuggestion suggestion = await context.BillSuggestions.OwnedBy(UserId)
-                .SingleOrNotFoundAsync(x => x.Id == id && !x.IsDismissed, "bill suggestion", cancellationToken);
+                .SingleOrNotFoundAsync(x => x.Id == id, "bill suggestion", cancellationToken);
+            EnsureNotDismissed(suggestion);
 
             List<Guid> paymentIds = suggestion.PaymentIds.ToList();
             List<BankTransaction> payments = await context.BankTransactions.OwnedBy(UserId)
@@ -401,7 +405,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainBillSuggestion suggestion = await context.BillSuggestions.OwnedBy(UserId)
-            .SingleOrNotFoundAsync(x => x.Id == id && !x.IsDismissed, "bill suggestion", cancellationToken);
+            .SingleOrNotFoundAsync(x => x.Id == id, "bill suggestion", cancellationToken);
+        EnsureNotDismissed(suggestion);
 
         suggestion.Dismiss();
         await context.SaveChangesAsync(cancellationToken);
@@ -510,6 +515,20 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         if (!owned)
         {
             throw new DomainRuleException("A bill can only be paid from the user's own accounts.");
+        }
+    }
+
+    /// <summary>
+    /// Treats a dismissed suggestion as gone, as the list does. Dismissed is encrypted, so it's checked once the
+    /// suggestion is read.
+    /// </summary>
+    /// <param name="suggestion">The suggestion.</param>
+    /// <exception cref="NotFoundException">It was dismissed.</exception>
+    private static void EnsureNotDismissed(DomainBillSuggestion suggestion)
+    {
+        if (suggestion.IsDismissed)
+        {
+            throw new NotFoundException("No bill suggestion the user can see or change was found.");
         }
     }
 }

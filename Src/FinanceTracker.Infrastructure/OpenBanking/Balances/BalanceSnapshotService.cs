@@ -113,11 +113,9 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Balances are encrypted, so accounts without one are left out in memory
         List<BankAccount> accounts = (await context.BankAccounts.OwnedBy(UserId)
-                .Where(static x => !x.HistoryBackfilled)
                 .ToListAsync(cancellationToken))
-            .Where(static x => x.Balance is not null)
+            .Where(static x => !x.HistoryBackfilled && x.Balance is not null)
             .ToList();
 
         if (accounts.Count == 0)

@@ -318,10 +318,14 @@ internal sealed class TransactionMapper
     /// <param name="userId">The user.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private static async Task<List<SavingsGoal>> LoadSavingsGoalsAsync(FinanceTrackerContext context, Guid userId,
-        CancellationToken cancellationToken) =>
-        await context.SavingsGoals.OwnedBy(userId).AsNoTracking()
-            .Where(static x => x.Source != SavingsGoalSource.Manual)
+        CancellationToken cancellationToken)
+    {
+        // A goal's source is encrypted, so manual goals are left out once they're read
+        List<SavingsGoal> goals = await context.SavingsGoals.OwnedBy(userId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
+        return goals.Where(static x => x.Source != SavingsGoalSource.Manual).ToList();
+    }
 
     /// <summary>
     /// The owners' debts, and those shared with the user, by id, for their names and whose they are, empty when none

@@ -16,6 +16,9 @@ internal sealed class SettlementConfiguration : AggregateRootConfiguration<Settl
     {
         builder.ToTable("Settlements");
 
+        builder.Property(x => x.Direction).Encrypted();
+        builder.Property(x => x.Automatic).Encrypted();
+
         // How much, when and what for, encrypted like the payments. Each user's are few, so they're read whole
         builder.Property(x => x.Amount).Encrypted();
         builder.Property(x => x.SettledOn).Encrypted();

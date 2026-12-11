@@ -16,6 +16,8 @@ internal sealed class BillSuggestionConfiguration : AggregateRootConfiguration<B
     {
         builder.ToTable("BillSuggestions");
 
+        builder.Property(x => x.IsDismissed).Encrypted();
+
         // The payee is who the user pays, so it's encrypted like a bill's. Suggestions are few per user, so they're
         // compared once decrypted
         builder.Property(x => x.Key).Encrypted();

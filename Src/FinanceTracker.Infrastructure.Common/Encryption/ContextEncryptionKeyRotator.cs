@@ -51,6 +51,14 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
                 continue;
             }
 
+            // A column marked encrypted after it held values still has them in plain text, which EF can't load
+            int plainRows = await PlainValueEncryptor.EncryptAsync(context, context.EncryptionService, entityType,
+                cancellationToken);
+            if (plainRows > 0)
+            {
+                _logger.LogEncryptedPlainValues(plainRows, entityType.DisplayName());
+            }
+
             List<string> keyNames = entityType.FindPrimaryKey()!.Properties.Select(static x => x.Name).ToList();
             int reencrypted = await (Task<int>)ReencryptMethod.MakeGenericMethod(entityType.ClrType)
                 .Invoke(this, [keyNames, cancellationToken])!;
@@ -97,8 +105,9 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
 
     /// <summary>
     /// Adds what makes the values in <paramref name="type"/>'s complex types stale. One stored in its owner's columns
-    /// is checked column by column. One stored as JSON is stale when it holds more encrypted values than it holds
-    /// under the current key, counted property by property, as EF can update part of a JSON value.
+    /// is checked column by column. One stored as JSON is stale when it holds more values that aren't null than it
+    /// holds under the current key, counted property by property, as EF can update part of a JSON value. Values that
+    /// aren't null take in plain ones, which needn't be strings.
     /// </summary>
     /// <param name="conditions">The conditions on the table.</param>
     /// <param name="type">The entity or complex type.</param>
@@ -123,7 +132,8 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
             string json = $"CAST(\"{complexType.GetContainerColumnName()}\" AS TEXT)";
             foreach (string name in EncryptedJsonNames(complexType))
             {
-                conditions.Add($"({Occurrences(json, $"'\"{name}\":\"'")} + {Occurrences(json, $"'\"{name}\": \"'")}" +
+                conditions.Add($"({Occurrences(json, $"'\"{name}\":'")}" +
+                               $" - {Occurrences(json, $"'\"{name}\":null'")} - {Occurrences(json, $"'\"{name}\": null'")}" +
                                $" <> {Occurrences(json, $"'\"{name}\":\"' || {{2}}")}" +
                                $" + {Occurrences(json, $"'\"{name}\": \"' || {{2}}")})");
             }

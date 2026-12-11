@@ -45,7 +45,7 @@ public class RulePersistenceTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task Rule_NameConditionValuesAndBankClassifications_AreStoredAsCiphertext()
+    public async Task Rule_NameConditionsAndActions_AreStoredAsCiphertext()
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
@@ -75,7 +75,8 @@ public class RulePersistenceTests : InfrastructureTestBase
             await Assert.That(conditions).DoesNotContain("Secret");
             await Assert.That(conditions).DoesNotContain("12.34");
             await Assert.That(conditions).DoesNotContain("56.78");
-            await Assert.That(conditions).Contains("Counterparty");
+            await Assert.That(conditions).DoesNotContain("Counterparty");
+            await Assert.That(actions).DoesNotContain("MarkAsTransfer");
             await Assert.That(actions).DoesNotContain("SecretClassification");
         }
     }

@@ -74,9 +74,11 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        List<BankAccount> accounts = await context.BankAccounts.OwnedBy(UserId).AsNoTracking()
+        // An account's kind is encrypted, so cards are left out once they're read
+        List<BankAccount> accounts = (await context.BankAccounts.OwnedBy(UserId).AsNoTracking()
+                .ToListAsync(cancellationToken))
             .Where(static x => x.Kind != BankAccountKind.Card)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         Dictionary<Guid, Guid> backing = await context.SavingsGoals.OwnedBy(UserId)
             .Where(static x => x.AccountId != null)
@@ -435,8 +437,10 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     private async Task EnsureAccountIsFreeAsync(FinanceTrackerContext context, Guid? goalId, Guid accountId,
         CancellationToken cancellationToken)
     {
-        bool usable = await context.BankAccounts.OwnedBy(UserId)
-            .AnyAsync(x => x.Id == accountId && x.Kind != BankAccountKind.Card, cancellationToken);
+        BankAccount? account = await context.BankAccounts.OwnedBy(UserId).AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken);
+
+        bool usable = account is not null && account.Kind != BankAccountKind.Card;
         if (!usable)
         {
             throw new DomainRuleException("A goal can only track one of the user's accounts that isn't a card.");

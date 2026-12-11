@@ -60,9 +60,10 @@ public sealed class UnusualActivityReader : ServiceBase<UnusualActivityReader>, 
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
 
-            endedBills = await context.Bills.OwnedBy(UserId).AsNoTracking()
+            endedBills = (await context.Bills.OwnedBy(UserId).AsNoTracking()
+                    .ToListAsync(cancellationToken))
                 .Where(static x => x.EndedByUser)
-                .ToListAsync(cancellationToken);
+                .ToList();
         }
 
         List<BankTransaction> recent = read.Where(x => x.OccurredAt >= readFrom && x.OccurredAt < end).ToList();

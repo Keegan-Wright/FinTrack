@@ -16,7 +16,8 @@ internal sealed class BudgetConfiguration : AggregateRootConfiguration<Budget>
         builder.ToTable("Budgets");
 
         builder.Property(x => x.Name).Encrypted();
-        builder.Property(x => x.RolloverMode).HasConversion<string>();
+        builder.Property(x => x.RolloverMode).Encrypted();
+        builder.Property(x => x.CountsTransfersOut).Encrypted();
         builder.Ignore(x => x.FirstMonth);
 
         // Ids, like a transaction's own tag ids, read with the budget and never queried on their own

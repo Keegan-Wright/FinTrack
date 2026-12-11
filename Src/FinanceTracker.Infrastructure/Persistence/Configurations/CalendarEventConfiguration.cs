@@ -16,6 +16,8 @@ internal sealed class CalendarEventConfiguration : AggregateRootConfiguration<Ca
     {
         builder.ToTable("CalendarEvents");
 
+        builder.Property(x => x.RollsGoalOn).Encrypted();
+
         builder.Property(x => x.Title).Encrypted();
         builder.Property(x => x.Date).Encrypted();
         builder.Property(x => x.Recurrence).Encrypted();

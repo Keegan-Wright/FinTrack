@@ -17,6 +17,8 @@ internal sealed class DebtConfiguration : AggregateRootConfiguration<Debt>
     {
         builder.ToTable("Debts");
 
+        builder.Property(x => x.IsMortgage).Encrypted();
+
         builder.Property(x => x.Name).Encrypted();
         builder.Property(x => x.Lender).Encrypted();
         builder.Property(x => x.StartingBalance).Encrypted();

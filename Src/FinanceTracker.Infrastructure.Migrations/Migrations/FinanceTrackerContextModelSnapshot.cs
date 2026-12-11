@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211110618_DashboardLayouts";
+    public override string LastMigrationId => "20261211141306_EncryptRemainingSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -137,8 +137,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<bool>("EndedByUser")
-                    .HasColumnType("boolean");
+                b.Property<string>("EndedByUser")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("EndedOn")
                     .HasColumnType("text")
@@ -162,8 +164,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("PriceHistoryRebuilt")
-                    .HasColumnType("boolean");
+                b.Property<string>("PriceHistoryRebuilt")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -176,7 +180,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Source")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<Guid?>("SourceId")
                     .HasColumnType("uuid");
@@ -287,8 +292,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
-                b.Property<bool>("IsDismissed")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsDismissed")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Key")
                     .IsRequired()
@@ -341,8 +348,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("uuid[]");
 
-                b.Property<bool>("CountsTransfersOut")
-                    .HasColumnType("boolean");
+                b.Property<string>("CountsTransfersOut")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
@@ -357,7 +366,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("RolloverMode")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -482,8 +492,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("RollsGoalOn")
-                    .HasColumnType("boolean");
+                b.Property<string>("RollsGoalOn")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -679,8 +691,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("IsMortgage")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsMortgage")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Lender")
                     .HasColumnType("text")
@@ -1273,11 +1287,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
-                b.Property<bool>("IsDerived")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsDerived")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("IsStale")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsStale")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Liabilities")
                     .IsRequired()
@@ -1324,8 +1342,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<int>("Kind")
-                    .HasColumnType("integer");
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Link")
                     .HasColumnType("text");
@@ -1426,8 +1446,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.Property<bool>("ShowAmountsOnLockScreen")
-                    .HasColumnType("boolean");
+                b.Property<string>("ShowAmountsOnLockScreen")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -1443,8 +1465,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("YearInReviewByTaxYear")
-                    .HasColumnType("boolean");
+                b.Property<string>("YearInReviewByTaxYear")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_lowBalanceAlerts", "FinanceTracker.Domain.Notifications.NotificationSettings._lowBalanceAlerts#LowBalanceAlert", b1 =>
                     {
@@ -1570,8 +1594,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<bool>("HistoryBackfilled")
-                    .HasColumnType("boolean");
+                b.Property<string>("HistoryBackfilled")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
@@ -1582,7 +1608,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Kind")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -1892,8 +1919,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
-                b.Property<bool>("IsStale")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsStale")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
@@ -1903,7 +1932,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Source")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -2128,8 +2158,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsPending")
                     .HasColumnType("boolean");
 
-                b.Property<bool>("LabelledAsTransfer")
-                    .HasColumnType("boolean");
+                b.Property<string>("LabelledAsTransfer")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Note")
                     .HasColumnType("text")
@@ -2138,8 +2170,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("NoteRuleId")
                     .HasColumnType("uuid");
 
-                b.Property<bool>("NoteSetByUser")
-                    .HasColumnType("boolean");
+                b.Property<string>("NoteSetByUser")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("OccurredAt")
                     .IsRequired()
@@ -2169,8 +2203,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("SplitRuleId")
                     .HasColumnType("uuid");
 
-                b.Property<bool>("TagsSetByUser")
-                    .HasColumnType("boolean");
+                b.Property<string>("TagsSetByUser")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Type")
                     .IsRequired()
@@ -2204,7 +2240,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("Source")
                             .IsRequired()
                             .HasColumnType("text")
-                            .HasColumnName("AssetPayment_Source");
+                            .HasColumnName("AssetPayment_Source")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
@@ -2226,7 +2263,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("Source")
                             .IsRequired()
                             .HasColumnType("text")
-                            .HasColumnName("BillPayment_Source");
+                            .HasColumnName("BillPayment_Source")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
@@ -2248,7 +2286,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("Source")
                             .IsRequired()
                             .HasColumnType("text")
-                            .HasColumnName("DebtPayment_Source");
+                            .HasColumnName("DebtPayment_Source")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
@@ -2308,7 +2347,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                         b1.Property<string>("Reason")
                             .HasColumnType("text")
-                            .HasColumnName("Transfer_Reason");
+                            .HasColumnName("Transfer_Reason")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.Property<Guid?>("RuleId")
                             .HasColumnType("uuid")
@@ -2317,7 +2357,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("Source")
                             .IsRequired()
                             .HasColumnType("text")
-                            .HasColumnName("Transfer_Source");
+                            .HasColumnName("Transfer_Source")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.HasPropertyAnnotation("FinanceTracker.AppDecision", true);
                     });
@@ -2452,11 +2493,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
-                b.Property<bool>("IsChosen")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsChosen")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("IsOff")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsOff")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Key")
                     .IsRequired()
@@ -2749,12 +2794,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
-                b.Property<bool>("IsEnabled")
-                    .HasColumnType("boolean");
+                b.Property<string>("IsEnabled")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("MatchMode")
                     .IsRequired()
-                    .HasColumnType("text");
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -2770,8 +2818,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.Property<bool>("StopProcessing")
-                    .HasColumnType("boolean");
+                b.Property<string>("StopProcessing")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -2802,7 +2852,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.Property<decimal?>("Percent");
 
                         b1.Property<string>("Type")
-                            .IsRequired();
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1
                             .ToJson("Actions")
@@ -2814,12 +2865,16 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                         b1.IsRequired();
 
                         b1.Property<string>("Field")
-                            .IsRequired();
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                        b1.Property<bool>("IgnoreCase");
+                        b1.Property<string>("IgnoreCase")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.Property<string>("Operator")
-                            .IsRequired();
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                         b1.Property<string>("SecondValue")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
@@ -2971,9 +3026,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Direction")
                     .IsRequired()
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("text")
-                    .HasDefaultValue("MoneyIn");
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
@@ -3006,9 +3060,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Source")
                     .IsRequired()
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("text")
-                    .HasDefaultValue("Manual");
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.PrimitiveCollection<Guid[]>("TagIds")
                     .IsRequired()
@@ -3131,14 +3184,18 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<bool>("Automatic")
-                    .HasColumnType("boolean");
+                b.Property<string>("Automatic")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<int>("Direction")
-                    .HasColumnType("integer");
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<Guid>("HouseholdMemberId")
                     .HasColumnType("uuid");
@@ -3324,8 +3381,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("At")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<int>("Change")
-                    .HasColumnType("integer");
+                b.Property<string>("Change")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
@@ -3339,8 +3398,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.Property<int>("Thing")
-                    .HasColumnType("integer");
+                b.Property<string>("Thing")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<Guid>("ThingId")
                     .HasColumnType("uuid");

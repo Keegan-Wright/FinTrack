@@ -19,7 +19,9 @@ internal sealed class BillConfiguration : AggregateRootConfiguration<Bill>
 
         builder.Property(x => x.Name).Encrypted();
         builder.Property(x => x.Payee).Encrypted();
-        builder.Property(x => x.Source).HasConversion<string>();
+        builder.Property(x => x.Source).Encrypted();
+        builder.Property(x => x.PriceHistoryRebuilt).Encrypted();
+        builder.Property(x => x.EndedByUser).Encrypted();
         builder.Property(x => x.Frequency).Encrypted();
         builder.Property(x => x.StartsOn).Encrypted();
         builder.Property(x => x.Anchor).Encrypted();

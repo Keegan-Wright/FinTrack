@@ -28,10 +28,12 @@ internal static class SharedGoals
             userId, ShareItemType.SavingsGoal, view.IsJustMine, cancellationToken);
         // Tracking an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;
-        List<DomainSavingsGoal> followingAccounts = await context.SavingsGoals.AsNoTracking()
-            .Where(x => x.UserId != userId && x.Source == SavingsGoalSource.Account && x.AccountId != null &&
-                        sharedAccounts.Contains(x.AccountId.Value))
-            .ToListAsync(cancellationToken);
+
+        List<DomainSavingsGoal> followingAccounts = (await context.SavingsGoals.AsNoTracking()
+                .Where(x => x.UserId != userId && x.AccountId != null && sharedAccounts.Contains(x.AccountId.Value))
+                .ToListAsync(cancellationToken))
+            .Where(static x => x.Source == SavingsGoalSource.Account)
+            .ToList();
 
         return await SharedChosenItems.WithFollowingAsync(context, chosen, followingAccounts,
             static x => x.AccountId!.Value, view, cancellationToken);

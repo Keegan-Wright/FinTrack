@@ -406,7 +406,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
             "UPDATE \"BankTransactions\" SET \"Transfer_Decision\" = NULL, \"Transfer_Source\" = NULL, " +
             "\"Transfer_Reason\" = NULL, \"Transfer_PartnerTransactionId\" = NULL, " +
             "\"Transfer_PartnerAccountId\" = NULL, \"Transfer_PartnerHouseholdMemberId\" = NULL, " +
-            "\"Transfer_DecidedAt\" = NULL", CancellationToken);
+            "\"Transfer_DecidedAt\" = NULL, \"IntegrityTag\" = NULL", CancellationToken);
     }
 
     private async Task MarkNotATransferAsync(Guid transactionId)

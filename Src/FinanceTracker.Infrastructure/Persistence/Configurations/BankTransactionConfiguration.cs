@@ -42,13 +42,14 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
             metadata.Property(x => x.DebtorAccountName).HasColumnName("Meta_DebtorAccountName").Encrypted();
         });
 
-        // Not encrypted, like IsPending, so the transactions to review can be found and counted in the database
+        // The decision isn't encrypted, like IsPending, so the transactions to review can be found and counted in the
+        // database. Who decided it and why are
         builder.ComplexProperty(x => x.Transfer, transfer =>
         {
             transfer.IsAppDecision();
             transfer.Property(x => x.Decision).HasColumnName("Transfer_Decision").HasConversion<string>();
-            transfer.Property(x => x.Source).HasColumnName("Transfer_Source").HasConversion<string>();
-            transfer.Property(x => x.Reason).HasColumnName("Transfer_Reason").HasConversion<string>();
+            transfer.Property(x => x.Source).HasColumnName("Transfer_Source").Encrypted();
+            transfer.Property(x => x.Reason).HasColumnName("Transfer_Reason").Encrypted();
             transfer.Property(x => x.PartnerTransactionId).HasColumnName("Transfer_PartnerTransactionId");
             transfer.Property(x => x.PartnerAccountId).HasColumnName("Transfer_PartnerAccountId");
             transfer.Property(x => x.PartnerHouseholdMemberId).HasColumnName("Transfer_PartnerHouseholdMemberId");
@@ -60,7 +61,7 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         {
             payment.IsAppDecision();
             payment.Property(x => x.BillId).HasColumnName("BillPayment_BillId");
-            payment.Property(x => x.Source).HasColumnName("BillPayment_Source").HasConversion<string>();
+            payment.Property(x => x.Source).HasColumnName("BillPayment_Source").Encrypted();
             payment.Property(x => x.DecidedAt).HasColumnName("BillPayment_DecidedAt");
             payment.Property(x => x.RuleId).HasColumnName("BillPayment_RuleId");
         });
@@ -72,7 +73,7 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         {
             payment.IsAppDecision();
             payment.Property(x => x.DebtId).HasColumnName("DebtPayment_DebtId");
-            payment.Property(x => x.Source).HasColumnName("DebtPayment_Source").HasConversion<string>();
+            payment.Property(x => x.Source).HasColumnName("DebtPayment_Source").Encrypted();
             payment.Property(x => x.DecidedAt).HasColumnName("DebtPayment_DecidedAt");
             payment.Property(x => x.RuleId).HasColumnName("DebtPayment_RuleId");
         });
@@ -84,7 +85,7 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         {
             payment.IsAppDecision();
             payment.Property(x => x.AssetId).HasColumnName("AssetPayment_AssetId");
-            payment.Property(x => x.Source).HasColumnName("AssetPayment_Source").HasConversion<string>();
+            payment.Property(x => x.Source).HasColumnName("AssetPayment_Source").Encrypted();
             payment.Property(x => x.DecidedAt).HasColumnName("AssetPayment_DecidedAt");
             payment.Property(x => x.RuleId).HasColumnName("AssetPayment_RuleId");
         });
@@ -118,6 +119,9 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
 
         // What the user writes about it, or a rule gives it
         builder.Property(x => x.Note).Encrypted();
+        builder.Property(x => x.LabelledAsTransfer).Encrypted();
+        builder.Property(x => x.NoteSetByUser).Encrypted();
+        builder.Property(x => x.TagsSetByUser).Encrypted();
         builder.Property(x => x.InterestChosen).Encrypted();
 
         // What was bought, null when there's none, so those with dates are found without decrypting the rest
