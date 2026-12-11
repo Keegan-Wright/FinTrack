@@ -11,7 +11,15 @@ FinTrack runs locally through the .NET Aspire AppHost, which starts Postgres, a 
 
 ## Secrets
 
-Settings go in the AppHost's user secrets.
+Settings go in the AppHost's user secrets. The setup script asks for each one, the required ones first, then the
+optional ones, which you can skip. It's safe to run again, a blank answer keeps what's set.
+
+```sh
+Scripts/setup-aspire.sh
+```
+
+Anything required that's still missing when the app starts is asked for by the Aspire dashboard, and FinTrack waits
+until it's given. Tick "Save to user secrets" there to keep it. The rest of this section sets them by hand.
 
 ```sh
 cd Src/FinanceTracker.AppHost
