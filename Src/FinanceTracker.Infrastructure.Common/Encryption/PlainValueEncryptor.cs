@@ -66,7 +66,7 @@ internal static partial class PlainValueEncryptor
             return 0;
         }
 
-        await WriteRowsAsync(context, entityType, keyColumns, changed, cancellationToken)
+        await WriteRowsAsync(context, entityType, keyColumns, changed, cancellationToken);
 
         return changed.Count;
     }
