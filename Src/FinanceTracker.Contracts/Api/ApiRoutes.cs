@@ -62,6 +62,11 @@ public static class ApiRoutes
     public const string Dashboard = "api/dashboard";
 
     /// <summary>
+    /// <see cref="Services.IDashboardLayoutService"/>.
+    /// </summary>
+    public const string DashboardLayout = "api/dashboard-layout";
+
+    /// <summary>
     /// <see cref="Services.IDebtsService"/>.
     /// </summary>
     public const string Debts = "api/debts";

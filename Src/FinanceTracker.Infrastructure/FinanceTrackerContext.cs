@@ -22,6 +22,7 @@ using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
+using FinanceTracker.Domain.Dashboard;
 using FinanceTracker.Domain.Search;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
@@ -161,6 +162,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Each user's last few searches, see <see cref="Domain.Search.RecentSearches"/>.
     /// </summary>
     public DbSet<RecentSearches> RecentSearches { get; private set; }
+
+    /// <summary>
+    /// How each user arranged their dashboard, see <see cref="Domain.Dashboard.DashboardLayout"/>.
+    /// </summary>
+    public DbSet<DashboardLayout> DashboardLayouts { get; private set; }
 
     /// <summary>
     /// Changes people made to things others own and share with them, see <see cref="Domain.Sharing.SharingActivity"/>.

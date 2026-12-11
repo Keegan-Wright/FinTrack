@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211092609_RecentSearches";
+    public override string LastMigrationId => "20261211110618_DashboardLayouts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -611,6 +611,47 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("TagGroupSplits");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Dashboard.DashboardLayout", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.PrimitiveCollection<string[]>("Hidden")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.PrimitiveCollection<string[]>("Order")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("DashboardLayouts");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -3781,6 +3822,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("FinanceTracker.Domain.Classifications.TagGroupSplit", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Dashboard.DashboardLayout", b =>
             {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
