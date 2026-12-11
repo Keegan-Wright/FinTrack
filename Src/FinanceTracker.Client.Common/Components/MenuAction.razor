@@ -1,0 +1,47 @@
+@* A menu item that closes its menu before doing what it does. MudBlazor 9's MudMenuItem waits for its OnClick to
+   finish before closing, so a menu whose item opens a dialog or saves stayed open over it, catching clicks. Use it in
+   place of MudMenuItem for any item with an OnClick. *@
+<MudMenuItem Icon="@Icon" Disabled="@Disabled" OnClick="@CloseThenClickAsync">@ChildContent</MudMenuItem>
+
+@code {
+
+    /// <summary>
+    /// The icon beside it.
+    /// </summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>
+    /// Whether it can't be chosen.
+    /// </summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>
+    /// What choosing it does, once the menu is closed.
+    /// </summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>
+    /// Its text.
+    /// </summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// The menu it's in.
+    /// </summary>
+    [CascadingParameter] public MudMenu? ParentMenu { get; set; }
+
+    /// <summary>
+    /// Closes the menu, then does what the item does.
+    /// </summary>
+    /// <param name="args">The click.</param>
+    private async Task CloseThenClickAsync(MouseEventArgs args)
+    {
+        if (ParentMenu is not null)
+        {
+            await ParentMenu.CloseAllMenusAsync();
+        }
+
+        await OnClick.InvokeAsync(args);
+    }
+
+}

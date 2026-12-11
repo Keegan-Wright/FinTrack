@@ -114,8 +114,8 @@
                                      Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small">
                                 @foreach (AccountLowBalance account in Unwatched)
                                 {
-                                    <MudMenuItem
-                                        OnClick="@(() => Watch(account.AccountId))">@account.AccountName</MudMenuItem>
+                                    <MenuAction
+                                        OnClick="@(() => Watch(account.AccountId))">@account.AccountName</MenuAction>
                                 }
                             </MudMenu>
                         </div>

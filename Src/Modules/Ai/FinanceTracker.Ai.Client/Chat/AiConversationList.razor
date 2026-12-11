@@ -14,10 +14,10 @@ else
                 <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                          AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                          AriaLabel="@($"Actions for {conversation.Title}")">
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
-                                 OnClick="@(() => OnRename.InvokeAsync(conversation))">Rename</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
-                                 OnClick="@(() => OnDelete.InvokeAsync(conversation))">Delete</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                 OnClick="@(() => OnRename.InvokeAsync(conversation))">Rename</MenuAction>
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete"
+                                 OnClick="@(() => OnDelete.InvokeAsync(conversation))">Delete</MenuAction>
                 </MudMenu>
             </div>
         }

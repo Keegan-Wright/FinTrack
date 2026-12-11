@@ -6,6 +6,7 @@ using FinanceTracker.Api;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Extensions;
 using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Client.State;
 using FinanceTracker.Components;
@@ -34,7 +35,7 @@ public partial class Program
         builder.UseConfiguredCulture();
         builder.AddServiceDefaults();
 
-        builder.Services.AddMudServices();
+        builder.Services.AddFinTrackMudServices();
         builder.Services.AddApexCharts();
 
         // The client's pages run in the browser, the Identity pages render statically on the server

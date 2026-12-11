@@ -14,15 +14,15 @@
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Goal.Name}")">
-                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 @if (OnHistory.HasDelegate && SavingsGoalHistoryDialog.HasHistory(Goal))
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.ShowChart" OnClick="@OnHistory">History</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.ShowChart" OnClick="@OnHistory">History</MenuAction>
                 }
                 @* Only its owner deletes it *@
                 @if (Goal.SharedBy is null)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
                 }
             </MudMenu>
         }

@@ -23,12 +23,12 @@
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Asset.Name}")">
-                <MudMenuItem Icon="@Icons.Material.Outlined.Update" OnClick="@OnUpdateValue">Update value</MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Update" OnClick="@OnUpdateValue">Update value</MenuAction>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 @* Only its owner deletes it *@
                 @if (Asset.SharedBy is null)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
                 }
             </MudMenu>
         }

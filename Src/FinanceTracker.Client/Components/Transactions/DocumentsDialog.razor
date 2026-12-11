@@ -59,15 +59,15 @@
                                 {
                                     @if (kind != document.Kind)
                                     {
-                                        <MudMenuItem Icon="@DocumentText.KindIcon(kind)"
+                                        <MenuAction Icon="@DocumentText.KindIcon(kind)"
                                                      OnClick="@(() => ChangeKindAsync(document, kind))">
                                             @DocumentText.MarkAs(kind)
-                                        </MudMenuItem>
+                                        </MenuAction>
                                     }
                                 }
-                                <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                                <MenuAction Icon="@Icons.Material.Outlined.Delete"
                                              OnClick="@(() => DeleteAsync(document))">Delete
-                                </MudMenuItem>
+                                </MenuAction>
                             </MudMenu>
                         }
                     </div>

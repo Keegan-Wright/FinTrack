@@ -184,15 +184,15 @@
                                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                                              AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                                              AriaLabel="@($"Actions for {calendarEvent.Title}")">
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                        <MenuAction Icon="@Icons.Material.Outlined.Edit"
                                                      OnClick="@(() => EditEventAsync(calendarEvent))">Edit
-                                        </MudMenuItem>
+                                        </MenuAction>
                                         @* Only its owner deletes it *@
                                         @if (calendarEvent.SharedBy is null)
                                         {
-                                            <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                                            <MenuAction Icon="@Icons.Material.Outlined.Delete"
                                                          OnClick="@(() => DeleteEventAsync(calendarEvent))">Delete
-                                            </MudMenuItem>
+                                            </MenuAction>
                                         }
                                     </MudMenu>
                                 </div>
