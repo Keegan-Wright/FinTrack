@@ -14,6 +14,12 @@ public static class NotificationKindText
     public static IReadOnlyList<NotificationKind> All { get; } = Enum.GetValues<NotificationKind>();
 
     /// <summary>
+    /// Whether only admins are sent the kind, so only they see it in the settings.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    public static bool IsAdminOnly(NotificationKind kind) => kind == NotificationKind.BackupFailed;
+
+    /// <summary>
     /// What the kind is about, as the settings put it, e.g. <c>A bank's access ending soon</c>.
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -54,6 +60,7 @@ public static class NotificationKindText
         NotificationKind.MortgageDealEnds => "A mortgage deal ending in 3 months",
         NotificationKind.ReturnWindowCloses => "The last day to return something in 3 days",
         NotificationKind.WarrantyEnds => "A warranty ending in a month",
+        NotificationKind.BackupFailed => "Backups needing attention",
         _ => kind.ToString()
     };
 
@@ -98,6 +105,7 @@ public static class NotificationKindText
         NotificationKind.MortgageDealEnds => Icons.Material.Outlined.House,
         NotificationKind.ReturnWindowCloses => Icons.Material.Outlined.AssignmentReturn,
         NotificationKind.WarrantyEnds => Icons.Material.Outlined.VerifiedUser,
+        NotificationKind.BackupFailed => Icons.Material.Outlined.Backup,
         _ => Icons.Material.Outlined.Notifications
     };
 }

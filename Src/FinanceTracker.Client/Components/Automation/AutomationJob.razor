@@ -14,10 +14,10 @@
                 <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                          AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                          AriaLabel="@($"Actions for {Name}")">
-                    <MudMenuItem Icon="@Icons.Material.Outlined.PlayArrow" OnClick="@OnRunNow"
+                    <MenuAction Icon="@Icons.Material.Outlined.PlayArrow" OnClick="@OnRunNow"
                                  Disabled="@IsRunning">Run now
-                    </MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                    </MenuAction>
+                    <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 </MudMenu>
             }
         </div>

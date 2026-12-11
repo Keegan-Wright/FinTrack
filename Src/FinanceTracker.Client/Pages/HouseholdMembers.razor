@@ -65,28 +65,28 @@
                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                              AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                              AriaLabel="@($"Actions for {member.FirstName} {member.LastName}")">
-                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                        <MenuAction Icon="@Icons.Material.Outlined.Edit"
                                      OnClick="@(() => EditAsync(member))">Edit
-                        </MudMenuItem>
-                        <MudMenuItem Icon="@Icons.Material.Outlined.PersonSearch"
+                        </MenuAction>
+                        <MenuAction Icon="@Icons.Material.Outlined.PersonSearch"
                                      OnClick="@(() => RecognisePayments(member))">Recognise their payments
-                        </MudMenuItem>
+                        </MenuAction>
                         @if (member.LinkedUsername is { } linkedAs)
                         {
-                            <MudMenuItem Icon="@Icons.Material.Outlined.LinkOff"
-                                         OnClick="@(() => LinkAsync(member, null))">@($"Not @{linkedAs} any more")</MudMenuItem>
+                            <MenuAction Icon="@Icons.Material.Outlined.LinkOff"
+                                         OnClick="@(() => LinkAsync(member, null))">@($"Not @{linkedAs} any more")</MenuAction>
                         }
                         else
                         {
                             @foreach (UserLink person in LinkablePeople)
                             {
-                                <MudMenuItem Icon="@Icons.Material.Outlined.Link"
-                                             OnClick="@(() => LinkAsync(member, person))">@($"This is {person.Name}")</MudMenuItem>
+                                <MenuAction Icon="@Icons.Material.Outlined.Link"
+                                             OnClick="@(() => LinkAsync(member, person))">@($"This is {person.Name}")</MenuAction>
                             }
                         }
-                        <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                        <MenuAction Icon="@Icons.Material.Outlined.Delete"
                                      OnClick="@(() => DeleteAsync(member))">Delete
-                        </MudMenuItem>
+                        </MenuAction>
                     </MudMenu>
                 </div>
             }

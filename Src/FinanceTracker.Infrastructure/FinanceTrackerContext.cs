@@ -27,6 +27,7 @@ using FinanceTracker.Domain.Search;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Domain.TaxYears;
+using FinanceTracker.Infrastructure.Backups;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications.Push;
@@ -331,6 +332,16 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// The server's key pair that signs push notifications, one row, see <see cref="StoredVapidKeys"/>.
     /// </summary>
     public DbSet<StoredVapidKeys> VapidKeys { get; private set; }
+
+    /// <summary>
+    /// The scheduled backup's settings, one row, see <see cref="StoredBackupSettings"/>.
+    /// </summary>
+    public DbSet<StoredBackupSettings> BackupSettings { get; private set; }
+
+    /// <summary>
+    /// How scheduled backups are going, one row, see <see cref="StoredBackupHealth"/>.
+    /// </summary>
+    public DbSet<StoredBackupHealth> BackupHealth { get; private set; }
 
 
     /// <summary>

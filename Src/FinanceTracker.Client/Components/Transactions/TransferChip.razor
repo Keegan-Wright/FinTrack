@@ -34,8 +34,8 @@
                 <MudDivider/>
                 @foreach (var action in TransferText.Actions(Transfer))
                 {
-                    <MudMenuItem
-                        OnClick="@(() => OnAction.InvokeAsync(action))">@TransferText.ActionLabel(action)</MudMenuItem>
+                    <MenuAction
+                        OnClick="@(() => OnAction.InvokeAsync(action))">@TransferText.ActionLabel(action)</MenuAction>
                 }
             </ChildContent>
         </MudMenu>

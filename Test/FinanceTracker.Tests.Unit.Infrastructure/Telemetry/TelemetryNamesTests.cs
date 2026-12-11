@@ -76,6 +76,10 @@ public class TelemetryNamesTests
     [Arguments(FinTrackMetrics.BillTransactionsMatchedName, "fintrack.bills.transactions_matched")]
     [Arguments(FinTrackMetrics.SubscriptionsSuggestedName, "fintrack.subscriptions.suggested")]
     [Arguments(FinTrackMetrics.SnapshotsRefreshedName, "fintrack.balances.snapshots_refreshed")]
+    [Arguments(FinTrackMetrics.BackupDurationName, "fintrack.backup.duration")]
+    [Arguments(FinTrackMetrics.BackupNewestAgeName, "fintrack.backup.newest_age")]
+    [Arguments(FinTrackMetrics.BackupNewestSizeName, "fintrack.backup.newest_size")]
+    [Arguments(FinTrackMetrics.BackupFailingName, "fintrack.backup.failing")]
     public async Task Instrument_GoesOutUnderItsName(string instrument, string name) =>
         await Assert.That(instrument).IsEqualTo(name);
 
@@ -101,7 +105,7 @@ public class TelemetryNamesTests
         using (Assert.Multiple())
         {
             await Assert.That(tags).IsEqualTo(43);
-            await Assert.That(instruments).IsEqualTo(20);
+            await Assert.That(instruments).IsEqualTo(24);
         }
     }
 }

@@ -1,0 +1,32 @@
+/* How many are kept at a readable width, the full width on a phone */
+.ft-backups__keep {
+    max-width: 240px;
+    margin-bottom: 8px;
+}
+
+/* The password fields at a readable width, the full width on a phone */
+.ft-backups__password {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 420px;
+    margin-bottom: 8px;
+}
+
+.ft-backups__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+/* A backup's name is long and unbroken, so it breaks rather than widening the page on a phone */
+::deep .ft-backups__name,
+::deep .ft-backups__check {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .ft-backups__keep {
+        max-width: none;
+    }
+}

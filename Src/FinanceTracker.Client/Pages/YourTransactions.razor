@@ -213,92 +213,92 @@
                                     @* A split transaction's tags are its parts' *@
                                     @if (context.Item.Splits.Count == 0)
                                     {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.Sell"
+                                        <MenuAction Icon="@Icons.Material.Outlined.Sell"
                                                      OnClick="@(() => AddClassificationsAsync(context.Item))">Add tags
-                                        </MudMenuItem>
+                                        </MenuAction>
                                         @if (context.Item.CustomTags.Count > 0)
                                         {
-                                            <MudMenuItem Icon="@Icons.Material.Outlined.LabelOff"
+                                            <MenuAction Icon="@Icons.Material.Outlined.LabelOff"
                                                          OnClick="@(() => RemoveClassificationsAsync(context.Item))">
                                                 Remove tags
-                                            </MudMenuItem>
+                                            </MenuAction>
                                         }
                                     }
 
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.StickyNote2"
+                                    <MenuAction Icon="@Icons.Material.Outlined.StickyNote2"
                                                  OnClick="@(() => EditNoteAsync(context.Item))">
                                         @NoteText.ActionLabel(context.Item.Note)
-                                    </MudMenuItem>
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.CallSplit"
+                                    </MenuAction>
+                                    <MenuAction Icon="@Icons.Material.Outlined.CallSplit"
                                                  Disabled="@context.Item.Pending"
                                                  OnClick="@(() => SplitAsync(context.Item))">
                                         @SplitText.ActionLabel(context.Item)
-                                    </MudMenuItem>
+                                    </MenuAction>
                                     @if (context.Item.Splits.Count > 0)
                                     {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.MergeType"
+                                        <MenuAction Icon="@Icons.Material.Outlined.MergeType"
                                                      OnClick="@(() => UnsplitAsync(context.Item))">Remove split
-                                        </MudMenuItem>
+                                        </MenuAction>
                                     }
 
                                     @foreach (var action in TransferText.Actions(context.Item.Transfer))
                                     {
-                                        <MudMenuItem Icon="@TransferText.ActionIcon(action)"
+                                        <MenuAction Icon="@TransferText.ActionIcon(action)"
                                                      OnClick="@(() => DecideTransferAsync(context.Item, action))">
                                             @TransferText.ActionLabel(action)
-                                        </MudMenuItem>
+                                        </MenuAction>
                                     }
 
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.EventRepeat"
+                                    <MenuAction Icon="@Icons.Material.Outlined.EventRepeat"
                                                  OnClick="@(() => PayBillAsync(context.Item))">Pays a bill
-                                    </MudMenuItem>
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.CreditScore"
+                                    </MenuAction>
+                                    <MenuAction Icon="@Icons.Material.Outlined.CreditScore"
                                                  OnClick="@(() => PayDebtAsync(context.Item))">Pays off a debt
-                                    </MudMenuItem>
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Home"
+                                    </MenuAction>
+                                    <MenuAction Icon="@Icons.Material.Outlined.Home"
                                                  OnClick="@(() => PayIntoAssetAsync(context.Item))">
                                         @AssetText.ActionLabel(context.Item.Amount)
-                                    </MudMenuItem>
+                                    </MenuAction>
                                     @if (InterestText.Offered(context.Item))
                                     {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.Percent"
+                                        <MenuAction Icon="@Icons.Material.Outlined.Percent"
                                                      OnClick="@(() => ChangeInterestAsync(context.Item))">
                                             @InterestText.ActionLabel(context.Item)
-                                        </MudMenuItem>
+                                        </MenuAction>
                                     }
                                     @if (PurchaseDatesText.Offered(context.Item))
                                     {
-                                        <MudMenuItem Icon="@Icons.Material.Outlined.AssignmentReturn"
+                                        <MenuAction Icon="@Icons.Material.Outlined.AssignmentReturn"
                                                      OnClick="@(() => ChangePurchaseDatesAsync(context.Item))">
                                             @PurchaseDatesText.ActionLabel(context.Item)
-                                        </MudMenuItem>
+                                        </MenuAction>
                                     }
                                     @* Their rules run on any account they can change, a shared one too *@
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Rule"
+                                    <MenuAction Icon="@Icons.Material.Outlined.Rule"
                                                  OnClick="@(() => CreateRuleFrom(context.Item))">
                                         Create rule from this
-                                    </MudMenuItem>
+                                    </MenuAction>
                                 }
                                 @* Anyone who sees it sees its documents, only who can change it adds them *@
                                 @if (DocumentText.Offered(context.Item))
                                 {
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Description"
+                                    <MenuAction Icon="@Icons.Material.Outlined.Description"
                                                  OnClick="@(() => ShowDocumentsAsync(context.Item))">
                                         @DocumentText.ActionLabel(context.Item)
-                                    </MudMenuItem>
+                                    </MenuAction>
                                 }
                                 @* The user's own expectation, so a transaction they can't change can have one *@
                                 @if (context.Item.Amount < 0)
                                 {
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.CurrencyExchange"
+                                    <MenuAction Icon="@Icons.Material.Outlined.CurrencyExchange"
                                                  OnClick="@(() => ExpectMoneyBackAsync(context.Item))">
                                         Expecting money back
-                                    </MudMenuItem>
+                                    </MenuAction>
                                 }
-                                <MudMenuItem Icon="@Icons.Material.Outlined.Info"
+                                <MenuAction Icon="@Icons.Material.Outlined.Info"
                                              OnClick="@(() => ShowDetailsAsync(context.Item))">
                                     Details and bank classifications
-                                </MudMenuItem>
+                                </MenuAction>
                             </MudMenu>
                         </CellTemplate>
                     </TemplateColumn>

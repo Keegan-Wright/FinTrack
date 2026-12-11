@@ -12,18 +12,18 @@
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Bill.Name}")">
-                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 @if (Bill.EndedOn is null)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.EventBusy" OnClick="@OnEnd">End</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.EventBusy" OnClick="@OnEnd">End</MenuAction>
                 }
                 else
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.EventRepeat" OnClick="@OnReopen">Reopen</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.EventRepeat" OnClick="@OnReopen">Reopen</MenuAction>
                 }
                 @if (Bill.CanDelete)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
                 }
             </MudMenu>
         }

@@ -88,6 +88,8 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         "--OIDC:Authority=",
         "--OIDC:ClientId=",
         "--OIDC:ClientSecret=",
+        // Backups stay off whatever the developer's user secrets say, the backup tests set up their own
+        "--Backups:Path=",
         // The AI build's tests use a stand in rather than starting Ollama, see FakeOllama
         "--Ollama:Enabled=false"
     ];

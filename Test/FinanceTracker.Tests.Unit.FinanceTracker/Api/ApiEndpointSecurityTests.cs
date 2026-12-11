@@ -27,7 +27,7 @@ public class ApiEndpointSecurityTests
 {
     private static readonly string[] AdminRoutes =
     [
-        ApiRoutes.AutomationJobs, ApiRoutes.AutomationRuns, ApiRoutes.Users,
+        ApiRoutes.AutomationJobs, ApiRoutes.AutomationRuns, ApiRoutes.Users, ApiRoutes.Backups,
 #if FINTRACK_AI
         AiRoutes.ModelSettings
 #endif
@@ -156,6 +156,7 @@ public class ApiEndpointSecurityTests
         Program.AddFinanceTrackerExternalServices(builder.Services);
         builder.Services.AddFinTrackAccountServices();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.AddFinTrackBackups();
         builder.Services.AddAuthorization();
         builder.Services.AddSignalR();
 #if FINTRACK_AI

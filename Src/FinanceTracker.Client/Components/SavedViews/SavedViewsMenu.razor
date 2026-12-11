@@ -7,37 +7,37 @@
          TransformOrigin="Origin.TopLeft" aria-label="Saved views" Class="ft-saved-views">
     @foreach (SavedView view in Views)
     {
-        <MudMenuItem OnClick="@(() => Open.InvokeAsync(view))" Icon="@ViewIcon(view)">
+        <MenuAction OnClick="@(() => Open.InvokeAsync(view))" Icon="@ViewIcon(view)">
             <span class="ft-saved-views__name">@view.Name</span>
             @if (view.SharedBy is not null)
             {
                 <span class="ft-saved-views__by mud-text-secondary">@view.SharedBy</span>
             }
-        </MudMenuItem>
+        </MenuAction>
     }
     @if (Views.Count > 0)
     {
         <MudDivider/>
     }
-    <MudMenuItem OnClick="@Save" Icon="@Icons.Material.Outlined.BookmarkAdd">Save as a new view</MudMenuItem>
+    <MenuAction OnClick="@Save" Icon="@Icons.Material.Outlined.BookmarkAdd">Save as a new view</MenuAction>
     @if (Current is { } current)
     {
         @if (current.CanChange && HasChanges)
         {
-            <MudMenuItem OnClick="@SaveChanges" Icon="@Icons.Material.Outlined.Save">
+            <MenuAction OnClick="@SaveChanges" Icon="@Icons.Material.Outlined.Save">
                 Save changes to @current.Name
-            </MudMenuItem>
+            </MenuAction>
         }
         @if (current.CanChange)
         {
-            <MudMenuItem OnClick="@Rename" Icon="@Icons.Material.Outlined.Edit">Rename @current.Name</MudMenuItem>
+            <MenuAction OnClick="@Rename" Icon="@Icons.Material.Outlined.Edit">Rename @current.Name</MenuAction>
         }
-        <MudMenuItem OnClick="@(() => Pin.InvokeAsync(current))" Icon="@PinIcon(current)">
+        <MenuAction OnClick="@(() => Pin.InvokeAsync(current))" Icon="@PinIcon(current)">
             @PinText(current)
-        </MudMenuItem>
+        </MenuAction>
         @if (current.SharedBy is null)
         {
-            <MudMenuItem OnClick="@Delete" Icon="@Icons.Material.Outlined.Delete">Delete @current.Name</MudMenuItem>
+            <MenuAction OnClick="@Delete" Icon="@Icons.Material.Outlined.Delete">Delete @current.Name</MenuAction>
         }
     }
 </MudMenu>

@@ -17,7 +17,7 @@
                  AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
             @foreach (BulkChange change in BulkChangeText.All)
             {
-                <MudMenuItem OnClick="@(() => Change.InvokeAsync(change))">@BulkChangeText.Label(change)</MudMenuItem>
+                <MenuAction OnClick="@(() => Change.InvokeAsync(change))">@BulkChangeText.Label(change)</MenuAction>
             }
         </MudMenu>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"

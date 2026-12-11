@@ -35,6 +35,7 @@ public static class ApiEndpoints
             api.MapAccountEndpoints()
                 .MapAssetEndpoints()
                 .MapAutomationEndpoints()
+                .MapBackupEndpoints()
                 .MapBillEndpoints()
                 .MapBudgetEndpoints()
                 .MapCalendarEndpoints()

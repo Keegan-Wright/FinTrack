@@ -34,6 +34,10 @@ services:
       HTTP_PORTS: 8080
       ENCRYPTION_KEYS: "${FINTRACK_ENCRYPTION_KEYS}"
       ENCRYPTION_CURRENT_KEY_ID: "${FINTRACK_ENCRYPTION_CURRENT_KEY_ID}"
+      # Scheduled backups, off unless FINTRACK_BACKUP_PATH is set, e.g. to /backups with the volume below
+      BACKUP_PATH: "${FINTRACK_BACKUP_PATH:-}"
+      BACKUP_ENCRYPTION_KEYS: "${FINTRACK_BACKUP_ENCRYPTION_KEYS:-}"
+      BACKUP_ENCRYPTION_CURRENT_KEY_ID: "${FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID:-}"
       OPEN_BANKING_TRUELAYER_BASE_AUTH_URL: "${OPENBANKING_AUTH_URL}"
       OPEN_BANKING_TRUELAYER_BASE_DATA_URL: "${OPENBANKING_DATA_URL}"
       OPEN_BANKING_TRUELAYER_AUTH_REDIRECT_URL: "${OPENBANKING_AUTH_REDIRECT_URL}"
@@ -109,6 +113,12 @@ services:
         target: "/documents"
         source: "FinTrack-Documents"
         read_only: false
+      # Scheduled backups, see the backups docs. Uncomment with FINTRACK_BACKUP_PATH=/backups, or mount a folder on
+      # the host there instead to copy them offsite from
+      # - type: "volume"
+      #   target: "/backups"
+      #   source: "FinTrack-Backups"
+      #   read_only: false
     depends_on:
       fintrack-postgres:
         condition: "service_healthy"
@@ -128,3 +138,5 @@ volumes:
     driver: "local"
   FinTrack-Documents:
     driver: "local"
+  # FinTrack-Backups:
+  #   driver: "local"

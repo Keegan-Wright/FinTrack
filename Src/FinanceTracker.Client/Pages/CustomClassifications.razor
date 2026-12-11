@@ -90,16 +90,16 @@
                                      AriaLabel="@($"Actions for {classification.Tag}")">
                                 @if (classification.CanChange)
                                 {
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                    <MenuAction Icon="@Icons.Material.Outlined.Edit"
                                                  OnClick="@(() => RenameAsync(classification))">Rename
-                                    </MudMenuItem>
+                                    </MenuAction>
                                 }
                                 @* Only its owner can delete it, it'd come off their transactions too *@
                                 @if (classification.SharedBy is null)
                                 {
-                                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete"
+                                    <MenuAction Icon="@Icons.Material.Outlined.Delete"
                                                  OnClick="@(() => DeleteAsync(classification))">Delete
-                                    </MudMenuItem>
+                                    </MenuAction>
                                 }
                             </MudMenu>
                         }

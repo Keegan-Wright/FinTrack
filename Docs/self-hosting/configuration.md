@@ -41,6 +41,16 @@ database, see [Backups](backups-and-upgrades.md#backups).
 |---|---|---|
 | `DOCUMENTS_PATH` | No | The folder documents are kept in. The image sets it to `/documents`, where the compose file mounts the volume. Only change it with the volume. |
 
+## Scheduled backups
+
+Off unless `FINTRACK_BACKUP_PATH` is set, with the backup volume in the compose file uncommented.
+
+| Setting | Required | Description |
+|---|---|---|
+| `FINTRACK_BACKUP_PATH`, as `BACKUP_PATH` | No | The folder scheduled backups are written to, e.g. `/backups`. Unset, they're off and their settings don't show. |
+| `FINTRACK_BACKUP_ENCRYPTION_KEYS`, as `BACKUP_ENCRYPTION_KEYS` | With the path | The backup key ring, `id:key` pairs separated by `;`, made like your encryption keys. It only encrypts the saved backup password. |
+| `FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID`, as `BACKUP_ENCRYPTION_CURRENT_KEY_ID` | With the path | The backup key new values are encrypted with. |
+
 ## Bank connection
 
 See [Your bank connection](open-banking.md).

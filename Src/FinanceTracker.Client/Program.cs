@@ -4,6 +4,7 @@ using FinanceTracker.Client.Ai;
 #endif
 using FinanceTracker.Client.Api;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Extensions;
 using FinanceTracker.Client.Common.Modules;
 using FinanceTracker.Client.Diagnostics;
 using FinanceTracker.Client.State;
@@ -38,7 +39,7 @@ public static partial class Program
         builder.Services.AddSingleton<ClientErrorReporter>();
         builder.Services.AddSingleton<ILoggerProvider, ClientErrorLoggerProvider>();
 
-        builder.Services.AddMudServices();
+        builder.Services.AddFinTrackMudServices();
         builder.Services.AddApexCharts();
         builder.Services.AddCascadingValue(_ => new ApplicationState());
         builder.Services.AddSingleton(TimeProvider.System);

@@ -82,6 +82,78 @@ public class FinTrackMetricsTests
     }
 
     [Test]
+    public async Task BackupRan_RecordsHowLongInSecondsByOutcome()
+    {
+        // Arrange
+        using TestMetrics metrics = new();
+        using MetricCollector<double> durations = metrics.Collect<double>(FinTrackMetrics.BackupDurationName);
+
+        // Act
+        metrics.Metrics.BackupRan(TimeSpan.FromSeconds(90), succeeded: true);
+        metrics.Metrics.BackupRan(TimeSpan.FromSeconds(3), succeeded: false);
+
+        // Assert
+        IReadOnlyList<CollectedMeasurement<double>> recorded = durations.GetMeasurementSnapshot();
+        using (Assert.Multiple())
+        {
+            await Assert.That(recorded.Select(static x => x.Value)).IsEquivalentTo([90.0, 3.0]);
+            await Assert.That(recorded[0].Tags[TelemetryTags.Outcome]).IsEqualTo("succeeded");
+            await Assert.That(recorded[1].Tags[TelemetryTags.Outcome]).IsEqualTo("failed");
+        }
+    }
+
+    [Test]
+    public async Task NewestBackupFound_AgeWorkedOutWhenCollectedAndSizeRecorded()
+    {
+        // Arrange, made at 03:00 and collected at 15:00 with none made between
+        DateTimeOffset madeAt = new(2026, 12, 11, 3, 0, 0, TimeSpan.Zero);
+        using TestMetrics metrics = new(new FixedTimeProvider(madeAt.UtcDateTime.AddHours(12)));
+        using MetricCollector<double> age = metrics.Collect<double>(FinTrackMetrics.BackupNewestAgeName);
+        using MetricCollector<long> size = metrics.Collect<long>(FinTrackMetrics.BackupNewestSizeName);
+
+        // Act
+        metrics.Metrics.NewestBackupFound(madeAt, 2048);
+        age.RecordObservableInstruments();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(age.LastMeasurement!.Value).IsEqualTo(TimeSpan.FromHours(12).TotalSeconds);
+            await Assert.That(size.LastMeasurement!.Value).IsEqualTo(2048);
+        }
+    }
+
+    [Test]
+    public async Task NewestBackupAge_NoneFound_ReportsNothing()
+    {
+        // Arrange
+        using TestMetrics metrics = new();
+        using MetricCollector<double> age = metrics.Collect<double>(FinTrackMetrics.BackupNewestAgeName);
+
+        // Act
+        age.RecordObservableInstruments();
+
+        // Assert, nothing while backups are off or before the first, so an alert on its age doesn't fire then
+        await Assert.That(age.GetMeasurementSnapshot()).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(true, 1L)]
+    [Arguments(false, 0L)]
+    public async Task BackupHealthFound_RecordsOneWhileFailing(bool failing, long expected)
+    {
+        // Arrange
+        using TestMetrics metrics = new();
+        using MetricCollector<long> gauge = metrics.Collect<long>(FinTrackMetrics.BackupFailingName);
+
+        // Act
+        metrics.Metrics.BackupHealthFound(failing);
+
+        // Assert
+        await Assert.That(gauge.LastMeasurement!.Value).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task OldestSyncAge_NothingSynced_ReportsNothing()
     {
         // Arrange

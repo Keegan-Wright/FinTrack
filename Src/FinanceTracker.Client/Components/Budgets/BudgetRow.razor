@@ -20,17 +20,17 @@
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Status.Name}")">
-                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 @if (CanMove)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.SwapHoriz" OnClick="@(() => OnMove.InvokeAsync(0m))">
+                    <MenuAction Icon="@Icons.Material.Outlined.SwapHoriz" OnClick="@(() => OnMove.InvokeAsync(0m))">
                         Move money
-                    </MudMenuItem>
+                    </MenuAction>
                 }
                 @* Only its owner deletes it *@
                 @if (Status.SharedBy is null)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MudMenuItem>
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
                 }
             </MudMenu>
         }

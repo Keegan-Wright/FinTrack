@@ -54,20 +54,20 @@
             <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                      AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                      AriaLabel="@($"Actions for {Name}")">
-                <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
                 @if (CanChangeThisPayday)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.EditCalendar" OnClick="@OnChangeAmount">
+                    <MenuAction Icon="@Icons.Material.Outlined.EditCalendar" OnClick="@OnChangeAmount">
                         Change this payday's amount
-                    </MudMenuItem>
+                    </MenuAction>
                 }
                 @if (Allocated?.AmountThisMonth is not null)
                 {
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Undo" OnClick="@OnUseOwnAmount">
+                    <MenuAction Icon="@Icons.Material.Outlined.Undo" OnClick="@OnUseOwnAmount">
                         Use the line's own amount
-                    </MudMenuItem>
+                    </MenuAction>
                 }
-                <MudMenuItem Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Remove</MudMenuItem>
+                <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Remove</MenuAction>
             </MudMenu>
         </div>
     }

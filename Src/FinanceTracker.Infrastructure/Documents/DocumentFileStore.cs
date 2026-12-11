@@ -11,7 +11,12 @@ namespace FinanceTracker.Infrastructure.Documents;
 [Singleton<IDocumentFileStore>]
 public sealed class DocumentFileStore : IDocumentFileStore
 {
-    private const string Extension = ".document";
+    /// <summary>
+    /// What a document's file name ends with, after its id. Scheduled backups name the files they hold the same, so
+    /// they go back as they were.
+    /// </summary>
+    public const string Extension = ".document";
+
     private const string TemporaryExtension = ".writing";
 
     private readonly string _folder;

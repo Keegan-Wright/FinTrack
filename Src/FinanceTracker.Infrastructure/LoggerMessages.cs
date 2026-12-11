@@ -515,4 +515,75 @@ public static partial class LoggerMessages
     /// <param name="jobType">The class it was stored with.</param>
     [LoggerMessage(LogLevel.Warning, "Removed job {job}, this build has no {jobType}")]
     public static partial void LogUnloadableJobRemoved(this ILogger logger, string job, string jobType);
+
+    /// <summary>
+    /// Logs at information <c>Re-encrypted the backup password with backup key {keyId}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="keyId">The key's id.</param>
+    [LoggerMessage(LogLevel.Information, "Re-encrypted the backup password with backup key {keyId}")]
+    public static partial void LogBackupPasswordReencrypted(this ILogger logger, int keyId);
+
+    /// <summary>
+    /// Logs at error <c>The saved backup settings don't match their integrity tag, so the backup password wasn't
+    /// re-encrypted</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(LogLevel.Error,
+        "The saved backup settings don't match their integrity tag, so the backup password wasn't re-encrypted")]
+    public static partial void LogBackupSettingsTampered(this ILogger logger);
+
+    /// <summary>
+    /// Logs at information <c>Made backup {name}, {size} bytes, and removed {removed} older ones</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="name">The backup's file name.</param>
+    /// <param name="size">Its size in bytes.</param>
+    /// <param name="removed">How many older backups were removed.</param>
+    [LoggerMessage(LogLevel.Information, "Made backup {name}, {size} bytes, and removed {removed} older ones")]
+    public static partial void LogBackupMade(this ILogger logger, string name, long size, int removed);
+
+    /// <summary>
+    /// Logs at warning <c>Removed {count} unfinished backups left by a run that didn't finish</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many.</param>
+    [LoggerMessage(LogLevel.Warning, "Removed {count} unfinished backups left by a run that didn't finish")]
+    public static partial void LogUnfinishedBackupsRemoved(this ILogger logger, int count);
+
+    /// <summary>
+    /// Logs at information <c>Checked backup {name}, {items} items in its dump and {documents} documents</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="name">The backup's file name.</param>
+    /// <param name="items">How many items pg_restore listed in its dump.</param>
+    /// <param name="documents">How many documents it holds.</param>
+    [LoggerMessage(LogLevel.Information,
+        "Checked backup {name}, {items} items in its dump and {documents} documents")]
+    public static partial void LogBackupChecked(this ILogger logger, string name, int items, int documents);
+
+    /// <summary>
+    /// Logs at error <c>Backups need attention. {problem}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="problem">What's wrong.</param>
+    [LoggerMessage(LogLevel.Error, "Backups need attention. {problem}")]
+    public static partial void LogBackupProblem(this ILogger logger, string problem);
+
+    /// <summary>
+    /// Logs at information <c>Backups are working again, after failing since {failingSince}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="failingSince">When they started failing, in UTC.</param>
+    [LoggerMessage(LogLevel.Information, "Backups are working again, after failing since {failingSince}")]
+    public static partial void LogBackupsRecovered(this ILogger logger, DateTime failingSince);
+
+    /// <summary>
+    /// Logs at error <c>Couldn't tell admin {userId} that backups need attention</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why.</param>
+    /// <param name="userId">The admin.</param>
+    [LoggerMessage(LogLevel.Error, "Couldn't tell admin {userId} that backups need attention")]
+    public static partial void LogBackupNoticeFailed(this ILogger logger, Exception exception, Guid userId);
 }
