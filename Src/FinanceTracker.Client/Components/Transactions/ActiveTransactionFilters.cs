@@ -48,7 +48,7 @@ public sealed record ActiveTransactionFilters(
     /// <summary>
     /// <see cref="Recent"/>'s quick pick, so a view saved without other dates keeps to the last 30 days.
     /// </summary>
-    public const string RecentPeriod = "last-30-days";
+    public const string RecentPeriod = TransactionFilterPeriods.Last30Days;
 
     /// <summary>
     /// The filters a link opens the page with, a quick pick's dates from <paramref name="today"/>.
