@@ -1,0 +1,46 @@
+.ft-dashboard-editor {
+    margin-top: 8px;
+}
+
+.ft-dashboard-editor__card {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px 0;
+}
+
+.ft-dashboard-editor ::deep .mud-drop-item + .mud-drop-item .ft-dashboard-editor__card,
+.ft-dashboard-editor__card + .ft-dashboard-editor__card {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.ft-dashboard-editor ::deep .ft-dashboard-editor__card--dragging {
+    opacity: 0.5;
+}
+
+.ft-dashboard-editor__card--off .ft-dashboard-editor__main {
+    opacity: 0.6;
+}
+
+.ft-dashboard-editor__handle {
+    display: inline-flex;
+    margin-right: 4px;
+    color: var(--mud-palette-text-secondary);
+    cursor: grab;
+    touch-action: none;
+}
+
+.ft-dashboard-editor__main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Dragging is fiddly on a touch screen, so a phone moves cards with their arrows */
+@media (max-width: 599.98px) {
+    .ft-dashboard-editor__handle {
+        display: none;
+    }
+}
