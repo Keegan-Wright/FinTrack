@@ -64,13 +64,21 @@ public class McpIsolationTests : McpTestBase
         ["get_trends"] = new() { ["from"] = "2026-05-01", ["to"] = "2026-06-30" },
         ["get_needs_and_wants"] = new() { ["from"] = "2026-05-01", ["to"] = "2026-06-30" },
         ["compare_categories"] = new() { ["month"] = "2026-06-01", ["againstMonth"] = "2026-05-01" },
-        ["get_places"] = new() { ["to"] = "2026-06-30" }
+        ["get_places"] = new() { ["to"] = "2026-06-30" },
+        // A note on everything, so its preview shows the user's own transactions
+        ["draft_rule"] = new()
+        {
+            ["conditions"] = new[] { new { field = "Amount", @operator = "GreaterThan", value = "0" } },
+            ["note"] = "Checked"
+        },
+        ["draft_saved_view"] = new() { ["name"] = "Groceries", ["text"] = "grocer" }
     };
 
     /// <summary>
-    /// The tools with nothing of the user's own in what's seeded, the date and the pay it takes months to pick up.
+    /// The tools with nothing of the user's own in what's seeded, the date and the pay it takes months to pick up, and
+    /// a drafted view, which only holds what it was asked for.
     /// </summary>
-    private static readonly HashSet<string> NothingOfTheirs = ["get_today", "get_pay"];
+    private static readonly HashSet<string> NothingOfTheirs = ["get_today", "get_pay", "draft_saved_view"];
 
     private SignedInUser _ann = null!;
     private SignedInUser _bob = null!;

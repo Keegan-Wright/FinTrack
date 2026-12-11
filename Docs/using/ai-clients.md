@@ -7,6 +7,9 @@ through its tools.
 The tools **only read**. A client can never change anything, and it only sees your own data. It sends what it reads to
 whichever model the client uses, so only connect clients you trust with your money data.
 
+A client can also draft a rule or a saved view. It gets back a link that opens it in FinTrack, filled in, for you to
+check and save. It can't save it itself.
+
 ## Setting it up
 
 1. On **Your profile**, turn on **Use AI**. The section then shows FinTrack's MCP address and the settings to copy.
@@ -43,6 +46,7 @@ when one's made work the same as for [API tokens](api-tokens.md).
 | Plans | Budgets and what each covers, bills and subscriptions, debts and their payments, savings goals, net worth, how this payday's money is shared out. Your balance forecast day by day and what's safe to spend until payday. |
 | Days | What happened, or is due, on a day. Your calendar events. Your pay and when it's next expected. |
 | Rules | What each of your rules looks for and does. |
+| Drafts | A rule from what you asked for, with how many of your transactions it would change. A saved view from the filters you asked for. Each is a link for you to open, check and save, nothing is saved. |
 
 Clients are also told today's date and the currency your amounts are in, so questions like "this week" use the right
 days and money is shown in your currency.
@@ -62,5 +66,7 @@ You can ask things like:
 - "When would the car loan be paid off at 300 a month?"
 - "Am I OK until payday?"
 - "Which of my rules adds the Groceries tag?"
+- "Make a rule that tags anything from Corner Grocer as Groceries."
 
-Answers link to the FinTrack page each figure comes from, so you can check it.
+Answers link to the FinTrack page each figure comes from, so you can check it. Links are full addresses when
+`FINTRACK_PUBLIC_URL` is set on your install, and only paths without it, which a client outside FinTrack can't open.

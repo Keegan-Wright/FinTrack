@@ -144,6 +144,33 @@ public class SourceFinderTests
         await Assert.That(Find("get_today", "{}", """{"today":"2026-11-29"}""")).IsNull();
     }
 
+    [Test]
+    public async Task Find_ResultToOpen_GivesItsButtonsLabel_LeftOutOfTheData()
+    {
+        // Act
+        AiSource? source = Find("draft_rule", "{}", """
+            {"wouldChange":3,"link":"/Rules/new?draft=abc","openLabel":"Check and save the rule"}
+            """);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(source!.Path).IsEqualTo("/Rules/new?draft=abc");
+            await Assert.That(source.OpenLabel).IsEqualTo("Check and save the rule");
+            await Assert.That(source.Data.Facts.Select(static x => x.Value)).DoesNotContain("Check and save the rule");
+        }
+    }
+
+    [Test]
+    public async Task Find_ResultOnlyToCheck_HasNoButton()
+    {
+        // Act
+        AiSource? source = Find("get_totals", "{}", """{"link":"/Reports"}""");
+
+        // Assert
+        await Assert.That(source!.OpenLabel).IsNull();
+    }
+
     private static AiSource? Find(string tool, string arguments, string result, SourceFinder? finder = null)
     {
         finder ??= new SourceFinder();

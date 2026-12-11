@@ -4,7 +4,8 @@ Where FinTrack runs with chat turned on, you can ask questions about your money 
 on groceries this month.
 
 It runs on the same install as FinTrack, so your data doesn't go to an outside AI provider. It can only read, and only
-what you can see in FinTrack. It can't change anything or make payments.
+what you can see in FinTrack. It can draft a rule or a saved view for you, but only you can save one. It can't change
+anything or make payments.
 
 ## Turning it on
 
@@ -26,6 +27,18 @@ worked out, and **Stop** ends it.
 - You can have one answer on its way at a time. Moving to another chat stops it, and what had arrived is kept.
 
 ![A question answered, with what it was worked out from](../images/ai-chat-desktop.png)
+
+## Rules and saved views
+
+Ask for a rule or a saved view in plain words, e.g. "tag anything from Corner Grocer as Groceries" or "keep my eating
+out over the last 3 months as a view". The answer says what it drafted, and the button under it opens it:
+
+- **Check and save the rule** opens the rule editor with the rule filled in, and previews what it would change. Nothing
+  is kept until you press **Save**.
+- **Check and save the view** opens your transactions with its filters on, and asks what to call it. Nothing is kept
+  until you press **OK**.
+
+Change anything you like before saving, or cancel.
 
 ## Checking an answer
 

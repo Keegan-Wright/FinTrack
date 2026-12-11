@@ -37,7 +37,9 @@ public class McpServerTests : McpTestBase
                 "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills",
                 "get_payday_allocation", "get_cash_flow_forecast", "get_yearly_costs", "get_trends",
                 "compare_categories", "get_needs_and_wants", "get_places", "get_daily_spending", "get_health",
-                "get_money_owed", "get_unusual_activity", "get_settle_up"
+                "get_money_owed", "get_unusual_activity", "get_settle_up",
+                // Save nothing, a draft only fills in a link for the user to check and save
+                "draft_rule", "draft_saved_view"
             ]);
             await Assert.That(tools.All(static x => x.ProtocolTool.Annotations?.ReadOnlyHint == true)).IsTrue();
         }

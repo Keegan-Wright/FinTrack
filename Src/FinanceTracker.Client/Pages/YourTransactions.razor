@@ -402,6 +402,26 @@
         }
     }
 
+    /// <summary>
+    /// Offers to save a drafted view once the page is ready, with the filters it opened with. Taken out of the
+    /// address first, so going back or reloading doesn't offer it again.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the first render in the browser.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_draftedViewOffered || string.IsNullOrWhiteSpace(DraftedViewName) || SavedViews is null)
+        {
+            return;
+        }
+
+        _draftedViewOffered = true;
+        string name = DraftedViewName.Trim();
+        NavigationManager.NavigateTo(
+            NavigationManager.GetUriWithQueryParameter(SaveSavedView.DraftNameParameter, (string?)null), replace: true);
+        await SaveViewNamedAsync("Save this drafted view", name);
+    }
+
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
@@ -1388,6 +1408,15 @@
     public Guid? ViewId { get; set; }
 
     /// <summary>
+    /// The name of a view drafted for the user, e.g. by an AI from what they asked for, see
+    /// <see cref="SaveSavedView.DraftNameParameter"/>. Its filters come with the link.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = SaveSavedView.DraftNameParameter)]
+    public string? DraftedViewName { get; set; }
+
+    private bool _draftedViewOffered;
+
+    /// <summary>
     /// The saved views, none until loaded.
     /// </summary>
     private IReadOnlyList<SavedView> Views => SavedViews ?? [];
@@ -1417,9 +1446,16 @@
     /// <summary>
     /// Saves the filters as a new view once the user names it.
     /// </summary>
-    private async Task SaveViewAsync()
+    private Task SaveViewAsync() => SaveViewNamedAsync("Save this view", string.Empty);
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it.
+    /// </summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name to start with.</param>
+    private async Task SaveViewNamedAsync(string title, string name)
     {
-        SaveSavedView? named = await AskViewNameAsync("Save this view", string.Empty, _filters.ToLink().Write());
+        SaveSavedView? named = await AskViewNameAsync(title, name, _filters.ToLink().Write());
         if (named is null)
         {
             return;

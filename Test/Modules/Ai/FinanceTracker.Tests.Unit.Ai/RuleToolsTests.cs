@@ -21,7 +21,11 @@ public class RuleToolsTests : AiToolTestBase
     {
         IClassificationService tags = Substitute.For<IClassificationService>();
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => new[] { new Classification { ClassificationId = Groceries, Tag = "Groceries" } }
+            .Returns(_ => new[]
+                {
+                    new Classification { ClassificationId = Groceries, Tag = "Groceries" },
+                    new Classification { ClassificationId = Guid.NewGuid(), Tag = "Holiday", SharedBy = "Jane Doe" }
+                }
                 .ToAsyncEnumerable());
         IBillsService bills = Substitute.For<IBillsService>();
         bills.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Bill>());
@@ -138,6 +142,128 @@ public class RuleToolsTests : AiToolTestBase
         // Assert
         await Assert.That(rules.GetProperty("note").GetString()).Contains("no rules in FinTrack");
     }
+
+    [Test]
+    public async Task DraftRule_FromPlainWords_LinksToTheEditorWithItFilledIn_AndSavesNothing()
+    {
+        // Arrange
+        _rulesService.PreviewRuleAsync(null, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>()).Returns(new RulePreview
+        {
+            Changed = 3,
+            Changes =
+            [
+                new RulePreviewChange { Description = "CORNER SHOP 123", Amount = -4.5m, TransactionTime = Now }
+            ]
+        });
+
+        // Act
+        JsonElement drafted = await CallAsync("draft_rule", new
+        {
+            conditions = new[] { new { field = "Counterparty", @operator = "Contains", value = "corner shop" } },
+            addTags = new[] { "groceries" }
+        });
+
+        // Assert
+        string link = drafted.GetProperty("link").GetString()!;
+        SaveRule? inLink = RuleDraftLink.Read(link[(link.IndexOf('=') + 1)..]);
+        using (Assert.Multiple())
+        {
+            await Assert.That(link).StartsWith("/Rules/new?draft=");
+            await Assert.That(inLink!.Name).IsEqualTo("corner shop");
+            await Assert.That(inLink.Conditions.Single().Value).IsEqualTo("corner shop");
+            await Assert.That(inLink.Actions.Single().ClassificationId).IsEqualTo(Groceries);
+            await Assert.That(drafted.GetProperty("wouldChange").GetInt32()).IsEqualTo(3);
+            await Assert.That(drafted.GetProperty("examples")[0].GetProperty("description").GetString())
+                .IsEqualTo("CORNER SHOP 123");
+            await Assert.That(drafted.GetProperty("rule").GetProperty("actions")[0].GetString())
+                .IsEqualTo("Adds the tag Groceries");
+            await Assert.That(drafted.GetProperty("openLabel").GetString()).IsEqualTo("Check and save the rule");
+            await Assert.That(drafted.GetProperty("note").GetString()).StartsWith("Nothing is saved");
+            await Assert.That(_rulesService.ReceivedCalls().Select(static x => x.GetMethodInfo().Name))
+                .IsEquivalentTo(["PreviewRuleAsync"]);
+        }
+    }
+
+    [Test]
+    public async Task DraftRule_AccountByNameAndMoneyOut_GivesTheAccountsIdAndDebit()
+    {
+        // Arrange
+        HasNoPreview();
+
+        // Act
+        JsonElement drafted = await CallAsync("draft_rule", new
+        {
+            conditions = new[]
+            {
+                new { field = "Account", @operator = "Equals", value = "current" },
+                new { field = "Type", @operator = "Equals", value = "money out" }
+            },
+            transfer = true,
+            name = "Out of current"
+        });
+
+        // Assert
+        string link = drafted.GetProperty("link").GetString()!;
+        SaveRule inLink = RuleDraftLink.Read(link[(link.IndexOf('=') + 1)..])!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(inLink.Name).IsEqualTo("Out of current");
+            await Assert.That(inLink.Conditions[0].Value).IsEqualTo(Current.Id.ToString());
+            await Assert.That(inLink.Conditions[1].Value).IsEqualTo("Debit");
+            await Assert.That(inLink.Actions.Single().Type).IsEqualTo(RuleActionType.MarkAsTransfer);
+        }
+    }
+
+    [Test]
+    [Arguments("Takeaways")]
+    [Arguments("Holiday")]
+    public async Task DraftRule_TagThatIsntTheirOwn_RefusesWithTheirTags(string tag)
+    {
+        // Arrange
+        HasNoPreview();
+
+        // Act
+        JsonElement refused = await CallAsync("draft_rule", new
+        {
+            conditions = new[] { new { field = "Counterparty", @operator = "Contains", value = "shop" } },
+            addTags = new[] { tag }
+        });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(refused.GetProperty("problem").GetString()).Contains(tag);
+            await Assert.That(refused.GetProperty("names").EnumerateArray().Select(static x => x.GetString() ?? string.Empty))
+                .IsEquivalentTo(["Groceries"]);
+            await _rulesService.DidNotReceive()
+                .PreviewRuleAsync(Arg.Any<Guid?>(), Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task DraftRule_NothingForItToDo_RefusesSayingWhy()
+    {
+        // Arrange
+        HasNoPreview();
+
+        // Act
+        JsonElement refused = await CallAsync("draft_rule", new
+        {
+            conditions = new[] { new { field = "Amount", @operator = "Contains", value = "ten" } }
+        });
+
+        // Assert
+        string problem = refused.GetProperty("problem").GetString()!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(problem).Contains("Add at least one action");
+            await Assert.That(problem).Contains("Contains can't be used on Amount");
+        }
+    }
+
+    private void HasNoPreview() =>
+        _rulesService.PreviewRuleAsync(null, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
+            .Returns(new RulePreview());
 
     private void Has(params Rule[] rules) =>
         _rulesService.GetRulesAsync(Arg.Any<CancellationToken>()).Returns(_ => rules.ToAsyncEnumerable());

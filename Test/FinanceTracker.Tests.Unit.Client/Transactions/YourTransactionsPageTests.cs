@@ -373,6 +373,37 @@ public class YourTransactionsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task DraftedView_OffersToSaveItsFiltersUnderItsName_AndTakesItOutOfTheAddress()
+    {
+        // Arrange
+        Show(TransactionListTests.Transaction("Supermarket", -100m));
+        _savedViewsService.AddSavedViewAsync(Arg.Any<SaveSavedView>(), Arg.Any<CancellationToken>())
+            .Returns(new SavedView { Id = Guid.NewGuid(), Name = "Food", Link = "#period=last-3-months&tag=Groceries" });
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/Transactions?saveAs=Food#period=last-3-months&tag=Groceries");
+
+        // Act
+        IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
+        dialogs.WaitForElement("input");
+        string offered = dialogs.Find("input").GetAttribute("value") ?? string.Empty;
+        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => _savedViewsService.Received(1).AddSavedViewAsync(
+            Arg.Is<SaveSavedView>(static x => x.Name == "Food" && x.Link == "#period=last-3-months&tag=Groceries"),
+            Arg.Any<CancellationToken>()));
+        using (Assert.Multiple())
+        {
+            await Assert.That(offered).IsEqualTo("Food");
+            await Assert.That(dialogs.Markup).DoesNotContain("Save this drafted view");
+            await Assert.That(navigation.Uri).DoesNotContain("saveAs");
+            await Assert.That(navigation.Uri).EndsWith("#period=last-3-months&tag=Groceries");
+        }
+    }
+
+    [Test]
     public async Task SharedView_WithoutChanges_OffersOnlyPinning()
     {
         // Arrange

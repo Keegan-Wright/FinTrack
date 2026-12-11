@@ -127,7 +127,14 @@ public class McpSharingTests : McpTestBase
             },
             ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
             ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
-            ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-06-15" }
+            ["get_days"] = new() { ["from"] = "2026-06-01", ["to"] = "2026-06-15" },
+            // A note on everything, so its preview would show what isn't shared if it leaked
+            ["draft_rule"] = new()
+            {
+                ["conditions"] = new[] { new { field = "Amount", @operator = "GreaterThan", value = "0" } },
+                ["note"] = "Checked"
+            },
+            ["draft_saved_view"] = new() { ["name"] = "Groceries", ["text"] = "grocer" }
         };
         List<string> givesShared = [];
 

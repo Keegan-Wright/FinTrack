@@ -18,8 +18,33 @@ public class AiToolsTests : AiToolTestBase
             "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts",
             "get_yearly_costs", "list_banks", "list_bills", "list_tags", "search_transactions", "get_trends",
             "compare_categories", "get_needs_and_wants", "get_places", "get_daily_spending", "get_health",
-            "get_money_owed", "get_unusual_activity", "get_settle_up"
+            "get_money_owed", "get_unusual_activity", "get_settle_up",
+            // Save nothing, a draft only fills in a link to the rule editor or the transactions page
+            "draft_rule", "draft_saved_view"
         ]);
+    }
+
+    [Test]
+    public async Task DraftRule_DescribesEachPartOfACondition()
+    {
+        // Arrange
+        AIFunction draftRule = Tools.Functions.Single(static x => x.Name == "draft_rule");
+
+        // Act
+        JsonElement condition = draftRule.JsonSchema.GetProperty("properties").GetProperty("conditions")
+            .GetProperty("items").GetProperty("properties");
+        List<string> undescribed = condition.EnumerateObject()
+            .Where(static x => !x.Value.TryGetProperty("description", out _))
+            .Select(static x => x.Name)
+            .ToList();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(condition.EnumerateObject().Select(static x => x.Name))
+                .IsEquivalentTo(["field", "operator", "value", "upTo"]);
+            await Assert.That(undescribed).IsEmpty();
+        }
     }
 
     [Test]

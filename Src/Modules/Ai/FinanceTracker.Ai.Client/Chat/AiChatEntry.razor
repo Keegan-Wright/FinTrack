@@ -20,6 +20,17 @@
             <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@ending</MudText>
         }
 
+        @if (Entry.Sources.Any(static x => x.OpenLabel is not null))
+        {
+            <div class="ai-entry__opens">
+                @foreach (AiSource source in Entry.Sources.Where(static x => x.OpenLabel is not null))
+                {
+                    <MudButton Href="@source.Path" Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.EditNote">@source.OpenLabel</MudButton>
+                }
+            </div>
+        }
+
         @if (Entry.Sources.Count > 0)
         {
             <div class="ai-entry__sources">

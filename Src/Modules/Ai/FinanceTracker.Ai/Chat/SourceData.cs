@@ -13,7 +13,7 @@ internal static class SourceData
     /// <summary>
     /// What's left out, for the model rather than the user.
     /// </summary>
-    private static readonly HashSet<string> LeftOut = ["link", "note", "id"];
+    private static readonly HashSet<string> LeftOut = ["link", "note", "id", "openLabel"];
 
     /// <summary>
     /// The data in a tool's result.

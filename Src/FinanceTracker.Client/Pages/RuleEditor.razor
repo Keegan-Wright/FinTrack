@@ -52,6 +52,12 @@
 else
 {
     <div class="ft-stack">
+        @if (IsDrafted)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                This rule was drafted for you. Check it and what it changes below, nothing's kept until you save it.
+            </MudAlert>
+        }
         <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
                   DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
                   PlaceNames="@(Places?.Names.ToList() ?? [])"/>
@@ -100,6 +106,17 @@ else
     /// </summary>
     [SupplyParameterFromQuery(Name = "place")]
     public string? Place { get; set; }
+
+    /// <summary>
+    /// A drafted rule a new one starts from, see <see cref="RuleDraftLink"/>.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = RuleDraftLink.Parameter)]
+    public string? DraftedRule { get; set; }
+
+    /// <summary>
+    /// Whether the new rule was drafted for the user, e.g. by an AI from what they asked for.
+    /// </summary>
+    private bool IsDrafted => Id is null && From is null && RuleDraftLink.Read(DraftedRule) is not null;
 
     /// <summary>
     /// What's being edited, null when the rule asked for doesn't exist.
@@ -159,6 +176,7 @@ else
     private RuleForm? _form;
     private RulePreview? _preview;
     private bool _previewing;
+    private bool _draftPreviewed;
 
     /// <summary>
     /// The page's title, a new rule or the rule's name.
@@ -345,6 +363,24 @@ else
     }
 
     /// <summary>
+    /// Previews a drafted rule once its form is drawn, so the user sees what it would change before deciding to keep
+    /// it. The first render can come before the rule is loaded, so it waits for one with the form.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the first render in the browser.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_draftPreviewed || !IsDrafted || _form is null)
+        {
+            return;
+        }
+
+        _draftPreviewed = true;
+        await PreviewAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>
     /// New accounts and bills from the sync to choose from. Never the rule being edited, that's the user's.
     /// </summary>
     protected override async Task OnSyncedAsync()
@@ -394,6 +430,11 @@ else
     {
         if (From is not { } transactionId)
         {
+            if (RuleDraftLink.Read(DraftedRule) is { } drafted)
+            {
+                return drafted;
+            }
+
             if (!string.IsNullOrWhiteSpace(Place))
             {
                 return RuleDrafts.ForPlace(Place);
