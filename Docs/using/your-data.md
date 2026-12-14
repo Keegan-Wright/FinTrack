@@ -42,7 +42,7 @@ With it on, the backup also has
   When two have the same name, the later ones are numbered, for example `documents/till (2).jpg`
 
 With a password, the files are encrypted like the rest, though their names can still be seen. Documents on accounts someone shares with you are in it when their transactions are, that is unless you
-chose **Just mine**.
+chose **Just me**.
 
 ### Protecting it with a password
 

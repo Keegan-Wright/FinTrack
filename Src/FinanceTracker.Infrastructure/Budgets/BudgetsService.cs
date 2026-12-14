@@ -546,7 +546,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     /// <param name="cancellationToken">Stops the work.</param>
     private Task<List<VisibleItem<DomainBudget>>> VisibleAsync(FinanceTrackerContext context,
         CancellationToken cancellationToken) =>
-        SharedChosenItems.ForAsync(context, context.Budgets, UserId, ShareItemType.Budget, justMine: false,
+        SharedChosenItems.ForAsync(context, context.Budgets, UserId, ShareItemType.Budget, justMe: false,
             cancellationToken);
 
     /// <summary>

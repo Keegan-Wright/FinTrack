@@ -286,7 +286,7 @@ internal static class SharedRules
         DomainRule rule, CancellationToken cancellationToken)
     {
         Guid ownerId = rule.UserId;
-        Dictionary<Guid, string> choices = (await SharedAssets.ForAsync(context, userId, justMine: false,
+        Dictionary<Guid, string> choices = (await SharedAssets.ForAsync(context, userId, justMe: false,
                 cancellationToken))
             .Where(x => x.Item.UserId == ownerId && x.CanChange)
             .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
@@ -380,7 +380,7 @@ internal static class SharedRules
 
         if (assetIds.Count > 0)
         {
-            Dictionary<Guid, string> assets = (await SharedAssets.ForAsync(context, userId, justMine: false,
+            Dictionary<Guid, string> assets = (await SharedAssets.ForAsync(context, userId, justMe: false,
                     cancellationToken))
                 .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
             foreach (Guid assetId in assetIds)

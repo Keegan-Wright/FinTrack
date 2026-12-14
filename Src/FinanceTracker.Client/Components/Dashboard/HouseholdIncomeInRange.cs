@@ -7,10 +7,11 @@ namespace FinanceTracker.Client.Components.Dashboard;
 /// </summary>
 /// <param name="Amount">The income for the range.</param>
 /// <param name="Period">How the range reads after the amount, e.g. <c>a month</c>.</param>
+/// <param name="IsJustYou">Whether it's only the user's own income, as they chose Just me.</param>
 /// <remarks>
 /// A record, so <see cref="DashboardData"/> carries it from the prerender to the browser as JSON.
 /// </remarks>
-public sealed record HouseholdIncomeInRange(decimal Amount, string Period)
+public sealed record HouseholdIncomeInRange(decimal Amount, string Period, bool IsJustYou)
 {
     /// <summary>
     /// Months in a year.
@@ -27,10 +28,12 @@ public sealed record HouseholdIncomeInRange(decimal Amount, string Period)
     /// <paramref name="today"/>.
     /// </summary>
     /// <param name="monthlyIncome">The household's monthly income.</param>
+    /// <param name="isJustYou">Whether it's only the user's own income.</param>
     /// <param name="preset">The range chosen.</param>
     /// <param name="today">Today where the user is.</param>
     /// <returns><see langword="null"/> when the household has no income given.</returns>
-    public static HouseholdIncomeInRange? For(decimal monthlyIncome, DashboardRangePreset preset, DateOnly today)
+    public static HouseholdIncomeInRange? For(decimal monthlyIncome, bool isJustYou, DashboardRangePreset preset,
+        DateOnly today)
     {
         if (monthlyIncome <= 0)
         {
@@ -40,16 +43,18 @@ public sealed record HouseholdIncomeInRange(decimal Amount, string Period)
         decimal yearly = monthlyIncome * MonthsInAYear;
         if (preset == DashboardRangePreset.Last30Days)
         {
-            return new HouseholdIncomeInRange(yearly * LastDays / DaysIn(today.Year), $"over {LastDays} days");
+            return new HouseholdIncomeInRange(yearly * LastDays / DaysIn(today.Year), $"over {LastDays} days",
+                isJustYou);
         }
 
         if (preset == DashboardRangePreset.ThisYear)
         {
-            return new HouseholdIncomeInRange(yearly * today.DayOfYear / DaysIn(today.Year), "so far this year");
+            return new HouseholdIncomeInRange(yearly * today.DayOfYear / DaysIn(today.Year), "so far this year",
+                isJustYou);
         }
 
         // This month, a calendar month or a pay period, is a month's pay whatever its length
-        return new HouseholdIncomeInRange(monthlyIncome, "a month");
+        return new HouseholdIncomeInRange(monthlyIncome, "a month", isJustYou);
     }
 
     /// <summary>

@@ -51,7 +51,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         // Their own and those shared with them, whichever view they chose, as with debts. Names are encrypted, so
         // they're ordered once decrypted
-        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
         List<Asset> contracts = await ToContractsAsync(context, assets, cancellationToken);
         foreach (Asset asset in contracts.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -338,7 +338,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
     private async Task<VisibleItem<DomainAsset>> VisibleAsync(FinanceTrackerContext context, Guid id,
         bool mustChange, CancellationToken cancellationToken)
     {
-        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
         VisibleItem<DomainAsset>? found = assets.SingleOrDefault(x => x.Item.Id == id);
         if (found is null || (mustChange && !found.CanChange))

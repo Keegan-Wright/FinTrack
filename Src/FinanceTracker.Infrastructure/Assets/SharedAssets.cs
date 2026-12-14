@@ -19,24 +19,24 @@ internal static class SharedAssets
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
-    /// <param name="justMine">Their Just mine view, which leaves out those shared with them.</param>
+    /// <param name="justMe">Their Just me view, which leaves out those shared with them.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static Task<List<VisibleItem<Asset>>> ForAsync(FinanceTrackerContext context, Guid userId,
-        bool justMine, CancellationToken cancellationToken) =>
-        SharedChosenItems.ForAsync(context, context.Assets, userId, ShareItemType.Asset, justMine, cancellationToken);
+        bool justMe, CancellationToken cancellationToken) =>
+        SharedChosenItems.ForAsync(context, context.Assets, userId, ShareItemType.Asset, justMe, cancellationToken);
 
     /// <summary>
     /// Every asset <paramref name="userId"/> sees, each with what its linked transactions moved.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
-    /// <param name="justMine">Their Just mine view, which leaves out those shared with them.</param>
+    /// <param name="justMe">Their Just me view, which leaves out those shared with them.</param>
     /// <param name="timeZone">Where the user is, for the day each moved money.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static async Task<List<ValuedAsset>> ValuedForAsync(FinanceTrackerContext context, Guid userId,
-        bool justMine, TimeZoneInfo timeZone, CancellationToken cancellationToken)
+        bool justMe, TimeZoneInfo timeZone, CancellationToken cancellationToken)
     {
-        List<VisibleItem<Asset>> assets = await ForAsync(context, userId, justMine, cancellationToken);
+        List<VisibleItem<Asset>> assets = await ForAsync(context, userId, justMe, cancellationToken);
         return await ValuedAsync(context, assets, timeZone, cancellationToken);
     }
 

@@ -7,7 +7,7 @@ namespace FinanceTracker.Infrastructure.Sharing;
 public interface IAccountScope
 {
     /// <summary>
-    /// What the money views show: their own accounts, and those shared with them unless they chose Just mine.
+    /// What the money views show. That's their own accounts, and those shared with them unless they chose Just me.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="cancellationToken">Stops the work.</param>

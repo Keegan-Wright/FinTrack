@@ -357,7 +357,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         VisibleItem<DomainAsset>? asset = null;
         if (assetId is { } id)
         {
-            asset = (await SharedAssets.ForAsync(context, UserId, justMine: false, cancellationToken))
+            asset = (await SharedAssets.ForAsync(context, UserId, justMe: false, cancellationToken))
                     .SingleOrDefault(x => x.Item.Id == id && x.CanChange)
                     ?? throw new NotFoundException($"No asset {id} the user can change was found.");
         }

@@ -4,7 +4,7 @@ using FinanceTracker.Contracts.Sharing;
 namespace FinanceTracker.Infrastructure.Sharing;
 
 /// <summary>
-/// Whether the user's money pages include what's shared with them, Everyone or Just mine, see
+/// Whether the user's money pages include what's shared with them, Including household or Just me, see
 /// <see cref="SharingService"/>.
 /// </summary>
 public interface ISharingViews

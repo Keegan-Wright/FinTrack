@@ -180,7 +180,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task GetDocumentedTransactionsAsync_JustMine_LeavesSharedAccountsOut()
+    public async Task GetDocumentedTransactionsAsync_JustMe_LeavesSharedAccountsOut()
     {
         // Arrange
         await ShareJointAsync(ShareMode.ReadOnly);

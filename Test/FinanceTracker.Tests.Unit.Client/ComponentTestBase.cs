@@ -36,11 +36,11 @@ public abstract class ComponentTestBase : BunitContext
         Services.AddMudServices();
         Services.AddScoped<IPageLinks, PageLinks>();
 
-        // The money pages' Everyone or Just mine switch, hidden as nothing's shared. A test about sharing registers
-        // its own, which wins
+        // The money pages' Including household or Just me switch, on Including household. A test about sharing
+        // registers its own, which wins
         ISharingService sharing = Substitute.For<ISharingService>();
         sharing.GetViewAsync(Arg.Any<CancellationToken>())
-            .Returns(new SharingView { IncludesShared = true, HasSharedAccounts = false });
+            .Returns(new SharingView { IncludesShared = true });
         Services.AddSingleton(sharing);
 
 #if FINTRACK_AI

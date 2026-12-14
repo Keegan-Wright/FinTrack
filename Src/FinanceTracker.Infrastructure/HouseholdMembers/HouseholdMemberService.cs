@@ -48,10 +48,19 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
-        // Every account the user can see, whichever view they chose, as a linked person's pay is household income
-        // either way
-        AccountsInView everything = await _accountScope.ResolveAllAsync(context, cancellationToken);
-        List<HouseholdEarner> earners = await EarnersAsync(context, everything, cancellationToken);
+        // Just me is the user's own income. Otherwise every account they can see counts, as a linked person's pay
+        // is household income whether or not its account shows in their view
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        List<HouseholdEarner> earners;
+        if (view.IsJustMe)
+        {
+            earners = [(await EarnersAsync(context, view, cancellationToken))[0]];
+        }
+        else
+        {
+            AccountsInView everything = await _accountScope.ResolveAllAsync(context, cancellationToken);
+            earners = await EarnersAsync(context, everything, cancellationToken);
+        }
 
         List<PersonIncome> people = earners.Select(static x => new PersonIncome
         {
@@ -66,7 +75,8 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         {
             People = people,
             Monthly = people.Sum(static x => x.Monthly),
-            IsKnown = people.Any(static x => x.Source != IncomeSource.None)
+            IsKnown = people.Any(static x => x.Source != IncomeSource.None),
+            IsJustYou = view.IsJustMe
         };
     }
 

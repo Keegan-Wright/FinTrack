@@ -28,7 +28,7 @@ public class DashboardDataTests
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(read!.HouseholdIncome).IsEqualTo(new HouseholdIncomeInRange(3_000m, "a month"));
+            await Assert.That(read!.HouseholdIncome).IsEqualTo(new HouseholdIncomeInRange(3_000m, "a month", false));
             await Assert.That(read.Loaded).IsEquivalentTo(data.Loaded);
         }
     }

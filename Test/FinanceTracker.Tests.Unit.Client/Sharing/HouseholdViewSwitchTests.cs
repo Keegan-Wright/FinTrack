@@ -9,60 +9,46 @@ using NSubstitute;
 
 namespace FinanceTracker.Tests.Unit.Client.Sharing;
 
-public class SharingViewSwitchTests : ComponentTestBase
+public class HouseholdViewSwitchTests : ComponentTestBase
 {
     private readonly ISharingService _sharingService = Substitute.For<ISharingService>();
     private readonly ApplicationState _applicationState = new();
 
-    public SharingViewSwitchTests() => Services.AddSingleton(_sharingService);
+    public HouseholdViewSwitchTests() => Services.AddSingleton(_sharingService);
 
     [Test]
-    public async Task NothingSharedWithThem_ShowsNoSwitch()
+    public async Task Render_OffersIncludingHouseholdAndJustMe()
     {
         // Arrange
         _sharingService.GetViewAsync(Arg.Any<CancellationToken>())
-            .Returns(new SharingView { IncludesShared = true, HasSharedAccounts = false });
+            .Returns(new SharingView { IncludesShared = true });
 
         // Act
-        IRenderedComponent<SharingViewSwitch> cut = Render();
-
-        // Assert
-        await Assert.That(cut.Markup.Trim()).IsEmpty();
-    }
-
-    [Test]
-    public async Task SomethingShared_OffersEveryoneAndJustMine()
-    {
-        // Arrange
-        _sharingService.GetViewAsync(Arg.Any<CancellationToken>())
-            .Returns(new SharingView { IncludesShared = true, HasSharedAccounts = true });
-
-        // Act
-        IRenderedComponent<SharingViewSwitch> cut = Render();
+        IRenderedComponent<HouseholdViewSwitch> cut = Render();
 
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(cut.Markup).Contains("Everyone");
-            await Assert.That(cut.Markup).Contains("Just mine");
+            await Assert.That(cut.Markup).Contains("Including household");
+            await Assert.That(cut.Markup).Contains("Just me");
         }
     }
 
     [Test]
-    public async Task ChoosingJustMine_SavesItAndRefreshesThePage()
+    public async Task ChoosingJustMe_SavesItAndRefreshesThePage()
     {
         // Arrange
         _sharingService.GetViewAsync(Arg.Any<CancellationToken>())
-            .Returns(new SharingView { IncludesShared = true, HasSharedAccounts = true });
+            .Returns(new SharingView { IncludesShared = true });
         _sharingService.ChangeViewAsync(Arg.Any<ChangeSharingView>(), Arg.Any<CancellationToken>())
-            .Returns(new SharingView { IncludesShared = false, HasSharedAccounts = true });
+            .Returns(new SharingView { IncludesShared = false });
         int refreshed = 0;
         _applicationState.Synced += () =>
         {
             refreshed++;
             return Task.CompletedTask;
         };
-        IRenderedComponent<SharingViewSwitch> cut = Render();
+        IRenderedComponent<HouseholdViewSwitch> cut = Render();
 
         // Act
         await cut.InvokeAsync(() => cut.Instance.ChangeAsync(false));
@@ -76,6 +62,6 @@ public class SharingViewSwitchTests : ComponentTestBase
         }
     }
 
-    private IRenderedComponent<SharingViewSwitch> Render() =>
-        Render<SharingViewSwitch>(p => p.AddCascadingValue(_applicationState));
+    private IRenderedComponent<HouseholdViewSwitch> Render() =>
+        Render<HouseholdViewSwitch>(p => p.AddCascadingValue(_applicationState));
 }

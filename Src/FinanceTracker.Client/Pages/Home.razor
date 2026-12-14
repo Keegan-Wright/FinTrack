@@ -15,6 +15,7 @@
 @using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.Dashboard
 @using FinanceTracker.Contracts.Health
+@using FinanceTracker.Contracts.Household
 @using FinanceTracker.Contracts.NetWorth
 @using FinanceTracker.Contracts.PaydayAllocations
 @using FinanceTracker.Contracts.PayPeriods
@@ -43,7 +44,7 @@
 <PageTitle>FinTrack - Dashboard</PageTitle>
 <PageHeader Title="@GetGreeting()" Subtitle="@GetRangeLabel()">
     <Actions>
-        <SharingViewSwitch/>
+        <HouseholdViewSwitch/>
         <MudToggleGroup T="DashboardRangePreset" Value="@View.Preset" ValueChanged="@SetRangePresetAsync"
                         Size="Size.Small" Color="Color.Primary">
             <MudToggleItem Value="DashboardRangePreset.ThisMonth" Text="@ThisMonthText"/>
@@ -397,8 +398,11 @@
                     .GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken);
                 return data => data with { Accounts = accounts };
             case DashboardPart.HouseholdIncome:
-                decimal income = await LoadMonthlyHouseholdIncomeAsync(cancellationToken);
-                return data => data with { MonthlyHouseholdIncome = income };
+                HouseholdIncome income = await HouseholdMemberService.GetHouseholdIncomeAsync(cancellationToken);
+                return data => data with
+                {
+                    MonthlyHouseholdIncome = income.Monthly, IncomeIsJustYou = income.IsJustYou
+                };
             case DashboardPart.Transactions:
                 (List<Transaction> transactions, string? chartNote) =
                     await LoadChartTransactionsAsync(range.From, range.To, cancellationToken);
@@ -502,21 +506,6 @@
             MoneyOut = moneyOut,
             Count = count
         };
-    }
-
-    /// <summary>
-    /// The household's monthly income, what its members take home together.
-    /// </summary>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<decimal> LoadMonthlyHouseholdIncomeAsync(CancellationToken cancellationToken)
-    {
-        decimal monthlyHouseholdIncome = 0;
-        await foreach (var member in HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken))
-        {
-            monthlyHouseholdIncome += member.MonthlyIncome ?? 0m;
-        }
-
-        return monthlyHouseholdIncome;
     }
 
     /// <summary>

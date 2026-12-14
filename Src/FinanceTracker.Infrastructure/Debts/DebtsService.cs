@@ -394,7 +394,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         }
 
         DateOnly today = _timeProvider.Today;
-        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, justMine: false,
+        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, justMe: false,
             _timeProvider.LocalTimeZone, cancellationToken);
         return assets.ToDictionary(static x => x.Asset.Id,
             x => new DebtProperty(x.Asset.Name, x.ValueOn(today) ?? 0));
@@ -446,7 +446,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     private static async Task EnsureSeenAsync(FinanceTrackerContext context, Guid userId, Guid assetId,
         CancellationToken cancellationToken)
     {
-        List<VisibleItem<Asset>> seen = await SharedAssets.ForAsync(context, userId, justMine: false,
+        List<VisibleItem<Asset>> seen = await SharedAssets.ForAsync(context, userId, justMe: false,
             cancellationToken);
         if (!seen.Exists(x => x.Item.Id == assetId))
         {

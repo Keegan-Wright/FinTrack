@@ -28,7 +28,7 @@ internal sealed record SharedDebtsOwed(IReadOnlyList<VisibleItem<Debt>> Debts, D
     }
 
     /// <summary>
-    /// The shared debts in <paramref name="view"/>, none for Just mine.
+    /// The shared debts in <paramref name="view"/>, none for Just me.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
@@ -39,7 +39,7 @@ internal sealed record SharedDebtsOwed(IReadOnlyList<VisibleItem<Debt>> Debts, D
         AccountsInView view, TimeZoneInfo timeZone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
-        if (view.IsJustMine)
+        if (view.IsJustMe)
         {
             return new SharedDebtsOwed([], new DebtsOwed([], [], timeZone));
         }

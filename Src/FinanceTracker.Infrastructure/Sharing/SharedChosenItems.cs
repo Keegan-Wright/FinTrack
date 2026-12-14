@@ -17,15 +17,15 @@ internal static class SharedChosenItems
     /// <param name="items">All of the kind, such as <c>context.Budgets</c>.</param>
     /// <param name="userId">The user.</param>
     /// <param name="itemType">Which kind they are, as shares name it.</param>
-    /// <param name="justMine">Their Just mine view, which leaves out what's shared with them.</param>
+    /// <param name="justMe">Their Just me view, which leaves out what's shared with them.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static async Task<List<VisibleItem<T>>> ForAsync<T>(FinanceTrackerContext context, IQueryable<T> items,
-        Guid userId, ShareItemType itemType, bool justMine, CancellationToken cancellationToken)
+        Guid userId, ShareItemType itemType, bool justMe, CancellationToken cancellationToken)
         where T : AggregateRoot
     {
         ArgumentNullException.ThrowIfNull(context);
         List<T> own = await items.Where(x => x.UserId == userId).AsNoTracking().ToListAsync(cancellationToken);
-        if (justMine)
+        if (justMe)
         {
             return own.Select(static x => new VisibleItem<T>(x, null, true)).ToList();
         }

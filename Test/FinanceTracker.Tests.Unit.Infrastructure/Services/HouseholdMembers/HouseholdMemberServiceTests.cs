@@ -574,6 +574,26 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         await Assert.That((partner.Source, partner.Monthly)).IsEqualTo((IncomeSource.Entered, 1000m));
     }
 
+    [Test]
+    public async Task GetHouseholdIncomeAsync_JustMe_IsOnlyTheirOwn()
+    {
+        // Arrange
+        await SeedPartnerAsync()
+            .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)));
+        SeeAccounts(shareThePartners: true, justMe: true);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(income.IsJustYou).IsTrue();
+            await Assert.That(income.People.Select(static x => x.IsYou)).IsEquivalentTo([true]);
+            await Assert.That(income.Monthly).IsEqualTo(2400m);
+        }
+    }
+
     /// <summary>
     /// The user with a current account, for household income.
     /// </summary>
@@ -605,7 +625,9 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
     /// <summary>
     /// The accounts the user can see, their own and, when <paramref name="shareThePartners"/>, the partner's.
     /// </summary>
-    private void SeeAccounts(bool shareThePartners)
+    /// <param name="shareThePartners">Whether the partner shares their current account.</param>
+    /// <param name="justMe">Whether the user chose Just me, which leaves the partner's out of their view.</param>
+    private void SeeAccounts(bool shareThePartners, bool justMe = false)
     {
         Dictionary<Guid, Guid> shared = [];
         if (shareThePartners)
@@ -618,6 +640,14 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
             new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, Guid>());
         _accountScope.ResolveAllAsync(Arg.Any<FinanceTrackerContext>(), Arg.Any<CancellationToken>())
             .Returns(view);
+        AccountsInView inView = view;
+        if (justMe)
+        {
+            inView = view with { SharedOwners = new Dictionary<Guid, Guid>(), IsJustMe = true };
+        }
+
+        _accountScope.ResolveAsync(Arg.Any<FinanceTrackerContext>(), Arg.Any<CancellationToken>())
+            .Returns(inView);
     }
 
     /// <param name="accountScope">Which accounts the user can see, the real scope when omitted.</param>

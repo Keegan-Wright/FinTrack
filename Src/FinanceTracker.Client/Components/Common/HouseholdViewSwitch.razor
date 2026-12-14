@@ -1,17 +1,17 @@
-@* Everyone or Just mine, for the money views whether accounts other people share show beside the user's own. Only
-   there when someone shares accounts with them, as otherwise there's nothing to switch. Changing it refreshes the page
-   showing, as a finished sync does. *@
+@* Including household or Just me, for the money views whether the user's household shows beside them. That's the
+   accounts and what others share with them, and everyone's income. Always there, as everyone has a household, even
+   if it's only them. Changing it refreshes the page showing, as a finished sync does. *@
 @using FinanceTracker.Contracts.Sharing
 @inject ISharingService SharingService
 @inject ISnackbar Snackbar
 
-@if (_view is { HasSharedAccounts: true } view)
+@if (_view is { } view)
 {
     <MudToggleGroup T="bool" Value="@view.IncludesShared" ValueChanged="@ChangeAsync" Size="Size.Small"
                     Color="Color.Primary" Outlined="true"
-                    aria-label="Show accounts shared with you">
-        <MudToggleItem Value="true" Text="Everyone"/>
-        <MudToggleItem Value="false" Text="Just mine"/>
+                    aria-label="Show your household's money as well as yours">
+        <MudToggleItem Value="true" Text="Including household"/>
+        <MudToggleItem Value="false" Text="Just me"/>
     </MudToggleGroup>
 }
 
@@ -41,7 +41,7 @@
     /// <summary>
     /// Saves the user's choice and tells the money views.
     /// </summary>
-    /// <param name="includeShared">Whether accounts shared with them show, Everyone.</param>
+    /// <param name="includeShared">Whether their household shows, Including household.</param>
     internal async Task ChangeAsync(bool includeShared)
     {
         ApplicationState?.ShowLoading("Changing what's shown");

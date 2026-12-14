@@ -49,7 +49,7 @@ public sealed class AssetNotices : ServiceBase<AssetNotices>, ISyncNotices
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            assets = await SharedAssets.ForAsync(context, UserId, justMine: false, cancellationToken);
+            assets = await SharedAssets.ForAsync(context, UserId, justMe: false, cancellationToken);
         }
 
         foreach (VisibleItem<Asset> visible in assets.Where(x => x.CanChange && x.Item.IsUpdateDue(today)))

@@ -14,7 +14,7 @@ namespace FinanceTracker.Infrastructure.Sharing;
 /// <param name="FillingAccounts">The hidden copies of the joint accounts in it, by hidden copy, each with its shown
 /// copy. Their transactions that <see cref="Domain.OpenBanking.Transactions.BankTransaction.FillsJointGap">fill a
 /// gap</see> are in it as the shown copy's.</param>
-/// <param name="IsJustMine">Whether it's the user's Just mine view, which leaves out what others share, joint accounts
+/// <param name="IsJustMe">Whether it's the user's Just me view, which leaves out what others share, joint accounts
 /// aside.</param>
 public sealed record AccountsInView(
     Guid UserId,
@@ -24,10 +24,10 @@ public sealed record AccountsInView(
     IReadOnlySet<Guid> OwnersWithPrivateAccounts,
     IReadOnlySet<Guid> HiddenAccountIds,
     IReadOnlyDictionary<Guid, Guid> FillingAccounts,
-    bool IsJustMine = false)
+    bool IsJustMe = false)
 {
     /// <summary>
-    /// The accounts other people share with them that are in it, none for Just mine.
+    /// The accounts other people share with them that are in it, none for Just me.
     /// </summary>
     public IReadOnlyList<Guid> SharedAccountIds { get; } = SharedOwners.Keys.ToList();
 

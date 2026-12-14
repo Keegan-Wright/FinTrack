@@ -10,7 +10,8 @@ public class HouseholdIncomeInRangeTests
     public async Task For_ThisMonth_IsAMonthsIncomeWhateverItsLength()
     {
         // Act, a pay period or calendar month is a month's pay
-        HouseholdIncomeInRange? income = HouseholdIncomeInRange.For(3_000m, DashboardRangePreset.ThisMonth, Today);
+        HouseholdIncomeInRange? income = 
+            HouseholdIncomeInRange.For(3_000m, false, DashboardRangePreset.ThisMonth, Today);
 
         // Assert
         using (Assert.Multiple())
@@ -24,7 +25,8 @@ public class HouseholdIncomeInRangeTests
     public async Task For_Last30Days_IsThirtyDaysOfTheYear()
     {
         // Act, 3,650 a month is 43,800 a year, 120 a day
-        HouseholdIncomeInRange? income = HouseholdIncomeInRange.For(3_650m, DashboardRangePreset.Last30Days, Today);
+        HouseholdIncomeInRange? income = 
+            HouseholdIncomeInRange.For(3_650m, false, DashboardRangePreset.Last30Days, Today);
 
         // Assert
         using (Assert.Multiple())
@@ -44,7 +46,8 @@ public class HouseholdIncomeInRangeTests
         DateOnly today = new(year, month, day);
 
         // Act
-        HouseholdIncomeInRange? income = HouseholdIncomeInRange.For(3_650m, DashboardRangePreset.ThisYear, today);
+        HouseholdIncomeInRange? income = 
+            HouseholdIncomeInRange.For(3_650m, false, DashboardRangePreset.ThisYear, today);
 
         // Assert
         using (Assert.Multiple())
@@ -61,7 +64,8 @@ public class HouseholdIncomeInRangeTests
         DateOnly lastDay = new(2028, 12, 31);
 
         // Act
-        HouseholdIncomeInRange? income = HouseholdIncomeInRange.For(3_660m, DashboardRangePreset.ThisYear, lastDay);
+        HouseholdIncomeInRange? income = 
+            HouseholdIncomeInRange.For(3_660m, false, DashboardRangePreset.ThisYear, lastDay);
 
         // Assert
         await Assert.That(income!.Amount).IsEqualTo(43_920m);
@@ -73,7 +77,8 @@ public class HouseholdIncomeInRangeTests
     public async Task For_NoIncomeGiven_IsNothing(int monthly)
     {
         // Act
-        HouseholdIncomeInRange? income = HouseholdIncomeInRange.For(monthly, DashboardRangePreset.ThisMonth, Today);
+        HouseholdIncomeInRange? income = 
+            HouseholdIncomeInRange.For(monthly, false, DashboardRangePreset.ThisMonth, Today);
 
         // Assert
         await Assert.That(income).IsNull();

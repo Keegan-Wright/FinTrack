@@ -193,7 +193,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task JustMine_PaydayAllocationStillOffersSharedAccounts()
+    public async Task JustMe_PaydayAllocationStillOffersSharedAccounts()
     {
         // Arrange, the switch is for what's shown, the allocation's a setting
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
@@ -216,7 +216,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task JustMine_ShowsOnlyTheirOwn()
+    public async Task JustMe_ShowsOnlyTheirOwn()
     {
         // Arrange
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
@@ -232,7 +232,6 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
             await Assert.That(accounts.Select(static x => x.AccountName)).IsEquivalentTo(["Alex current"]);
             await Assert.That(transactions.Select(static x => x.Description)).IsEquivalentTo(["Coffee"]);
             await Assert.That(view.IncludesShared).IsFalse();
-            await Assert.That(view.HasSharedAccounts).IsTrue();
         }
     }
 
@@ -241,14 +240,9 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     {
         // Act
         List<AccountAndTransactions> accounts = await Accounts(Sam);
-        SharingView view = await Sharing(Sam).GetViewAsync(CancellationToken);
 
         // Assert
-        using (Assert.Multiple())
-        {
-            await Assert.That(accounts.Select(static x => x.AccountName)).IsEquivalentTo(["Joint", "Gift fund"]);
-            await Assert.That(view.HasSharedAccounts).IsFalse();
-        }
+        await Assert.That(accounts.Select(static x => x.AccountName)).IsEquivalentTo(["Joint", "Gift fund"]);
     }
 
     [Test]

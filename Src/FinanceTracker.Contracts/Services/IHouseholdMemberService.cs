@@ -13,7 +13,7 @@ public interface IHouseholdMemberService
     /// <summary>
     /// What the household takes home a month, each person's and the total. The user's pay while their income follows
     /// it, each linked person's pay when the account it's paid into is shared with the user, and the monthly income
-    /// given for everyone else.
+    /// given for everyone else. Only the user's own when they chose Just me.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
     Task<Household.HouseholdIncome> GetHouseholdIncomeAsync(CancellationToken cancellationToken);

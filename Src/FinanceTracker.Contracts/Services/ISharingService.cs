@@ -105,7 +105,7 @@ public interface ISharingService
     Task<SharingView> GetViewAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Chooses Everyone or Just mine for the money views, kept for the user wherever they sign in.
+    /// Chooses Including household or Just me for the money views, kept for the user wherever they sign in.
     /// </summary>
     Task<SharingView> ChangeViewAsync(ChangeSharingView request, CancellationToken cancellationToken);
 }

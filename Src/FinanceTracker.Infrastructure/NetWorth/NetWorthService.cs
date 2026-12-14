@@ -55,8 +55,8 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         List<NetWorthPoint> withShared = await WithSharedAccountsAsync(context, view, own, sharedDebts,
             cancellationToken);
 
-        // Their own, and those shared with them unless they chose Just mine
-        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMine,
+        // Their own, and those shared with them unless they chose Just me
+        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMe,
             _timeProvider.LocalTimeZone, cancellationToken);
         List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets);
 

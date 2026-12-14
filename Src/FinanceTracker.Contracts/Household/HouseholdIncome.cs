@@ -19,4 +19,9 @@ public sealed record HouseholdIncome
     /// Whether anyone's income is known.
     /// </summary>
     public bool IsKnown { get; init; }
+
+    /// <summary>
+    /// Whether it's only the user's own income, as they chose Just me.
+    /// </summary>
+    public bool IsJustYou { get; init; }
 }

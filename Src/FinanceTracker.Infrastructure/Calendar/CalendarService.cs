@@ -86,7 +86,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
             .GroupBy(static x => x.TransactionTime.Date)
             .ToList();
 
-        // Their own goals and those shared with them, outside Just mine
+        // Their own goals and those shared with them, outside Just me
         List<CalendarGoalItem> goalItems = (await SharedGoals.ForAsync(context, UserId, view, cancellationToken))
             .Select(static x => new CalendarGoalItem { Name = x.Item.Name, GoalCompletionDate = x.Item.TargetDate })
             .ToList();
@@ -145,7 +145,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
         // Their own and those shared with them
-        List<VisibleItem<DomainCalendarEvent>> calendarEvents = await VisibleEventsAsync(context, justMine: false,
+        List<VisibleItem<DomainCalendarEvent>> calendarEvents = await VisibleEventsAsync(context, justMe: false,
             cancellationToken);
         Dictionary<Guid, string> goalNames = await LoadGoalNamesAsync(context,
             calendarEvents.Select(static x => x.Item).ToList(), cancellationToken);
@@ -314,9 +314,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     private async Task<Dictionary<DateOnly, List<CalendarEventItem>>> LoadEventsAsync(FinanceTrackerContext context,
         AccountsInView view, DateOnly first, DateOnly last, CancellationToken cancellationToken)
     {
-        // Their own and, outside Just mine, those shared with them. Dates are encrypted, so each event is checked once
+        // Their own and, outside Just me, those shared with them. Dates are encrypted, so each event is checked once
         // decrypted
-        List<VisibleItem<DomainCalendarEvent>> calendarEvents = await VisibleEventsAsync(context, view.IsJustMine,
+        List<VisibleItem<DomainCalendarEvent>> calendarEvents = await VisibleEventsAsync(context, view.IsJustMe,
             cancellationToken);
 
         Dictionary<DateOnly, List<CalendarEventItem>> byDay = [];
@@ -380,14 +380,14 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     }
 
     /// <summary>
-    /// The user's events and, unless <paramref name="justMine"/>, those shared with them.
+    /// The user's events and, unless <paramref name="justMe"/>, those shared with them.
     /// </summary>
     /// <param name="context">The context to work through.</param>
-    /// <param name="justMine">Whether the user's view is Just mine.</param>
+    /// <param name="justMe">Whether the user's view is Just me.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private Task<List<VisibleItem<DomainCalendarEvent>>> VisibleEventsAsync(FinanceTrackerContext context,
-        bool justMine, CancellationToken cancellationToken) =>
-        SharedChosenItems.ForAsync(context, context.CalendarEvents, UserId, ShareItemType.CalendarEvent, justMine,
+        bool justMe, CancellationToken cancellationToken) =>
+        SharedChosenItems.ForAsync(context, context.CalendarEvents, UserId, ShareItemType.CalendarEvent, justMe,
             cancellationToken);
 
     /// <summary>
@@ -401,7 +401,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     private async Task<VisibleItem<DomainCalendarEvent>> VisibleEventAsync(FinanceTrackerContext context, Guid id,
         bool mustChange, CancellationToken cancellationToken)
     {
-        VisibleItem<DomainCalendarEvent>? found = (await VisibleEventsAsync(context, justMine: false,
+        VisibleItem<DomainCalendarEvent>? found = (await VisibleEventsAsync(context, justMe: false,
                 cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
         if (found is null || (mustChange && !found.CanChange))
@@ -428,14 +428,14 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     }
 
     /// <summary>
-    /// Whether <paramref name="debt"/> belongs in <paramref name="view"/>: their own, or shared outside Just mine, or
-    /// following an account still in it, such as a joint account's.
+    /// Whether <paramref name="debt"/> belongs in <paramref name="view"/>. It does when it's their own, shared
+    /// outside Just me, or follows an account still in it, such as a joint account's.
     /// </summary>
     /// <param name="debt">The debt.</param>
     /// <param name="view">The accounts the user sees.</param>
     private static bool InView(Debt debt, AccountsInView view)
     {
-        if (debt.SharedBy is null || !view.IsJustMine)
+        if (debt.SharedBy is null || !view.IsJustMe)
         {
             return true;
         }
@@ -445,7 +445,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
 
     /// <summary>
     /// Each debt still owing's forecast pay-off day, its goal, and when a mortgage's deal ends, from
-    /// <paramref name="first"/> to <paramref name="last"/>. Their own and those shared with them, though Just mine
+    /// <paramref name="first"/> to <paramref name="last"/>. Their own and those shared with them, though Just me
     /// leaves out those shared, as <paramref name="view"/> does their accounts.
     /// </summary>
     /// <param name="view">The accounts the user sees.</param>
@@ -563,7 +563,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="view">The accounts the user sees, whose transactions pay the bills.</param>
-    /// <param name="bills">Their own bills and those shared with them through <paramref name="view"/>, so Just mine
+    /// <param name="bills">Their own bills and those shared with them through <paramref name="view"/>, so Just me
     /// leaves out the shared ones.</param>
     /// <param name="first">The first day.</param>
     /// <param name="last">The last day.</param>

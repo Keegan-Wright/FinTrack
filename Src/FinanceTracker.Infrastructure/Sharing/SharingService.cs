@@ -9,8 +9,8 @@ namespace FinanceTracker.Infrastructure.Sharing;
 /// <summary>
 /// Sharing between linked users, one service to the app over the parts that do the work: the links themselves
 /// (<see cref="SharingLinks"/>), what each shares (<see cref="SharingChoices"/>), their joint accounts
-/// (<see cref="SharingJointAccounts"/>), the Everyone or Just mine view (<see cref="SharingViews"/>), and what follows
-/// a change (<see cref="SharingEffects"/>).
+/// (<see cref="SharingJointAccounts"/>), the Including household or Just me view (<see cref="SharingViews"/>), and
+/// what follows a change (<see cref="SharingEffects"/>).
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<ISharingService>]

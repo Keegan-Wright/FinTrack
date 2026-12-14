@@ -60,7 +60,7 @@ public class DashboardKpisTests : ComponentTestBase
         // Arrange, 3,000 a month for this month
         using CultureScope culture = new();
         HouseholdIncomeInRange? income =
-            HouseholdIncomeInRange.For(3_000m, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
+            HouseholdIncomeInRange.For(3_000m, false, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
 
         // Act
         IRenderedComponent<DashboardKpis> cut = Render<DashboardKpis>(p => p
@@ -69,6 +69,23 @@ public class DashboardKpisTests : ComponentTestBase
 
         // Assert
         await Assert.That(cut.Markup).Contains("Household income £3,000.00 a month · £1,749.50 after money out");
+    }
+
+    [Test]
+    public async Task Render_JustMe_CallsItYourIncome()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        HouseholdIncomeInRange? income =
+            HouseholdIncomeInRange.For(2_000m, true, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
+
+        // Act
+        IRenderedComponent<DashboardKpis> cut = Render<DashboardKpis>(p => p
+            .Add(x => x.Spent, new SpentInTimePeriod { TotalOut = -500m })
+            .Add(x => x.HouseholdIncome, income));
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("Your income £2,000.00 a month · £1,500.00 after money out");
     }
 
     [Test]
