@@ -28,12 +28,23 @@ public class HouseholdMembersPageTests : ComponentTestBase
         MonthlyIncome = 2_000m
     };
 
+    private readonly HouseholdMember _you = new()
+    {
+        Id = Guid.NewGuid(),
+        IsYou = true,
+        IncomeFollowsPay = true,
+        FirstName = "Alex",
+        LastName = "Example",
+        MonthlyIncome = 2_400m
+    };
+
     private readonly ApplicationState _applicationState = new();
 
     public HouseholdMembersPageTests()
     {
         AddBunitPersistentComponentState();
         Services.AddScoped<IValidator<AddHouseholdMember>, AddHouseholdMemberRequestValidator>();
+        Services.AddScoped<IValidator<UpdateOwnIncome>, UpdateOwnIncomeValidator>();
         _householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { _partner }.ToAsyncEnumerable());
         Services.AddSingleton(_householdMemberService);
@@ -53,6 +64,73 @@ public class HouseholdMembersPageTests : ComponentTestBase
         // Assert
         await Assert.That(items.Select(static x => x.Text)).IsEquivalentTo(
             ["Edit", "Recognise their payments", "Delete"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Render_TheUser_ComesFirst_WhereTheirIncomeComesFrom()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        WithTheUser();
+
+        // Act
+        IRenderedComponent<HouseholdMembers>
+            cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("Alex Example", StringComparison.Ordinal));
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup.IndexOf("Alex Example", StringComparison.Ordinal))
+                .IsLessThan(cut.Markup.IndexOf("Jane Smith", StringComparison.Ordinal));
+            await Assert.That(cut.Markup).Contains("You · income from your pay");
+            await Assert.That(cut.Markup).Contains("2 people · £4,400.00 a month combined");
+        }
+    }
+
+    [Test]
+    public async Task Menu_ForTheUser_OnlyChangesTheirIncome()
+    {
+        // Arrange
+        WithTheUser();
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<HouseholdMembers>
+            cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        IReadOnlyList<(string Text, bool Disabled)> items = await RowMenu.ItemsAsync(cut, popovers, "Alex Example");
+
+        // Assert
+        await Assert.That(items.Select(static x => x.Text)).IsEquivalentTo(["Change your income"]);
+    }
+
+    [Test]
+    public async Task ChangeYourIncome_ToAnAmount_SavesItInPlaceOfPay()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        WithTheUser();
+        _householdMemberService.UpdateOwnIncomeAsync(Arg.Any<UpdateOwnIncome>(), Arg.Any<CancellationToken>())
+            .Returns(new HouseholdMember
+            {
+                Id = _you.Id, IsYou = true, FirstName = "Alex", LastName = "Example", MonthlyIncome = 3_000m
+            });
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<HouseholdMembers>
+            cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task choosing = await RowMenu.StartAsync(cut, popovers, "Alex Example", "Change your income");
+        dialogs.Find("input[type=checkbox]").Change(false);
+        Field(dialogs, "Monthly income").Input("3000");
+        await RowMenu.ConfirmAsync(dialogs, "OK");
+        await choosing;
+        cut.WaitForState(() => cut.Markup.Contains("You · income as you gave it", StringComparison.Ordinal));
+
+        // Assert
+        await _householdMemberService.Received(1).UpdateOwnIncomeAsync(
+            Arg.Is<UpdateOwnIncome>(x => !x.FollowsPay && x.MonthlyIncome == 3_000m), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -194,4 +272,11 @@ public class HouseholdMembersPageTests : ComponentTestBase
         dialogs.WaitForElements(".mud-dialog .mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
+
+    /// <summary>
+    /// The household has the user in it, as well as the partner.
+    /// </summary>
+    private void WithTheUser() =>
+        _householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => new[] { _partner, _you }.ToAsyncEnumerable());
 }

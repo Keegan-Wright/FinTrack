@@ -30,6 +30,25 @@ public sealed class HouseholdMember : AggregateRoot
         ChangeMonthlyIncome(monthlyIncome);
     }
 
+    /// <param name="userId">The user whose household they're in.</param>
+    private HouseholdMember(Guid userId) : base(userId)
+    {
+        FirstName = string.Empty;
+        LastName = string.Empty;
+    }
+
+    /// <summary>
+    /// The owner themselves, so their own income is part of the household's. Every user has one, see
+    /// <see cref="ForSelf"/>, and it can't be linked, recognised or removed.
+    /// </summary>
+    public bool IsSelf { get; private set; }
+
+    /// <summary>
+    /// Whether <see cref="MonthlyIncome"/> is filled in from the owner's pay as it's found, see
+    /// <see cref="FollowPay"/>. Only the owner's own member follows pay, until they give an income themselves.
+    /// </summary>
+    public bool IncomeFollowsPay { get; private set; }
+
     /// <summary>
     /// Their first name.
     /// </summary>
@@ -64,6 +83,98 @@ public sealed class HouseholdMember : AggregateRoot
     public IReadOnlyList<string> PayeeNames => _payeeNames.AsReadOnly();
 
     /// <summary>
+    /// The owner's own member, named as they are, their income filled in from their pay once it's found.
+    /// </summary>
+    /// <param name="userId">The owner.</param>
+    /// <param name="firstName">The owner's first name.</param>
+    /// <param name="lastName">The owner's last name, empty when they have none, e.g. from a sign in provider.</param>
+    public static HouseholdMember ForSelf(Guid userId, string firstName, string lastName)
+    {
+        HouseholdMember self = new(userId);
+        self.IsSelf = true;
+        self.IncomeFollowsPay = true;
+        self.TakeUserName(firstName, lastName);
+        return self;
+    }
+
+    /// <summary>
+    /// Makes this member the owner themselves, for an owner who had already added themselves by hand. Their income
+    /// follows pay only when they hadn't given one.
+    /// </summary>
+    /// <param name="firstName">The owner's first name.</param>
+    /// <param name="lastName">The owner's last name, may be empty.</param>
+    /// <exception cref="InvalidOperationException">The member is linked to another user, so isn't the owner.
+    /// </exception>
+    public void BecomeSelf(string firstName, string lastName)
+    {
+        if (LinkedUserId is not null)
+        {
+            throw new InvalidOperationException("A member linked to another user can't be the owner.");
+        }
+
+        IsSelf = true;
+        IncomeFollowsPay = MonthlyIncome is null or 0;
+        TakeUserName(firstName, lastName);
+    }
+
+    /// <summary>
+    /// Gives the owner's own member the owner's name, as it is on their profile.
+    /// </summary>
+    /// <param name="firstName">The owner's first name.</param>
+    /// <param name="lastName">The owner's last name, may be empty.</param>
+    /// <exception cref="InvalidOperationException">It isn't the owner's own member.</exception>
+    [MemberNotNull(nameof(FirstName), nameof(LastName))]
+    public void TakeUserName(string firstName, string lastName)
+    {
+        if (!IsSelf)
+        {
+            throw new InvalidOperationException("Only the owner's own member takes their name.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(firstName);
+        ArgumentNullException.ThrowIfNull(lastName);
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+    }
+
+    /// <summary>
+    /// Fills in the owner's income from their pay, while it follows pay.
+    /// </summary>
+    /// <param name="amount">Their latest pay.</param>
+    /// <returns>Whether the income changed.</returns>
+    public bool FollowPay(decimal amount)
+    {
+        if (!IsSelf || !IncomeFollowsPay || amount <= 0 || MonthlyIncome == amount)
+        {
+            return false;
+        }
+
+        MonthlyIncome = amount;
+        return true;
+    }
+
+    /// <summary>
+    /// The owner chose their own income. Either it follows their pay, or it's what they gave, which pay no longer
+    /// changes.
+    /// </summary>
+    /// <param name="monthlyIncome">What they earn a month, kept as it is when it follows pay.</param>
+    /// <param name="followsPay">Whether it follows their pay.</param>
+    /// <exception cref="InvalidOperationException">It isn't the owner's own member.</exception>
+    public void ChooseOwnIncome(decimal? monthlyIncome, bool followsPay)
+    {
+        if (!IsSelf)
+        {
+            throw new InvalidOperationException("Only the owner's own income can follow their pay.");
+        }
+
+        IncomeFollowsPay = followsPay;
+        if (!followsPay)
+        {
+            ChangeMonthlyIncome(monthlyIncome);
+        }
+    }
+
+    /// <summary>
     /// Changes their name.
     /// </summary>
     /// <param name="firstName">Their first name.</param>
@@ -87,6 +198,11 @@ public sealed class HouseholdMember : AggregateRoot
     public void LinkToUser(Guid userId, string firstName, string lastName)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(userId, Guid.Empty);
+        if (IsSelf)
+        {
+            throw new InvalidOperationException("The owner's own member can't be linked to another user.");
+        }
+
         if (userId == UserId)
         {
             throw new ArgumentException("A household member can't be its owner.", nameof(userId));

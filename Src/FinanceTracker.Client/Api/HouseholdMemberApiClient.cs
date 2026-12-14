@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Generated.Attributes;
@@ -46,6 +47,23 @@ public sealed class HouseholdMemberApiClient : IHouseholdMemberService
                 cancellationToken);
         await response.EnsureNameFreeAsync(NameTakenException.Person, $"{request.FirstName} {request.LastName}",
             cancellationToken);
+        return await response.ReadRequiredJsonAsync<HouseholdMember>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<HouseholdIncome> GetHouseholdIncomeAsync(CancellationToken cancellationToken) =>
+        await _http.GetFromJsonAsync<HouseholdIncome>($"{ApiRoutes.HouseholdMembers}/income", ApiJson.Options,
+            cancellationToken)
+        ?? throw new InvalidOperationException("The API gave no household income.");
+
+    /// <inheritdoc/>
+    public async Task<HouseholdMember> UpdateOwnIncomeAsync(UpdateOwnIncome request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.HouseholdMembers}/you/income", request, ApiJson.Options, cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
         return await response.ReadRequiredJsonAsync<HouseholdMember>(cancellationToken);
     }
 

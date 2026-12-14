@@ -1,6 +1,7 @@
 @page "/HouseholdMembers"
-@* Adds the people in the user's household and their incomes, and how to recognise money moved to or from them. A
-   member can be marked as someone the user is linked with, taking their name. *@
+@* The people in the user's household and their incomes, the current user themselves first, and how to recognise money moved
+   to or from the others. A member can be marked as someone the user is linked with, taking their name. The user's own
+   income follows their pay, or is what they give. *@
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.HouseholdMember
@@ -23,17 +24,17 @@
     </Actions>
 </PageHeader>
 
-<Section Title="People" Caption="Their incomes count towards the dashboard's household income">
+<Section Title="People" Caption="Everyone's income counts towards the household income">
     @if (Members is null or { Count: 0 })
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Just you so far. Add the people you share money with to see your household income on the dashboard.
+            Add the people you share money with to count their income in your household's.
         </MudText>
     }
     else
     {
         <div class="ft-list">
-            @foreach (var member in Members.OrderBy(static x => x.FirstName))
+            @foreach (var member in Ordered)
             {
                 <div class="ft-list__row">
                     <MudAvatar Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
@@ -42,7 +43,7 @@
                     <div class="ft-list__main">
                         <MudText Typo="Typo.body2" Class="text-truncate">@member.FirstName @member.LastName</MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">
-                            @RecognitionSummary(member)
+                            @Summary(member)
                         </MudText>
                         @if (member.LinkedUsername is { } username)
                         {
@@ -59,38 +60,53 @@
                         }
                         else
                         {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Not set</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@NoIncomeText(member)</MudText>
                         }
                     </div>
                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
                              AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                              AriaLabel="@($"Actions for {member.FirstName} {member.LastName}")">
-                        <MenuAction Icon="@Icons.Material.Outlined.Edit"
-                                     OnClick="@(() => EditAsync(member))">Edit
-                        </MenuAction>
-                        <MenuAction Icon="@Icons.Material.Outlined.PersonSearch"
-                                     OnClick="@(() => RecognisePayments(member))">Recognise their payments
-                        </MenuAction>
-                        @if (member.LinkedUsername is { } linkedAs)
+                        @if (member.IsYou)
                         {
-                            <MenuAction Icon="@Icons.Material.Outlined.LinkOff"
-                                         OnClick="@(() => LinkAsync(member, null))">@($"Not @{linkedAs} any more")</MenuAction>
+                            <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                         OnClick="@(() => EditYourIncomeAsync(member))">Change your income
+                            </MenuAction>
                         }
                         else
                         {
-                            @foreach (UserLink person in LinkablePeople)
+                            <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                         OnClick="@(() => EditAsync(member))">Edit
+                            </MenuAction>
+                            <MenuAction Icon="@Icons.Material.Outlined.PersonSearch"
+                                         OnClick="@(() => RecognisePayments(member))">Recognise their payments
+                            </MenuAction>
+                            @if (member.LinkedUsername is { } linkedAs)
                             {
-                                <MenuAction Icon="@Icons.Material.Outlined.Link"
-                                             OnClick="@(() => LinkAsync(member, person))">@($"This is {person.Name}")</MenuAction>
+                                <MenuAction Icon="@Icons.Material.Outlined.LinkOff"
+                                             OnClick="@(() => LinkAsync(member, null))">@($"Not @{linkedAs} any more")</MenuAction>
                             }
+                            else
+                            {
+                                @foreach (UserLink person in LinkablePeople)
+                                {
+                                    <MenuAction Icon="@Icons.Material.Outlined.Link"
+                                                 OnClick="@(() => LinkAsync(member, person))">@($"This is {person.Name}")</MenuAction>
+                                }
+                            }
+                            <MenuAction Icon="@Icons.Material.Outlined.Delete"
+                                         OnClick="@(() => DeleteAsync(member))">Delete
+                            </MenuAction>
                         }
-                        <MenuAction Icon="@Icons.Material.Outlined.Delete"
-                                     OnClick="@(() => DeleteAsync(member))">Delete
-                        </MenuAction>
                     </MudMenu>
                 </div>
             }
         </div>
+        @if (Members.TrueForAll(static x => x.IsYou))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
+                Just you so far. Add the people you share money with to count their income too.
+            </MudText>
+        }
     }
 </Section>
 
@@ -146,6 +162,41 @@
             decimal monthly = Members?.Sum(static x => x.MonthlyIncome ?? 0) ?? 0;
             return $"{CurrencyFormatter.Format(monthly)} a month combined";
         }
+    }
+
+    /// <summary>
+    /// The user first, then everyone else by first name.
+    /// </summary>
+    private IEnumerable<HouseholdMember> Ordered => (Members ?? [])
+        .OrderByDescending(static x => x.IsYou)
+        .ThenBy(static x => x.FirstName);
+
+    /// <summary>
+    /// Where the user's own income comes from, or how a member's payments are recognised.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal static string Summary(HouseholdMember member)
+    {
+        if (!member.IsYou)
+        {
+            return RecognitionSummary(member);
+        }
+
+        return member.IncomeFollowsPay ? "You · income from your pay" : "You · income as you gave it";
+    }
+
+    /// <summary>
+    /// What shows in place of an income that isn't known, waiting on pay for the user's own that follows it.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal static string NoIncomeText(HouseholdMember member)
+    {
+        if (member.IsYou && member.IncomeFollowsPay)
+        {
+            return "No pay found yet";
+        }
+
+        return "Not set";
     }
 
     /// <summary>
@@ -282,6 +333,38 @@
         catch (NameTakenException ex)
         {
             Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Changes how the user's own income is worked out, in the dialog.
+    /// </summary>
+    /// <param name="you">The user's own member.</param>
+    internal async Task EditYourIncomeAsync(HouseholdMember you)
+    {
+        DialogParameters<YourIncomeDialog> parameters = new() { { x => x.You, you } };
+        IDialogReference dialogRef = await DialogService.ShowAsync<YourIncomeDialog>(null, parameters);
+        DialogResult? result = await dialogRef.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Updating your income");
+            HouseholdMember saved = await HouseholdMemberService.UpdateOwnIncomeAsync(
+                (UpdateOwnIncome)result.Data!, PageCancellation);
+            Members![Members.IndexOf(you)] = saved;
+            Snackbar.Add("Your income is updated", Severity.Success);
         }
         catch (Exception)
         {

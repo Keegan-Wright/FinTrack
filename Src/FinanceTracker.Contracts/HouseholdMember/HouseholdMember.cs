@@ -13,6 +13,19 @@ public class HouseholdMember
     public required Guid Id { get; init; }
 
     /// <summary>
+    /// Whether the member is the user themselves, who can't be removed, linked or recognised, and whose name is
+    /// their own.
+    /// </summary>
+    [Description("Whether the member is the user themselves")]
+    public bool IsYou { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="MonthlyIncome"/> is filled in from the user's pay as it's found. Only for the user.
+    /// </summary>
+    [Description("Whether the income is filled in from the user's pay, only for the user themselves")]
+    public bool IncomeFollowsPay { get; init; }
+
+    /// <summary>
     /// The member's first name.
     /// </summary>
     public required string FirstName { get; init; }

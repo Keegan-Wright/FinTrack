@@ -1,14 +1,18 @@
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.HouseholdMember;
+using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
+using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using HouseholdMember = FinanceTracker.Contracts.HouseholdMember.HouseholdMember;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.HouseholdMembers;
@@ -17,6 +21,9 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
 {
     private const string Username = "primary";
     private const string OtherUsername = "secondary";
+    private const string PartnerUsername = "partner";
+
+    private readonly IAccountScope _accountScope = Substitute.For<IAccountScope>();
 
     [Test]
     public async Task AddHouseholdMemberAsync_PersistsForCurrentUserAndReturnsMapped()
@@ -386,6 +393,235 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<TransferMatchingService>.Instance,
             TimeProvider.System, TestMetrics.Unobserved);
 
-    private HouseholdMemberService BuildSubject() =>
-        new(CurrentUserFor(Username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance, BuildMatcher());
+    [Test]
+    public async Task GetHouseholdMembersAsync_TheUserIsInIt_ComesFirst()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("aaron", Username,
+                static userId => new Domain.Household.HouseholdMember(userId, "Aaron", "Example", 100m)))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username));
+
+        // Act
+        List<HouseholdMember> members = await BuildSubject().GetHouseholdMembersAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(members[0].IsYou).IsTrue();
+            await Assert.That(members[0].IncomeFollowsPay).IsTrue();
+            await Assert.That(members[1].IsYou).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task DeleteHouseholdMemberAsync_TheUser_IsRefused()
+    {
+        // Arrange
+        TestingScenario scenario = await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username));
+
+        // Act and assert
+        await Assert.ThrowsAsync<Domain.Common.DomainRuleException>(() =>
+            BuildSubject().DeleteHouseholdMemberAsync(scenario.HouseholdMemberMappings["you"], CancellationToken));
+    }
+
+    [Test]
+    public async Task UpdateHouseholdMemberAsync_TheUser_IsRefused()
+    {
+        // Arrange
+        TestingScenario scenario = await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username));
+
+        // Act and assert
+        await Assert.ThrowsAsync<Domain.Common.DomainRuleException>(() => BuildSubject().UpdateHouseholdMemberAsync(
+            scenario.HouseholdMemberMappings["you"],
+            new UpdateHouseholdMember { FirstName = "Someone", LastName = "Else", MonthlyIncome = 1 },
+            CancellationToken));
+    }
+
+    [Test]
+    public async Task UpdateOwnIncomeAsync_GivenAnAmount_StopsFollowingPay()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username));
+
+        // Act
+        HouseholdMember saved = await BuildSubject().UpdateOwnIncomeAsync(
+            new UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 3100m }, CancellationToken);
+
+        // Assert
+        await Assert.That((saved.IncomeFollowsPay, saved.MonthlyIncome)).IsEqualTo((false, (decimal?)3100m));
+    }
+
+    [Test]
+    public async Task UpdateOwnIncomeAsync_BackToFollowingPay_TakesThePayAlreadyFound()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("current", "bank"))
+            .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username, ownIncome: 3100m));
+
+        // Act
+        HouseholdMember saved = await BuildSubject().UpdateOwnIncomeAsync(
+            new UpdateOwnIncome { FollowsPay = true, MonthlyIncome = 0 }, CancellationToken);
+
+        // Assert
+        await Assert.That((saved.IncomeFollowsPay, saved.MonthlyIncome)).IsEqualTo((true, (decimal?)2400m));
+    }
+
+    [Test]
+    public async Task GetHouseholdIncomeAsync_NothingKnown_IsNotKnown()
+    {
+        // Arrange
+        await SeedIncomeAsync();
+        SeeAccounts(shareThePartners: false);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(income.IsKnown).IsFalse();
+            await Assert.That(income.Monthly).IsEqualTo(0m);
+            await Assert.That(income.People.Single().Source).IsEqualTo(IncomeSource.None);
+        }
+    }
+
+    [Test]
+    public async Task GetHouseholdIncomeAsync_TheirPayAndAMembersEnteredIncome_AreAddedUp()
+    {
+        // Arrange
+        await SeedIncomeAsync()
+            .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("lodger", Username,
+                static userId => new Domain.Household.HouseholdMember(userId, "Alex", "Example", 800m)));
+        SeeAccounts(shareThePartners: false);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(income.IsKnown).IsTrue();
+            await Assert.That(income.Monthly).IsEqualTo(3200m);
+            await Assert.That(income.People[0].IsYou).IsTrue();
+            await Assert.That((income.People[0].Source, income.People[0].Monthly))
+                .IsEqualTo((IncomeSource.Pay, 2400m));
+            await Assert.That((income.People[1].Name, income.People[1].Source, income.People[1].Monthly))
+                .IsEqualTo(("Alex Example", IncomeSource.Entered, 800m));
+        }
+    }
+
+    [Test]
+    [Arguments(null, IncomeSource.Pay, 2400)]
+    [Arguments(3000d, IncomeSource.Entered, 3000)]
+    public async Task GetHouseholdIncomeAsync_TheUserInTheirHousehold_IsTheirPayUnlessTheyGaveAnIncome(
+        double? given, IncomeSource source, double monthly)
+    {
+        // Arrange
+        await SeedIncomeAsync()
+            .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)))
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username, (decimal?)given));
+        SeeAccounts(shareThePartners: false);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        PersonIncome you = income.People.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(you.IsYou).IsTrue();
+            await Assert.That(you.HouseholdMemberId).IsEqualTo(Scenario.HouseholdMemberMappings["you"]);
+            await Assert.That((you.Source, you.Monthly)).IsEqualTo((source, (decimal)monthly));
+        }
+    }
+
+    [Test]
+    public async Task GetHouseholdIncomeAsync_LinkedPersonsPayAccountShared_IsTheirPay()
+    {
+        // Arrange
+        await SeedPartnerAsync();
+        SeeAccounts(shareThePartners: true);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        PersonIncome partner = income.People.Single(static x => x.HouseholdMemberId is not null);
+        await Assert.That((partner.Source, partner.Monthly)).IsEqualTo((IncomeSource.Pay, 2400m));
+    }
+
+    [Test]
+    public async Task GetHouseholdIncomeAsync_LinkedPersonsPayAccountNotShared_IsWhatWasEntered()
+    {
+        // Arrange
+        await SeedPartnerAsync();
+        SeeAccounts(shareThePartners: false);
+
+        // Act
+        HouseholdIncome income = await BuildSubject(_accountScope).GetHouseholdIncomeAsync(CancellationToken);
+
+        // Assert
+        PersonIncome partner = income.People.Single(static x => x.HouseholdMemberId is not null);
+        await Assert.That((partner.Source, partner.Monthly)).IsEqualTo((IncomeSource.Entered, 1000m));
+    }
+
+    /// <summary>
+    /// The user with a current account, for household income.
+    /// </summary>
+    private Task<TestingScenario> SeedIncomeAsync() =>
+        Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("current", "bank", static (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "current-1", "TRANSACTION", "Current", "GBP")));
+
+    /// <summary>
+    /// The user with a household member linked to another user, who has their own pay and 1000 a month entered.
+    /// </summary>
+    private Task<TestingScenario> SeedPartnerAsync() =>
+        SeedIncomeAsync()
+            .Do(s => s.UserScenario.WithUser(PartnerUsername))
+            .Do(s => s.BankConnectionScenario.WithConnection("partner-bank", PartnerUsername))
+            .Do(s => s.BankAccountScenario.WithAccount("partner-current", "partner-bank",
+                static (userId, connectionId) =>
+                    new BankAccount(userId, connectionId, "partner-current-1", "TRANSACTION", "Current", "GBP")))
+            .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(PartnerUsername, "partner-current",
+                new DateOnly(2025, 6, 30)))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("partner", Username, userId =>
+            {
+                Domain.Household.HouseholdMember member = new(userId, "Sam", "Example", 1000m);
+                member.LinkToUser(Scenario.UserMappings[PartnerUsername], "Sam", "Example");
+                return member;
+            }));
+
+    /// <summary>
+    /// The accounts the user can see, their own and, when <paramref name="shareThePartners"/>, the partner's.
+    /// </summary>
+    private void SeeAccounts(bool shareThePartners)
+    {
+        Dictionary<Guid, Guid> shared = [];
+        if (shareThePartners)
+        {
+            shared[Scenario.AccountMappings["partner-current"]] = Scenario.UserMappings[PartnerUsername];
+        }
+
+        AccountsInView view = new(Scenario.UserMappings[Username],
+            new HashSet<Guid> { Scenario.AccountMappings["current"] }, shared, new HashSet<Guid>(),
+            new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, Guid>());
+        _accountScope.ResolveAllAsync(Arg.Any<FinanceTrackerContext>(), Arg.Any<CancellationToken>())
+            .Returns(view);
+    }
+
+    /// <param name="accountScope">Which accounts the user can see, the real scope when omitted.</param>
+    private HouseholdMemberService BuildSubject(IAccountScope? accountScope = null) =>
+        new(CurrentUserFor(Username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance, BuildMatcher(),
+            accountScope ?? new AccountScope(CurrentUserFor(Username)));
 }

@@ -110,7 +110,9 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
             names.Add(Name(SearchNameKind.Debt, debt.Id, debt.Name));
         }
 
-        await foreach (HouseholdMember member in _householdMemberService.GetHouseholdMembersAsync(cancellationToken))
+        // The people in the household, but not the current user
+        await foreach (HouseholdMember member in _householdMemberService.GetHouseholdMembersAsync(cancellationToken)
+                           .Where(static x => !x.IsYou).WithCancellation(cancellationToken))
         {
             names.Add(Name(SearchNameKind.HouseholdMember, member.Id, $"{member.FirstName} {member.LastName}".Trim()));
         }

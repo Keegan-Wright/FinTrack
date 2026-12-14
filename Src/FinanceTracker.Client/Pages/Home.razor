@@ -71,7 +71,8 @@
     {
         DashboardCardWidth width = Widths[card];
         <MudItem xs="12" md="@width.Medium" lg="@width.Large" @key="@card">
-            <LoadingFrame Loading="@(!View.HasLoaded(DashboardParts.For(card)))" MinHeight="@CardLoadingHeight">
+            <LoadingFrame Loading="@(!View.HasLoaded(DashboardParts.For(card)))" MinHeight="@CardLoadingHeight"
+                          Class="h-100">
             @switch (card)
             {
                 case DashboardCard.Summary:

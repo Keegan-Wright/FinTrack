@@ -1087,7 +1087,9 @@
             return [];
         }
 
-        return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation).ToListAsync(PageCancellation);
+        return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation)
+            .Where(static x => !x.IsYou)
+            .ToListAsync(PageCancellation);
     }
 
     /// <summary>

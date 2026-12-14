@@ -80,6 +80,27 @@ public class PaySyncServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    [Arguments(null, 2450)]
+    [Arguments(3000d, 3000)]
+    public async Task SyncAsync_PayFound_FillsTheUsersIncomeUnlessTheyGaveOne(double? given, double expected)
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username, (decimal?)given))
+            .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("ACME LTD", 2400m, 8, 28)))
+            .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("ACME LTD", 2400m, 9, 30)))
+            .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("ACME LTD", 2450m, 10, 30)));
+
+        // Act
+        await BuildSubject().SyncAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Domain.Household.HouseholdMember self = await context.HouseholdMembers.SingleAsync(CancellationToken);
+        await Assert.That(self.MonthlyIncome).IsEqualTo((decimal)expected);
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))

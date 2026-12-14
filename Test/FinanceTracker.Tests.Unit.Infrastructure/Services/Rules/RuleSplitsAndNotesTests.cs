@@ -243,7 +243,8 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
 
     private HouseholdMemberService Members() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance,
-            Matching(Username));
+            Matching(Username),
+            new AccountScope(CurrentUserFor(Username)));
 
     private TransactionsService Transactions(string username = Username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<TransactionsService>.Instance, TimeProvider.System,

@@ -289,8 +289,9 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         }
 
         Guid userId = UserId;
+        // A part for the user themselves is their own part, with no member
         int theirs = await context.HouseholdMembers.OwnedBy(userId)
-            .CountAsync(x => memberIds.Contains(x.Id), cancellationToken);
+            .CountAsync(x => !x.IsSelf && memberIds.Contains(x.Id), cancellationToken);
         if (theirs != memberIds.Count)
         {
             throw new CannotSplitTransactionException("That person isn't in your household.");

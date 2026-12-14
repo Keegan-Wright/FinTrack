@@ -295,7 +295,8 @@ public class SharedNoticesTests : InfrastructureTestBase
     private HouseholdMemberService Household(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance,
             new TransferMatchingService(CurrentUserFor(username), DbContextFactory,
-                NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved));
+                NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved),
+            new AccountScope(CurrentUserFor(username)));
 
     private SharingService Sharing(string username) =>
         SharingTestServices.Build(CurrentUserFor(username), DbContextFactory,

@@ -105,6 +105,7 @@ public partial class Program
         await app.MigrateAiDatabaseAsync();
 #endif
         await app.RotateEncryptionKeysAsync();
+        await app.EnsureSelfHouseholdMembersAsync();
         await app.EnsureAdminAsync();
         await app.RemoveUnloadableJobsAsync();
         await app.RemoveBackupJobsWhenOffAsync();

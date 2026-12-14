@@ -586,4 +586,23 @@ public static partial class LoggerMessages
     /// <param name="userId">The admin.</param>
     [LoggerMessage(LogLevel.Error, "Couldn't tell admin {userId} that backups need attention")]
     public static partial void LogBackupNoticeFailed(this ILogger logger, Exception exception, Guid userId);
+
+    /// <summary>
+    /// Logs at information <c>Added user {userId} to their own household, {how}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="how">Whether a new member was added or one they'd added by hand became them.</param>
+    [LoggerMessage(LogLevel.Information, "Added user {userId} to their own household, {how}")]
+    public static partial void LogSelfMemberAdded(this ILogger logger, Guid userId, string how);
+
+    /// <summary>
+    /// Logs at warning <c>Couldn't add user {userId} to their own household, a member linked to someone else has
+    /// their name</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    [LoggerMessage(LogLevel.Warning,
+        "Couldn't add user {userId} to their own household, a member linked to someone else has their name")]
+    public static partial void LogSelfMemberNameTaken(this ILogger logger, Guid userId);
 }

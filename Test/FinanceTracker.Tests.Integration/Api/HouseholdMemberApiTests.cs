@@ -19,11 +19,9 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Act
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 2500m }, CancellationToken);
-        List<HouseholdMember> listed =
-            await service.GetHouseholdMembersAsync(CancellationToken).ToListAsync(CancellationToken);
+        List<HouseholdMember> listed = await OthersAsync(service);
         bool deleted = await service.DeleteHouseholdMemberAsync(added.Id, CancellationToken);
-        List<HouseholdMember> afterDelete =
-            await service.GetHouseholdMembersAsync(CancellationToken).ToListAsync(CancellationToken);
+        List<HouseholdMember> afterDelete = await OthersAsync(service);
 
         // Assert
         using (Assert.Multiple())
@@ -82,8 +80,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         HouseholdMember updated = await service.UpdateHouseholdMemberAsync(added.Id,
             new UpdateHouseholdMember { FirstName = "Janet", LastName = "Doe", MonthlyIncome = 2750m },
             CancellationToken);
-        HouseholdMember listed = (await service.GetHouseholdMembersAsync(CancellationToken)
-            .ToListAsync(CancellationToken)).Single();
+        HouseholdMember listed = (await OthersAsync(service)).Single();
 
         // Assert
         using (Assert.Multiple())
@@ -160,8 +157,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
                 PayeeNames = ["J Doe"],
                 LinkedAccounts = [new LinkedAccount { SortCode = "11-22-33", Number = "12345678" }]
             }, CancellationToken);
-        HouseholdMember listed =
-            await service.GetHouseholdMembersAsync(CancellationToken).SingleAsync(CancellationToken);
+        HouseholdMember listed = (await OthersAsync(service)).Single();
 
         // Assert
         using (Assert.Multiple())
@@ -206,4 +202,29 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Assert
         await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
+
+    [Test]
+    public async Task Register_PutsTheUserInTheirOwnHousehold()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
+        // Act
+        HouseholdMember you = await service.GetHouseholdMembersAsync(CancellationToken).SingleAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(you.IsYou).IsTrue();
+            await Assert.That(you.IncomeFollowsPay).IsTrue();
+        }
+    }
+
+    /// <summary>
+    /// The user's household members other than the user, whom registering adds.
+    /// </summary>
+    private async Task<List<HouseholdMember>> OthersAsync(IHouseholdMemberService service) =>
+        await service.GetHouseholdMembersAsync(CancellationToken).Where(static x => !x.IsYou)
+            .ToListAsync(CancellationToken);
 }

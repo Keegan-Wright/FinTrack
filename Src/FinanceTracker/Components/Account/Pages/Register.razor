@@ -3,6 +3,7 @@
 @using Blazilla
 @using FinanceTracker.Contracts.Auth
 @using FinanceTracker.Domain.Identity
+@using FinanceTracker.Infrastructure.HouseholdMembers
 @using FluentValidation
 @using Microsoft.AspNetCore.Identity
 
@@ -16,6 +17,7 @@
 @inject IValidator<RegisterRequest> Validator
 @inject AdminProvisioner AdminProvisioner
 @inject IEmailConfirmation EmailConfirmation
+@inject ISelfHouseholdMembers SelfHouseholdMembers
 
 <PageTitle>FinTrack - Create an account</PageTitle>
 
@@ -133,6 +135,7 @@
         Logger.LogUserRegistered();
         await UserManager.AddClaimAsync(user, new Claim(CustomClaims.FirstName, RegisterRequest.FirstName));
         await AdminProvisioner.GrantIfFirstUserAsync(user);
+        await SelfHouseholdMembers.EnsureForAsync(user.Id, HttpContext.RequestAborted);
         await SendConfirmationAsync(user);
 
         await SignInManager.SignInAsync(user, false);

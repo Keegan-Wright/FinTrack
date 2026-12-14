@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Domain.Identity;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,13 +52,17 @@ public sealed class OidcUserLinker
 
     private readonly ILogger<OidcUserLinker> _logger;
     private readonly UserManager<FinanceTrackerUser> _userManager;
+    private readonly ISelfHouseholdMembers _selfHouseholdMembers;
 
     /// <param name="userManager">Finds and changes users.</param>
     /// <param name="logger">Its logger.</param>
-    public OidcUserLinker(UserManager<FinanceTrackerUser> userManager, ILogger<OidcUserLinker> logger)
+    /// <param name="selfHouseholdMembers">Adds a new user to their own household.</param>
+    public OidcUserLinker(UserManager<FinanceTrackerUser> userManager, ILogger<OidcUserLinker> logger,
+        ISelfHouseholdMembers selfHouseholdMembers)
     {
         _userManager = userManager;
         _logger = logger;
+        _selfHouseholdMembers = selfHouseholdMembers;
     }
 
     /// <summary>
@@ -149,6 +154,7 @@ public sealed class OidcUserLinker
 
         // Not the first-user rule, the provider's admins group decides, see MatchAdminRoleAsync
         await _userManager.AddClaimAsync(user, new Claim(CustomClaims.FirstName, firstName));
+        await _selfHouseholdMembers.EnsureForAsync(user.Id, CancellationToken.None);
         _logger.LogOidcUserRegistered(user.Id);
         return user;
     }

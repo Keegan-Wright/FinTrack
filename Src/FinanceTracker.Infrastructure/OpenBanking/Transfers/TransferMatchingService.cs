@@ -193,7 +193,8 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
         List<BankAccount> accounts = await group.Accounts(context).ToListAsync(cancellationToken);
 
         List<HouseholdMember> householdMembers =
-            await context.HouseholdMembers.OwnedByAny(group.UserIds).ToListAsync(cancellationToken);
+            await context.HouseholdMembers.OwnedByAny(group.UserIds).Where(static x => !x.IsSelf)
+                .ToListAsync(cancellationToken);
 
         Dictionary<Guid, IReadOnlyCollection<AccountIdentifier>> membersOwnAccounts =
             await MembersOwnAccountsAsync(context, householdMembers, cancellationToken);

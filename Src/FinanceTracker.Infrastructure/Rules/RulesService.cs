@@ -321,8 +321,9 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
             return;
         }
 
+        // A part for the user themselves is their own part, with no member
         int owned = await context.HouseholdMembers.OwnedBy(UserId)
-            .CountAsync(x => memberIds.Contains(x.Id), cancellationToken);
+            .CountAsync(x => !x.IsSelf && memberIds.Contains(x.Id), cancellationToken);
 
         if (owned != memberIds.Count)
         {

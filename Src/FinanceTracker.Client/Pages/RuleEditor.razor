@@ -321,7 +321,9 @@ else
                     .ToDictionary(static x => x, x => shared.Names.GetValueOrDefault(x, string.Empty));
             }
 
-            return (Members ?? []).ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
+            // A split part for the user themselves is their own part, with no member
+            return (Members ?? []).Where(static x => !x.IsYou)
+                .ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
         }
     }
 

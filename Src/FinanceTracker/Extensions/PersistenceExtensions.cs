@@ -2,6 +2,7 @@ using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Extensions;
@@ -60,6 +61,17 @@ public static class PersistenceExtensions
                 await db.Database.MigrateAsync();
             }
 
+        }
+
+        /// <summary>
+        /// Adds every user registered before households counted them to their own household, see
+        /// <see cref="ISelfHouseholdMembers"/>. Done here rather than in a migration, as names are encrypted.
+        /// </summary>
+        public async Task EnsureSelfHouseholdMembersAsync()
+        {
+            await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ISelfHouseholdMembers>()
+                .EnsureForEveryoneAsync(CancellationToken.None);
         }
 
         /// <summary>

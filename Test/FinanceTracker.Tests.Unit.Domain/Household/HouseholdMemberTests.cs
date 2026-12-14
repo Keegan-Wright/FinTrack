@@ -219,4 +219,113 @@ public class HouseholdMemberTests
 
         await Assert.That(result).IsEqualTo(recognised);
     }
+
+    [Test]
+    public async Task ForSelf_NoLastName_IsTheOwnerFollowingPay()
+    {
+        // Act
+        HouseholdMember self = HouseholdMember.ForSelf(Guid.NewGuid(), "Alex", string.Empty);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(self.IsSelf).IsTrue();
+            await Assert.That(self.IncomeFollowsPay).IsTrue();
+            await Assert.That((self.FirstName, self.LastName)).IsEqualTo(("Alex", string.Empty));
+            await Assert.That(self.MonthlyIncome).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task FollowPay_WhileItFollowsPay_FillsTheIncome()
+    {
+        // Arrange
+        HouseholdMember self = HouseholdMember.ForSelf(Guid.NewGuid(), "Alex", "Example");
+
+        // Act
+        bool changed = self.FollowPay(2400m);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed).IsTrue();
+            await Assert.That(self.MonthlyIncome).IsEqualTo(2400m);
+        }
+    }
+
+    [Test]
+    public async Task FollowPay_OwnerGaveAnIncome_KeepsIt()
+    {
+        // Arrange
+        HouseholdMember self = HouseholdMember.ForSelf(Guid.NewGuid(), "Alex", "Example");
+        self.ChooseOwnIncome(3000m, followsPay: false);
+
+        // Act
+        bool changed = self.FollowPay(2400m);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed).IsFalse();
+            await Assert.That(self.MonthlyIncome).IsEqualTo(3000m);
+        }
+    }
+
+    [Test]
+    public async Task FollowPay_SomeoneElse_LeavesTheirIncome()
+    {
+        // Arrange
+        HouseholdMember member = new(Guid.NewGuid(), "Sam", "Example", 1000m);
+
+        // Act
+        bool changed = member.FollowPay(2400m);
+
+        // Assert
+        await Assert.That((changed, member.MonthlyIncome)).IsEqualTo((false, (decimal?)1000m));
+    }
+
+    [Test]
+    [Arguments(null, true)]
+    [Arguments(0d, true)]
+    [Arguments(1500d, false)]
+    public async Task BecomeSelf_FollowsPayOnlyWithoutAnIncome(double? income, bool followsPay)
+    {
+        // Arrange
+        HouseholdMember member = new(Guid.NewGuid(), "Alex", "Example", (decimal?)income);
+
+        // Act
+        member.BecomeSelf("Alex", "Example");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(member.IsSelf).IsTrue();
+            await Assert.That(member.IncomeFollowsPay).IsEqualTo(followsPay);
+        }
+    }
+
+    [Test]
+    public void BecomeSelf_LinkedToSomeoneElse_Throws()
+    {
+        HouseholdMember member = new(Guid.NewGuid(), "Sam", "Example", null);
+        member.LinkToUser(Guid.NewGuid(), "Sam", "Example");
+
+        Assert.Throws<InvalidOperationException>(() => member.BecomeSelf("Sam", "Example"));
+    }
+
+    [Test]
+    public void LinkToUser_TheOwnersOwnMember_Throws()
+    {
+        HouseholdMember self = HouseholdMember.ForSelf(Guid.NewGuid(), "Alex", "Example");
+
+        Assert.Throws<InvalidOperationException>(() => self.LinkToUser(Guid.NewGuid(), "Sam", "Example"));
+    }
+
+    [Test]
+    public void ChooseOwnIncome_SomeoneElse_Throws()
+    {
+        HouseholdMember member = new(Guid.NewGuid(), "Sam", "Example", 1000m);
+
+        Assert.Throws<InvalidOperationException>(() => member.ChooseOwnIncome(500m, followsPay: false));
+    }
 }
