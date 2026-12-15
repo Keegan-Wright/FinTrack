@@ -3,11 +3,13 @@ using FinanceTracker.Components.Account;
 using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker.Account;
 
@@ -16,6 +18,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
     private const string OidcSubject = "authelia-subject";
     private const string Email = "jane@test.local";
 
+    private readonly ISelfHouseholdMembers _selfHouseholdMembers = Substitute.For<ISelfHouseholdMembers>();
     private ServiceProvider _services = null!;
     private AsyncServiceScope _scope;
 
@@ -33,6 +36,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
         services.AddIdentityCore<FinanceTrackerUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<FinanceTrackerRole>()
             .AddEntityFrameworkStores<FinanceTrackerContext>();
+        services.AddSingleton(_selfHouseholdMembers);
         services.AddScoped<OidcUserLinker>();
 
         _services = services.BuildServiceProvider();
@@ -64,6 +68,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
             await Assert.That(user.LastName).IsEqualTo("Doe");
             await Assert.That(user.EmailConfirmed).IsTrue();
             await Assert.That(claims.Any(x => x is { Type: CustomClaims.FirstName, Value: "Jane" })).IsTrue();
+            await _selfHouseholdMembers.Received(1).EnsureForAsync(user.Id, Arg.Any<CancellationToken>());
 
             // The first user, but the provider's admins group decides, see MatchAdminRoleAsync
             await Assert.That(await UserManager.IsInRoleAsync(user, FinTrackRoles.Admin)).IsFalse();
