@@ -83,6 +83,8 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
         added.ChooseIsa(asset.IsIsa);
+        await HouseholdBelonging.BelongToAsync(context, added, UserId, asset.BelongsToHouseholdMemberId,
+            cancellationToken);
         context.Assets.Add(added);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
@@ -107,6 +109,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         updated.ChangeKind(AssetMapper.ToDomain(asset.Kind));
         updated.ChangeReminder(asset.RemindEveryMonths);
         updated.ChooseIsa(asset.IsIsa);
+
+        await HouseholdBelonging.BelongToAsync(context, updated, UserId, asset.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
         Logger.LogChanged(UserId, "updated", "asset", id);
@@ -288,7 +293,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
                     RuleName(ruleNames, x.AssetPayment!.RuleId)));
 
         DateOnly today = _timeProvider.Today;
-        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId));
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId,
+            HouseholdBelonging.IsInView(x.Asset, view, x.Visible.IsOwn)));
     }
 
     /// <summary>

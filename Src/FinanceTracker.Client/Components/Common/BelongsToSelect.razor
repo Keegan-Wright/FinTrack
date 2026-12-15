@@ -1,0 +1,104 @@
+@* Who in the household something belongs to, for a dialog. The household as a whole, the user, or one of their
+   household members. Just me leaves out what belongs to someone else. Only there once the user has someone else in
+   their household, as otherwise everything is theirs. *@
+@using System.Linq.Expressions
+@using FinanceTracker.Contracts.HouseholdMember
+@inject IHouseholdMemberService HouseholdMemberService
+
+@if (_members.Exists(static x => !x.IsYou))
+{
+    <MudSelect T="Guid?" Label="Belongs to" Value="@Value" ValueChanged="@ValueChanged" For="@For"
+               ToStringFunc="@NameOf" Disabled="@Disabled" HelperText="@HelperText">
+        <MudSelectItem T="Guid?" Value="@((Guid?)null)">@Household</MudSelectItem>
+        @foreach (HouseholdMember member in _members)
+        {
+            <MudSelectItem T="Guid?" Value="@member.Id">@MemberName(member)</MudSelectItem>
+        }
+    </MudSelect>
+}
+
+@code {
+
+    /// <summary>
+    /// How the household as a whole reads in the list.
+    /// </summary>
+    private const string Household = "The household";
+
+    /// <summary>
+    /// The member it belongs to, null for the household as a whole.
+    /// </summary>
+    [Parameter] public Guid? Value { get; set; }
+
+    /// <summary>
+    /// Told when the user picks someone else.
+    /// </summary>
+    [Parameter] public EventCallback<Guid?> ValueChanged { get; set; }
+
+    /// <summary>
+    /// The model property it's bound to, which a field in a form needs.
+    /// </summary>
+    [Parameter] public Expression<Func<Guid?>>? For { get; set; }
+
+    /// <summary>
+    /// Whether it can't be changed, such as on something someone else shares, which only its owner can say.
+    /// </summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    private List<HouseholdMember> _members = [];
+
+    /// <summary>
+    /// What's said under it.
+    /// </summary>
+    private string HelperText => Disabled
+        ? "Only its owner can change who it's for"
+        : "Just me leaves out what belongs to someone else";
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _members = await HouseholdMemberService.GetHouseholdMembersAsync(CancellationToken.None).ToListAsync();
+        }
+        catch (Exception)
+        {
+            // Without the household there's no one to choose, so the field stays hidden
+            _members = [];
+        }
+    }
+
+    /// <summary>
+    /// How a choice reads once picked.
+    /// </summary>
+    /// <param name="id">The member, null for the household.</param>
+    private string NameOf(Guid? id)
+    {
+        if (id is null)
+        {
+            return Household;
+        }
+
+        HouseholdMember? member = _members.Find(x => x.Id == id);
+        if (member is null)
+        {
+            return "Someone in their household";
+        }
+
+        return MemberName(member);
+    }
+
+    /// <summary>
+    /// A member as the list shows them, the user as "You".
+    /// </summary>
+    /// <param name="member">The member.</param>
+    private static string MemberName(HouseholdMember member)
+    {
+        if (member.IsYou)
+        {
+            return "You";
+        }
+
+        return $"{member.FirstName} {member.LastName}".Trim();
+    }
+
+}

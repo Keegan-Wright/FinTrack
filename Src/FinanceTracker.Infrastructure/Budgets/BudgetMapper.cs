@@ -16,7 +16,9 @@ internal static class BudgetMapper
     /// <param name="budget">The budget.</param>
     /// <param name="currentMonth">The month whose limit is shown as the budget's monthly limit.</param>
     /// <param name="sharing">How it's shared with the user, none for their own unshared one.</param>
-    public static Budget ToContract(DomainBudget budget, BudgetMonth currentMonth, BudgetSharing? sharing = null) =>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
+    public static Budget ToContract(DomainBudget budget, BudgetMonth currentMonth, BudgetSharing? sharing = null,
+        bool isInView = true) =>
         new()
         {
             Id = budget.Id,
@@ -33,7 +35,9 @@ internal static class BudgetMapper
             AccountIds = budget.AccountIds.ToList(),
             CountsTransfersOut = budget.CountsTransfersOut,
             AccountNames = sharing?.AccountNames ?? [],
-            AccountChoices = sharing?.AccountChoices ?? []
+            AccountChoices = sharing?.AccountChoices ?? [],
+            BelongsToHouseholdMemberId = budget.BelongsToHouseholdMemberId,
+            IsInView = isInView
         };
 
     public static BudgetStatus ToContract(DomainBudget budget, BudgetMonthResult result,

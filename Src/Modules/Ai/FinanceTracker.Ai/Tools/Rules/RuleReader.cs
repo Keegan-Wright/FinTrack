@@ -61,6 +61,7 @@ internal sealed class RuleReader(RuleNames names)
             $"Pays off the debt {NameOf(rule, names.Debts, action.DebtId) ?? "that was deleted"}",
         RuleActionType.SplitPart => DescribePart(rule, action),
         RuleActionType.AddNote => $"Gives it the note \"{action.Note}\"",
+        RuleActionType.BelongTo => "Says it belongs to one person in the household, Just me leaving it out for others",
         _ => action.Type.ToString()
     };
 

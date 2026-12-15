@@ -68,9 +68,10 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         DateOnly first = period.Start;
         DateOnly last = period.End;
 
-        // Their own and those shared with them, an account's bills being shared with it
+        // Their own and those shared with them, an account's bills being shared with it, as their view has them
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
-        List<VisibleItem<DomainBill>> running = (await SharedBills.ForAsync(context, UserId, all, cancellationToken))
+        List<VisibleItem<DomainBill>> running = (await SharedBills.ForAsync(context, UserId, view, cancellationToken))
             .Where(x => x.Item.StartsOn <= last && (x.Item.EndedOn is null || x.Item.EndedOn >= first))
             .OrderBy(static x => x.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -122,8 +123,10 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own and those shared with them. Names are encrypted, so they're ordered once decrypted
+        // Their own and those shared with them, whichever view they chose, so any can be picked. Names are encrypted,
+        // so they're ordered once decrypted
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, UserId, all, cancellationToken);
         List<BankTransaction> payments = await SharedBills.PaymentsAsync(context, bills, cancellationToken);
         Dictionary<Guid, string> accountNames = await LoadAccountNamesAsync(context, all, cancellationToken);
@@ -135,7 +138,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
                      .OrderBy(static x => x.Item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             yield return BillMapper.ToContract(bill, AccountName(accountNames, bill.AccountId), payments, timeZone,
-                today, sharedBy, canChange);
+                today, sharedBy, canChange, HouseholdBelonging.IsInView(bill, view, sharedBy is null));
         }
     }
 
@@ -162,6 +165,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
                 BillMapper.ToDomain(bill.Frequency), bill.ExpectedAmount, bill.NextDue, DomainBillSource.Manual);
             added.ChangeTolerance(bill.TolerancePercent);
             added.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
+            await HouseholdBelonging.BelongToAsync(context, added, UserId, bill.BelongsToHouseholdMemberId,
+                cancellationToken);
 
             context.Bills.Add(added);
             await context.SaveChangesAsync(cancellationToken);
@@ -203,6 +208,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             updated.ChangeAmount(bill.ExpectedAmount, _timeProvider.Today);
             updated.ChangeTolerance(bill.TolerancePercent);
             updated.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
+            await HouseholdBelonging.BelongToAsync(context, updated, UserId, bill.BelongsToHouseholdMemberId,
+                cancellationToken);
 
             await context.SaveChangesAsync(cancellationToken);
             Logger.LogChanged(UserId, "updated", "bill", id);
@@ -478,11 +485,13 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
     {
         // From any account it may be paid from, see SharedBills.PaymentsAsync
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<BankTransaction> payments = await SharedBills.PaymentsAsync(context, [visible], cancellationToken);
         Dictionary<Guid, string> accountNames = await LoadAccountNamesAsync(context, all, cancellationToken);
 
         return BillMapper.ToContract(visible.Item, AccountName(accountNames, visible.Item.AccountId), payments,
-            _timeProvider.LocalTimeZone, _timeProvider.Today, visible.SharedBy, visible.CanChange);
+            _timeProvider.LocalTimeZone, _timeProvider.Today, visible.SharedBy, visible.CanChange,
+            HouseholdBelonging.IsInView(visible.Item, view, visible.IsOwn));
     }
 
     /// <summary>

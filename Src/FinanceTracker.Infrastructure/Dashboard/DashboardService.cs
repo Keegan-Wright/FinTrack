@@ -118,7 +118,13 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
         DateOnly to = today.AddDays(AheadDays);
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
 
-        List<Bill> bills = await context.Bills.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
+        // Just me leaves out those that belong to someone else in the household
+        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+
+        List<Bill> bills = (await context.Bills.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken))
+            .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x, justMe, isOwn: true))
+            .ToList();
+
         List<BankTransaction> payments = await context.BankTransactions.OwnedBy(UserId).AsNoTracking()
             .Where(static x => x.BillPayment != null && x.BillPayment.BillId != null)
             .ToListAsync(cancellationToken);

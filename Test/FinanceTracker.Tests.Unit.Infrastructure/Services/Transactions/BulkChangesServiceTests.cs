@@ -360,6 +360,45 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         await Assert.That((await LoadAsync())[Id("coffee")].Transfer).IsNull();
     }
 
+    [Test]
+    public async Task BelongTo_OnlyTheirOwnChange_EvenWhereTheyCanChangeOthers()
+    {
+        // Arrange
+        await ShareJointAsync(ShareMode.AllowChanges);
+        await Scenario.Do(s => s.HouseholdMemberScenario.WithHouseholdMember("partner", Sam));
+        Guid partner = Scenario.HouseholdMemberMappings["partner"];
+
+        // Act
+        ChangedTransactions changed = await ChangeAsync(Sam, new ChangeTransactions
+        {
+            TransactionIds = [Id("coffee"), Id("rent")], Change = BulkChange.BelongTo, HouseholdMemberId = partner
+        });
+
+        // Assert
+        Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed.Changed).IsEqualTo(1);
+            await Assert.That(saved[Id("coffee")].BelongsToHouseholdMemberId).IsEqualTo(partner);
+            await Assert.That(saved[Id("coffee")].BelongingSetByUser).IsTrue();
+            await Assert.That(saved[Id("rent")].BelongsToHouseholdMemberId).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task BelongTo_SomeoneElsesHouseholdMember_IsNotFound()
+    {
+        // Arrange
+        await Scenario.Do(s => s.HouseholdMemberScenario.WithHouseholdMember("alexs-partner", Alex));
+
+        // Act and assert
+        await Assert.That(() => ChangeAsync(Sam, new ChangeTransactions
+        {
+            TransactionIds = [Id("coffee")], Change = BulkChange.BelongTo,
+            HouseholdMemberId = Scenario.HouseholdMemberMappings["alexs-partner"]
+        })).Throws<NotFoundException>();
+    }
+
     private Task<ChangedTransactions> ChangeAsync(string username, ChangeTransactions request) =>
         Subject(username).ChangeAsync(request, CancellationToken);
 

@@ -1,0 +1,34 @@
+@* Says who in the household a transaction belongs to, or that it's the household's as a whole. Once the user says,
+   rules leave it as they said. *@
+@using FinanceTracker.Contracts.Transactions
+
+<DialogBase TResponse="ChangeTransactionBelonging" Title="Who it belongs to"
+            ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm Model="@_model">
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    private ChangeTransactionBelonging _model = new();
+
+    /// <summary>
+    /// The household member it belongs to now, null for the household as a whole.
+    /// </summary>
+    [Parameter] public Guid? BelongsToHouseholdMemberId { get; set; }
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() =>
+        _model = new ChangeTransactionBelonging { BelongsToHouseholdMemberId = BelongsToHouseholdMemberId };
+
+    /// <summary>
+    /// What the dialog closes with.
+    /// </summary>
+    private Task<ChangeTransactionBelonging?> BuildResponse() =>
+        Task.FromResult<ChangeTransactionBelonging?>(_model);
+
+}

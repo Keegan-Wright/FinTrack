@@ -16,6 +16,7 @@ internal sealed class BillConfiguration : AggregateRootConfiguration<Bill>
     protected override void ConfigureAggregate(EntityTypeBuilder<Bill> builder)
     {
         builder.ToTable("Bills");
+        builder.BelongsToHouseholdMember();
 
         builder.Property(x => x.Name).Encrypted();
         builder.Property(x => x.Payee).Encrypted();

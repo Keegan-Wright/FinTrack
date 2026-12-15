@@ -220,6 +220,23 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
     }
 
     /// <inheritdoc/>
+    public Task<Transaction> ChangeBelongingAsync(Guid transactionId, ChangeTransactionBelonging request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ChangeAsync(transactionId, "said who owns", async (context, transaction) =>
+        {
+            if (transaction.UserId != UserId)
+            {
+                throw new DomainRuleException("Only the account's owner can say who a transaction belongs to.");
+            }
+
+            await HouseholdBelonging.BelongToAsync(context, transaction, UserId, request.BelongsToHouseholdMemberId,
+                cancellationToken);
+        }, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task<Transaction> ChangeNoteAsync(Guid transactionId, ChangeTransactionNote request,
         CancellationToken cancellationToken)
     {

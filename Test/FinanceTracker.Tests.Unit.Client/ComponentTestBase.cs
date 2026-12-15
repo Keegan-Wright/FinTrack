@@ -43,6 +43,13 @@ public abstract class ComponentTestBase : BunitContext
             .Returns(new SharingView { IncludesShared = true });
         Services.AddSingleton(sharing);
 
+        // The belongs to picker in the item dialogs, hidden as there's no one else in the household. A test about the
+        // household registers its own, which wins
+        IHouseholdMemberService householdMembers = Substitute.For<IHouseholdMemberService>();
+        householdMembers.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.HouseholdMember.HouseholdMember>());
+        Services.AddSingleton(householdMembers);
+
 #if FINTRACK_AI
         // The layout loads the AI module in the AI build. Outside the browser loading finds the assembly the tests
         // already reference

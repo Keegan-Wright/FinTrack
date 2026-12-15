@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Health;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
@@ -33,10 +34,14 @@ public class HealthServiceTests : InfrastructureTestBase
     private static readonly DateTime Today = new(2025, 7, 15, 10, 0, 0, DateTimeKind.Utc);
 
     private readonly INetWorthService _netWorth = Substitute.For<INetWorthService>();
+    private readonly IHouseholdMemberService _householdMembers = Substitute.For<IHouseholdMemberService>();
 
-    public HealthServiceTests() =>
+    public HealthServiceTests()
+    {
         _netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+        _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
+    }
 
     [Test]
     public async Task GetHealthAsync_NoTransactions_HasNoMonths()
@@ -76,6 +81,49 @@ public class HealthServiceTests : InfrastructureTestBase
             await Assert.That(june.Saved).IsEqualTo(200m);
             await Assert.That(june.SavingsRate).IsEqualTo(10);
         }
+    }
+
+    [Test]
+    public async Task GetHealthAsync_HouseholdEarnsMoreThanCameIn_RatesAreOfTheHouseholdIncome()
+    {
+        // Arrange, 2000 in, but Sam's pay goes into an account the user doesn't see
+        _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>())
+            .Returns(new HouseholdIncome { Monthly = 4000m, IsKnown = true });
+        await SeedAccountsAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(2000m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("out", "current", Money(-400m, 6)))
+            .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(400m, 6)));
+        await PairAsync("out", "in");
+
+        // Act
+        HealthFigures figures = await BuildSubject().GetHealthAsync(CancellationToken);
+
+        // Assert
+        HealthMonth june = figures.Months.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(figures.HouseholdIncome).IsEqualTo(4000m);
+            await Assert.That(june.MoneyIn).IsEqualTo(2000m);
+            await Assert.That(june.Income).IsEqualTo(4000m);
+            await Assert.That(june.SavingsRate).IsEqualTo(10);
+            await Assert.That(figures.RunwayWithIncome).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task GetHealthAsync_MoreCameInThanTheHouseholdEarns_RatesAreOfMoneyIn()
+    {
+        // Arrange, the pay already in the user's accounts isn't counted twice
+        _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>())
+            .Returns(new HouseholdIncome { Monthly = 1500m, IsKnown = true });
+        await SeedAccountsAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(2000m, 6)));
+
+        // Act
+        HealthFigures figures = await BuildSubject().GetHealthAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(figures.Months.Single().Income).IsEqualTo(2000m);
     }
 
     [Test]
@@ -205,7 +253,7 @@ public class HealthServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetHealthAsync_PastTheLines_PointsThemOut()
     {
-        // Arrange, nothing to hand, nothing saved, 30% to debts and 70% of spending on bills
+        // Arrange, nothing to hand, nothing saved, 30% to debts and bills 70% of income
         await SeedAccountsAsync()
             .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(1000m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("rent", "current", Money(-700m, 6)))
@@ -220,7 +268,7 @@ public class HealthServiceTests : InfrastructureTestBase
         // Assert
         await Assert.That(figures.Pointers).IsEquivalentTo(
         [
-            "Runway under 3 months", "Saving under 10% of money in", "Bills over 60% of spending"
+            "Runway under 3 months", "Saving under 10% of income", "Bills over 50% of income"
         ]);
     }
 
@@ -326,6 +374,6 @@ public class HealthServiceTests : InfrastructureTestBase
         AccountService accounts = new(user, DbContextFactory, NullLogger<AccountService>.Instance,
             new AccountScope(user));
         return new HealthService(user, DbContextFactory, NullLogger<HealthService>.Instance, time,
-            new AccountScope(user), accounts, _netWorth);
+            new AccountScope(user), accounts, _netWorth, _householdMembers);
     }
 }

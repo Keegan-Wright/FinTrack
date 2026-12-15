@@ -89,6 +89,9 @@
                     <MudSelectItem T="RolloverMode" Value="@mode">@BudgetText.RolloverName(mode)</MudSelectItem>
                 }
             </MudSelect>
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Budget?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -148,7 +151,8 @@
             AccountIds = accountIds,
             CountsTransfersOut = Budget.CountsTransfersOut,
             MonthlyLimit = Budget.MonthlyLimit,
-            RolloverMode = Budget.RolloverMode
+            RolloverMode = Budget.RolloverMode,
+            BelongsToHouseholdMemberId = Budget.BelongsToHouseholdMemberId
         };
         _tagIds = tagIds;
         _accountIds = accountIds;

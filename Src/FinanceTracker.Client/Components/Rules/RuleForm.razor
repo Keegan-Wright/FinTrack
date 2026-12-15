@@ -167,6 +167,20 @@
                                 }
                             </MudSelect>
                         }
+                        @if (action.Type == RuleActionType.BelongTo)
+                        {
+                            <MudSelect T="Guid?" Label="Person" @bind-Value="action.HouseholdMemberId"
+                                       ToStringFunc="@BelongsToName" For="@(() => action.HouseholdMemberId)"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="ft-rule-form__tag"
+                                       HelperText="Left alone where you've said yourself"
+                                       Validation="@(new Func<Guid?, string?>(BelongsToError))">
+                                @foreach ((Guid memberId, string memberName) in
+                                          BelongsToNames.OrderBy(static x => x.Value))
+                                {
+                                    <MudSelectItem T="Guid?" Value="@memberId">@memberName</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
                         @if (action.Type == RuleActionType.PayIntoAsset)
                         {
                             <MudSelect T="Guid?" Label="Asset" @bind-Value="action.AssetId" ToStringFunc="@AssetName"
@@ -285,6 +299,12 @@
     /// </summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> MemberNames { get; set; } = new Dictionary<Guid, string>();
 
+    /// <summary>
+    /// Who a transaction can belong to, the user as "You" among them, by id.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> BelongsToNames { get; set; } =
+        new Dictionary<Guid, string>();
+
     private MudForm _form = null!;
 
     /// <summary>
@@ -352,6 +372,26 @@
 
         return MemberNames.GetValueOrDefault(id, string.Empty);
     }
+
+    /// <summary>
+    /// Who a transaction belongs to as the picker shows them.
+    /// </summary>
+    /// <param name="id">The member, null before one's picked.</param>
+    private string BelongsToName(Guid? id)
+    {
+        if (id is not { } memberId)
+        {
+            return string.Empty;
+        }
+
+        return BelongsToNames.GetValueOrDefault(memberId, string.Empty);
+    }
+
+    /// <summary>
+    /// Asks for someone when a belongs to action has none.
+    /// </summary>
+    /// <param name="id">The member picked.</param>
+    private static string? BelongsToError(Guid? id) => id is null ? "Choose who it belongs to" : null;
 
     /// <summary>
     /// The error when a part's share isn't over 0% and under 100%.
@@ -457,6 +497,10 @@
         if (type != RuleActionType.SplitPart)
         {
             action.Percent = null;
+        }
+
+        if (type is not (RuleActionType.SplitPart or RuleActionType.BelongTo))
+        {
             action.HouseholdMemberId = null;
         }
 

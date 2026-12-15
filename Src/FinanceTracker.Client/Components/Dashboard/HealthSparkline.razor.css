@@ -1,0 +1,6 @@
+/* As tall as the chart, kept at the foot of its tile so the four lines sit level */
+.health-sparkline {
+    height: 48px;
+    margin-top: auto;
+    overflow: hidden;
+}

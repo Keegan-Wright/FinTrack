@@ -13,7 +13,7 @@ namespace FinanceTracker.Domain.OpenBanking.Transactions;
 /// <summary>
 /// A transaction on a <see cref="BankAccount"/>. Its own aggregate as the set is unbounded.
 /// </summary>
-public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransactionFacts
+public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongsToHouseholdMember, ITransactionFacts
 {
     /// <summary>
     /// The bank's category for a card purchase, see <see cref="IsRefund"/>.
@@ -150,6 +150,20 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     /// decides.
     /// </summary>
     public AssetPayment? AssetPayment { get; private set; }
+
+    /// <inheritdoc/>
+    /// <remarks>Said by the user, or by a rule, see <see cref="BelongingRuleId"/>.</remarks>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
+
+    /// <summary>
+    /// The rule that said who it belongs to, null when no rule did.
+    /// </summary>
+    public Guid? BelongingRuleId { get; private set; }
+
+    /// <summary>
+    /// Whether the user said who it belongs to, so rules leave it as they said, even the household as a whole.
+    /// </summary>
+    public bool BelongingSetByUser { get; private set; }
 
     /// <summary>
     /// Whether the transaction belongs in income and spending totals, every transaction does unless it's decided to
@@ -981,7 +995,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         _ruleTags.Exists(x => x.RuleId == ruleId) || Transfer?.RuleId == ruleId ||
         _hiddenClassifications.Exists(x => x.RuleId == ruleId) || BillPayment?.RuleId == ruleId ||
         DebtPayment?.RuleId == ruleId || AssetPayment?.RuleId == ruleId || SplitRuleId == ruleId ||
-        NoteRuleId == ruleId;
+        NoteRuleId == ruleId || BelongingRuleId == ruleId;
 
     /// <summary>
     /// Hides one of the bank's classifications by hand. A rule hiding it too no longer counts, the user's stands.
@@ -1050,9 +1064,10 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
         bool billChanged = ApplyRuleBill(outcome.Bill, decidedAt);
         bool debtChanged = ApplyRuleDebt(outcome.Debt, decidedAt);
         bool assetChanged = ApplyRuleAsset(outcome.Asset, decidedAt);
+        bool belongingChanged = ApplyRuleBelonging(outcome.Belonging);
 
         return splitChanged || tagsChanged || noteChanged || transferChanged || hiddenChanged || billChanged ||
-               debtChanged || assetChanged;
+               debtChanged || assetChanged || belongingChanged;
     }
 
     /// <summary>
@@ -1370,5 +1385,63 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, ITransac
     {
         _customClassificationIds.Remove(customClassificationId);
         _ruleTags.RemoveAll(x => x.ClassificationId == customClassificationId);
+    }
+
+    /// <summary>
+    /// Says who it belongs to by hand. Rules leave it as it is from then on.
+    /// </summary>
+    /// <param name="householdMemberId">One of the owner's household members, null for the household as a whole.
+    /// </param>
+    public void BelongTo(Guid? householdMemberId)
+    {
+        BelongsToHouseholdMemberId = householdMemberId;
+        BelongingRuleId = null;
+        BelongingSetByUser = true;
+    }
+
+    /// <summary>
+    /// Makes it the household's as a whole again as its member is going, whoever said it was theirs. Rules can say
+    /// again.
+    /// </summary>
+    public void ForgetBelonging()
+    {
+        BelongsToHouseholdMemberId = null;
+        BelongingRuleId = null;
+        BelongingSetByUser = false;
+    }
+
+    /// <summary>
+    /// Records who the rules say it belongs to, or takes back a rule's earlier answer when they no longer say. Left
+    /// alone once the user has said.
+    /// </summary>
+    /// <param name="belonging">Who the rules say, null for no one.</param>
+    /// <returns>Whether it changed.</returns>
+    private bool ApplyRuleBelonging(RuleBelonging? belonging)
+    {
+        if (BelongingSetByUser)
+        {
+            return false;
+        }
+
+        if (belonging is null)
+        {
+            if (BelongingRuleId is null)
+            {
+                return false;
+            }
+
+            BelongsToHouseholdMemberId = null;
+            BelongingRuleId = null;
+            return true;
+        }
+
+        if (BelongsToHouseholdMemberId == belonging.HouseholdMemberId && BelongingRuleId == belonging.RuleId)
+        {
+            return false;
+        }
+
+        BelongsToHouseholdMemberId = belonging.HouseholdMemberId;
+        BelongingRuleId = belonging.RuleId;
+        return true;
     }
 }

@@ -122,9 +122,15 @@ public sealed class AccountScope : IAccountScope
             othersAccounts[joint.HiddenId] = joint.HiddenOwner;
         }
 
+        IReadOnlySet<Guid>? youAsMembers = null;
+        if (justMe)
+        {
+            youAsMembers = await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken);
+        }
+
         return new AccountsInView(userId, ownShown, owners, changeable,
             await OwnersWithPrivateAccountsAsync(context, othersAccounts, hidden, cancellationToken), ownHidden,
-            filling.ToDictionary(static x => x.HiddenId, static x => x.ShownId), justMe);
+            filling.ToDictionary(static x => x.HiddenId, static x => x.ShownId), justMe, youAsMembers);
     }
 
     /// <summary>

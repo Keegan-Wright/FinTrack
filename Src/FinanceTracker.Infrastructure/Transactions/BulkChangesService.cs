@@ -100,6 +100,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         BulkChange.PayDebt => PayDebtAsync(context, ids, request.DebtId, cancellationToken),
         BulkChange.PayIntoAsset => PayIntoAssetAsync(context, ids, request.AssetId, cancellationToken),
         BulkChange.ExpectMoneyBack => ExpectMoneyBackAsync(context, ids, request.From, cancellationToken),
+        BulkChange.BelongTo => BelongToAsync(context, ids, request.HouseholdMemberId, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Change, null)
     };
 
@@ -406,6 +407,38 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         // Some may already have come in, e.g. refunds marked after they arrived
         await MoneyBackWatch.TickOffWhatCameAsync(context, UserId, timeZone, cancellationToken);
         return payments.Count;
+    }
+
+    /// <summary>
+    /// Says who in the household each of the user's own transactions belongs to. Only the account's owner can, so
+    /// those on accounts shared with them are left as they are, as with one transaction.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="ids">The transactions.</param>
+    /// <param name="householdMemberId">One of the user's household members, null for the household as a whole.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many it changed.</returns>
+    /// <exception cref="NotFoundException">The member isn't in the user's household.</exception>
+    private async Task<int> BelongToAsync(FinanceTrackerContext context, List<Guid> ids, Guid? householdMemberId,
+        CancellationToken cancellationToken)
+    {
+        if (householdMemberId is { } memberId &&
+            !await context.HouseholdMembers.AnyAsync(x => x.Id == memberId && x.UserId == UserId, cancellationToken))
+        {
+            throw new NotFoundException($"No household member {memberId} the user can see was found.");
+        }
+
+        List<BankTransaction> own = (await ChangeableAsync(context, ids, cancellationToken))
+            .Where(x => x.UserId == UserId)
+            .ToList();
+
+        foreach (BankTransaction transaction in own)
+        {
+            transaction.BelongTo(householdMemberId);
+        }
+
+        await SaveAsync(context, "set who they belong to for", own.Count, cancellationToken);
+        return own.Count;
     }
 
     /// <summary>

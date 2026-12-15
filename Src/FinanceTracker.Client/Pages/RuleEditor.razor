@@ -60,7 +60,7 @@ else
         }
         <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
                   DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
-                  PlaceNames="@(Places?.Names.ToList() ?? [])"/>
+                  BelongsToNames="@BelongsToNames" PlaceNames="@(Places?.Names.ToList() ?? [])"/>
 
         @if (Shared is { CanChange: false } seeOnly)
         {
@@ -324,6 +324,25 @@ else
             // A split part for the user themselves is their own part, with no member
             return (Members ?? []).Where(static x => !x.IsYou)
                 .ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
+        }
+    }
+
+    /// <summary>
+    /// Who a transaction can belong to, by id, the user as "You". Someone else's rule keeps who it already says.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, string> BelongsToNames
+    {
+        get
+        {
+            if (Shared is { } shared)
+            {
+                return shared.Actions.Where(static x => x.Type == RuleActionType.BelongTo)
+                    .Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct()
+                    .ToDictionary(static x => x, x => shared.Names.GetValueOrDefault(x, string.Empty));
+            }
+
+            return (Members ?? []).ToDictionary(static x => x.Id,
+                static x => x.IsYou ? "You" : $"{x.FirstName} {x.LastName}");
         }
     }
 

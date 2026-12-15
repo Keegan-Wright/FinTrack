@@ -433,7 +433,9 @@
                 return data => data with { Budgets = budgets };
             case DashboardPart.SavingsGoals:
                 List<SavingsGoal> goals =
-                    await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken);
+                    await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
+                        .Where(static x => x.IsInView)
+                        .ToListAsync(cancellationToken);
                 return data => data with { SavingsGoals = goals };
             default:
                 throw new ArgumentOutOfRangeException(nameof(part), part, "A part the dashboard can't load.");

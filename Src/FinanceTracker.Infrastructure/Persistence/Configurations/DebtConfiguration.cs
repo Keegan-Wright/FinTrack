@@ -16,6 +16,7 @@ internal sealed class DebtConfiguration : AggregateRootConfiguration<Debt>
     protected override void ConfigureAggregate(EntityTypeBuilder<Debt> builder)
     {
         builder.ToTable("Debts");
+        builder.BelongsToHouseholdMember();
 
         builder.Property(x => x.IsMortgage).Encrypted();
 

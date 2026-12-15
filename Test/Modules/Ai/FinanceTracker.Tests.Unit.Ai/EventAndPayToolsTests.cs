@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FinanceTracker.Contracts.Calendar;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,11 +12,14 @@ public class EventAndPayToolsTests : AiToolTestBase
 {
     private readonly ICalendarService _calendarService = Substitute.For<ICalendarService>();
     private readonly IPayPeriodsService _payPeriodsService = Substitute.For<IPayPeriodsService>();
+    private readonly IHouseholdMemberService _householdMemberService = Substitute.For<IHouseholdMemberService>();
 
     public EventAndPayToolsTests()
     {
         Services.AddSingleton(_calendarService);
         Services.AddSingleton(_payPeriodsService);
+        Services.AddSingleton(_householdMemberService);
+        _householdMemberService.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
         _calendarService.GetEventsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new CalendarEvent { Title = "Old trip", Date = new DateOnly(2025, 1, 1) },

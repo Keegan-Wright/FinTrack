@@ -15,7 +15,7 @@ namespace FinanceTracker.Domain.Bills;
 /// keep the price they had. Which transactions paid it is kept on each <see cref="BankTransaction.BillPayment"/>, and
 /// how each period stands is never stored, <see cref="BillCalculator"/> works it out.
 /// </remarks>
-public sealed class Bill : AggregateRoot
+public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
 {
     /// <summary>
     /// How far a payment can be from the expected amount and still count as paid, unless the user sets another.
@@ -171,6 +171,9 @@ public sealed class Bill : AggregateRoot
     /// The day its contract or deal ends, to shop around before it rolls onto a worse rate, null for none.
     /// </summary>
     public DateOnly? ContractEndsOn { get; private set; }
+
+    /// <inheritdoc/>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
     /// Sets when its free trial and its contract end, each null for none.
@@ -690,4 +693,7 @@ public sealed class Bill : AggregateRoot
         BillFrequency.Yearly => 365,
         _ => 30
     };
+
+    /// <inheritdoc/>
+    public void BelongTo(Guid? householdMemberId) => BelongsToHouseholdMemberId = householdMemberId;
 }

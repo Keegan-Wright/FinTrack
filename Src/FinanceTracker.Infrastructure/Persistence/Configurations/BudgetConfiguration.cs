@@ -14,6 +14,7 @@ internal sealed class BudgetConfiguration : AggregateRootConfiguration<Budget>
     protected override void ConfigureAggregate(EntityTypeBuilder<Budget> builder)
     {
         builder.ToTable("Budgets");
+        builder.BelongsToHouseholdMember();
 
         builder.Property(x => x.Name).Encrypted();
         builder.Property(x => x.RolloverMode).Encrypted();

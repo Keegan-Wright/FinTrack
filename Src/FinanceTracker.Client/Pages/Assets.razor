@@ -16,6 +16,7 @@
 <PageTitle>FinTrack - Assets</PageTitle>
 <PageHeader Title="Assets" Subtitle="What you own that FinTrack can't sync, at the values you give it">
     <Actions>
+        <HouseholdViewSwitch/>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                    OnClick="@AddAsync">Add an asset
         </MudButton>
@@ -88,14 +89,16 @@
     {
         await base.OnInitializedAsync();
         AssetList = await LoadOnceAsync(AssetList, "Loading your assets", cancellationToken =>
-            AssetsService.GetAssetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+            AssetsService.GetAssetsAsync(cancellationToken).Where(static x => x.IsInView)
+                .ToListAsync(cancellationToken).AsTask());
     }
 
     /// <summary>
     /// Whether each is due a new value can change by the next sync.
     /// </summary>
     protected override async Task OnSyncedAsync() =>
-        AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+        AssetList = await AssetsService.GetAssetsAsync(PageCancellation)
+            .Where(static x => x.IsInView).ToListAsync(PageCancellation);
 
     /// <summary>
     /// Adds an asset from the dialog.
@@ -167,7 +170,8 @@
         {
             SetLoadingState(true, "Saving");
             await change();
-            AssetList = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+            AssetList = await AssetsService.GetAssetsAsync(PageCancellation)
+                .Where(static x => x.IsInView).ToListAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }
         catch (NameTakenException ex)

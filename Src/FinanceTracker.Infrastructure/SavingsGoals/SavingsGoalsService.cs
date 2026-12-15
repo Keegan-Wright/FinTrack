@@ -138,6 +138,8 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         DomainSavingsGoal added = new(UserId, goal.Name, goal.Saved, goal.MonthlyContribution, goal.Target,
             goal.TargetDate);
         Track(added, goal);
+        await HouseholdBelonging.BelongToAsync(context, added, UserId, goal.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         context.SavingsGoals.Add(added);
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, goal.Name,
@@ -172,6 +174,8 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         updated.Rename(goal.Name);
         updated.ChangeMonthlyContribution(goal.MonthlyContribution);
         updated.SetTarget(goal.Target, goal.TargetDate);
+        await HouseholdBelonging.BelongToAsync(context, updated, UserId, goal.BelongsToHouseholdMemberId,
+            cancellationToken);
         if (visible.IsOwn)
         {
             Track(updated, goal);
@@ -268,6 +272,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
 
+        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         List<SavingsGoal> mapped = [];
         foreach (IGrouping<Guid, VisibleItem<DomainSavingsGoal>> owner in goals.GroupBy(static x => x.Item.UserId))
         {
@@ -281,8 +286,9 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
                 Dictionary<Guid, string> tagNames = sharedBy is null
                     ? []
                     : goal.TagIds.Where(othersTags.ContainsKey).ToDictionary(static x => x, x => othersTags[x]);
+                bool isInView = justMe is null || HouseholdBelonging.KeepsInJustMe(goal, justMe, sharedBy is null);
                 mapped.Add(SavingsGoalMapper.ToContract(goal, progress, AccountNameOf(goal, seenNames), sharedBy,
-                    canChange, tagNames));
+                    canChange, tagNames, isInView));
             }
         }
 

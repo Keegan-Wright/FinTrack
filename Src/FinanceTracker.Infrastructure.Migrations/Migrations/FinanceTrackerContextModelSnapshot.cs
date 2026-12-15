@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214194756_SelfHouseholdMembers";
+    public override string LastMigrationId => "20261214205722_TransactionBelongingSource";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -31,6 +31,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("FinanceTracker.Domain.Assets.Asset", b =>
             {
                 b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime>("Created")
@@ -109,6 +112,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("BelongsToHouseholdMemberId");
+
                 b.HasIndex("UserId", "NameKeyBlindIndex")
                     .IsUnique();
 
@@ -129,6 +134,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("ContractEndsOn")
                     .HasColumnType("text")
@@ -250,6 +258,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("AccountId");
 
+                b.HasIndex("BelongsToHouseholdMemberId");
+
                 b.HasIndex("SavingsGoalId");
 
                 b.HasIndex("SourceId")
@@ -348,6 +358,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("uuid[]");
 
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("CountsTransfersOut")
                     .IsRequired()
                     .HasColumnType("text")
@@ -403,6 +416,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasKey("Id");
+
+                b.HasIndex("BelongsToHouseholdMemberId");
 
                 b.HasIndex("UserId");
 
@@ -676,6 +691,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("AccountId")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
@@ -747,6 +765,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("BelongsToHouseholdMemberId");
 
                 b.HasIndex("PropertyId");
 
@@ -2126,6 +2146,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                b.Property<Guid?>("BelongingRuleId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("BelongingSetByUser")
+                    .HasColumnType("boolean");
+
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Category")
                     .IsRequired()
                     .HasColumnType("text")
@@ -2431,6 +2460,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AssetPayment.AssetId");
+
+                b.HasIndex("BelongsToHouseholdMemberId");
 
                 b.HasIndex("BillPayment.BillId");
 
@@ -3034,6 +3065,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("AccountId")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
@@ -3104,6 +3138,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AccountId")
                     .IsUnique()
                     .HasFilter("\"AccountId\" IS NOT NULL");
+
+                b.HasIndex("BelongsToHouseholdMemberId");
 
                 b.HasIndex("UserId", "NameKeyBlindIndex")
                     .IsUnique();
@@ -3851,6 +3887,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Assets.Asset", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
@@ -3865,6 +3906,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.SavingsGoals.SavingsGoal", null)
                     .WithMany()
@@ -3895,6 +3941,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Budgeting.Budget", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
@@ -3969,6 +4020,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
                     .WithMany()
                     .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Assets.Asset", null)
@@ -4167,6 +4223,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
@@ -4269,6 +4330,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.SavingsGoals.SavingsGoal", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

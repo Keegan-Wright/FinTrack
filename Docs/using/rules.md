@@ -24,9 +24,10 @@ and the rule only runs on new ones.
 - **Pay into asset**, see [Assets](assets.md#linking-transactions)
 - **Split off a part**, see [Splitting](#splitting)
 - **Add note**, see [Notes](#notes)
+- **Belongs to**, see [Who it belongs to](#who-it-belongs-to)
 
-Rules run from top to bottom. Every rule that matches adds its tags. For a transfer, bill, debt, asset, split or
-note, the first rule to decide it wins. Drag a rule, or use its menu, to change the order. **Stop here** makes later
+Rules run from top to bottom. Every rule that matches adds its tags. For a transfer, bill, debt, asset, split,
+note or who it belongs to, the first rule to decide it wins. Drag a rule, or use its menu, to change the order. **Stop here** makes later
 rules skip whatever this one matches.
 
 ## Splitting
@@ -58,15 +59,21 @@ Otherwise the rule doesn't split the transaction.
 **Add note** puts a note on each transaction the rule matches, such as "Weekly shop". A note you've written yourself
 is left alone, see [Notes on transactions](notes.md).
 
+## Who it belongs to
+
+**Belongs to** says the transaction is one person's in your household, you or someone else. With **Just me**, what
+belongs to someone else is left out, see [Your household](household.md#who-things-belong-to). It only works on your
+own rules. If you've said yourself who a transaction belongs to, the rule leaves it alone.
+
 ## Your own changes come first
 
-A rule never overrides something you've done yourself. If you tag, split or write a note on a transaction by hand,
-rules leave that alone. Putting a rule's split back together counts as your own change too, so the rule doesn't
+A rule never overrides something you've done yourself. If you tag, split, write a note on or say who a transaction
+belongs to by hand, rules leave that alone. Putting a rule's split back together counts as your own change too, so the rule doesn't
 split it again.
 
 When you change or delete a rule, or turn it off, what it gave is taken back. Another rule that now matches takes
 over. Deleting a tag, bill, debt, asset or household member takes it out of your rules too. A part for someone you've
-deleted becomes yours.
+deleted becomes yours, and a **Belongs to** for them is taken out.
 
 ## Shared rules
 

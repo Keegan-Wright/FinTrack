@@ -67,4 +67,11 @@ public class SaveSavingsGoal
     /// Which way tagged money moves when it's saved, for <see cref="SavingsGoalSource.Tags"/>.
     /// </summary>
     public SavingsDirection Direction { get; set; } = SavingsDirection.MoneyIn;
+
+    /// <summary>
+    /// The household member the savings goal belongs to, null for the household as a whole. Only its owner can change
+    /// it, it's left as it is when someone it's shared with saves it.
+    /// </summary>
+    [Description("The household member the savings goal belongs to, null for the household as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; set; }
 }

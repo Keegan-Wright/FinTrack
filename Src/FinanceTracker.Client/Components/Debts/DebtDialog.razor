@@ -84,6 +84,9 @@
                     </MudSelect>
                 </div>
             }
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Debt?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -143,7 +146,8 @@
             PayOffGoal = Debt.PayOffGoal,
             IsMortgage = Debt.IsMortgage,
             DealEndsOn = Debt.DealEndsOn,
-            PropertyId = Debt.PropertyId
+            PropertyId = Debt.PropertyId,
+            BelongsToHouseholdMemberId = Debt.BelongsToHouseholdMemberId
         };
         _dealEndsOn = Debt.DealEndsOn?.ToDateTime(TimeOnly.MinValue);
         _startedOn = Debt.StartedOn.ToDateTime(TimeOnly.MinValue);

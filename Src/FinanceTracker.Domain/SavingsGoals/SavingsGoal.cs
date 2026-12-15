@@ -11,7 +11,7 @@ namespace FinanceTracker.Domain.SavingsGoals;
 /// What's saved comes from its <see cref="Source"/> typed in, a savings account's balance, or tagged transactions.
 /// <see cref="SavingsGoalCalculator"/> works it out for the last two.
 /// </remarks>
-public sealed class SavingsGoal : AggregateRoot
+public sealed class SavingsGoal : AggregateRoot, IBelongsToHouseholdMember
 {
     private readonly List<Guid> _tagIds = [];
 
@@ -96,6 +96,9 @@ public sealed class SavingsGoal : AggregateRoot
     /// Whether it tracks tags and all of them were deleted, so nothing counts until it's given one.
     /// </summary>
     public bool CoversNothing => Source == SavingsGoalSource.Tags && _tagIds.Count == 0;
+
+    /// <inheritdoc/>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
     /// Whether <paramref name="transaction"/> moves what's saved: any on the goal's account, or one with a goal's tag
@@ -296,4 +299,7 @@ public sealed class SavingsGoal : AggregateRoot
 
         return true;
     }
+
+    /// <inheritdoc/>
+    public void BelongTo(Guid? householdMemberId) => BelongsToHouseholdMemberId = householdMemberId;
 }

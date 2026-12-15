@@ -141,4 +141,17 @@ public class Debt
     /// </summary>
     [Description("Whether the user can edit the debt")]
     public bool CanChange { get; init; } = true;
+
+    /// <summary>
+    /// The household member the debt belongs to, null when it's the household's as a whole.
+    /// </summary>
+    [Description("The household member the debt belongs to, null when it's the household's as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; init; }
+
+    /// <summary>
+    /// Whether the debt shows in the user's chosen view, false for one Just me leaves out as it belongs to someone
+    /// else. Lists still give it, so it can be picked and named.
+    /// </summary>
+    [Description("Whether the debt shows in the user's chosen view, Just me leaving out what belongs to someone else")]
+    public bool IsInView { get; init; } = true;
 }

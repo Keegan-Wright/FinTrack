@@ -21,6 +21,7 @@
 <PageTitle>FinTrack - Documents</PageTitle>
 <PageHeader Title="Documents" Subtitle="Receipts, warranties and support chats kept with your payments">
     <Actions>
+        <HouseholdViewSwitch/>
         @if (_documented.Count > 0)
         {
             <SearchField @bind-Value="_search" Placeholder="Search documents"/>

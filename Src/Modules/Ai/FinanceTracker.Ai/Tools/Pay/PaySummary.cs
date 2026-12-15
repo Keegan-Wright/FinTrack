@@ -18,4 +18,15 @@ public sealed record PaySummary(PayFound? Pay, bool FollowsPay, DateOnly PeriodS
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// Everyone in the household's monthly income together, the user's own when they chose Just me. Null when no
+    /// one's is known.
+    /// </summary>
+    public decimal? HouseholdMonthlyIncome { get; init; }
+
+    /// <summary>
+    /// Each person's part of <see cref="HouseholdMonthlyIncome"/>, the user first.
+    /// </summary>
+    public List<EarnerFound> Household { get; init; } = [];
 }

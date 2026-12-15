@@ -51,6 +51,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.ChangeAccountShares))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Notifications.ChangeAlertSettings))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeBankClassification))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeTransactionBelonging))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Transactions.ChangeTransactionNote))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Profile.ChangeEmail))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.ChangeItemShares))]

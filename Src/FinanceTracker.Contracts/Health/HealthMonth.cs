@@ -39,6 +39,13 @@ public class HealthMonth
     public decimal MoneyIn { get; init; }
 
     /// <summary>
+    /// What the rates are taken of. <see cref="MoneyIn"/>, or the household's monthly income when that's more, as pay
+    /// can go into accounts the user doesn't see.
+    /// </summary>
+    [Description("What rates are taken of, money in or the household's monthly income when that's more")]
+    public decimal Income { get; init; }
+
+    /// <summary>
     /// Money moved into savings, less money taken back out, and put into goals tracking tags outside savings
     /// accounts. Less than 0 when more came out.
     /// </summary>
@@ -46,9 +53,9 @@ public class HealthMonth
     public decimal Saved { get; init; }
 
     /// <summary>
-    /// <see cref="Saved"/> as a whole percentage of <see cref="MoneyIn"/>.
+    /// <see cref="Saved"/> as a whole percentage of <see cref="Income"/>.
     /// </summary>
-    [Description("Saved as a percentage of money in")]
+    [Description("Saved as a percentage of income")]
     public int? SavingsRate { get; init; }
 
     /// <summary>
@@ -94,8 +101,14 @@ public class HealthMonth
     public decimal DebtPaid { get; init; }
 
     /// <summary>
-    /// <see cref="DebtPaid"/> as a whole percentage of <see cref="MoneyIn"/>.
+    /// <see cref="DebtPaid"/> as a whole percentage of <see cref="Income"/>.
     /// </summary>
-    [Description("Debt payments as a percentage of money in")]
+    [Description("Debt payments as a percentage of income")]
     public int? DebtToIncome { get; init; }
+
+    /// <summary>
+    /// <see cref="Fixed"/> as a whole percentage of <see cref="Income"/>.
+    /// </summary>
+    [Description("Bills as a percentage of income")]
+    public int? BillsToIncome { get; init; }
 }

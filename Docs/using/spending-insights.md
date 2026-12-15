@@ -159,12 +159,19 @@ months. Runway is as of today. When your months run from payday to payday, the c
 
 ![The health figures on the dashboard](../images/health-tiles-desktop.png)
 
-- **Savings rate.** What you saved, as a share of money in.
+- **Savings rate.** What you saved, as a share of your income.
 - **Runway.** How many months the money you can get at would last. That's every account except cards, savings
   included, after pending payments. It's divided by your average needs over the last 3 months. Until you've put tags
-  in groups, it's divided by all your spending instead.
-- **Fixed against flexible.** How much of your spending went on bills, against everything else.
-- **Debt to income.** What you paid towards your debts, as a share of money in.
+  in groups, it's divided by all your spending instead. It's how long you'd manage if your income stopped. Under it,
+  how long the money would last with your household income still coming in, or that the income covers your
+  spending.
+- **Bills against income.** What your bills took of your income, with your bills against everything else you spent
+  under it.
+- **Debt to income.** What you paid towards your debts, as a share of your income.
+
+**Your income** is the month's money in, or your household's monthly income when that's more. Pay that goes into an
+account you can't see still counts that way, and pay already in your accounts isn't counted twice. With **Just me**
+it's your own income. See [Your household](household.md#household-income).
 
 They're worked out each time you open the dashboard, over the accounts in view, and nothing about them is stored.
 In a household, each of you sees the figures for what you can see.
@@ -198,10 +205,10 @@ Under the figures, a short note shows when something crosses one of these lines.
 do.
 
 - **Runway under 3 months.**
-- **Saving under 10% of money in.** Or, when it's above that, **saving less than usual 3 months running**, below its
+- **Saving under 10% of income.** Or, when it's above that, **saving less than usual 3 months running**, below its
   average over the 6 months before each.
-- **Debt payments over 36% of money in.**
-- **Bills over 60% of spending.**
+- **Debt payments over 36% of income.**
+- **Bills over 50% of income.** In a month with no money in, **bills over 60% of spending** instead.
 - **A category above its average 3 months running**, at least £20 and a quarter above the average of the 6 months
   before each. Up to three, the furthest above first.
 

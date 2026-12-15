@@ -46,6 +46,25 @@ public class TransactionChipsTests : ComponentTestBase
     }
 
     [Test]
+    [Arguments("Sam Example", "Belongs to Sam Example")]
+    [Arguments("You", "Belongs to you")]
+    public async Task For_BelongsToSomeone_SaysWhoEvenOnThePhoneList(string belongsTo, string title)
+    {
+        // Arrange
+        Transaction transaction = TransactionListTests.Transaction("PHONE CO", -20m, belongsTo: belongsTo);
+
+        // Act
+        TransactionChip chip = TransactionChips.For(transaction, linksOnly: true).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(chip.Text).IsEqualTo(belongsTo);
+            await Assert.That(chip.Title).IsEqualTo(title);
+        }
+    }
+
+    [Test]
     public async Task For_ABillThatIsntASubscription_ReadsAsABill()
     {
         // Arrange

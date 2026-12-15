@@ -24,6 +24,7 @@
 <PageHeader Title="Monthly review" Subtitle="A look back at each month, and what's worth a look">
     <Actions>
         <div class="ft-review__actions">
+            <HouseholdViewSwitch/>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
                        Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
                 @(_downloading ? "Preparing your review" : "Download PDF")
@@ -337,6 +338,19 @@
         DateOnly month = MonthLink.Read(MonthInAddress, CurrentMonth) ?? CurrentMonth.AddMonths(-1);
         Review = await LoadOnceAsync(Review, "Loading your review", cancellationToken =>
             ReviewService.GetMonthAsync(month.Year, month.Month, cancellationToken));
+    }
+
+    /// <summary>
+    /// The same month again, for the view the user switched to or what a sync brought in.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (Review is null)
+        {
+            return;
+        }
+
+        Review = await ReviewService.GetMonthAsync(Month.Year, Month.Month, PageCancellation);
     }
 
     /// <summary>

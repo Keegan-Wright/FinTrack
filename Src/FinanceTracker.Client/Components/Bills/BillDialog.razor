@@ -78,6 +78,9 @@
                 <MudDatePicker @bind-Date="_contractEndsOn" Label="Contract ends" Clearable="true"
                                HelperText="Optional, you're notified 5 weeks before to shop around"/>
             </div>
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Bill?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -168,7 +171,8 @@
             ExpectedAmount = Bill.ExpectedAmount,
             TolerancePercent = Bill.TolerancePercent,
             TrialEndsOn = Bill.TrialEndsOn,
-            ContractEndsOn = Bill.ContractEndsOn
+            ContractEndsOn = Bill.ContractEndsOn,
+            BelongsToHouseholdMemberId = Bill.BelongsToHouseholdMemberId
         };
         _nextDue = _model.NextDue.ToDateTime(TimeOnly.MinValue);
         _trialEndsOn = Bill.TrialEndsOn?.ToDateTime(TimeOnly.MinValue);

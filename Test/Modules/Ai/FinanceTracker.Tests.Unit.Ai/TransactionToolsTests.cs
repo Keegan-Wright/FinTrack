@@ -150,7 +150,8 @@ public class TransactionToolsTests : AiToolTestBase
             Debt = new TransactionDebt { DebtName = "Store card" },
             Splits = [new TransactionSplitPart { Amount = -20m, Tag = "Gifts", Note = "Birthday" }],
             ReturnBy = new DateOnly(2026, 12, 1),
-            WarrantyUntil = new DateOnly(2027, 11, 1)
+            WarrantyUntil = new DateOnly(2027, 11, 1),
+            BelongsToName = "Sam Example"
         };
         Returns([split]);
 
@@ -168,6 +169,7 @@ public class TransactionToolsTests : AiToolTestBase
             await Assert.That(found.GetProperty("splits")[0].GetProperty("purpose").GetString()).IsEqualTo("Birthday");
             await Assert.That(found.GetProperty("returnBy").GetString()).IsEqualTo("2026-12-01");
             await Assert.That(found.GetProperty("warrantyUntil").GetString()).IsEqualTo("2027-11-01");
+            await Assert.That(found.GetProperty("belongsTo").GetString()).IsEqualTo("Sam Example");
         }
     }
 

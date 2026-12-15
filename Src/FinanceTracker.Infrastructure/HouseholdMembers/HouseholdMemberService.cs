@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Rules;
@@ -287,12 +288,54 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
             rule.RemoveHouseholdMember(id);
         }
 
+        await ReturnToTheHouseholdAsync(context, id, cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "household member", id);
 
         // Their transactions were transfers because of them, so count again or go back to review
         await _transferMatchingService.MatchAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Makes everything that belonged to a member who's going the household's as a whole again, in code so each row's
+    /// integrity tag is made again.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="householdMemberId">The member who's going.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task ReturnToTheHouseholdAsync(FinanceTrackerContext context, Guid householdMemberId,
+        CancellationToken cancellationToken)
+    {
+        List<IBelongsToHouseholdMember> belonging =
+        [
+            .. await context.Bills.OwnedBy(UserId).Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+                .ToListAsync(cancellationToken),
+            .. await context.Assets.OwnedBy(UserId).Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+                .ToListAsync(cancellationToken),
+            .. await context.Debts.OwnedBy(UserId).Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+                .ToListAsync(cancellationToken),
+            .. await context.Budgets.OwnedBy(UserId).Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+                .ToListAsync(cancellationToken),
+            .. await context.SavingsGoals.OwnedBy(UserId)
+                .Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+                .ToListAsync(cancellationToken)
+        ];
+
+        foreach (IBelongsToHouseholdMember item in belonging)
+        {
+            item.BelongTo(null);
+        }
+
+        // Rules can say again who a transaction belongs to
+        List<BankTransaction> transactions = await context.BankTransactions.OwnedBy(UserId)
+            .Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
+            .ToListAsync(cancellationToken);
+        foreach (BankTransaction transaction in transactions)
+        {
+            transaction.ForgetBelonging();
+        }
     }
 
     /// <param name="context">The context to work through.</param>

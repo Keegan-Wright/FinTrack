@@ -52,8 +52,10 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own and those shared with them. Names are encrypted, so they're ordered once decrypted
+        // Their own and those shared with them, whichever view they chose, so any can be picked. Names are
+        // encrypted, so they're ordered once decrypted
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<VisibleItem<DomainDebt>> debts = await SharedDebts.ForAsync(context, UserId, all, cancellationToken);
         Dictionary<Guid, DebtFigures> figures = await SharedDebts.FiguresAsync(context, all, debts, cancellationToken);
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, all, cancellationToken);
@@ -62,7 +64,8 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         foreach (VisibleItem<DomainDebt> debt in debts.OrderBy(static x => x.Item.Name,
                      StringComparer.CurrentCultureIgnoreCase))
         {
-            yield return ToContract(debt, figures[debt.Item.Id], accountNames, properties);
+            yield return ToContract(debt, figures[debt.Item.Id], accountNames, properties,
+                HouseholdBelonging.IsInView(debt.Item, view, debt.IsOwn));
         }
     }
 
@@ -117,6 +120,8 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         added.SetPayOffGoal(debt.PayOffGoal);
         await LinkAsync(context, added, debt.AccountId, cancellationToken);
         await SetMortgageAsync(context, added, debt, cancellationToken);
+        await HouseholdBelonging.BelongToAsync(context, added, UserId, debt.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         context.Debts.Add(added);
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Debt, debt.Name, cancellationToken);
@@ -149,6 +154,8 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         updated.ChangeMonthlyPayment(debt.MonthlyPayment);
         updated.SetPayOffGoal(debt.PayOffGoal);
         await SetMortgageAsync(context, updated, debt, cancellationToken);
+        await HouseholdBelonging.BelongToAsync(context, updated, UserId, debt.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         if (visible.IsOwn)
         {
@@ -366,8 +373,9 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     /// <param name="figures">Its account and payments.</param>
     /// <param name="accountNames">The accounts' names, by id.</param>
     /// <param name="properties">The properties the user sees, by id.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     private Debt ToContract(VisibleItem<DomainDebt> debt, DebtFigures figures, Dictionary<Guid, string> accountNames,
-        Dictionary<Guid, DebtProperty> properties)
+        Dictionary<Guid, DebtProperty> properties, bool isInView = true)
     {
         DebtProperty? property = null;
         if (debt.Item.PropertyId is { } propertyId)
@@ -376,7 +384,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         }
 
         return DebtMapper.ToContract(debt.Item, AccountNameOf(debt.Item, accountNames), Progress(debt.Item, figures),
-            property, debt.SharedBy, debt.CanChange);
+            property, debt.SharedBy, debt.CanChange, isInView);
     }
 
     /// <summary>

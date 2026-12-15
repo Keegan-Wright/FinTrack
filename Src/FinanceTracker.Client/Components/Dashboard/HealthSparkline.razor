@@ -1,15 +1,17 @@
 @* A health figure's last months as a small line, no axes, for a dashboard tile. *@
 @using ApexCharts
 
-@if (Points.Count(static x => x.Value is not null) > 1)
-{
-    @* Keyed on the options, rebuilt for new data or a dark mode toggle, so the chart redraws *@
-    <ApexChart @key="_options" TItem="HealthPoint" Options="@_options" Height="@Height"
-               FormatYAxisLabel="@Format">
-        <ApexPointSeries TItem="HealthPoint" Items="@Points" Name="@Name" SeriesType="SeriesType.Line"
-                         XValue="@(static x => x.Label)" YValue="@(static x => x.Value)"/>
-    </ApexChart>
-}
+@* Its height is held before the chart draws, or without one, so the tiles don't jump as it loads *@
+<div class="health-sparkline">
+    @if (Points.Count(static x => x.Value is not null) > 1)
+    {
+        <ApexChart @key="_options" TItem="HealthPoint" Options="@_options" Height="@Height"
+                   FormatYAxisLabel="@Format">
+            <ApexPointSeries TItem="HealthPoint" Items="@Points" Name="@Name" SeriesType="SeriesType.Line"
+                             XValue="@(static x => x.Label)" YValue="@(static x => x.Value)"/>
+        </ApexChart>
+    }
+</div>
 
 @code {
 

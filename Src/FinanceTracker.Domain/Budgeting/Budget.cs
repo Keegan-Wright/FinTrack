@@ -13,7 +13,7 @@ namespace FinanceTracker.Domain.Budgeting;
 /// Its limit is kept per month from when each one was set, see <see cref="ChangeLimit"/>, so past months keep the limit
 /// they had. What's spent is never stored, <see cref="BudgetCalculator"/> works it out from the transactions.
 /// </remarks>
-public sealed class Budget : AggregateRoot
+public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
 {
     private readonly List<Guid> _tagIds = [];
     private readonly List<Guid> _accountIds = [];
@@ -84,6 +84,9 @@ public sealed class Budget : AggregateRoot
     /// The first month it runs, before which it has no limit.
     /// </summary>
     public BudgetMonth FirstMonth => _limits[0].Month;
+
+    /// <inheritdoc/>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
     /// Changes what the user calls it.
@@ -350,4 +353,7 @@ public sealed class Budget : AggregateRoot
 
         return 0;
     }
+
+    /// <inheritdoc/>
+    public void BelongTo(Guid? householdMemberId) => BelongsToHouseholdMemberId = householdMemberId;
 }

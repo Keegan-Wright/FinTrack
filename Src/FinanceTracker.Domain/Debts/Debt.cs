@@ -16,7 +16,7 @@ namespace FinanceTracker.Domain.Debts;
 /// balance, owes what that balance says. A mortgage can say when its deal ends and which property it's on, see
 /// <see cref="MakeMortgage"/>.
 /// </remarks>
-public sealed class Debt : AggregateRoot
+public sealed class Debt : AggregateRoot, IBelongsToHouseholdMember
 {
     /// <summary>
     /// The highest <see cref="InterestRate"/> taken, as a percentage.
@@ -106,6 +106,9 @@ public sealed class Debt : AggregateRoot
     /// the user doesn't say, or the asset was deleted.
     /// </summary>
     public Guid? PropertyId { get; private set; }
+
+    /// <inheritdoc/>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
     /// Changes what the user calls it.
@@ -223,4 +226,7 @@ public sealed class Debt : AggregateRoot
         PropertyId = null;
         return true;
     }
+
+    /// <inheritdoc/>
+    public void BelongTo(Guid? householdMemberId) => BelongsToHouseholdMemberId = householdMemberId;
 }
