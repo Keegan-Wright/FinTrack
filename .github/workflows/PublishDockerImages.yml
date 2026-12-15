@@ -68,7 +68,7 @@ jobs:
 
       - name: Get tag
         id: tag
-        uses: devops-actions/action-get-tag@793b0c9c4502c19384a25ca87b7bf1f3f7c05ac5 # v2.0.0
+        uses: devops-actions/action-get-tag@3c1cc9427585f32b1cb7c0985dbceea829e86b74 # v2.0.3
 
       - name: DockerHub Login
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
