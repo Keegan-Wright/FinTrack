@@ -1,8 +1,10 @@
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Sharing;
@@ -101,6 +103,41 @@ public class NetWorthServiceTests : InfrastructureTestBase
                 ("Card", NetWorthItemKind.Card, -40m)
             ],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(false, -400.0, new[] { "Car loan", "Phone contract", "Current" })]
+    [Arguments(true, 440.0, new[] { "Phone contract", "Current" })]
+    public async Task GetNetWorthAsync_JustMe_LeavesOutDebtsThatBelongToSomeoneElse(bool justMe, double expected,
+        string[] names)
+    {
+        // Arrange, Sam's car loan and the user's own phone contract, both already taken off the stored total
+        await SeedAccountsAsync(Username)
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("sam", Username,
+                static userId => new HouseholdMember(userId, "Sam", "Example", 1000m)))
+            .Do(s => s.DebtScenario.WithDebt("loan", Username, userId =>
+                OwnedBy(new Debt(userId, "Car loan", null, 840m, new DateOnly(2026, 1, 1), 0m, 100m), "sam")))
+            .Do(s => s.DebtScenario.WithDebt("phone", Username, userId =>
+                OwnedBy(new Debt(userId, "Phone contract", null, 60m, new DateOnly(2026, 1, 1), 0m, 10m), "you")));
+
+        await AddBalanceOwingAsync("current", new DateOnly(2026, 3, 10), 500m, owed: 900m);
+
+        if (justMe)
+        {
+            await ChooseJustMeAsync();
+        }
+
+        // Act
+        NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(history.Points[^1].NetWorth).IsEqualTo((decimal)expected);
+            await Assert.That(history.Breakdown.Select(static x => x.Name)).IsEquivalentTo(names);
+            await Assert.That(history.Breakdown.Sum(static x => x.Amount)).IsEqualTo((decimal)expected);
+        }
     }
 
     [Test]
@@ -228,6 +265,46 @@ public class NetWorthServiceTests : InfrastructureTestBase
                 context.NetWorthSnapshots.Add(new DomainNetWorthSnapshot(account.UserId, day, [balance]));
             }
         }
+
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
+    /// <summary>
+    /// The account's closing balance on the day, and the day's net worth from it less what the user's debts owed.
+    /// </summary>
+    private async Task AddBalanceOwingAsync(string accountName, DateOnly day, decimal current, decimal owed)
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Guid accountId = Scenario.AccountMappings[accountName];
+        BankAccount account = context.BankAccounts.Single(x => x.Id == accountId);
+
+        BalanceSnapshot balance = new(account.UserId, accountId, day,
+            new AccountBalance(current, current, day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)),
+            BalanceSnapshotSource.Synced, isStale: false);
+        context.BalanceSnapshots.Add(balance);
+        context.NetWorthSnapshots.Add(new DomainNetWorthSnapshot(account.UserId, day, [balance], owed));
+
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
+    /// <summary>
+    /// The debt, belonging to the household member.
+    /// </summary>
+    private Debt OwnedBy(Debt debt, string householdMemberName)
+    {
+        debt.BelongTo(Scenario.HouseholdMemberMappings[householdMemberName]);
+        return debt;
+    }
+
+    /// <summary>
+    /// The user chooses Just me.
+    /// </summary>
+    private async Task ChooseJustMeAsync()
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        SharingSettings settings = new(Scenario.UserMappings[Username]);
+        settings.ShowShared(false);
+        context.SharingSettings.Add(settings);
 
         await context.SaveChangesAsync(CancellationToken);
     }

@@ -55,10 +55,15 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         List<NetWorthPoint> withShared = await WithSharedAccountsAsync(context, view, own, sharedDebts,
             cancellationToken);
 
+        // Just me gives back the user's own debts that belong to someone else in their household
+        OwnDebtsLeftOut leftOut = await OwnDebtsLeftOut.LoadAsync(context, UserId, view,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        List<NetWorthPoint> ownDebtsInView = leftOut.GiveBack(withShared);
+
         // Their own, and those shared with them unless they chose Just me
         List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMe,
             _timeProvider.LocalTimeZone, cancellationToken);
-        List<NetWorthPoint> history = NetWorthAssets.AddTo(withShared, assets);
+        List<NetWorthPoint> history = NetWorthAssets.AddTo(ownDebtsInView, assets);
 
         if (history.Count == 0)
         {
@@ -73,7 +78,8 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             Points = history.Where(x => from is null || x.Date >= from).ToList(),
             ChangeThisMonth = ChangeSince(history, latest, new DateOnly(today.Year, today.Month, 1)),
             ChangeThisYear = ChangeSince(history, latest, new DateOnly(today.Year, 1, 1)),
-            Breakdown = await BreakdownAsync(context, view, sharedDebts, assets, latest.Date, cancellationToken)
+            Breakdown = await BreakdownAsync(context, view, sharedDebts, leftOut, assets, latest.Date,
+                cancellationToken)
         };
     }
 
@@ -240,11 +246,13 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     /// <param name="context">The context to work through.</param>
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="sharedDebts">The debts shared with the user.</param>
+    /// <param name="leftOut">The user's own debts Just me leaves out.</param>
     /// <param name="assets">The assets the user sees.</param>
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<NetWorthItem>> BreakdownAsync(FinanceTrackerContext context, AccountsInView view,
-        SharedDebtsOwed sharedDebts, List<ValuedAsset> assets, DateOnly day, CancellationToken cancellationToken)
+        SharedDebtsOwed sharedDebts, OwnDebtsLeftOut leftOut, List<ValuedAsset> assets, DateOnly day,
+        CancellationToken cancellationToken)
     {
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.InView(view).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -282,7 +290,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             });
         }
 
-        items.AddRange(await DebtsAsync(context, day, cancellationToken));
+        items.AddRange(await DebtsAsync(context, leftOut, day, cancellationToken));
 
         // Those valued by then, an asset sold and valued at nothing left out. Another person's says whose
         items.AddRange(assets
@@ -323,18 +331,21 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     }
 
     /// <summary>
-    /// What each debt not linked to an account owed on <paramref name="day"/>, those paid off left out. A linked one
-    /// is in its account's balance already.
+    /// What each debt not linked to an account owed on <paramref name="day"/>, those paid off and those Just me
+    /// leaves out left out. A linked one is in its account's balance already.
     /// </summary>
     /// <param name="context">The context to work through.</param>
+    /// <param name="leftOut">The user's own debts Just me leaves out.</param>
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<List<NetWorthItem>> DebtsAsync(FinanceTrackerContext context, DateOnly day,
-        CancellationToken cancellationToken)
+    private async Task<List<NetWorthItem>> DebtsAsync(FinanceTrackerContext context, OwnDebtsLeftOut leftOut,
+        DateOnly day, CancellationToken cancellationToken)
     {
-        List<Debt> debts = await context.Debts.OwnedBy(UserId).AsNoTracking()
-            .Where(static x => x.AccountId == null)
-            .ToListAsync(cancellationToken);
+        List<Debt> debts = (await context.Debts.OwnedBy(UserId).AsNoTracking()
+                .Where(static x => x.AccountId == null)
+                .ToListAsync(cancellationToken))
+            .Where(x => !leftOut.Ids.Contains(x.Id))
+            .ToList();
 
         if (debts.Count == 0)
         {
