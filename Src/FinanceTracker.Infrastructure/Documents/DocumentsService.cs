@@ -130,7 +130,9 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        byte[] bytes = await ReadUpToLimitAsync(content, cancellationToken);
+
+        byte[] bytes = await content.ReadUpToAsync(DocumentFiles.MaxSize, "A document can be up to 10 MB.",
+            cancellationToken);
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
@@ -304,31 +306,6 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         }
 
         return await SharedChosenItems.OwnerNamesAsync(context, others, cancellationToken);
-    }
-
-    /// <summary>
-    /// The file's content, refused once it's past <see cref="DocumentFiles.MaxSize"/> rather than read whole first.
-    /// </summary>
-    /// <param name="content">The file's content.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="DomainRuleException">It's too big.</exception>
-    private static async Task<byte[]> ReadUpToLimitAsync(Stream content, CancellationToken cancellationToken)
-    {
-        using MemoryStream buffer = new();
-        byte[] chunk = new byte[81920];
-        int read;
-
-        while ((read = await content.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > DocumentFiles.MaxSize)
-            {
-                throw new DomainRuleException("A document can be up to 10 MB.");
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        return buffer.ToArray();
     }
 
     /// <summary>
