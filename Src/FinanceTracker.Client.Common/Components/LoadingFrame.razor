@@ -1,6 +1,6 @@
 @* Holds slow content at its final height with a spinner and message over it until it's ready, so a section doesn't
    sit empty or jump when the content arrives. *@
-<div class="ft-loading-frame" style="@($"min-height: {MinHeight}px")">
+<div class="@($"ft-loading-frame {Class}".TrimEnd())" style="@($"min-height: {MinHeight}px")">
     @ChildContent
     @if (Loading)
     {
@@ -35,6 +35,12 @@
     /// The content's height in pixels, kept while it loads so the page doesn't jump.
     /// </summary>
     [Parameter] public int MinHeight { get; set; }
+
+    /// <summary>
+    /// More classes for the frame, e.g. <c>h-100</c> so content that fills its height, such as a card in a grid row,
+    /// still does.
+    /// </summary>
+    [Parameter] public string? Class { get; set; }
 
     /// <summary>
     /// The content, shown once it's ready.

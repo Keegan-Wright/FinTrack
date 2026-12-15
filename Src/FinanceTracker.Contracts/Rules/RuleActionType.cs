@@ -52,5 +52,11 @@ public enum RuleActionType
     /// <summary>
     /// Decides it's money paid into an asset, or taken out of one. The first matching rule to decide wins.
     /// </summary>
-    PayIntoAsset = 9
+    PayIntoAsset = 9,
+
+    /// <summary>
+    /// Says which household member it belongs to, so Just me leaves it out for anyone else. Only the owner's own rules
+    /// can, and the first matching one to say wins.
+    /// </summary>
+    BelongTo = 10
 }

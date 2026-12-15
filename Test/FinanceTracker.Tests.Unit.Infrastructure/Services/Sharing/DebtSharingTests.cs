@@ -214,7 +214,7 @@ public class DebtSharingTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task NetWorth_ASharedDebtNotOnAnAccount_CountsInEveryone_NotJustMine()
+    public async Task NetWorth_ASharedDebtNotOnAnAccount_CountsInEveryone_NotJustMe()
     {
         // Arrange
         await ShareAsync(_familyLoanId);
@@ -224,14 +224,14 @@ public class DebtSharingTests : InfrastructureTestBase
         // Act
         NetWorthHistory everyone = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
-        NetWorthHistory justMine = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
+        NetWorthHistory justMe = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(everyone.Breakdown.Select(static x => x.Name)).Contains("Family loan · Sam Taylor's");
             await Assert.That(everyone.Points[^1].Liabilities).IsEqualTo(owed);
-            await Assert.That(justMine.Points[^1].Liabilities).IsEqualTo(0m);
+            await Assert.That(justMe.Points[^1].Liabilities).IsEqualTo(0m);
         }
     }
 

@@ -15,6 +15,7 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
     protected override void ConfigureAggregate(EntityTypeBuilder<BankTransaction> builder)
     {
         builder.ToTable("BankTransactions");
+        builder.BelongsToHouseholdMember();
 
         builder.HasOne<BankAccount>()
             .WithMany()

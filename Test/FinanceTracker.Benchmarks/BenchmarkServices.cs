@@ -2,10 +2,13 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Budgets;
 using FinanceTracker.Infrastructure.Health;
+using FinanceTracker.Infrastructure.HouseholdMembers;
+using FinanceTracker.Infrastructure.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Reports;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Benchmarks;
@@ -26,8 +29,12 @@ public sealed class BenchmarkServices
             TimeProvider.System, accountScope);
         NetWorthService netWorth = new(user, contexts, NullLogger<NetWorthService>.Instance, TimeProvider.System,
             accountScope);
+        TransferMatchingService transferMatching = new(user, contexts,
+            NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved);
+        HouseholdMemberService householdMembers = new(user, contexts, NullLogger<HouseholdMemberService>.Instance,
+            transferMatching, accountScope);
         Health = new HealthService(user, contexts, NullLogger<HealthService>.Instance, TimeProvider.System,
-            accountScope, Accounts, netWorth);
+            accountScope, Accounts, netWorth, householdMembers);
     }
 
     /// <summary>

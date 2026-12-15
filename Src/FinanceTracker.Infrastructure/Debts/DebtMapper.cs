@@ -21,8 +21,9 @@ internal static class DebtMapper
     /// <param name="property">The property a mortgage is on, null when it's on none the user can see.</param>
     /// <param name="sharedBy">Whoever shares it with the user, null when it's theirs.</param>
     /// <param name="canChange">Whether the user can edit it.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     public static Debt ToContract(DomainDebt debt, string? accountName, DebtProgress progress,
-        DebtProperty? property, string? sharedBy = null, bool canChange = true) => new()
+        DebtProperty? property, string? sharedBy = null, bool canChange = true, bool isInView = true) => new()
     {
         Id = debt.Id,
         Name = debt.Name,
@@ -45,7 +46,9 @@ internal static class DebtMapper
         Forecast = ToContract(progress.Forecast),
         OnTrack = progress.OnTrack,
         SharedBy = sharedBy,
-        CanChange = canChange
+        CanChange = canChange,
+        BelongsToHouseholdMemberId = debt.BelongsToHouseholdMemberId,
+        IsInView = isInView
     };
 
     /// <summary>

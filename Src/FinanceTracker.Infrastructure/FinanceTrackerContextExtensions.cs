@@ -118,7 +118,8 @@ public static class FinanceTrackerContextExtensions
         /// <summary>
         /// <see cref="InView{T}"/> for transactions, with the hidden copies' that fill a joint account's gap, see
         /// <see cref="BankTransaction.FillsJointGap"/>. They show as the shown copy's, see
-        /// <see cref="AccountsInView.ShownAs"/>.
+        /// <see cref="AccountsInView.ShownAs"/>. Just me leaves out those that belong to someone else in the
+        /// household.
         /// </summary>
         /// <param name="view">The accounts the user sees.</param>
         public IQueryable<BankTransaction> InView(AccountsInView view)
@@ -128,9 +129,19 @@ public static class FinanceTrackerContextExtensions
             IReadOnlyList<Guid> shared = view.SharedAccountIds;
             List<Guid> hidden = view.HiddenAccountIds.ToList();
             IReadOnlyList<Guid> filling = view.FillingAccountIds;
-            return query.Where(x =>
+            IQueryable<BankTransaction> inView = query.Where(x =>
                 (x.UserId == userId && !hidden.Contains(x.AccountId)) || shared.Contains(x.AccountId) ||
                 (x.FillsJointGap && filling.Contains(x.AccountId)));
+
+            if (!view.IsJustMe)
+            {
+                return inView;
+            }
+
+            List<Guid> you = [.. view.YouAsMembers ?? new HashSet<Guid>()];
+
+            return inView.Where(x =>
+                x.BelongsToHouseholdMemberId == null || you.Contains(x.BelongsToHouseholdMemberId.Value));
         }
     }
 

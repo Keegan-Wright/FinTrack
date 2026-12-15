@@ -1,0 +1,64 @@
+@* The user's own income, filled in from their pay as it's found or given as an amount, validated as you type. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.HouseholdMember
+@using FinanceTracker.Client.Extensions
+@using FluentValidation
+@inject IValidator<UpdateOwnIncome> Validator
+
+<DialogBase TResponse="UpdateOwnIncome" Title="Your income" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <MudSwitch T="bool" @bind-Value="_model.FollowsPay" Color="Color.Primary" Label="Fill in from my pay"/>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                Your income follows your latest pay as it's found.
+            </MudText>
+            @if (!_model.FollowsPay)
+            {
+                <MudTextField T="decimal" @bind-Value="_model.MonthlyIncome" Label="Monthly income"
+                              HelperText="What you take home each month"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                              For="@(() => _model.MonthlyIncome)"
+                              Validation="@(Validator.ValidateValue(_model, nameof(UpdateOwnIncome.MonthlyIncome)))"
+                              Immediate="true"/>
+            }
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The user's own member, as it is now.
+    /// </summary>
+    [Parameter, EditorRequired] public HouseholdMember You { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private readonly UpdateOwnIncome _model = new();
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _model.FollowsPay = You.IncomeFollowsPay;
+        _model.MonthlyIncome = You.MonthlyIncome ?? 0;
+    }
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<UpdateOwnIncome?> BuildResponseModel()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

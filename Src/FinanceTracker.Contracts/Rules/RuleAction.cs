@@ -52,9 +52,9 @@ public class RuleAction
 
     /// <summary>
     /// The household member a <see cref="RuleActionType.SplitPart"/> is for, who owes it back, null when it's the
-    /// owner's own and for the other types.
+    /// owner's own. The member <see cref="RuleActionType.BelongTo"/> says it belongs to. Null for the other types.
     /// </summary>
-    [Description("The household member a split part is for, null for the owner's own")]
+    [Description("The household member a split part is for, null for the owner's own, or who it belongs to")]
     public Guid? HouseholdMemberId { get; set; }
 
     /// <summary>

@@ -24,16 +24,16 @@ public sealed class AccountScope : IAccountScope
 
         SharingSettings? settings = await context.SharingSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
-        bool justMine = settings is { IncludeShared: false };
+        bool justMe = settings is { IncludeShared: false };
 
-        return await ResolveAsync(context, userId, onlyChangeable: false, justMine, cancellationToken);
+        return await ResolveAsync(context, userId, onlyChangeable: false, justMe, cancellationToken);
     }
 
     /// <inheritdoc/>
     public Task<AccountsInView> ResolveAllAsync(FinanceTrackerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ResolveAsync(context, _currentUser.UserId, onlyChangeable: false, justMine: false, cancellationToken);
+        return ResolveAsync(context, _currentUser.UserId, onlyChangeable: false, justMe: false, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -41,7 +41,7 @@ public sealed class AccountScope : IAccountScope
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ResolveAsync(context, _currentUser.UserId, onlyChangeable: true, justMine: false, cancellationToken);
+        return ResolveAsync(context, _currentUser.UserId, onlyChangeable: true, justMe: false, cancellationToken);
     }
 
     /// <summary>
@@ -53,7 +53,7 @@ public sealed class AccountScope : IAccountScope
     /// <param name="cancellationToken">Stops the work.</param>
     internal static Task<AccountsInView> ResolveChangeableForAsync(FinanceTrackerContext context, Guid userId,
         CancellationToken cancellationToken) =>
-        ResolveAsync(context, userId, onlyChangeable: true, justMine: false, cancellationToken);
+        ResolveAsync(context, userId, onlyChangeable: true, justMe: false, cancellationToken);
 
     /// <summary>
     /// Every account <paramref name="userId"/> sees, as <see cref="ResolveAllAsync"/> gives the current user, for
@@ -64,15 +64,15 @@ public sealed class AccountScope : IAccountScope
     /// <param name="cancellationToken">Stops the work.</param>
     internal static Task<AccountsInView> ResolveAllForAsync(FinanceTrackerContext context, Guid userId,
         CancellationToken cancellationToken) =>
-        ResolveAsync(context, userId, onlyChangeable: false, justMine: false, cancellationToken);
+        ResolveAsync(context, userId, onlyChangeable: false, justMe: false, cancellationToken);
 
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
     /// <param name="onlyChangeable">Only the shared accounts they're allowed to change.</param>
-    /// <param name="justMine">Only their own, and joint accounts they're one of the two of.</param>
+    /// <param name="justMe">Only their own, and joint accounts they're one of the two of.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private static async Task<AccountsInView> ResolveAsync(FinanceTrackerContext context, Guid userId,
-        bool onlyChangeable, bool justMine, CancellationToken cancellationToken)
+        bool onlyChangeable, bool justMe, CancellationToken cancellationToken)
     {
         // Read once, every view needs to know which copies are hidden
         List<JointCopies> joints = await JointCopiesAsync(context, cancellationToken);
@@ -88,7 +88,7 @@ public sealed class AccountScope : IAccountScope
             changeable.Add(joint.ShownId);
         }
 
-        if (!justMine)
+        if (!justMe)
         {
             foreach ((Guid AccountId, Guid OwnerId, ShareMode Mode) share in
                      await SharesWithAsync(context, userId, onlyChangeable, cancellationToken))
@@ -122,9 +122,15 @@ public sealed class AccountScope : IAccountScope
             othersAccounts[joint.HiddenId] = joint.HiddenOwner;
         }
 
+        IReadOnlySet<Guid>? youAsMembers = null;
+        if (justMe)
+        {
+            youAsMembers = await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken);
+        }
+
         return new AccountsInView(userId, ownShown, owners, changeable,
             await OwnersWithPrivateAccountsAsync(context, othersAccounts, hidden, cancellationToken), ownHidden,
-            filling.ToDictionary(static x => x.HiddenId, static x => x.ShownId), justMine);
+            filling.ToDictionary(static x => x.HiddenId, static x => x.ShownId), justMe, youAsMembers);
     }
 
     /// <summary>

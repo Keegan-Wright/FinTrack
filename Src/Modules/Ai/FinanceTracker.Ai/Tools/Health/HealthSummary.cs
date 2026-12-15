@@ -1,7 +1,8 @@
 namespace FinanceTracker.Ai.Tools.Health;
 
 /// <summary>
-/// The dashboard's health figures. Savings rate, runway, bills against other spending and debt against money in.
+/// The dashboard's health figures. Savings rate, runway, bills against other spending and against income, and debt
+/// against income.
 /// </summary>
 /// <param name="EasyAccessNow">What could be got at today, every account that isn't a card.</param>
 /// <param name="RunwayMonthsNow">How many months that would last at the last month's average, null when nothing
@@ -22,4 +23,16 @@ public sealed record HealthSummary(decimal EasyAccessNow, decimal? RunwayMonthsN
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// The household's monthly income the rates count, the user's own when they chose Just me. Null when no one's is
+    /// known.
+    /// </summary>
+    public decimal? HouseholdMonthlyIncome { get; init; }
+
+    /// <summary>
+    /// How many months the easy access money would last while that income keeps coming in. Null when the income isn't
+    /// known or covers the spending.
+    /// </summary>
+    public decimal? RunwayMonthsWithIncome { get; init; }
 }

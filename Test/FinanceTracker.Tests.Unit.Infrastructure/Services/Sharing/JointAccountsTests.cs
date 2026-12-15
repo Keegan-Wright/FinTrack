@@ -259,7 +259,7 @@ public class JointAccountsTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task Merged_JustMineStillShowsTheJointAccount()
+    public async Task Merged_JustMeStillShowsTheJointAccount()
     {
         // Arrange
         await ShareSamsJointAsync();

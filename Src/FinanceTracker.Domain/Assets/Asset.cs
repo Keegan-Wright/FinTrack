@@ -8,7 +8,7 @@ namespace FinanceTracker.Domain.Assets;
 /// values they type in. Each value holds from its day until the next, so its history is a list of values rather than
 /// transactions.
 /// </summary>
-public sealed class Asset : AggregateRoot
+public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
 {
     /// <summary>
     /// How many months between reminders to update its value, unless the user says.
@@ -94,6 +94,9 @@ public sealed class Asset : AggregateRoot
     /// The day it was first valued, from when it counts in net worth.
     /// </summary>
     public DateOnly ValuedFrom => _values[0].On;
+
+    /// <inheritdoc/>
+    public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
     /// The day the user is next reminded to update its value, null with no reminder.
@@ -293,4 +296,7 @@ public sealed class Asset : AggregateRoot
     /// </summary>
     /// <param name="today">Today where the user is.</param>
     public bool IsUpdateDue(DateOnly today) => UpdateDueOn is { } due && due <= today;
+
+    /// <inheritdoc/>
+    public void BelongTo(Guid? householdMemberId) => BelongsToHouseholdMemberId = householdMemberId;
 }

@@ -220,6 +220,18 @@ public sealed class Rule : AggregateRoot
             throw new ArgumentException("Paying into an asset needs to say which.", nameof(actions));
         }
 
+        List<RuleAction> belongs = replacements.Where(static x => x.Type == RuleActionType.BelongTo).ToList();
+
+        if (belongs.Count > 1)
+        {
+            throw new ArgumentException("A rule can only say one person a transaction belongs to.", nameof(actions));
+        }
+
+        if (belongs.Exists(static x => x.HouseholdMemberId is null))
+        {
+            throw new ArgumentException("Saying who a transaction belongs to needs to say who.", nameof(actions));
+        }
+
         _actions.Clear();
         _actions.AddRange(replacements);
     }
@@ -333,12 +345,26 @@ public sealed class Rule : AggregateRoot
     }
 
     /// <summary>
-    /// Makes the split parts for a household member being deleted the owner's own.
+    /// Makes the split parts for a household member being deleted the owner's own, and drops saying a transaction
+    /// belongs to them. A rule left with nothing to do is turned off.
     /// </summary>
     /// <param name="householdMemberId">The household member being deleted.</param>
-    /// <returns>Whether the rule split anything off for them.</returns>
-    public bool RemoveHouseholdMember(Guid householdMemberId) =>
-        ClearFromParts(x => x.HouseholdMemberId == householdMemberId, static x => x with { HouseholdMemberId = null });
+    /// <returns>Whether the rule did anything for them.</returns>
+    public bool RemoveHouseholdMember(Guid householdMemberId)
+    {
+        bool cleared = ClearFromParts(x => x.HouseholdMemberId == householdMemberId,
+            static x => x with { HouseholdMemberId = null });
+
+        int removed = _actions.RemoveAll(x =>
+            x.Type == RuleActionType.BelongTo && x.HouseholdMemberId == householdMemberId);
+
+        if (removed > 0 && _actions.Count == 0)
+        {
+            Disable();
+        }
+
+        return cleared || removed > 0;
+    }
 
     /// <summary>
     /// Changes the split parts that <paramref name="uses"/> something being deleted with <paramref name="clear"/>.

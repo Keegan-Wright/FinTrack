@@ -101,4 +101,18 @@ public class Budget
     /// </summary>
     [Description("The accounts a shared budget the user can edit can cover, by id")]
     public Dictionary<Guid, string> AccountChoices { get; init; } = [];
+
+    /// <summary>
+    /// The household member the budget belongs to, null when it's the household's as a whole.
+    /// </summary>
+    [Description("The household member the budget belongs to, null when it's the household's as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; init; }
+
+    /// <summary>
+    /// Whether the budget shows in the user's chosen view, false for one Just me leaves out as it belongs to someone
+    /// else. Lists still give it, so it can be picked and named.
+    /// </summary>
+    [Description("Whether the budget shows in the user's chosen view, " +
+        "Just me leaving out what belongs to someone else")]
+    public bool IsInView { get; init; } = true;
 }

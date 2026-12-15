@@ -167,7 +167,7 @@ public class AssetSharingTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task NetWorth_ASharedAsset_CountsInEveryone_NotJustMine()
+    public async Task NetWorth_ASharedAsset_CountsInEveryone_NotJustMe()
     {
         // Arrange
         await ShareAsync(ShareMode.ReadOnly);
@@ -175,14 +175,14 @@ public class AssetSharingTests : InfrastructureTestBase
         // Act
         NetWorthHistory everyone = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
-        NetWorthHistory justMine = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
+        NetWorthHistory justMe = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(everyone.Breakdown.Select(static x => x.Name)).Contains("Home · Sam Taylor's");
             await Assert.That(everyone.Points[^1].NetWorth).IsEqualTo(250_000m);
-            await Assert.That(justMine.Points).IsEmpty();
+            await Assert.That(justMe.Points).IsEmpty();
         }
     }
 

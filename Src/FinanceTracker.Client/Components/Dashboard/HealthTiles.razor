@@ -1,4 +1,4 @@
-@* The dashboard's health figures. Savings rate, runway, fixed against flexible and debt to income, each with its
+@* The dashboard's health figures. Savings rate, runway, bills against income and debt to income, each with its
    last months as a line, and any pointers under them. The figures are for the month just ended, named by its dates
    when it runs from pay to pay, runway is today's. *@
 @using System.Globalization
@@ -7,29 +7,36 @@
 
 @if (Figures is { Months.Count: > 0 })
 {
-    <Section Title="Health" Caption="@($"{PeriodName(Last)}, runway as of today")">
+    <Section Title="Health" Caption="@($"{PeriodName(Last)}, runway as of today")" Class="h-100">
         <ChildContent>
             <div class="health__tiles">
                 <div class="health__tile">
                     <div class="ft-label">Savings rate</div>
                     <MudText Typo="Typo.h5" Class="ft-money">@Percent(Last.SavingsRate)</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@SavedCaption(Last)</MudText>
-                    <HealthSparkline Points="@Points(static x => x.SavingsRate)" Name="Savings rate"
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @SavedCaption(Last, Figures.IncomeIsJustYou)
+                    </MudText>
+                    <HealthSparkline Points="@_savingsRates" Name="Savings rate"
                                      Format="@FormatPercent"/>
                 </div>
                 <div class="health__tile">
                     <div class="ft-label">Runway</div>
                     <MudText Typo="Typo.h5" Class="ft-money">@Months(Figures.RunwayNow)</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@RunwayCaption</MudText>
-                    <HealthSparkline Points="@Points(static x => x.Runway)" Name="Runway" Format="@FormatMonths"/>
+                    @if (WithIncomeCaption(Figures) is { } withIncome)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@withIncome</MudText>
+                    }
+                    <HealthSparkline Points="@_runways" Name="Runway" Format="@FormatMonths"/>
                 </div>
                 <div class="health__tile">
-                    <div class="ft-label">Fixed against flexible</div>
-                    <MudText Typo="Typo.h5" Class="ft-money">@Percent(Last.FixedShare) on bills</MudText>
+                    <div class="ft-label">Bills against income</div>
+                    <MudText Typo="Typo.h5" Class="ft-money">@Percent(Last.BillsToIncome)</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @($"{CurrencyFormatter.Format(Last.Fixed)} bills, {CurrencyFormatter.Format(Last.Flexible)} everything else")
+                        @($"{CurrencyFormatter.Format(Last.Fixed)} bills, " +
+                          $"{CurrencyFormatter.Format(Last.Flexible)} everything else")
                     </MudText>
-                    <HealthSparkline Points="@Points(static x => x.FixedShare)" Name="On bills"
+                    <HealthSparkline Points="@_billsToIncome" Name="Bills against income"
                                      Format="@FormatPercent"/>
                 </div>
                 <div class="health__tile">
@@ -38,7 +45,7 @@
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @($"{CurrencyFormatter.Format(Last.DebtPaid)} paid towards debts")
                     </MudText>
-                    <HealthSparkline Points="@Points(static x => x.DebtToIncome)" Name="Debt to income"
+                    <HealthSparkline Points="@_debtToIncome" Name="Debt to income"
                                      Format="@FormatPercent"/>
                 </div>
             </div>
@@ -65,6 +72,14 @@
     /// </summary>
     [Parameter] public HealthFigures? Figures { get; set; }
 
+    // Each line's points, worked out once for each set of figures. The lines redraw when they're handed new lists,
+    // and the dashboard renders again as each of its other cards loads
+    private HealthFigures? _pointsFrom;
+    private List<HealthPoint> _savingsRates = [];
+    private List<HealthPoint> _runways = [];
+    private List<HealthPoint> _billsToIncome = [];
+    private List<HealthPoint> _debtToIncome = [];
+
     /// <summary>
     /// The month the figures are for.
     /// </summary>
@@ -83,19 +98,76 @@
         }
     }
 
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (Figures is null || ReferenceEquals(Figures, _pointsFrom))
+        {
+            return;
+        }
+
+        _pointsFrom = Figures;
+        _savingsRates = Points(static x => x.SavingsRate);
+        _runways = Points(static x => x.Runway);
+        _billsToIncome = Points(static x => x.BillsToIncome);
+        _debtToIncome = Points(static x => x.DebtToIncome);
+    }
+
     /// <summary>
-    /// What was saved of what came in, e.g. <c>£300.00 saved of £2,000.00 in</c>, or when more came out of savings
-    /// than went in, <c>£465.02 more taken out of savings than put in</c>.
+    /// How long the money to hand lasts while the income keeps coming in, e.g.
+    /// <c>8.5 months with household income coming in</c>, or that the income covers the spending. Runway itself is
+    /// for if the income stopped. Null when no income is known.
+    /// </summary>
+    /// <param name="figures">The figures.</param>
+    internal static string? WithIncomeCaption(HealthFigures figures)
+    {
+        if (figures.HouseholdIncome is null)
+        {
+            return null;
+        }
+
+        if (figures.RunwayWithIncome is { } months)
+        {
+            string coming = figures.IncomeIsJustYou ? "your income" : "household income";
+            return $"{Months(months)} with {coming} coming in";
+        }
+
+        if (figures.IncomeIsJustYou)
+        {
+            return "Your income covers your spending";
+        }
+
+        return "Household income covers your spending";
+    }
+
+    /// <summary>
+    /// What was saved of what came in, e.g. <c>£300.00 saved of £2,000.00 in</c>, or of the household's income when
+    /// that's more, e.g. <c>£300.00 saved of £4,000.00 household income</c>. When more came out of savings than went
+    /// in, <c>£465.02 more taken out of savings than put in</c>.
     /// </summary>
     /// <param name="month">The month.</param>
-    internal static string SavedCaption(HealthMonth month)
+    /// <param name="incomeIsJustYou">Whether the income is only the user's, as they chose Just me.</param>
+    internal static string SavedCaption(HealthMonth month, bool incomeIsJustYou = false)
     {
         if (month.Saved < 0)
         {
             return $"{CurrencyFormatter.Format(-month.Saved)} more taken out of savings than put in";
         }
 
-        return $"{CurrencyFormatter.Format(month.Saved)} saved of {CurrencyFormatter.Format(month.MoneyIn)} in";
+        string saved = $"{CurrencyFormatter.Format(month.Saved)} saved of";
+        if (month.Income <= month.MoneyIn)
+        {
+            return $"{saved} {CurrencyFormatter.Format(month.MoneyIn)} in";
+        }
+
+        saved += $" {CurrencyFormatter.Format(month.Income)}";
+
+        if (incomeIsJustYou)
+        {
+            return $"{saved} your income";
+        }
+
+        return $"{saved} household income";
     }
 
     /// <summary>

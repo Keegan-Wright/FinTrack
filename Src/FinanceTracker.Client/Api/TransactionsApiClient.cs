@@ -91,6 +91,16 @@ public sealed class TransactionsApiClient : ITransactionsService
     }
 
     /// <inheritdoc/>
+    public async Task<Transaction> ChangeBelongingAsync(Guid transactionId, ChangeTransactionBelonging request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.Transactions}/{transactionId}/belongs-to", request, ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<Transaction> ChangeNoteAsync(Guid transactionId, ChangeTransactionNote request,
         CancellationToken cancellationToken)
     {

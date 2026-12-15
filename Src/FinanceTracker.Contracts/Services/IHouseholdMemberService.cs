@@ -6,9 +6,17 @@ namespace FinanceTracker.Contracts.Services;
 public interface IHouseholdMemberService
 {
     /// <summary>
-    /// All of the user's household members, in no particular order.
+    /// All of the user's household members, the current user themselves first, the rest in no particular order.
     /// </summary>
     IAsyncEnumerable<HouseholdMember.HouseholdMember> GetHouseholdMembersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the household takes home a month, each person's and the total. The user's pay while their income follows
+    /// it, each linked person's pay when the account it's paid into is shared with the user, and the monthly income
+    /// given for everyone else. Only the user's own when they chose Just me.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<Household.HouseholdIncome> GetHouseholdIncomeAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Adds a household member for the user. Validate the request with
@@ -21,14 +29,25 @@ public interface IHouseholdMemberService
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Changes one of the user's household members' name and income.
+    /// Changes one of the user's household members' name and income. Not the user themselves, see
+    /// <see cref="UpdateOwnIncomeAsync"/>.
     /// </summary>
     /// <returns>The member as stored.</returns>
     /// <exception cref="NotFoundException">The user has no member with <paramref name="id"/>.</exception>
+    /// <exception cref="InvalidOperationException">It's the user themselves.</exception>
     /// <exception cref="NameTakenException">Someone else in the household already has that first and last name, in
     /// any case.</exception>
     Task<HouseholdMember.HouseholdMember> UpdateHouseholdMemberAsync(Guid id,
         HouseholdMember.UpdateHouseholdMember request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Changes how the user's own income is worked out. Validate the request with
+    /// <see cref="Validation.UpdateOwnIncomeValidator"/> first.
+    /// </summary>
+    /// <returns>The user's own member as stored.</returns>
+    /// <exception cref="NotFoundException">The user isn't in their own household yet.</exception>
+    Task<HouseholdMember.HouseholdMember> UpdateOwnIncomeAsync(HouseholdMember.UpdateOwnIncome request,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Replaces how to recognise money to or from one of the user's household members, then re-matches the user's

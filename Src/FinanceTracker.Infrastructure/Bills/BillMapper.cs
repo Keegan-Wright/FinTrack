@@ -31,8 +31,9 @@ internal static class BillMapper
     /// <param name="today">Today where the user is, for the next due date and monthly cost.</param>
     /// <param name="sharedBy">Whoever shares it with the user, null when it's theirs.</param>
     /// <param name="canChange">Whether the user can edit it.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     public static Bill ToContract(DomainBill bill, string accountName, IEnumerable<BankTransaction> payments,
-        TimeZoneInfo timeZone, DateOnly today, string? sharedBy = null, bool canChange = true)
+        TimeZoneInfo timeZone, DateOnly today, string? sharedBy = null, bool canChange = true, bool isInView = true)
     {
         BankTransaction? latest = payments
             .Where(x => x.PaysBill(bill.Id))
@@ -63,7 +64,9 @@ internal static class BillMapper
             FollowsTheBank = bill.Source == DomainBillSource.StandingOrder,
             CanDelete = bill.SourceId is null && sharedBy is null,
             SharedBy = sharedBy,
-            CanChange = canChange
+            CanChange = canChange,
+            BelongsToHouseholdMemberId = bill.BelongsToHouseholdMemberId,
+            IsInView = isInView
         };
     }
 

@@ -44,4 +44,11 @@ public class SaveBudget
     /// </summary>
     [Description("What the budget carries from one month into the next")]
     public RolloverMode RolloverMode { get; set; } = RolloverMode.None;
+
+    /// <summary>
+    /// The household member the budget belongs to, null for the household as a whole. Only its owner can change
+    /// it, it's left as it is when someone it's shared with saves it.
+    /// </summary>
+    [Description("The household member the budget belongs to, null for the household as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; set; }
 }

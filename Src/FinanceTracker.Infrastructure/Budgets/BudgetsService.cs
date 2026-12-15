@@ -64,16 +64,21 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own and those shared with them, in their own pay periods
+        // Their own and those shared with them, in their own pay periods, Just me leaving out someone else's
         List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
+        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+
         List<VisibleItem<DomainBudget>> running = visible
             .Where(x => x.Item.FirstMonth <= target)
+            .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x.Item, justMe, x.IsOwn))
             .ToList();
+
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, running, cancellationToken);
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+
         Dictionary<Guid, BudgetSpending> spending =
             await SpendingAsync(context, running, sharing, target, calendar, cancellationToken);
 
@@ -121,15 +126,18 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own and those shared with them. Names are encrypted, so they're ordered once decrypted
+        // Their own and those shared with them, whichever view they chose, so any can be picked. Names are
+        // encrypted, so they're ordered once decrypted
         List<VisibleItem<DomainBudget>> budgets = await VisibleAsync(context, cancellationToken);
+        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, budgets, cancellationToken);
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
 
         foreach (VisibleItem<DomainBudget> budget in budgets
                      .OrderBy(static x => x.Item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            yield return BudgetMapper.ToContract(budget.Item, currentMonth, sharing[budget.Item.Id]);
+            yield return BudgetMapper.ToContract(budget.Item, currentMonth, sharing[budget.Item.Id],
+                justMe is null || HouseholdBelonging.KeepsInJustMe(budget.Item, justMe, budget.IsOwn));
         }
     }
 
@@ -181,6 +189,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         DomainBudget newBudget = new(UserId, budget.Name, budget.TagIds, budget.AccountIds, budget.MonthlyLimit,
             currentMonth, BudgetMapper.ToDomain(budget.RolloverMode));
         newBudget.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
+        await HouseholdBelonging.BelongToAsync(context, newBudget, UserId, budget.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         context.Budgets.Add(newBudget);
         await context.SaveChangesAsync(cancellationToken);
@@ -210,6 +220,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         updated.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
         updated.ChangeRolloverMode(BudgetMapper.ToDomain(budget.RolloverMode));
         updated.ChangeLimit(budget.MonthlyLimit, currentMonth);
+        await HouseholdBelonging.BelongToAsync(context, updated, UserId, budget.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "updated", "budget", id);
@@ -546,7 +558,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     /// <param name="cancellationToken">Stops the work.</param>
     private Task<List<VisibleItem<DomainBudget>>> VisibleAsync(FinanceTrackerContext context,
         CancellationToken cancellationToken) =>
-        SharedChosenItems.ForAsync(context, context.Budgets, UserId, ShareItemType.Budget, justMine: false,
+        SharedChosenItems.ForAsync(context, context.Budgets, UserId, ShareItemType.Budget, justMe: false,
             cancellationToken);
 
     /// <summary>

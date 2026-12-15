@@ -339,7 +339,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     private async Task<List<VisibleItem<Asset>>> ChangeableAssetsAsync(FinanceTrackerContext context,
         CancellationToken cancellationToken)
     {
-        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
         return [.. assets.Where(static x => x.CanChange)];
     }

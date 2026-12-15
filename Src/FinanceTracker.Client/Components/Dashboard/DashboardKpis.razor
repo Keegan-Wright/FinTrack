@@ -94,7 +94,8 @@
         }
 
         decimal leftAfterOut = HouseholdIncome.Amount - Math.Abs(Spent?.TotalOut ?? 0);
-        return $"Household income {CurrencyFormatter.Format(HouseholdIncome.Amount)} {HouseholdIncome.Period} · " +
+        string whose = HouseholdIncome.IsJustYou ? "Your income" : "Household income";
+        return $"{whose} {CurrencyFormatter.Format(HouseholdIncome.Amount)} {HouseholdIncome.Period} · " +
                $"{CurrencyFormatter.Format(leftAfterOut)} after money out";
     }
 

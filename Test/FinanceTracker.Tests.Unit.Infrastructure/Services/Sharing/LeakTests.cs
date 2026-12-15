@@ -268,7 +268,8 @@ public class LeakTests : InfrastructureTestBase
 
     private HouseholdMemberService Household(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance,
-            Matching(username));
+            Matching(username),
+            new AccountScope(CurrentUserFor(username)));
 
     private NetWorthService NetWorth(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<NetWorthService>.Instance, TimeProvider.System,

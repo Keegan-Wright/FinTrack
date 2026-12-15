@@ -43,5 +43,10 @@ public enum BulkChange
     /// <summary>
     /// Says each paid money into <see cref="ChangeTransactions.AssetId"/> or took it out, or is for no asset.
     /// </summary>
-    PayIntoAsset = 7
+    PayIntoAsset = 7,
+
+    /// <summary>
+    /// Says each belongs to <see cref="ChangeTransactions.HouseholdMemberId"/>, or to the household as a whole.
+    /// </summary>
+    BelongTo = 8
 }

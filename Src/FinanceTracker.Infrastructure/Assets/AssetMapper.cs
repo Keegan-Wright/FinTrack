@@ -21,8 +21,9 @@ internal static class AssetMapper
     /// <param name="today">Today where the user is, for what it's worth now and whether it's due a new value.</param>
     /// <param name="payments">Its linked transactions the user sees, latest first.</param>
     /// <param name="userId">Who's looking, whose own payday lines are listed.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     public static ContractAsset ToContract(ValuedAsset valued, DateOnly today, List<AssetPaymentItem> payments,
-        Guid userId)
+        Guid userId, bool isInView = true)
     {
         DomainAsset asset = valued.Asset;
         return new ContractAsset
@@ -37,6 +38,8 @@ internal static class AssetMapper
             IsUpdateDue = asset.IsUpdateDue(today),
             SharedBy = valued.Visible.SharedBy,
             CanChange = valued.Visible.CanChange,
+            BelongsToHouseholdMemberId = asset.BelongsToHouseholdMemberId,
+            IsInView = isInView,
             IsIsa = asset.IsIsa,
             IsaPaidElsewhere = [.. asset.IsaPaidElsewhere
                 .OrderBy(static x => x.StartYear)

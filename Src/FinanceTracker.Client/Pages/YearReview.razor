@@ -19,6 +19,7 @@
 <PageHeader Title="Year in review" Subtitle="A look back at the whole year">
     <Actions>
         <div class="ft-year-review__actions">
+            <HouseholdViewSwitch/>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
                        Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
                 @(_downloading ? "Preparing your review" : "Download PDF")
@@ -254,6 +255,19 @@
         int year = Math.Min(YearInAddress ?? latest, latest);
         Review = await LoadOnceAsync(Review, "Loading your year", cancellationToken =>
             ReviewService.GetYearAsync(year, taxYear, cancellationToken));
+    }
+
+    /// <summary>
+    /// The same year again, for the view the user switched to or what a sync brought in.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (Review is null)
+        {
+            return;
+        }
+
+        Review = await ReviewService.GetYearAsync(Year, TaxYear, PageCancellation);
     }
 
     /// <summary>

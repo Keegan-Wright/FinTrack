@@ -27,7 +27,8 @@ about it is stored.
 
 **Download PDF** saves the review as a PDF.
 
-In a household, each of you gets your own review, over what you can see.
+In a household, each of you gets your own review, over what you can see. Both reviews have the
+**Including household** or **Just me** switch, see [Your household](household.md#including-household-or-just-me).
 
 ## Year in review
 

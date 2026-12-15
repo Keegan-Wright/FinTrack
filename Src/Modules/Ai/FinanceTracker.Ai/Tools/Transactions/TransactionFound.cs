@@ -58,4 +58,9 @@ public sealed record TransactionFound(DateOnly Date, string Description, decimal
     /// The last day what was bought is under warranty, if the user gave one.
     /// </summary>
     public DateOnly? WarrantyUntil { get; init; }
+
+    /// <summary>
+    /// Who in the household it belongs to, "You" for the user, null when it's the household's as a whole.
+    /// </summary>
+    public string? BelongsTo { get; init; }
 }

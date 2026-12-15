@@ -94,6 +94,7 @@ public static class RuleText
         RuleActionType.PayIntoAsset => "Pay into asset",
         RuleActionType.SplitPart => "Split off a part",
         RuleActionType.AddNote => "Add note",
+        RuleActionType.BelongTo => "Belongs to",
         _ => type.ToString()
     };
 
@@ -192,6 +193,17 @@ public static class RuleText
         if (action.Type == RuleActionType.AddNote)
         {
             return $"Add note \"{action.Note}\"";
+        }
+
+        if (action.Type == RuleActionType.BelongTo)
+        {
+            string? member = null;
+            if (action.HouseholdMemberId is { } memberId)
+            {
+                member = memberNames?.GetValueOrDefault(memberId);
+            }
+
+            return $"Belongs to {member ?? "someone in the household"}";
         }
 
         if (action.Type == RuleActionType.HideClassification)

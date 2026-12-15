@@ -22,7 +22,7 @@ public sealed class SharingSettings : AggregateRoot
     }
 
     /// <summary>
-    /// Whether accounts shared with them show beside their own, Everyone, or only their own do, Just mine.
+    /// Whether their household shows beside them, Including household, or only their own money does, Just me.
     /// </summary>
     public bool IncludeShared { get; private set; }
 

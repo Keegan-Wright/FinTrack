@@ -35,6 +35,26 @@ public class HealthFigures
     public bool RunwayByNeeds { get; init; }
 
     /// <summary>
+    /// The household's monthly income the rates count, the user's own in Just me. Null when no one's is known.
+    /// </summary>
+    [Description("The household's monthly income the rates count, the user's own in Just me, empty when unknown")]
+    public decimal? HouseholdIncome { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="HouseholdIncome"/> is only the user's, as they chose Just me.
+    /// </summary>
+    [Description("Whether the household income is only the user's own")]
+    public bool IncomeIsJustYou { get; init; }
+
+    /// <summary>
+    /// How many months <see cref="EasyAccessNow"/> would last while <see cref="HouseholdIncome"/> keeps coming in, to
+    /// one decimal place. Null when the income isn't known or covers the spending.
+    /// </summary>
+    [Description("How many months today's easy access money would last while the household income keeps coming in, " +
+        "empty when the income isn't known or covers the spending")]
+    public decimal? RunwayWithIncome { get; init; }
+
+    /// <summary>
     /// Short plain notes on figures past a fixed line, e.g. "Runway under 3 months". Never advice.
     /// </summary>
     [Description("Short notes on figures past a fixed line")]

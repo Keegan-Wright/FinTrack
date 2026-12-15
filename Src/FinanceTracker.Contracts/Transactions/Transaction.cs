@@ -192,4 +192,16 @@ public class Transaction
     /// </summary>
     [Description("What each document kept with it is, e.g. a receipt, empty for none")]
     public List<FinanceTracker.Contracts.Documents.DocumentKind> DocumentKinds { get; init; } = [];
+
+    /// <summary>
+    /// The household member the transaction belongs to, null when it's the household's as a whole.
+    /// </summary>
+    [Description("The household member the transaction belongs to, null when it's the household's as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; init; }
+
+    /// <summary>
+    /// Who the transaction belongs to, "You" for the user, null when it's the household's as a whole.
+    /// </summary>
+    [Description("Who the transaction belongs to, You for the user, empty when it's the household's as a whole")]
+    public string? BelongsToName { get; init; }
 }

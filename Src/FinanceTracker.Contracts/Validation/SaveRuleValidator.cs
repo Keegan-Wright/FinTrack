@@ -50,6 +50,10 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
             .WithMessage("A rule can only give one note");
 
         RuleFor(x => x.Actions)
+            .Must(x => x.Count(static action => action.Type == RuleActionType.BelongTo) <= 1)
+            .WithMessage("A rule can only say one person it belongs to");
+
+        RuleFor(x => x.Actions)
             .Must(static x => SplitParts(x).Count != 1)
             .WithMessage("Split it into at least two parts");
 
@@ -90,9 +94,14 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
                 .WithMessage("Only split takes a percentage");
 
             action.RuleFor(x => x.HouseholdMemberId)
+                .NotNull()
+                .When(x => x.Type == RuleActionType.BelongTo)
+                .WithMessage("Choose who it belongs to");
+
+            action.RuleFor(x => x.HouseholdMemberId)
                 .Null()
-                .When(x => x.Type != RuleActionType.SplitPart)
-                .WithMessage("Only split takes a person");
+                .When(x => x.Type is not (RuleActionType.SplitPart or RuleActionType.BelongTo))
+                .WithMessage("Only split and belongs to take a person");
 
             action.RuleFor(x => x.Note)
                 .NotEmpty()

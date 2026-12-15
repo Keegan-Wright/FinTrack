@@ -48,6 +48,11 @@ public class ChangeTransactions
     public Guid? AssetId { get; init; }
 
     /// <summary>
+    /// The household member each belongs to, null for the household as a whole, for <see cref="BulkChange.BelongTo"/>.
+    /// </summary>
+    public Guid? HouseholdMemberId { get; init; }
+
+    /// <summary>
     /// Who's paying the money back, for <see cref="BulkChange.ExpectMoneyBack"/>. Null when it isn't said.
     /// </summary>
     public string? From { get; init; }

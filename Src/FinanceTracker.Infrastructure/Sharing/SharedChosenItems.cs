@@ -17,19 +17,15 @@ internal static class SharedChosenItems
     /// <param name="items">All of the kind, such as <c>context.Budgets</c>.</param>
     /// <param name="userId">The user.</param>
     /// <param name="itemType">Which kind they are, as shares name it.</param>
-    /// <param name="justMine">Their Just mine view, which leaves out what's shared with them.</param>
+    /// <param name="justMe">Their Just me view. It leaves out what belongs to someone else in the household, and
+    /// what's shared with them unless it belongs to them, see <see cref="HouseholdBelonging"/>.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static async Task<List<VisibleItem<T>>> ForAsync<T>(FinanceTrackerContext context, IQueryable<T> items,
-        Guid userId, ShareItemType itemType, bool justMine, CancellationToken cancellationToken)
+        Guid userId, ShareItemType itemType, bool justMe, CancellationToken cancellationToken)
         where T : AggregateRoot
     {
         ArgumentNullException.ThrowIfNull(context);
         List<T> own = await items.Where(x => x.UserId == userId).AsNoTracking().ToListAsync(cancellationToken);
-        if (justMine)
-        {
-            return own.Select(static x => new VisibleItem<T>(x, null, true)).ToList();
-        }
-
         var chosen = await (
                 from share in context.ChosenSharesWith(userId, itemType)
                 join item in items on share.ItemId equals item.Id
@@ -40,6 +36,13 @@ internal static class SharedChosenItems
 
         List<Guid> ownerIds = chosen.Select(static x => x.Item.UserId).Distinct().ToList();
         Dictionary<Guid, string> names = await OwnerNamesAsync(context, ownerIds, cancellationToken);
+
+        if (justMe)
+        {
+            IReadOnlySet<Guid> you = await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken);
+            own = own.Where(x => HouseholdBelonging.KeepsInJustMe(x, you, isOwn: true)).ToList();
+            chosen = chosen.Where(x => HouseholdBelonging.KeepsInJustMe(x.Item, you, isOwn: false)).ToList();
+        }
 
         return
         [
@@ -69,6 +72,12 @@ internal static class SharedChosenItems
         ArgumentNullException.ThrowIfNull(following);
         ArgumentNullException.ThrowIfNull(accountOf);
         ArgumentNullException.ThrowIfNull(view);
+
+        if (view.IsJustMe)
+        {
+            following = following
+                .Where(x => HouseholdBelonging.KeepsInJustMe(x, view.YouAsMembers, isOwn: false)).ToList();
+        }
 
         Dictionary<Guid, VisibleItem<T>> byId = chosen.ToDictionary(static x => x.Item.Id);
         List<Guid> ownerIds = following.Select(static x => x.UserId).Distinct().ToList();

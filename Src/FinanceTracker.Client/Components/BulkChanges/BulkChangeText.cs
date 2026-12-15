@@ -13,7 +13,8 @@ public static class BulkChangeText
     public static IReadOnlyList<BulkChange> All { get; } =
     [
         BulkChange.AddTags, BulkChange.RemoveTags, BulkChange.MarkAsTransfer, BulkChange.MarkNotATransfer,
-        BulkChange.PayBill, BulkChange.PayDebt, BulkChange.PayIntoAsset, BulkChange.ExpectMoneyBack
+        BulkChange.PayBill, BulkChange.PayDebt, BulkChange.PayIntoAsset, BulkChange.ExpectMoneyBack,
+        BulkChange.BelongTo
     ];
 
     /// <summary>
@@ -30,6 +31,7 @@ public static class BulkChangeText
         BulkChange.PayDebt => "Pays off a debt",
         BulkChange.PayIntoAsset => "Into or out of an asset",
         BulkChange.ExpectMoneyBack => "Expecting money back",
+        BulkChange.BelongTo => "Who they belong to",
         _ => change.ToString()
     };
 
@@ -47,6 +49,7 @@ public static class BulkChangeText
         BulkChange.PayDebt => "Link",
         BulkChange.PayIntoAsset => "Link",
         BulkChange.ExpectMoneyBack => "Expect",
+        BulkChange.BelongTo => "Change",
         _ => "Change"
     };
 
@@ -65,6 +68,7 @@ public static class BulkChangeText
         BulkChange.PayDebt => $"Link {Count(count)} to a debt",
         BulkChange.PayIntoAsset => $"Link {Count(count)} to an asset",
         BulkChange.ExpectMoneyBack => $"Expect money back for {Count(count)}",
+        BulkChange.BelongTo => $"Who {Count(count)} belong to",
         _ => $"Change {Count(count)}"
     };
 
@@ -86,6 +90,7 @@ public static class BulkChangeText
             BulkChange.PayDebt => $"Linked {Count(changed.Changed)}",
             BulkChange.PayIntoAsset => $"Linked {Count(changed.Changed)}",
             BulkChange.ExpectMoneyBack => $"Expecting money back for {Count(changed.Changed)}",
+            BulkChange.BelongTo => $"Said who {Count(changed.Changed)} belong to",
             _ => $"Changed {Count(changed.Changed)}"
         };
 
@@ -113,6 +118,7 @@ public static class BulkChangeText
             "Split transactions, and those without the tags, are left as they are.",
         BulkChange.ExpectMoneyBack =>
             "Each payment's whole amount is expected back within 14 days. Money in is left as it is.",
+        BulkChange.BelongTo => "Only your own accounts' transactions change. Rules leave them as you say from now on.",
         _ => string.Empty
     };
 

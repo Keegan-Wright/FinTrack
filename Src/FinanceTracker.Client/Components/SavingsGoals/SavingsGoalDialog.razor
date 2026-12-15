@@ -117,6 +117,9 @@
                                   Validation="@(Validator.ValidateValue(_model, nameof(SaveSavingsGoal.Saved)))"/>
                     break;
             }
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Goal?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -179,7 +182,8 @@
             Saved = Goal.StartingAmount,
             AccountId = Goal.AccountId,
             TagIds = tagIds,
-            Direction = Goal.Direction
+            Direction = Goal.Direction,
+            BelongsToHouseholdMemberId = Goal.BelongsToHouseholdMemberId
         };
         _tagIds = tagIds;
         _trackedFrom = Goal.TrackedFrom?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;

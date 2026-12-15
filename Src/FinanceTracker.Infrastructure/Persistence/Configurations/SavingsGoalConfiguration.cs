@@ -14,6 +14,7 @@ internal sealed class SavingsGoalConfiguration : AggregateRootConfiguration<Savi
     protected override void ConfigureAggregate(EntityTypeBuilder<SavingsGoal> builder)
     {
         builder.ToTable("SavingsGoals");
+        builder.BelongsToHouseholdMember();
 
         builder.Property(x => x.Name).Encrypted();
         builder.Property(x => x.Saved).Encrypted();

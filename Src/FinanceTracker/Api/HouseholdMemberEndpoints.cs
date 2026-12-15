@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -23,6 +24,10 @@ public static class HouseholdMemberEndpoints
             members.MapGet(string.Empty, (IHouseholdMemberService service, CancellationToken cancellationToken) =>
                 service.GetHouseholdMembersAsync(cancellationToken));
 
+            members.MapGet("income", async Task<Ok<HouseholdIncome>> (IHouseholdMemberService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetHouseholdIncomeAsync(cancellationToken)));
+
             members.MapPost(string.Empty, async Task<Ok<HouseholdMember>> (AddHouseholdMember request,
                         IHouseholdMemberService service, CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.AddHouseholdMemberAsync(request, cancellationToken)))
@@ -34,6 +39,11 @@ public static class HouseholdMemberEndpoints
                     TypedResults.Ok(await service.UpdateHouseholdMemberAsync(id, request, cancellationToken)))
                 .Validated<UpdateHouseholdMember>()
                 .ConflictWhenNameTaken();
+
+            members.MapPut("you/income", async Task<Ok<HouseholdMember>> (UpdateOwnIncome request,
+                        IHouseholdMemberService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.UpdateOwnIncomeAsync(request, cancellationToken)))
+                .Validated<UpdateOwnIncome>();
 
             members.MapPut("{id:guid}/recognition", async Task<Ok<HouseholdMemberRecognitionSaved>> (Guid id,
                         UpdateHouseholdMemberRecognition request, IHouseholdMemberService service,

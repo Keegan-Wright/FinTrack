@@ -131,14 +131,14 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     }
 
     /// <summary>
-    /// The user's views and those shared with them. Shared ones show in Just mine too, as their filters only ever
+    /// The user's views and those shared with them. Shared ones show in Just me too, as their filters only ever
     /// run over what the user can see.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private Task<List<VisibleItem<DomainSavedView>>> VisibleViewsAsync(FinanceTrackerContext context,
         CancellationToken cancellationToken) =>
-        SharedChosenItems.ForAsync(context, context.SavedViews, UserId, ShareItemType.SavedView, justMine: false,
+        SharedChosenItems.ForAsync(context, context.SavedViews, UserId, ShareItemType.SavedView, justMe: false,
             cancellationToken);
 
     /// <summary>

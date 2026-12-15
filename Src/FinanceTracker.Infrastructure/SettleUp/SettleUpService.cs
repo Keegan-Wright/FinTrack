@@ -61,6 +61,7 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         HouseholdMember member = await context.HouseholdMembers.OwnedBy(UserId).AsNoTracking()
+            .Where(static x => !x.IsSelf)
             .SingleOrNotFoundAsync(x => x.Id == householdMemberId, "household member", cancellationToken);
 
         SettleUpPersonBook person = (await ReadAsync(context, cancellationToken))

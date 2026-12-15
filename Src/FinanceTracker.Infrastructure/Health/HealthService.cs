@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Health;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Classifications;
@@ -42,6 +43,7 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
     private readonly IAccountScope _accountScope;
     private readonly IAccountService _accountService;
     private readonly INetWorthService _netWorthService;
+    private readonly IHouseholdMemberService _householdMemberService;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads through.</param>
@@ -50,11 +52,14 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
     /// <param name="accountScope">Which accounts the user sees.</param>
     /// <param name="accountService">The accounts, their types and balances.</param>
     /// <param name="netWorthService">Each account's closing balances.</param>
+    /// <param name="householdMemberService">The household's income.</param>
     public HealthService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<HealthService> logger,
         TimeProvider timeProvider, IAccountScope accountScope, IAccountService accountService,
-        INetWorthService netWorthService) : base(currentUser, financeTrackerContextFactory, logger)
+        INetWorthService netWorthService, IHouseholdMemberService householdMemberService)
+        : base(currentUser, financeTrackerContextFactory, logger)
     {
+        _householdMemberService = householdMemberService;
         _timeProvider = timeProvider;
         _accountScope = accountScope;
         _accountService = accountService;
@@ -93,15 +98,24 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
 
         Dictionary<PayPeriod, HealthMonthSums> sums =
             HealthSums.ByPeriod(transactions, links, groups, intoGoals, calendar, timeZone);
+        HouseholdIncome householdIncome = await _householdMemberService.GetHouseholdIncomeAsync(cancellationToken);
+        decimal? knownIncome = KnownIncome(householdIncome);
         List<PayPeriod> withHistory = FromTheFirstTransaction(periods, sums);
         if (withHistory.Count == 0)
         {
-            return new HealthFigures { EasyAccessNow = easyAccessNow, RunwayByNeeds = groups.Count > 0 };
+            return new HealthFigures
+            {
+                EasyAccessNow = easyAccessNow,
+                RunwayByNeeds = groups.Count > 0,
+                HouseholdIncome = knownIncome,
+                IncomeIsJustYou = householdIncome.IsJustYou
+            };
         }
 
         Dictionary<PayPeriod, decimal> easyAccess =
             await EasyAccessAsync(withHistory, easyAccessIds, cancellationToken);
-        List<HealthMonth> months = HealthSums.Months(withHistory, sums, easyAccess, groups.Count > 0);
+        List<HealthMonth> months =
+            HealthSums.Months(withHistory, sums, easyAccess, groups.Count > 0, knownIncome ?? 0m);
         decimal? runwayNow = HealthSums.Runway(easyAccessNow, months[^1].SpendingAverage);
 
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
@@ -114,8 +128,42 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
             EasyAccessNow = easyAccessNow,
             RunwayNow = runwayNow,
             RunwayByNeeds = groups.Count > 0,
+            HouseholdIncome = knownIncome,
+            IncomeIsJustYou = householdIncome.IsJustYou,
+            RunwayWithIncome = RunwayWithIncome(easyAccessNow, months[^1].SpendingAverage, knownIncome),
             Pointers = HealthPointers.For(months, runwayNow, withHistory, spending)
         };
+    }
+
+    /// <summary>
+    /// How many months the money to hand lasts while the income keeps coming in, null when the income isn't known or
+    /// covers the spending.
+    /// </summary>
+    /// <param name="easyAccessNow">What could be got at today.</param>
+    /// <param name="spendingAverage">What's spent a month.</param>
+    /// <param name="income">The household's monthly income, null when no one's is known.</param>
+    private static decimal? RunwayWithIncome(decimal easyAccessNow, decimal spendingAverage, decimal? income)
+    {
+        if (income is not { } monthly)
+        {
+            return null;
+        }
+
+        return HealthSums.Runway(easyAccessNow, spendingAverage - monthly);
+    }
+
+    /// <summary>
+    /// The household's monthly income, null when no one's is known.
+    /// </summary>
+    /// <param name="householdIncome">The household's income.</param>
+    private static decimal? KnownIncome(HouseholdIncome householdIncome)
+    {
+        if (!householdIncome.IsKnown)
+        {
+            return null;
+        }
+
+        return householdIncome.Monthly;
     }
 
     /// <summary>

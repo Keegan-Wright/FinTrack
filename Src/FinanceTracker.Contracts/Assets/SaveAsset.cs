@@ -31,4 +31,11 @@ public class SaveAsset
     /// </summary>
     [Description("Whether the asset is an ISA, only for cash or investments")]
     public bool IsIsa { get; set; }
+
+    /// <summary>
+    /// The household member the asset belongs to, null for the household as a whole. Only its owner can change it, it's
+    /// left as it is when someone it's shared with saves it.
+    /// </summary>
+    [Description("The household member the asset belongs to, null for the household as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; set; }
 }

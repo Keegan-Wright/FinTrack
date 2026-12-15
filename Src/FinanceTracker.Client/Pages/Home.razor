@@ -15,6 +15,7 @@
 @using FinanceTracker.Contracts.Budgets
 @using FinanceTracker.Contracts.Dashboard
 @using FinanceTracker.Contracts.Health
+@using FinanceTracker.Contracts.Household
 @using FinanceTracker.Contracts.NetWorth
 @using FinanceTracker.Contracts.PaydayAllocations
 @using FinanceTracker.Contracts.PayPeriods
@@ -43,7 +44,7 @@
 <PageTitle>FinTrack - Dashboard</PageTitle>
 <PageHeader Title="@GetGreeting()" Subtitle="@GetRangeLabel()">
     <Actions>
-        <SharingViewSwitch/>
+        <HouseholdViewSwitch/>
         <MudToggleGroup T="DashboardRangePreset" Value="@View.Preset" ValueChanged="@SetRangePresetAsync"
                         Size="Size.Small" Color="Color.Primary">
             <MudToggleItem Value="DashboardRangePreset.ThisMonth" Text="@ThisMonthText"/>
@@ -71,7 +72,8 @@
     {
         DashboardCardWidth width = Widths[card];
         <MudItem xs="12" md="@width.Medium" lg="@width.Large" @key="@card">
-            <LoadingFrame Loading="@(!View.HasLoaded(DashboardParts.For(card)))" MinHeight="@CardLoadingHeight">
+            <LoadingFrame Loading="@(!View.HasLoaded(DashboardParts.For(card)))" MinHeight="@CardLoadingHeight"
+                          Class="h-100">
             @switch (card)
             {
                 case DashboardCard.Summary:
@@ -396,8 +398,11 @@
                     .GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken);
                 return data => data with { Accounts = accounts };
             case DashboardPart.HouseholdIncome:
-                decimal income = await LoadMonthlyHouseholdIncomeAsync(cancellationToken);
-                return data => data with { MonthlyHouseholdIncome = income };
+                HouseholdIncome income = await HouseholdMemberService.GetHouseholdIncomeAsync(cancellationToken);
+                return data => data with
+                {
+                    MonthlyHouseholdIncome = income.Monthly, IncomeIsJustYou = income.IsJustYou
+                };
             case DashboardPart.Transactions:
                 (List<Transaction> transactions, string? chartNote) =
                     await LoadChartTransactionsAsync(range.From, range.To, cancellationToken);
@@ -428,7 +433,9 @@
                 return data => data with { Budgets = budgets };
             case DashboardPart.SavingsGoals:
                 List<SavingsGoal> goals =
-                    await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken);
+                    await SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
+                        .Where(static x => x.IsInView)
+                        .ToListAsync(cancellationToken);
                 return data => data with { SavingsGoals = goals };
             default:
                 throw new ArgumentOutOfRangeException(nameof(part), part, "A part the dashboard can't load.");
@@ -501,21 +508,6 @@
             MoneyOut = moneyOut,
             Count = count
         };
-    }
-
-    /// <summary>
-    /// The household's monthly income, what its members take home together.
-    /// </summary>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<decimal> LoadMonthlyHouseholdIncomeAsync(CancellationToken cancellationToken)
-    {
-        decimal monthlyHouseholdIncome = 0;
-        await foreach (var member in HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken))
-        {
-            monthlyHouseholdIncome += member.MonthlyIncome ?? 0m;
-        }
-
-        return monthlyHouseholdIncome;
     }
 
     /// <summary>

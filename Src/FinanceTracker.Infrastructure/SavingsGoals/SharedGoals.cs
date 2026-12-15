@@ -18,14 +18,14 @@ internal static class SharedGoals
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
     /// <param name="view">Their accounts and those shared with them. A goal tracking one shared with changes allowed
-    /// can be changed. Just mine leaves out those chosen for them, as it does accounts.</param>
+    /// can be changed. Just me leaves out those chosen for them, as it does accounts.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static async Task<List<VisibleItem<DomainSavingsGoal>>> ForAsync(FinanceTrackerContext context,
         Guid userId, AccountsInView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
         List<VisibleItem<DomainSavingsGoal>> chosen = await SharedChosenItems.ForAsync(context, context.SavingsGoals,
-            userId, ShareItemType.SavingsGoal, view.IsJustMine, cancellationToken);
+            userId, ShareItemType.SavingsGoal, view.IsJustMe, cancellationToken);
         // Tracking an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;
 

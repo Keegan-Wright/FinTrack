@@ -46,6 +46,7 @@ public static class RuleEvaluator
         RuleAsset? asset = null;
         RuleSplit? split = null;
         RuleNote? note = null;
+        RuleBelonging? belonging = null;
         List<Guid> matched = [];
 
         // The owner's first, then each other person's. By id after order so rules sharing a position always run the
@@ -70,6 +71,7 @@ public static class RuleEvaluator
                 Collect(rule, tags, hidden, ref transfer, ref bill, ref debt, ref asset);
                 split ??= SplitFrom(rule, transaction);
                 note ??= NoteFrom(rule);
+                belonging ??= BelongingFrom(rule, ownerId);
 
                 if (rule.StopProcessing)
                 {
@@ -83,8 +85,31 @@ public static class RuleEvaluator
             MatchedRuleIds = matched,
             Asset = asset,
             Split = split,
-            Note = note
+            Note = note,
+            Belonging = belonging
         };
+    }
+
+    /// <summary>
+    /// Who <paramref name="rule"/> says the transaction belongs to, null when it doesn't say. Only the owner's own
+    /// rules can, as the member is one of the owner's household.
+    /// </summary>
+    /// <param name="rule">The matching rule.</param>
+    /// <param name="ownerId">Who owns the transaction.</param>
+    private static RuleBelonging? BelongingFrom(Rule rule, Guid ownerId)
+    {
+        if (rule.UserId != ownerId)
+        {
+            return null;
+        }
+
+        RuleAction? action = rule.Actions.FirstOrDefault(static x => x.Type == RuleActionType.BelongTo);
+        if (action?.HouseholdMemberId is not { } memberId)
+        {
+            return null;
+        }
+
+        return new RuleBelonging(memberId, rule.Id);
     }
 
     /// <summary>
@@ -174,7 +199,8 @@ public static class RuleEvaluator
                     break;
                 case RuleActionType.SplitPart:
                 case RuleActionType.AddNote:
-                    // Taken for the whole rule, see SplitFrom and NoteFrom
+                case RuleActionType.BelongTo:
+                    // Taken for the whole rule, see SplitFrom, NoteFrom and BelongingFrom
                     break;
                 default:
                     transfer ??= new RuleTransfer(ToDecision(action.Type), rule.Id);

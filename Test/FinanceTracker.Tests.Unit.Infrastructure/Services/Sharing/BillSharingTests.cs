@@ -194,7 +194,7 @@ public class BillSharingTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task JustMine_LeavesOutBillsChosenForThem()
+    public async Task JustMe_LeavesOutBillsChosenForThem()
     {
         // Arrange
         await Sharing(Sam).ChangeItemSharesAsync(_linkId, new ChangeItemShares
@@ -205,8 +205,8 @@ public class BillSharingTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        AccountsInView justMine = await Scope(Alex).ResolveAsync(context, CancellationToken);
-        List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, Scenario.UserMappings[Alex], justMine,
+        AccountsInView justMe = await Scope(Alex).ResolveAsync(context, CancellationToken);
+        List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, Scenario.UserMappings[Alex], justMe,
             CancellationToken);
 
         // Assert

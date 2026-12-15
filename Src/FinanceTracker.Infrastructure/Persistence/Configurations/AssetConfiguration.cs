@@ -14,6 +14,7 @@ internal sealed class AssetConfiguration : AggregateRootConfiguration<Asset>
     protected override void ConfigureAggregate(EntityTypeBuilder<Asset> builder)
     {
         builder.ToTable("Assets");
+        builder.BelongsToHouseholdMember();
 
         // What it is and what it's worth, encrypted like a debt's amounts
         builder.Property(x => x.Name).Encrypted();

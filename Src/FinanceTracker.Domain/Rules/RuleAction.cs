@@ -19,7 +19,8 @@ namespace FinanceTracker.Domain.Rules;
 /// <param name="Percent">How much of the transaction a <see cref="RuleActionType.SplitPart"/> is, null for the other
 /// types. Its <paramref name="ClassificationId"/> is the tag the part counts under, null to leave it untagged.</param>
 /// <param name="HouseholdMemberId">The household member a <see cref="RuleActionType.SplitPart"/> is for, who owes it
-/// back, null when it's the owner's own and for the other types.</param>
+/// back, null when it's the owner's own. The member <see cref="RuleActionType.BelongTo"/> says it belongs to. Null for
+/// the other types.</param>
 /// <param name="Note">The note <see cref="RuleActionType.AddNote"/> gives, null for the other types.</param>
 /// <param name="AssetId">The asset <see cref="RuleActionType.PayIntoAsset"/> says it's paid into, null for the other
 /// types.</param>
@@ -94,6 +95,20 @@ public sealed record RuleAction(
     {
         ArgumentNullException.ThrowIfNull(asset);
         return new RuleAction(RuleActionType.PayIntoAsset, null, AssetId: asset.Id);
+    }
+
+    /// <summary>
+    /// Says the transaction belongs to <paramref name="householdMemberId"/>.
+    /// </summary>
+    /// <param name="householdMemberId">One of the owner's household members.</param>
+    public static RuleAction BelongTo(Guid householdMemberId)
+    {
+        if (householdMemberId == Guid.Empty)
+        {
+            throw new ArgumentException("A household member is needed.", nameof(householdMemberId));
+        }
+
+        return new RuleAction(RuleActionType.BelongTo, null, HouseholdMemberId: householdMemberId);
     }
 
     /// <summary>

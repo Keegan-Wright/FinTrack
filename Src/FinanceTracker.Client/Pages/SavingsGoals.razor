@@ -16,6 +16,7 @@
 <PageTitle>FinTrack - Savings goals</PageTitle>
 <PageHeader Title="Savings goals" Subtitle="What you're saving up for, and whether you'll get there in time">
     <Actions>
+        <HouseholdViewSwitch/>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                    OnClick="@AddAsync">New goal
         </MudButton>
@@ -91,7 +92,8 @@
     {
         await base.OnInitializedAsync();
         Goals = await LoadOnceAsync(Goals, "Loading your goals", cancellationToken =>
-            SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+            SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).Where(static x => x.IsInView)
+                .ToListAsync(cancellationToken).AsTask());
         Accounts = await LoadOnceAsync(Accounts, "Loading your goals", cancellationToken =>
             SavingsGoalsService.GetSavingsAccountsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
         Tags = await LoadOnceAsync(Tags, "Loading your goals", cancellationToken =>
@@ -106,7 +108,8 @@
     /// </summary>
     protected override async Task OnSyncedAsync()
     {
-        Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation).ToListAsync(PageCancellation);
+        Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation)
+            .Where(static x => x.IsInView).ToListAsync(PageCancellation);
         Accounts = await SavingsGoalsService.GetSavingsAccountsAsync(PageCancellation).ToListAsync(PageCancellation);
     }
 
@@ -187,7 +190,8 @@
         {
             SetLoadingState(true, "Saving");
             await change();
-            Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation).ToListAsync(PageCancellation);
+            Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation)
+                .Where(static x => x.IsInView).ToListAsync(PageCancellation);
             Accounts = await SavingsGoalsService.GetSavingsAccountsAsync(PageCancellation).ToListAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }

@@ -11,6 +11,7 @@ using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.HouseholdMembers;
+using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using DocumentKind = FinanceTracker.Contracts.Documents.DocumentKind;
@@ -28,6 +29,9 @@ internal sealed class TransactionMapper
     private readonly IReadOnlyDictionary<Guid, string> _customTags;
     private readonly Dictionary<Guid, string> _accountNames;
     private readonly Dictionary<Guid, string> _householdMemberNames;
+
+    // Who each transaction can belong to, by member, the user's own as "You"
+    private readonly Dictionary<Guid, string> _belongsToNames;
     private readonly Dictionary<Guid, BankTransaction> _partners;
     private readonly Dictionary<Guid, string> _ruleNames;
     private readonly Dictionary<Guid, Bill> _bills;
@@ -65,13 +69,16 @@ internal sealed class TransactionMapper
     /// <param name="ownerNames">Other people's names, by user.</param>
     /// <param name="partnerAccountOwners">Who owns the account at the other end of a transfer, by account.</param>
     /// <param name="documentKinds">What each document on each transaction is, by transaction.</param>
+    /// <param name="belongsToNames">Who the transactions belong to, by member, the user's own as "You".</param>
     private TransactionMapper(IReadOnlyDictionary<Guid, string> customTags, Dictionary<Guid, string> accountNames,
         Dictionary<Guid, string> householdMemberNames, Dictionary<Guid, BankTransaction> partners,
         Dictionary<Guid, string> ruleNames, Dictionary<Guid, Bill> bills, Dictionary<Guid, Debt> debts,
         Dictionary<Guid, Asset> assets, List<SavingsGoal> savingsGoals, TimeZoneInfo timeZone, AccountsInView view,
         Dictionary<Guid, string> sharedBy, Dictionary<Guid, string> ownerNames,
-        Dictionary<Guid, Guid> partnerAccountOwners, Dictionary<Guid, List<DocumentKind>> documentKinds)
+        Dictionary<Guid, Guid> partnerAccountOwners, Dictionary<Guid, List<DocumentKind>> documentKinds,
+        Dictionary<Guid, string> belongsToNames)
     {
+        _belongsToNames = belongsToNames;
         _customTags = customTags;
         _accountNames = accountNames;
         _householdMemberNames = householdMemberNames;
@@ -164,8 +171,38 @@ internal sealed class TransactionMapper
         Dictionary<Guid, List<DocumentKind>> documentKinds =
             await LoadDocumentKindsAsync(context, transactions, cancellationToken);
 
+        Dictionary<Guid, string> belongsToNames =
+            await LoadBelongsToNamesAsync(context, view.UserId, owners, transactions, cancellationToken);
         return new TransactionMapper(customTags, accountNames, householdMemberNames, partners, ruleNames, bills,
-            debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners, documentKinds);
+            debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners, documentKinds,
+            belongsToNames);
+    }
+
+    /// <summary>
+    /// Who <paramref name="transactions"/> belong to, by member, empty when none belongs to anyone. The members that
+    /// stand for the user read "You".
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="owners">The owners of the transactions.</param>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, string>> LoadBelongsToNamesAsync(FinanceTrackerContext context,
+        Guid userId, List<Guid> owners, IReadOnlyCollection<BankTransaction> transactions,
+        CancellationToken cancellationToken)
+    {
+        if (!transactions.Any(static x => x.BelongsToHouseholdMemberId is not null))
+        {
+            return [];
+        }
+
+        Dictionary<Guid, string> names = await HouseholdMemberNames.LoadAsync(context, owners, cancellationToken);
+        foreach (Guid you in await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken))
+        {
+            names[you] = "You";
+        }
+
+        return names;
     }
 
     /// <summary>
@@ -430,6 +467,8 @@ internal sealed class TransactionMapper
         AccountName = _accountNames.GetValueOrDefault(_view.ShownAs(transaction.AccountId), string.Empty),
         SharedBy = _sharedBy.GetValueOrDefault(_view.ShownAs(transaction.AccountId)),
         IsReadOnly = _view.IsReadOnly(transaction.AccountId),
+        BelongsToHouseholdMemberId = transaction.BelongsToHouseholdMemberId,
+        BelongsToName = BelongsToNameOf(transaction),
         Transfer = TransferOf(transaction),
         Bill = ToContract(transaction.BillPayment),
         Debt = ToContract(transaction.DebtPayment),
@@ -586,6 +625,20 @@ internal sealed class TransactionMapper
         }
 
         return _ownerNames.GetValueOrDefault(id);
+    }
+
+    /// <summary>
+    /// Who the transaction belongs to, "You" for the user, null when it's the household's.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private string? BelongsToNameOf(BankTransaction transaction)
+    {
+        if (transaction.BelongsToHouseholdMemberId is not { } memberId)
+        {
+            return null;
+        }
+
+        return _belongsToNames.GetValueOrDefault(memberId, SharedRules.PrivateHouseholdMemberName);
     }
 
     /// <summary>

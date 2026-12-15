@@ -49,7 +49,7 @@
 <PageTitle>FinTrack - Transactions</PageTitle>
 <PageHeader Title="Transactions" Subtitle="@Subtitle">
     <Actions>
-        <SharingViewSwitch/>
+        <HouseholdViewSwitch/>
         @if (!_choosing)
         {
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Checklist"
@@ -753,6 +753,10 @@
                 EventCallback.Factory.Create(this, () => RemoveClassificationsAsync(transaction))
             },
             { x => x.OnEditNote, EventCallback.Factory.Create(this, () => EditNoteAsync(transaction)) },
+            {
+                x => x.OnChangeBelonging,
+                EventCallback.Factory.Create(this, () => ChangeBelongingAsync(transaction))
+            },
             { x => x.OnCreateRule, EventCallback.Factory.Create(this, () => CreateRuleFrom(transaction)) },
             { x => x.OnPayBill, EventCallback.Factory.Create(this, () => PayBillAsync(transaction)) },
             { x => x.OnPayDebt, EventCallback.Factory.Create(this, () => PayDebtAsync(transaction)) },
@@ -1087,7 +1091,9 @@
             return [];
         }
 
-        return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation).ToListAsync(PageCancellation);
+        return await HouseholdMemberService.GetHouseholdMembersAsync(PageCancellation)
+            .Where(static x => !x.IsYou)
+            .ToListAsync(PageCancellation);
     }
 
     /// <summary>
@@ -1341,6 +1347,47 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't save the note, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Says who in the household a transaction belongs to, from the dialog.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task ChangeBelongingAsync(Transaction transaction)
+    {
+        var parameters = new DialogParameters<TransactionBelongingDialog>
+        {
+            { x => x.BelongsToHouseholdMemberId, transaction.BelongsToHouseholdMemberId }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<TransactionBelongingDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled || result.Data is not ChangeTransactionBelonging request)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving who it belongs to");
+            Transaction updated = await TransactionsService.ChangeBelongingAsync(transaction.TransactionId, request,
+                PageCancellation);
+            await ReplaceAsync(updated);
+            Snackbar.Add("Saved who it belongs to", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save who it belongs to, try again", Severity.Error);
         }
         finally
         {

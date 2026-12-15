@@ -67,16 +67,21 @@ public sealed record DashboardData
     public decimal TotalBalance => Accounts.Sum(static x => x.AccountBalance);
 
     /// <summary>
-    /// What the household takes home a month, 0 when no member's income is known.
+    /// What the household takes home a month, 0 when no one's income is known. Only the user's own in Just me.
     /// </summary>
     public decimal MonthlyHouseholdIncome { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="MonthlyHouseholdIncome"/> is only the user's own, as they chose Just me.
+    /// </summary>
+    public bool IncomeIsJustYou { get; init; }
 
     /// <summary>
     /// The household's income over the range, null when it isn't known.
     /// </summary>
     [JsonIgnore]
     public HouseholdIncomeInRange? HouseholdIncome =>
-        HouseholdIncomeInRange.For(MonthlyHouseholdIncome, Preset, DateOnly.FromDateTime(ToDate));
+        HouseholdIncomeInRange.For(MonthlyHouseholdIncome, IncomeIsJustYou, Preset, DateOnly.FromDateTime(ToDate));
 
     /// <summary>
     /// The range's transactions, for the charts, capped at <see cref="ChartNote"/>'s limit.

@@ -63,6 +63,9 @@
             {
                 <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
             }
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Asset?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -110,7 +113,8 @@
             Name = Asset.Name,
             Kind = Asset.Kind,
             RemindEveryMonths = Asset.RemindEveryMonths,
-            IsIsa = Asset.IsIsa
+            IsIsa = Asset.IsIsa,
+            BelongsToHouseholdMemberId = Asset.BelongsToHouseholdMemberId
         };
         _remind = Asset.RemindEveryMonths is not null;
         _months = Asset.RemindEveryMonths ?? 3;
@@ -147,7 +151,8 @@
                 Name = _model.Name,
                 Kind = _model.Kind,
                 RemindEveryMonths = _model.RemindEveryMonths,
-                IsIsa = _model.IsIsa
+                IsIsa = _model.IsIsa,
+                BelongsToHouseholdMemberId = _model.BelongsToHouseholdMemberId
             };
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();

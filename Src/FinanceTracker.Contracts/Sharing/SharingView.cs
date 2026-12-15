@@ -1,18 +1,13 @@
 namespace FinanceTracker.Contracts.Sharing;
 
 /// <summary>
-/// How the signed in user sees what's shared with them in the money views.
+/// How the signed in user sees their household in the money views, Including household or Just me.
 /// </summary>
 public sealed record SharingView
 {
     /// <summary>
-    /// Accounts shared with them show beside their own, Everyone, rather than only their own, Just mine.
+    /// Including household, their household's money shows beside their own. That's the accounts and what's shared
+    /// with them, and everyone's income. Just me when false, only their own.
     /// </summary>
     public required bool IncludesShared { get; init; }
-
-    /// <summary>
-    /// Anyone shares an account with them now, so the choice means something. When no one does there's nothing to
-    /// switch.
-    /// </summary>
-    public required bool HasSharedAccounts { get; init; }
 }

@@ -34,6 +34,25 @@ public sealed class HouseholdMemberScenario : ScenarioBuilder
     }
 
     /// <summary>
+    /// Adds the user to their own household, as registering does.
+    /// </summary>
+    /// <param name="householdMemberName">The name to map the member by.</param>
+    /// <param name="username">The user, by their scenario name.</param>
+    /// <param name="ownIncome">An income they gave themselves, so it no longer follows their pay, null to follow it.
+    /// </param>
+    public Task<TestingScenario> WithSelf(string householdMemberName, string username, decimal? ownIncome = null)
+    {
+        HouseholdMember self = HouseholdMember.ForSelf(Scenario.UserMappings[username], "Alex", "Example");
+        if (ownIncome is { } income)
+        {
+            self.ChooseOwnIncome(income, followsPay: false);
+        }
+
+        Scenario.HouseholdMemberMappings.Add(householdMemberName, self.Id);
+        return PersistAsync(context => context.HouseholdMembers.Add(self));
+    }
+
+    /// <summary>
     /// Adds a name the member is paid or pays as.
     /// </summary>
     /// <param name="householdMemberName">The member, by their scenario name.</param>

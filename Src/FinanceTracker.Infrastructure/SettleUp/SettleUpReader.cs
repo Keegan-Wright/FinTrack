@@ -28,7 +28,9 @@ internal static class SettleUpReader
     public static async Task<List<SettleUpPersonBook>> ReadAsync(FinanceTrackerContext context, Guid userId,
         TimeZoneInfo timeZone, DateOnly today, CancellationToken cancellationToken)
     {
+        // Not the user's own member, there's nothing to settle with themselves
         List<HouseholdMember> members = await context.HouseholdMembers.OwnedBy(userId).AsNoTracking()
+            .Where(static x => !x.IsSelf)
             .ToListAsync(cancellationToken);
         HashSet<Guid> linkedTo = await LinkedUsersAsync(context, userId, cancellationToken);
 

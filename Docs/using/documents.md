@@ -61,7 +61,8 @@ is in its ⋮ menu. Deleting asks first, and the file goes for good.
 Each payment shows its dates and its documents. Tap a document, or **Documents (2)**, to open them. Payments you can
 change also have a button for their return and warranty dates.
 
-Like **Transactions**, it shows accounts shared with you unless you chose **Just mine**.
+Like **Transactions**, it has the **Including household** or **Just me** switch. **Just me** leaves out accounts
+shared with you and payments that belong to someone else in your household.
 
 To narrow the list, pick one or more kinds, for example **Warranty** and **Other**. Tap a kind again to take it off.
 With none picked, every kind shows. **Search documents**

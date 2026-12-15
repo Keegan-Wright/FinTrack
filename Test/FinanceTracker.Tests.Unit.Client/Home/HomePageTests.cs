@@ -8,7 +8,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Health;
-using FinanceTracker.Contracts.HouseholdMember;
+using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -58,8 +58,7 @@ public class HomePageTests : ComponentTestBase
         _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview());
         IHouseholdMemberService householdService = Substitute.For<IHouseholdMemberService>();
-        householdService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => AsyncEnumerable.Empty<HouseholdMember>());
+        householdService.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(new NetWorthHistory());
 

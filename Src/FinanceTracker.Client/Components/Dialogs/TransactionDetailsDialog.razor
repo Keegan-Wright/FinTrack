@@ -33,6 +33,11 @@
                 }
                 <dt>Category</dt>
                 <dd>@DisplayText.ToTitle(Shown.TransactionCategory)</dd>
+                @if (Shown.BelongsToName is { } belongsTo)
+                {
+                    <dt>Belongs to</dt>
+                    <dd>@belongsTo</dd>
+                }
                 @if (Shown.Note is { } transactionNote)
                 {
                     <dt>Note</dt>
@@ -225,6 +230,14 @@
                     <MudButton Variant="Variant.Text" FullWidth="true"
                                StartIcon="@Icons.Material.Outlined.StickyNote2" Class="ft-details__action"
                                OnClick="@EditNoteAsync">@NoteText.ActionLabel(Shown.Note)</MudButton>
+                    @* Only the account's owner can say, the member being one of their household *@
+                    @if (Shown.SharedBy is null && OnChangeBelonging.HasDelegate)
+                    {
+                        <MudButton Variant="Variant.Text" FullWidth="true"
+                                   StartIcon="@Icons.Material.Outlined.PersonPin" Class="ft-details__action"
+                                   OnClick="@ChangeBelongingAsync">Who it belongs to
+                        </MudButton>
+                    }
                     <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.CallSplit"
                                Class="ft-details__action" Disabled="@Shown.Pending"
                                OnClick="@SplitAsync">@SplitText.ActionLabel(Shown)</MudButton>
@@ -388,6 +401,11 @@
     [Parameter] public EventCallback OnEditNote { get; set; }
 
     /// <summary>
+    /// Has the page say who in the household it belongs to.
+    /// </summary>
+    [Parameter] public EventCallback OnChangeBelonging { get; set; }
+
+    /// <summary>
     /// The user chose to split it or change its split, raised once the dialog has closed.
     /// </summary>
     [Parameter] public EventCallback OnSplit { get; set; }
@@ -528,6 +546,15 @@
     {
         MudDialog.Close();
         await OnEditNote.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Closes and has the page say who it belongs to.
+    /// </summary>
+    private async Task ChangeBelongingAsync()
+    {
+        MudDialog.Close();
+        await OnChangeBelonging.InvokeAsync();
     }
 
     /// <summary>

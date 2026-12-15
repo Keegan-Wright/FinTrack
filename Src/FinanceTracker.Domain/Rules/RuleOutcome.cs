@@ -34,6 +34,11 @@ public sealed record RuleOutcome(
     public RuleNote? Note { get; init; }
 
     /// <summary>
+    /// The household member it belongs to, null when no rule said.
+    /// </summary>
+    public RuleBelonging? Belonging { get; init; }
+
+    /// <summary>
     /// The rules that matched, in the order they ran, whether or not their actions changed anything.
     /// </summary>
     public IReadOnlyList<Guid> MatchedRuleIds { get; init; } = [];

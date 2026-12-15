@@ -53,9 +53,11 @@ internal static class HealthSums
     /// <param name="sums">What each month's transactions add up to.</param>
     /// <param name="easyAccess">What could be got at at each month's end.</param>
     /// <param name="byNeeds">Whether runway goes by needs, or else by all spending.</param>
+    /// <param name="householdIncome">The household's monthly income, 0 when no one's is known. A month's rates are
+    /// of this when it's more than the month's money in.</param>
     public static List<HealthMonth> Months(IReadOnlyList<PayPeriod> periods,
         IReadOnlyDictionary<PayPeriod, HealthMonthSums> sums, IReadOnlyDictionary<PayPeriod, decimal> easyAccess,
-        bool byNeeds)
+        bool byNeeds, decimal householdIncome = 0m)
     {
         List<HealthMonth> months = [];
         for (int index = 0; index < periods.Count; index++)
@@ -65,6 +67,7 @@ internal static class HealthSums
             decimal average = SpendingAverage(periods, sums, index, byNeeds);
             decimal flexible = month.Spent - month.Fixed;
             decimal balance = easyAccess.GetValueOrDefault(period);
+            decimal income = Math.Max(month.MoneyIn, householdIncome);
 
             months.Add(new HealthMonth
             {
@@ -73,8 +76,9 @@ internal static class HealthSums
                 Start = period.Start,
                 End = period.End,
                 MoneyIn = month.MoneyIn,
+                Income = income,
                 Saved = month.Saved,
-                SavingsRate = Percent(month.Saved, month.MoneyIn),
+                SavingsRate = Percent(month.Saved, income),
                 EasyAccess = balance,
                 SpendingAverage = average,
                 Runway = Runway(balance, average),
@@ -82,7 +86,8 @@ internal static class HealthSums
                 Flexible = flexible,
                 FixedShare = Percent(month.Fixed, month.Spent),
                 DebtPaid = month.DebtPaid,
-                DebtToIncome = Percent(month.DebtPaid, month.MoneyIn)
+                DebtToIncome = Percent(month.DebtPaid, income),
+                BillsToIncome = Percent(month.Fixed, income)
             });
         }
 

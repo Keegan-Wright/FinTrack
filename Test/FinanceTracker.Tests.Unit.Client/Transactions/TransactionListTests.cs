@@ -108,8 +108,9 @@ public class TransactionListTests : ComponentTestBase
         TransactionDebt? debt = null, List<TransactionSplitPart>? splits = null, Guid? id = null,
         string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null, DateOnly? returnBy = null,
         DateOnly? warrantyUntil = null, int documentCount = 0, List<DocumentKind>? documentKinds = null,
-        DateTime? at = null) => new()
+        DateTime? at = null, string? belongsTo = null) => new()
     {
+        BelongsToName = belongsTo,
         DocumentKinds = documentKinds ?? Enumerable.Repeat(DocumentKind.Receipt, documentCount).ToList(),
         ReturnBy = returnBy,
         WarrantyUntil = warrantyUntil,

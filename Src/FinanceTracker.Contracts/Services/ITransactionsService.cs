@@ -79,6 +79,16 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Says who in the household one of the user's transactions belongs to, or that it's the household's as a whole.
+    /// Just me leaves out one that belongs to someone else. Only the account's owner can say.
+    /// </summary>
+    /// <returns>The transaction as it is now.</returns>
+    /// <exception cref="InvalidOperationException">The user can't change a transaction with
+    /// <paramref name="transactionId"/>, or it's on someone else's account.</exception>
+    Task<Transaction> ChangeBelongingAsync(Guid transactionId, ChangeTransactionBelonging request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Says whether one of the user's transactions is savings interest earned, for their tax year. Saying what the
     /// bank's category says goes back to following it.
     /// </summary>

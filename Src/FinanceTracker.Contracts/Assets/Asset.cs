@@ -106,4 +106,17 @@ public class Asset
     /// </summary>
     [Description("What the user's payday allocation put into it, latest first")]
     public List<AssetPaydayItem> PaydayPayments { get; init; } = [];
+
+    /// <summary>
+    /// The household member the asset belongs to, null when it's the household's as a whole.
+    /// </summary>
+    [Description("The household member the asset belongs to, null when it's the household's as a whole")]
+    public Guid? BelongsToHouseholdMemberId { get; init; }
+
+    /// <summary>
+    /// Whether the asset shows in the user's chosen view, false for one Just me leaves out as it belongs to someone
+    /// else. Lists still give it, so it can be picked and named.
+    /// </summary>
+    [Description("Whether the asset shows in the user's chosen view, Just me leaving out what belongs to someone else")]
+    public bool IsInView { get; init; } = true;
 }

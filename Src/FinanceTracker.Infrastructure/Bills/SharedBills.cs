@@ -19,14 +19,14 @@ internal static class SharedBills
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
     /// <param name="view">Their accounts and those shared with them. A bill paid from one shared with changes allowed
-    /// can be changed. Just mine leaves out those chosen for them, as it does accounts.</param>
+    /// can be changed. Just me leaves out those chosen for them, as it does accounts.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static async Task<List<VisibleItem<DomainBill>>> ForAsync(FinanceTrackerContext context, Guid userId,
         AccountsInView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
         List<VisibleItem<DomainBill>> chosen = await SharedChosenItems.ForAsync(context, context.Bills, userId,
-            ShareItemType.Bill, view.IsJustMine, cancellationToken);
+            ShareItemType.Bill, view.IsJustMe, cancellationToken);
 
         // Paid from an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;

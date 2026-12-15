@@ -301,7 +301,8 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     }
 
     /// <summary>
-    /// Checks the household members the rule's split parts are for are the user's.
+    /// Checks the household members the rule's split parts are for, and who it says a transaction belongs to, are the
+    /// user's. A part for the user themselves is their own part, with no member, but a transaction can belong to them.
     /// </summary>
     /// <param name="context">The context to read through.</param>
     /// <param name="rule">The rule.</param>
@@ -310,25 +311,45 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     private async Task EnsureHouseholdMembersAreTheUsersAsync(FinanceTrackerContext context, SaveRule rule,
         CancellationToken cancellationToken)
     {
-        List<Guid> memberIds = rule.Actions
+        List<Guid> splitWith = MembersOf(rule, RuleActionType.SplitPart);
+
+        if (splitWith.Count > 0)
+        {
+            int owned = await context.HouseholdMembers.OwnedBy(UserId)
+                .CountAsync(x => !x.IsSelf && splitWith.Contains(x.Id), cancellationToken);
+
+            if (owned != splitWith.Count)
+            {
+                throw new DomainRuleException("A rule can only split with the user's own household.");
+            }
+        }
+
+        List<Guid> belongTo = MembersOf(rule, RuleActionType.BelongTo);
+
+        if (belongTo.Count > 0)
+        {
+            int owned = await context.HouseholdMembers.OwnedBy(UserId)
+                .CountAsync(x => belongTo.Contains(x.Id), cancellationToken);
+
+            if (owned != belongTo.Count)
+            {
+                throw new DomainRuleException("A transaction can only belong to someone in the user's household.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The household members the rule's <paramref name="type"/> actions name.
+    /// </summary>
+    /// <param name="rule">The rule.</param>
+    /// <param name="type">The kind of action.</param>
+    private static List<Guid> MembersOf(SaveRule rule, RuleActionType type) =>
+        rule.Actions
+            .Where(x => x.Type == type)
             .Select(static x => x.HouseholdMemberId)
             .OfType<Guid>()
             .Distinct()
             .ToList();
-
-        if (memberIds.Count == 0)
-        {
-            return;
-        }
-
-        int owned = await context.HouseholdMembers.OwnedBy(UserId)
-            .CountAsync(x => memberIds.Contains(x.Id), cancellationToken);
-
-        if (owned != memberIds.Count)
-        {
-            throw new DomainRuleException("A rule can only split with the user's own household.");
-        }
-    }
 
     /// <summary>
     /// Checks the bills the rule's actions pay are the user's.

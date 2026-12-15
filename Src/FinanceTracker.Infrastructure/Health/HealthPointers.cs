@@ -26,9 +26,14 @@ internal static class HealthPointers
     public const int DebtToIncomeOver = 36;
 
     /// <summary>
-    /// Bills over this percentage of spending are pointed out.
+    /// Bills over this percentage of spending are pointed out, only in a month with no money in to set them against.
     /// </summary>
     public const int FixedShareOver = 60;
+
+    /// <summary>
+    /// Bills over this percentage of income are pointed out.
+    /// </summary>
+    public const int BillsToIncomeOver = 50;
 
     /// <summary>
     /// How many months in a row something has to keep up to be pointed out.
@@ -74,7 +79,7 @@ internal static class HealthPointers
 
         if (last.SavingsRate < SavingsRateUnder)
         {
-            pointers.Add($"Saving under {SavingsRateUnder}% of money in");
+            pointers.Add($"Saving under {SavingsRateUnder}% of income");
         }
         else if (SavingLessThanUsual(months))
         {
@@ -83,10 +88,14 @@ internal static class HealthPointers
 
         if (last.DebtToIncome > DebtToIncomeOver)
         {
-            pointers.Add($"Debt payments over {DebtToIncomeOver}% of money in");
+            pointers.Add($"Debt payments over {DebtToIncomeOver}% of income");
         }
 
-        if (last.FixedShare > FixedShareOver)
+        if (last.BillsToIncome > BillsToIncomeOver)
+        {
+            pointers.Add($"Bills over {BillsToIncomeOver}% of income");
+        }
+        else if (last.BillsToIncome is null && last.FixedShare > FixedShareOver)
         {
             pointers.Add($"Bills over {FixedShareOver}% of spending");
         }

@@ -30,7 +30,7 @@ public class HealthApiTests : IntegrationTestBase
             await Assert.That(last.MoneyIn).IsEqualTo(2000m);
             await Assert.That(last.Flexible).IsEqualTo(500m);
             await Assert.That(last.SavingsRate).IsEqualTo(0);
-            await Assert.That(figures.Pointers).Contains("Saving under 10% of money in");
+            await Assert.That(figures.Pointers).Contains("Saving under 10% of income");
         }
     }
 

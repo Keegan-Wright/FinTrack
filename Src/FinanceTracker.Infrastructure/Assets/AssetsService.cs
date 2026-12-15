@@ -51,7 +51,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         // Their own and those shared with them, whichever view they chose, as with debts. Names are encrypted, so
         // they're ordered once decrypted
-        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
         List<Asset> contracts = await ToContractsAsync(context, assets, cancellationToken);
         foreach (Asset asset in contracts.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -83,6 +83,8 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
         added.ChooseIsa(asset.IsIsa);
+        await HouseholdBelonging.BelongToAsync(context, added, UserId, asset.BelongsToHouseholdMemberId,
+            cancellationToken);
         context.Assets.Add(added);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
@@ -107,6 +109,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         updated.ChangeKind(AssetMapper.ToDomain(asset.Kind));
         updated.ChangeReminder(asset.RemindEveryMonths);
         updated.ChooseIsa(asset.IsIsa);
+
+        await HouseholdBelonging.BelongToAsync(context, updated, UserId, asset.BelongsToHouseholdMemberId,
+            cancellationToken);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
         Logger.LogChanged(UserId, "updated", "asset", id);
@@ -288,7 +293,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
                     RuleName(ruleNames, x.AssetPayment!.RuleId)));
 
         DateOnly today = _timeProvider.Today;
-        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId));
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId,
+            HouseholdBelonging.IsInView(x.Asset, view, x.Visible.IsOwn)));
     }
 
     /// <summary>
@@ -338,7 +345,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
     private async Task<VisibleItem<DomainAsset>> VisibleAsync(FinanceTrackerContext context, Guid id,
         bool mustChange, CancellationToken cancellationToken)
     {
-        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMine: false,
+        List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
         VisibleItem<DomainAsset>? found = assets.SingleOrDefault(x => x.Item.Id == id);
         if (found is null || (mustChange && !found.CanChange))

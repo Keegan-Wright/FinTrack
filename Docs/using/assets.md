@@ -89,7 +89,7 @@ Your own assets are in your [backup](your-data.md#backup), but not those someone
 A home you own with someone can be shared with them. Under **Settings**, **Sharing**, open the person and tick the
 asset on the **Assets** tab:
 
-- **See** lets them see it and its values. It counts in their net worth too, unless they choose **Just mine**.
+- **See** lets them see it and its values. It counts in their net worth too, unless they choose **Just me**.
 - **Change** also lets them edit it and give it new values. They're reminded when it's due one, and you see what
   they changed under **Recent activity**.
 

@@ -107,7 +107,7 @@ public static class ApiRoutes
     public const string SharingPeople = "api/sharing/people";
 
     /// <summary>
-    /// <see cref="Services.ISharingService"/>'s Everyone or Just mine choice.
+    /// <see cref="Services.ISharingService"/>'s Including household or Just me choice.
     /// </summary>
     public const string SharingView = "api/sharing/view";
 

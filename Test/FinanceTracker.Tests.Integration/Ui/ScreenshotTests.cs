@@ -7,10 +7,12 @@ using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Tokens;
 using FinanceTracker.Contracts.Transactions;
 using CustomClassification = FinanceTracker.Domain.Classifications.CustomClassification;
+using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared;
+using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
@@ -404,6 +406,29 @@ public class ScreenshotTests : UiTestBase
             await Assert.That(File.Exists(reportFile)).IsTrue();
             await Assert.That(File.Exists(tagsFile)).IsTrue();
         }
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Household_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the household docs, the made up user with someone they live with and their income
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        await Scenario.Do(s => s.HouseholdMemberScenario.WithHouseholdMember("partner", user.Username,
+            static userId => new HouseholdMember(userId, "Sam", "Example", 2100m)));
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/HouseholdMembers");
+        await WaitUntilLoadedAsync(page);
+        await page.GetByText("Sam Example").WaitForAsync();
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"household-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
     }
 
     [Test]

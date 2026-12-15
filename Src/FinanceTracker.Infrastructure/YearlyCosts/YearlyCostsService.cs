@@ -51,10 +51,11 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        // As their view has them, Just me leaving out what belongs to someone else
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
         List<VisibleItem<CalendarEvent>> events = await SharedChosenItems.ForAsync(context, context.CalendarEvents,
-            UserId, ShareItemType.CalendarEvent, view.IsJustMine, cancellationToken);
+            UserId, ShareItemType.CalendarEvent, view.IsJustMe, cancellationToken);
 
         Dictionary<Guid, SavingsGoalContract> goals = await _savingsGoalsService
             .GetSavingsGoalsAsync(cancellationToken)

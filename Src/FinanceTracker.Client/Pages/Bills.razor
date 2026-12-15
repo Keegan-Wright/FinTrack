@@ -26,6 +26,7 @@
 <PageTitle>FinTrack - Bills</PageTitle>
 <PageHeader Title="Bills" Subtitle="What you're committed to paying, and whether it's been paid">
     <Actions>
+        <HouseholdViewSwitch/>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                    OnClick="@AddAsync">New bill
         </MudButton>
@@ -184,7 +185,7 @@
     /// was due in it, is only listed there.
     /// </summary>
     private List<Bill> Ended => (BillList ?? [])
-        .Where(x => x.EndedOn <= Today && !IsInMonth(x))
+        .Where(x => x.IsInView && x.EndedOn <= Today && !IsInMonth(x))
         .ToList();
 
     /// <summary>

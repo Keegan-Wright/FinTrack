@@ -66,6 +66,10 @@
                     }
                 </MudSelect>
             }
+            else if (Change == BulkChange.BelongTo)
+            {
+                <BelongsToSelect @bind-Value="_householdMemberId"/>
+            }
             else if (Change == BulkChange.ExpectMoneyBack)
             {
                 <MudTextField T="string" @bind-Value="_from" Label="Who from" MaxLength="@ExpectMoneyBack.MaxFromLength"
@@ -128,6 +132,7 @@
     private Guid _debtId;
     private Guid _assetId;
     private string? _from;
+    private Guid? _householdMemberId;
 
     /// <summary>
     /// Whether it has what it needs, a tag for tags.
@@ -147,6 +152,7 @@
         BulkChange.PayDebt => "Each one counts towards paying off the debt chosen.",
         BulkChange.PayIntoAsset => "Each one moves the value of the asset chosen.",
         BulkChange.ExpectMoneyBack => "FinTrack ticks each one off when the money comes in.",
+        BulkChange.BelongTo => "Just me leaves out what belongs to someone else.",
         _ => string.Empty
     };
 
@@ -194,7 +200,8 @@
             BillId = IdOrNone(_billId),
             DebtId = IdOrNone(_debtId),
             AssetId = IdOrNone(_assetId),
-            From = _from
+            From = _from,
+            HouseholdMemberId = _householdMemberId
         };
         MudDialog.Close(DialogResult.Ok(change));
     }

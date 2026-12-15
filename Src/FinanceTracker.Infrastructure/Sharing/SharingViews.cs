@@ -53,7 +53,7 @@ public sealed class SharingViews : ServiceBase<SharingService>, ISharingViews
     }
 
     /// <summary>
-    /// Their choice, and whether anything's shared with them whichever they chose.
+    /// Their choice, Including household unless they chose Just me.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -64,11 +64,6 @@ public sealed class SharingViews : ServiceBase<SharingService>, ISharingViews
 
         bool includesShared = settings?.IncludeShared ?? true;
 
-        bool hasShared = await context.Shares.AnyAsync(x =>
-            x.ItemType == ShareItemType.BankAccount && x.UserId != UserId &&
-            context.UserLinks.Any(l => l.Id == x.LinkId && l.Status == UserLinkStatus.Accepted &&
-                                       (l.UserId == UserId || l.InviteeId == UserId)), cancellationToken);
-
-        return new SharingView { IncludesShared = includesShared, HasSharedAccounts = hasShared };
+        return new SharingView { IncludesShared = includesShared };
     }
 }

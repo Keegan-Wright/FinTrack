@@ -448,7 +448,8 @@ public class PlanningSharingTests : InfrastructureTestBase
     private HouseholdMemberService Household(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<HouseholdMemberService>.Instance,
             new TransferMatchingService(CurrentUserFor(username), DbContextFactory,
-                NullLogger<TransferMatchingService>.Instance, UtcClock, TestMetrics.Unobserved));
+                NullLogger<TransferMatchingService>.Instance, UtcClock, TestMetrics.Unobserved),
+            new AccountScope(CurrentUserFor(username)));
 
     private ClassificationService Classifications(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<ClassificationService>.Instance, Scope(username),

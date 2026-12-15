@@ -1,7 +1,7 @@
 namespace FinanceTracker.Contracts.Sharing;
 
 /// <summary>
-/// Chooses Everyone or Just mine for the money views.
+/// Chooses Including household or Just me for the money views.
 /// </summary>
 public sealed record ChangeSharingView
 {

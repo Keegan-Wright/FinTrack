@@ -9,14 +9,14 @@ namespace FinanceTracker.Client.Components.Transactions;
 
 /// <summary>
 /// What a transaction is for and how it's tagged, the bill, subscription, debt and savings goals it pays or
-/// counts towards first, then whether it's split, its return and warranty dates, its documents, the user's tags, then
-/// the bank's classifications.
+/// counts towards first, then who it belongs to, whether it's split, its return and warranty dates, its documents, the
+/// user's tags, then the bank's classifications.
 /// </summary>
 public static class TransactionChips
 {
     /// <param name="transaction">The transaction.</param>
-    /// <param name="linksOnly">Only the bill, subscription, debt, asset, goals, split, return and warranty dates and
-    /// documents, for the compact phone list.</param>
+    /// <param name="linksOnly">Only the bill, subscription, debt, asset, goals, who it belongs to, split, return and
+    /// warranty dates and documents, for the compact phone list.</param>
     public static IReadOnlyList<TransactionChip> For(Transaction transaction, bool linksOnly = false)
     {
         List<TransactionChip> chips = [];
@@ -37,6 +37,13 @@ public static class TransactionChips
         }
 
         chips.AddRange(transaction.SavingsGoals.Select(Goal));
+
+        // On the phone list too, as Just me leaves it out for anyone else
+        if (transaction.BelongsToName is { } belongsTo)
+        {
+            chips.Add(new TransactionChip(belongsTo, TransactionChipKind.Tag, Icons.Material.Outlined.Person, null,
+                BelongsToTitle(belongsTo)));
+        }
 
         // On the phone list too, the amount shown there isn't all one thing
         if (transaction.Splits.Count > 0)
@@ -137,6 +144,20 @@ public static class TransactionChips
         string? href = asset.OwnerName is null ? $"Assets/{assetId}" : null;
         return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.Home, href,
             $"{AssetText.Direction(amount)} {name}, {reason}");
+    }
+
+    /// <summary>
+    /// What the chip for who a transaction belongs to says on hover, e.g. <c>Belongs to Sam Example</c>.
+    /// </summary>
+    /// <param name="belongsTo">Who it belongs to, "You" for the user.</param>
+    private static string BelongsToTitle(string belongsTo)
+    {
+        if (belongsTo == "You")
+        {
+            return "Belongs to you";
+        }
+
+        return $"Belongs to {belongsTo}";
     }
 
     /// <summary>

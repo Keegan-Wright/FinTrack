@@ -19,6 +19,9 @@ internal sealed class HouseholdMemberConfiguration : AggregateRootConfiguration<
         builder.Property(x => x.FirstName).Encrypted();
         builder.Property(x => x.LastName).Encrypted();
         builder.Property(x => x.MonthlyIncome).Encrypted();
+        builder.Property(x => x.IncomeFollowsPay).Encrypted();
+
+        builder.HasIndex(x => x.UserId).IsUnique().HasFilter("\"IsSelf\"").HasDatabaseName("IX_HouseholdMembers_Self");
 
         // One person per first and last name for each user in any case, see NameCheck
         string nameKey = builder.HasNameBlindIndex(x => x.FirstName, x => x.LastName);

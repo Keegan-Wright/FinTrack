@@ -200,8 +200,8 @@ public sealed class ApplicationState : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// The user switched between Everyone and Just mine, so the page showing refreshes what it shows as it does after a
-    /// sync, see <see cref="Synced"/>.
+    /// The user switched between Including household and Just me, so the page showing refreshes what it shows as it
+    /// does after a sync, see <see cref="Synced"/>.
     /// </summary>
     public Task NotifyViewChangedAsync() => NotifySyncedAsync();
 

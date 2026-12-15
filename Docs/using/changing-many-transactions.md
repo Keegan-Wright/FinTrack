@@ -22,6 +22,9 @@ Press **Change** and choose:
 - **Into or out of an asset**, or no asset. Only assets you can change are offered.
 - **Expecting money back**, for each payment's whole amount within 14 days, from whoever you say. Money in is left
   as it is.
+- **Who they belong to**, someone in your household or the household as a whole. Only your own accounts'
+  transactions change. It shows once there's someone else in your household, see
+  [Your household](household.md#who-things-belong-to).
 
 The dialog says how many it changes. Its button does it, such as **Tag 48**. Afterwards a message says how many
 changed, and how many were left as they were.

@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
@@ -56,6 +57,12 @@ public class PaySyncService : ServiceBase<PaySyncService>, IPaySyncService
         {
             schedule.Update(detected);
         }
+
+        // The user's own income follows their pay until they give one themselves
+        HouseholdMember? self = await context.HouseholdMembers.OwnedBy(UserId)
+            .SingleOrDefaultAsync(static x => x.IsSelf, cancellationToken);
+
+        self?.FollowPay(schedule.Amount);
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogSyncedPay(UserId, detected.Count, schedule.PayDays.Count, schedule.IsChosen, schedule.IsOff);

@@ -19,8 +19,10 @@ internal static class SavingsGoalMapper
     /// <param name="sharedBy">Whoever shares it with the user, null when it's theirs.</param>
     /// <param name="canChange">Whether the user can edit it.</param>
     /// <param name="tagNames">The user's tag names, by id.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     public static SavingsGoal ToContract(DomainSavingsGoal goal, SavingsGoalProgress progress, string? accountName,
-        string? sharedBy = null, bool canChange = true, Dictionary<Guid, string>? tagNames = null) =>
+        string? sharedBy = null, bool canChange = true, Dictionary<Guid, string>? tagNames = null,
+        bool isInView = true) =>
         new()
         {
             Id = goal.Id,
@@ -42,7 +44,9 @@ internal static class SavingsGoalMapper
             OnTrack = progress.OnTrack,
             SharedBy = sharedBy,
             CanChange = canChange,
-            TagNames = tagNames ?? []
+            TagNames = tagNames ?? [],
+            BelongsToHouseholdMemberId = goal.BelongsToHouseholdMemberId,
+            IsInView = isInView
         };
 
     public static DomainSavingsGoalSource ToDomain(SavingsGoalSource source) =>

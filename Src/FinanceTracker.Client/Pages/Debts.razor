@@ -20,6 +20,7 @@
 <PageTitle>FinTrack - Debts</PageTitle>
 <PageHeader Title="Debts" Subtitle="What you owe, and when you'll have paid it off">
     <Actions>
+        <HouseholdViewSwitch/>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
                    OnClick="@AddAsync">New debt
         </MudButton>
@@ -143,7 +144,8 @@
     {
         await base.OnInitializedAsync();
         DebtList = await LoadOnceAsync(DebtList, "Loading your debts", cancellationToken =>
-            DebtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+            DebtsService.GetDebtsAsync(cancellationToken).Where(static x => x.IsInView)
+                .ToListAsync(cancellationToken).AsTask());
         Accounts = await LoadOnceAsync(Accounts, "Loading your debts", cancellationToken =>
             TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
@@ -154,7 +156,8 @@
     /// </summary>
     protected override async Task OnSyncedAsync()
     {
-        DebtList = await DebtsService.GetDebtsAsync(PageCancellation).ToListAsync(PageCancellation);
+        DebtList = await DebtsService.GetDebtsAsync(PageCancellation)
+            .Where(static x => x.IsInView).ToListAsync(PageCancellation);
         Accounts = await TransactionsService.GetAccountsForTransactionFiltersAsync(PageCancellation)
             .ToListAsync(PageCancellation);
     }
@@ -236,7 +239,8 @@
         {
             SetLoadingState(true, "Saving");
             await change();
-            DebtList = await DebtsService.GetDebtsAsync(PageCancellation).ToListAsync(PageCancellation);
+            DebtList = await DebtsService.GetDebtsAsync(PageCancellation)
+                .Where(static x => x.IsInView).ToListAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }
         catch (NameTakenException ex)

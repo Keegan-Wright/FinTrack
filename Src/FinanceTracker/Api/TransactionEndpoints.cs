@@ -75,6 +75,12 @@ public static class TransactionEndpoints
                     ITransactionsService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.UnsplitAsync(id, cancellationToken)));
 
+            // Null makes it the household's as a whole
+            transactions.MapPut("{id:guid}/belongs-to", async Task<Ok<Transaction>> (Guid id,
+                    ChangeTransactionBelonging request, ITransactionsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.ChangeBelongingAsync(id, request, cancellationToken)));
+
             // A blank note clears it
             transactions.MapPut("{id:guid}/note", async Task<Ok<Transaction>> (Guid id,
                         ChangeTransactionNote request, ITransactionsService service,
