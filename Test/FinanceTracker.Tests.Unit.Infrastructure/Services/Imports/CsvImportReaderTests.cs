@@ -77,8 +77,8 @@ public class CsvImportReaderTests : UnitTestBase
 
         string text = """
             Transaction Date,Transaction Type,Sort Code,Account Number,Transaction Description,Debit Amount,Credit Amount,Balance,
-            14/12/2026,DEB,'00-00-00,12345678,COFFEE SHOP,70.18,,24.04
-            14/12/2026,TFR,'00-00-00,12345678,EXAMPLE LTD,,70.00,94.22
+            03/12/2026,DEB,'00-00-00,12345678,COFFEE SHOP,12.50,,987.50
+            05/12/2026,TFR,'00-00-00,12345678,EXAMPLE LTD,,1500.00,2487.50
             """;
 
         // Act
@@ -96,7 +96,7 @@ public class CsvImportReaderTests : UnitTestBase
                 .IsEqualTo(((int?)0, (int?)4, (int?)null, (int?)5, (int?)6));
 
             await Assert.That(reading.Rows.Select(static x => (x.Description, x.Amount)))
-                .IsEquivalentTo([("COFFEE SHOP", -70.18m), ("EXAMPLE LTD", 70.00m)]);
+                .IsEquivalentTo([("COFFEE SHOP", -12.50m), ("EXAMPLE LTD", 1500.00m)]);
 
             await Assert.That(reading.Problems).IsEmpty();
         }
@@ -109,8 +109,8 @@ public class CsvImportReaderTests : UnitTestBase
         using CultureScope scope = new("en-GB");
 
         string text = """
-            14/12/2026,DEB,COFFEE SHOP ON THE HIGH STREET,70.18,,24.04
-            14/12/2026,TFR,EXAMPLE LTD,,70.00,94.22
+            03/12/2026,DEB,COFFEE SHOP ON THE HIGH STREET,12.50,,987.50
+            05/12/2026,TFR,EXAMPLE LTD,,1500.00,2487.50
             """;
 
         // Act
@@ -122,7 +122,7 @@ public class CsvImportReaderTests : UnitTestBase
             await Assert.That((reading.Options!.Amount, reading.Options.MoneyOut, reading.Options.MoneyIn))
                 .IsEqualTo(((int?)null, (int?)3, (int?)4));
 
-            await Assert.That(reading.Rows.Select(static x => x.Amount)).IsEquivalentTo([-70.18m, 70.00m]);
+            await Assert.That(reading.Rows.Select(static x => x.Amount)).IsEquivalentTo([-12.50m, 1500.00m]);
         }
     }
 
@@ -148,6 +148,36 @@ public class CsvImportReaderTests : UnitTestBase
             await Assert.That(reading.Options!.Description).IsEqualTo(2);
             await Assert.That(reading.Options.Reference).IsEqualTo(0);
             await Assert.That(reading.Rows).Count().IsEqualTo(3);
+        }
+    }
+
+    [Test]
+    public async Task Read_AStatusColumn_LeavesOutThosePendingOrThatDidntGoThrough()
+    {
+        // Arrange
+        using CultureScope scope = new("en-GB");
+
+        string text = """
+            Type,Started Date,Description,Amount,State
+            CARD_PAYMENT,01/12/2026,COFFEE SHOP,-3.50,COMPLETED
+            CARD_PAYMENT,02/12/2026,BOOK SHOP,-12.00,PENDING
+            CARD_PAYMENT,03/12/2026,CINEMA,-18.00,REVERTED
+            CARD_PAYMENT,04/12/2026,SUPERMARKET,-45.10,
+            """;
+
+        // Act
+        ImportReading reading = CsvImportReader.Read(text, null);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(reading.Options!.Status).IsEqualTo(4);
+
+            await Assert.That(reading.Rows.Select(static x => x.Description))
+                .IsEquivalentTo(["COFFEE SHOP", "SUPERMARKET"]);
+
+            await Assert.That(reading.Problems.Select(static x => (x.Line, x.Reason)))
+                .IsEquivalentTo([(3, "It's still pending"), (4, "It didn't go through")]);
         }
     }
 

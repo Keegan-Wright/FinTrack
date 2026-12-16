@@ -32,6 +32,7 @@
 
                     @if (preview.RowCount > 0)
                     {
+                        <MudText Typo="Typo.body2">@ImportText.Matching(preview)</MudText>
                         <div class="ft-import__totals">
                             <div>
                                 <div class="ft-label">Money in</div>
@@ -75,6 +76,10 @@
                                                     Value="@columns.Reference" NoneLabel="No reference"
                                                     HelperText="The bank's own id for each, if it has one"
                                                     ValueChanged="@(x => ChangeAsync(o => o.Reference = x))"/>
+                                <ImportColumnSelect Label="Status" Names="@preview.ColumnNames"
+                                                    Value="@columns.Status" NoneLabel="No status"
+                                                    HelperText="@StatusHelp"
+                                                    ValueChanged="@(x => ChangeAsync(o => o.Status = x))"/>
                             </div>
 
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">The first rows as they are</MudText>
@@ -137,13 +142,25 @@
                         </section>
                     }
 
+                    @if (preview.LooksReversed)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true"
+                                  ContentAlignment="HorizontalAlignment.Start">
+                            <div class="ft-import__reversed">
+                                <span>Money in and out look the wrong way round.</span>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Outlined.SwapVert"
+                                           OnClick="@TurnRoundAsync">
+                                    Turn them round
+                                </MudButton>
+                            </div>
+                        </MudAlert>
+                    }
+
                     @if (preview.ProblemCount > 0)
                     {
-                        <section aria-label="Rows that can't be read">
+                        <section aria-label="Rows left out">
                             <MudText Typo="Typo.subtitle2">@ProblemsTitle(preview)</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                These would be left out.
-                            </MudText>
                             <div class="ft-list">
                                 @foreach (ImportProblem problem in preview.Problems)
                                 {
@@ -172,6 +189,12 @@
                                             <MudText Typo="Typo.caption" Class="mud-text-secondary">
                                                 @row.Date.ToString("d MMM yyyy")
                                             </MudText>
+                                            @if (row.Match is { } match)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="@MatchClass(match)">
+                                                    @ImportText.MatchText(match)
+                                                </MudText>
+                                            }
                                         </div>
                                         <div class="ft-list__end">
                                             <MoneyText Value="@row.Amount" Signed="true"/>
@@ -191,6 +214,8 @@
 </MudDialog>
 
 @code {
+
+    private const string StatusHelp = "Those still pending or that didn't go through are left out";
 
     private readonly CancellationTokenSource _cts = new();
 
@@ -254,6 +279,12 @@
     });
 
     /// <summary>
+    /// Turns money in and out round, as they look the wrong way round.
+    /// </summary>
+    private Task TurnRoundAsync() =>
+        ChangeAsync(static options => options.MoneyOutIsPositive = !options.MoneyOutIsPositive);
+
+    /// <summary>
     /// Chooses the day's column, its format worked out again from it.
     /// </summary>
     /// <param name="column">The column, null for none.</param>
@@ -315,19 +346,26 @@
     }
 
     /// <summary>
-    /// e.g. 3 rows can't be read, or the first 50 of 120.
+    /// e.g. 3 rows are left out.
     /// </summary>
     /// <param name="preview">What the file reads as.</param>
     private static string ProblemsTitle(ImportPreview preview)
     {
-        string where = preview.Format == ImportFormat.Csv ? "rows" : "transactions";
+        string one = "row";
+        string many = "rows";
+
+        if (preview.Format != ImportFormat.Csv)
+        {
+            one = "transaction";
+            many = "transactions";
+        }
 
         if (preview.ProblemCount == 1)
         {
-            return $"1 of the {where} can't be read";
+            return $"1 {one} is left out";
         }
 
-        return $"{preview.ProblemCount} {where} can't be read";
+        return $"{preview.ProblemCount} {many} are left out";
     }
 
     /// <summary>
@@ -357,6 +395,20 @@
         }
 
         return preview.SampleLines;
+    }
+
+    /// <summary>
+    /// How a row's match stands out, one only possibly here in the warning colour.
+    /// </summary>
+    /// <param name="match">What the row matched.</param>
+    private static string MatchClass(ImportMatch match)
+    {
+        if (match.Kind == ImportMatchKind.Possible)
+        {
+            return "mud-warning-text";
+        }
+
+        return "mud-text-secondary";
     }
 
     /// <summary>
@@ -394,6 +446,11 @@
         if (columns.Reference == column)
         {
             return "Reference";
+        }
+
+        if (columns.Status == column)
+        {
+            return "Status";
         }
 
         return null;

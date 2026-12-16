@@ -4,9 +4,11 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure.Imports;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Tests.Unit.Shared;
+using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -16,6 +18,8 @@ public class ImportsServiceTests : InfrastructureTestBase
 {
     private const string Username = "primary";
     private const string OtherUsername = "secondary";
+
+    private static readonly DateTime Now = new(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
 
     [Before(Test)]
     public async Task SeedAsync()
@@ -109,11 +113,84 @@ public class ImportsServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task PreviewImportAsync_MatchesTransactionsAlreadyInTheAccount()
+    {
+        // Arrange
+        using CultureScope scope = new("en-GB");
+
+        await Scenario.Do(s => s.TransactionScenario.WithTransactions("current",
+        [
+            Synced("tx-1", "Coffee Shop Ltd", -12.50m, new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc)),
+            Synced("tx-2", "Something else", -8.00m, new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc)),
+            Synced("tx-3", "PHONE CO", -20.00m, new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc))
+        ]));
+
+        string csv = """
+            Date,Description,Amount
+            03/12/2026,COFFEE SHOP,-12.50
+            03/12/2026,BOOK SHOP,-8.00
+            30/11/2026,PHONE CO,-20.00
+            """;
+
+        // Act
+        ImportPreview preview = await PreviewAsync("current", csv);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(preview.Rows.Select(static x => (x.Description, x.Match?.Kind, x.Match?.Description)))
+                .IsEquivalentTo(
+                [
+                    ("COFFEE SHOP", (ImportMatchKind?)ImportMatchKind.Same, "Coffee Shop Ltd"),
+                    ("BOOK SHOP", ImportMatchKind.Possible, "Something else"),
+                    ("PHONE CO", null, null)
+                ]);
+
+            await Assert.That((preview.AlreadyHereCount, preview.PossiblyHereCount)).IsEqualTo((1, 1));
+            await Assert.That(preview.LooksReversed).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task PreviewImportAsync_ACardFileMostlyMoneyIn_LooksReversed()
+    {
+        // Arrange
+        using CultureScope scope = new("en-GB");
+
+        string csv = """
+            Date,Description,Amount
+            01/12/2026,COFFEE SHOP,3.50
+            02/12/2026,BOOK SHOP,12.00
+            03/12/2026,FUEL STATION,60.00
+            04/12/2026,SUPERMARKET,45.10
+            05/12/2026,CINEMA,18.00
+            06/12/2026,PAYMENT RECEIVED,-100.00
+            """;
+
+        // Act
+        ImportPreview preview = await PreviewAsync("card", csv);
+
+        // Assert
+        await Assert.That(preview.LooksReversed).IsTrue();
+    }
+
+    private static TransactionDetails Synced(string externalId, string description, decimal amount,
+        DateTime occurredAt) =>
+        new TransactionDetailsFaker().Generate() with
+        {
+            ExternalId = externalId,
+            Description = description,
+            Amount = amount,
+            OccurredAt = occurredAt,
+            Metadata = TransactionMetadata.None
+        };
+
     private Task<ImportPreview> PreviewAsync(string accountName, string content) =>
         BuildSubject(Username).PreviewImportAsync(Scenario.AccountMappings[accountName], "file.csv",
             new MemoryStream(Encoding.UTF8.GetBytes(content)), null, CancellationToken);
 
     private ImportsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<ImportsService>.Instance,
-            new AccountScope(CurrentUserFor(username)));
+            new AccountScope(CurrentUserFor(username)), new FixedTimeProvider(Now, TimeZoneInfo.Utc));
 }

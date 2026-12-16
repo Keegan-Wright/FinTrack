@@ -85,14 +85,33 @@ public class ImportPreview
     public decimal MoneyOut { get; init; }
 
     /// <summary>
-    /// How many lines can't be read as a transaction.
+    /// How many of its transactions are already in FinTrack, imported before or the same as one synced.
     /// </summary>
-    [Description("How many lines can't be read")]
+    [Description("How many of its transactions are already in FinTrack")]
+    public int AlreadyHereCount { get; init; }
+
+    /// <summary>
+    /// How many of its transactions might already be in FinTrack, one with the same amount and day but another name.
+    /// </summary>
+    [Description("How many of its transactions might already be in FinTrack")]
+    public int PossiblyHereCount { get; init; }
+
+    /// <summary>
+    /// Whether money in and out look the wrong way round. More of the transactions match ones already here when
+    /// turned round, or for a card, most of them are money in. Only when the way round can be changed.
+    /// </summary>
+    [Description("Whether money in and out look the wrong way round")]
+    public bool LooksReversed { get; init; }
+
+    /// <summary>
+    /// How many lines are left out, as they can't be read or, by their status, didn't go through or are pending.
+    /// </summary>
+    [Description("How many lines are left out")]
     public int ProblemCount { get; init; }
 
     /// <summary>
-    /// The first lines that can't be read, at most <see cref="MaxProblems"/>.
+    /// The first lines left out, at most <see cref="MaxProblems"/>.
     /// </summary>
-    [Description("The first lines that can't be read, and why")]
+    [Description("The first lines left out, and why")]
     public List<ImportProblem> Problems { get; init; } = [];
 }

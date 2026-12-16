@@ -81,3 +81,11 @@
 .ft-import__used .ft-import__use {
     color: var(--mud-palette-primary);
 }
+
+/* The hint and its button side by side, the button under it on a phone */
+.ft-import__reversed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}

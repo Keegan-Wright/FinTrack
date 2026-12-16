@@ -75,6 +75,79 @@ public class ImportDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task SomeAlreadyHere_SaysHowManyAndWhatEachMatched()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        ImportPreview preview = Preview();
+
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            DateFormats = preview.DateFormats,
+            RowCount = 3,
+            AlreadyHereCount = 1,
+            PossiblyHereCount = 1,
+            Rows =
+            [
+                Row("COFFEE SHOP", new ImportMatch
+                {
+                    Kind = ImportMatchKind.Same, Date = new DateOnly(2026, 12, 3), Description = "Coffee Shop Ltd"
+                }),
+                Row("BOOK SHOP", new ImportMatch
+                {
+                    Kind = ImportMatchKind.Possible, Date = new DateOnly(2026, 12, 2), Description = "Something"
+                }),
+                Row("CINEMA", null)
+            ]
+        });
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.Markup).Contains("1 new, 1 already here and 1 possibly here");
+            await Assert.That(_dialogs.Markup).Contains("Already here as Coffee Shop Ltd on 3 Dec 2026");
+            await Assert.That(_dialogs.Markup).Contains("Possibly here as Something on 2 Dec 2026");
+        }
+    }
+
+    [Test]
+    public async Task LooksReversed_TurnThemRound_ReadsTheFileAgainTheOtherWay()
+    {
+        // Arrange
+        ImportPreview preview = Preview();
+
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            DateFormats = preview.DateFormats,
+            RowCount = preview.RowCount,
+            Rows = preview.Rows,
+            LooksReversed = true
+        });
+
+        await OpenAsync();
+
+        // Act
+        await _dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Turn them round").ClickAsync(new());
+        _dialogs.WaitForState(() => _asked.Count > 1);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.Markup).Contains("Money in and out look the wrong way round.");
+            await Assert.That(_asked[1]!.MoneyOutIsPositive).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task ColumnChosen_ReadsTheFileAgainWithIt()
     {
         // Arrange
@@ -133,7 +206,7 @@ public class ImportDialogTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(_dialogs.Markup).Contains("1 of the rows can't be read");
+            await Assert.That(_dialogs.Markup).Contains("1 row is left out");
             await Assert.That(_dialogs.Markup).Contains("Row 3 · Its amount can't be read");
         }
     }
@@ -152,6 +225,15 @@ public class ImportDialogTests : ComponentTestBase
         // Assert
         await Assert.That(_dialogs.Markup).Contains("The file is empty.");
     }
+
+    private static ImportRow Row(string description, ImportMatch? match) => new()
+    {
+        Line = 2,
+        Date = new DateOnly(2026, 12, 3),
+        Description = description,
+        Amount = -12.50m,
+        Match = match
+    };
 
     private static ImportPreview Preview() => new()
     {
@@ -200,6 +282,9 @@ public class ImportDialogTests : ComponentTestBase
                     To = preview.To,
                     MoneyIn = preview.MoneyIn,
                     MoneyOut = preview.MoneyOut,
+                    AlreadyHereCount = preview.AlreadyHereCount,
+                    PossiblyHereCount = preview.PossiblyHereCount,
+                    LooksReversed = preview.LooksReversed,
                     ProblemCount = preview.ProblemCount,
                     Problems = preview.Problems
                 };
@@ -221,6 +306,7 @@ public class ImportDialogTests : ComponentTestBase
             MoneyIn = options.MoneyIn,
             MoneyOut = options.MoneyOut,
             Reference = options.Reference,
+            Status = options.Status,
             DateFormat = options.DateFormat,
             MoneyOutIsPositive = options.MoneyOutIsPositive
         };

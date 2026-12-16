@@ -37,6 +37,8 @@ internal static partial class CsvColumnGuess
     private static readonly string[] ReferenceNames =
         ["reference", "ref", "transaction reference", "transaction id", "id"];
 
+    private static readonly string[] StatusNames = ["state", "status", "transaction status"];
+
     /// <summary>
     /// The columns of a CSV's lines.
     /// </summary>
@@ -101,7 +103,8 @@ internal static partial class CsvColumnGuess
             Amount = amount,
             MoneyIn = moneyIn,
             MoneyOut = moneyOut,
-            Reference = Find(names, ReferenceNames, used)
+            Reference = Find(names, ReferenceNames, used),
+            Status = Find(names, StatusNames, used)
         };
     }
 
@@ -143,7 +146,8 @@ internal static partial class CsvColumnGuess
             Amount = amount,
             MoneyIn = moneyIn,
             MoneyOut = moneyOut,
-            Reference = known.Reference
+            Reference = known.Reference,
+            Status = known.Status
         };
     }
 

@@ -48,6 +48,74 @@ public static class ImportText
         today.ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// How many are already in FinTrack and how many are new, e.g. 34 new, 5 already here and 1 possibly here.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    public static string Matching(ImportPreview preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+
+        int newCount = preview.RowCount - preview.AlreadyHereCount - preview.PossiblyHereCount;
+
+        if (newCount == preview.RowCount)
+        {
+            return "All new";
+        }
+
+        if (preview.AlreadyHereCount == preview.RowCount)
+        {
+            return "All already here";
+        }
+
+        if (preview.PossiblyHereCount == preview.RowCount)
+        {
+            return "All possibly here";
+        }
+
+        List<string> parts = [];
+
+        if (newCount > 0)
+        {
+            parts.Add($"{Count(newCount)} new");
+        }
+
+        if (preview.AlreadyHereCount > 0)
+        {
+            parts.Add($"{Count(preview.AlreadyHereCount)} already here");
+        }
+
+        if (preview.PossiblyHereCount > 0)
+        {
+            parts.Add($"{Count(preview.PossiblyHereCount)} possibly here");
+        }
+
+        return string.Join(", ", parts[..^1]) + " and " + parts[^1];
+    }
+
+    /// <summary>
+    /// What a row matched, e.g. Already here as COFFEE SHOP on 3 Dec 2026, or Imported before.
+    /// </summary>
+    /// <param name="match">What it matched.</param>
+    public static string MatchText(ImportMatch match)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+
+        if (match.Kind == ImportMatchKind.ImportedBefore)
+        {
+            return "Imported before";
+        }
+
+        string day = match.Date.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+        if (match.Kind == ImportMatchKind.Same)
+        {
+            return $"Already here as {match.Description} on {day}";
+        }
+
+        return $"Possibly here as {match.Description} on {day}";
+    }
+
+    /// <summary>
     /// How many transactions and the days they cover, e.g. 1,204 transactions, 3 Jan 2021 to 28 Feb 2024.
     /// </summary>
     /// <param name="preview">What the file reads as.</param>
@@ -62,8 +130,14 @@ public static class ImportText
 
         string count = preview.RowCount == 1
             ? "1 transaction"
-            : $"{preview.RowCount.ToString("N0", CultureInfo.CurrentCulture)} transactions";
+            : $"{Count(preview.RowCount)} transactions";
 
         return $"{count}, {preview.From:d MMM yyyy} to {preview.To:d MMM yyyy}";
     }
+
+    /// <summary>
+    /// A count as the user reads it, e.g. 1,204.
+    /// </summary>
+    /// <param name="count">The count.</param>
+    private static string Count(int count) => count.ToString("N0", CultureInfo.CurrentCulture);
 }

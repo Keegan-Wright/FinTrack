@@ -52,6 +52,13 @@ public class ImportOptions
     public int? Reference { get; set; }
 
     /// <summary>
+    /// The column saying whether each transaction went through, e.g. Completed, Pending or Reverted. Those still
+    /// pending or that didn't go through are left out.
+    /// </summary>
+    [Description("The column saying whether each went through, counted from 0")]
+    public int? Status { get; set; }
+
+    /// <summary>
     /// How the days are written, e.g. <c>dd/MM/yyyy</c>, null to work it out from the file.
     /// </summary>
     [Description("How the days are written, e.g. dd/MM/yyyy")]

@@ -21,6 +21,12 @@ internal static class CsvImportReader
     /// </summary>
     private const int MaxLineSize = 64 * 1024;
 
+    /// <summary>
+    /// Statuses saying a transaction didn't go through.
+    /// </summary>
+    private static readonly HashSet<string> DidntGoThrough =
+        new(["reverted", "declined", "failed", "cancelled", "canceled", "refused", "rejected"], StringComparer.Ordinal);
+
     private static readonly CsvReaderOptions ReaderOptions = new()
     {
         HasHeader = false,
@@ -159,6 +165,13 @@ internal static class CsvImportReader
             return "Its day can't be read";
         }
 
+        string? statusProblem = StatusProblem(line.Field(options.Status));
+
+        if (statusProblem is not null)
+        {
+            return statusProblem;
+        }
+
         string? amountProblem = TryReadAmount(line, options, out decimal amount);
 
         if (amountProblem is not null)
@@ -183,6 +196,33 @@ internal static class CsvImportReader
             Amount = amount,
             Reference = reference.Length > 0 ? reference : null
         };
+        return null;
+    }
+
+    /// <summary>
+    /// Why a line is left out by its status, when it's still pending or didn't go through, e.g. Revolut's
+    /// <c>PENDING</c>, <c>REVERTED</c> or <c>DECLINED</c>. Null for any other status, or none.
+    /// </summary>
+    /// <param name="status">The line's status.</param>
+    private static string? StatusProblem(string status)
+    {
+        if (status.Length == 0)
+        {
+            return null;
+        }
+
+        string word = status.Trim().ToLowerInvariant();
+
+        if (word == "pending")
+        {
+            return "It's still pending";
+        }
+
+        if (DidntGoThrough.Contains(word))
+        {
+            return "It didn't go through";
+        }
+
         return null;
     }
 
@@ -289,6 +329,7 @@ internal static class CsvImportReader
         MoneyIn = options.MoneyIn,
         MoneyOut = options.MoneyOut,
         Reference = options.Reference,
+        Status = options.Status,
         DateFormat = dateFormat,
         MoneyOutIsPositive = options.MoneyOutIsPositive
     };

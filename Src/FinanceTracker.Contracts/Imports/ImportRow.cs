@@ -36,4 +36,10 @@ public class ImportRow
     /// </summary>
     [Description("The bank's reference for it")]
     public string? Reference { get; init; }
+
+    /// <summary>
+    /// The transaction already in FinTrack it looks to be, null when it looks new.
+    /// </summary>
+    [Description("The transaction already in FinTrack it looks to be, null when it looks new")]
+    public ImportMatch? Match { get; set; }
 }
