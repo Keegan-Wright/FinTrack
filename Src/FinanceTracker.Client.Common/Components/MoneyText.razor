@@ -1,6 +1,6 @@
 @* An amount of money in tabular figures, so amounts line up. With Signed set money in shows green and money out
    red, in the MoneyColours the charts and PDFs use. *@
-<MudText Typo="Typo" Color="@ResolvedColor" Inline="Inline" Class="@CssClass">@CurrencyFormatter.Format(Value)</MudText>
+<MudText Typo="Typo" Color="@ResolvedColor" Inline="Inline" Class="@CssClass">@CurrencyFormatter.Format(Value, Currency)</MudText>
 
 @code {
 
@@ -8,6 +8,11 @@
     /// The amount.
     /// </summary>
     [Parameter, EditorRequired] public decimal Value { get; set; }
+
+    /// <summary>
+    /// Its ISO currency code, null for the app's. Another currency shows with its code, e.g. EUR 12.50.
+    /// </summary>
+    [Parameter] public string? Currency { get; set; }
 
     /// <summary>
     /// The text style, body text by default.

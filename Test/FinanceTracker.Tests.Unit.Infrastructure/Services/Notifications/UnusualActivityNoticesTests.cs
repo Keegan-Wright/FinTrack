@@ -68,6 +68,22 @@ public class UnusualActivityNoticesTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task Notify_BankChargeInAnotherCurrency_SaysItInThatCurrency()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        await WithPaymentAsync("fee", "MONTHLY ACCOUNT FEE", -2.5m, Now.AddDays(-1), currency: "EUR");
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BankCharge, Arg.Any<string>(),
+            "EUR 2.50 charged by your bank", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Notify_BillYouEndedCharging_SaysItsName()
     {
         // Arrange
@@ -107,7 +123,7 @@ public class UnusualActivityNoticesTests : InfrastructureTestBase
     }
 
     private Task<TestingScenario> WithPaymentAsync(string name, string description, decimal amount,
-        DateTime occurredAt)
+        DateTime occurredAt, string currency = "GBP")
     {
         TransactionDetails details = new TransactionDetailsFaker().Generate() with
         {
@@ -116,6 +132,7 @@ public class UnusualActivityNoticesTests : InfrastructureTestBase
             Category = "PURCHASE",
             ProviderClassifications = [],
             Amount = amount,
+            Currency = currency,
             OccurredAt = occurredAt,
             IsPending = false,
             LabelledAsTransfer = false

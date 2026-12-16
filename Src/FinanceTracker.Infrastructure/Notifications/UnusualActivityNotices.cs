@@ -75,7 +75,7 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
         foreach (BankTransaction charge in fresh.Where(UnusualActivityChecker.IsBankCharge))
         {
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BankCharge, $"bank-charge:{charge.Id:N}",
-                $"{NoticeText.Money(-charge.Amount)} charged by your bank", "Your bank charged you",
+                $"{NoticeText.Money(-charge.Amount, charge.Currency)} charged by your bank", "Your bank charged you",
                 $"{charge.Description}{From(charge, accountNames)} on " +
                 $"{NoticeText.Day(charge.OccurredAt.LocalDayIn(timeZone))}.", Link(charge, timeZone),
                 cancellationToken);
@@ -90,7 +90,7 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
 
             await _notifier.NotifyWithAmountsAsync(NotificationKind.EndedBillCharged,
                 $"ended-bill-charged:{payment.Id:N}",
-                $"{bill.Name} charged {NoticeText.Money(-payment.Amount)} after you ended it",
+                $"{bill.Name} charged {NoticeText.Money(-payment.Amount, payment.Currency)} after you ended it",
                 $"{bill.Name} charged after you ended it",
                 $"Paid{From(payment, accountNames)} on {NoticeText.Day(payment.OccurredAt.LocalDayIn(timeZone))}, " +
                 $"after it ended on {NoticeText.Day(bill.EndedOn!.Value)}. Check it's cancelled.",
@@ -118,7 +118,7 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
         TransactionFilterLink link = new() { From = firstDay, To = secondDay, Text = second.Description };
         await _notifier.NotifyWithAmountsAsync(NotificationKind.PossibleDuplicate,
             $"possible-duplicate:{first.Id:N}:{second.Id:N}",
-            $"{NoticeText.Money(-second.Amount)} to {second.Description} may have been charged twice",
+            $"{NoticeText.Money(-second.Amount, second.Currency)} to {second.Description} may have been charged twice",
             $"A payment to {second.Description} may have been charged twice",
             $"Paid{From(second, accountNames)} {when}. If it's right, mark this read.",
             $"{TransactionNotices.TransactionsLink}{link.Write()}", cancellationToken);

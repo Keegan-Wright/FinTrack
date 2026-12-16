@@ -74,7 +74,7 @@
                            OnClick="@(() => _parts.Add(new SplitPartDraft()))">Add a part
                 </MudButton>
                 <MudText Typo="Typo.body2" Color="@RemainingColor" Class="ft-split__remaining" role="status">
-                    @SplitText.RemainingText(Remaining)
+                    @SplitText.RemainingText(Remaining, Transaction.Currency)
                 </MudText>
             </div>
 
@@ -166,7 +166,8 @@
         {
             string direction = Transaction.Amount < 0 ? "out" : "in";
             string day = Transaction.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
-            return $"{CurrencyFormatter.Format(Math.Abs(Transaction.Amount))} {direction} on {day}.";
+            string amount = CurrencyFormatter.Format(Math.Abs(Transaction.Amount), Transaction.Currency);
+            return $"{amount} {direction} on {day}.";
         }
     }
 

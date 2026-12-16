@@ -92,12 +92,13 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
             }
 
             string paidOn = $"Paid{from} on {NoticeText.Day(transaction.OccurredAt.LocalDayIn(timeZone))}";
+            string paid = NoticeText.Money(-transaction.Amount, transaction.Currency);
 
             if (places is not null && places.IsFirstVisit(transaction) &&
                 await _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, key, cancellationToken))
             {
                 await _notifier.NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew, key,
-                    $"{NoticeText.Money(-transaction.Amount)} paid somewhere new, {places.PlaceOf(transaction)}",
+                    $"{paid} paid somewhere new, {places.PlaceOf(transaction)}",
                     $"Large payment somewhere new, {places.PlaceOf(transaction)}",
                     $"{paidOn}, the first time you've paid there. Check it was you.", TransactionsLink,
                     cancellationToken);
@@ -106,7 +107,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
 
             // The same key, so one said as somewhere new isn't said again as large
             await _notifier.NotifyWithAmountsAsync(NotificationKind.LargeTransaction, key,
-                $"{NoticeText.Money(-transaction.Amount)} paid to {transaction.Description}",
+                $"{paid} paid to {transaction.Description}",
                 $"Large payment to {transaction.Description}", $"{paidOn}.", TransactionsLink, cancellationToken);
         }
     }

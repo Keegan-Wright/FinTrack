@@ -77,7 +77,8 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                 Description = view.DescriptionOf(x),
                 Amount = x.Amount,
                 TransactionType = x.Type.ToString(),
-                TransactionTime = x.OccurredAt
+                TransactionTime = x.OccurredAt,
+                Currency = x.Currency
             })
             .ToList();
 

@@ -13,7 +13,7 @@
     <DialogContent>
         <div class="ft-details">
             <div class="ft-details__amount">
-                <MoneyText Value="@Shown.Amount" Signed="true" Typo="Typo.h5"/>
+                <MoneyText Value="@Shown.Amount" Currency="@Shown.Currency" Signed="true" Typo="Typo.h5"/>
                 @if (Shown.Pending)
                 {
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">Pending
@@ -76,7 +76,7 @@
                             @foreach (TransactionSplitPart part in Shown.Splits)
                             {
                                 <li>
-                                    <span>@SplitText.PartText(part)</span>
+                                    <span>@SplitText.PartText(part, Shown.Currency)</span>
                                     @if (part.Note is { } note)
                                     {
                                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@note</MudText>

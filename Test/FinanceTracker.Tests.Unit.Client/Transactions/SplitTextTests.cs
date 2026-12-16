@@ -34,7 +34,7 @@ public class SplitTextTests
         decimal remaining = SplitText.Remaining(transaction, [new SplitPartDraft { Amount = (decimal)entered }]);
 
         // Assert
-        await Assert.That(SplitText.RemainingText(remaining)).IsEqualTo(expected);
+        await Assert.That(SplitText.RemainingText(remaining, null)).IsEqualTo(expected);
     }
 
     [Test]

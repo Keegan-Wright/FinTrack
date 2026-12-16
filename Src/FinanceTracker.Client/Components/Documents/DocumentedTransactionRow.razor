@@ -11,7 +11,7 @@
                 Bought @PurchaseDatesText.Day(BoughtOn)
             </MudText>
         </div>
-        <MoneyText Value="@Documented.Transaction.Amount" Signed="true"/>
+        <MoneyText Value="@Documented.Transaction.Amount" Currency="@Documented.Transaction.Currency" Signed="true"/>
     </div>
 
     @if (HasChips)

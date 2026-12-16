@@ -25,17 +25,17 @@
                             </MudText>
                         </div>
                         <div class="ft-list__end">
-                            <MoneyText Value="@a.AccountBalance" Typo="Typo.body1"/>
+                            <MoneyText Value="@a.AccountBalance" Currency="@a.Currency" Typo="Typo.body1"/>
                             @if (a.PendingOut > 0)
                             {
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
-                                    @CurrencyFormatter.Format(a.BalanceAfterPending) after pending
+                                    @CurrencyFormatter.Format(a.BalanceAfterPending, a.Currency) after pending
                                 </MudText>
                             }
                             else if (a.AvailableBalance != a.AccountBalance)
                             {
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
-                                    @CurrencyFormatter.Format(a.AvailableBalance) available
+                                    @CurrencyFormatter.Format(a.AvailableBalance, a.Currency) available
                                 </MudText>
                             }
                         </div>
@@ -64,7 +64,7 @@
         if (latest is null)
             return type;
 
-        var amount = (latest.Amount > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(latest.Amount);
+        var amount = (latest.Amount > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(latest.Amount, account.Currency);
         return $"{type} · {amount} {latest.Description}, " +
                latest.Time.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
     }

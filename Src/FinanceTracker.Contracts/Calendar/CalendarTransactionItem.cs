@@ -30,4 +30,10 @@ public class CalendarTransactionItem
     /// </summary>
     [Description("Scheduled date and time of the transaction")]
     public required DateTime TransactionTime { get; init; }
+
+    /// <summary>
+    /// Its ISO currency code, e.g. GBP.
+    /// </summary>
+    [Description("Currency code of the transaction, e.g. GBP")]
+    public string Currency { get; init; } = string.Empty;
 }

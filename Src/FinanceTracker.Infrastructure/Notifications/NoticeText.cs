@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceTracker.Contracts.Money;
 
 namespace FinanceTracker.Infrastructure.Notifications;
 
@@ -12,6 +13,13 @@ public static class NoticeText
     /// </summary>
     /// <param name="amount">The amount.</param>
     public static string Money(decimal amount) => amount.ToString("C", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// An amount in a given currency, e.g. <c>£12.50</c> in the app's, or <c>EUR 12.50</c> in another.
+    /// </summary>
+    /// <param name="amount">The amount.</param>
+    /// <param name="currency">Its ISO currency code, null for the app's.</param>
+    public static string Money(decimal amount, string? currency) => MoneyFormat.Format(amount, currency);
 
     /// <summary>
     /// A day, e.g. <c>14 November</c>.

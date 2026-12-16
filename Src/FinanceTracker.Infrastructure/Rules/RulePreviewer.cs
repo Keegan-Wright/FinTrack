@@ -86,6 +86,7 @@ internal static class RulePreviewer
             TransactionId = transaction.Id,
             Description = description,
             Amount = transaction.Amount,
+            Currency = transaction.Currency,
             TransactionTime = transaction.OccurredAt,
             TagsAdded = Names(after.Tags.Except(before.Tags), names.Tags),
             TagsRemoved = Names(before.Tags.Except(after.Tags), names.Tags),

@@ -315,7 +315,7 @@ public sealed class StatementDocument : FinTrackDocument
                 });
                 table.Cell().TableCell().Text(TransactionNotes(transaction)).FontSize(SmallSize)
                     .FontColor(TextSecondary);
-                table.Cell().TableCell().AlignRight().Text(Money(transaction.Amount))
+                table.Cell().TableCell().AlignRight().Text(Money(transaction.Amount, transaction.Currency))
                     .FontColor(AmountColour(transaction.Amount));
             }
         });

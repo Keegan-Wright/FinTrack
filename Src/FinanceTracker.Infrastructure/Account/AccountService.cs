@@ -80,6 +80,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
                 AccountId = account.Id,
                 AccountBalance = balance?.Current ?? 0,
                 AccountName = account.DisplayName,
+                Currency = account.Currency,
                 SharedBy = sharedBy.GetValueOrDefault(account.Id),
                 JointWith = jointWith.GetValueOrDefault(account.Id),
                 AccountType = account.AccountType,

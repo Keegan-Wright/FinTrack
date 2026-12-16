@@ -29,6 +29,26 @@ public class TransactionListTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_InAnotherCurrency_ShowsItsCode()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        // Act
+        IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
+            .Add(x => x.Load, LoadFrom([Transaction("Cafe", -12.5m, currency: "EUR")])));
+
+        // Assert
+        string row = cut.WaitForElement(".ft-transaction").TextContent;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(row).Contains("-EUR 12.50");
+            await Assert.That(row).DoesNotContain("£");
+        }
+    }
+
+    [Test]
     public async Task Render_AsksForTheRowsItDraws_FromTheFirst()
     {
         // Arrange
@@ -108,7 +128,7 @@ public class TransactionListTests : ComponentTestBase
         TransactionDebt? debt = null, List<TransactionSplitPart>? splits = null, Guid? id = null,
         string? sharedBy = null, bool isReadOnly = false, TransactionAsset? asset = null, DateOnly? returnBy = null,
         DateOnly? warrantyUntil = null, int documentCount = 0, List<DocumentKind>? documentKinds = null,
-        DateTime? at = null, string? belongsTo = null) => new()
+        DateTime? at = null, string? belongsTo = null, string currency = "GBP") => new()
     {
         BelongsToName = belongsTo,
         DocumentKinds = documentKinds ?? Enumerable.Repeat(DocumentKind.Receipt, documentCount).ToList(),
@@ -119,7 +139,7 @@ public class TransactionListTests : ComponentTestBase
         TransactionType = amount < 0 ? "Debit" : "Credit",
         TransactionCategory = category,
         Amount = amount,
-        Currency = "GBP",
+        Currency = currency,
         TransactionTime = at ?? new DateTime(2026, 10, 4, 12, 0, 0, DateTimeKind.Local),
         Pending = pending,
         Tags = [],

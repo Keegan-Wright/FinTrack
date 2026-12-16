@@ -36,7 +36,7 @@
                     <TransactionChipList Transaction="@transaction" LinksOnly="true"/>
                 </div>
                 <div class="ft-list__end ft-transaction__end">
-                    <MoneyText Value="@transaction.Amount" Signed="true"/>
+                    <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency" Signed="true"/>
                     <MudText Typo="Typo.caption"
                              Class="mud-text-secondary">@TransferText.CountsAs(transaction)</MudText>
                 </div>
