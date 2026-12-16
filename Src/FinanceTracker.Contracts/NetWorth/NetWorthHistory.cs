@@ -30,4 +30,11 @@ public class NetWorthHistory
     /// </summary>
     [Description("The accounts, cards, debts and assets in the latest net worth")]
     public List<NetWorthItem> Breakdown { get; init; } = [];
+
+    /// <summary>
+    /// The accounts and cards in another currency than the app's, largest first. Money isn't converted, so they aren't
+    /// in net worth or <see cref="Breakdown"/>, each says its currency.
+    /// </summary>
+    [Description("Accounts and cards in another currency, not counted in net worth as money isn't converted")]
+    public List<NetWorthItem> InOtherCurrencies { get; init; } = [];
 }

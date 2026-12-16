@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Assets;
@@ -73,13 +75,16 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         NetWorthPoint latest = history[^1];
         DateOnly today = _timeProvider.Today;
 
+        List<NetWorthItem> breakdown = await BreakdownAsync(context, view, sharedDebts, leftOut, assets, latest.Date,
+            cancellationToken);
+
         return new NetWorthHistory
         {
             Points = history.Where(x => from is null || x.Date >= from).ToList(),
             ChangeThisMonth = ChangeSince(history, latest, new DateOnly(today.Year, today.Month, 1)),
             ChangeThisYear = ChangeSince(history, latest, new DateOnly(today.Year, 1, 1)),
-            Breakdown = await BreakdownAsync(context, view, sharedDebts, leftOut, assets, latest.Date,
-                cancellationToken)
+            Breakdown = breakdown.Where(static x => x.Currency is null).ToList(),
+            InOtherCurrencies = breakdown.Where(static x => x.Currency is not null).ToList()
         };
     }
 
@@ -109,16 +114,23 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
 
         JointGapBalances gaps = await JointGapBalances.LoadAsync(context, view, cancellationToken);
 
+        // Money isn't converted, so an account in another currency isn't in their own totals, nor added here
         List<Guid> sharedIds = view.SharedAccountIds.ToList();
-        List<BalanceSnapshot> shared = await context.BalanceSnapshots.AsNoTracking()
-            .Where(x => sharedIds.Contains(x.AccountId))
-            .ToListAsync(cancellationToken);
+        List<Guid> hiddenIds = view.HiddenAccountIds.ToList();
+        HashSet<Guid> otherCurrencies =
+            await OtherCurrencyAccounts.LoadAsync(context, sharedIds.Concat(hiddenIds), cancellationToken);
+
+        List<BalanceSnapshot> shared = (await context.BalanceSnapshots.AsNoTracking()
+                .Where(x => sharedIds.Contains(x.AccountId))
+                .ToListAsync(cancellationToken))
+            .Where(x => !otherCurrencies.Contains(x.AccountId))
+            .ToList();
 
         // In their own totals on the days they were snapshotted, so taken out on those days
-        List<Guid> hiddenIds = view.HiddenAccountIds.ToList();
         ILookup<DateOnly, BalanceSnapshot> hidden = (await context.BalanceSnapshots.AsNoTracking()
                 .Where(x => hiddenIds.Contains(x.AccountId))
                 .ToListAsync(cancellationToken))
+            .Where(x => !otherCurrencies.Contains(x.AccountId))
             .ToLookup(static x => x.Date);
 
         if (shared.Count == 0 && hidden.Count == 0 && gaps.IsEmpty && sharedDebts.IsEmpty)
@@ -241,7 +253,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
 
     /// <summary>
     /// Each account and card's balance on <paramref name="day"/>, what each debt not linked to an account owed, and
-    /// what each asset was worth.
+    /// what each asset was worth. An account in another currency than the app's says which, as it isn't counted.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="view">The accounts the user sees.</param>
@@ -282,11 +294,18 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
                 kind = NetWorthItemKind.Card;
             }
 
+            string? currency = null;
+            if (!AppCurrency.IsApps(account.Currency, CultureInfo.CurrentCulture))
+            {
+                currency = account.Currency.ToUpperInvariant();
+            }
+
             items.Add(new NetWorthItem
             {
                 Name = account.DisplayName,
                 Kind = kind,
-                Amount = gaps.BalanceOn(account.Id, day, balance.Balance.Current)
+                Amount = gaps.BalanceOn(account.Id, day, balance.Balance.Current),
+                Currency = currency
             });
         }
 

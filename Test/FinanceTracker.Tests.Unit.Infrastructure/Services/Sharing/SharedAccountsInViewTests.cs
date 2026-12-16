@@ -347,6 +347,39 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task NetWorth_SharedAccountInAnotherCurrency_ListsItApart()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await Scenario.Do(s => s.BankAccountScenario.WithAccount("sam-euros", "sam-bank", (userId, connectionId) =>
+            new BankAccount(userId, connectionId, "ext-euros", "TRANSACTION", "Euros", "EUR")));
+        await AddBalanceAsync("sam-euros", 2_000m);
+        await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
+        {
+            Accounts =
+            [
+                new AccountShareChoice { AccountId = Account("sam-joint"), Mode = ShareMode.ReadOnly },
+                new AccountShareChoice { AccountId = Account("sam-euros"), Mode = ShareMode.ReadOnly }
+            ]
+        }, CancellationToken);
+
+        NetWorthService subject = new(CurrentUserFor(Alex), DbContextFactory, NullLogger<NetWorthService>.Instance,
+            new FixedTimeProvider(Now), Scope(Alex));
+
+        // Act
+        NetWorthHistory history = await subject.GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(history.Points.Single().NetWorth).IsEqualTo(1_500m);
+            await Assert.That(history.Breakdown.Select(static x => x.Name)).IsEquivalentTo(["Joint", "Alex current"]);
+            await Assert.That(history.InOtherCurrencies.Select(static x => (x.Name, x.Amount)))
+                .IsEquivalentTo([("Euros", 2_000m)]);
+        }
+    }
+
+    [Test]
     public async Task ChangingASharedTransaction_IsRefused_ItStaysTheOwners()
     {
         // Act and assert, read only until changes are allowed

@@ -41,7 +41,8 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("get_net_worth")]
     [Description("Shows the user's net worth: today's, what makes it up, how it's changed this month, this year " +
-        "and since its history starts, and its value at the end of each month.")]
+        "and since its history starts, and its value at the end of each month. Accounts in another currency " +
+        "aren't counted, they're listed apart in theirs.")]
     public async Task<NetWorthSummary> GetNetWorthAsync(
         [Description("The first day of monthly values, as yyyy-MM-dd. Leave out for all of them.")] DateOnly? from = null,
         CancellationToken cancellationToken = default)
@@ -57,7 +58,12 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
         List<NetWorthMonth> asked = months.Where(x => from is null || x.Date >= from).ToList();
         return new NetWorthSummary(now, history.ChangeThisMonth, history.ChangeThisYear,
             points.FirstOrDefault()?.Date, ChangeSinceStart(points), NoteFor(history, points), parts,
-            asked.TakeLast(MostMonths).ToList(), pageLinks.For(ToolLinks.NetWorth));
+            asked.TakeLast(MostMonths).ToList(), pageLinks.For(ToolLinks.NetWorth))
+        {
+            NotCounted = history.InOtherCurrencies
+                .Select(static x => new NetWorthOtherCurrency(x.Name, x.Kind, x.Amount, x.Currency ?? string.Empty))
+                .ToList()
+        };
     }
 
     /// <summary>

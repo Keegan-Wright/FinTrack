@@ -24,4 +24,10 @@ public class NetWorthItem
     /// </summary>
     [Description("What it adds to net worth, negative for what's owed")]
     public decimal Amount { get; init; }
+
+    /// <summary>
+    /// The ISO currency code <see cref="Amount"/> is in, null for the app's.
+    /// </summary>
+    [Description("The currency code the amount is in when it isn't the app's, e.g. EUR")]
+    public string? Currency { get; init; }
 }

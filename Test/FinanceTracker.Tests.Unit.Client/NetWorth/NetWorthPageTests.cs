@@ -46,6 +46,39 @@ public class NetWorthPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_AccountsInOtherCurrencies_ListsThemApartSayingWhy()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        NetWorthHistory history = History();
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(
+            new NetWorthHistory
+            {
+                Points = history.Points,
+                ChangeThisMonth = history.ChangeThisMonth,
+                Breakdown = history.Breakdown,
+                InOtherCurrencies =
+                [
+                    new NetWorthItem
+                    {
+                        Name = "Euros", Kind = NetWorthItemKind.Account, Amount = 300m, Currency = "EUR"
+                    }
+                ]
+            });
+
+        // Act
+        IRenderedComponent<NetWorthPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("In other currencies");
+            await Assert.That(cut.Markup).Contains("Money in EUR isn't counted, as it isn't converted to GBP.");
+            await Assert.That(cut.Markup).Contains("EUR 300.00");
+        }
+    }
+
+    [Test]
     public async Task Render_NoHistory_SaysItBuildsUpFromTheFirstSync()
     {
         // Arrange
