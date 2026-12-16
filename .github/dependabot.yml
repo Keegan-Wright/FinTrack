@@ -16,12 +16,13 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "Microsoft.CodeAnalysis.*"
     groups:
       packages:
         update-types:
           - "minor"
           - "patch"
-
   - package-ecosystem: "dotnet-sdk"
     directory: "/"
     schedule:
