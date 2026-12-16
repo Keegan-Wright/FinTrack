@@ -221,7 +221,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
     public async Task AddDocumentAsync_TooBig_ThrowsBeforeReadingItAll()
     {
         // Arrange
-        byte[] big = new byte[Document.MaxSize + 1];
+        byte[] big = new byte[FileUploads.MaxSize + 1];
         Jpeg.CopyTo(big, 0);
 
         // Act & Assert

@@ -1,0 +1,261 @@
+using System.Text;
+using Bunit;
+using FinanceTracker.Client.Components.Imports;
+using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.Services;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
+namespace FinanceTracker.Tests.Unit.Client.Imports;
+
+public class ImportDialogTests : ComponentTestBase
+{
+    private static readonly ImportAccount Account = new() { Id = Guid.NewGuid(), Name = "Current", Bank = "Example" };
+    private static readonly byte[] File = Encoding.UTF8.GetBytes("Date,Who,Amount\n03/12/2026,COFFEE SHOP,-12.50");
+
+    private readonly IImportsService _imports = Substitute.For<IImportsService>();
+    private readonly List<ImportOptions?> _asked = [];
+    private IRenderedComponent<MudDialogProvider> _dialogs = null!;
+    private IRenderedComponent<MudPopoverProvider> _popovers = null!;
+
+    public ImportDialogTests()
+    {
+        Services.AddSingleton(_imports);
+
+        Services.AddSingleton<TimeProvider>(
+            new FixedTimeProvider(new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc)));
+    }
+
+    [Test]
+    public async Task Opened_SaysHowManyAndTheDays_AndListsThem()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Reads(Preview());
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.Markup).Contains("Import into Current");
+            await Assert.That(_dialogs.Markup).Contains("1 transaction, 3 Dec 2026 to 3 Dec 2026");
+            await Assert.That(_dialogs.Markup).Contains("statement.csv, a CSV file");
+            await Assert.That(_dialogs.Markup).Contains("COFFEE SHOP");
+            await Assert.That(_dialogs.Markup).Contains("The first row names the columns");
+            await Assert.That(_asked).IsEquivalentTo(new ImportOptions?[] { null });
+        }
+    }
+
+    [Test]
+    public async Task Opened_TheFirstRowsAreHeadedByTheColumnsAndWhatEachIsReadAs()
+    {
+        // Arrange
+        Reads(Preview());
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        List<string> headings = _dialogs.FindAll(".ft-import__sample th")
+            .Select(static x => string.Join(" ", x.Children.Select(static y => y.TextContent.Trim())))
+            .ToList();
+
+        List<string> cells = _dialogs.FindAll(".ft-import__sample td").Select(static x => x.TextContent).ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(headings).IsEquivalentTo(["Day Date", "Description Who", "Amount Amount"]);
+            await Assert.That(cells).IsEquivalentTo(["03/12/2026", "COFFEE SHOP", "-12.50"]);
+        }
+    }
+
+    [Test]
+    public async Task ColumnChosen_ReadsTheFileAgainWithIt()
+    {
+        // Arrange
+        Reads(Preview());
+        await OpenAsync();
+
+        // Act
+        await ChooseAsync("Reference", "Who");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_asked).Count().IsEqualTo(2);
+            await Assert.That(_asked[1]!.Reference).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task DayColumnChosen_AsksForTheDayFormatToBeWorkedOutAgain()
+    {
+        // Arrange
+        Reads(Preview());
+        await OpenAsync();
+
+        // Act
+        await ChooseAsync("Day", "Amount");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_asked[1]!.Date).IsEqualTo(2);
+            await Assert.That(_asked[1]!.DateFormat).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task SomeCantBeRead_SaysWhichAndWhy()
+    {
+        // Arrange
+        ImportPreview preview = Preview();
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            DateFormats = preview.DateFormats,
+            RowCount = preview.RowCount,
+            Rows = preview.Rows,
+            ProblemCount = 1,
+            Problems = [new ImportProblem { Line = 3, Reason = "Its amount can't be read" }]
+        });
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.Markup).Contains("1 of the rows can't be read");
+            await Assert.That(_dialogs.Markup).Contains("Row 3 · Its amount can't be read");
+        }
+    }
+
+    [Test]
+    public async Task FileRefused_SaysWhy()
+    {
+        // Arrange
+        _imports.PreviewImportAsync(Account.Id, "statement.csv", Arg.Any<Stream>(), Arg.Any<ImportOptions?>(),
+                Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RuleBrokenException("The file is empty."));
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        await Assert.That(_dialogs.Markup).Contains("The file is empty.");
+    }
+
+    private static ImportPreview Preview() => new()
+    {
+        Format = ImportFormat.Csv,
+        Options = new ImportOptions
+        {
+            HasHeader = true,
+            Date = 0,
+            Description = 1,
+            Amount = 2,
+            DateFormat = "dd/MM/yyyy"
+        },
+        ColumnNames = ["Date", "Who", "Amount"],
+        SampleLines = [["Date", "Who", "Amount"], ["03/12/2026", "COFFEE SHOP", "-12.50"]],
+        DateFormats = ["dd/MM/yyyy"],
+        RowCount = 1,
+        Rows =
+        [
+            new ImportRow { Line = 2, Date = new DateOnly(2026, 12, 3), Description = "COFFEE SHOP", Amount = -12.50m }
+        ],
+        From = new DateOnly(2026, 12, 3),
+        To = new DateOnly(2026, 12, 3),
+        MoneyOut = 12.50m
+    };
+
+    /// <summary>
+    /// The file reads as <paramref name="preview"/> each time, a fresh copy of its options each time as the server
+    /// would send, with what it was asked kept.
+    /// </summary>
+    private void Reads(ImportPreview preview) =>
+        _imports.PreviewImportAsync(Account.Id, "statement.csv", Arg.Any<Stream>(), Arg.Any<ImportOptions?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _asked.Add(Copy(call.ArgAt<ImportOptions?>(3)));
+                return new ImportPreview
+                {
+                    Format = preview.Format,
+                    Options = Copy(preview.Options),
+                    ColumnNames = preview.ColumnNames,
+                    SampleLines = preview.SampleLines,
+                    DateFormats = preview.DateFormats,
+                    RowCount = preview.RowCount,
+                    Rows = preview.Rows,
+                    From = preview.From,
+                    To = preview.To,
+                    MoneyIn = preview.MoneyIn,
+                    MoneyOut = preview.MoneyOut,
+                    ProblemCount = preview.ProblemCount,
+                    Problems = preview.Problems
+                };
+            });
+
+    private static ImportOptions? Copy(ImportOptions? options)
+    {
+        if (options is null)
+        {
+            return null;
+        }
+
+        return new ImportOptions
+        {
+            HasHeader = options.HasHeader,
+            Date = options.Date,
+            Description = options.Description,
+            Amount = options.Amount,
+            MoneyIn = options.MoneyIn,
+            MoneyOut = options.MoneyOut,
+            Reference = options.Reference,
+            DateFormat = options.DateFormat,
+            MoneyOutIsPositive = options.MoneyOutIsPositive
+        };
+    }
+
+    private async Task OpenAsync()
+    {
+        _popovers = Render<MudPopoverProvider>();
+        _dialogs = Render<MudDialogProvider>();
+        IDialogService dialogService = Services.GetRequiredService<IDialogService>();
+        DialogParameters<ImportDialog> parameters = new()
+        {
+            { x => x.Account, Account },
+            { x => x.FileName, "statement.csv" },
+            { x => x.Content, File }
+        };
+        await _dialogs.InvokeAsync(() => dialogService.ShowAsync<ImportDialog>(null, parameters));
+        _dialogs.WaitForState(() => !_dialogs.Markup.Contains("Reading the file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Opens the select labelled <paramref name="label"/> and picks <paramref name="choice"/>, as a user would.
+    /// </summary>
+    private async Task ChooseAsync(string label, string choice)
+    {
+        AngleSharp.Dom.IElement field = _dialogs.FindAll("label")
+            .Single(x => x.TextContent.Trim() == label)
+            .Closest(".mud-input-control")!;
+
+        await field.QuerySelector(".mud-input-control-input-container")!.MouseDownAsync(new());
+
+        await _popovers.WaitForElements(".mud-popover-open .mud-list-item")
+            .Single(x => x.TextContent.Trim() == choice)
+            .ClickAsync(new());
+
+        _dialogs.WaitForState(() => _asked.Count > 1);
+    }
+}

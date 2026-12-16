@@ -26,4 +26,10 @@ public static class ApiHeaders
     /// rather than the address, which ends up in logs.
     /// </summary>
     public const string FileName = "X-FinTrack-File-Name";
+
+    /// <summary>
+    /// How an import file reads, <see cref="Imports.ImportOptions"/> as URL encoded JSON. Left out to have the server
+    /// guess.
+    /// </summary>
+    public const string ImportOptions = "X-FinTrack-Import-Options";
 }

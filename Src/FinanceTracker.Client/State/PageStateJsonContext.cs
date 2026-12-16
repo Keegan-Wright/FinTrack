@@ -33,6 +33,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(FinanceTracker.Contracts.Backups.BackupStatus))]
 [JsonSerializable(typeof(FinanceTracker.Contracts.Backups.SaveBackupSettings))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Bills.Bill>))]
+[JsonSerializable(typeof(List<FinanceTracker.Contracts.Imports.ImportAccount>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Budgets.Budget>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Budgets.BudgetAccount>))]
 [JsonSerializable(typeof(List<FinanceTracker.Contracts.Calendar.CalendarItems>))]

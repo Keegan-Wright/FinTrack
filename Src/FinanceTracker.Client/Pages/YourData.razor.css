@@ -17,7 +17,8 @@
     max-width: 420px;
 }
 
-.ft-your-data__statement {
+.ft-your-data__statement,
+.ft-your-data__import {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

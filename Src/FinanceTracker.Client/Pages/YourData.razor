@@ -1,24 +1,31 @@
 @page "/YourData"
 @* A copy of everything FinTrack holds for the user, to keep or take elsewhere (IExportsService). The statement is a PDF
    of one pay period. The backup is a zip of JSON and a transactions CSV, protected with a password when the user
-   asks. *@
+   asks. History from a file is brought in at the end (IImportsService), seen before anything's imported. *@
+@using FinanceTracker.Client.Components.Imports
 @using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Exports
+@using FinanceTracker.Contracts.Imports
 @using FinanceTracker.Contracts.PayPeriods
 @using FluentValidation
+@using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Authorization
 @using Severity = MudBlazor.Severity
 @inherits PageComponent
 
 @attribute [Authorize]
 @inject IExportsService ExportsService
+@inject IImportsService ImportsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject IPayPeriodsService PayPeriodsService
 @inject TimeProvider TimeProvider
 @inject IValidator<ExportBackup> BackupValidator
 
 <PageTitle>FinTrack - Your data</PageTitle>
-<PageHeader Title="Your data" Subtitle="Take a copy of everything FinTrack holds for you"/>
+<PageHeader Title="Your data" Subtitle="Take a copy of everything FinTrack holds for you, or bring in history"/>
 
 <div class="ft-stack">
     <Section Title="Statement" Caption="@StatementCaption">
@@ -138,6 +145,50 @@
             </div>
         </ChildContent>
     </Section>
+
+    <Section Title="Import transactions" Caption="Bring in history from your bank's or another app's export">
+        <ChildContent>
+            <div class="ft-your-data">
+                <MudText Typo="Typo.body2">
+                    A CSV, OFX or QIF file into one of your accounts or cards, e.g. from before you connected it.
+                    You'll see what it holds before anything's imported.
+                </MudText>
+
+                @if (ImportAccounts is { Count: 0 })
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Connect a bank first, then import into its accounts.
+                    </MudText>
+                }
+                else if (ImportAccounts is not null)
+                {
+                    <div class="ft-your-data__import">
+                        <MudSelect T="Guid?" Label="Account" @bind-Value="_importAccountId" Dense="true"
+                                   Variant="Variant.Outlined" Class="ft-your-data__period">
+                            @foreach (ImportAccount account in ImportAccounts)
+                            {
+                                <MudSelectItem T="Guid?" Value="@account.Id">
+                                    @account.Name · @account.Bank
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudFileUpload T="IBrowserFile" Accept="@ImportText.Accept"
+                                       FilesChanged="@ChooseImportFileAsync">
+                            <CustomContent>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Outlined.UploadFile"
+                                           Disabled="@(_importAccountId is null || _readingImport)"
+                                           OnClick="@context.OpenFilePickerAsync">
+                                    @(_readingImport ? "Reading the file" : "Choose a file")
+                                </MudButton>
+                            </CustomContent>
+                        </MudFileUpload>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Up to @FileUploads.MaxSizeText.</MudText>
+                }
+            </div>
+        </ChildContent>
+    </Section>
 </div>
 
 @code {
@@ -167,6 +218,12 @@
     [PersistentState]
     public List<PayPeriod>? Periods { get; set; }
 
+    /// <summary>
+    /// The user's own accounts and cards that transactions can be imported into.
+    /// </summary>
+    [PersistentState]
+    public List<ImportAccount>? ImportAccounts { get; set; }
+
     private DateOnly _statementMonth;
     private bool _downloadingStatement;
     private bool _downloadingBackup;
@@ -174,6 +231,8 @@
     private bool _includeDocuments;
     private ExportBackup _backup = new();
     private MudForm? _backupForm;
+    private Guid? _importAccountId;
+    private bool _readingImport;
 
     /// <summary>
     /// Tells password managers the backup's fields are a new password, not the user's sign in one.
@@ -194,6 +253,9 @@
         Pay = await LoadOnceAsync(Pay, "Loading your data", PayPeriodsService.GetYourPayAsync);
         Periods = await LoadOnceAsync(Periods, "Loading your data", ExportsService.GetStatementPeriodsAsync);
         _statementMonth = FirstChoice(Periods);
+        ImportAccounts = await LoadOnceAsync(ImportAccounts, "Loading your data",
+            ImportsService.GetImportAccountsAsync);
+        _importAccountId = ImportAccounts.FirstOrDefault()?.Id;
     }
 
     /// <summary>
@@ -295,6 +357,61 @@
         {
             _downloadingBackup = false;
         }
+    }
+
+    /// <summary>
+    /// Reads the file the user picked, checked here for size first so a big one isn't sent for nothing, then shows
+    /// what it holds.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    private async Task ChooseImportFileAsync(IBrowserFile? file)
+    {
+        ImportAccount? account = ImportAccounts?.Find(x => x.Id == _importAccountId);
+
+        if (file is null || account is null)
+        {
+            return;
+        }
+
+        if (file.Size > FileUploads.MaxSize)
+        {
+            Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+            return;
+        }
+
+        byte[] content;
+        _readingImport = true;
+
+        try
+        {
+            await using Stream stream = file.OpenReadStream(FileUploads.MaxSize, PageCancellation);
+            using MemoryStream copy = new();
+            await stream.CopyToAsync(copy, PageCancellation);
+            content = copy.ToArray();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't read the file, try again", Severity.Error);
+            return;
+        }
+        finally
+        {
+            _readingImport = false;
+        }
+
+        var parameters = new DialogParameters<ImportDialog>
+        {
+            { x => x.Account, account },
+            { x => x.FileName, file.Name },
+            { x => x.Content, content }
+        };
+        DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+        await DialogService.ShowAsync<ImportDialog>(null, parameters, options);
     }
 
 }

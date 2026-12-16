@@ -131,8 +131,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        byte[] bytes = await content.ReadUpToAsync(DocumentFiles.MaxSize, "A document can be up to 10 MB.",
-            cancellationToken);
+        byte[] bytes = await content.ReadUpToAsync(FileUploads.MaxSize, FileUploads.TooBig, cancellationToken);
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);

@@ -190,4 +190,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(FinanceTracker.Contracts.Documents.DocumentedTransaction))]
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Documents.DocumentedTransaction>))]
 [JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Documents.Document>))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Imports.ImportOptions))]
+[JsonSerializable(typeof(FinanceTracker.Contracts.Imports.ImportPreview))]
+[JsonSerializable(typeof(System.Collections.Generic.List<FinanceTracker.Contracts.Imports.ImportAccount>))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

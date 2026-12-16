@@ -72,7 +72,7 @@ public class DocumentApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await SeedShopAsync();
         IDocumentsService documents = ApiFor(user).Get<IDocumentsService>();
-        byte[] big = new byte[Document.MaxSize + (1024 * 1024)];
+        byte[] big = new byte[FileUploads.MaxSize + (1024 * 1024)];
         Jpeg.CopyTo(big, 0);
 
         // Act
@@ -80,7 +80,7 @@ public class DocumentApiTests : IntegrationTestBase
             await Assert.ThrowsAsync<RuleBrokenException>(() => AddAsync(documents, "big.jpg", big));
 
         // Assert
-        await Assert.That(exception!.Message).IsEqualTo("A document can be up to 10 MB.");
+        await Assert.That(exception!.Message).IsEqualTo(FileUploads.TooBig);
     }
 
     [Test]

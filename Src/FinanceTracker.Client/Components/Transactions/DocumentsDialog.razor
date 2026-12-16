@@ -111,7 +111,7 @@
                         </MudFileUpload>
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        A photo or PDF up to 10 MB.
+                        A photo or PDF up to @FileUploads.MaxSizeText.
                     </MudText>
                 </section>
             }
@@ -206,16 +206,16 @@
             return;
         }
 
-        if (file.Size > Document.MaxSize)
+        if (file.Size > FileUploads.MaxSize)
         {
-            Snackbar.Add("A document can be up to 10 MB", Severity.Warning);
+            Snackbar.Add(FileUploads.TooBig, Severity.Warning);
             return;
         }
 
         _working = "Adding it";
         try
         {
-            await using Stream content = file.OpenReadStream(Document.MaxSize, _cts.Token);
+            await using Stream content = file.OpenReadStream(FileUploads.MaxSize, _cts.Token);
             Document added = await DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, file.Name,
                 content,
                 _cts.Token);

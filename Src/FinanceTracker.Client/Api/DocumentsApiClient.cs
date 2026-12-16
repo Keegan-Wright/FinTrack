@@ -18,8 +18,6 @@ namespace FinanceTracker.Client.Api;
 [Scoped<IDocumentsService>]
 public sealed class DocumentsApiClient : IDocumentsService
 {
-    private const string TooBig = "A document can be up to 10 MB.";
-
     private readonly HttpClient _http;
 
     /// <param name="httpClientFactory">Makes the API's client.</param>
@@ -42,9 +40,9 @@ public sealed class DocumentsApiClient : IDocumentsService
         ArgumentNullException.ThrowIfNull(content);
 
         // Not sent at all when it's known to be too big, as the server stops reading partway
-        if (content.CanSeek && content.Length - content.Position > Document.MaxSize)
+        if (content.CanSeek && content.Length - content.Position > FileUploads.MaxSize)
         {
-            throw new RuleBrokenException(TooBig);
+            throw new RuleBrokenException(FileUploads.TooBig);
         }
 
         using HttpRequestMessage request = new(HttpMethod.Post, $"{TransactionDocuments(transactionId)}?kind={kind}")
@@ -59,7 +57,7 @@ public sealed class DocumentsApiClient : IDocumentsService
         // The server stops reading a body past the largest a document can be
         if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
         {
-            throw new RuleBrokenException(TooBig);
+            throw new RuleBrokenException(FileUploads.TooBig);
         }
 
         await response.EnsureFoundAsync(cancellationToken);
