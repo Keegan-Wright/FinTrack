@@ -1,0 +1,552 @@
+@* What a file reads as before anything is imported. How many transactions and the days they cover, which are already
+   here, the first of them, and the lines left out and why. A CSV's columns, and a CSV or QIF file's day format, can
+   be changed here, the file read again each time. Importing sends the file once more, read the same way, and closes
+   with what it did. *@
+@implements IDisposable
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Imports
+@inject IImportsService ImportsService
+@inject TimeProvider TimeProvider
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>Import into @Account.Name</TitleContent>
+    <DialogContent>
+        <LoadingFrame Loading="@(IsReadingFirst || _working is not null)" Message="@(_working ?? "Reading the file")"
+                      MinHeight="160">
+            @if (_failed is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@_failed</MudAlert>
+            }
+            else if (_preview is { } preview)
+            {
+                <div class="ft-import">
+                    @if (_reading)
+                    {
+                        <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="Reading the file"/>
+                    }
+
+                    <div>
+                        <MudText Typo="Typo.subtitle1">@ImportText.Summary(preview)</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @FileName, a @ImportText.FormatName(preview.Format) file
+                        </MudText>
+                    </div>
+
+                    @if (preview.RowCount > 0)
+                    {
+                        <MudText Typo="Typo.body2">@ImportText.Matching(preview)</MudText>
+                        <div class="ft-import__totals">
+                            <div>
+                                <div class="ft-label">Money in</div>
+                                <MoneyText Value="@preview.MoneyIn"/>
+                            </div>
+                            <div>
+                                <div class="ft-label">Money out</div>
+                                <MoneyText Value="@(-preview.MoneyOut)"/>
+                            </div>
+                        </div>
+                    }
+
+                    @if (preview.Format == ImportFormat.Csv && _options is { } columns)
+                    {
+                        <section class="ft-import__columns" aria-label="Which columns hold what">
+                            <MudText Typo="Typo.subtitle2">Columns</MudText>
+                            <MudSwitch T="bool" Value="@columns.HasHeader" Color="Color.Primary"
+                                       ValueChanged="@ChangeHeaderAsync">
+                                The first row names the columns
+                            </MudSwitch>
+                            <div class="ft-import__grid">
+                                <ImportColumnSelect Label="Day" Names="@preview.ColumnNames" Value="@columns.Date"
+                                                    NoneLabel="Choose a column"
+                                                    ValueChanged="@ChangeDateColumnAsync"/>
+                                <ImportColumnSelect Label="Description" Names="@preview.ColumnNames"
+                                                    Value="@columns.Description" NoneLabel="Choose a column"
+                                                    ValueChanged="@(x => ChangeAsync(o => o.Description = x))"/>
+                                <ImportColumnSelect Label="Amount" Names="@preview.ColumnNames" Value="@columns.Amount"
+                                                    NoneLabel="Money in and out are apart"
+                                                    ValueChanged="@(x => ChangeAsync(o => o.Amount = x))"/>
+                                @if (columns.Amount is null)
+                                {
+                                    <ImportColumnSelect Label="Money in" Names="@preview.ColumnNames"
+                                                        Value="@columns.MoneyIn" NoneLabel="No money in column"
+                                                        ValueChanged="@(x => ChangeAsync(o => o.MoneyIn = x))"/>
+                                    <ImportColumnSelect Label="Money out" Names="@preview.ColumnNames"
+                                                        Value="@columns.MoneyOut" NoneLabel="No money out column"
+                                                        ValueChanged="@(x => ChangeAsync(o => o.MoneyOut = x))"/>
+                                }
+                                <ImportColumnSelect Label="Reference" Names="@preview.ColumnNames"
+                                                    Value="@columns.Reference" NoneLabel="No reference"
+                                                    HelperText="The bank's own id for each, if it has one"
+                                                    ValueChanged="@(x => ChangeAsync(o => o.Reference = x))"/>
+                                <ImportColumnSelect Label="Status" Names="@preview.ColumnNames"
+                                                    Value="@columns.Status" NoneLabel="No status"
+                                                    HelperText="@StatusHelp"
+                                                    ValueChanged="@(x => ChangeAsync(o => o.Status = x))"/>
+                            </div>
+
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">The first rows as they are</MudText>
+                            <div class="ft-import__sample" role="region" aria-label="The first rows as they are"
+                                 tabindex="0">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            @for (int column = 0; column < preview.ColumnNames.Count; column++)
+                                            {
+                                                string? use = ColumnUse(columns, column);
+
+                                                <th class="@UsedClass(columns, column)">
+                                                    <span class="ft-import__use">@(use ?? "Not used")</span>
+                                                    <span>@preview.ColumnNames[column]</span>
+                                                </th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (List<string> line in SampleRows(preview, columns))
+                                        {
+                                            <tr>
+                                                @for (int column = 0; column < line.Count; column++)
+                                                {
+                                                    string field = line[column];
+
+                                                    <td class="@UsedClass(columns, column)" title="@field">@field</td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    }
+
+                    @if (preview.Format != ImportFormat.Ofx && _options is { } reading)
+                    {
+                        <section class="ft-import__grid" aria-label="How the file reads">
+                            <MudSelect T="string" Value="@reading.DateFormat" Label="Days are written like"
+                                       Dense="true" Disabled="@(preview.DateFormats.Count == 0)"
+                                       HelperText="@DateFormatHelp(preview)"
+                                       ValueChanged="@(x => ChangeAsync(o => o.DateFormat = x))">
+                                @foreach (string format in preview.DateFormats)
+                                {
+                                    <MudSelectItem T="string" Value="@format">
+                                        @ImportText.DateFormatExample(format, Today)
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                            @if (preview.Format == ImportFormat.Qif || reading.Amount is not null)
+                            {
+                                <MudSwitch T="bool" Value="@reading.MoneyOutIsPositive" Color="Color.Primary"
+                                           ValueChanged="@(x => ChangeAsync(o => o.MoneyOutIsPositive = x))">
+                                    Money out is written as positive
+                                </MudSwitch>
+                            }
+                        </section>
+                    }
+
+                    @if (preview.LooksReversed)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true"
+                                  ContentAlignment="HorizontalAlignment.Start">
+                            <div class="ft-import__reversed">
+                                <span>Money in and out look the wrong way round.</span>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Outlined.SwapVert"
+                                           OnClick="@TurnRoundAsync">
+                                    Turn them round
+                                </MudButton>
+                            </div>
+                        </MudAlert>
+                    }
+
+                    @if (preview.ProblemCount > 0)
+                    {
+                        <section aria-label="Rows left out">
+                            <MudText Typo="Typo.subtitle2">@ProblemsTitle(preview)</MudText>
+                            <div class="ft-list">
+                                @foreach (ImportProblem problem in preview.Problems)
+                                {
+                                    <div class="ft-list__row">
+                                        <MudText Typo="Typo.body2">
+                                            @ImportText.Where(preview.Format, problem.Line) · @problem.Reason
+                                        </MudText>
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    }
+
+                    @if (preview.Rows.Count > 0)
+                    {
+                        <section aria-label="The transactions">
+                            <MudText Typo="Typo.subtitle2">@RowsTitle(preview)</MudText>
+                            <div class="ft-list">
+                                @foreach (ImportRow row in preview.Rows)
+                                {
+                                    <div class="ft-list__row">
+                                        <div class="ft-list__main">
+                                            <MudText Typo="Typo.body2" Class="text-truncate">
+                                                @row.Description
+                                            </MudText>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                @row.Date.ToString("d MMM yyyy")
+                                            </MudText>
+                                            @if (row.Match is { } match)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="@MatchClass(match)">
+                                                    @ImportText.MatchText(match)
+                                                </MudText>
+                                            }
+                                        </div>
+                                        <div class="ft-list__end">
+                                            <MoneyText Value="@row.Amount" Signed="true"/>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
+        </LoadingFrame>
+    </DialogContent>
+    <DialogActions>
+        <div class="ft-import__actions">
+            @if (_preview is { PossiblyHereCount: > 0 } ready && _failed is null)
+            {
+                <MudSwitch T="bool" @bind-Value="_includePossible" Color="Color.Primary">
+                    Import the @ready.PossiblyHereCount possibly here too
+                </MudSwitch>
+            }
+            <div class="ft-import__buttons">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@Close">Close</MudButton>
+                @if (_preview is { } toImport && _failed is null && ImportCount(toImport) > 0)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.FileDownloadDone" OnClick="@ImportAsync">
+                        @ImportText.ImportButton(ImportCount(toImport))
+                    </MudButton>
+                }
+            </div>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    private const string StatusHelp = "Those still pending or that didn't go through are left out";
+
+    private readonly CancellationTokenSource _cts = new();
+
+    private ImportPreview? _preview;
+    private ImportOptions? _options;
+    private string? _failed;
+    private bool _reading;
+    private string? _working;
+    private bool _includePossible;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// The account or card it's for.
+    /// </summary>
+    [Parameter] [EditorRequired] public required ImportAccount Account { get; set; }
+
+    /// <summary>
+    /// What the file is called.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string FileName { get; set; }
+
+    /// <summary>
+    /// The file's content, sent again each time it's read.
+    /// </summary>
+    [Parameter] [EditorRequired] public required byte[] Content { get; set; }
+
+    private bool IsReadingFirst => _preview is null && _failed is null;
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <inheritdoc/>
+    protected override Task OnInitializedAsync() => ReadAsync(null);
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    /// <summary>
+    /// Changes how the file reads, then reads it again.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private Task ChangeAsync(Action<ImportOptions> change)
+    {
+        if (_options is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        change(_options);
+        return ReadAsync(_options);
+    }
+
+    /// <summary>
+    /// Says whether the first row names the columns, the day format worked out again as the rows read differ.
+    /// </summary>
+    /// <param name="hasHeader">Whether it does.</param>
+    private Task ChangeHeaderAsync(bool hasHeader) => ChangeAsync(options =>
+    {
+        options.HasHeader = hasHeader;
+        options.DateFormat = null;
+    });
+
+    /// <summary>
+    /// Turns money in and out round, as they look the wrong way round.
+    /// </summary>
+    private Task TurnRoundAsync() =>
+        ChangeAsync(static options => options.MoneyOutIsPositive = !options.MoneyOutIsPositive);
+
+    /// <summary>
+    /// Chooses the day's column, its format worked out again from it.
+    /// </summary>
+    /// <param name="column">The column, null for none.</param>
+    private Task ChangeDateColumnAsync(int? column) => ChangeAsync(options =>
+    {
+        options.Date = column;
+        options.DateFormat = null;
+    });
+
+    /// <summary>
+    /// Reads the file, as <paramref name="options"/> says or guessing how it reads.
+    /// </summary>
+    /// <param name="options">How it reads, null to guess.</param>
+    private async Task ReadAsync(ImportOptions? options)
+    {
+        _reading = true;
+
+        try
+        {
+            using MemoryStream content = new(Content, writable: false);
+            _preview = await ImportsService.PreviewImportAsync(Account.Id, FileName, content, options, _cts.Token);
+            _options = _preview.Options;
+            _failed = null;
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            _failed = ex.Message;
+        }
+        catch (NotFoundException)
+        {
+            _failed = "Transactions can't be imported into that account any more.";
+        }
+        catch (Exception)
+        {
+            _failed = "Couldn't read the file, try again.";
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    /// <summary>
+    /// Says why the day format can't be chosen, when it can't.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    private static string? DateFormatHelp(ImportPreview preview)
+    {
+        if (preview.DateFormats.Count > 0)
+        {
+            return null;
+        }
+
+        return "No usual way of writing days reads every one";
+    }
+
+    /// <summary>
+    /// e.g. 3 rows are left out.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    private static string ProblemsTitle(ImportPreview preview)
+    {
+        string one = "row";
+        string many = "rows";
+
+        if (preview.Format != ImportFormat.Csv)
+        {
+            one = "transaction";
+            many = "transactions";
+        }
+
+        if (preview.ProblemCount == 1)
+        {
+            return $"1 {one} is left out";
+        }
+
+        return $"{preview.ProblemCount} {many} are left out";
+    }
+
+    /// <summary>
+    /// The transactions, saying when only the first are shown.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    private static string RowsTitle(ImportPreview preview)
+    {
+        if (preview.RowCount > preview.Rows.Count)
+        {
+            return $"The first {preview.Rows.Count}";
+        }
+
+        return "The transactions";
+    }
+
+    /// <summary>
+    /// The file's first rows, without the header, which heads the table instead.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    /// <param name="columns">How it's read.</param>
+    private static IEnumerable<List<string>> SampleRows(ImportPreview preview, ImportOptions columns)
+    {
+        if (columns.HasHeader)
+        {
+            return preview.SampleLines.Skip(1);
+        }
+
+        return preview.SampleLines;
+    }
+
+    /// <summary>
+    /// How a row's match stands out, one only possibly here in the warning colour.
+    /// </summary>
+    /// <param name="match">What the row matched.</param>
+    private static string MatchClass(ImportMatch match)
+    {
+        if (match.Kind == ImportMatchKind.Possible)
+        {
+            return "mud-warning-text";
+        }
+
+        return "mud-text-secondary";
+    }
+
+    /// <summary>
+    /// The class that makes a column being read stand out, null for one that isn't.
+    /// </summary>
+    /// <param name="columns">How the file's read.</param>
+    /// <param name="column">The column, counted from 0.</param>
+    private static string? UsedClass(ImportOptions columns, int column)
+    {
+        if (ColumnUse(columns, column) is null)
+        {
+            return null;
+        }
+
+        return "ft-import__used";
+    }
+
+    /// <summary>
+    /// What a column is read as, e.g. Day, null when it isn't used.
+    /// </summary>
+    /// <param name="columns">How the file's read.</param>
+    /// <param name="column">The column, counted from 0.</param>
+    private static string? ColumnUse(ImportOptions columns, int column)
+    {
+        if (columns.Date == column)
+        {
+            return "Day";
+        }
+
+        if (columns.Description == column)
+        {
+            return "Description";
+        }
+
+        if (columns.Amount == column)
+        {
+            return "Amount";
+        }
+
+        if (columns.MoneyIn == column)
+        {
+            return "Money in";
+        }
+
+        if (columns.MoneyOut == column)
+        {
+            return "Money out";
+        }
+
+        if (columns.Reference == column)
+        {
+            return "Reference";
+        }
+
+        if (columns.Status == column)
+        {
+            return "Status";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Imports the file as it's read now, then closes with what it did.
+    /// </summary>
+    private async Task ImportAsync()
+    {
+        _working = "Importing";
+
+        try
+        {
+            using MemoryStream content = new(Content, writable: false);
+            ImportResult result = await ImportsService.ImportAsync(Account.Id, FileName, content, _options,
+                _includePossible, _cts.Token);
+
+            MudDialog.Close(DialogResult.Ok(result));
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("Transactions can't be imported into that account any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't import the file, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// How many importing brings in, the new ones and those possibly here when the user asks.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    private int ImportCount(ImportPreview preview)
+    {
+        int newCount = preview.RowCount - preview.AlreadyHereCount - preview.PossiblyHereCount;
+
+        if (_includePossible)
+        {
+            return newCount + preview.PossiblyHereCount;
+        }
+
+        return newCount;
+    }
+
+    private void Close() => MudDialog.Close();
+
+}

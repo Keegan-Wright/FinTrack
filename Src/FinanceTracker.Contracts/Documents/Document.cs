@@ -9,11 +9,6 @@ namespace FinanceTracker.Contracts.Documents;
 public class Document
 {
     /// <summary>
-    /// The largest a document can be, 10 MB.
-    /// </summary>
-    public const long MaxSize = 10 * 1024 * 1024;
-
-    /// <summary>
     /// How many documents one transaction can have.
     /// </summary>
     public const int MaxPerTransaction = 10;

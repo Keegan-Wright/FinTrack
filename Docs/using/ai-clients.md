@@ -39,7 +39,7 @@ when one's made work the same as for [API tokens](api-tokens.md).
 | About | What |
 |---|---|
 | Banks and accounts | Your connected banks and when each needs renewing. Your accounts and cards, with their latest balances and their balances over time. Standing orders and direct debits. |
-| Transactions | Searching them by text, dates, bank, account, tag, amount and direction. Their tags, transfers, splits, and the bill or debt each pays. |
+| Transactions | Searching them by text, dates, bank, account, tag, amount and direction. Their tags, transfers, splits, the bill or debt each pays, and whether it was imported from a file. |
 | Spending | Totals, breakdowns and comparisons between periods, for some banks, accounts, tags or a shop only. |
 | Insights | The reports page's trends, two months compared by category, needs and wants against your split, places and spending by day. Your health figures from the dashboard. |
 | Watching | Money you expect back, who from and whether it's late. What's owed between you and each person in your household, and what happened lately. Payments worth a second look over up to a year, found the same way as [unusual activity](unusual-activity.md) notifications, whether or not those are turned on. |

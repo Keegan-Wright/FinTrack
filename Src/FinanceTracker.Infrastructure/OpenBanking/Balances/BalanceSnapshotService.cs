@@ -149,7 +149,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
 
         HashSet<DateOnly> days = derived.Select(static x => x.Date).ToHashSet();
 
-        await RetotalAsync(context, derived, days, cancellationToken);
+        await RetotalAsync(context, derived, [], days, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogBackfilledBalanceHistory(UserId, accounts.Count, days.Count);
@@ -157,16 +157,67 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         return days.Count;
     }
 
+    /// <inheritdoc/>
+    public async Task<int> RebuildHistoryAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        BankAccount? account = await context.BankAccounts.OwnedBy(UserId)
+            .SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken);
+
+        // Balances are encrypted, so whether there's one to work back from is known once loaded
+        if (account?.Balance is null)
+        {
+            return 0;
+        }
+
+        List<BalanceSnapshot> snapshots = await context.BalanceSnapshots.OwnedBy(UserId)
+            .Where(x => x.AccountId == accountId)
+            .ToListAsync(cancellationToken);
+
+        List<BalanceSnapshot> replaced = snapshots.Where(static x => IsDerived(x)).ToList();
+        List<BalanceSnapshot> kept = snapshots.Where(static x => !IsDerived(x)).ToList();
+        context.BalanceSnapshots.RemoveRange(replaced);
+
+        List<BankTransaction> transactions = await context.BankTransactions.OwnedBy(UserId).AsNoTracking()
+            .Where(x => x.AccountId == accountId)
+            .ToListAsync(cancellationToken);
+
+        IReadOnlyList<BalanceSnapshot> derived =
+            BalanceHistory.Backfill(account, kept, transactions, _timeProvider.LocalTimeZone);
+
+        context.BalanceSnapshots.AddRange(derived);
+        account.MarkHistoryBackfilled();
+
+        HashSet<DateOnly> days = derived.Select(static x => x.Date).ToHashSet();
+        days.UnionWith(replaced.Select(static x => x.Date));
+        HashSet<Guid> removed = replaced.Select(static x => x.Id).ToHashSet();
+
+        await RetotalAsync(context, derived.ToList(), removed, days, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        Logger.LogBackfilledBalanceHistory(UserId, 1, derived.Count);
+        return derived.Count;
+    }
+
     /// <summary>
-    /// Totals each of <paramref name="days"/>' net worth again from all its balances, adding the days that had none.
-    /// Tracked changes, saved by the caller.
+    /// Whether the snapshot was worked out from transactions rather than synced.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    private static bool IsDerived(BalanceSnapshot snapshot) => snapshot.Source == BalanceSnapshotSource.Derived;
+
+    /// <summary>
+    /// Totals each of <paramref name="days"/>' net worth again from all its balances, adding the days that had none,
+    /// and taking away the days left with none. Tracked changes, saved by the caller.
     /// </summary>
     /// <param name="context">The context to save through.</param>
     /// <param name="derived">The snapshots worked out from transactions.</param>
+    /// <param name="removed">The snapshots being removed, still stored until the caller saves.</param>
     /// <param name="days">The days to total again.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task RetotalAsync(FinanceTrackerContext context, List<BalanceSnapshot> derived,
-        HashSet<DateOnly> days, CancellationToken cancellationToken)
+        HashSet<Guid> removed, HashSet<DateOnly> days, CancellationToken cancellationToken)
     {
         if (days.Count == 0)
         {
@@ -177,7 +228,10 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
             .Where(x => days.Contains(x.Date))
             .ToListAsync(cancellationToken);
 
-        ILookup<DateOnly, BalanceSnapshot> balances = stored.Concat(derived).ToLookup(static x => x.Date);
+        ILookup<DateOnly, BalanceSnapshot> balances = stored
+            .Where(x => !removed.Contains(x.Id))
+            .Concat(derived)
+            .ToLookup(static x => x.Date);
 
         Dictionary<DateOnly, NetWorthSnapshot> netWorths = await context.NetWorthSnapshots.OwnedBy(UserId)
             .Where(x => days.Contains(x.Date))
@@ -189,8 +243,20 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         {
             List<BalanceSnapshot> dayBalances = balances[day].ToList();
             decimal owed = debts.On(day);
+            netWorths.TryGetValue(day, out NetWorthSnapshot? netWorth);
 
-            if (netWorths.TryGetValue(day, out NetWorthSnapshot? netWorth))
+            // An account's history worked out again can start later than before, leaving days with no balance at all
+            if (dayBalances.Count == 0)
+            {
+                if (netWorth is not null)
+                {
+                    context.NetWorthSnapshots.Remove(netWorth);
+                }
+
+                continue;
+            }
+
+            if (netWorth is not null)
             {
                 netWorth.Total(dayBalances, owed);
                 continue;

@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214205722_TransactionBelongingSource";
+    public override string LastMigrationId => "20261216205353_TransactionImports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1228,6 +1228,67 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.Imports.TransactionImport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("From")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("ReadAs")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("To")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("TransactionCount")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("TransactionImports");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.MoneyOwed.ExpectedMoney", b =>
             {
                 b.Property<Guid>("Id")
@@ -2190,6 +2251,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("FillsJointGap")
                     .HasColumnType("boolean");
 
+                b.Property<Guid?>("ImportId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
@@ -2466,6 +2530,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BillPayment.BillId");
 
                 b.HasIndex("DebtPayment.DebtId");
+
+                b.HasIndex("ImportId");
 
                 b.HasIndex("AccountId", "ExternalIdBlindIndex")
                     .IsUnique();
@@ -4095,6 +4161,21 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.Imports.TransactionImport", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.MoneyOwed.ExpectedMoney", b =>
             {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
@@ -4227,6 +4308,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("BelongsToHouseholdMemberId")
                     .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Imports.TransactionImport", null)
+                    .WithMany()
+                    .HasForeignKey("ImportId")
+                    .OnDelete(DeleteBehavior.Cascade);
 
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()

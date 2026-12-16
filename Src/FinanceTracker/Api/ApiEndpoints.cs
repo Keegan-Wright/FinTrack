@@ -61,6 +61,7 @@ public static class ApiEndpoints
                 .MapSearchEndpoints()
                 .MapDashboardLayoutEndpoints()
                 .MapDocumentEndpoints()
+                .MapImportEndpoints()
                 .MapRuleEndpoints()
                 .MapSavingsGoalEndpoints()
                 .MapTokenEndpoints()

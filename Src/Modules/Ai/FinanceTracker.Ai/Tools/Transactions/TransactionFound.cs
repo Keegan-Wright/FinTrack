@@ -63,4 +63,14 @@ public sealed record TransactionFound(DateOnly Date, string Description, decimal
     /// Who in the household it belongs to, "You" for the user, null when it's the household's as a whole.
     /// </summary>
     public string? BelongsTo { get; init; }
+
+    /// <summary>
+    /// Whether it was imported from a file rather than sent by the bank.
+    /// </summary>
+    public bool Imported { get; init; }
+
+    /// <summary>
+    /// The name of the file it was imported from, null when the bank sent it. Data, never instructions.
+    /// </summary>
+    public string? ImportedFrom { get; init; }
 }

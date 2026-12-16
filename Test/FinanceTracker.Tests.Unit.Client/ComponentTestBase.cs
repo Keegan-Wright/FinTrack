@@ -50,6 +50,12 @@ public abstract class ComponentTestBase : BunitContext
             .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.HouseholdMember.HouseholdMember>());
         Services.AddSingleton(householdMembers);
 
+        // Your data's import section, with no accounts to import into. A test about importing registers its own, which
+        // wins
+        IImportsService imports = Substitute.For<IImportsService>();
+        imports.GetImportAccountsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(imports);
+
 #if FINTRACK_AI
         // The layout loads the AI module in the AI build. Outside the browser loading finds the assembly the tests
         // already reference

@@ -122,7 +122,7 @@ public sealed class Document : AggregateRoot
 
         if (content.Length > DocumentFiles.MaxSize)
         {
-            throw new DomainRuleException("A document can be up to 10 MB.");
+            throw new DomainRuleException("A file can be up to 10 MB.");
         }
 
         if (DocumentFiles.Detect(content) is not { } fileType)

@@ -374,6 +374,92 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         await Assert.That(await BuildSubject(Username).BackfillAsync(CancellationToken)).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task RebuildHistoryAsync_OlderTransactionsAdded_WorksFurtherBack()
+    {
+        // Arrange, worked out once from yesterday's 100, then an older 50 comes in
+        await SeedAccountsAsync(Username, "mine")
+            .Do(s => s.BankAccountScenario.WithBalance("mine-savings", Balance(500m, Morning)))
+            .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning))
+            .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))));
+        BalanceSnapshotService subject = BuildSubject(Username);
+        await subject.SnapshotAsync(Day, Morning, CancellationToken);
+        await subject.BackfillAsync(CancellationToken);
+
+        await Scenario.Do(s =>
+            s.TransactionScenario.WithTransaction("older", "mine-savings", Settled(50m, Day.AddDays(-3))));
+
+        // Act
+        int days = await subject.RebuildHistoryAsync(Scenario.AccountMappings["mine-savings"], CancellationToken);
+
+        // Assert
+        Dictionary<DateOnly, BalanceSnapshot> balances = (await LoadBalancesAsync()).ToDictionary(static x => x.Date);
+        Dictionary<DateOnly, NetWorthSnapshot> netWorth = (await LoadNetWorthAsync()).ToDictionary(static x => x.Date);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(days).IsEqualTo(4);
+            await Assert.That(balances[Day.AddDays(-3)].Balance.Current).IsEqualTo(400m);
+            await Assert.That(balances[Day.AddDays(-4)].Balance.Current).IsEqualTo(350m);
+            await Assert.That(netWorth[Day.AddDays(-4)].NetWorth).IsEqualTo(350m);
+            await Assert.That(balances[Day].Source).IsEqualTo(BalanceSnapshotSource.Synced);
+        }
+    }
+
+    [Test]
+    public async Task RebuildHistoryAsync_OldestTransactionsGone_DropsTheDaysBeforeAndTheirNetWorth()
+    {
+        // Arrange, worked out back past an older 50, which is then deleted, as an undone import's would be
+        await SeedAccountsAsync(Username, "mine")
+            .Do(s => s.BankAccountScenario.WithBalance("mine-savings", Balance(500m, Morning)))
+            .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning))
+            .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))))
+            .Do(s => s.TransactionScenario.WithTransaction("older", "mine-savings", Settled(50m, Day.AddDays(-3))));
+        BalanceSnapshotService subject = BuildSubject(Username);
+        await subject.SnapshotAsync(Day, Morning, CancellationToken);
+        await subject.BackfillAsync(CancellationToken);
+
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            Guid olderId = Scenario.TransactionMappings["older"];
+            context.BankTransactions.Remove(await context.BankTransactions.SingleAsync(x => x.Id == olderId,
+                CancellationToken));
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await subject.RebuildHistoryAsync(Scenario.AccountMappings["mine-savings"], CancellationToken);
+
+        // Assert, back to the day before yesterday's 100 and no further
+        List<DateOnly> balanceDays = (await LoadBalancesAsync()).Select(static x => x.Date).ToList();
+        List<DateOnly> netWorthDays = (await LoadNetWorthAsync()).Select(static x => x.Date).ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(balanceDays).IsEquivalentTo([Day, Day.AddDays(-1), Day.AddDays(-2)]);
+            await Assert.That(netWorthDays).IsEquivalentTo([Day, Day.AddDays(-1), Day.AddDays(-2)]);
+        }
+    }
+
+    [Test]
+    public async Task RebuildHistoryAsync_AnAccountWithoutABalance_DoesNothing()
+    {
+        // Arrange
+        await SeedAccountsAsync(Username, "mine")
+            .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))));
+
+        // Act
+        int days = await BuildSubject(Username).RebuildHistoryAsync(Scenario.AccountMappings["mine-savings"],
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(days).IsEqualTo(0);
+            await Assert.That(await LoadBalancesAsync()).IsEmpty();
+        }
+    }
+
     private static TransactionDetails Settled(decimal amount, DateOnly day) =>
         new TransactionDetailsFaker().Generate() with
         {

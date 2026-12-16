@@ -1,3 +1,4 @@
+using System.Text;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Documents;
@@ -532,6 +533,55 @@ public class ScreenshotTests : UiTestBase
         // Assert
         await Assert.That(File.Exists(file)).IsTrue();
     }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Import_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the import docs, a made up CSV of the months before the bank's history starts
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        DateOnly start = DateOnly.FromDateTime(now).AddMonths(-8);
+
+        string csv = string.Join('\n',
+        [
+            "Date,Description,Amount,Balance",
+            Line(start, "SALARY EXAMPLE LTD", "2150.00", "2410.00"),
+            Line(start.AddDays(1), "RENT", "-850.00", "1560.00"),
+            Line(start.AddDays(2), "CORNER GROCER", "-46.20", "1513.80"),
+            Line(start.AddDays(3), "BUS FARE", "-2.80", "1511.00"),
+            Line(start.AddDays(5), "COFFEE SHOP", "-3.40", "1507.60"),
+            Line(start.AddDays(6), "BROADBAND CO", "-29.50", "1478.10"),
+            Line(start.AddDays(8), "CORNER GROCER", "-38.75", "1439.35")
+        ]);
+
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/YourData");
+        await WaitUntilInteractiveAsync(page);
+        await ChooseOptionAsync(page, page.Locator(".ft-your-data__import"), "Account", "Everyday account");
+
+        // Act
+        await page.Locator("input[type=file]").SetInputFilesAsync(new FilePayload
+        {
+            Name = "statement.csv", MimeType = "text/csv", Buffer = Encoding.UTF8.GetBytes(csv)
+        });
+
+        await page.GetByText("Import into", new PageGetByTextOptions { Exact = false }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"import-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    /// <summary>
+    /// A line of the made up CSV, its day as the ISO format so nothing has to be guessed.
+    /// </summary>
+    private static string Line(DateOnly day, string description, string amount, string balance) =>
+        $"{day:yyyy-MM-dd},{description},{amount},{balance}";
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]

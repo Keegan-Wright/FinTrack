@@ -54,6 +54,9 @@ internal sealed class TransactionMapper
     // What each document on each transaction is, oldest first, by transaction, those with none left out
     private readonly Dictionary<Guid, List<DocumentKind>> _documentKinds;
 
+    // The file names of the imports the transactions came in with, by import
+    private readonly Dictionary<Guid, string> _importFileNames;
+
     /// <param name="customTags">The tags' names, by id.</param>
     /// <param name="accountNames">The accounts' names, by id.</param>
     /// <param name="householdMemberNames">Household members' names, by id.</param>
@@ -70,13 +73,14 @@ internal sealed class TransactionMapper
     /// <param name="partnerAccountOwners">Who owns the account at the other end of a transfer, by account.</param>
     /// <param name="documentKinds">What each document on each transaction is, by transaction.</param>
     /// <param name="belongsToNames">Who the transactions belong to, by member, the user's own as "You".</param>
+    /// <param name="importFileNames">The file names of the imports the transactions came in with, by import.</param>
     private TransactionMapper(IReadOnlyDictionary<Guid, string> customTags, Dictionary<Guid, string> accountNames,
         Dictionary<Guid, string> householdMemberNames, Dictionary<Guid, BankTransaction> partners,
         Dictionary<Guid, string> ruleNames, Dictionary<Guid, Bill> bills, Dictionary<Guid, Debt> debts,
         Dictionary<Guid, Asset> assets, List<SavingsGoal> savingsGoals, TimeZoneInfo timeZone, AccountsInView view,
         Dictionary<Guid, string> sharedBy, Dictionary<Guid, string> ownerNames,
         Dictionary<Guid, Guid> partnerAccountOwners, Dictionary<Guid, List<DocumentKind>> documentKinds,
-        Dictionary<Guid, string> belongsToNames)
+        Dictionary<Guid, string> belongsToNames, Dictionary<Guid, string> importFileNames)
     {
         _belongsToNames = belongsToNames;
         _customTags = customTags;
@@ -94,6 +98,7 @@ internal sealed class TransactionMapper
         _ownerNames = ownerNames;
         _partnerAccountOwners = partnerAccountOwners;
         _documentKinds = documentKinds;
+        _importFileNames = importFileNames;
     }
 
     /// <summary>
@@ -173,9 +178,39 @@ internal sealed class TransactionMapper
 
         Dictionary<Guid, string> belongsToNames =
             await LoadBelongsToNamesAsync(context, view.UserId, owners, transactions, cancellationToken);
+
+        Dictionary<Guid, string> importFileNames =
+            await LoadImportFileNamesAsync(context, transactions, cancellationToken);
+
         return new TransactionMapper(customTags, accountNames, householdMemberNames, partners, ruleNames, bills,
             debts, assets, savingsGoals, timeZone, view, sharedBy, ownerNames, partnerAccountOwners, documentKinds,
-            belongsToNames);
+            belongsToNames, importFileNames);
+    }
+
+    /// <summary>
+    /// The file names of the imports <paramref name="transactions"/> came in with, by import, empty when none was
+    /// imported. Each import is of the same account as its transactions, so is in view as they are.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="transactions">The transactions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, string>> LoadImportFileNamesAsync(FinanceTrackerContext context,
+        IReadOnlyCollection<BankTransaction> transactions, CancellationToken cancellationToken)
+    {
+        List<Guid> importIds = transactions
+            .Select(static x => x.ImportId)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        if (importIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.TransactionImports.AsNoTracking()
+            .Where(x => importIds.Contains(x.Id))
+            .ToDictionaryAsync(static x => x.Id, static x => x.FileName, cancellationToken);
     }
 
     /// <summary>
@@ -506,8 +541,27 @@ internal sealed class TransactionMapper
             .Select(static x => new TransactionSavingsGoal { SavingsGoalId = x.Id, Name = x.Name })
             .OrderBy(static x => x.Name)
             .ToList(),
-        Splits = transaction.Splits.Select(ToContract).ToList()
+        Splits = transaction.Splits.Select(ToContract).ToList(),
+        ImportedFrom = ImportedFromOf(transaction)
     };
+
+    /// <summary>
+    /// The import a transaction came in with, null when it came from the bank.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private TransactionImportedFrom? ImportedFromOf(BankTransaction transaction)
+    {
+        if (transaction.ImportId is not { } importId)
+        {
+            return null;
+        }
+
+        return new TransactionImportedFrom
+        {
+            ImportId = importId,
+            FileName = _importFileNames.GetValueOrDefault(importId, string.Empty)
+        };
+    }
 
     /// <summary>
     /// A part of a split as the API sends it.

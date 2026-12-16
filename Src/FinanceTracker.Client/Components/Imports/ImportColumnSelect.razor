@@ -1,0 +1,45 @@
+@* Which of a CSV's columns holds one thing, e.g. the day, by the columns' names, or none. *@
+
+<MudSelect T="int?" Value="@Value" ValueChanged="@ValueChanged" Label="@Label" HelperText="@HelperText"
+           Dense="true">
+    <MudSelectItem T="int?" Value="@((int?)null)">@NoneLabel</MudSelectItem>
+    @for (int column = 0; column < Names.Count; column++)
+    {
+        int index = column;
+        <MudSelectItem T="int?" Value="@index">@Names[index]</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+
+    /// <summary>
+    /// What the column holds, e.g. Day.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Label { get; set; }
+
+    /// <summary>
+    /// The columns' names, in order.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<string> Names { get; set; }
+
+    /// <summary>
+    /// The column chosen, counted from 0, null for none.
+    /// </summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>
+    /// Called with the column chosen.
+    /// </summary>
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    /// <summary>
+    /// What choosing none means, e.g. No reference.
+    /// </summary>
+    [Parameter] public string NoneLabel { get; set; } = "None";
+
+    /// <summary>
+    /// Says more about the choice.
+    /// </summary>
+    [Parameter] public string? HelperText { get; set; }
+
+}

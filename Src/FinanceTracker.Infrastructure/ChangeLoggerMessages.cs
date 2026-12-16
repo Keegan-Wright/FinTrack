@@ -76,4 +76,34 @@ public static partial class ChangeLoggerMessages
     /// <param name="export">What was exported.</param>
     [LoggerMessage(LogLevel.Information, "User {userId} exported {export}")]
     public static partial void LogExported(this ILogger logger, Guid userId, string export);
+
+    /// <summary>
+    /// Logs at information: <c>User {userId} imported {added} transactions into account {accountId} as import
+    /// {importId}, leaving out {skipped}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="added">How many transactions came in.</param>
+    /// <param name="accountId">The account they went into.</param>
+    /// <param name="importId">The import.</param>
+    /// <param name="skipped">How many were left out as already there.</param>
+    [LoggerMessage(LogLevel.Information,
+        "User {userId} imported {added} transactions into account {accountId} as import {importId}, " +
+        "leaving out {skipped}")]
+    public static partial void LogImported(this ILogger logger, Guid userId, int added, Guid accountId,
+        Guid importId, int skipped);
+
+    /// <summary>
+    /// Logs at information: <c>User {userId} undid import {importId}, deleting {deleted} transactions and
+    /// {documents} documents</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="importId">The import.</param>
+    /// <param name="deleted">How many transactions were deleted.</param>
+    /// <param name="documents">How many documents went with them.</param>
+    [LoggerMessage(LogLevel.Information,
+        "User {userId} undid import {importId}, deleting {deleted} transactions and {documents} documents")]
+    public static partial void LogImportUndone(this ILogger logger, Guid userId, Guid importId, int deleted,
+        int documents);
 }
