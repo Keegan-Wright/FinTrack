@@ -1,7 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using FinanceTracker.Ai.Contracts;
-using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Components.Dashboard;
 using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Assets;
@@ -32,6 +30,10 @@ using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Contracts.Tokens;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Contracts.Users;
+#if FINTRACK_AI
+using FinanceTracker.Ai.Contracts;
+using FinanceTracker.Ai.Contracts.Chat;
+#endif
 
 namespace FinanceTracker.Client.State;
 
