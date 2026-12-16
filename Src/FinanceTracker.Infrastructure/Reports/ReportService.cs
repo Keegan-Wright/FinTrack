@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Calendar;
@@ -505,7 +507,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
         // Money isn't converted, so another currency's can't be added in
         return (TransactionOrder.Newest(transactions
-            .InAppCurrency()
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Where(x => includeTransfers || x.CountsAsIncomeOrSpending)
             .Where(x => criteria.MatchesClientFilters(x, customTags, view))), customTags);
     }

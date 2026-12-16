@@ -206,7 +206,7 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
         DateOnly first = periods[0].Start;
         DateOnly last = periods[^1].End;
         return read
-            .InAppCurrency()
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Where(x => x.OccurredAt.LocalDayIn(timeZone) >= first && x.OccurredAt.LocalDayIn(timeZone) <= last)
             .Cast<ITransactionFacts>()
             .ToList();

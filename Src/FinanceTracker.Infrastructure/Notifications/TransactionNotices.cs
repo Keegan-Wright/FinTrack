@@ -1,3 +1,5 @@
+using System.Globalization;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -146,7 +148,8 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
             .ToListAsync(cancellationToken);
 
         return recent
-            .Where(x => x.OccurredAt >= from && !x.IsPending && x.CountsInTotals && -x.Amount >= over)
+            .Where(x => x.OccurredAt >= from && !x.IsPending && x.CountsAsIncomeOrSpending && -x.Amount >= over)
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .ToList();
     }
 

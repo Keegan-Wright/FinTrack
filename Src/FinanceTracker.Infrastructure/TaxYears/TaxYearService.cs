@@ -1,3 +1,5 @@
+using System.Globalization;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Domain.Assets;
@@ -255,7 +257,7 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
             .WhereEncryptedDayWithin(x => x.OccurredAt, from, to, context)
             .ToListAsync(cancellationToken);
 
-        return [.. transactions.InAppCurrency()];
+        return [.. transactions.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))];
     }
 
     /// <summary>

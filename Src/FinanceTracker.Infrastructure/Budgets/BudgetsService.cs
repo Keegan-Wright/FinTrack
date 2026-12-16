@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
@@ -466,7 +468,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        return [.. transactions.InAppCurrency()];
+        return [.. transactions.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))];
     }
 
     /// <summary>
