@@ -148,6 +148,86 @@ public class ImportDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Import_SendsTheFileReadTheSameWay_AndClosesWithWhatItDid()
+    {
+        // Arrange
+        Reads(Preview());
+        ImportResult done = new() { ImportId = Guid.NewGuid(), Added = 1 };
+
+        _imports.ImportAsync(Account.Id, "statement.csv", Arg.Any<Stream>(), Arg.Any<ImportOptions?>(), false,
+                Arg.Any<CancellationToken>())
+            .Returns(done);
+
+        await OpenAsync();
+
+        // Act
+        await ButtonAsync("Import 1 transaction");
+        _dialogs.WaitForState(() => !_dialogs.Markup.Contains("Import into", StringComparison.Ordinal));
+
+        // Assert
+        await _imports.Received(1).ImportAsync(Account.Id, "statement.csv", Arg.Any<Stream>(),
+            Arg.Is<ImportOptions?>(x => x != null && x.Description == 1), false, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task PossiblyHere_SwitchedOn_ImportsThemToo()
+    {
+        // Arrange
+        ImportPreview preview = Preview();
+
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            DateFormats = preview.DateFormats,
+            RowCount = 3,
+            AlreadyHereCount = 1,
+            PossiblyHereCount = 1,
+            Rows = preview.Rows
+        });
+
+        await OpenAsync();
+
+        // Act
+        await _dialogs.FindAll(".mud-switch")
+            .Single(static x => x.TextContent.Trim() == "Import the 1 possibly here too")
+            .QuerySelector("input")!
+            .ChangeAsync(new() { Value = true });
+
+        await ButtonAsync("Import 2 transactions");
+
+        // Assert
+        await _imports.Received(1).ImportAsync(Account.Id, "statement.csv", Arg.Any<Stream>(),
+            Arg.Any<ImportOptions?>(), true, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task NothingNew_HasNoImportButton()
+    {
+        // Arrange
+        ImportPreview preview = Preview();
+
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            DateFormats = preview.DateFormats,
+            RowCount = 1,
+            AlreadyHereCount = 1,
+            Rows = preview.Rows
+        });
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        await Assert.That(_dialogs.FindAll("button").Select(static x => x.TextContent.Trim()))
+            .DoesNotContain(static x => x.StartsWith("Import ", StringComparison.Ordinal));
+    }
+
+    [Test]
     public async Task ColumnChosen_ReadsTheFileAgainWithIt()
     {
         // Arrange
@@ -326,6 +406,9 @@ public class ImportDialogTests : ComponentTestBase
         await _dialogs.InvokeAsync(() => dialogService.ShowAsync<ImportDialog>(null, parameters));
         _dialogs.WaitForState(() => !_dialogs.Markup.Contains("Reading the file", StringComparison.Ordinal));
     }
+
+    private Task ButtonAsync(string text) =>
+        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text).ClickAsync(new());
 
     /// <summary>
     /// Opens the select labelled <paramref name="label"/> and picks <paramref name="choice"/>, as a user would.

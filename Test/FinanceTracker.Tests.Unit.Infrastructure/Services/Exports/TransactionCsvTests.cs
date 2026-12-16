@@ -9,7 +9,7 @@ public class TransactionCsvTests : UnitTestBase
 {
     internal const string Header =
         "Date,Account,Description,Amount,Currency,Type,Category,Tags,Pending,Transfer,Transfer with,Bill,Debt," +
-        "Savings goals,Split,Note,Return by,Warranty until";
+        "Savings goals,Split,Note,Return by,Warranty until,Imported from";
 
     [Test]
     public async Task Write_StartsWithAByteOrderMarkAndAHeaderNamingEachColumn()
@@ -37,7 +37,21 @@ public class TransactionCsvTests : UnitTestBase
 
         // Assert
         await Assert.That(row)
-            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,,,");
+            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,,,,");
+    }
+
+    [Test]
+    public async Task Row_Imported_SaysWhichFileItCameFrom()
+    {
+        // Arrange
+        TransactionImportedFrom importedFrom = new() { ImportId = Guid.NewGuid(), FileName = "statement.csv" };
+        Transaction imported = Transaction("COFFEE SHOP", -3.5m, importedFrom: importedFrom);
+
+        // Act
+        string row = await RowAsync(imported, TimeZoneInfo.Utc);
+
+        // Assert
+        await Assert.That(row).EndsWith(",statement.csv");
     }
 
     [Test]
@@ -258,8 +272,10 @@ public class TransactionCsvTests : UnitTestBase
         TransferState? transfer = null, bool pending = false, DateTime? at = null, TransactionBill? bill = null,
         TransactionDebt? debt = null, List<TransactionSavingsGoal>? savingsGoals = null,
         List<TransactionSplitPart>? splits = null, string? transferAccount = null,
-        string? transferHouseholdMember = null, DateOnly? returnBy = null, DateOnly? warrantyUntil = null) => new()
+        string? transferHouseholdMember = null, DateOnly? returnBy = null, DateOnly? warrantyUntil = null,
+        TransactionImportedFrom? importedFrom = null) => new()
     {
+        ImportedFrom = importedFrom,
         ReturnBy = returnBy,
         WarrantyUntil = warrantyUntil,
         Bill = bill,

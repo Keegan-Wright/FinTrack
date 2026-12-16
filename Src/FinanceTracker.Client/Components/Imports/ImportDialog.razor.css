@@ -89,3 +89,20 @@
     align-items: center;
     gap: 8px 16px;
 }
+
+/* The switch for those possibly here, then the buttons, side by side on a wide screen and stacked on a phone */
+.ft-import__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    width: 100%;
+}
+
+.ft-import__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}

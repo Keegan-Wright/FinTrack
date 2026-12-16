@@ -204,4 +204,10 @@ public class Transaction
     /// </summary>
     [Description("Who the transaction belongs to, You for the user, empty when it's the household's as a whole")]
     public string? BelongsToName { get; init; }
+
+    /// <summary>
+    /// The import it came in with, null when it came from the bank.
+    /// </summary>
+    [Description("The file import the transaction came in with, null when it came from the bank")]
+    public TransactionImportedFrom? ImportedFrom { get; init; }
 }

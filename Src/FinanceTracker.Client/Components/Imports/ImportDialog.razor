@@ -1,16 +1,19 @@
-@* What a file reads as before anything is imported. How many transactions and the days they cover, the first of them,
-   and the lines that can't be read and why. A CSV's columns, and a CSV or QIF file's day format, can be changed
-   here, the file read again each time. *@
+@* What a file reads as before anything is imported. How many transactions and the days they cover, which are already
+   here, the first of them, and the lines left out and why. A CSV's columns, and a CSV or QIF file's day format, can
+   be changed here, the file read again each time. Importing sends the file once more, read the same way, and closes
+   with what it did. *@
 @implements IDisposable
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Imports
 @inject IImportsService ImportsService
 @inject TimeProvider TimeProvider
+@inject ISnackbar Snackbar
 
 <MudDialog>
     <TitleContent>Import into @Account.Name</TitleContent>
     <DialogContent>
-        <LoadingFrame Loading="@(_preview is null && _failed is null)" Message="Reading the file" MinHeight="160">
+        <LoadingFrame Loading="@(IsReadingFirst || _working is not null)" Message="@(_working ?? "Reading the file")"
+                      MinHeight="160">
             @if (_failed is not null)
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@_failed</MudAlert>
@@ -92,7 +95,7 @@
                                             {
                                                 string? use = ColumnUse(columns, column);
 
-                                                <th class="@(use is null ? null : "ft-import__used")">
+                                                <th class="@UsedClass(columns, column)">
                                                     <span class="ft-import__use">@(use ?? "Not used")</span>
                                                     <span>@preview.ColumnNames[column]</span>
                                                 </th>
@@ -107,8 +110,7 @@
                                                 {
                                                     string field = line[column];
 
-                                                    <td class="@(ColumnUse(columns, column) is null ? null : "ft-import__used")"
-                                                        title="@field">@field</td>
+                                                    <td class="@UsedClass(columns, column)" title="@field">@field</td>
                                                 }
                                             </tr>
                                         }
@@ -209,7 +211,24 @@
         </LoadingFrame>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@Close">Close</MudButton>
+        <div class="ft-import__actions">
+            @if (_preview is { PossiblyHereCount: > 0 } ready && _failed is null)
+            {
+                <MudSwitch T="bool" @bind-Value="_includePossible" Color="Color.Primary">
+                    Import the @ready.PossiblyHereCount possibly here too
+                </MudSwitch>
+            }
+            <div class="ft-import__buttons">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@Close">Close</MudButton>
+                @if (_preview is { } toImport && _failed is null && ImportCount(toImport) > 0)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.FileDownloadDone" OnClick="@ImportAsync">
+                        @ImportText.ImportButton(ImportCount(toImport))
+                    </MudButton>
+                }
+            </div>
+        </div>
     </DialogActions>
 </MudDialog>
 
@@ -223,6 +242,8 @@
     private ImportOptions? _options;
     private string? _failed;
     private bool _reading;
+    private string? _working;
+    private bool _includePossible;
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
@@ -240,6 +261,8 @@
     /// The file's content, sent again each time it's read.
     /// </summary>
     [Parameter] [EditorRequired] public required byte[] Content { get; set; }
+
+    private bool IsReadingFirst => _preview is null && _failed is null;
 
     private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
 
@@ -412,6 +435,21 @@
     }
 
     /// <summary>
+    /// The class that makes a column being read stand out, null for one that isn't.
+    /// </summary>
+    /// <param name="columns">How the file's read.</param>
+    /// <param name="column">The column, counted from 0.</param>
+    private static string? UsedClass(ImportOptions columns, int column)
+    {
+        if (ColumnUse(columns, column) is null)
+        {
+            return null;
+        }
+
+        return "ft-import__used";
+    }
+
+    /// <summary>
     /// What a column is read as, e.g. Day, null when it isn't used.
     /// </summary>
     /// <param name="columns">How the file's read.</param>
@@ -454,6 +492,59 @@
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Imports the file as it's read now, then closes with what it did.
+    /// </summary>
+    private async Task ImportAsync()
+    {
+        _working = "Importing";
+
+        try
+        {
+            using MemoryStream content = new(Content, writable: false);
+            ImportResult result = await ImportsService.ImportAsync(Account.Id, FileName, content, _options,
+                _includePossible, _cts.Token);
+
+            MudDialog.Close(DialogResult.Ok(result));
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("Transactions can't be imported into that account any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't import the file, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// How many importing brings in, the new ones and those possibly here when the user asks.
+    /// </summary>
+    /// <param name="preview">What the file reads as.</param>
+    private int ImportCount(ImportPreview preview)
+    {
+        int newCount = preview.RowCount - preview.AlreadyHereCount - preview.PossiblyHereCount;
+
+        if (_includePossible)
+        {
+            return newCount + preview.PossiblyHereCount;
+        }
+
+        return newCount;
     }
 
     private void Close() => MudDialog.Close();

@@ -93,6 +93,38 @@ public static class ImportText
     }
 
     /// <summary>
+    /// The import button, e.g. Import 34 transactions.
+    /// </summary>
+    /// <param name="count">How many it imports.</param>
+    public static string ImportButton(int count)
+    {
+        if (count == 1)
+        {
+            return "Import 1 transaction";
+        }
+
+        return $"Import {Count(count)} transactions";
+    }
+
+    /// <summary>
+    /// What importing did, e.g. 34 transactions imported, 5 left out as already here.
+    /// </summary>
+    /// <param name="result">What it did.</param>
+    public static string Imported(ImportResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        string added = result.Added == 1 ? "1 transaction imported" : $"{Count(result.Added)} transactions imported";
+
+        if (result.Skipped == 0)
+        {
+            return added;
+        }
+
+        return $"{added}, {Count(result.Skipped)} left out as already here";
+    }
+
+    /// <summary>
     /// What a row matched, e.g. Already here as COFFEE SHOP on 3 Dec 2026, or Imported before.
     /// </summary>
     /// <param name="match">What it matched.</param>

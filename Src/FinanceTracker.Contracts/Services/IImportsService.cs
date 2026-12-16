@@ -30,4 +30,37 @@ public interface IImportsService
     /// </exception>
     Task<ImportPreview> PreviewImportAsync(Guid accountId, string fileName, Stream content, ImportOptions? options,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Imports a file's transactions into one of the user's own accounts or cards, read as
+    /// <see cref="PreviewImportAsync"/> reads it. Those already here are left out, and those possibly here unless
+    /// <paramref name="includePossible"/>. Rules, transfer matching, bills and pay then run over what came in, and the
+    /// account's balance history is worked out again.
+    /// </summary>
+    /// <param name="accountId">The account or card it's for.</param>
+    /// <param name="fileName">What the file is called.</param>
+    /// <param name="content">The file's content.</param>
+    /// <param name="options">How a CSV or QIF file reads, null to read it as the preview would.</param>
+    /// <param name="includePossible">Whether to import those possibly here too.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>What it did.</returns>
+    /// <exception cref="NotFoundException">The user can't import into an account or card with
+    /// <paramref name="accountId"/>.</exception>
+    /// <exception cref="InvalidOperationException">The file can't be imported, or has nothing new in it.</exception>
+    Task<ImportResult> ImportAsync(Guid accountId, string fileName, Stream content, ImportOptions? options,
+        bool includePossible, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The user's imports into their own accounts and cards, newest first.
+    /// </summary>
+    Task<List<PastImport>> GetImportsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Undoes one of the user's imports, deleting the transactions it brought in, with anything added to them since,
+    /// and working out what they touched again.
+    /// </summary>
+    /// <param name="importId">The import.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">The user has no import with <paramref name="importId"/>.</exception>
+    Task UndoImportAsync(Guid importId, CancellationToken cancellationToken);
 }

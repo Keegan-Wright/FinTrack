@@ -44,6 +44,7 @@ public class YourDataPageTests : ComponentTestBase
             new ImportAccount { Id = CurrentId, Name = "Current", Bank = "Example" },
             new ImportAccount { Id = Guid.NewGuid(), Name = "Card", Bank = "Example", IsCard = true }
         ]);
+        _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddScoped<IValidator<ExportBackup>, ExportBackupValidator>();
         // Paid on 30 October, so today, 4 November, is in November's period
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.FromPayToPay());
@@ -352,10 +353,14 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
         // Act
-        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("Date\n", "statement.csv"));
+        // The page waits on the dialog, so the file's chosen alongside and the dialog closed once seen
+        Task choosing = Task.Run(() =>
+            cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("Date\n", "statement.csv")));
 
         // Assert
         dialogs.WaitForState(() => dialogs.Markup.Contains("Import into Current", StringComparison.Ordinal));
+        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Close").ClickAsync(new());
+        await choosing.WaitAsync(TestTimeouts.Wait);
         await _importsService.Received(1).PreviewImportAsync(CurrentId, "statement.csv", Arg.Any<Stream>(), null,
             Arg.Any<CancellationToken>());
     }
@@ -373,6 +378,88 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         await _importsService.DidNotReceiveWithAnyArgs().PreviewImportAsync(default, null!, null!, null, default);
+    }
+
+    [Test]
+    public async Task Imports_Undo_WarnsWhatGoesThenUndoesAndListsThemAgain()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        PastImport past = new()
+        {
+            Id = Guid.NewGuid(),
+            AccountId = CurrentId,
+            AccountName = "Current",
+            FileName = "statement.csv",
+            ImportedAt = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc),
+            From = new DateOnly(2026, 10, 1),
+            To = new DateOnly(2026, 10, 31),
+            TransactionCount = 34,
+            ChangedCount = 2
+        };
+
+        bool undone = false;
+        _importsService.When(x => x.UndoImportAsync(past.Id, Arg.Any<CancellationToken>())).Do(_ => undone = true);
+        _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns(_ => Imports(undone, past));
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<YourDataPage> cut = RenderPage();
+
+        // Act
+        Task undoing = Button(cut, "Undo").ClickAsync(new());
+        dialogs.WaitForState(() => dialogs.Markup.Contains("Undo importing statement.csv?", StringComparison.Ordinal));
+        string warning = dialogs.Markup;
+        await RowMenu.ConfirmAsync(dialogs, "Undo import");
+        await undoing.WaitAsync(TestTimeouts.Wait);
+        cut.WaitForState(() => !cut.Markup.Contains("Your imports", StringComparison.Ordinal));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(warning).Contains("Its 34 transactions are deleted.");
+            await Assert.That(warning).Contains("2 of them have notes, tags, splits or documents you added");
+        }
+
+        await _importsService.Received(1).UndoImportAsync(past.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Imports_Listed_SayWhereWhatAndWhen()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new PastImport
+            {
+                Id = Guid.NewGuid(),
+                AccountId = CurrentId,
+                AccountName = "Current",
+                FileName = "statement.csv",
+                ImportedAt = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc),
+                From = new DateOnly(2026, 10, 1),
+                To = new DateOnly(2026, 10, 31),
+                TransactionCount = 34
+            }
+        ]);
+
+        // Act
+        IRenderedComponent<YourDataPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup)
+            .Contains("Current · 34 transactions, 1 Oct 2026 to 31 Oct 2026 · imported 3 Nov 2026");
+    }
+
+    private static List<PastImport> Imports(bool undone, PastImport past)
+    {
+        if (undone)
+        {
+            return [];
+        }
+
+        return [past];
     }
 
     private IRenderedComponent<YourDataPage> RenderPage() =>

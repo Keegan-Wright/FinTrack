@@ -43,6 +43,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly IAssetsService _assetsService;
     private readonly ITaxYearService _taxYearService;
     private readonly IDocumentsService _documentsService;
+    private readonly IImportsService _importsService;
     private readonly TimeProvider _timeProvider;
     private readonly IEnumerable<IBackupSection> _sections;
 
@@ -66,6 +67,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="assetsService">Gives the assets.</param>
     /// <param name="taxYearService">Gives the tax year and its allowances.</param>
     /// <param name="documentsService">Gives the documents kept with transactions and their files.</param>
+    /// <param name="importsService">Gives the files imported.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="sections">The modules' own data, each in its own file.</param>
     public BackupWriter(IAccountService accountService, ITransactionsService transactionsService,
@@ -76,8 +78,8 @@ public sealed class BackupWriter : IBackupWriter
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
-        ITaxYearService taxYearService, IDocumentsService documentsService, TimeProvider timeProvider,
-        IEnumerable<IBackupSection> sections)
+        ITaxYearService taxYearService, IDocumentsService documentsService, IImportsService importsService,
+        TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;
@@ -99,6 +101,7 @@ public sealed class BackupWriter : IBackupWriter
         _assetsService = assetsService;
         _taxYearService = taxYearService;
         _documentsService = documentsService;
+        _importsService = importsService;
         _timeProvider = timeProvider;
         _sections = sections;
     }
@@ -127,6 +130,10 @@ public sealed class BackupWriter : IBackupWriter
             cancellationToken);
 
         files["transactions.csv"] = await WriteTransactionsCsvAsync(zip, cancellationToken);
+
+        // The files transactions were imported from, which each imported transaction points at
+        files["imports.json"] = await WriteListAsync(zip, "imports.json",
+            (await _importsService.GetImportsAsync(cancellationToken)).ToAsyncEnumerable(), cancellationToken);
 
         // Their own, not those someone else shares with them
         files["bills.json"] = await WriteListAsync(zip, "bills.json",

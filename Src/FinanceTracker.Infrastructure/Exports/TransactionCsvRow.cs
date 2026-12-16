@@ -123,6 +123,12 @@ public sealed partial record TransactionCsvRow
     [CsvColumn("Warranty until", Index = 17)]
     public string WarrantyUntil { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The name of the file it was imported from, empty when it came from the bank.
+    /// </summary>
+    [CsvColumn("Imported from", Index = 18)]
+    public string ImportedFrom { get; init; } = string.Empty;
+
     /// <param name="transaction">The transaction.</param>
     /// <param name="timeZone">Where the user is, so a transaction falls on the day it was for them.</param>
     public static TransactionCsvRow From(Transaction transaction, TimeZoneInfo timeZone)
@@ -152,7 +158,8 @@ public sealed partial record TransactionCsvRow
             Split = string.Join("; ", transaction.Splits.Select(SplitPart)),
             Note = transaction.Note ?? string.Empty,
             ReturnBy = DayText(transaction.ReturnBy),
-            WarrantyUntil = DayText(transaction.WarrantyUntil)
+            WarrantyUntil = DayText(transaction.WarrantyUntil),
+            ImportedFrom = transaction.ImportedFrom?.FileName ?? string.Empty
         };
     }
 

@@ -2,13 +2,15 @@ using System.Text;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 
 namespace FinanceTracker.Tests.Integration.Api;
 
 /// <summary>
-/// Import files read through the API, sent as the body with how they read in a header. Nothing is saved.
+/// Import files read and imported through the API, sent as the body with how they read in a header, and imports
+/// listed and undone.
 /// </summary>
 public class ImportApiTests : IntegrationTestBase
 {
@@ -105,6 +107,58 @@ public class ImportApiTests : IntegrationTestBase
 
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() => PreviewAsync(other, "statement.csv", Statement, null));
+    }
+
+    [Test]
+    public async Task Import_ThenListedAndOnItsTransactions_ThenUndone()
+    {
+        // Arrange
+        SignedInUser user = await SeedAccountAsync();
+        IImportsService imports = ApiFor(user).Get<IImportsService>();
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(Statement));
+
+        // Act
+        ImportResult result = await imports.ImportAsync(Scenario.AccountMappings["main"], "statement.csv", stream,
+            null, includePossible: false, CancellationToken);
+        List<PastImport> listed = await imports.GetImportsAsync(CancellationToken);
+
+        List<Transaction> transactions = await ApiFor(user).Get<ITransactionsService>()
+            .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        await imports.UndoImportAsync(result.ImportId, CancellationToken);
+        List<PastImport> afterUndo = await imports.GetImportsAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That((result.Added, result.Skipped)).IsEqualTo((2, 0));
+            await Assert.That(listed.Select(static x => (x.Id, x.FileName, x.TransactionCount)))
+                .IsEquivalentTo([(result.ImportId, "statement.csv", 2)]);
+            await Assert.That(afterUndo).IsEmpty();
+
+            await Assert.That(transactions.Select(static x => x.ImportedFrom?.FileName ?? string.Empty))
+                .IsEquivalentTo(["statement.csv", "statement.csv"]);
+
+            await Assert.That(transactions).All()
+                .Satisfy(static x => x.ImportedFrom?.ImportId, x => x.IsEqualTo(result.ImportId));
+        }
+    }
+
+    [Test]
+    public async Task Undo_SomeoneElsesImport_IsNotFound()
+    {
+        // Arrange
+        SignedInUser user = await SeedAccountAsync();
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(Statement));
+        ImportResult result = await ApiFor(user).Get<IImportsService>().ImportAsync(
+            Scenario.AccountMappings["main"], "statement.csv", stream, null, includePossible: false,
+            CancellationToken);
+        SignedInUser other = await RegisterUserAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            ApiFor(other).Get<IImportsService>().UndoImportAsync(result.ImportId, CancellationToken));
     }
 
     private async Task<SignedInUser> SeedAccountAsync()

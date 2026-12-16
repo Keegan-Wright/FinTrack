@@ -1,7 +1,8 @@
 @page "/YourData"
 @* A copy of everything FinTrack holds for the user, to keep or take elsewhere (IExportsService). The statement is a PDF
    of one pay period. The backup is a zip of JSON and a transactions CSV, protected with a password when the user
-   asks. History from a file is brought in at the end (IImportsService), seen before anything's imported. *@
+   asks. History from a file is brought in at the end (IImportsService), seen before anything's imported, and each
+   import listed there to undo. *@
 @using FinanceTracker.Client.Components.Imports
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts
@@ -186,6 +187,33 @@
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">Up to @FileUploads.MaxSizeText.</MudText>
                 }
+
+                @if (PastImports is { Count: > 0 })
+                {
+                    <section aria-label="Your imports">
+                        <MudText Typo="Typo.subtitle2">Your imports</MudText>
+                        <div class="ft-list">
+                            @foreach (PastImport past in PastImports)
+                            {
+                                <div class="ft-list__row">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2" Class="text-truncate">@past.FileName</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @PastImportDetails(past)
+                                        </MudText>
+                                    </div>
+                                    <div class="ft-list__end">
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                   StartIcon="@Icons.Material.Outlined.Undo"
+                                                   OnClick="@(() => UndoImportAsync(past))">
+                                            Undo
+                                        </MudButton>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
             </div>
         </ChildContent>
     </Section>
@@ -224,6 +252,12 @@
     [PersistentState]
     public List<ImportAccount>? ImportAccounts { get; set; }
 
+    /// <summary>
+    /// The user's imports, newest first, to undo.
+    /// </summary>
+    [PersistentState]
+    public List<PastImport>? PastImports { get; set; }
+
     private DateOnly _statementMonth;
     private bool _downloadingStatement;
     private bool _downloadingBackup;
@@ -256,6 +290,7 @@
         ImportAccounts = await LoadOnceAsync(ImportAccounts, "Loading your data",
             ImportsService.GetImportAccountsAsync);
         _importAccountId = ImportAccounts.FirstOrDefault()?.Id;
+        PastImports = await LoadOnceAsync(PastImports, "Loading your data", ImportsService.GetImportsAsync);
     }
 
     /// <summary>
@@ -411,7 +446,102 @@
         };
         DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
 
-        await DialogService.ShowAsync<ImportDialog>(null, parameters, options);
+        IDialogReference dialog = await DialogService.ShowAsync<ImportDialog>(null, parameters, options);
+        DialogResult? result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: ImportResult imported })
+        {
+            return;
+        }
+
+        Snackbar.Add(ImportText.Imported(imported), Severity.Success);
+        await ReloadImportsAsync();
+    }
+
+    /// <summary>
+    /// Undoes an import once the user confirms, saying how many of its transactions they've added to.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private async Task UndoImportAsync(PastImport past)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Undo importing {past.FileName}?",
+            UndoWarning(past), yesText: "Undo import", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        SetLoadingState(true, "Undoing the import");
+
+        try
+        {
+            await ImportsService.UndoImportAsync(past.Id, PageCancellation);
+            Snackbar.Add("Import undone", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That import has already been undone", Severity.Warning);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't undo the import, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadImportsAsync();
+    }
+
+    /// <summary>
+    /// Loads the user's imports again after one is added or undone.
+    /// </summary>
+    private async Task ReloadImportsAsync()
+    {
+        try
+        {
+            PastImports = await ImportsService.GetImportsAsync(PageCancellation);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't load your imports, reload the page to see them", Severity.Warning);
+        }
+    }
+
+    /// <summary>
+    /// e.g. Current · 34 transactions, 1 Nov 2026 to 30 Nov 2026 · imported 16 Dec 2026.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private static string PastImportDetails(PastImport past)
+    {
+        string count = past.TransactionCount == 1 ? "1 transaction" : $"{past.TransactionCount:N0} transactions";
+        string imported = past.ImportedAt.ToLocalTime().ToString("d MMM yyyy");
+
+        return $"{past.AccountName} · {count}, {past.From:d MMM yyyy} to {past.To:d MMM yyyy} · imported {imported}";
+    }
+
+    /// <summary>
+    /// What undoing an import deletes, with how many of its transactions the user has added to.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private static string UndoWarning(PastImport past)
+    {
+        string deleted = past.TransactionCount == 1
+            ? "Its transaction is deleted."
+            : $"Its {past.TransactionCount:N0} transactions are deleted.";
+
+        if (past.ChangedCount == 0)
+        {
+            return deleted;
+        }
+
+        string changed = past.ChangedCount == 1
+            ? "1 of them has a note, tags, a split or a document you added, which go too."
+            : $"{past.ChangedCount:N0} of them have notes, tags, splits or documents you added, which go too.";
+
+        return $"{deleted} {changed}";
     }
 
 }

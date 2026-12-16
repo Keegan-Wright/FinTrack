@@ -17,8 +17,8 @@ public static class ImportEndpoints
     extension(RouteGroupBuilder api)
     {
         /// <summary>
-        /// <see cref="IImportsService"/> at <see cref="ApiRoutes.Imports"/>. An account the user can't import into
-        /// answers 404. A file that can't be imported answers 422 with the reason.
+        /// <see cref="IImportsService"/> at <see cref="ApiRoutes.Imports"/>. An account the user can't import into, or
+        /// an import that isn't theirs, answers 404. A file that can't be imported answers 422 with the reason.
         /// </summary>
         public RouteGroupBuilder MapImportEndpoints()
         {
@@ -28,18 +28,17 @@ public static class ImportEndpoints
                     CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.GetImportAccountsAsync(cancellationToken)));
 
+            imports.MapGet("", async Task<Ok<List<PastImport>>> (IImportsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetImportsAsync(cancellationToken)));
+
             // The file is the body, as sent, its name and how it reads in headers. Not a form, which would be read
             // whole before its size could be checked
             imports.MapPost("preview", async Task<Ok<ImportPreview>> (Guid accountId, HttpRequest request,
                     IImportsService service, CancellationToken cancellationToken) =>
                 {
-                    // Refused before any of it's read when it says how big it is
-                    if (request.ContentLength > FileUploads.MaxSize)
-                    {
-                        throw new DomainRuleException(FileUploads.TooBig);
-                    }
-
-                    string fileName = Uri.UnescapeDataString(request.Headers[ApiHeaders.FileName].ToString());
+                    RefuseTooBig(request);
+                    string fileName = ReadFileName(request);
                     ImportOptions? options = ReadOptions(request);
 
                     return TypedResults.Ok(await service.PreviewImportAsync(accountId, fileName, request.Body,
@@ -47,9 +46,49 @@ public static class ImportEndpoints
                 })
                 .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
 
+            // The same file again, as the preview read it
+            imports.MapPost("", async Task<Ok<ImportResult>> (Guid accountId, bool? includePossible,
+                    HttpRequest request, IImportsService service, CancellationToken cancellationToken) =>
+                {
+                    RefuseTooBig(request);
+                    string fileName = ReadFileName(request);
+                    ImportOptions? options = ReadOptions(request);
+
+                    return TypedResults.Ok(await service.ImportAsync(accountId, fileName, request.Body, options,
+                        includePossible ?? false, cancellationToken));
+                })
+                .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
+
+            imports.MapDelete("{id:guid}", async Task<NoContent> (Guid id, IImportsService service,
+                CancellationToken cancellationToken) =>
+            {
+                await service.UndoImportAsync(id, cancellationToken);
+                return TypedResults.NoContent();
+            });
+
             return api;
         }
     }
+
+    /// <summary>
+    /// Refuses a file before any of it's read when the request says it's too big.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <exception cref="DomainRuleException">It's too big.</exception>
+    private static void RefuseTooBig(HttpRequest request)
+    {
+        if (request.ContentLength > FileUploads.MaxSize)
+        {
+            throw new DomainRuleException(FileUploads.TooBig);
+        }
+    }
+
+    /// <summary>
+    /// What the file is called, from <see cref="ApiHeaders.FileName"/>.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    private static string ReadFileName(HttpRequest request) =>
+        Uri.UnescapeDataString(request.Headers[ApiHeaders.FileName].ToString());
 
     /// <summary>
     /// How the file reads, from <see cref="ApiHeaders.ImportOptions"/>, null when it's left out.

@@ -1,13 +1,24 @@
+using System.Text.Json;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Documents;
+using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.Documents;
+using FinanceTracker.Infrastructure.OpenBanking.Balances;
+using FinanceTracker.Infrastructure.OpenBanking.Transfers;
+using FinanceTracker.Infrastructure.PaydayAllocations;
+using FinanceTracker.Infrastructure.PayPeriods;
+using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,19 +32,43 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
 {
     private readonly IAccountScope _accountScope;
     private readonly TimeProvider _timeProvider;
+    private readonly IRuleApplicationService _ruleApplicationService;
+    private readonly ITransferMatchingService _transferMatchingService;
+    private readonly IBillSyncService _billSyncService;
+    private readonly IPaySyncService _paySyncService;
+    private readonly IPaydayAllocationSyncService _paydayAllocationSyncService;
+    private readonly IBalanceSnapshotService _balanceSnapshotService;
+    private readonly IDocumentFileStore _documentFileStore;
 
     /// <param name="currentUser">The signed in user.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="accountScope">Which accounts are the user's own.</param>
     /// <param name="timeProvider">Where the user is, so a transaction falls on the day it was there.</param>
+    /// <param name="ruleApplicationService">Applies the user's rules to what came in.</param>
+    /// <param name="transferMatchingService">Pairs transfers among what came in or what's left.</param>
+    /// <param name="billSyncService">Finds bills' payments.</param>
+    /// <param name="paySyncService">Finds the user's pay.</param>
+    /// <param name="paydayAllocationSyncService">Refreshes where pay goes.</param>
+    /// <param name="balanceSnapshotService">Works out the account's balance history again.</param>
+    /// <param name="documentFileStore">Holds the files of documents deleted with an undone import.</param>
     public ImportsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<ImportsService> logger,
-        IAccountScope accountScope, TimeProvider timeProvider)
+        IAccountScope accountScope, TimeProvider timeProvider, IRuleApplicationService ruleApplicationService,
+        ITransferMatchingService transferMatchingService, IBillSyncService billSyncService,
+        IPaySyncService paySyncService, IPaydayAllocationSyncService paydayAllocationSyncService,
+        IBalanceSnapshotService balanceSnapshotService, IDocumentFileStore documentFileStore)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _accountScope = accountScope;
         _timeProvider = timeProvider;
+        _ruleApplicationService = ruleApplicationService;
+        _transferMatchingService = transferMatchingService;
+        _billSyncService = billSyncService;
+        _paySyncService = paySyncService;
+        _paydayAllocationSyncService = paydayAllocationSyncService;
+        _balanceSnapshotService = balanceSnapshotService;
+        _documentFileStore = documentFileStore;
     }
 
     /// <inheritdoc/>
@@ -75,6 +110,256 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
+        BankAccount account = await OwnAccountAsync(context, accountId, cancellationToken);
+        MatchedReading matched = await ReadAndMatchAsync(context, account, content, options, cancellationToken);
+
+        return ToPreview(matched);
+    }
+
+    /// <inheritdoc/>
+    public async Task<ImportResult> ImportAsync(Guid accountId, string fileName, Stream content,
+        ImportOptions? options, bool includePossible, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        DateTime startedAt = _timeProvider.GetUtcNow().UtcDateTime;
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        BankAccount account = await OwnAccountAsync(context, accountId, cancellationToken);
+        MatchedReading matched = await ReadAndMatchAsync(context, account, content, options, cancellationToken);
+        List<ImportRow> rows = matched.Reading.Rows;
+
+        List<int> chosen = Enumerable.Range(0, rows.Count)
+            .Where(x => IsImported(rows[x], includePossible))
+            .ToList();
+
+        if (chosen.Count == 0)
+        {
+            throw new DomainRuleException("There's nothing new to import.");
+        }
+
+        DateOnly from = chosen.Min(x => rows[x].Date);
+        DateOnly to = chosen.Max(x => rows[x].Date);
+        TransactionImport import = TransactionImport.Record(account, fileName, from, to, chosen.Count,
+            ReadAs(matched));
+
+        context.TransactionImports.Add(import);
+
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
+        foreach (int index in chosen)
+        {
+            ImportRow row = rows[index];
+
+            context.BankTransactions.Add(BankTransaction.FromImport(account, import, matched.RowIds[index], row.Date,
+                row.Description, row.Amount, row.Reference, timeZone));
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        int skipped = rows.Count - chosen.Count;
+        Logger.LogImported(UserId, chosen.Count, account.Id, import.Id, skipped);
+
+        await FollowUpAsync(account.Id, startedAt, [], cancellationToken);
+
+        return new ImportResult { ImportId = import.Id, Added = chosen.Count, Skipped = skipped };
+    }
+
+    /// <inheritdoc/>
+    public async Task<List<PastImport>> GetImportsAsync(CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        Dictionary<Guid, BankAccount> accounts = (await OwnAccountsAsync(context, cancellationToken))
+            .ToDictionary(static x => x.Id);
+
+        List<Guid> accountIds = accounts.Keys.ToList();
+
+        List<TransactionImport> imports = await context.TransactionImports.OwnedBy(UserId).AsNoTracking()
+            .Where(x => accountIds.Contains(x.AccountId))
+            .ToListAsync(cancellationToken);
+
+        if (imports.Count == 0)
+        {
+            return [];
+        }
+
+        Dictionary<Guid, int> changed = await ChangedCountsAsync(context, imports, cancellationToken);
+
+        return imports
+            .OrderByDescending(static x => x.Created)
+            .Select(x => new PastImport
+            {
+                Id = x.Id,
+                AccountId = x.AccountId,
+                AccountName = accounts[x.AccountId].DisplayName,
+                FileName = x.FileName,
+                ImportedAt = x.Created,
+                From = x.From,
+                To = x.To,
+                TransactionCount = x.TransactionCount,
+                ChangedCount = changed.GetValueOrDefault(x.Id)
+            })
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public async Task UndoImportAsync(Guid importId, CancellationToken cancellationToken)
+    {
+        DateTime startedAt = _timeProvider.GetUtcNow().UtcDateTime;
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        TransactionImport import = await context.TransactionImports.OwnedBy(UserId)
+            .SingleOrNotFoundAsync(x => x.Id == importId, "import", cancellationToken);
+
+        List<BankTransaction> transactions = await context.BankTransactions.OwnedBy(UserId)
+            .Where(x => x.ImportId == importId)
+            .ToListAsync(cancellationToken);
+
+        List<Guid> transactionIds = transactions.Select(static x => x.Id).ToList();
+        HashSet<Guid> deleting = transactionIds.ToHashSet();
+
+        // Their other halves stay, and are matched again once these are gone
+        List<Guid> partners = transactions
+            .Select(static x => x.Transfer?.PartnerTransactionId)
+            .OfType<Guid>()
+            .Where(x => !deleting.Contains(x))
+            .Distinct()
+            .ToList();
+
+        List<Document> documents = await context.Documents
+            .Where(x => transactionIds.Contains(x.TransactionId))
+            .ToListAsync(cancellationToken);
+
+        context.Documents.RemoveRange(documents);
+        context.BankTransactions.RemoveRange(transactions);
+        context.TransactionImports.Remove(import);
+        await context.SaveChangesAsync(cancellationToken);
+
+        // Their files only once the rows are gone, so a failed save leaves nothing pointing at a missing file
+        foreach (Document document in documents)
+        {
+            _documentFileStore.Delete(document.Id);
+        }
+
+        Logger.LogImportUndone(UserId, importId, transactions.Count, documents.Count);
+
+        await FollowUpAsync(import.AccountId, startedAt, partners, cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether a row is imported, new, or possibly here when those are asked for.
+    /// </summary>
+    /// <param name="row">The row, matched.</param>
+    /// <param name="includePossible">Whether those possibly here are imported.</param>
+    private static bool IsImported(ImportRow row, bool includePossible)
+    {
+        if (row.Match is null)
+        {
+            return true;
+        }
+
+        return includePossible && row.Match.Kind == ImportMatchKind.Possible;
+    }
+
+    /// <summary>
+    /// How many of each import's transactions the user has added to since, a note, tags, a split or a document.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="imports">The imports.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, int>> ChangedCountsAsync(FinanceTrackerContext context,
+        List<TransactionImport> imports, CancellationToken cancellationToken)
+    {
+        List<Guid> importIds = imports.Select(static x => x.Id).ToList();
+
+        List<BankTransaction> transactions = await context.BankTransactions.OwnedBy(UserId).AsNoTracking()
+            .Where(x => x.ImportId != null && importIds.Contains(x.ImportId.Value))
+            .ToListAsync(cancellationToken);
+
+        List<Guid> transactionIds = transactions.Select(static x => x.Id).ToList();
+
+        HashSet<Guid> withDocuments = (await context.Documents.AsNoTracking()
+                .Where(x => transactionIds.Contains(x.TransactionId))
+                .Select(static x => x.TransactionId)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        // The flags are encrypted, so they're read once loaded
+        return transactions
+            .Where(x => x.NoteSetByUser || x.TagsSetByUser || x.IsSplit || withDocuments.Contains(x.Id))
+            .GroupBy(static x => x.ImportId!.Value)
+            .ToDictionary(static x => x.Key, static x => x.Count());
+    }
+
+    /// <summary>
+    /// Runs what a sync runs after bringing transactions in, in the same order, see <c>OpenBankingSyncJob</c>, then
+    /// works out the account's balance history again. Not the notices, as history coming in isn't news. A step that
+    /// fails is logged and the rest still run, as what was imported or undone is saved, and the next sync runs every
+    /// step again.
+    /// </summary>
+    /// <param name="accountId">The account imported into.</param>
+    /// <param name="startedAt">When the import or undo started, in UTC.</param>
+    /// <param name="partners">Transactions paired with ones just deleted, to match again.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task FollowUpAsync(Guid accountId, DateTime startedAt, List<Guid> partners,
+        CancellationToken cancellationToken)
+    {
+        await RunStepAsync("Apply rules", () => _ruleApplicationService.ApplyChangesAsync(startedAt, cancellationToken),
+            cancellationToken);
+
+        if (partners.Count > 0)
+        {
+            await RunStepAsync("Match transfers again",
+                () => _transferMatchingService.MatchAroundAsync(partners, cancellationToken), cancellationToken);
+        }
+
+        await RunStepAsync("Match transfers", () => _transferMatchingService.MatchChangesAsync(cancellationToken),
+            cancellationToken);
+
+        await RunStepAsync("Sync bills", () => _billSyncService.SyncAsync(cancellationToken), cancellationToken);
+        await RunStepAsync("Sync pay", () => _paySyncService.SyncAsync(cancellationToken), cancellationToken);
+
+        await RunStepAsync("Refresh payday allocation",
+            () => _paydayAllocationSyncService.RefreshAsync(cancellationToken), cancellationToken);
+
+        await RunStepAsync("Rebuild balance history",
+            () => _balanceSnapshotService.RebuildHistoryAsync(accountId, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs one step after an import or its undo, logging it when it fails rather than throwing.
+    /// </summary>
+    /// <param name="step">The step, e.g. Apply rules.</param>
+    /// <param name="run">What it runs.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task RunStepAsync(string step, Func<Task> run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await run();
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogImportStepFailed(ex, step, UserId);
+        }
+    }
+
+    /// <summary>
+    /// One of the user's own accounts or cards that are shown.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">It isn't one the user can import into.</exception>
+    private async Task<BankAccount> OwnAccountAsync(FinanceTrackerContext context, Guid accountId,
+        CancellationToken cancellationToken)
+    {
         List<BankAccount> accounts = await OwnAccountsAsync(context, cancellationToken);
         BankAccount? account = accounts.Find(x => x.Id == accountId);
 
@@ -83,6 +368,22 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
             throw new NotFoundException("An account the user can't import into was asked for.");
         }
 
+        return account;
+    }
+
+    /// <summary>
+    /// Reads the file and matches its rows against the account. A CSV or QIF file without
+    /// <paramref name="options"/> reads as the last one imported into the account did, unless guessing reads more of
+    /// it.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="account">The account it's for.</param>
+    /// <param name="content">The file's content.</param>
+    /// <param name="options">How it reads, null to remember or guess.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<MatchedReading> ReadAndMatchAsync(FinanceTrackerContext context, BankAccount account,
+        Stream content, ImportOptions? options, CancellationToken cancellationToken)
+    {
         byte[] bytes = await content.ReadUpToAsync(FileUploads.MaxSize, FileUploads.TooBig, cancellationToken);
 
         if (bytes.Length == 0)
@@ -92,15 +393,15 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
 
         string text = ImportText.Decode(bytes);
         ImportFormat format = ImportFormats.Detect(text);
-        ImportReading reading = Read(text, format, options);
+        ImportReading reading = await ReadAsync(context, account.Id, text, format, options, cancellationToken);
         List<ImportRow> rows = reading.Rows;
 
         if (rows.Count == 0)
         {
-            return ToPreview(format, reading, looksReversed: false);
+            return new MatchedReading(format, reading, [], LooksReversed: false);
         }
 
-        List<ExistingTransaction> existing = await ExistingAsync(context, accountId, rows, cancellationToken);
+        List<ExistingTransaction> existing = await ExistingAsync(context, account.Id, rows, cancellationToken);
         List<string> rowIds = ImportRowIds.For(rows);
         List<ImportMatch?> matches = ImportMatcher.Match(rows, rowIds, existing);
 
@@ -117,7 +418,105 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
             looksReversed = ImportMatcher.LooksReversed(rows, rowIds, existing, matches, isCard);
         }
 
-        return ToPreview(format, reading, looksReversed);
+        return new MatchedReading(format, reading, rowIds, looksReversed);
+    }
+
+    /// <summary>
+    /// Reads the file as <paramref name="options"/> says, or without them as the last file of its kind imported into
+    /// the account read, unless guessing reads more of it.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="text">The file's text.</param>
+    /// <param name="format">What kind of file it is.</param>
+    /// <param name="options">How it reads, null to remember or guess.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ImportReading> ReadAsync(FinanceTrackerContext context, Guid accountId, string text,
+        ImportFormat format, ImportOptions? options, CancellationToken cancellationToken)
+    {
+        if (options is not null || format == ImportFormat.Ofx)
+        {
+            return Read(text, format, options);
+        }
+
+        ImportOptions? remembered = await RememberedAsync(context, accountId, format, cancellationToken);
+        ImportReading guessed = Read(text, format, null);
+
+        if (remembered is null)
+        {
+            return guessed;
+        }
+
+        ImportReading asBefore = Read(text, format, remembered);
+
+        if (guessed.Rows.Count > asBefore.Rows.Count)
+        {
+            return guessed;
+        }
+
+        return asBefore;
+    }
+
+    /// <summary>
+    /// How the newest file of <paramref name="format"/> imported into the account was read, null when there's none.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The account.</param>
+    /// <param name="format">What kind of file it is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ImportOptions?> RememberedAsync(FinanceTrackerContext context, Guid accountId,
+        ImportFormat format, CancellationToken cancellationToken)
+    {
+        List<TransactionImport> imports = await context.TransactionImports.OwnedBy(UserId).AsNoTracking()
+            .Where(x => x.AccountId == accountId)
+            .ToListAsync(cancellationToken);
+
+        foreach (TransactionImport import in imports.OrderByDescending(static x => x.Created))
+        {
+            ImportReadAs? readAs = ParseReadAs(import.ReadAs);
+
+            if (readAs?.Format == format)
+            {
+                return readAs.Options;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// How a file was read, as kept with its import, null for an OFX file.
+    /// </summary>
+    /// <param name="matched">The file, read.</param>
+    private static string? ReadAs(MatchedReading matched)
+    {
+        if (matched.Reading.Options is null)
+        {
+            return null;
+        }
+
+        return JsonSerializer.Serialize(new ImportReadAs(matched.Format, matched.Reading.Options), ApiJson.Options);
+    }
+
+    /// <summary>
+    /// How a file was read, from what its import kept, null when it kept nothing or it can't be read any more.
+    /// </summary>
+    /// <param name="readAs">What the import kept.</param>
+    private static ImportReadAs? ParseReadAs(string? readAs)
+    {
+        if (string.IsNullOrEmpty(readAs))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<ImportReadAs>(readAs, ApiJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -236,16 +635,15 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
     /// <summary>
     /// What the file reads as, as the API returns it, its first transactions and problems only.
     /// </summary>
-    /// <param name="format">What kind of file it is.</param>
-    /// <param name="reading">What it reads as, its rows matched.</param>
-    /// <param name="looksReversed">Whether its money in and out look the wrong way round.</param>
-    private static ImportPreview ToPreview(ImportFormat format, ImportReading reading, bool looksReversed)
+    /// <param name="matched">The file, read and matched.</param>
+    private static ImportPreview ToPreview(MatchedReading matched)
     {
+        ImportReading reading = matched.Reading;
         List<ImportRow> rows = reading.Rows;
 
         return new ImportPreview
         {
-            Format = format,
+            Format = matched.Format,
             Options = reading.Options,
             ColumnNames = reading.ColumnNames,
             SampleLines = reading.SampleLines,
@@ -258,7 +656,7 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
             MoneyOut = -rows.Where(static x => x.Amount < 0).Sum(static x => x.Amount),
             AlreadyHereCount = rows.Count(static x => x.Match is { Kind: not ImportMatchKind.Possible }),
             PossiblyHereCount = rows.Count(static x => x.Match is { Kind: ImportMatchKind.Possible }),
-            LooksReversed = looksReversed,
+            LooksReversed = matched.LooksReversed,
             ProblemCount = reading.Problems.Count,
             Problems = reading.Problems.Take(ImportPreview.MaxProblems).ToList()
         };
