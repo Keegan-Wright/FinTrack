@@ -173,7 +173,7 @@
                                 </MudSelectItem>
                             }
                         </MudSelect>
-                        <MudFileUpload T="IBrowserFile" Accept="@ImportText.Accept"
+                        <MudFileUpload @ref="_importFile" T="IBrowserFile" Accept="@ImportText.Accept"
                                        FilesChanged="@ChooseImportFileAsync">
                             <CustomContent>
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -267,6 +267,7 @@
     private MudForm? _backupForm;
     private Guid? _importAccountId;
     private bool _readingImport;
+    private MudFileUpload<IBrowserFile>? _importFile;
 
     /// <summary>
     /// Tells password managers the backup's fields are a new password, not the user's sign in one.
@@ -435,8 +436,13 @@
         }
         finally
         {
+            // Let go of, so it can be chosen again
             _readingImport = false;
+            await ClearImportFileAsync();
         }
+
+        // Shown now, as the dialog is waited on
+        StateHasChanged();
 
         var parameters = new DialogParameters<ImportDialog>
         {
@@ -456,6 +462,17 @@
 
         Snackbar.Add(ImportText.Imported(imported), Severity.Success);
         await ReloadImportsAsync();
+    }
+
+    /// <summary>
+    /// Lets go of the file chosen to import.
+    /// </summary>
+    private async Task ClearImportFileAsync()
+    {
+        if (_importFile is not null)
+        {
+            await _importFile.ClearAsync();
+        }
     }
 
     /// <summary>
