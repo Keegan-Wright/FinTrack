@@ -8,6 +8,7 @@ using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.HouseholdMember;
+using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.PaydayAllocations;
@@ -52,7 +53,7 @@ public class BackupWriterTests : UnitTestBase
 
     private static readonly string[] Files =
     [
-        "accounts.json", "transactions.json", "transactions.csv", "bills.json", "budgets.json", "budget-moves.json",
+        "accounts.json", "transactions.json", "transactions.csv", "imports.json", "bills.json", "budgets.json", "budget-moves.json",
         "debts.json",
         "savings-goals.json", "rules.json", "tags.json", "tag-group-split.json", "place-renames.json",
         "money-owed.json",
@@ -207,6 +208,43 @@ public class BackupWriterTests : UnitTestBase
     }
 
     [Test]
+    public async Task WriteAsync_ListsTheFilesImported()
+    {
+        // Arrange
+        PastImport past = new()
+        {
+            Id = Guid.NewGuid(),
+            AccountId = Guid.NewGuid(),
+            AccountName = "Main",
+            FileName = "statement.csv",
+            ImportedAt = Now,
+            From = new DateOnly(2026, 10, 1),
+            To = new DateOnly(2026, 10, 31),
+            TransactionCount = 34
+        };
+
+        IImportsService imports = Substitute.For<IImportsService>();
+        imports.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([past]);
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, imports: imports)
+            .WriteAsync(backup, new ExportBackup(), CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+        List<PastImport> listed = Read<List<PastImport>>(zip, "imports.json");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(listed.Select(static x => (x.Id, x.FileName, x.TransactionCount)))
+                .IsEquivalentTo([(past.Id, "statement.csv", 34)]);
+            await Assert.That(Read<BackupManifest>(zip, "manifest.json").Files["imports.json"]).IsEqualTo(1);
+        }
+    }
+
+    [Test]
     public async Task WriteAsync_WithoutDocuments_LeavesThemOut()
     {
         // Arrange
@@ -333,8 +371,15 @@ public class BackupWriterTests : UnitTestBase
     /// A <see cref="BackupWriter"/> whose services have nothing, apart from those given.
     /// </summary>
     internal static BackupWriter BuildWriter(ITransactionsService? transactions = null,
-        IAccountService? accounts = null, IDocumentsService? documents = null, params IBackupSection[] sections)
+        IAccountService? accounts = null, IDocumentsService? documents = null, IImportsService? imports = null,
+        params IBackupSection[] sections)
     {
+        if (imports is null)
+        {
+            imports = Substitute.For<IImportsService>();
+            imports.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        }
+
         if (documents is null)
         {
             documents = Substitute.For<IDocumentsService>();
@@ -409,7 +454,7 @@ public class BackupWriterTests : UnitTestBase
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
             owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, taxYear, documents,
-            new FixedTimeProvider(Now), sections);
+            imports, new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

@@ -30,7 +30,9 @@ internal sealed class TransactionReader(TimeProvider timeProvider, IReadOnlyDict
             Note = transaction.Note,
             ReturnBy = transaction.ReturnBy,
             WarrantyUntil = transaction.WarrantyUntil,
-            BelongsTo = transaction.BelongsToName
+            BelongsTo = transaction.BelongsToName,
+            Imported = transaction.ImportedFrom is not null,
+            ImportedFrom = transaction.ImportedFrom?.FileName
         };
     }
 

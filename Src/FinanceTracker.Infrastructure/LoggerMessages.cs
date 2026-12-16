@@ -605,4 +605,16 @@ public static partial class LoggerMessages
     [LoggerMessage(LogLevel.Warning,
         "Couldn't add user {userId} to their own household, a member linked to someone else has their name")]
     public static partial void LogSelfMemberNameTaken(this ILogger logger, Guid userId);
+
+    /// <summary>
+    /// Logs at error: <c>{step} failed for user {userId} after an import or its undo</c>. What was imported or
+    /// undone is saved, the next sync runs the step again.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">What went wrong.</param>
+    /// <param name="step">The step, e.g. Apply rules.</param>
+    /// <param name="userId">The user.</param>
+    [LoggerMessage(LogLevel.Error, "{step} failed for user {userId} after an import or its undo")]
+    public static partial void LogImportStepFailed(this ILogger logger, Exception exception, string step,
+        Guid userId);
 }

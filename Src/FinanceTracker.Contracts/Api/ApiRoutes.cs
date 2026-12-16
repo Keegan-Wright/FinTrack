@@ -158,6 +158,11 @@ public static class ApiRoutes
     public const string Documents = "api/documents";
 
     /// <summary>
+    /// <see cref="Services.IImportsService"/>.
+    /// </summary>
+    public const string Imports = "api/imports";
+
+    /// <summary>
     /// <see cref="Services.ITaxYearService"/>.
     /// </summary>
     public const string TaxYear = "api/tax-year";

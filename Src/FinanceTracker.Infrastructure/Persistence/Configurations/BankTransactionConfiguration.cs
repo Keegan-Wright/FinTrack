@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure.Common.Persistence;
@@ -20,6 +21,12 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
         builder.HasOne<BankAccount>()
             .WithMany()
             .HasForeignKey(x => x.AccountId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Gone with the import it came in with, when that's undone
+        builder.HasOne<TransactionImport>()
+            .WithMany()
+            .HasForeignKey(x => x.ImportId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(x => x.ExternalId).Encrypted();

@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Services;
@@ -13,9 +14,6 @@ namespace FinanceTracker.Api;
 /// </summary>
 public static class DocumentEndpoints
 {
-    // Room past the largest document, so one just under it isn't cut off. The service refuses anything bigger itself
-    private const long MaxUploadSize = Document.MaxSize + (64 * 1024);
-
     extension(RouteGroupBuilder api)
     {
         /// <summary>
@@ -39,16 +37,16 @@ public static class DocumentEndpoints
                     HttpRequest request, IDocumentsService service, CancellationToken cancellationToken) =>
                 {
                     // Refused before any of it's read when it says how big it is
-                    if (request.ContentLength > Document.MaxSize)
+                    if (request.ContentLength > FileUploads.MaxSize)
                     {
-                        throw new DomainRuleException("A document can be up to 10 MB.");
+                        throw new DomainRuleException(FileUploads.TooBig);
                     }
 
                     string fileName = Uri.UnescapeDataString(request.Headers[ApiHeaders.FileName].ToString());
                     return TypedResults.Ok(await service.AddDocumentAsync(id, kind, fileName, request.Body,
                         cancellationToken));
                 })
-                .WithMetadata(new RequestSizeLimitAttribute(MaxUploadSize));
+                .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
 
             RouteGroupBuilder documents = api.MapGroup(ApiRoutes.Documents)
                 .ReadableWithToken();

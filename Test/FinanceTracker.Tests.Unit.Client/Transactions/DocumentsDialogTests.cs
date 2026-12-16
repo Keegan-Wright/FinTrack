@@ -197,7 +197,7 @@ public class DocumentsDialogTests : ComponentTestBase
         await OpenAsync(Transaction());
 
         // Act
-        Pick(InputFileContent.CreateFromBinary(new byte[Document.MaxSize + 1], "huge.jpg",
+        Pick(InputFileContent.CreateFromBinary(new byte[FileUploads.MaxSize + 1], "huge.jpg",
             contentType: "image/jpeg"));
 
         // Assert

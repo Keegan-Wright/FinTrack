@@ -31,4 +31,14 @@ public interface IBalanceSnapshotService
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>How many days of balances were added, across the accounts.</returns>
     Task<int> BackfillAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Works out one account's past closing balances again, e.g. once transactions have been imported into it or an
+    /// import undone. The balances worked out before are replaced, those synced are kept, and the net worth of each
+    /// day either touched is totalled again. Nothing happens to an account without a balance yet.
+    /// </summary>
+    /// <param name="accountId">The account, one of the user's own.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many days of balances it now has worked out.</returns>
+    Task<int> RebuildHistoryAsync(Guid accountId, CancellationToken cancellationToken);
 }

@@ -1,5 +1,39 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FinanceTracker.Client.Components.Dashboard;
+using FinanceTracker.Client.Components.Transactions;
+using FinanceTracker.Contracts.Assets;
+using FinanceTracker.Contracts.Automation;
+using FinanceTracker.Contracts.Backups;
+using FinanceTracker.Contracts.Bills;
+using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Calendar;
+using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Forecasting;
+using FinanceTracker.Contracts.HouseholdMember;
+using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.Notifications;
+using FinanceTracker.Contracts.OpenBanking;
+using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Contracts.PayPeriods;
+using FinanceTracker.Contracts.Places;
+using FinanceTracker.Contracts.Profile;
+using FinanceTracker.Contracts.Reviews;
+using FinanceTracker.Contracts.Rules;
+using FinanceTracker.Contracts.SavedViews;
+using FinanceTracker.Contracts.SavingsGoals;
+using FinanceTracker.Contracts.Sharing;
+using FinanceTracker.Contracts.TaxYears;
+using FinanceTracker.Contracts.Tokens;
+using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Contracts.Users;
+#if FINTRACK_AI
+using FinanceTracker.Ai.Contracts;
+using FinanceTracker.Ai.Contracts.Chat;
+#endif
 
 namespace FinanceTracker.Client.State;
 
@@ -8,53 +42,55 @@ namespace FinanceTracker.Client.State;
 /// <c>PageStateJsonContextTests</c> checks every persisted property's type is here.
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
-[JsonSerializable(typeof(FinanceTracker.Client.Components.Dashboard.DashboardData))]
-[JsonSerializable(typeof(FinanceTracker.Client.Components.Transactions.TransactionFilterOptions))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Dashboard.DashboardCards))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Assets.Asset))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Bills.BillMonthOverview))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Debts.DebtDetail))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Forecasting.CashFlowForecast))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Notifications.NotificationSettings))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.PaydayAllocationChoices))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.PaydayAllocations.YourPaydayAllocation))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.PayPeriods.YourPay))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Places.KnownPlaces))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Profile.ProfileDetails))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.MonthlyReview))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Reviews.YearInReview))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.TaxYears.TaxYearSummary))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Rules.Rule))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Rules.SaveRule))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Sharing.LinkShares))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Tokens.TokensOverview))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Assets.Asset>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Automation.AutomationJobSummary>))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Backups.BackupStatus))]
-[JsonSerializable(typeof(FinanceTracker.Contracts.Backups.SaveBackupSettings))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Bills.Bill>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Budgets.Budget>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Budgets.BudgetAccount>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Calendar.CalendarItems>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Classifications.Classification>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Debts.Debt>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.HouseholdMember.HouseholdMember>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.NetWorth.AccountBalanceHistory>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Notifications.Notification>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.OpenBanking.BankConnectionSummary>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.OpenBanking.OpenBankingProvider>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.PayPeriods.PayPeriod>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Rules.Rule>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.SavingsGoals.SavingsGoalAccount>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Sharing.UserLink>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Sharing.SharingActivityLine>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.SavedViews.SavedView>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Transactions.TransactionAccountFilter>))]
-[JsonSerializable(typeof(List<FinanceTracker.Contracts.Users.UserSummary>))]
+[JsonSerializable(typeof(DashboardData))]
+[JsonSerializable(typeof(TransactionFilterOptions))]
+[JsonSerializable(typeof(DashboardCards))]
+[JsonSerializable(typeof(Asset))]
+[JsonSerializable(typeof(BillMonthOverview))]
+[JsonSerializable(typeof(DebtDetail))]
+[JsonSerializable(typeof(CashFlowForecast))]
+[JsonSerializable(typeof(NotificationSettings))]
+[JsonSerializable(typeof(PaydayAllocationChoices))]
+[JsonSerializable(typeof(YourPaydayAllocation))]
+[JsonSerializable(typeof(YourPay))]
+[JsonSerializable(typeof(KnownPlaces))]
+[JsonSerializable(typeof(ProfileDetails))]
+[JsonSerializable(typeof(MonthlyReview))]
+[JsonSerializable(typeof(YearInReview))]
+[JsonSerializable(typeof(TaxYearSummary))]
+[JsonSerializable(typeof(Rule))]
+[JsonSerializable(typeof(SaveRule))]
+[JsonSerializable(typeof(LinkShares))]
+[JsonSerializable(typeof(TokensOverview))]
+[JsonSerializable(typeof(List<Asset>))]
+[JsonSerializable(typeof(List<AutomationJobSummary>))]
+[JsonSerializable(typeof(BackupStatus))]
+[JsonSerializable(typeof(SaveBackupSettings))]
+[JsonSerializable(typeof(List<Bill>))]
+[JsonSerializable(typeof(List<ImportAccount>))]
+[JsonSerializable(typeof(List<PastImport>))]
+[JsonSerializable(typeof(List<Budget>))]
+[JsonSerializable(typeof(List<BudgetAccount>))]
+[JsonSerializable(typeof(List<CalendarItems>))]
+[JsonSerializable(typeof(List<Classification>))]
+[JsonSerializable(typeof(List<Debt>))]
+[JsonSerializable(typeof(List<HouseholdMember>))]
+[JsonSerializable(typeof(List<AccountBalanceHistory>))]
+[JsonSerializable(typeof(List<Notification>))]
+[JsonSerializable(typeof(List<BankConnectionSummary>))]
+[JsonSerializable(typeof(List<OpenBankingProvider>))]
+[JsonSerializable(typeof(List<PayPeriod>))]
+[JsonSerializable(typeof(List<Rule>))]
+[JsonSerializable(typeof(List<SavingsGoalAccount>))]
+[JsonSerializable(typeof(List<UserLink>))]
+[JsonSerializable(typeof(List<SharingActivityLine>))]
+[JsonSerializable(typeof(List<SavedView>))]
+[JsonSerializable(typeof(List<TransactionAccountFilter>))]
+[JsonSerializable(typeof(List<UserSummary>))]
 #if FINTRACK_AI
-[JsonSerializable(typeof(FinanceTracker.Ai.Contracts.AiModelSettings))]
-[JsonSerializable(typeof(FinanceTracker.Ai.Contracts.AiStatus))]
-[JsonSerializable(typeof(FinanceTracker.Ai.Contracts.Chat.AiConversation))]
-[JsonSerializable(typeof(List<FinanceTracker.Ai.Contracts.Chat.AiConversationSummary>))]
+[JsonSerializable(typeof(AiModelSettings))]
+[JsonSerializable(typeof(AiStatus))]
+[JsonSerializable(typeof(AiConversation))]
+[JsonSerializable(typeof(List<AiConversationSummary>))]
 #endif
 public sealed partial class PageStateJsonContext : JsonSerializerContext;

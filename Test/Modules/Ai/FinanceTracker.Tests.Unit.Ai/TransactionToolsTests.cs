@@ -151,7 +151,8 @@ public class TransactionToolsTests : AiToolTestBase
             Splits = [new TransactionSplitPart { Amount = -20m, Tag = "Gifts", Note = "Birthday" }],
             ReturnBy = new DateOnly(2026, 12, 1),
             WarrantyUntil = new DateOnly(2027, 11, 1),
-            BelongsToName = "Sam Example"
+            BelongsToName = "Sam Example",
+            ImportedFrom = new TransactionImportedFrom { ImportId = Guid.NewGuid(), FileName = "statement.csv" }
         };
         Returns([split]);
 
@@ -170,7 +171,22 @@ public class TransactionToolsTests : AiToolTestBase
             await Assert.That(found.GetProperty("returnBy").GetString()).IsEqualTo("2026-12-01");
             await Assert.That(found.GetProperty("warrantyUntil").GetString()).IsEqualTo("2027-11-01");
             await Assert.That(found.GetProperty("belongsTo").GetString()).IsEqualTo("Sam Example");
+            await Assert.That(found.GetProperty("imported").GetBoolean()).IsTrue();
+            await Assert.That(found.GetProperty("importedFrom").GetString()).IsEqualTo("statement.csv");
         }
+    }
+
+    [Test]
+    public async Task SearchTransactions_FromTheBank_SaysItWasntImported()
+    {
+        // Arrange
+        Returns([Transaction("COFFEE SHOP", -3.50m)]);
+
+        // Act
+        JsonElement found = (await CallAsync("search_transactions")).GetProperty("transactions")[0];
+
+        // Assert
+        await Assert.That(found.GetProperty("imported").GetBoolean()).IsFalse();
     }
 
     [Test]

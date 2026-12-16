@@ -24,7 +24,7 @@ public interface IDocumentsService
 
     /// <summary>
     /// Adds a document to a transaction the user can change. The file is checked from its content. It can be a JPEG,
-    /// PNG, WebP or HEIC photo, or a PDF, up to <see cref="Document.MaxSize"/>, and at most
+    /// PNG, WebP or HEIC photo, or a PDF, up to <see cref="FileUploads.MaxSize"/>, and at most
     /// <see cref="Document.MaxPerTransaction"/> on one transaction. It's kept as it is, encrypted.
     /// </summary>
     /// <param name="transactionId">The transaction.</param>

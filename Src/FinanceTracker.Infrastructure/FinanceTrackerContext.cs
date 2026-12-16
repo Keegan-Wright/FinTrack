@@ -5,6 +5,7 @@ using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Documents;
+using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.Identity;
@@ -137,6 +138,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// database, see <see cref="Domain.Documents.Document"/>.
     /// </summary>
     public DbSet<Document> Documents { get; private set; }
+
+    /// <summary>
+    /// Transactions brought in from files, each undone as a whole, see <see cref="TransactionImport"/>.
+    /// </summary>
+    public DbSet<TransactionImport> TransactionImports { get; private set; }
 
     /// <summary>
     /// Money that settled up what's owed between users and their household members, see

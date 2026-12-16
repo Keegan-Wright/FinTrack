@@ -1,6 +1,7 @@
 # Your data
 
-**Your data** gives you a copy of everything FinTrack holds for you, to keep or to take to another tool.
+**Your data** gives you a copy of everything FinTrack holds for you, to keep or to take to another tool. It's also
+where you [import transactions](importing.md) from a file.
 
 ## Statement
 
@@ -15,7 +16,9 @@ FinTrack picks up your pay, they're calendar months.
 A zip with a file for each kind of data:
 
 - your accounts, and their balance and net worth history
-- every transaction, with its tags, splits, transfers, and the bills, debts and goals it goes towards
+- every transaction, with its tags, splits, transfers, the bills, debts and goals it goes towards, and the import it
+  came in with
+- the files you imported, in `imports.json`
 - your bills, budgets and money moved between them, debts and savings goals
 - your assets, with every value you gave them and, for an ISA, what you paid in from elsewhere each tax year
 - the current tax year, with your ISA allowance and Personal Savings Allowance

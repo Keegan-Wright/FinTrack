@@ -4,6 +4,7 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Rules;
@@ -24,6 +25,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     /// The bank's category for interest, paid or charged, see <see cref="IsInterest"/>.
     /// </summary>
     private const string InterestCategory = "INTEREST";
+
+    /// <summary>
+    /// The category of one brought in from a file, as files don't say, in the provider's own words for that.
+    /// </summary>
+    private const string ImportedCategory = "UNKNOWN";
 
     /// <summary>
     /// The longest <see cref="Note"/>.
@@ -57,6 +63,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
     /// <inheritdoc/>
     public Guid AccountId { get; private set; }
+
+    /// <summary>
+    /// The import it came in with, null when it was synced.
+    /// </summary>
+    public Guid? ImportId { get; private set; }
 
     /// <summary>
     /// The provider's id for it.
@@ -391,6 +402,47 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         ArgumentNullException.ThrowIfNull(details);
 
         return new BankTransaction(account.UserId, account.Id, details);
+    }
+
+    /// <summary>
+    /// A transaction read from a file and brought in with <paramref name="import"/>, settled, on the day it was where
+    /// the user is.
+    /// </summary>
+    /// <param name="account">The account it's on.</param>
+    /// <param name="import">The import it comes in with.</param>
+    /// <param name="externalId">The id the import keeps it under, so the same row in a later file is known.</param>
+    /// <param name="day">The day it happened.</param>
+    /// <param name="description">What it was, usually who it was with.</param>
+    /// <param name="amount">How much it was, negative for money going out.</param>
+    /// <param name="reference">The bank's reference for it, if the file had one.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    /// <exception cref="ArgumentException">The import is for another account.</exception>
+    public static BankTransaction FromImport(BankAccount account, TransactionImport import, string externalId,
+        DateOnly day, string description, decimal amount, string? reference, TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(import);
+        ArgumentNullException.ThrowIfNull(timeZone);
+
+        if (import.AccountId != account.Id)
+        {
+            throw new ArgumentException($"Import {import.Id} isn't for account {account.Id}.", nameof(import));
+        }
+
+        TransactionType type = TransactionType.Credit;
+
+        if (amount < 0)
+        {
+            type = TransactionType.Debit;
+        }
+
+        DateTime occurredAt = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), timeZone);
+
+        TransactionDetails details = new(externalId, description, type, ImportedCategory, amount, account.Currency,
+            occurredAt, IsPending: false, ProviderClassifications: [],
+            new TransactionMetadata(reference, null, null, null, null), LabelledAsTransfer: false);
+
+        return new BankTransaction(account.UserId, account.Id, details) { ImportId = import.Id };
     }
 
     /// <summary>
