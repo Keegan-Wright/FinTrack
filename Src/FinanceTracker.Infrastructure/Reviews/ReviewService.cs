@@ -1,6 +1,8 @@
+using System.Globalization;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
@@ -425,7 +427,8 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
         FilterTransactions paid = new() { FromDate = inYear.FromDate, ToDate = inYear.ToDate, BillIds = subscriptions };
         List<Transaction> payments = await _transactionsService.GetAllTransactionsAsync(paid, cancellationToken)
-            .Where(static x => decimal.IsNegative(x.Amount))
+            .Where(static x => decimal.IsNegative(x.Amount) &&
+                               AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .ToListAsync(cancellationToken);
         return -payments.Sum(static x => x.Amount);
     }

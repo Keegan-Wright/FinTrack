@@ -43,6 +43,13 @@ public abstract class ComponentTestBase : BunitContext
             .Returns(new SharingView { IncludesShared = true });
         Services.AddSingleton(sharing);
 
+        // The money pages' note about other currencies, with no accounts so it says nothing. A test about accounts
+        // registers its own, which wins
+        IAccountService accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAndMostRecentTransactionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.Account.AccountAndTransactions>());
+        Services.AddSingleton(accounts);
+
         // The belongs to picker in the item dialogs, hidden as there's no one else in the household. A test about the
         // household registers its own, which wins
         IHouseholdMemberService householdMembers = Substitute.For<IHouseholdMemberService>();

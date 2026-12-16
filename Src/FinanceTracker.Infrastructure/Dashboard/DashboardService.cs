@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Dashboard;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -38,6 +40,11 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
         /// Whether it's a transfer, left out of the totals.
         /// </summary>
         public bool IsTransfer { get; init; }
+
+        /// <summary>
+        /// Its ISO currency code, another currency than the app's is left out of the totals.
+        /// </summary>
+        public required string Currency { get; init; }
     }
 
     /// <summary>
@@ -85,11 +92,14 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
                 Amount = x.Amount,
                 TransactionTime = x.OccurredAt,
                 // BankTransaction.CountsAsIncomeOrSpending, in a form the database can read
-                IsTransfer = x.Transfer != null && x.Transfer.Decision == TransferDecision.Transfer
+                IsTransfer = x.Transfer != null && x.Transfer.Decision == TransferDecision.Transfer,
+                Currency = x.Currency
             })
             .ToListAsync(cancellationToken);
 
+        // Money isn't converted, so another currency's can't be added in
         List<TransactionLite> inRange = items
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Where(x => x.TransactionTime >= fromUtc && x.TransactionTime < toUtc)
             .ToList();
 

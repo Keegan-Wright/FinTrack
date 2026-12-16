@@ -29,14 +29,9 @@ public static class AppCurrency
     }
 
     /// <summary>
-    /// Whether money in <paramref name="currency"/> is in the app's currency. With no currency, or when the app's
-    /// isn't known, it's taken to be, as everything was before currencies were told apart.
-    /// </summary>
-    /// <param name="currency">An ISO currency code, e.g. EUR.</param>
-    public static bool IsApps(string? currency) => IsApps(currency, CultureInfo.CurrentCulture);
-
-    /// <summary>
-    /// Whether money in <paramref name="currency"/> is in the currency <paramref name="culture"/> implies.
+    /// Whether money in <paramref name="currency"/> is in the currency <paramref name="culture"/> implies, the app's
+    /// when given the current culture. With no currency, or when the culture's isn't known, it's taken to be, as
+    /// everything was before currencies were told apart.
     /// </summary>
     /// <param name="currency">An ISO currency code, e.g. EUR.</param>
     /// <param name="culture">The culture.</param>

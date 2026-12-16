@@ -1,6 +1,8 @@
+using System.Globalization;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Forecasting;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
@@ -142,8 +144,10 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         DateOnly until = today.AddMonths(MonthsAhead);
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
 
+        // Money isn't converted, so an account in another currency isn't followed, nor what's paid from it
         List<AccountAndTransactions> accounts = await _accountService
             .GetAccountsAndMostRecentTransactionsAsync(0, cancellationToken)
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .ToListAsync(cancellationToken);
 
         List<ForecastAccount> followed = [.. accounts.Select(static x =>

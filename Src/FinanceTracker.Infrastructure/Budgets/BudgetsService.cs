@@ -14,6 +14,7 @@ using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
+using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
@@ -442,7 +443,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     /// <summary>
     /// <paramref name="source"/>'s transactions from the start of the earliest carrying budget's first period, see
     /// <see cref="FirstMonthNeeded"/>, to the end of <paramref name="target"/>'s, a day either side for time zones.
-    /// Dates are encrypted, so this narrows by their day index.
+    /// Dates are encrypted, so this narrows by their day index. Only those in the app's currency, as limits are in it.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="source">Whose transactions, the budget's owner.</param>
@@ -460,10 +461,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         DateTime from = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
         DateTime to = end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(2);
 
-        return await source
+        List<BankTransaction> transactions = await source
             .WhereEncryptedDayBetween(x => x.OccurredAt, from, to, context)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
+        return [.. transactions.InAppCurrency()];
     }
 
     /// <summary>

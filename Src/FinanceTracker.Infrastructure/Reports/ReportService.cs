@@ -503,7 +503,9 @@ public class ReportService : ServiceBase<ReportService>, IReportService
             .Read(criteria.ApplyServerFilters(context.BankTransactions.InView(view), context, view))
             .ToListAsync(cancellationToken);
 
+        // Money isn't converted, so another currency's can't be added in
         return (TransactionOrder.Newest(transactions
+            .InAppCurrency()
             .Where(x => includeTransfers || x.CountsAsIncomeOrSpending)
             .Where(x => criteria.MatchesClientFilters(x, customTags, view))), customTags);
     }

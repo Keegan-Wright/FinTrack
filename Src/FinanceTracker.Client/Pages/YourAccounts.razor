@@ -1,8 +1,10 @@
 @page "/Accounts"
 @* Each connected account with its balance and newest transactions (IAccountService), grouped by bank. A bank's
    accounts can be closed, and stay closed while the user moves around the app. *@
+@using System.Globalization
 @using FinanceTracker.Client.Components.Accounts
 @using FinanceTracker.Contracts.Account
+@using FinanceTracker.Contracts.Money
 @using FinanceTracker.Contracts.NetWorth
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -63,7 +65,7 @@ else
             }
 
             string word = Accounts.Count == 1 ? "account" : "accounts";
-            string total = CurrencyFormatter.Format(Accounts.Sum(static x => x.AccountBalance));
+            string total = AccountTotals.Text(Accounts);
             return $"{Accounts.Count} {word} · {total} in total";
         }
     }
@@ -88,7 +90,9 @@ else
         .GroupBy(static x => x.ProviderName, StringComparer.Ordinal)
         .Select(static x => new ProviderGroup(x.Key, x.First().Logo,
             x.OrderByDescending(static y => y.AccountBalance).ToList()))
-        .OrderByDescending(static x => x.Accounts.Sum(static y => y.AccountBalance))
+        .OrderByDescending(static x => x.Accounts
+            .Where(static y => AppCurrency.IsApps(y.Currency, CultureInfo.CurrentCulture))
+            .Sum(static y => y.AccountBalance))
         .ToList();
 
     /// <summary>

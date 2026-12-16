@@ -128,7 +128,8 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
 
     /// <summary>
     /// Booked money out of <paramref name="over"/> or more in the last <see cref="LookBackDays"/>, leaving out
-    /// transfers. Dates are encrypted, so the day index narrows them and the decrypted dates give the exact range.
+    /// transfers. The amount is in the app's currency, so only payments in it are compared. Dates are encrypted, so
+    /// the day index narrows them and the decrypted dates give the exact range.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="all">The accounts the user sees.</param>
@@ -145,7 +146,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
             .ToListAsync(cancellationToken);
 
         return recent
-            .Where(x => x.OccurredAt >= from && !x.IsPending && x.CountsAsIncomeOrSpending && -x.Amount >= over)
+            .Where(x => x.OccurredAt >= from && !x.IsPending && x.CountsInTotals && -x.Amount >= over)
             .ToList();
     }
 

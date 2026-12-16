@@ -1,0 +1,80 @@
+@* Says money in other currencies isn't in a page's totals, as it isn't converted. Nothing while every account is in
+   the app's currency, which is everyone with only accounts at home. Goes by the accounts in view, so it follows the
+   household switch and syncs. Goes straight under the page header. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.Account
+@using FinanceTracker.Contracts.Money
+@implements IDisposable
+@inject IAccountService AccountService
+
+@if (_currencies.Count > 0)
+{
+    <div class="ft-other-currencies">
+        <MudAlert Severity="Severity.Info" Dense="true">
+            @OtherCurrencies.Note(_currencies, CultureInfo.CurrentCulture)
+        </MudAlert>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The shared UI state, which says when a sync finishes or the view changes.
+    /// </summary>
+    [CascadingParameter] private ApplicationState? ApplicationState { get; set; }
+
+    private IReadOnlyList<string> _currencies = [];
+    private bool _listening;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        if (ApplicationState is not null)
+        {
+            ApplicationState.Synced += RefreshAsync;
+            _listening = true;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Works out the currencies of the accounts in view other than the app's.
+    /// </summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            List<AccountAndTransactions> accounts = await AccountService
+                .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken.None)
+                .ToListAsync();
+            _currencies = OtherCurrencies.Of(accounts.Select(static x => x.Currency), CultureInfo.CurrentCulture);
+        }
+        catch (Exception)
+        {
+            // Without it there's just no note, the page shows as it would
+            _currencies = [];
+        }
+    }
+
+    /// <summary>
+    /// Loads again after a sync or a change of view, which can bring other accounts.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Stops listening for syncs.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_listening && ApplicationState is not null)
+        {
+            ApplicationState.Synced -= RefreshAsync;
+        }
+    }
+
+}

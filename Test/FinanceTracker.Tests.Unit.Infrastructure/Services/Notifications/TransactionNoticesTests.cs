@@ -85,6 +85,22 @@ public class TransactionNoticesTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task Notify_LargeInAnotherCurrency_SaysNothing()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await GivenLargeOverAsync(500m);
+        await WithPaymentAsync("hotel", -900m, Now.AddDays(-1), currency: "EUR");
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.LargeTransaction, Arg.Any<string>(),
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Notify_NoAmountSet_SaysNothing()
     {
         // Arrange
@@ -180,7 +196,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
     /// <param name="amount">Negative for money out.</param>
     /// <param name="description">What the bank calls it, when not its name.</param>
     private Task<TestingScenario> WithPaymentAsync(string name, decimal amount, DateTime occurredAt,
-        bool pending = false, string? description = null)
+        bool pending = false, string? description = null, string currency = "GBP")
     {
         TransactionType type = TransactionType.Credit;
         if (amount < 0)
@@ -195,6 +211,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
             Amount = amount,
             OccurredAt = occurredAt,
             IsPending = pending,
+            Currency = currency,
             Category = "PURCHASE",
             LabelledAsTransfer = false
         };

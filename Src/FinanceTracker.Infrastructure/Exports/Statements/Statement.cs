@@ -1,7 +1,9 @@
+using System.Globalization;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Transactions;
@@ -59,7 +61,16 @@ public sealed class Statement
     /// Money out with no tag, as a positive amount, spending with no tags, and the untagged parts of a split. Transfers
     /// aren't spending, so they're left out, as they are from <see cref="Tags"/>.
     /// </summary>
-    public decimal Untagged => -Transactions.Where(static x => x.CountsAsIncomeOrSpending).Sum(UntaggedOut);
+    public decimal Untagged => -Transactions
+        .Where(static x => x.CountsAsIncomeOrSpending && AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
+        .Sum(UntaggedOut);
+
+    /// <summary>
+    /// The currencies of its transactions other than the app's, which aren't in its totals.
+    /// </summary>
+    public IReadOnlyList<string> OtherCurrencies =>
+        FinanceTracker.Contracts.Money.OtherCurrencies.Of(Transactions.Select(static x => x.Currency),
+            CultureInfo.CurrentCulture);
 
     /// <summary>
     /// The month's bills and how each period stands.

@@ -62,14 +62,14 @@
     [Parameter] public EventCallback<bool> ExpandedChanged { get; set; }
 
     /// <summary>
-    /// e.g. <c>3 accounts · £1,240.50</c>.
+    /// e.g. <c>3 accounts · £1,240.50</c>, see <see cref="AccountTotals.Text"/>.
     /// </summary>
     private string Summary
     {
         get
         {
             string count = Accounts.Count == 1 ? "1 account" : $"{Accounts.Count} accounts";
-            return $"{count} · {CurrencyFormatter.Format(Accounts.Sum(static x => x.AccountBalance))}";
+            return $"{count} · {AccountTotals.Text(Accounts)}";
         }
     }
 
