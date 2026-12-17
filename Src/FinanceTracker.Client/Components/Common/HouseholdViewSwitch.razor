@@ -7,7 +7,7 @@
 
 @if (_view is { } view)
 {
-    <MudToggleGroup T="bool" Value="@view.IncludesShared" ValueChanged="@ChangeAsync" Size="Size.Small"
+    <MudToggleGroup T="bool" Value="@view.IncludesShared" ValueChanged="@ChangeAsync"
                     Color="Color.Primary" Outlined="true"
                     aria-label="Show your household's money as well as yours">
         <MudToggleItem Value="true" Text="Including household"/>

@@ -46,15 +46,15 @@
     <Actions>
         <HouseholdViewSwitch/>
         <MudToggleGroup T="DashboardRangePreset" Value="@View.Preset" ValueChanged="@SetRangePresetAsync"
-                        Size="Size.Small" Color="Color.Primary">
+                        Color="Color.Primary">
             <MudToggleItem Value="DashboardRangePreset.ThisMonth" Text="@ThisMonthText"/>
             <MudToggleItem Value="DashboardRangePreset.Last30Days" Text="Last 30 days"/>
             <MudToggleItem Value="DashboardRangePreset.ThisYear" Text="This year"/>
         </MudToggleGroup>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.EventNote" Href="MonthlyReview">Monthly review
         </MudButton>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.DashboardCustomize" OnClick="@EditAsync">Edit dashboard
         </MudButton>
     </Actions>
