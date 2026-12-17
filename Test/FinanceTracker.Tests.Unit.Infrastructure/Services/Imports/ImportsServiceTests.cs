@@ -412,6 +412,42 @@ public class ImportsServiceTests : InfrastructureTestBase
             Metadata = TransactionMetadata.None
         };
 
+    [Test]
+    [Arguments("EUR", "EUR")]
+    [Arguments("gbp", null)]
+    public async Task PreviewImportAsync_OfxInACurrency_SaysWhenItIsntTheAccounts(string fileCurrency,
+        string? expected)
+    {
+        // Arrange
+        string ofx = $"""
+            <OFX>
+            <BANKMSGSRSV1><STMTTRNRS><STMTRS>
+            <CURDEF>{fileCurrency}
+            <BANKTRANLIST>
+            <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20261203
+            <TRNAMT>-12.50
+            <FITID>A0001
+            <NAME>SHOP
+            </STMTTRN>
+            </BANKTRANLIST>
+            </STMTRS></STMTTRNRS></BANKMSGSRSV1>
+            </OFX>
+            """;
+
+        // Act
+        ImportPreview preview = await PreviewAsync("current", ofx);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(preview.RowCount).IsEqualTo(1);
+            await Assert.That(preview.Currency).IsEqualTo("GBP");
+            await Assert.That(preview.FileCurrency).IsEqualTo(expected);
+        }
+    }
+
     private Task<ImportPreview> PreviewAsync(string accountName, string content) =>
         BuildSubject(Username).PreviewImportAsync(Scenario.AccountMappings[accountName], "file.csv",
             Content(content), null, CancellationToken);

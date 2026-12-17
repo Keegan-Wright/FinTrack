@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using FinanceTracker.Client.Components.Bills;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 
@@ -54,6 +56,32 @@ public sealed class TransactionFilterOptions
     /// The savings goals to filter by.
     /// </summary>
     public List<TransactionLinkFilter> SavingsGoals { get; init; } = [];
+
+    /// <summary>
+    /// The currencies of the accounts, the app's first and the rest alphabetically. Only offered as a filter when
+    /// there's more than one.
+    /// </summary>
+    [JsonIgnore]
+    public List<string> Currencies
+    {
+        get
+        {
+            List<string> codes = Accounts
+                .Select(static x => x.Currency.ToUpperInvariant())
+                .Where(static x => x.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToList();
+
+            string? app = AppCurrency.Code;
+            if (app is not null && codes.Remove(app))
+            {
+                codes.Insert(0, app);
+            }
+
+            return codes;
+        }
+    }
 
     /// <summary>
     /// Loads every option from the services.

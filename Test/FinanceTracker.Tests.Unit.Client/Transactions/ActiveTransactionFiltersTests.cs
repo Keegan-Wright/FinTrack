@@ -73,7 +73,7 @@ public class ActiveTransactionFiltersTests
         Guid debtId = Guid.NewGuid();
         Guid goalId = Guid.NewGuid();
         ActiveTransactionFilters filters = new([providerId], [accountId], ["PURCHASE"], ["Debit"], ["Food"],
-            new DateRange(null, new DateTime(2026, 8, 31)), "coffee", [billId], [debtId], [goalId]);
+            new DateRange(null, new DateTime(2026, 8, 31)), "coffee", [billId], [debtId], [goalId], ["EUR"]);
 
         // Act
         FilterTransactions request = filters.ToRequest(TimeZoneInfo.Utc);
@@ -93,6 +93,21 @@ public class ActiveTransactionFiltersTests
             await Assert.That(request.BillIds!).IsEquivalentTo([billId]);
             await Assert.That(request.DebtIds!).IsEquivalentTo([debtId]);
             await Assert.That(request.SavingsGoalIds!).IsEquivalentTo([goalId]);
+            await Assert.That(request.Currencies!).IsEquivalentTo(["EUR"]);
         }
+    }
+
+    [Test]
+    public async Task ToLink_ThenFrom_KeepsTheCurrencies()
+    {
+        // Arrange
+        ActiveTransactionFilters filters = ActiveTransactionFilters.None with { Currencies = ["EUR", "USD"] };
+
+        // Act
+        TransactionFilterLink link = TransactionFilterLink.Read("Transactions" + filters.ToLink().Write());
+        ActiveTransactionFilters read = ActiveTransactionFilters.From(link, new DateTime(2026, 8, 31));
+
+        // Assert
+        await Assert.That(read.Currencies).IsEquivalentTo(["EUR", "USD"]);
     }
 }

@@ -37,4 +37,9 @@ internal sealed record ImportReading
     /// How a CSV or QIF file's days could be written, the one used first.
     /// </summary>
     public List<string> DateFormats { get; init; } = [];
+
+    /// <summary>
+    /// The ISO currency code the file says it's in, null when it doesn't say, as CSV and QIF never do.
+    /// </summary>
+    public string? Currency { get; init; }
 }

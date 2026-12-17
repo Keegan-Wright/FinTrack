@@ -21,6 +21,7 @@ public sealed record TransactionFilterLink
     private const string BillName = "bill";
     private const string DebtName = "debt";
     private const string GoalName = "goal";
+    private const string CurrencyName = "currency";
 
     /// <summary>
     /// The first day, null for no start.
@@ -84,12 +85,17 @@ public sealed record TransactionFilterLink
     public IReadOnlyList<Guid> SavingsGoalIds { get; init; } = [];
 
     /// <summary>
+    /// Only those in these currencies, empty for all.
+    /// </summary>
+    public IReadOnlyList<string> Currencies { get; init; } = [];
+
+    /// <summary>
     /// Whether the link filters by nothing, as when the page is opened from the menu.
     /// </summary>
     public bool IsEmpty =>
         From is null && To is null && Period is null && AccountIds.Count == 0 && Tags.Count == 0 &&
         string.IsNullOrWhiteSpace(Text) && ProviderIds.Count == 0 && Categories.Count == 0 && Types.Count == 0 &&
-        BillIds.Count == 0 && DebtIds.Count == 0 && SavingsGoalIds.Count == 0;
+        BillIds.Count == 0 && DebtIds.Count == 0 && SavingsGoalIds.Count == 0 && Currencies.Count == 0;
 
     /// <summary>
     /// The filters in an address, none when it has none. Anything that can't be read is left out.
@@ -121,7 +127,8 @@ public sealed record TransactionFilterLink
             Types = values[TypeName].ToList(),
             BillIds = Ids(values[BillName]),
             DebtIds = Ids(values[DebtName]),
-            SavingsGoalIds = Ids(values[GoalName])
+            SavingsGoalIds = Ids(values[GoalName]),
+            Currencies = values[CurrencyName].ToList()
         };
     }
 
@@ -149,6 +156,7 @@ public sealed record TransactionFilterLink
         AddAll(parts, BillName, BillIds.Select(static x => x.ToString()));
         AddAll(parts, DebtName, DebtIds.Select(static x => x.ToString()));
         AddAll(parts, GoalName, SavingsGoalIds.Select(static x => x.ToString()));
+        AddAll(parts, CurrencyName, Currencies);
         if (!string.IsNullOrWhiteSpace(Text))
         {
             parts.Add($"{TextName}={Uri.EscapeDataString(Text)}");

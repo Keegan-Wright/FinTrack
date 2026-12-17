@@ -113,7 +113,7 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
         BankAccount account = await OwnAccountAsync(context, accountId, cancellationToken);
         MatchedReading matched = await ReadAndMatchAsync(context, account, content, options, cancellationToken);
 
-        return ToPreview(matched);
+        return ToPreview(matched, account);
     }
 
     /// <inheritdoc/>
@@ -636,7 +636,8 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
     /// What the file reads as, as the API returns it, its first transactions and problems only.
     /// </summary>
     /// <param name="matched">The file, read and matched.</param>
-    private static ImportPreview ToPreview(MatchedReading matched)
+    /// <param name="account">The account it's going into, whose currency its amounts are taken to be in.</param>
+    private static ImportPreview ToPreview(MatchedReading matched, BankAccount account)
     {
         ImportReading reading = matched.Reading;
         List<ImportRow> rows = reading.Rows;
@@ -658,7 +659,24 @@ public sealed class ImportsService : ServiceBase<ImportsService>, IImportsServic
             PossiblyHereCount = rows.Count(static x => x.Match is { Kind: ImportMatchKind.Possible }),
             LooksReversed = matched.LooksReversed,
             ProblemCount = reading.Problems.Count,
-            Problems = reading.Problems.Take(ImportPreview.MaxProblems).ToList()
+            Problems = reading.Problems.Take(ImportPreview.MaxProblems).ToList(),
+            Currency = account.Currency,
+            FileCurrency = OtherFileCurrency(reading.Currency, account.Currency)
         };
+    }
+
+    /// <summary>
+    /// The file's currency in upper case when it says one that isn't the account's, otherwise null.
+    /// </summary>
+    /// <param name="fileCurrency">The currency the file says it's in, null for none.</param>
+    /// <param name="accountCurrency">The account's currency.</param>
+    private static string? OtherFileCurrency(string? fileCurrency, string accountCurrency)
+    {
+        if (fileCurrency is null || string.Equals(fileCurrency, accountCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return fileCurrency.ToUpperInvariant();
     }
 }

@@ -39,11 +39,11 @@
                         <div class="ft-import__totals">
                             <div>
                                 <div class="ft-label">Money in</div>
-                                <MoneyText Value="@preview.MoneyIn"/>
+                                <MoneyText Value="@preview.MoneyIn" Currency="@preview.Currency"/>
                             </div>
                             <div>
                                 <div class="ft-label">Money out</div>
-                                <MoneyText Value="@(-preview.MoneyOut)"/>
+                                <MoneyText Value="@(-preview.MoneyOut)" Currency="@preview.Currency"/>
                             </div>
                         </div>
                     }
@@ -144,6 +144,12 @@
                         </section>
                     }
 
+                    @if (preview.FileCurrency is { } fileCurrency)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                            @ImportText.OtherCurrency(fileCurrency, preview.Currency, Account.Name)
+                        </MudAlert>
+                    }
                     @if (preview.LooksReversed)
                     {
                         <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true"
@@ -199,7 +205,8 @@
                                             }
                                         </div>
                                         <div class="ft-list__end">
-                                            <MoneyText Value="@row.Amount" Signed="true"/>
+                                            <MoneyText Value="@row.Amount" Currency="@preview.Currency"
+                                                       Signed="true"/>
                                         </div>
                                     </div>
                                 }

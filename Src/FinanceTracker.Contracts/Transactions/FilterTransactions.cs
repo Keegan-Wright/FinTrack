@@ -76,4 +76,10 @@ public class FilterTransactions
     /// </summary>
     [Description("Only transactions counting towards one of these savings goals")]
     public IReadOnlyList<Guid>? SavingsGoalIds { get; init; } = [];
+
+    /// <summary>
+    /// Only transactions in these currencies, by ISO code, e.g. EUR.
+    /// </summary>
+    [Description("Only transactions in these currencies, by ISO code, e.g. EUR")]
+    public IReadOnlyList<string>? Currencies { get; init; } = [];
 }

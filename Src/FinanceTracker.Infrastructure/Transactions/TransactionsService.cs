@@ -379,7 +379,10 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         IAsyncEnumerable<TransactionAccountFilter> accounts = context.BankAccounts.InView(view)
             .AsNoTracking()
-            .Select(static x => new TransactionAccountFilter { AccountId = x.Id, AccountName = x.DisplayName })
+            .Select(static x => new TransactionAccountFilter
+            {
+                AccountId = x.Id, AccountName = x.DisplayName, Currency = x.Currency
+            })
             .AsAsyncEnumerable();
 
         await foreach (TransactionAccountFilter account in accounts.WithCancellation(cancellationToken))

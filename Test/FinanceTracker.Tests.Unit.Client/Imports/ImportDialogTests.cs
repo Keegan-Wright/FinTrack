@@ -117,6 +117,35 @@ public class ImportDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Opened_FileInAnotherCurrency_SaysItsAmountsAreTakenAsTheAccounts()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        ImportPreview preview = Preview();
+        Reads(new ImportPreview
+        {
+            Format = preview.Format,
+            Options = preview.Options,
+            ColumnNames = preview.ColumnNames,
+            SampleLines = preview.SampleLines,
+            DateFormats = preview.DateFormats,
+            RowCount = preview.RowCount,
+            Rows = preview.Rows,
+            MoneyOut = preview.MoneyOut,
+            Currency = "GBP",
+            FileCurrency = "EUR"
+        });
+
+        // Act
+        await OpenAsync();
+
+        // Assert
+        await Assert.That(_dialogs.Markup).Contains(
+            "This file is in EUR, but Current is in GBP. Its amounts will be taken as GBP, as money isn't " +
+            "converted.");
+    }
+
+    [Test]
     public async Task LooksReversed_TurnThemRound_ReadsTheFileAgainTheOtherWay()
     {
         // Arrange
@@ -366,7 +395,9 @@ public class ImportDialogTests : ComponentTestBase
                     PossiblyHereCount = preview.PossiblyHereCount,
                     LooksReversed = preview.LooksReversed,
                     ProblemCount = preview.ProblemCount,
-                    Problems = preview.Problems
+                    Problems = preview.Problems,
+                    Currency = preview.Currency,
+                    FileCurrency = preview.FileCurrency
                 };
             });
 

@@ -114,4 +114,17 @@ public class ImportPreview
     /// </summary>
     [Description("The first lines left out, and why")]
     public List<ImportProblem> Problems { get; init; } = [];
+
+    /// <summary>
+    /// The account's ISO currency code, which the amounts are taken to be in.
+    /// </summary>
+    [Description("The account's currency code, which the amounts are taken to be in")]
+    public string Currency { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The currency the file says it's in when that isn't the account's, null when it says none or the same. Money
+    /// isn't converted, so its amounts are still taken as the account's.
+    /// </summary>
+    [Description("The currency the file says it's in when that isn't the account's, null otherwise")]
+    public string? FileCurrency { get; init; }
 }

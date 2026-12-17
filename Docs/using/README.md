@@ -45,6 +45,8 @@
 - [Your data](your-data.md). A statement, a backup of everything, protected with a password if you like.
 - [Importing transactions](importing.md). Bringing in older history from a CSV, OFX or QIF file, and undoing an
   import.
+- [Money in other currencies](other-currencies.md). Accounts in another currency, and what's left out of totals as
+  money isn't converted.
 - [Users and admins](users-and-admins.md). Reset links, two-factor sign in, passkeys, API tokens, locking, and
   who's an admin.
 - [FinTrack on your phone](phone.md). Putting it on your home screen, and push notifications.

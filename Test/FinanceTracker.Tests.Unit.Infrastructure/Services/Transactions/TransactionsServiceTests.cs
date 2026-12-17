@@ -313,6 +313,24 @@ public class TransactionsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAllTransactionsAsync_CurrencyFilter_ReturnsOnlyThoseInIt()
+    {
+        // Arrange
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("pounds", "main", Details("Pounds")))
+            .Do(s => s.TransactionScenario.WithTransaction("euros", "main",
+                Details("Euros") with { Currency = "EUR" }));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        List<Transaction> transactions = await GetAllAsync(subject, new FilterTransactions { Currencies = ["eur"] });
+
+        // Assert
+        await Assert.That(transactions.Select(x => x.Description)).IsEquivalentTo(["Euros"]);
+    }
+
+    [Test]
     public async Task GetAllTransactionsAsync_CategoryFilter_ReturnsOnlySelectedCategories()
     {
         // Arrange

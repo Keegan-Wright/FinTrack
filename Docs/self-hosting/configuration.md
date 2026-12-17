@@ -9,7 +9,7 @@ shown after "as".
 |---|---|---|
 | `FINTRACK_VERSION` | Yes | The release to run, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags). Add `-ai` for the one with [AI](ai.md), e.g. `v0.5.0-ai`. |
 | `FINTRACK_POSTGRES_PASSWORD` | Yes | The database password. |
-| `APP_CULTURE` | No | How dates and money are shown, e.g. `en-GB`. |
+| `APP_CULTURE` | No | How dates and money are shown, e.g. `en-GB`, and so FinTrack's currency. Money in other currencies isn't added into totals, see [Money in other currencies](../using/other-currencies.md). |
 | `TZ` | No | The time zone, e.g. `Europe/London`. |
 | `FINTRACK_PUBLIC_URL` | No | Your FinTrack address, e.g. `https://fintrack.example.com`, for links in emails, webhooks and AI clients' answers, and given to push services as who sends FinTrack's pushes. Passkeys belong to its domain, see [Passkeys and your domain](#passkeys-and-your-domain). |
 
