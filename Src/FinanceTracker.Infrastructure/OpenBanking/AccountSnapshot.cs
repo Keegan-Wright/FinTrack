@@ -1,4 +1,5 @@
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
+using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 
 namespace FinanceTracker.Infrastructure.OpenBanking;
 
@@ -12,8 +13,8 @@ namespace FinanceTracker.Infrastructure.OpenBanking;
 /// <param name="Transactions">The settled transactions, null when not fetched or the fetch failed.</param>
 /// <param name="PendingTransactions">The pending transactions, null when not fetched or the fetch failed.</param>
 public sealed record AccountSnapshot(
-    List<ExternalOpenBankingAccountBalance>? Balances,
-    List<ExternalOpenBankingAccountStandingOrder>? StandingOrders,
-    List<ExternalOpenBankingDirectDebit>? DirectDebits,
-    List<ExternalOpenBankingAccountTransaction>? Transactions,
-    List<ExternalOpenBankingAccountTransaction>? PendingTransactions);
+    List<AccountBalance>? Balances,
+    List<StandingOrderDetails>? StandingOrders,
+    List<DirectDebitDetails>? DirectDebits,
+    List<TransactionDetails>? Transactions,
+    List<TransactionDetails>? PendingTransactions);

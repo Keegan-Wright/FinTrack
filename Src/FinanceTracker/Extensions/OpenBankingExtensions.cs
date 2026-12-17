@@ -11,7 +11,7 @@ namespace FinanceTracker.Extensions;
 
 /// <summary>
 /// Registers the TrueLayer integration: its settings and the two HTTP clients
-/// <see cref="TrueLayerOpenBankingApiService"/> calls it through.
+/// <see cref="TrueLayerApiService"/> calls it through.
 /// </summary>
 /// <remarks>
 /// Every HTTP client gets the standard resilience handler from the service defaults. Its options and pipeline go by
@@ -39,8 +39,8 @@ public static class OpenBankingExtensions
     {
         /// <summary>
         /// TrueLayer's settings and its two HTTP clients:
-        /// <see cref="TrueLayerOpenBankingApiService.StandardHttpClientName"/> and the throttled
-        /// <see cref="TrueLayerOpenBankingApiService.DataHttpClientName"/>, limited by
+        /// <see cref="TrueLayerApiService.StandardHttpClientName"/> and the throttled
+        /// <see cref="TrueLayerApiService.DataHttpClientName"/>, limited by
         /// <see cref="TrueLayerThrottlingOptions"/> from <see cref="TrueLayerThrottlingOptions.SectionName"/>.
         /// </summary>
         public WebApplicationBuilder AddOpenBanking()
@@ -55,9 +55,9 @@ public static class OpenBankingExtensions
             // Built at startup for up front errors.
             RateLimiter? dataRateLimiter = CreateDataRateLimiter(throttling);
 
-            AddTrueLayerClient(builder.Services, TrueLayerOpenBankingApiService.StandardHttpClientName);
+            AddTrueLayerClient(builder.Services, TrueLayerApiService.StandardHttpClientName);
             IHttpStandardResiliencePipelineBuilder dataClient =
-                AddTrueLayerClient(builder.Services, TrueLayerOpenBankingApiService.DataHttpClientName);
+                AddTrueLayerClient(builder.Services, TrueLayerApiService.DataHttpClientName);
 
             if (dataRateLimiter is not null)
             {

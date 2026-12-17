@@ -7,8 +7,6 @@ using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
@@ -26,6 +24,11 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     private static readonly TimeSpan DefaultConsentLifetime = TimeSpan.FromDays(90);
 
     /// <summary>
+    /// The service new connections go through, the only one so far.
+    /// </summary>
+    private const BankAggregator ConnectThrough = BankAggregator.TrueLayer;
+
+    /// <summary>
     /// The cache key for the banks the provider offers.
     /// </summary>
     private const string ProvidersCacheKey = "open-banking:providers";
@@ -38,24 +41,24 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     };
 
     private readonly TimeProvider _timeProvider;
-    private readonly IOpenBankingApiService _openBankingApiService;
+    private readonly IBankAggregators _bankAggregators;
     private readonly HybridCache _cache;
     private readonly IOpenBankingSyncScheduler _openBankingSyncScheduler;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
-    /// <param name="openBankingApiService">Calls the bank's provider.</param>
+    /// <param name="bankAggregators">Finds the service each connection goes through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="cache">Caches the banks the provider offers.</param>
     /// <param name="openBankingSyncScheduler">Queues syncs.</param>
     public OpenBankingService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
-        IOpenBankingApiService openBankingApiService, ILogger<OpenBankingService> logger,
+        IBankAggregators bankAggregators, ILogger<OpenBankingService> logger,
         TimeProvider timeProvider, HybridCache cache, IOpenBankingSyncScheduler openBankingSyncScheduler)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
-        _openBankingApiService = openBankingApiService;
+        _bankAggregators = bankAggregators;
         _timeProvider = timeProvider;
         _cache = cache;
         _openBankingSyncScheduler = openBankingSyncScheduler;
@@ -81,56 +84,48 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     /// <param name="cancellationToken">Stops the work.</param>
     private async ValueTask<List<OpenBankingProvider>> LoadProvidersAsync(CancellationToken cancellationToken)
     {
-        List<OpenBankingProvider> providers = [];
-        await foreach (ExternalOpenBankingProvider provider in _openBankingApiService
-                           .GetAvailableProvidersAsync(cancellationToken)
-                           .OrderBy(static x => x.DisplayName).WithCancellation(cancellationToken))
-        {
-            providers.Add(await provider.ToContractAsync(cancellationToken));
-        }
-
-        return providers;
+        return await _bankAggregators.For(ConnectThrough)
+            .GetBanksAsync(cancellationToken)
+            .OrderBy(static x => x.DisplayName)
+            .ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc/>
     public Task<string> BuildAuthUrlAsync(ProviderSetupUrl setupProvider, CancellationToken cancellationToken) =>
-        Task.FromResult(_openBankingApiService.BuildAuthUrl(setupProvider.ProviderIds, setupProvider.Scopes));
+        Task.FromResult(_bankAggregators.For(ConnectThrough)
+            .BuildAuthUrl(setupProvider.ProviderIds, setupProvider.Scopes));
 
     /// <inheritdoc/>
     public async Task<bool> AddVendorViaAccessCodeAsync(AddVendor addVendor, CancellationToken cancellationToken)
     {
-        ExternalOpenBankingAccessResponse providerAccessToken =
-            await _openBankingApiService.ExchangeCodeForAccessTokenAsync(addVendor.AccessCode, cancellationToken);
-        ExternalOpenBankingAccountConnectionResponse providerInformation =
-            await _openBankingApiService.GetProviderInformation(providerAccessToken.AccessToken, cancellationToken);
+        IBankAggregator aggregator = _bankAggregators.For(ConnectThrough);
+        AggregatorTokens providerAccessToken = await aggregator.ExchangeCodeAsync(addVendor.AccessCode,
+            cancellationToken);
+
+        List<AggregatorConnection> externalConnections =
+            await aggregator.GetConnectionsAsync(providerAccessToken.AccessToken, cancellationToken);
 
         // What happened to each, logged once saved
         List<(Guid Id, string Action)> connected = [];
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            await foreach (ExternalOpenBankingAccountConnection externalConnection in
-                           (providerInformation.Results ?? throw new InvalidOperationException())
-                           .WithCancellation(cancellationToken))
+            foreach (AggregatorConnection externalConnection in externalConnections)
             {
-                ExternalOpenBankingAccountConnectionProvider provider =
-                    externalConnection.Provider ?? throw new InvalidOperationException();
-                List<string> scopes = externalConnection.Scopes is null
-                    ? []
-                    : await externalConnection.Scopes.ToListAsync(cancellationToken);
+                List<string> scopes = externalConnection.Scopes;
 
                 BankConnection? connection = await context.BankConnections.OwnedBy(UserId)
-                    .WhereEncryptedEquals(x => x.ExternalProviderId, provider.ProviderId, context)
+                    .WhereEncryptedEquals(x => x.ExternalProviderId, externalConnection.ProviderId, context)
                     .Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))
                     .SingleOrDefaultAsync(cancellationToken);
 
                 DateTime consentExpiresAt = ConsentExpiresAt(externalConnection);
                 if (connection is null)
                 {
-                    connection = new BankConnection(UserId, provider.ProviderId, provider.DisplayName,
-                        addVendor.AccessCode, scopes,
-                        await _openBankingApiService.GetProviderLogoAsync(provider.LogoUri, cancellationToken),
-                        _timeProvider.UtcNow, consentExpiresAt);
+                    connection = new BankConnection(UserId, externalConnection.ProviderId,
+                        externalConnection.DisplayName, addVendor.AccessCode, scopes,
+                        await aggregator.GetLogoAsync(externalConnection.LogoUri, cancellationToken),
+                        _timeProvider.UtcNow, consentExpiresAt, aggregator.Kind);
                     context.BankConnections.Add(connection);
                     connected.Add((connection.Id, "connected"));
                 }
@@ -142,7 +137,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                 }
 
                 connection.IssueToken(providerAccessToken.AccessToken, providerAccessToken.RefreshToken,
-                    _timeProvider.UtcNow, providerAccessToken.ExpiresIn);
+                    _timeProvider.UtcNow, providerAccessToken.ExpiresInSeconds);
             }
 
             await context.SaveChangesAsync(cancellationToken);
@@ -240,8 +235,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             .Include(x => x.AccessTokens.OrderByDescending(t => t.IssuedAt).Take(1))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
-        return await _openBankingApiService.GetReauthenticationUrlAsync(connection.RefreshTokenForRenewal(),
-            cancellationToken);
+        return await _bankAggregators.For(connection.Aggregator)
+            .GetRenewalUrlAsync(connection.RefreshTokenForRenewal(), cancellationToken);
     }
 
     /// <summary>
@@ -267,10 +262,10 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     /// <summary>
     /// When the provider says the consent ends, or the usual lifetime from now if it doesn't say.
     /// </summary>
-    /// <param name="externalConnection">The connection as TrueLayer sends it.</param>
-    private DateTime ConsentExpiresAt(ExternalOpenBankingAccountConnection externalConnection)
+    /// <param name="externalConnection">The connection as the aggregator reports it.</param>
+    private DateTime ConsentExpiresAt(AggregatorConnection externalConnection)
     {
-        DateTime reported = externalConnection.ConsentExpiresAt.ToUtc();
+        DateTime reported = externalConnection.ConsentExpiresAt;
         if (reported > _timeProvider.UtcNow)
         {
             return reported;

@@ -3,8 +3,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common.Persistence;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -31,8 +29,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
         {
             if (snapshot.Balances.FirstOrDefault() is { } balance)
             {
-                AccountBalance mapped = ToBalance(account, balance);
-                account.UpdateBalance(mapped.Available, mapped.Current, mapped.AsOf, mapped.CreditLimit);
+                account.UpdateBalance(balance.Available, balance.Current, balance.AsOf, balance.CreditLimit);
             }
 
             context.SyncLog.Add(account.RecordSync(SyncType.Balance, syncedAt));
@@ -40,13 +37,13 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
 
         if (snapshot.StandingOrders is not null)
         {
-            account.SyncStandingOrders(snapshot.StandingOrders.Select(static x => x.ToDetails()).ToList());
+            account.SyncStandingOrders(snapshot.StandingOrders);
             context.SyncLog.Add(account.RecordSync(SyncType.StandingOrders, syncedAt));
         }
 
         if (snapshot.DirectDebits is not null)
         {
-            account.SyncDirectDebits(snapshot.DirectDebits.Select(static x => x.ToDetails()).ToList());
+            account.SyncDirectDebits(snapshot.DirectDebits);
             context.SyncLog.Add(account.RecordSync(SyncType.DirectDebits, syncedAt));
         }
 
@@ -57,14 +54,14 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
 
         // Pending first so a transaction reported as both is stored as booked
         Dictionary<string, TransactionDetails> incoming = [];
-        foreach (ExternalOpenBankingAccountTransaction pending in snapshot.PendingTransactions ?? [])
+        foreach (TransactionDetails pending in snapshot.PendingTransactions ?? [])
         {
-            incoming[pending.TransactionId] = await ToDetailsAsync(account, pending, true, cancellationToken);
+            incoming[pending.ExternalId] = pending;
         }
 
-        foreach (ExternalOpenBankingAccountTransaction booked in snapshot.Transactions ?? [])
+        foreach (TransactionDetails booked in snapshot.Transactions ?? [])
         {
-            incoming[booked.TransactionId] = await ToDetailsAsync(account, booked, false, cancellationToken);
+            incoming[booked.ExternalId] = booked;
         }
 
         List<string> externalIds = incoming.Keys.ToList();
@@ -101,39 +98,6 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
         {
             context.SyncLog.Add(account.RecordSync(SyncType.Transactions, syncedAt));
         }
-    }
-
-    /// <summary>
-    /// The balance in our terms, a card's being what's owed as a negative amount.
-    /// </summary>
-    /// <param name="account">The account or card.</param>
-    /// <param name="balance">The balance as TrueLayer sends it.</param>
-    private static AccountBalance ToBalance(BankAccount account, ExternalOpenBankingAccountBalance balance)
-    {
-        if (account.Kind == BankAccountKind.Card)
-        {
-            return balance.ToCardBalance();
-        }
-
-        return balance.ToAccountBalance();
-    }
-
-    /// <summary>
-    /// The transaction in our terms, a card's signed by its type.
-    /// </summary>
-    /// <param name="account">The account or card.</param>
-    /// <param name="transaction">The transaction as TrueLayer sends it.</param>
-    /// <param name="isPending">Whether it's pending.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private static Task<TransactionDetails> ToDetailsAsync(BankAccount account,
-        ExternalOpenBankingAccountTransaction transaction, bool isPending, CancellationToken cancellationToken)
-    {
-        if (account.Kind == BankAccountKind.Card)
-        {
-            return transaction.ToCardDetailsAsync(isPending, cancellationToken);
-        }
-
-        return transaction.ToDetailsAsync(isPending, cancellationToken);
     }
 
     /// <summary>

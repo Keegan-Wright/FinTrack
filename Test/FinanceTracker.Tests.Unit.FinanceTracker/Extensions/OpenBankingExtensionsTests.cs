@@ -136,8 +136,8 @@ public class OpenBankingExtensionsTests
             new TrueLayerThrottlingOptions { MaxConcurrentCalls = 0, MaxCallsPerSecond = 0 })).IsNull();
 
     [Test]
-    [Arguments(TrueLayerOpenBankingApiService.StandardHttpClientName)]
-    [Arguments(TrueLayerOpenBankingApiService.DataHttpClientName)]
+    [Arguments(TrueLayerApiService.StandardHttpClientName)]
+    [Arguments(TrueLayerApiService.DataHttpClientName)]
     public async Task AddOpenBanking_BothClientsWaitLongerBeforeRetryingTooManyRequests(string clientName)
     {
         // Arrange
@@ -166,9 +166,9 @@ public class OpenBankingExtensionsTests
         TaskCompletionSource<HttpResponseMessage> trueLayerAnswers = new();
         StubTrueLayerHandler trueLayer = new(_ => trueLayerAnswers.Task);
         await using ServiceProvider services =
-            BuildServices(TrueLayerOpenBankingApiService.DataHttpClientName, trueLayer, maxConcurrentCalls: 2);
+            BuildServices(TrueLayerApiService.DataHttpClientName, trueLayer, maxConcurrentCalls: 2);
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>()
-            .CreateClient(TrueLayerOpenBankingApiService.DataHttpClientName);
+            .CreateClient(TrueLayerApiService.DataHttpClientName);
 
         // Act
         Task<HttpResponseMessage>[] requests = [.. Enumerable.Range(0, 3).Select(_ => client.GetAsync(TrueLayerUrl))];
@@ -193,9 +193,9 @@ public class OpenBankingExtensionsTests
         TaskCompletionSource<HttpResponseMessage> trueLayerAnswers = new();
         StubTrueLayerHandler trueLayer = new(_ => trueLayerAnswers.Task);
         await using ServiceProvider services =
-            BuildServices(TrueLayerOpenBankingApiService.StandardHttpClientName, trueLayer, maxConcurrentCalls: 2);
+            BuildServices(TrueLayerApiService.StandardHttpClientName, trueLayer, maxConcurrentCalls: 2);
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>()
-            .CreateClient(TrueLayerOpenBankingApiService.StandardHttpClientName);
+            .CreateClient(TrueLayerApiService.StandardHttpClientName);
 
         // Act
         Task<HttpResponseMessage>[] requests = [.. Enumerable.Range(0, 3).Select(_ => client.GetAsync(TrueLayerUrl))];

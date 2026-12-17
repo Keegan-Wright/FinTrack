@@ -389,6 +389,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
             await Assert.That(result).IsTrue();
             await Assert.That(connection.UserId).IsEqualTo(Scenario.UserMappings[Username]);
             await Assert.That(connection.ExternalProviderId).IsEqualTo("ob-new");
+            await Assert.That(connection.Aggregator).IsEqualTo(BankAggregator.TrueLayer);
             await Assert.That(connection.Name).IsEqualTo(external.Provider.DisplayName);
             await Assert.That(connection.AccessCode).IsEqualTo("new-code");
             await Assert.That(connection.Logo).IsEquivalentTo(logo);
@@ -609,6 +610,6 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     }
 
     private OpenBankingService BuildSubject() =>
-        new(CurrentUserFor(Username), DbContextFactory, OpenBankingApi, NullLogger<OpenBankingService>.Instance,
+        new(CurrentUserFor(Username), DbContextFactory, BankAggregators, NullLogger<OpenBankingService>.Instance,
             TimeProvider.System, _hybridCache, _openBankingSyncScheduler);
 }
