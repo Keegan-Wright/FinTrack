@@ -1,4 +1,5 @@
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
@@ -22,8 +23,8 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
     }
 
     /// <inheritdoc/>
-    public async Task ApplyAsync(FinanceTrackerContext context, BankAccount account, AccountSnapshot snapshot,
-        DateTime syncedAt, ConnectionSyncTally tally, CancellationToken cancellationToken)
+    public async Task ApplyAsync(FinanceTrackerContext context, BankAccount account, BankAggregator aggregator,
+        AccountSnapshot snapshot, DateTime syncedAt, ConnectionSyncTally tally, CancellationToken cancellationToken)
     {
         if (snapshot.Balances is not null)
         {
@@ -70,6 +71,18 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
             .WhereEncryptedIn(x => x.ExternalId, externalIds, context)
             .ToDictionaryAsync(static x => x.ExternalId, cancellationToken);
 
+        HashSet<string> storedThroughAnother = [];
+        bool aggregatorChanged = account.TransactionsSyncedThrough is { } before && before != aggregator;
+        if (aggregatorChanged && snapshot.Transactions is not null)
+        {
+            List<TransactionDetails> unknown = snapshot.Transactions
+                .Where(x => !existing.ContainsKey(x.ExternalId))
+                .ToList();
+
+            storedThroughAnother = await StoredThroughAnotherAsync(context, account, unknown, incoming.Keys,
+                cancellationToken);
+        }
+
         foreach (TransactionDetails details in incoming.Values)
         {
             if (existing.TryGetValue(details.ExternalId, out BankTransaction? transaction))
@@ -79,8 +92,9 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
                     tally.TransactionsUpdated++;
                 }
             }
-            else
+            else if (!storedThroughAnother.Contains(details.ExternalId))
             {
+                // One already stored under another aggregator's id isn't added again
                 context.BankTransactions.Add(BankTransaction.Import(account, details));
                 tally.TransactionsAdded++;
             }
@@ -97,7 +111,56 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
         if (snapshot.Transactions is not null)
         {
             context.SyncLog.Add(account.RecordSync(SyncType.Transactions, syncedAt));
+            account.RecordTransactionsSyncedThrough(aggregator);
         }
+    }
+
+    /// <summary>
+    /// Of the booked transactions <paramref name="unknown"/> by id, those already stored from another aggregator,
+    /// whose ids for the same transactions differ. Each is paired with one stored on the same day for the same
+    /// amount that this fetch doesn't report by id, each stored one paired once.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="account">The account or card.</param>
+    /// <param name="unknown">The booked transactions fetched that aren't stored under their ids.</param>
+    /// <param name="incomingExternalIds">The ids of everything fetched.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>Their ids.</returns>
+    private static async Task<HashSet<string>> StoredThroughAnotherAsync(FinanceTrackerContext context,
+        BankAccount account, List<TransactionDetails> unknown, IReadOnlyCollection<string> incomingExternalIds,
+        CancellationToken cancellationToken)
+    {
+        if (unknown.Count == 0)
+        {
+            return [];
+        }
+
+        DateTime from = unknown.Min(static x => x.OccurredAt);
+        DateTime to = unknown.Max(static x => x.OccurredAt);
+
+        // Dates and ids are encrypted, so it's narrowed by day and compared in memory
+        List<BankTransaction> unmatched = (await context.BankTransactions
+                .Where(x => x.AccountId == account.Id && !x.IsPending)
+                .WhereEncryptedDayBetween(x => x.OccurredAt, from, to, context)
+                .ToListAsync(cancellationToken))
+            .Where(x => !incomingExternalIds.Contains(x.ExternalId))
+            .ToList();
+
+        HashSet<string> stored = [];
+        foreach (TransactionDetails details in unknown)
+        {
+            BankTransaction? same = unmatched.Find(x =>
+                DateOnly.FromDateTime(x.OccurredAt) == DateOnly.FromDateTime(details.OccurredAt)
+                && x.Amount == details.Amount);
+
+            if (same is not null)
+            {
+                unmatched.Remove(same);
+                stored.Add(details.ExternalId);
+            }
+        }
+
+        return stored;
     }
 
     /// <summary>

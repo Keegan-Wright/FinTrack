@@ -77,7 +77,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         {
             await Assert.That(account.UserId).IsEqualTo(Scenario.UserMappings[Username]);
             await Assert.That(account.ConnectionId).IsEqualTo(Scenario.ConnectionMappings["bank"]);
-            await Assert.That(account.ExternalId).IsEqualTo(external.AccountId);
+            await Assert.That(account.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo(external.AccountId);
             await Assert.That(account.AccountType).IsEqualTo(external.AccountType);
             await Assert.That(account.DisplayName).IsEqualTo(external.DisplayName);
             await Assert.That(account.Currency).IsEqualTo(external.Currency);
@@ -841,7 +841,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         using (Assert.Multiple())
         {
             await Assert.That(card.Kind).IsEqualTo(BankAccountKind.Card);
-            await Assert.That(card.ExternalId).IsEqualTo(externalCard.AccountId);
+            await Assert.That(card.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo(externalCard.AccountId);
             await Assert.That(card.AccountType).IsEqualTo("CREDIT_CARD");
             await Assert.That(card.Card.PartialNumber).IsEqualTo(externalCard.PartialCardNumber);
             await Assert.That(card.Card.Network).IsEqualTo(externalCard.CardNetwork);
@@ -963,10 +963,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         using (Assert.Multiple())
         {
             await OpenBankingApi.Received(1).GetAllAccountsAsync("new-token", CancellationToken);
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(2);
-            await Assert.That(connection.ActiveToken!.Token).IsEqualTo("new-token");
-            await Assert.That(connection.ActiveToken.RefreshToken).IsEqualTo("new-refresh");
-            await Assert.That(connection.AccessTokens.Single(x => x.Token == Token).IsRevoked).IsTrue();
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(2);
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo("new-token");
+            await Assert.That(connection.Syncing.ActiveToken.RefreshToken).IsEqualTo("new-refresh");
+            await Assert.That(connection.Syncing.AccessTokens.Single(x => x.Token == Token).IsRevoked).IsTrue();
         }
     }
 

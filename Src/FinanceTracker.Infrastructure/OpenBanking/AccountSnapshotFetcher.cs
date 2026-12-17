@@ -31,7 +31,7 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
         string authToken, SyncTypes syncFlags, SyncTypes enhancedAuthenticationWindowFlags, DateTime? transactionsFrom,
         ConnectionSyncTally tally, CancellationToken cancellationToken)
     {
-        IBankAggregator aggregator = _bankAggregators.For(connection.Aggregator);
+        IBankAggregator aggregator = _bankAggregators.For(connection.SyncsThrough);
         string accountId = account.Id.ToString();
 
         Task<List<AccountBalance>?> balances = FetchAsync("Fetch balance", syncFlags,
@@ -71,7 +71,7 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
         SyncTypes syncFlags, DateTime? transactionsFrom, ConnectionSyncTally tally,
         CancellationToken cancellationToken)
     {
-        IBankAggregator aggregator = _bankAggregators.For(connection.Aggregator);
+        IBankAggregator aggregator = _bankAggregators.For(connection.SyncsThrough);
         string cardId = card.Id.ToString();
 
         Task<List<AccountBalance>?> balances = FetchAsync("Fetch balance", syncFlags,

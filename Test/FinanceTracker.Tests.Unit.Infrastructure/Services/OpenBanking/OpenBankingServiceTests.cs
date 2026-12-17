@@ -193,16 +193,18 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        BankConnection connection = await context.BankConnections.Include(x => x.AccessTokens)
+        BankConnection connection = await context.BankConnections
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
             .SingleAsync(CancellationToken);
 
         using (Assert.Multiple())
         {
             await Assert.That(result).IsTrue();
             await Assert.That(connection.Id).IsEqualTo(Scenario.ConnectionMappings["bank"]);
-            await Assert.That(connection.AccessCode).IsEqualTo("new-code");
-            await Assert.That(connection.ActiveToken!.Token).IsEqualTo(Token);
-            await Assert.That(connection.AccessTokens.Single(x => x.Token == "old-token").IsRevoked).IsTrue();
+            await Assert.That(connection.Syncing.AccessCode).IsEqualTo("new-code");
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(Token);
+            await Assert.That(connection.Syncing.AccessTokens.Single(x => x.Token == "old-token").IsRevoked).IsTrue();
             await _openBankingSyncScheduler.Received(1)
                 .ScheduleUserSyncAsync(Scenario.UserMappings[Username], CancellationToken);
         }
@@ -381,23 +383,25 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        BankConnection connection = await context.BankConnections.Include(x => x.AccessTokens)
+        BankConnection connection = await context.BankConnections
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
             .SingleAsync(CancellationToken);
 
         using (Assert.Multiple())
         {
             await Assert.That(result).IsTrue();
             await Assert.That(connection.UserId).IsEqualTo(Scenario.UserMappings[Username]);
-            await Assert.That(connection.ExternalProviderId).IsEqualTo("ob-new");
-            await Assert.That(connection.Aggregator).IsEqualTo(BankAggregator.TrueLayer);
+            await Assert.That(connection.Syncing.ExternalProviderId).IsEqualTo("ob-new");
+            await Assert.That(connection.Syncing.Aggregator).IsEqualTo(BankAggregator.TrueLayer);
             await Assert.That(connection.Name).IsEqualTo(external.Provider.DisplayName);
-            await Assert.That(connection.AccessCode).IsEqualTo("new-code");
+            await Assert.That(connection.Syncing.AccessCode).IsEqualTo("new-code");
             await Assert.That(connection.Logo).IsEquivalentTo(logo);
-            await Assert.That(connection.Scopes).IsEquivalentTo(Shared.Fakers.BankConnectionFaker.Scopes);
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(1);
-            await Assert.That(connection.ActiveToken!.Token).IsEqualTo(Token);
-            await Assert.That(connection.ActiveToken.RefreshToken).IsEqualTo("refresh");
-            await Assert.That(connection.ActiveToken.IssuedAt).IsGreaterThanOrEqualTo(before);
+            await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(Shared.Fakers.BankConnectionFaker.Scopes);
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(1);
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(Token);
+            await Assert.That(connection.Syncing.ActiveToken.RefreshToken).IsEqualTo("refresh");
+            await Assert.That(connection.Syncing.ActiveToken.IssuedAt).IsGreaterThanOrEqualTo(before);
             await _openBankingSyncScheduler.Received(1)
                 .ScheduleUserSyncAsync(Scenario.UserMappings[Username], CancellationToken);
         }
@@ -542,7 +546,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
-        await Assert.That(connection.Scopes).IsEquivalentTo(Shared.Fakers.BankConnectionFaker.Scopes);
+        await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(Shared.Fakers.BankConnectionFaker.Scopes);
     }
 
     [Test]
@@ -606,7 +610,8 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        await Assert.That((await context.BankConnections.SingleAsync(CancellationToken)).Scopes.Count).IsEqualTo(0);
+        BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
+        await Assert.That(connection.Syncing.Scopes.Count).IsEqualTo(0);
     }
 
     private OpenBankingService BuildSubject() =>

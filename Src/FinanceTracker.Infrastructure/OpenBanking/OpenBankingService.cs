@@ -114,10 +114,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             {
                 List<string> scopes = externalConnection.Scopes;
 
-                BankConnection? connection = await context.BankConnections.OwnedBy(UserId)
-                    .WhereEncryptedEquals(x => x.ExternalProviderId, externalConnection.ProviderId, context)
-                    .Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))
-                    .SingleOrDefaultAsync(cancellationToken);
+                BankConnection? connection = await AuthorisedConnectionAsync(context, aggregator.Kind,
+                    externalConnection.ProviderId, cancellationToken);
 
                 DateTime consentExpiresAt = ConsentExpiresAt(externalConnection);
                 if (connection is null)
@@ -131,13 +129,14 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                 }
                 else
                 {
-                    // Adding a provider that is already connected re-authenticates it, as does renewing it
-                    connection.Reauthenticate(addVendor.AccessCode, scopes, _timeProvider.UtcNow, consentExpiresAt);
+                    // Adding a bank that is already connected through it re-authenticates it, as does renewing it
+                    connection.Authorise(aggregator.Kind, externalConnection.ProviderId, addVendor.AccessCode,
+                        scopes, _timeProvider.UtcNow, consentExpiresAt);
                     connected.Add((connection.Id, "reconnected"));
                 }
 
-                connection.IssueToken(providerAccessToken.AccessToken, providerAccessToken.RefreshToken,
-                    _timeProvider.UtcNow, providerAccessToken.ExpiresInSeconds);
+                connection.AuthorisationThrough(aggregator.Kind)!.IssueToken(providerAccessToken.AccessToken,
+                    providerAccessToken.RefreshToken, _timeProvider.UtcNow, providerAccessToken.ExpiresInSeconds);
             }
 
             await context.SaveChangesAsync(cancellationToken);
@@ -232,11 +231,34 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         // Only the latest token, revoked or not, renewing works for a while after consent has lapsed
         BankConnection connection = await context.BankConnections.OwnedBy(UserId)
             .AsNoTracking()
-            .Include(x => x.AccessTokens.OrderByDescending(t => t.IssuedAt).Take(1))
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.OrderByDescending(t => t.IssuedAt).Take(1))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
-        return await _bankAggregators.For(connection.Aggregator)
-            .GetRenewalUrlAsync(connection.RefreshTokenForRenewal(), cancellationToken);
+        BankAuthorisation syncing = connection.Syncing;
+
+        return await _bankAggregators.For(syncing.Aggregator)
+            .GetRenewalUrlAsync(syncing.RefreshTokenForRenewal(), cancellationToken);
+    }
+
+    /// <summary>
+    /// The user's connection to the bank <paramref name="aggregator"/> knows as <paramref name="providerId"/>, with
+    /// its authorisations and their active tokens. Null when they haven't connected it through that aggregator.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="providerId">The aggregator's id for the bank.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<BankConnection?> AuthorisedConnectionAsync(FinanceTrackerContext context,
+        BankAggregator aggregator, string providerId, CancellationToken cancellationToken)
+    {
+        // The bank's id is encrypted, so it's matched by its blind index on the same authorisation as the aggregator
+        return await context.BankConnections.OwnedBy(UserId)
+            .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context,
+                x => x.Aggregator == aggregator)
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>

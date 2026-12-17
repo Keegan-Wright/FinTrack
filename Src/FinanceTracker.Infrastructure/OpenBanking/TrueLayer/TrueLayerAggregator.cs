@@ -103,10 +103,10 @@ public sealed class TrueLayerAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
-    public async Task<List<AggregatorCard>> GetCardsAsync(BankConnection connection, string accessToken,
+    public async Task<List<AggregatorCard>> GetCardsAsync(BankAuthorisation authorisation, string accessToken,
         CancellationToken cancellationToken)
     {
-        if (!connection.Scopes.Contains(CardsScope))
+        if (!authorisation.Scopes.Contains(CardsScope))
         {
             return [];
         }
@@ -124,13 +124,13 @@ public sealed class TrueLayerAggregator : IBankAggregator
         if (account.Kind == BankAccountKind.Card)
         {
             ExternalOpenBankingGetAccountBalanceResponse card =
-                await _trueLayerApiService.GetCardBalanceAsync(account.ExternalId, accessToken, cancellationToken);
+                await _trueLayerApiService.GetCardBalanceAsync(ExternalIdOf(account), accessToken, cancellationToken);
 
             return await ListAsync(card.Results, static x => x.ToCardBalance(), cancellationToken);
         }
 
         ExternalOpenBankingGetAccountBalanceResponse response =
-            await _trueLayerApiService.GetAccountBalanceAsync(account.ExternalId, accessToken, cancellationToken);
+            await _trueLayerApiService.GetAccountBalanceAsync(ExternalIdOf(account), accessToken, cancellationToken);
 
         return await ListAsync(response.Results, static x => x.ToAccountBalance(), cancellationToken);
     }
@@ -142,12 +142,12 @@ public sealed class TrueLayerAggregator : IBankAggregator
         ExternalOpenBankingAccountTransactionsResponse response;
         if (account.Kind == BankAccountKind.Card)
         {
-            response = await _trueLayerApiService.GetCardTransactionsAsync(account.ExternalId, accessToken, from,
+            response = await _trueLayerApiService.GetCardTransactionsAsync(ExternalIdOf(account), accessToken, from,
                 cancellationToken);
         }
         else
         {
-            response = await _trueLayerApiService.GetAccountTransactionsAsync(account.ExternalId, accessToken, from,
+            response = await _trueLayerApiService.GetAccountTransactionsAsync(ExternalIdOf(account), accessToken, from,
                 cancellationToken);
         }
 
@@ -161,12 +161,12 @@ public sealed class TrueLayerAggregator : IBankAggregator
         ExternalOpenBankingAccountTransactionsResponse response;
         if (account.Kind == BankAccountKind.Card)
         {
-            response = await _trueLayerApiService.GetCardPendingTransactionsAsync(account.ExternalId, accessToken,
+            response = await _trueLayerApiService.GetCardPendingTransactionsAsync(ExternalIdOf(account), accessToken,
                 null, cancellationToken);
         }
         else
         {
-            response = await _trueLayerApiService.GetAccountPendingTransactionsAsync(account.ExternalId,
+            response = await _trueLayerApiService.GetAccountPendingTransactionsAsync(ExternalIdOf(account),
                 accessToken, null, cancellationToken);
         }
 
@@ -178,7 +178,7 @@ public sealed class TrueLayerAggregator : IBankAggregator
         CancellationToken cancellationToken)
     {
         ExternalOpenBankingAccountStandingOrdersResponse response =
-            await _trueLayerApiService.GetAccountStandingOrdersAsync(account.ExternalId, accessToken,
+            await _trueLayerApiService.GetAccountStandingOrdersAsync(ExternalIdOf(account), accessToken,
                 cancellationToken);
 
         return await ListAsync(response.Results, static x => x.ToDetails(), cancellationToken);
@@ -189,11 +189,20 @@ public sealed class TrueLayerAggregator : IBankAggregator
         CancellationToken cancellationToken)
     {
         ExternalOpenBankingAccountDirectDebitsResponse response =
-            await _trueLayerApiService.GetAccountDirectDebitsAsync(account.ExternalId, accessToken,
+            await _trueLayerApiService.GetAccountDirectDebitsAsync(ExternalIdOf(account), accessToken,
                 cancellationToken);
 
         return await ListAsync(response.Results, static x => x.ToDetails(), cancellationToken);
     }
+
+    /// <summary>
+    /// The account's id with TrueLayer.
+    /// </summary>
+    /// <param name="account">The account or card.</param>
+    /// <exception cref="InvalidOperationException">It hasn't been seen through TrueLayer.</exception>
+    private string ExternalIdOf(BankAccount account) =>
+        account.ExternalIdThrough(Kind)
+        ?? throw new InvalidOperationException($"Account {account.Id} has no id with {Kind}.");
 
     /// <summary>
     /// The transactions in our terms, a card's signed by their type.

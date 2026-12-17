@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Connections;
 
 namespace FinanceTracker.Tests.Unit.Domain.OpenBanking.Accounts;
 
@@ -20,13 +21,34 @@ public class BankAccountTests
         {
             await Assert.That(account.UserId).IsEqualTo(userId);
             await Assert.That(account.ConnectionId).IsEqualTo(connectionId);
-            await Assert.That(account.ExternalId).IsEqualTo("acc-1");
+            await Assert.That(account.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo("acc-1");
+            await Assert.That(account.ExternalIdThrough(BankAggregator.EnableBanking)).IsNull();
+            await Assert.That(account.TransactionsSyncedThrough).IsNull();
             await Assert.That(account.AccountType).IsEqualTo("TRANSACTION");
             await Assert.That(account.DisplayName).IsEqualTo("Main");
             await Assert.That(account.Currency).IsEqualTo("GBP");
             await Assert.That(account.Balance).IsNull();
             await Assert.That(account.StandingOrders.Count).IsEqualTo(0);
             await Assert.That(account.DirectDebits.Count).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task Link_AnotherAggregator_KeepsAnIdWithEach()
+    {
+        // Arrange
+        var account = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
+
+        // Act
+        account.Link(BankAggregator.EnableBanking, "eb-uid");
+        account.Link(BankAggregator.TrueLayer, "acc-2");
+
+        // Assert, the first id with an aggregator stays
+        using (Assert.Multiple())
+        {
+            await Assert.That(account.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo("acc-1");
+            await Assert.That(account.ExternalIdThrough(BankAggregator.EnableBanking)).IsEqualTo("eb-uid");
+            await Assert.That(account.Links.Count).IsEqualTo(2);
         }
     }
 

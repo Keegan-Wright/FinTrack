@@ -28,6 +28,37 @@ public static class QueryableBlindIndexExtensions
         }
 
         /// <summary>
+        /// Narrows to rows with one of <paramref name="children"/> whose encrypted property equals
+        /// <paramref name="value"/>, through its blind index, so a child's value is looked up through its root. The
+        /// same child also has to match <paramref name="alsoMatching"/> when it's given.
+        /// </summary>
+        /// <param name="children">The root's children.</param>
+        /// <param name="encryptedProperty">The child's encrypted property.</param>
+        /// <param name="value">The value to match.</param>
+        /// <param name="context">The context to work through.</param>
+        /// <param name="alsoMatching">What else the same child has to match, null for nothing.</param>
+        public IQueryable<TEntity> WhereAnyEncryptedEquals<TChild>(
+            Expression<Func<TEntity, IEnumerable<TChild>>> children,
+            Expression<Func<TChild, string>> encryptedProperty, string value, IEncryptedContext context,
+            Expression<Func<TChild, bool>>? alsoMatching = null)
+        {
+            string hash = context.EncryptionService.ComputeBlindIndex(value);
+            (ParameterExpression child, Expression blindIndex) = BlindIndexAccess(encryptedProperty);
+
+            Expression childMatches = Expression.Equal(blindIndex, Expression.Constant(hash));
+            if (alsoMatching is not null)
+            {
+                Expression also = ParameterReplacer.Replace(alsoMatching.Body, alsoMatching.Parameters[0], child);
+                childMatches = Expression.AndAlso(childMatches, also);
+            }
+
+            Expression any = Expression.Call(typeof(Enumerable), nameof(Enumerable.Any), [typeof(TChild)],
+                children.Body, Expression.Lambda<Func<TChild, bool>>(childMatches, child));
+
+            return query.Where(Expression.Lambda<Func<TEntity, bool>>(any, children.Parameters[0]));
+        }
+
+        /// <summary>
         /// Narrows to rows whose encrypted property is one of <paramref name="values"/>, through its blind index.
         /// </summary>
         /// <param name="encryptedProperty">The encrypted property.</param>

@@ -126,8 +126,8 @@ public class PostgresPersistenceTests : IntegrationTestBase
         {
             BankConnection connection =
                 await context.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
-            connection.Reauthenticate("new-access-code", ["info", "accounts"], DateTime.UtcNow,
-                DateTime.UtcNow.AddDays(90));
+            connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "new-access-code", ["info", "accounts"],
+                DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -137,7 +137,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         BankConnection reloaded =
             await assertContext.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
 
-        await Assert.That(reloaded.Scopes).IsEquivalentTo(["info", "accounts"]);
+        await Assert.That(reloaded.Syncing.Scopes).IsEquivalentTo(["info", "accounts"]);
     }
 
     [Test]
@@ -164,27 +164,6 @@ public class PostgresPersistenceTests : IntegrationTestBase
 
         // Act & Assert
         await Assert.That(() => second.SaveChangesAsync(CancellationToken)).Throws<DbUpdateConcurrencyException>();
-    }
-
-    [Test]
-    public async Task Connections_AreUniquePerUserAndProvider()
-    {
-        // Arrange
-        string username = UniqueName();
-        string providerId = UniqueName("provider");
-        await Scenario.Do(s => s.UserScenario.WithUser(username))
-            .Do(s => s.BankConnectionScenario.WithConnection("bank", username, userId =>
-                new BankConnection(userId, providerId, "Bank", "access-code", ["accounts"], [], DateTime.UtcNow,
-                    DateTime.UtcNow.AddDays(90))));
-
-        Guid userId = Scenario.UserMappings[username];
-
-        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        context.BankConnections.Add(new BankConnection(userId, providerId, "Same Bank", "other-code", ["accounts"], [],
-            DateTime.UtcNow, DateTime.UtcNow.AddDays(90)));
-
-        // Act & Assert
-        await Assert.That(() => context.SaveChangesAsync(CancellationToken)).Throws<DbUpdateException>();
     }
 
     [Test]

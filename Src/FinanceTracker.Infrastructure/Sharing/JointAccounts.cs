@@ -2,6 +2,7 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Accounts;
+using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.Sharing;
@@ -71,7 +72,7 @@ internal static class JointAccounts
             return [];
         }
 
-        Dictionary<Guid, string> banks = await BanksAsync(context, [.. yours, .. theirs], cancellationToken);
+        Dictionary<Guid, BankConnection> banks = await BanksAsync(context, [.. yours, .. theirs], cancellationToken);
 
         // Transactions are only read for the pots that could be the same, by bank, name, currency and kind
         List<(BankAccount Yours, BankAccount Theirs)> candidates = [];
@@ -117,15 +118,15 @@ internal static class JointAccounts
     /// </summary>
     /// <param name="yours">The user's account.</param>
     /// <param name="theirs">The other person's account.</param>
-    /// <param name="banks">The bank each connection is to, by connection.</param>
-    private static bool LooksAlike(BankAccount yours, BankAccount theirs, Dictionary<Guid, string> banks)
+    /// <param name="banks">Each account's connection, by its id.</param>
+    private static bool LooksAlike(BankAccount yours, BankAccount theirs, Dictionary<Guid, BankConnection> banks)
     {
         if (yours.Identifier.IsKnown || theirs.Identifier.IsKnown)
         {
             return yours.Identifier.IsSameAccountAs(theirs.Identifier);
         }
 
-        return banks.GetValueOrDefault(yours.ConnectionId) == banks.GetValueOrDefault(theirs.ConnectionId) &&
+        return IsSameBank(banks[yours.ConnectionId], banks[theirs.ConnectionId]) &&
                string.Equals(yours.DisplayName.Trim(), theirs.DisplayName.Trim(),
                    StringComparison.OrdinalIgnoreCase) &&
                string.Equals(yours.Currency, theirs.Currency, StringComparison.OrdinalIgnoreCase) &&
@@ -160,18 +161,37 @@ internal static class JointAccounts
     }
 
     /// <summary>
-    /// The bank each account's connection is to, by connection.
+    /// Whether two connections are to the same bank. An aggregator knows both by the same id, or, connected through
+    /// different ones, the bank has the same name.
+    /// </summary>
+    /// <param name="yours">The user's connection.</param>
+    /// <param name="theirs">The other person's connection.</param>
+    private static bool IsSameBank(BankConnection yours, BankConnection theirs)
+    {
+        bool sameId = yours.Authorisations.Any(your => theirs.Authorisations.Any(their =>
+            their.Aggregator == your.Aggregator && their.ExternalProviderId == your.ExternalProviderId));
+
+        if (sameId)
+        {
+            return true;
+        }
+
+        return string.Equals(yours.Name.Trim(), theirs.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Each account's connection, with its authorisations, by its id.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="accounts">The accounts.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private static async Task<Dictionary<Guid, string>> BanksAsync(FinanceTrackerContext context,
+    private static async Task<Dictionary<Guid, BankConnection>> BanksAsync(FinanceTrackerContext context,
         List<BankAccount> accounts, CancellationToken cancellationToken)
     {
         List<Guid> connectionIds = accounts.Select(static x => x.ConnectionId).Distinct().ToList();
         return await context.BankConnections.AsNoTracking()
             .Where(x => connectionIds.Contains(x.Id))
-            .ToDictionaryAsync(static x => x.Id, static x => x.ExternalProviderId, cancellationToken);
+            .ToDictionaryAsync(static x => x.Id, cancellationToken);
     }
 
     /// <summary>

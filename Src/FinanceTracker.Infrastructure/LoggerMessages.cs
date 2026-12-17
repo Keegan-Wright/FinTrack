@@ -1,4 +1,5 @@
 using FinanceTracker.Domain.Notifications;
+using FinanceTracker.Domain.OpenBanking.Connections;
 using Microsoft.Extensions.Logging;
 
 namespace FinanceTracker.Infrastructure;
@@ -186,6 +187,20 @@ public static partial class LoggerMessages
         "Connection {connectionId} for user {userId} has no active consent, re-authentication is required before it " +
         "can sync")]
     public static partial void LogConnectionNotAuthenticated(this ILogger logger, Guid connectionId, Guid userId);
+
+    /// <summary>
+    /// Logs at information: <c>Connection {connectionId} for user {userId} now syncs through {aggregator}, the
+    /// consent it synced through can't</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="connectionId">The bank connection.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="aggregator">The aggregator it syncs through now.</param>
+    [LoggerMessage(LogLevel.Information,
+        "Connection {connectionId} for user {userId} now syncs through {aggregator}, the consent it synced through " +
+        "can't")]
+    public static partial void LogSyncingThroughAnotherAggregator(this ILogger logger, Guid connectionId,
+        Guid userId, BankAggregator aggregator);
 
     /// <summary>
     /// Logs at debug: <c>Left out standing orders and direct debits for connection {connectionId} for user {userId},

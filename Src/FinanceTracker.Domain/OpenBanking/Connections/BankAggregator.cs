@@ -8,5 +8,10 @@ public enum BankAggregator
     /// <summary>
     /// TrueLayer.
     /// </summary>
-    TrueLayer = 0
+    TrueLayer = 0,
+
+    /// <summary>
+    /// Enable Banking.
+    /// </summary>
+    EnableBanking = 1
 }

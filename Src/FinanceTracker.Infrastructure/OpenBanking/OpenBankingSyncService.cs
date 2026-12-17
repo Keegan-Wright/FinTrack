@@ -74,11 +74,20 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         BankConnection connection = await context.BankConnections.OwnedBy(UserId)
-            .Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
-        IBankAggregator aggregator = _bankAggregators.For(connection.Aggregator);
-        string? authToken = await GetValidAccessTokenAsync(context, connection, aggregator, cancellationToken);
+        DateTime now = _timeProvider.UtcNow;
+        if (connection.ChooseSyncing(now))
+        {
+            Logger.LogSyncingThroughAnotherAggregator(connection.Id, UserId, connection.SyncsThrough);
+        }
+
+        BankAuthorisation authorisation = connection.Syncing;
+        IBankAggregator aggregator = _bankAggregators.For(authorisation.Aggregator);
+
+        string? authToken = await GetValidAccessTokenAsync(context, authorisation, aggregator, cancellationToken);
         if (authToken is null)
         {
             Logger.LogConnectionNotAuthenticated(connection.Id, UserId);
@@ -87,35 +96,40 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
 
         List<AggregatorAccount> externalAccounts = await aggregator.GetAccountsAsync(authToken, cancellationToken);
 
-        Dictionary<string, BankAccount> accounts = await context.BankAccounts
+        List<BankAccount> accounts = await context.BankAccounts
             .Where(x => x.ConnectionId == connection.Id)
             .Include(x => x.StandingOrders)
             .Include(x => x.DirectDebits)
             .AsSplitQuery()
-            .ToDictionaryAsync(static x => x.ExternalId, cancellationToken);
+            .ToListAsync(cancellationToken);
 
-        List<Guid> accountIds = accounts.Values.Select(static x => x.Id).ToList();
+        List<Guid> accountIds = accounts.Select(static x => x.Id).ToList();
         Dictionary<Guid, DateTime> lastTransactionSync = await context.SyncLog
             .Where(x => accountIds.Contains(x.AccountId) && x.Type == SyncType.Transactions)
             .GroupBy(static x => x.AccountId)
             .Select(static x => new { AccountId = x.Key, OccurredAt = x.Max(s => s.OccurredAt) })
             .ToDictionaryAsync(static x => x.AccountId, static x => x.OccurredAt, cancellationToken);
 
-        DateTime now = _timeProvider.UtcNow;
-        SyncTypes enhancedAuthenticationWindowFlags = EnhancedAuthenticationWindowSyncFlags(connection, syncFlags, now);
+        SyncTypes enhancedAuthenticationWindowFlags =
+            EnhancedAuthenticationWindowSyncFlags(connection, authorisation, syncFlags, now);
+
         foreach (AggregatorAccount externalAccount in externalAccounts)
         {
-            if (accounts.TryGetValue(externalAccount.ExternalId, out BankAccount? account))
+            BankAccount? account = Match(accounts, aggregator.Kind, externalAccount.ExternalId,
+                BankAccountKind.Account, externalAccount.Identifier);
+            if (account is not null)
             {
+                account.Link(aggregator.Kind, externalAccount.ExternalId);
                 account.UpdateDetails(externalAccount.AccountType, externalAccount.DisplayName,
                     externalAccount.Currency);
             }
             else
             {
                 account = new BankAccount(connection.UserId, connection.Id, externalAccount.ExternalId,
-                    externalAccount.AccountType, externalAccount.DisplayName, externalAccount.Currency);
+                    externalAccount.AccountType, externalAccount.DisplayName, externalAccount.Currency,
+                    aggregator: aggregator.Kind);
                 context.BankAccounts.Add(account);
-                accounts.Add(externalAccount.ExternalId, account);
+                accounts.Add(account);
             }
 
             // A span for each account, its fetches from the bank inside it
@@ -129,14 +143,43 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
                 syncFlags, enhancedAuthenticationWindowFlags, TransactionsFrom(lastTransactionSync, account), tally,
                 cancellationToken);
 
-            await _accountSnapshotWriter.ApplyAsync(context, account, snapshot, now, tally, cancellationToken);
+            await _accountSnapshotWriter.ApplyAsync(context, account, aggregator.Kind, snapshot, now, tally,
+                cancellationToken);
         }
 
-        await SyncCardsAsync(context, connection, aggregator, accounts, lastTransactionSync, authToken, syncFlags,
-            now, tally, cancellationToken);
+        await SyncCardsAsync(context, connection, authorisation, aggregator, accounts, lastTransactionSync,
+            authToken, syncFlags, now, tally, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         Summarise(connection, tally, Stopwatch.GetElapsedTime(startedAt));
+    }
+
+    /// <summary>
+    /// The stored account the aggregator reports as <paramref name="externalId"/>. That's the one with that id,
+    /// otherwise one of the same kind with the same sort code and number or IBAN that hasn't been seen through it
+    /// yet, as when the bank is authorised through a second aggregator. Null when it's new.
+    /// </summary>
+    /// <param name="accounts">The connection's accounts and cards.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="externalId">The aggregator's id for it.</param>
+    /// <param name="kind">Whether it's an account or a card.</param>
+    /// <param name="identifier">Its sort code and number or IBAN, null when the aggregator gives neither.</param>
+    private static BankAccount? Match(List<BankAccount> accounts, BankAggregator aggregator, string externalId,
+        BankAccountKind kind, AccountIdentifier? identifier)
+    {
+        BankAccount? linked = accounts.Find(x => x.ExternalIdThrough(aggregator) == externalId);
+        if (linked is not null)
+        {
+            return linked;
+        }
+
+        if (identifier is null || !identifier.IsKnown)
+        {
+            return null;
+        }
+
+        return accounts.Find(x =>
+            x.Kind == kind && x.ExternalIdThrough(aggregator) is null && x.Identifier.IsSameAccountAs(identifier));
     }
 
     /// <summary>
@@ -162,12 +205,13 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// renewal refreshes them.
     /// </summary>
     /// <param name="connection">The connection.</param>
+    /// <param name="authorisation">The consent it syncs through.</param>
     /// <param name="syncFlags">What the sync fetches.</param>
     /// <param name="now">The time now, in UTC.</param>
-    private SyncTypes EnhancedAuthenticationWindowSyncFlags(BankConnection connection, SyncTypes syncFlags,
-        DateTime now)
+    private SyncTypes EnhancedAuthenticationWindowSyncFlags(BankConnection connection,
+        BankAuthorisation authorisation, SyncTypes syncFlags, DateTime now)
     {
-        if (connection.IsWithinEnhancedAuthenticationWindow(now))
+        if (authorisation.IsWithinEnhancedAuthenticationWindow(now))
         {
             return syncFlags;
         }
@@ -175,7 +219,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         bool wanted = syncFlags.Includes(SyncTypes.StandingOrders) || syncFlags.Includes(SyncTypes.DirectDebits);
         if (wanted)
         {
-            Logger.LogStandingOrdersAndDirectDebitsSkipped(connection.Id, UserId, connection.ConsentGrantedAt);
+            Logger.LogStandingOrdersAndDirectDebitsSkipped(connection.Id, UserId, authorisation.ConsentGrantedAt);
         }
 
         return default;
@@ -222,6 +266,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// </summary>
     /// <param name="context">The context to save through.</param>
     /// <param name="connection">The connection.</param>
+    /// <param name="authorisation">The consent it syncs through.</param>
     /// <param name="aggregator">The service the connection goes through.</param>
     /// <param name="accounts">The connection's accounts and cards so far.</param>
     /// <param name="lastTransactionSync">When each account's transactions last synced.</param>
@@ -231,15 +276,20 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// <param name="tally">Counts what the sync does.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task SyncCardsAsync(FinanceTrackerContext context, BankConnection connection,
-        IBankAggregator aggregator, Dictionary<string, BankAccount> accounts,
+        BankAuthorisation authorisation, IBankAggregator aggregator, List<BankAccount> accounts,
         Dictionary<Guid, DateTime> lastTransactionSync, string authToken, SyncTypes syncFlags, DateTime now,
         ConnectionSyncTally tally, CancellationToken cancellationToken)
     {
-        List<AggregatorCard> externalCards = await aggregator.GetCardsAsync(connection, authToken, cancellationToken);
+        List<AggregatorCard> externalCards =
+            await aggregator.GetCardsAsync(authorisation, authToken, cancellationToken);
 
         foreach (AggregatorCard externalCard in externalCards)
         {
-            if (accounts.TryGetValue(externalCard.ExternalId, out BankAccount? card))
+            // Cards have no sort code or number, so they're only known by the aggregator's id
+            BankAccount? card = Match(accounts, aggregator.Kind, externalCard.ExternalId, BankAccountKind.Card,
+                identifier: null);
+
+            if (card is not null)
             {
                 card.UpdateDetails(externalCard.AccountType, externalCard.DisplayName, externalCard.Currency);
             }
@@ -247,9 +297,9 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             {
                 card = new BankAccount(connection.UserId, connection.Id, externalCard.ExternalId,
                     externalCard.AccountType, externalCard.DisplayName, externalCard.Currency,
-                    BankAccountKind.Card);
+                    BankAccountKind.Card, aggregator.Kind);
                 context.BankAccounts.Add(card);
-                accounts.Add(externalCard.ExternalId, card);
+                accounts.Add(card);
             }
 
             using Activity? cardActivity = StartAccountActivity("Sync card", card);
@@ -261,7 +311,8 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             AccountSnapshot snapshot = await _accountSnapshotFetcher.FetchCardAsync(connection, card, authToken,
                 syncFlags, TransactionsFrom(lastTransactionSync, card), tally, cancellationToken);
 
-            await _accountSnapshotWriter.ApplyAsync(context, card, snapshot, now, tally, cancellationToken);
+            await _accountSnapshotWriter.ApplyAsync(context, card, aggregator.Kind, snapshot, now, tally,
+                cancellationToken);
         }
     }
 
@@ -270,13 +321,13 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// Null when the connection has no active consent.
     /// </summary>
     /// <param name="context">The context to save through.</param>
-    /// <param name="connection">The connection.</param>
-    /// <param name="aggregator">The service the connection goes through.</param>
+    /// <param name="authorisation">The consent the connection syncs through.</param>
+    /// <param name="aggregator">The service it goes through.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<string?> GetValidAccessTokenAsync(FinanceTrackerContext context, BankConnection connection,
-        IBankAggregator aggregator, CancellationToken cancellationToken)
+    private async Task<string?> GetValidAccessTokenAsync(FinanceTrackerContext context,
+        BankAuthorisation authorisation, IBankAggregator aggregator, CancellationToken cancellationToken)
     {
-        AccessToken? activeToken = connection.ActiveToken;
+        AccessToken? activeToken = authorisation.ActiveToken;
         if (activeToken is null)
         {
             return null;
@@ -290,8 +341,8 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         using Activity? refreshActivity = FinTrackActivitySources.Infrastructure.StartActivity("Refresh access token");
         AggregatorTokens refreshed = await aggregator.RefreshAsync(activeToken.RefreshToken, cancellationToken);
 
-        AccessToken issued = connection.IssueToken(refreshed.AccessToken, refreshed.RefreshToken, _timeProvider.UtcNow,
-            refreshed.ExpiresInSeconds);
+        AccessToken issued = authorisation.IssueToken(refreshed.AccessToken, refreshed.RefreshToken,
+            _timeProvider.UtcNow, refreshed.ExpiresInSeconds);
 
         // Persist straight away, the previous refresh token is no longer valid with the provider
         await context.SaveChangesAsync(cancellationToken);

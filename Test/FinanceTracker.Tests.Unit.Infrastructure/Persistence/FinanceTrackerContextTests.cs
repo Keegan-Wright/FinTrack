@@ -90,7 +90,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(connection.Logo).IsEquivalentTo(logo);
-            await Assert.That(connection.Scopes).IsEquivalentTo(["accounts", "balance"]);
+            await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(["accounts", "balance"]);
             await Assert.That(transaction.Type).IsEqualTo(TransactionType.Credit);
             await Assert.That(transaction.Amount).IsEqualTo(12.34m);
             await Assert.That(transaction.OccurredAt).IsEqualTo(occurredAt);
@@ -168,8 +168,10 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        BankConnection connection =
-            await context.BankConnections.Include(x => x.AccessTokens).SingleAsync(CancellationToken);
+        BankConnection connection = await context.BankConnections
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
+            .SingleAsync(CancellationToken);
         string storedToken = await context.Database
             .SqlQueryRaw<string>("SELECT \"Token\" AS \"Value\" FROM \"AccessTokens\"")
             .SingleAsync(CancellationToken);
@@ -177,8 +179,8 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(connection.ActiveToken!.Token).IsEqualTo("plain-token");
-            await Assert.That(connection.ActiveToken.RefreshToken).IsEqualTo("plain-refresh");
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo("plain-token");
+            await Assert.That(connection.Syncing.ActiveToken.RefreshToken).IsEqualTo("plain-refresh");
             await Assert.That(storedToken).IsNotEqualTo("plain-token");
         }
     }
@@ -447,22 +449,6 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task BankConnections_ProviderIsUniquePerUser()
-    {
-        // Arrange
-        await Scenario.Do(s => s.UserScenario.WithUser(Username))
-            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
-                new BankConnection(userId, "ob-same", "Bank", "code", [], [1], DateTime.UtcNow,
-                    DateTime.UtcNow.AddDays(90))));
-
-        // Act & Assert
-        await Assert.ThrowsAsync<DbUpdateException>(() => Scenario.BankConnectionScenario.WithConnection("duplicate",
-            Username,
-            userId => new BankConnection(userId, "ob-same", "Bank", "code", [], [1], DateTime.UtcNow,
-                DateTime.UtcNow.AddDays(90))));
-    }
-
-    [Test]
     public async Task BankConnections_SameProviderForDifferentUsers_IsAllowed()
     {
         // Arrange
@@ -510,8 +496,8 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
-            connection.Reauthenticate("code", ["accounts", "transactions"], DateTime.UtcNow,
-                DateTime.UtcNow.AddDays(90));
+            connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "code", ["accounts", "transactions"],
+                DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -519,7 +505,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BankConnection loaded = await verificationContext.BankConnections.SingleAsync(CancellationToken);
-        await Assert.That(loaded.Scopes).IsEquivalentTo(["accounts", "transactions"]);
+        await Assert.That(loaded.Syncing.Scopes).IsEquivalentTo(["accounts", "transactions"]);
     }
 
     [Test]
