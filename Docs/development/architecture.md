@@ -132,14 +132,24 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 
 ## Bank aggregators
 
-FinTrack reaches banks through an open banking service, an aggregator, such as TrueLayer. Each one implements
-`IBankAggregator`, which connects banks and fetches accounts, cards, balances, transactions, standing orders and direct
-debits in FinTrack's own shapes. Nothing outside it sees the service's API.
+FinTrack reaches banks through an open banking service, an aggregator, such as TrueLayer or Enable Banking. Each one
+implements `IBankAggregator`, which connects banks and fetches accounts, cards, balances, transactions, standing orders
+and direct debits in FinTrack's own shapes. Nothing outside it sees the service's API.
 
-Each connection records the aggregator it goes through, and `IBankAggregators` finds it, so syncing and renewing go
-through the right one. New connections go through TrueLayer, the only one so far.
+An aggregator is only used once its settings are all filled in. `IBankAggregators` lists those that are, and finds the
+one a connection syncs through. New connections still go through TrueLayer until connecting lets you choose.
 
-TrueLayer's is `TrueLayerAggregator`, over `ITrueLayerApiService`, which calls its API in its own shapes.
+A connection is a bank. It holds a `BankAuthorisation`, a consent with its tokens, for each aggregator the bank is
+authorised through, and syncs through one of them at a time. When that one can't sync, because its consent has lapsed
+or it has no token, the sync moves to whichever other one lasts longest. Each account keeps its id with every
+aggregator it's been seen through, so a second aggregator finds the same accounts by their sort code and number, and
+transactions that come through it again aren't stored twice.
+
+- TrueLayer's is `TrueLayerAggregator`, over `ITrueLayerApiService`, which calls its API in its own shapes.
+- Enable Banking's is `EnableBankingAggregator`, over `IEnableBankingApiService`. Each request carries a JWT that
+  FinTrack signs itself with its application's private key. There are no tokens, so the session id stands in for
+  them, and accounts are known by the hash Enable Banking keeps the same when the consent is renewed. It gives no
+  standing orders or direct debits, and its card accounts aren't synced yet.
 
 ## Background jobs
 

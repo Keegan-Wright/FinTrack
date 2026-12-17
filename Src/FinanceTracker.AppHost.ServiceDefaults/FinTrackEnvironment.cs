@@ -46,6 +46,25 @@ public static class FinTrackEnvironment
     public const string PublicIpAddress = "OPEN_BANKING_PUBLIC_IP_ADDRESS";
 
     /// <summary>
+    /// FinTrack's application id at Enable Banking. Enable Banking is offered once it, the private key and the
+    /// redirect address are all set.
+    /// </summary>
+    public const string EnableBankingApplicationId = "OPEN_BANKING_ENABLE_BANKING_APPLICATION_ID";
+    /// <summary>
+    /// The path to the PEM private key the application's registered certificate is for.
+    /// </summary>
+    public const string EnableBankingPrivateKeyPath = "OPEN_BANKING_ENABLE_BANKING_PRIVATE_KEY_PATH";
+    /// <summary>
+    /// Where Enable Banking sends the user back to once they've connected a bank.
+    /// </summary>
+    public const string EnableBankingAuthRedirectUrl = "OPEN_BANKING_ENABLE_BANKING_AUTH_REDIRECT_URL";
+    /// <summary>
+    /// The countries to offer Enable Banking's banks from, ISO codes separated by commas, e.g. <c>FI,SE</c>. Every
+    /// country it covers when not set.
+    /// </summary>
+    public const string EnableBankingCountries = "OPEN_BANKING_ENABLE_BANKING_COUNTRIES";
+
+    /// <summary>
     /// <c>true</c> to let a request move the app's clock with the <see cref="TestClock.Cookie"/> cookie, so the
     /// integration tests can see what a day like the 1st of a month or a pay day looks like. Only the integration
     /// tests set it, never the AppHost.
