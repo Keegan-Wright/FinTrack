@@ -376,13 +376,19 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
+        // Names are encrypted, so they're ordered once decrypted
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
-        IAsyncEnumerable<TransactionAccountFilter> accounts = context.BankAccounts.InView(view)
-            .AsNoTracking()
-            .Select(static x => new TransactionAccountFilter { AccountId = x.Id, AccountName = x.DisplayName })
-            .AsAsyncEnumerable();
 
-        await foreach (TransactionAccountFilter account in accounts.WithCancellation(cancellationToken))
+        List<TransactionAccountFilter> accounts = await context.BankAccounts.InView(view)
+            .AsNoTracking()
+            .Select(static x => new TransactionAccountFilter
+            {
+                AccountId = x.Id, AccountName = x.DisplayName, Currency = x.Currency
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (TransactionAccountFilter account in accounts.OrderBy(static x => x.AccountName,
+                     StringComparer.CurrentCultureIgnoreCase))
         {
             yield return account;
         }
@@ -398,19 +404,24 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         // Their own banks, and the banks behind accounts shared with them, a shared account's being its owner's
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<Guid> sharedIds = view.SharedAccountIds.ToList();
+
         List<Guid> sharedConnectionIds = await context.BankAccounts
             .Where(x => sharedIds.Contains(x.Id))
             .Select(static x => x.ConnectionId)
             .Distinct()
             .ToListAsync(cancellationToken);
+
         Guid userId = UserId;
-        IAsyncEnumerable<TransactionProviderFilter> providers = context.BankConnections
+
+        // Names are encrypted, so they're ordered once decrypted
+        List<TransactionProviderFilter> providers = await context.BankConnections
             .Where(x => x.UserId == userId || sharedConnectionIds.Contains(x.Id))
             .AsNoTracking()
             .Select(static x => new TransactionProviderFilter { ProviderId = x.Id, ProviderName = x.Name })
-            .AsAsyncEnumerable();
+            .ToListAsync(cancellationToken);
 
-        await foreach (TransactionProviderFilter provider in providers.WithCancellation(cancellationToken))
+        foreach (TransactionProviderFilter provider in providers.OrderBy(static x => x.ProviderName,
+                     StringComparer.CurrentCultureIgnoreCase))
         {
             yield return provider;
         }
@@ -423,15 +434,18 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Encrypted, so equal types only compare equal once decrypted
+        // Encrypted, so equal types only compare equal, and are ordered, once decrypted
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<TransactionType> types = await context.BankTransactions.InView(view)
             .Select(static x => x.Type)
             .ToListAsync(cancellationToken);
 
-        foreach (TransactionType type in types.Distinct())
+        foreach (string type in types.Distinct()
+                     .Select(static x => x.ToString())
+                     .Order(StringComparer.CurrentCultureIgnoreCase))
         {
-            yield return new TransactionTypeFilter { TransactionType = type.ToString() };
+            yield return new TransactionTypeFilter { TransactionType = type };
         }
     }
 
@@ -442,13 +456,14 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Encrypted, so equal categories only compare equal once decrypted
+        // Encrypted, so equal categories only compare equal, and are ordered, once decrypted
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<string> categories = await context.BankTransactions.InView(view)
             .Select(static x => x.Category)
             .ToListAsync(cancellationToken);
 
-        foreach (string category in categories.Distinct())
+        foreach (string category in categories.Distinct().Order(StringComparer.CurrentCultureIgnoreCase))
         {
             yield return new TransactionCategoryFilter { TransactionCategory = category };
         }
@@ -464,6 +479,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         // Unable to use .SelectMany on the encrypted column ProviderClassifications. Hidden ones are left out unless
         // another transaction still shows them
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         var materialisedClassifications = await context.BankTransactions
             .InView(view)
             .AsNoTracking()
@@ -479,18 +495,21 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         HashSet<Guid> onTransactions = materialisedClassifications
             .SelectMany(static x => x.CustomClassificationIds)
             .ToHashSet();
+
         Dictionary<Guid, string> tagNames = await TagNames.LoadAsync(context, view, cancellationToken);
         Guid userId = UserId;
+
         List<Guid> ownTagIds = await context.CustomClassifications.OwnedBy(userId)
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken);
+
         List<string> customTags = tagNames
             .Where(x => onTransactions.Contains(x.Key) || ownTagIds.Contains(x.Key))
             .Select(static x => x.Value)
             .Distinct()
             .ToList();
 
-        foreach (string tag in providerTags.Union(customTags))
+        foreach (string tag in providerTags.Union(customTags).Order(StringComparer.CurrentCultureIgnoreCase))
         {
             yield return new TransactionTagFilter { Tag = tag };
         }

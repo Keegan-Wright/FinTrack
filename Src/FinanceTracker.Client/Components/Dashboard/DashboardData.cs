@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Health;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -61,10 +63,12 @@ public sealed record DashboardData
     public List<DashboardPart> Loaded { get; init; } = [];
 
     /// <summary>
-    /// The total of the user's account balances.
+    /// The total of the user's account balances in the app's currency. Money isn't converted, so others are left out.
     /// </summary>
     [JsonIgnore]
-    public decimal TotalBalance => Accounts.Sum(static x => x.AccountBalance);
+    public decimal TotalBalance => Accounts
+        .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
+        .Sum(static x => x.AccountBalance);
 
     /// <summary>
     /// What the household takes home a month, 0 when no one's income is known. Only the user's own in Just me.

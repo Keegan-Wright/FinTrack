@@ -1,6 +1,8 @@
+using System.Globalization;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Health;
 using FinanceTracker.Contracts.Household;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Classifications;
@@ -80,8 +82,10 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
         List<AccountAndTransactions> accounts = await _accountService
             .GetAccountsAndMostRecentTransactionsAsync(0, cancellationToken)
             .ToListAsync(cancellationToken);
+        // Money isn't converted, so an account in another currency can't be added in
         List<Guid> easyAccessIds = accounts
-            .Where(static x => !AccountTypes.IsCard(x.AccountType))
+            .Where(static x => !AccountTypes.IsCard(x.AccountType) &&
+                               AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Select(static x => x.AccountId)
             .ToList();
         decimal easyAccessNow = accounts
@@ -202,6 +206,7 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
         DateOnly first = periods[0].Start;
         DateOnly last = periods[^1].End;
         return read
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Where(x => x.OccurredAt.LocalDayIn(timeZone) >= first && x.OccurredAt.LocalDayIn(timeZone) <= last)
             .Cast<ITransactionFacts>()
             .ToList();

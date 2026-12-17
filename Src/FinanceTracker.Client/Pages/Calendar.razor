@@ -10,6 +10,7 @@
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Calendar
 @using FinanceTracker.Contracts.Forecasting
+@using FinanceTracker.Contracts.Money
 @using FinanceTracker.Contracts.SavingsGoals
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -39,6 +40,7 @@
         </MudTooltip>
     </Actions>
 </PageHeader>
+<OtherCurrenciesNote/>
 
 <MudGrid Spacing="4">
     <MudItem xs="12" lg="8">
@@ -64,7 +66,7 @@
                             }
 
                             var date = day.Date.Date;
-                            var net = day.Transactions.Sum(static x => x.Amount);
+                            var net = Counted(day).Sum(static x => x.Amount);
                             var hasTransactions = day.Transactions.Any();
                             var selected = date == _selectedDate;
                             <button type="button" role="gridcell" aria-selected="@(selected ? "true" : "false")"
@@ -72,9 +74,9 @@
                                 <span class="ft-calendar__number">@date.Day</span>
                                 @if (hasTransactions)
                                 {
-                                    var moneyIn = day.Transactions.Where(static x => x.Amount > 0)
+                                    var moneyIn = Counted(day).Where(static x => x.Amount > 0)
                                         .Sum(static x => x.Amount);
-                                    var moneyOut = day.Transactions.Where(static x => x.Amount < 0)
+                                    var moneyOut = Counted(day).Where(static x => x.Amount < 0)
                                         .Sum(static x => x.Amount);
                                     <span class="ft-calendar__net">
                                         <MoneyText Value="@net" Signed="true" Typo="Typo.caption" Inline="true"/>
@@ -274,7 +276,7 @@
                                     </MudText>
                                 </div>
                                 <div class="ft-list__end">
-                                    <MoneyText Value="@transaction.Amount" Signed="true"/>
+                                    <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency" Signed="true"/>
                                 </div>
                             </div>
                         }
@@ -445,6 +447,13 @@
     };
 
     /// <summary>
+    /// A day's transactions added into its totals. Money isn't converted, so those in another currency are left out.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    private static IEnumerable<CalendarTransactionItem> Counted(CalendarItems day) =>
+        day.Transactions.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture));
+
+    /// <summary>
     /// How many transactions the picked day has.
     /// </summary>
     private string SelectedCaption
@@ -460,8 +469,8 @@
             if (count == 0)
                 return string.Empty;
 
-            var moneyIn = SelectedDay!.Transactions.Where(static x => x.Amount > 0).Sum(static x => x.Amount);
-            var moneyOut = SelectedDay.Transactions.Where(static x => x.Amount < 0).Sum(static x => x.Amount);
+            var moneyIn = Counted(SelectedDay!).Where(static x => x.Amount > 0).Sum(static x => x.Amount);
+            var moneyOut = Counted(SelectedDay!).Where(static x => x.Amount < 0).Sum(static x => x.Amount);
             return $"{count} {(count == 1 ? "transaction" : "transactions")} · " +
                    $"{CurrencyFormatter.Format(moneyIn)} in · {CurrencyFormatter.Format(Math.Abs(moneyOut))} out · " +
                    $"{CurrencyFormatter.Format(moneyIn + moneyOut)} net";

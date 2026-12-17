@@ -17,6 +17,7 @@ using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using TUnit.Assertions.Enums;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Transactions;
@@ -63,7 +64,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
 
         // Assert
         await Assert.That(transactions.Select(x => x.TransactionId)).IsEquivalentTo(expected,
-            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            CollectionOrdering.Matching);
     }
 
     [Test]
@@ -313,6 +314,24 @@ public class TransactionsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAllTransactionsAsync_CurrencyFilter_ReturnsOnlyThoseInIt()
+    {
+        // Arrange
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("pounds", "main", Details("Pounds")))
+            .Do(s => s.TransactionScenario.WithTransaction("euros", "main",
+                Details("Euros") with { Currency = "EUR" }));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        List<Transaction> transactions = await GetAllAsync(subject, new FilterTransactions { Currencies = ["eur"] });
+
+        // Assert
+        await Assert.That(transactions.Select(x => x.Description)).IsEquivalentTo(["Euros"]);
+    }
+
+    [Test]
     public async Task GetAllTransactionsAsync_CategoryFilter_ReturnsOnlySelectedCategories()
     {
         // Arrange
@@ -514,6 +533,53 @@ public class TransactionsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetAccountsForTransactionFiltersAsync_InNameOrder()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("savings", "bank", (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-savings", "SAVINGS", "Savings", "GBP")))
+            .Do(s => s.BankAccountScenario.WithAccount("current", "bank", (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-current", "TRANSACTION", "current", "GBP")))
+            .Do(s => s.BankAccountScenario.WithAccount("bills", "bank", (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-bills", "TRANSACTION", "Bills", "GBP")));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        List<TransactionAccountFilter> accounts = await subject
+            .GetAccountsForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(accounts.Select(static x => x.AccountName)).IsEquivalentTo(["Bills", "current", "Savings"],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task GetProvidersForTransactionFiltersAsync_InNameOrder()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("second", Username, userId =>
+                new BankConnection(userId, "ob-second", "Second Bank", "code", ["accounts"], [1], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90))))
+            .Do(s => s.BankConnectionScenario.WithConnection("first", Username, userId =>
+                new BankConnection(userId, "ob-first", "a bank", "code", ["accounts"], [1], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90))));
+
+        TransactionsService subject = BuildSubject();
+
+        // Act
+        List<TransactionProviderFilter> providers = await subject
+            .GetProvidersForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(providers.Select(static x => x.ProviderName)).IsEquivalentTo(["a bank", "Second Bank"],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task GetProvidersForTransactionFiltersAsync_ReturnsCurrentUsersConnections()
     {
         // Arrange
@@ -541,7 +607,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     }
 
     [Test]
-    public async Task GetTypesForTransactionFiltersAsync_ReturnsDistinctTypes()
+    public async Task GetTypesForTransactionFiltersAsync_ReturnsDistinctTypesInNameOrder()
     {
         // Arrange
         await SeedAccountAsync()
@@ -559,18 +625,20 @@ public class TransactionsServiceTests : InfrastructureTestBase
             .ToListAsync(CancellationToken);
 
         // Assert
-        await Assert.That(types.Select(x => x.TransactionType)).IsEquivalentTo(["Debit", "Credit"]);
+        await Assert.That(types.Select(x => x.TransactionType)).IsEquivalentTo(["Credit", "Debit"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
-    public async Task GetCategoriesForTransactionFiltersAsync_ReturnsDistinctCategories()
+    public async Task GetCategoriesForTransactionFiltersAsync_ReturnsDistinctCategoriesInNameOrder()
     {
         // Arrange
         await SeedAccountAsync()
-            .Do(s => s.TransactionScenario.WithTransaction("atm-1", "main", Details("1") with { Category = "ATM" }))
-            .Do(s => s.TransactionScenario.WithTransaction("atm-2", "main", Details("2") with { Category = "ATM" }))
             .Do(s => s.TransactionScenario.WithTransaction("purchase", "main",
-                Details("3") with { Category = "PURCHASE" }));
+                Details("1") with { Category = "PURCHASE" }))
+            .Do(s => s.TransactionScenario.WithTransaction("atm-1", "main", Details("2") with { Category = "ATM" }))
+            .Do(s => s.TransactionScenario.WithTransaction("bills", "main", Details("3") with { Category = "bills" }))
+            .Do(s => s.TransactionScenario.WithTransaction("atm-2", "main", Details("4") with { Category = "ATM" }));
 
         TransactionsService subject = BuildSubject();
 
@@ -580,11 +648,12 @@ public class TransactionsServiceTests : InfrastructureTestBase
             .ToListAsync(CancellationToken);
 
         // Assert
-        await Assert.That(categories.Select(x => x.TransactionCategory)).IsEquivalentTo(["ATM", "PURCHASE"]);
+        await Assert.That(categories.Select(x => x.TransactionCategory)).IsEquivalentTo(["ATM", "bills", "PURCHASE"],
+            CollectionOrdering.Matching);
     }
 
     [Test]
-    public async Task GetTagsForTransactionFiltersAsync_ReturnsDistinctProviderAndCustomTags()
+    public async Task GetTagsForTransactionFiltersAsync_ReturnsDistinctProviderAndCustomTagsInNameOrder()
     {
         // Arrange
         await SeedAccountAsync()
@@ -606,7 +675,8 @@ public class TransactionsServiceTests : InfrastructureTestBase
             .ToListAsync(CancellationToken);
 
         // Assert
-        await Assert.That(tags.Select(x => x.Tag)).IsEquivalentTo(["Food", "Bills", "Holiday"]);
+        await Assert.That(tags.Select(x => x.Tag)).IsEquivalentTo(["Bills", "Food", "Holiday"],
+            CollectionOrdering.Matching);
     }
 
     [Test]

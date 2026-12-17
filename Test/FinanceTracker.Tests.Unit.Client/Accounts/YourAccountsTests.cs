@@ -74,6 +74,26 @@ public class YourAccountsTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_AccountInAnotherCurrency_TotalsEachCurrencyApart()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        Accounts(Account(100m, "Current", "Bank one"), Account(40m, "Travel", "Bank one", currency: "EUR"),
+            Account(900m, "Joint", "Bank two"));
+
+        // Act
+        IRenderedComponent<YourAccounts> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-provider").Count == 2);
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("3 accounts · £1,000.00 · EUR 40.00 in total");
+            await Assert.That(cut.FindAll(".ft-provider")[1].TextContent).Contains("2 accounts · £100.00 · EUR 40.00");
+        }
+    }
+
+    [Test]
     public async Task Collapse_HidesTheBanksAccountsAndKeepsThemHiddenNextTime()
     {
         // Arrange
@@ -221,8 +241,9 @@ public class YourAccountsTests : ComponentTestBase
 
     private static AccountAndTransactions Account(decimal balance, string name = "Current",
         string provider = "Bank one", string? sharedBy = null, string? jointWith = null,
-        decimal pendingOut = 0m, bool canChangeSavings = false) => new()
+        decimal pendingOut = 0m, bool canChangeSavings = false, string currency = "GBP") => new()
     {
+        Currency = currency,
         CanChangeSavings = canChangeSavings,
         SharedBy = sharedBy,
         JointWith = jointWith,

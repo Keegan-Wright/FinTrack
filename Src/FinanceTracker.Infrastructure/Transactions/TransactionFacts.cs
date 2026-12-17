@@ -20,6 +20,7 @@ internal sealed class TransactionFacts : ITransactionFacts
     /// <param name="type">Money in or out.</param>
     /// <param name="category">The bank's category.</param>
     /// <param name="amount">The amount.</param>
+    /// <param name="currency">Its ISO currency code.</param>
     /// <param name="occurredAt">When it happened, in UTC.</param>
     /// <param name="transfer">Whether it's a transfer.</param>
     /// <param name="providerClassifications">The bank's classifications, all of them.</param>
@@ -28,7 +29,7 @@ internal sealed class TransactionFacts : ITransactionFacts
     /// <param name="splits">Its parts, null on a row from before splitting existed.</param>
     /// <param name="note">The note on it, null for none.</param>
     public TransactionFacts(Guid id, Guid userId, Guid accountId, string description, TransactionType type,
-        string category, decimal amount, DateTime occurredAt, TransferInfo? transfer,
+        string category, decimal amount, string currency, DateTime occurredAt, TransferInfo? transfer,
         IReadOnlyCollection<string> providerClassifications,
         IReadOnlyList<HiddenClassification>? hiddenClassifications,
         IReadOnlyCollection<Guid> customClassificationIds, IReadOnlyList<TransactionSplit>? splits, string? note)
@@ -40,6 +41,7 @@ internal sealed class TransactionFacts : ITransactionFacts
         Type = type;
         Category = category;
         Amount = amount;
+        Currency = currency;
         OccurredAt = occurredAt;
         Transfer = transfer;
         _providerClassifications = providerClassifications;
@@ -69,6 +71,9 @@ internal sealed class TransactionFacts : ITransactionFacts
 
     /// <inheritdoc/>
     public decimal Amount { get; }
+
+    /// <inheritdoc/>
+    public string Currency { get; }
 
     /// <inheritdoc/>
     public DateTime OccurredAt { get; }
@@ -101,6 +106,6 @@ internal sealed class TransactionFacts : ITransactionFacts
     /// <param name="transactions">The transactions, filtered as far as the database can.</param>
     public static IQueryable<TransactionFacts> Read(IQueryable<BankTransaction> transactions) =>
         transactions.Select(static x => new TransactionFacts(x.Id, x.UserId, x.AccountId, x.Description, x.Type,
-            x.Category, x.Amount, x.OccurredAt, x.Transfer, x.ProviderClassifications, x.HiddenClassifications,
-            x.CustomClassificationIds, x.Splits, x.Note));
+            x.Category, x.Amount, x.Currency, x.OccurredAt, x.Transfer, x.ProviderClassifications,
+            x.HiddenClassifications, x.CustomClassificationIds, x.Splits, x.Note));
 }

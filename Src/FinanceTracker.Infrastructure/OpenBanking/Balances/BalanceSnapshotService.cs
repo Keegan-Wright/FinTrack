@@ -6,6 +6,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -83,16 +84,20 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         List<BalanceSnapshot> balances = snapshots.Values.ToList();
         decimal debts = await DebtsOwedAsync(context, day, cancellationToken);
 
+        // Money isn't converted, so an account in another currency is left out of net worth
+        HashSet<Guid> otherCurrencies = OtherCurrencyAccounts.Of(accounts);
+        List<BalanceSnapshot> counted = balances.Where(x => !otherCurrencies.Contains(x.AccountId)).ToList();
+
         NetWorthSnapshot? netWorth = await context.NetWorthSnapshots.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Date == day, cancellationToken);
         if (netWorth is null)
         {
-            netWorth = new NetWorthSnapshot(UserId, day, balances, debts);
+            netWorth = new NetWorthSnapshot(UserId, day, counted, debts);
             context.NetWorthSnapshots.Add(netWorth);
         }
         else
         {
-            netWorth.Total(balances, debts);
+            netWorth.Total(counted, debts);
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -239,6 +244,10 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
 
         DebtsOwed debts = await LoadDebtsAsync(context, cancellationToken);
 
+        // Money isn't converted, so an account in another currency is left out of net worth
+        HashSet<Guid> otherCurrencies = await OtherCurrencyAccounts.LoadAsync(context,
+            stored.Concat(derived).Select(static x => x.AccountId), cancellationToken);
+
         foreach (DateOnly day in days)
         {
             List<BalanceSnapshot> dayBalances = balances[day].ToList();
@@ -256,13 +265,15 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
                 continue;
             }
 
+            List<BalanceSnapshot> counted = dayBalances.Where(x => !otherCurrencies.Contains(x.AccountId)).ToList();
+
             if (netWorth is not null)
             {
-                netWorth.Total(dayBalances, owed);
+                netWorth.Total(counted, owed);
                 continue;
             }
 
-            context.NetWorthSnapshots.Add(new NetWorthSnapshot(UserId, day, dayBalances, owed));
+            context.NetWorthSnapshots.Add(new NetWorthSnapshot(UserId, day, counted, owed));
         }
     }
 

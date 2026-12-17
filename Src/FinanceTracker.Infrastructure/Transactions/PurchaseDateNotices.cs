@@ -69,7 +69,7 @@ public sealed class PurchaseDateNotices : ServiceBase<PurchaseDateNotices>, ISyn
             {
                 await _notifier.NotifyWithAmountsAsync(NotificationKind.ReturnWindowCloses,
                     $"return-by:{purchase.Id:N}:{returnBy:yyyyMMdd}",
-                    $"Last day to return {NoticeText.Money(-purchase.Amount)} at {description} is " +
+                    $"Last day to return {NoticeText.Money(-purchase.Amount, purchase.Currency)} at {description} is " +
                     NoticeText.DueIn(returnBy, today),
                     $"Last day to return what you bought at {description} is {NoticeText.DueIn(returnBy, today)}",
                     $"Bought on {NoticeText.Day(boughtOn)}, to return by {NoticeText.Day(returnBy)}. If you're " +
@@ -81,7 +81,7 @@ public sealed class PurchaseDateNotices : ServiceBase<PurchaseDateNotices>, ISyn
             {
                 await _notifier.NotifyWithAmountsAsync(NotificationKind.WarrantyEnds,
                     $"warranty-ends:{purchase.Id:N}:{warrantyUntil:yyyyMMdd}",
-                    $"Warranty on {NoticeText.Money(-purchase.Amount)} at {description} ends on " +
+                    $"Warranty on {NoticeText.Money(-purchase.Amount, purchase.Currency)} at {description} ends on " +
                     NoticeText.Day(warrantyUntil),
                     $"Warranty on what you bought at {description} ends on {NoticeText.Day(warrantyUntil)}",
                     $"Bought on {NoticeText.Day(boughtOn)}. Check it still works while it's covered.", link,

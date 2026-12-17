@@ -68,6 +68,12 @@ public class AccountAndTransactions
     public bool IsIsa { get; init; }
 
     /// <summary>
+    /// The account's ISO currency code, e.g. GBP, which its balances and transactions are in.
+    /// </summary>
+    [Description("The account's currency code, e.g. GBP, which its balances and transactions are in")]
+    public string Currency { get; init; } = string.Empty;
+
+    /// <summary>
     /// The balance at the last sync, in the account's currency. 0 if the balance hasn't synced. For a card, what's
     /// owed as a negative amount.
     /// </summary>

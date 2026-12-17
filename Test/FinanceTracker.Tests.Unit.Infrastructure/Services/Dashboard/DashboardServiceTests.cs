@@ -75,6 +75,32 @@ public class DashboardServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetSpentInTimePeriod_InAnotherCurrency_IsLeftOut()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("salary", "main", Transaction(100m, Now, "CREDIT")))
+            .Do(s => s.TransactionScenario.WithTransaction("abroad", "main",
+                Transaction(-40m, Now) with { Currency = "EUR" }))
+            .Do(s => s.TransactionScenario.WithTransaction("shopping", "main", Transaction(-25m, Now)));
+
+        DashboardService subject = BuildSubject();
+
+        // Act
+        SpentInTimePeriod result =
+            await subject.GetSpentInTimePeriod(Now.AddDays(-1), Now.AddDays(1), CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.TotalIn).IsEqualTo(100m);
+            await Assert.That(result.TotalOut).IsEqualTo(-25m);
+            await Assert.That(result.TotalTransactions).IsEqualTo(2);
+        }
+    }
+
+    [Test]
     public async Task GetSpentInTimePeriod_IncludesTheStartAndLeavesOutTheEnd()
     {
         // Arrange

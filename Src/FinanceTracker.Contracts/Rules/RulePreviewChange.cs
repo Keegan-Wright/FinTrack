@@ -27,6 +27,12 @@ public class RulePreviewChange
     public decimal Amount { get; init; }
 
     /// <summary>
+    /// The transaction's ISO currency code, e.g. GBP.
+    /// </summary>
+    [Description("The transaction's currency code, e.g. GBP")]
+    public string Currency { get; init; } = string.Empty;
+
+    /// <summary>
     /// When it happened.
     /// </summary>
     [Description("When the transaction happened")]

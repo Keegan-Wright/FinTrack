@@ -15,15 +15,19 @@ internal sealed class JointGapBalances
     private readonly List<JointAccount> _joints;
     private readonly AccountsInView _view;
     private readonly ILookup<Guid, BalanceSnapshot> _snapshots;
+    private readonly HashSet<Guid> _otherCurrencies;
 
     /// <param name="joints">The merged joint accounts in view with a gap.</param>
     /// <param name="view">The accounts the user sees.</param>
     /// <param name="snapshots">The hidden copies' daily balances, by account.</param>
-    private JointGapBalances(List<JointAccount> joints, AccountsInView view, ILookup<Guid, BalanceSnapshot> snapshots)
+    /// <param name="otherCurrencies">The shown copies in another currency than the app's, not in net worth.</param>
+    private JointGapBalances(List<JointAccount> joints, AccountsInView view, ILookup<Guid, BalanceSnapshot> snapshots,
+        HashSet<Guid> otherCurrencies)
     {
         _joints = joints;
         _view = view;
         _snapshots = snapshots;
+        _otherCurrencies = otherCurrencies;
     }
 
     /// <summary>
@@ -43,28 +47,34 @@ internal sealed class JointGapBalances
         List<JointAccount> joints = await JointAccountGaps.InViewAsync(context, view, cancellationToken);
         if (joints.Count == 0)
         {
-            return new JointGapBalances([], view, Array.Empty<BalanceSnapshot>().ToLookup(static x => x.AccountId));
+            return new JointGapBalances([], view, Array.Empty<BalanceSnapshot>().ToLookup(static x => x.AccountId),
+                []);
         }
+
+        HashSet<Guid> otherCurrencies = await OtherCurrencyAccounts.LoadAsync(context,
+            joints.Select(static x => x.ShownAccountId), cancellationToken);
 
         List<Guid> accountIds = joints.SelectMany(static x => new[] { x.ShownAccountId, x.HiddenAccountId }).ToList();
         List<BalanceSnapshot> snapshots = await context.BalanceSnapshots.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId))
             .ToListAsync(cancellationToken);
 
-        return new JointGapBalances(joints, view, snapshots.ToLookup(static x => x.AccountId));
+        return new JointGapBalances(joints, view, snapshots.ToLookup(static x => x.AccountId), otherCurrencies);
     }
 
     /// <summary>
     /// On a day in a gap, takes the shown copy's balance as <paramref name="tally"/> counted it back out, and counts
     /// the hidden copy's in. A copy that's the user's own is counted in their own total as of
-    /// <paramref name="lastOwn"/>'s day, another's as of its latest balance by <paramref name="day"/>.
+    /// <paramref name="lastOwn"/>'s day, another's as of its latest balance by <paramref name="day"/>. One in another
+    /// currency than the app's isn't in net worth, so is left alone.
     /// </summary>
     /// <param name="tally">The day's tally.</param>
     /// <param name="day">The day.</param>
     /// <param name="lastOwn">The user's own latest net worth, null for none.</param>
     public void Adjust(NetWorthTally tally, DateOnly day, NetWorthPoint? lastOwn)
     {
-        foreach (JointAccount joint in _joints.Where(x => x.BalanceFromHiddenOn(day)))
+        foreach (JointAccount joint in _joints.Where(x =>
+                     x.BalanceFromHiddenOn(day) && !_otherCurrencies.Contains(x.ShownAccountId)))
         {
             if (Counted(joint.ShownAccountId, day, lastOwn,
                     ownTotalHasIt: _view.OwnAccountIds.Contains(joint.ShownAccountId))

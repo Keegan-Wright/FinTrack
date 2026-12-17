@@ -51,6 +51,32 @@ public class ReportServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetSpentInTimePeriodReportAsync_LeavesOutAnotherCurrency()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await SeedAccountAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("income", "main", Transaction(200m, January15)))
+            .Do(s => s.TransactionScenario.WithTransaction("abroad", "main",
+                Transaction(-80m, January15) with { Currency = "EUR" }))
+            .Do(s => s.TransactionScenario.WithTransaction("expense", "main", Transaction(-50m, January15)));
+
+        ReportService subject = BuildSubject();
+
+        // Act
+        SpentInTimePeriodReport report = (await subject.GetSpentInTimePeriodReportAsync(Request(), CancellationToken)
+            .ToListAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(report.TotalIn).IsEqualTo(200m);
+            await Assert.That(report.TotalOut).IsEqualTo(-50m);
+            await Assert.That(report.TotalTransactions).IsEqualTo(2);
+        }
+    }
+
+    [Test]
     public async Task GetSpentInTimePeriodReportAsync_LeavesOutTransfers()
     {
         // Arrange

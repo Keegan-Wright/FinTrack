@@ -62,7 +62,7 @@
                 <MudText Typo="Typo.caption"
                          Class="mud-text-secondary text-truncate">@AccountAndDate(transaction)</MudText>
             </div>
-            <MoneyText Value="@transaction.Amount" Signed="true"/>
+            <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency" Signed="true"/>
         </div>;
 
 }

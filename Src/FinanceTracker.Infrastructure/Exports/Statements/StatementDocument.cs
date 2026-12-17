@@ -1,6 +1,8 @@
+using System.Globalization;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Transactions;
@@ -95,6 +97,11 @@ public sealed class StatementDocument : FinTrackDocument
         {
             yield return $"Not counted: {Money(movedIn)} moved in and {Money(movedOut)} moved out between your own " +
                          "accounts or your household.";
+        }
+
+        if (_statement.OtherCurrencies.Count > 0)
+        {
+            yield return OtherCurrencies.Note(_statement.OtherCurrencies, CultureInfo.CurrentCulture);
         }
     }
 
@@ -315,7 +322,7 @@ public sealed class StatementDocument : FinTrackDocument
                 });
                 table.Cell().TableCell().Text(TransactionNotes(transaction)).FontSize(SmallSize)
                     .FontColor(TextSecondary);
-                table.Cell().TableCell().AlignRight().Text(Money(transaction.Amount))
+                table.Cell().TableCell().AlignRight().Text(Money(transaction.Amount, transaction.Currency))
                     .FontColor(AmountColour(transaction.Amount));
             }
         });

@@ -32,20 +32,21 @@
         <div class="ft-balances">
             <div>
                 <div class="ft-label">Balance</div>
-                <MoneyText Value="@Account.AccountBalance" Typo="Typo.h5"/>
+                <MoneyText Value="@Account.AccountBalance" Currency="@Account.Currency" Typo="Typo.h5"/>
             </div>
             @if (Account.PendingOut > 0)
             {
                 <div>
                     <div class="ft-label">After pending</div>
-                    <MoneyText Value="@Account.BalanceAfterPending" Typo="Typo.h6"/>
+                    <MoneyText Value="@Account.BalanceAfterPending" Currency="@Account.Currency" Typo="Typo.h6"/>
                 </div>
             }
             @if (Account.AvailableBalance != Account.AccountBalance)
             {
                 <div>
                     <div class="ft-label">Available</div>
-                    <MoneyText Value="@Account.AvailableBalance" Typo="Typo.h6" Class="mud-text-secondary"/>
+                    <MoneyText Value="@Account.AvailableBalance" Currency="@Account.Currency" Typo="Typo.h6"
+                           Class="mud-text-secondary"/>
                 </div>
             }
             @if (Account.CreditLimit is { } creditLimit)
@@ -94,7 +95,7 @@
                             </MudText>
                         </div>
                         <div class="ft-list__end">
-                            <MoneyText Value="@transaction.Amount" Signed="true"/>
+                            <MoneyText Value="@transaction.Amount" Currency="@Account.Currency" Signed="true"/>
                         </div>
                     </div>
                 }

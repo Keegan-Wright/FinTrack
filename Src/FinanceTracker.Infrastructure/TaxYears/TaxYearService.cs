@@ -1,3 +1,5 @@
+using System.Globalization;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Domain.Assets;
@@ -11,6 +13,7 @@ using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
+using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -235,23 +238,26 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
     /// <summary>
     /// The transactions on <paramref name="accountIds"/> around <paramref name="year"/>, and those on the user's
     /// hidden copies of joint accounts that fill a gap. Dates are encrypted, so the day index narrows them to a day
-    /// either side and <see cref="TaxYearAllowances"/> to the exact days where the user is.
+    /// either side and <see cref="TaxYearAllowances"/> to the exact days where the user is. Only those in the app's
+    /// currency, as allowances are in it.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="year">The tax year.</param>
     /// <param name="accountIds">The accounts that count.</param>
     /// <param name="hiddenIds">The user's hidden copies of joint accounts.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private static Task<List<BankTransaction>> TransactionsAsync(FinanceTrackerContext context, TaxYear year,
+    private static async Task<List<BankTransaction>> TransactionsAsync(FinanceTrackerContext context, TaxYear year,
         List<Guid> accountIds, List<Guid> hiddenIds, CancellationToken cancellationToken)
     {
         DateTime from = year.Start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
         DateTime to = year.End.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(2);
 
-        return context.BankTransactions.AsNoTracking()
+        List<BankTransaction> transactions = await context.BankTransactions.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId) || (x.FillsJointGap && hiddenIds.Contains(x.AccountId)))
             .WhereEncryptedDayWithin(x => x.OccurredAt, from, to, context)
             .ToListAsync(cancellationToken);
+
+        return [.. transactions.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))];
     }
 
     /// <summary>

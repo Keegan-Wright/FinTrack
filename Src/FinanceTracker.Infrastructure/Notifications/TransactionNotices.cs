@@ -1,3 +1,5 @@
+using System.Globalization;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -92,12 +94,13 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
             }
 
             string paidOn = $"Paid{from} on {NoticeText.Day(transaction.OccurredAt.LocalDayIn(timeZone))}";
+            string paid = NoticeText.Money(-transaction.Amount, transaction.Currency);
 
             if (places is not null && places.IsFirstVisit(transaction) &&
                 await _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, key, cancellationToken))
             {
                 await _notifier.NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew, key,
-                    $"{NoticeText.Money(-transaction.Amount)} paid somewhere new, {places.PlaceOf(transaction)}",
+                    $"{paid} paid somewhere new, {places.PlaceOf(transaction)}",
                     $"Large payment somewhere new, {places.PlaceOf(transaction)}",
                     $"{paidOn}, the first time you've paid there. Check it was you.", TransactionsLink,
                     cancellationToken);
@@ -106,7 +109,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
 
             // The same key, so one said as somewhere new isn't said again as large
             await _notifier.NotifyWithAmountsAsync(NotificationKind.LargeTransaction, key,
-                $"{NoticeText.Money(-transaction.Amount)} paid to {transaction.Description}",
+                $"{paid} paid to {transaction.Description}",
                 $"Large payment to {transaction.Description}", $"{paidOn}.", TransactionsLink, cancellationToken);
         }
     }
@@ -127,7 +130,8 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
 
     /// <summary>
     /// Booked money out of <paramref name="over"/> or more in the last <see cref="LookBackDays"/>, leaving out
-    /// transfers. Dates are encrypted, so the day index narrows them and the decrypted dates give the exact range.
+    /// transfers. The amount is in the app's currency, so only payments in it are compared. Dates are encrypted, so
+    /// the day index narrows them and the decrypted dates give the exact range.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="all">The accounts the user sees.</param>
@@ -145,6 +149,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
 
         return recent
             .Where(x => x.OccurredAt >= from && !x.IsPending && x.CountsAsIncomeOrSpending && -x.Amount >= over)
+            .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .ToList();
     }
 

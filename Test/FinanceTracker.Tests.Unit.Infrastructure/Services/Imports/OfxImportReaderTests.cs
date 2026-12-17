@@ -111,6 +111,16 @@ public class OfxImportReaderTests : UnitTestBase
     }
 
     [Test]
+    public async Task Read_ReadsTheStatementsCurrency()
+    {
+        // Act
+        ImportReading reading = OfxImportReader.Read(Sgml);
+
+        // Assert
+        await Assert.That(reading.Currency).IsEqualTo("GBP");
+    }
+
+    [Test]
     public async Task Read_Version2Card_ReadsThePayeesName()
     {
         // Act

@@ -57,6 +57,33 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task SnapshotAsync_AccountInAnotherCurrency_SavesItsBalanceButLeavesItOutOfNetWorth()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await SeedAccountsAsync(Username, "mine")
+            .Do(s => s.BankAccountScenario.WithAccount("mine-euros", "mine", static (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-euros", "TRANSACTION", "Euros", "EUR")))
+            .Do(s => s.BankAccountScenario.WithBalance("mine-current", Balance(200m, Morning)))
+            .Do(s => s.BankAccountScenario.WithBalance("mine-euros", Balance(900m, Morning)))
+            .Do(s => s.BankAccountScenario.WithSyncLog("mine-current", SyncType.Balance, Morning))
+            .Do(s => s.BankAccountScenario.WithSyncLog("mine-euros", SyncType.Balance, Morning));
+
+        BalanceSnapshotService subject = BuildSubject(Username);
+
+        // Act
+        NetWorthSnapshot? netWorth = await subject.SnapshotAsync(Day, Morning, CancellationToken);
+
+        // Assert
+        List<BalanceSnapshot> balances = await LoadBalancesAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(SnapshotOf(balances, "mine-euros").Balance.Current).IsEqualTo(900m);
+            await Assert.That(netWorth!.Assets).IsEqualTo(200m);
+        }
+    }
+
+    [Test]
     public async Task SnapshotAsync_DebtsNotOnAnAccount_CountAsLiabilities()
     {
         // Arrange

@@ -205,6 +205,27 @@ public class ForecastServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetForecastAsync_AccountInAnotherCurrency_IsntFollowed()
+    {
+        // Arrange, no pay, so to the end of December's 28 days
+        using CultureScope culture = new("en-GB");
+        await SeedAsync().Do(s => s.BankAccountScenario.WithAccount("euros", "bank", static (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "euros-1", "TRANSACTION", "Euros", "EUR")))
+            .Do(s => s.BankAccountScenario.WithBalance("euros", new AccountBalance(3_000m, 3_000m, Now)));
+
+        // Act
+        CashFlowForecast forecast = await BuildSubject().GetForecastAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(forecast.Accounts.Select(static x => x.Name)).IsEquivalentTo(["Main"]);
+            await Assert.That(forecast.LowestBalance).IsEqualTo(1_000m);
+            await Assert.That(forecast.SafeToSpendPerDay).IsEqualTo(35.71m);
+        }
+    }
+
+    [Test]
     public async Task GetForecastAsync_PaydayAllocationMovesMoneyToSavings_MovesItTodayAndEachPayday()
     {
         // Arrange, 200 a payday moved to the saver, not moved yet this payday

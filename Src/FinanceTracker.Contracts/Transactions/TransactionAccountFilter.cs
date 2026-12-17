@@ -18,4 +18,10 @@ public class TransactionAccountFilter
     /// </summary>
     [Description("Name of the account")]
     public required string AccountName { get; init; }
+
+    /// <summary>
+    /// The account's ISO currency code, e.g. GBP, for <see cref="FilterTransactions.Currencies"/>.
+    /// </summary>
+    [Description("The account's currency code, e.g. GBP")]
+    public string Currency { get; init; } = string.Empty;
 }

@@ -4,6 +4,7 @@
    before FinTrack synced are worked out from transactions. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.NetWorth
+@using FinanceTracker.Contracts.Money
 @using FinanceTracker.Contracts.NetWorth
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -86,6 +87,30 @@
             </ChildContent>
         </Section>
     }
+
+    @if (History is { InOtherCurrencies.Count: > 0 } history)
+    {
+        <Section Title="In other currencies" Caption="@OtherCurrenciesCaption(history)">
+            <div class="ft-list">
+                @foreach (NetWorthItem item in history.InOtherCurrencies)
+                {
+                    <div class="ft-list__row">
+                        <MudIcon Icon="@NetWorthText.KindIcon(item.Kind)" Size="Size.Small"
+                                 Class="mud-text-secondary"/>
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @NetWorthText.KindName(item.Kind)
+                            </MudText>
+                        </div>
+                        <div class="ft-list__end">
+                            <MoneyText Value="@item.Amount" Currency="@item.Currency" Signed="true"/>
+                        </div>
+                    </div>
+                }
+            </div>
+        </Section>
+    }
 </div>
 
 @code {
@@ -104,6 +129,15 @@
     private int _months = 6;
     private NetWorthHistory? _pointsFrom;
     private IReadOnlyList<BalancePoint> _points = [];
+
+    /// <summary>
+    /// Says the accounts in other currencies aren't in the net worth, e.g. "Money in EUR isn't counted, as it isn't
+    /// converted to GBP.".
+    /// </summary>
+    /// <param name="history">The net worth.</param>
+    private static string OtherCurrenciesCaption(NetWorthHistory history) => OtherCurrencies.Note(
+        OtherCurrencies.Of(history.InOtherCurrencies.Select(static x => x.Currency), CultureInfo.CurrentCulture),
+        CultureInfo.CurrentCulture);
 
     /// <summary>
     /// The latest day's figure, null without history.

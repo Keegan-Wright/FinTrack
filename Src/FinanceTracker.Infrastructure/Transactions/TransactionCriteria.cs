@@ -21,6 +21,7 @@ namespace FinanceTracker.Infrastructure.Transactions;
 /// <param name="BillIds">The bills chosen.</param>
 /// <param name="DebtIds">The debts chosen.</param>
 /// <param name="SavingsGoalIds">The savings goals chosen.</param>
+/// <param name="Currencies">The currencies chosen, by ISO code.</param>
 internal sealed record TransactionCriteria(
     IReadOnlyCollection<Guid>? AccountIds,
     IReadOnlyCollection<Guid>? ProviderIds,
@@ -32,7 +33,8 @@ internal sealed record TransactionCriteria(
     DateTime? ToDate,
     IReadOnlyCollection<Guid>? BillIds,
     IReadOnlyCollection<Guid>? DebtIds,
-    IReadOnlyCollection<Guid>? SavingsGoalIds)
+    IReadOnlyCollection<Guid>? SavingsGoalIds,
+    IReadOnlyCollection<string>? Currencies)
 {
     /// <summary>
     /// The goals chosen in <see cref="SavingsGoalIds"/>, see <see cref="WithSavingsGoalsAsync"/>.
@@ -48,7 +50,7 @@ internal sealed record TransactionCriteria(
 
     public static TransactionCriteria From(FilterTransactions filter) => new(filter.AccountIds, filter.ProviderIds,
         filter.Types, filter.Categories, filter.Tags, filter.SearchTerm, filter.FromDate, filter.ToDate,
-        filter.BillIds, filter.DebtIds, filter.SavingsGoalIds);
+        filter.BillIds, filter.DebtIds, filter.SavingsGoalIds, filter.Currencies);
 
     /// <summary>
     /// Loads the goals chosen in <see cref="SavingsGoalIds"/>, which <see cref="MatchesClientFilters"/> needs to tell
@@ -182,6 +184,12 @@ internal sealed record TransactionCriteria(
         }
 
         if (Categories is { Count: > 0 } && !Categories.Contains(transaction.Category))
+        {
+            return false;
+        }
+
+        if (Currencies is { Count: > 0 } &&
+            !Currencies.Contains(transaction.Currency, StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }

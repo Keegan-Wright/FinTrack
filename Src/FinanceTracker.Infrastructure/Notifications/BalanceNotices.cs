@@ -82,7 +82,7 @@ public sealed class BalanceNotices : ServiceBase<BalanceNotices>, ISyncNotices
             string name = labels.GetValueOrDefault(account.Id, account.DisplayName);
             await _notifier.NotifyWithAmountsAsync(NotificationKind.LowBalance,
                 $"low-balance:{account.Id:N}:{alert.LowSince:yyyyMMddHHmmss}",
-                $"{name} is below {NoticeText.Money(alert.Below)}", $"{name} is running low",
+                $"{name} is below {NoticeText.Money(alert.Below, account.Currency)}", $"{name} is running low",
                 Message(account, watched), AccountsLink,
                 cancellationToken);
         }
@@ -97,10 +97,10 @@ public sealed class BalanceNotices : ServiceBase<BalanceNotices>, ISyncNotices
     {
         if (account.Kind == BankAccountKind.Card)
         {
-            return $"Its credit left is {NoticeText.Money(watched)}.";
+            return $"Its credit left is {NoticeText.Money(watched, account.Currency)}.";
         }
 
-        return $"Its balance after pending payments is {NoticeText.Money(watched)}.";
+        return $"Its balance after pending payments is {NoticeText.Money(watched, account.Currency)}.";
     }
 
     /// <summary>

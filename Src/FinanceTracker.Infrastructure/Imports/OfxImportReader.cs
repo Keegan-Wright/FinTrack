@@ -5,7 +5,8 @@ namespace FinanceTracker.Infrastructure.Imports;
 
 /// <summary>
 /// The transactions in an OFX file, each <c>STMTTRN</c> in its bank or card statement. An amount is signed from the
-/// account holder's side, negative for money going out, for cards as well as accounts.
+/// account holder's side, negative for money going out, for cards as well as accounts. The statement's
+/// <c>CURDEF</c> says its currency.
 /// </summary>
 internal static class OfxImportReader
 {
@@ -34,7 +35,13 @@ internal static class OfxImportReader
             rows.Add(row!);
         }
 
-        return new ImportReading { Rows = rows, Problems = problems };
+        string? currency = root.Descendants("CURDEF").FirstOrDefault()?.Value?.Trim();
+        if (string.IsNullOrEmpty(currency))
+        {
+            currency = null;
+        }
+
+        return new ImportReading { Rows = rows, Problems = problems, Currency = currency };
     }
 
     /// <summary>

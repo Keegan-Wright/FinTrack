@@ -88,16 +88,17 @@ public static class SplitText
     /// e.g. <c>£10.00 left to split</c>.
     /// </summary>
     /// <param name="remaining">What's left to split.</param>
-    public static string RemainingText(decimal remaining)
+    /// <param name="currency">The transaction's currency.</param>
+    public static string RemainingText(decimal remaining, string? currency)
     {
         if (remaining > 0)
         {
-            return $"{CurrencyFormatter.Format(remaining)} left to split";
+            return $"{CurrencyFormatter.Format(remaining, currency)} left to split";
         }
 
         if (remaining < 0)
         {
-            return $"{CurrencyFormatter.Format(-remaining)} more than the transaction";
+            return $"{CurrencyFormatter.Format(-remaining, currency)} more than the transaction";
         }
 
         return "The parts add up";
@@ -174,11 +175,12 @@ public static class SplitText
     /// household owes it.
     /// </summary>
     /// <param name="part">The part.</param>
-    public static string PartText(TransactionSplitPart part)
+    /// <param name="currency">The transaction's currency, which its parts are in.</param>
+    public static string PartText(TransactionSplitPart part, string? currency)
     {
         ArgumentNullException.ThrowIfNull(part);
 
-        string text = $"{CurrencyFormatter.Format(Math.Abs(part.Amount))} {part.Tag ?? "untagged"}";
+        string text = $"{CurrencyFormatter.Format(Math.Abs(part.Amount), currency)} {part.Tag ?? "untagged"}";
         if (part.HouseholdMember is { } member)
         {
             return $"{text} for {member}";
@@ -192,5 +194,5 @@ public static class SplitText
     /// </summary>
     /// <param name="transaction">The transaction.</param>
     public static string Summary(Transaction transaction) =>
-        $"Split into {string.Join(", ", transaction.Splits.Select(PartText))}";
+        $"Split into {string.Join(", ", transaction.Splits.Select(x => PartText(x, transaction.Currency)))}";
 }

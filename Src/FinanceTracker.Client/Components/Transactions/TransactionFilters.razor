@@ -94,6 +94,18 @@
                     <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                 }
             </MudSelect>
+            @if (CurrencyFilterItems.Count > 1)
+            {
+                <MudSelect T="string" Label="Currencies" MultiSelection="true" Clearable="true"
+                           Variant="Variant.Outlined" Margin="Margin.Dense"
+                           MultiSelectionTextFunc="@(list => CountText(list, "currency", "currencies"))"
+                           @bind-SelectedValues="_selectedCurrencies">
+                    @foreach (string currency in CurrencyFilterItems)
+                    {
+                        <MudSelectItem T="string" Value="@currency">@currency</MudSelectItem>
+                    }
+                </MudSelect>
+            }
         </div>
     </MudCollapse>
 </div>
@@ -141,6 +153,11 @@
     [Parameter] public List<TransactionLinkFilter> SavingsGoalFilterItems { get; set; } = [];
 
     /// <summary>
+    /// The currencies to filter by, by ISO code. Only offered when there's more than one.
+    /// </summary>
+    [Parameter] public List<string> CurrencyFilterItems { get; set; } = [];
+
+    /// <summary>
     /// The filters chosen to start with, from a link to the page.
     /// </summary>
     [Parameter] public ActiveTransactionFilters Initial { get; set; } = ActiveTransactionFilters.None;
@@ -164,6 +181,7 @@
     private IReadOnlyCollection<Guid> _selectedBillIds = [];
     private IReadOnlyCollection<Guid> _selectedDebtIds = [];
     private IReadOnlyCollection<Guid> _selectedSavingsGoalIds = [];
+    private IReadOnlyCollection<string> _selectedCurrencies = [];
     private DateRange? _dateRange;
     private bool _expanded;
 
@@ -180,6 +198,7 @@
         _selectedBillIds = Initial.BillIds.ToList();
         _selectedDebtIds = Initial.DebtIds.ToList();
         _selectedSavingsGoalIds = Initial.SavingsGoalIds.ToList();
+        _selectedCurrencies = Initial.Currencies.ToList();
     }
 
     /// <summary>
@@ -205,7 +224,8 @@
     private int MoreFilterCount => new[]
     {
         _selectedProviderIds.Count, _selectedAccountIds.Count, _selectedCategories.Count, _selectedTypes.Count,
-        _selectedTags.Count, _selectedBillIds.Count, _selectedDebtIds.Count, _selectedSavingsGoalIds.Count
+        _selectedTags.Count, _selectedBillIds.Count, _selectedDebtIds.Count, _selectedSavingsGoalIds.Count,
+        _selectedCurrencies.Count
     }.Count(static x => x > 0);
 
     /// <summary>
@@ -246,7 +266,8 @@
     /// </summary>
     private Task ApplyAsync() => SearchTransactions.InvokeAsync(new ActiveTransactionFilters(_selectedProviderIds,
         _selectedAccountIds, _selectedCategories, _selectedTypes, _selectedTags, _dateRange,
-        _searchTerm ?? string.Empty, _selectedBillIds, _selectedDebtIds, _selectedSavingsGoalIds));
+        _searchTerm ?? string.Empty, _selectedBillIds, _selectedDebtIds, _selectedSavingsGoalIds,
+        _selectedCurrencies));
 
     /// <summary>
     /// Clears every filter and tells the page.
@@ -262,6 +283,7 @@
         _selectedBillIds = [];
         _selectedDebtIds = [];
         _selectedSavingsGoalIds = [];
+        _selectedCurrencies = [];
         _dateRange = null;
         return ApplyAsync();
     }

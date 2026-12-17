@@ -66,5 +66,7 @@ confirm.
 
 - Import only the days before your bank's history starts, or days it has already sent. A day imported before the bank
   sends it would then be there twice, as the bank's transaction looks new to FinTrack.
+- A file is taken in its account's currency. An OFX file in another currency is flagged before you import it, see
+  [Money in other currencies](other-currencies.md).
 - Imported transactions say which file they came from. It's in your [backup](your-data.md), the CSV exports and the
   AI tools.

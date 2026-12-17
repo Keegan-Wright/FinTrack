@@ -44,6 +44,11 @@ public interface ITransactionFacts
     decimal Amount { get; }
 
     /// <summary>
+    /// Its ISO currency code, e.g. GBP.
+    /// </summary>
+    string Currency { get; }
+
+    /// <summary>
     /// When it happened, in UTC.
     /// </summary>
     DateTime OccurredAt { get; }

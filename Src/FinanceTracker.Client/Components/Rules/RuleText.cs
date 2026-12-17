@@ -380,7 +380,7 @@ public static class RuleText
 
         if (change.SplitChanged)
         {
-            yield return SplitChange(change.SplitAfter);
+            yield return SplitChange(change.SplitAfter, change.Currency);
         }
 
         if (change.NoteAfter != change.NoteBefore)
@@ -393,14 +393,15 @@ public static class RuleText
     /// e.g. <c>Split into £20.00 Groceries, £20.00 untagged for Sam</c>, or <c>Put back together</c>.
     /// </summary>
     /// <param name="after">The parts it would have, empty for none.</param>
-    private static string SplitChange(List<TransactionSplitPart> after)
+    /// <param name="currency">The transaction's currency, which its parts are in.</param>
+    private static string SplitChange(List<TransactionSplitPart> after, string currency)
     {
         if (after.Count == 0)
         {
             return "Put back together";
         }
 
-        return $"Split into {string.Join(", ", after.Select(SplitText.PartText))}";
+        return $"Split into {string.Join(", ", after.Select(x => SplitText.PartText(x, currency)))}";
     }
 
     /// <summary>

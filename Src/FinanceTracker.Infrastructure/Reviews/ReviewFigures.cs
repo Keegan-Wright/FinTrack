@@ -1,3 +1,5 @@
+using System.Globalization;
+using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Transactions;
 
@@ -42,10 +44,12 @@ internal static class ReviewFigures
 
     /// <summary>
     /// Whether <paramref name="transaction"/> is spending, money out that isn't a move between the user's accounts.
+    /// Only in the app's currency, as money isn't converted.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
     public static bool IsSpending(Transaction transaction) =>
-        transaction.CountsAsIncomeOrSpending && decimal.IsNegative(transaction.Amount);
+        transaction.CountsAsIncomeOrSpending && decimal.IsNegative(transaction.Amount) &&
+        AppCurrency.IsApps(transaction.Currency, CultureInfo.CurrentCulture);
 
     /// <summary>
     /// Whether the user has tagged <paramref name="transaction"/>, themselves, by a rule or in a split.

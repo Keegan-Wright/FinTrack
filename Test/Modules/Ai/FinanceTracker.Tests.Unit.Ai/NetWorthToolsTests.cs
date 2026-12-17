@@ -39,6 +39,37 @@ public class NetWorthToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task GetNetWorth_AccountsInOtherCurrencies_ListsThemAsNotCounted()
+    {
+        // Arrange
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
+            .Returns(new NetWorthHistory
+            {
+                Points = [Point(new DateOnly(2026, 6, 14), 1300m)],
+                InOtherCurrencies =
+                [
+                    new NetWorthItem
+                    {
+                        Name = "Euros", Kind = NetWorthItemKind.Account, Amount = 300m, Currency = "EUR"
+                    }
+                ]
+            });
+
+        // Act
+        JsonElement netWorth = await CallAsync("get_net_worth");
+
+        // Assert
+        JsonElement notCounted = netWorth.GetProperty("notCounted").EnumerateArray().Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(notCounted.GetProperty("name").GetString()).IsEqualTo("Euros");
+            await Assert.That(notCounted.GetProperty("amount").GetDecimal()).IsEqualTo(300m);
+            await Assert.That(notCounted.GetProperty("currency").GetString()).IsEqualTo("EUR");
+            await Assert.That(netWorth.GetProperty("parts").GetArrayLength()).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     public async Task GetNetWorth_KeepsTheLastTwoYearsOfMonths()
     {
         // Arrange

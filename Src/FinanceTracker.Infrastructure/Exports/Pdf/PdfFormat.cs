@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceTracker.Contracts.Money;
 
 namespace FinanceTracker.Infrastructure.Exports.Pdf;
 
@@ -17,6 +18,13 @@ internal static class PdfFormat
     /// </summary>
     /// <param name="amount">The amount.</param>
     public static string Money(decimal amount) => amount.ToString("C", Culture);
+
+    /// <summary>
+    /// e.g. £12.50 in the app's currency, or EUR 12.50 in another, see <see cref="MoneyFormat"/>.
+    /// </summary>
+    /// <param name="amount">The amount.</param>
+    /// <param name="currency">Its ISO currency code, null for the app's.</param>
+    public static string Money(decimal amount, string? currency) => MoneyFormat.Format(amount, currency, Culture);
 
     /// <summary>
     /// e.g. 4 Nov.

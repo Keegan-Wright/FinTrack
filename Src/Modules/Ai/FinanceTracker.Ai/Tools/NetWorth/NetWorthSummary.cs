@@ -21,4 +21,9 @@ public sealed record NetWorthSummary(NetWorthMonth? Now, decimal? ChangeThisMont
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// The accounts and cards in another currency, left out of every figure here as money isn't converted.
+    /// </summary>
+    public List<NetWorthOtherCurrency> NotCounted { get; init; } = [];
 }

@@ -48,6 +48,17 @@ public static class ImportText
         today.ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// Says the file is in another currency than the account, e.g. "This file is in EUR, but Everyday is in GBP. Its
+    /// amounts will be taken as GBP, as money isn't converted.".
+    /// </summary>
+    /// <param name="fileCurrency">The currency the file says it's in.</param>
+    /// <param name="accountCurrency">The account's currency.</param>
+    /// <param name="accountName">The account's name.</param>
+    public static string OtherCurrency(string fileCurrency, string accountCurrency, string accountName) =>
+        $"This file is in {fileCurrency}, but {accountName} is in {accountCurrency}. Its amounts will be taken as " +
+        $"{accountCurrency}, as money isn't converted.";
+
+    /// <summary>
     /// How many are already in FinTrack and how many are new, e.g. 34 new, 5 already here and 1 possibly here.
     /// </summary>
     /// <param name="preview">What the file reads as.</param>

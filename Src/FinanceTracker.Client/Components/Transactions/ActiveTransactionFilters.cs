@@ -16,6 +16,7 @@ namespace FinanceTracker.Client.Components.Transactions;
 /// <param name="BillIds">The bills chosen.</param>
 /// <param name="DebtIds">The debts chosen.</param>
 /// <param name="SavingsGoalIds">The savings goals chosen.</param>
+/// <param name="Currencies">The currencies chosen, by ISO code.</param>
 public sealed record ActiveTransactionFilters(
     IEnumerable<Guid> ProviderIds,
     IEnumerable<Guid> AccountIds,
@@ -26,12 +27,13 @@ public sealed record ActiveTransactionFilters(
     string SearchTerm,
     IEnumerable<Guid> BillIds,
     IEnumerable<Guid> DebtIds,
-    IEnumerable<Guid> SavingsGoalIds)
+    IEnumerable<Guid> SavingsGoalIds,
+    IEnumerable<string> Currencies)
 {
     /// <summary>
     /// Nothing filtered, every transaction.
     /// </summary>
-    public static ActiveTransactionFilters None { get; } = new([], [], [], [], [], null, string.Empty, [], [], []);
+    public static ActiveTransactionFilters None { get; } = new([], [], [], [], [], null, string.Empty, [], [], [], []);
 
     /// <summary>
     /// How many days back the transactions page starts, rather than loading years of history every visit.
@@ -69,7 +71,8 @@ public sealed record ActiveTransactionFilters(
             SearchTerm = link.Text ?? string.Empty,
             BillIds = link.BillIds,
             DebtIds = link.DebtIds,
-            SavingsGoalIds = link.SavingsGoalIds
+            SavingsGoalIds = link.SavingsGoalIds,
+            Currencies = link.Currencies
         };
     }
 
@@ -110,7 +113,8 @@ public sealed record ActiveTransactionFilters(
             Text = text,
             BillIds = BillIds.ToList(),
             DebtIds = DebtIds.ToList(),
-            SavingsGoalIds = SavingsGoalIds.ToList()
+            SavingsGoalIds = SavingsGoalIds.ToList(),
+            Currencies = Currencies.ToList()
         };
     }
 
@@ -129,6 +133,7 @@ public sealed record ActiveTransactionFilters(
         BillIds = BillIds.ToList(),
         DebtIds = DebtIds.ToList(),
         SavingsGoalIds = SavingsGoalIds.ToList(),
+        Currencies = Currencies.ToList(),
         SearchTerm = SearchTerm,
         FromDate = StartOf(DateRange?.Start, timeZone),
         // The end date is a whole day, through to its last tick.

@@ -106,6 +106,29 @@ public class NetWorthServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetNetWorthAsync_AccountInAnotherCurrency_ListsItApart()
+    {
+        // Arrange
+        using CultureScope culture = new("en-GB");
+        await SeedAccountsAsync(Username)
+            .Do(s => s.BankAccountScenario.WithAccount("euros", "bank", (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-euros", "TRANSACTION", "Euros", "EUR")));
+        await AddBalancesAsync("current", (new DateOnly(2026, 3, 10), 500m, false));
+        await AddBalancesAsync("euros", (new DateOnly(2026, 3, 10), 300m, false));
+
+        // Act
+        NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(history.Breakdown.Select(static x => x.Name)).IsEquivalentTo(["Current"]);
+            await Assert.That(history.InOtherCurrencies.Select(static x => (x.Name, x.Amount, x.Currency)))
+                .IsEquivalentTo([("Euros", 300m, (string?)"EUR")]);
+        }
+    }
+
+    [Test]
     [Arguments(false, -400.0, new[] { "Car loan", "Phone contract", "Current" })]
     [Arguments(true, 440.0, new[] { "Phone contract", "Current" })]
     public async Task GetNetWorthAsync_JustMe_LeavesOutDebtsThatBelongToSomeoneElse(bool justMe, double expected,
