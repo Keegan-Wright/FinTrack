@@ -12,10 +12,10 @@ using Microsoft.Extensions.Logging;
 
 namespace FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 
-/// <inheritdoc cref="IOpenBankingApiService"/>
+/// <inheritdoc cref="ITrueLayerApiService"/>
 [InjectionCategory(InjectionCategoryType.External, ServiceDestinationType.Server)]
-[Scoped<IOpenBankingApiService>]
-public class TrueLayerOpenBankingApiService : IOpenBankingApiService
+[Scoped<ITrueLayerApiService>]
+public class TrueLayerApiService : ITrueLayerApiService
 {
     /// <summary>
     /// Named <see cref="HttpClient"/> registered for TrueLayer's auth requests and provider logos.
@@ -31,14 +31,14 @@ public class TrueLayerOpenBankingApiService : IOpenBankingApiService
     private readonly TrueLayerOpenBankingConfiguration _trueLayerOpenBankingConfiguration;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<TrueLayerOpenBankingApiService> _logger;
+    private readonly ILogger<TrueLayerApiService> _logger;
 
     /// <param name="trueLayerOpenBankingConfiguration">TrueLayer's settings.</param>
     /// <param name="httpClientFactory">Makes the API's client.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="logger">Its logger.</param>
-    public TrueLayerOpenBankingApiService(TrueLayerOpenBankingConfiguration trueLayerOpenBankingConfiguration,
-        IHttpClientFactory httpClientFactory, TimeProvider timeProvider, ILogger<TrueLayerOpenBankingApiService> logger)
+    public TrueLayerApiService(TrueLayerOpenBankingConfiguration trueLayerOpenBankingConfiguration,
+        IHttpClientFactory httpClientFactory, TimeProvider timeProvider, ILogger<TrueLayerApiService> logger)
     {
         _trueLayerOpenBankingConfiguration = trueLayerOpenBankingConfiguration;
         _httpClientFactory = httpClientFactory;

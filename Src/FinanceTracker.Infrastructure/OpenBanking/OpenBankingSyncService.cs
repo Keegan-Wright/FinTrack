@@ -5,8 +5,6 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
-using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 using FinanceTracker.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -20,20 +18,15 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
 {
     private static readonly TimeSpan TransactionSyncOverlap = TimeSpan.FromDays(7);
 
-    /// <summary>
-    /// The consent scope that lets a connection read its cards. Connections without it aren't asked for cards.
-    /// </summary>
-    private const string CardsScope = "cards";
-
     private readonly TimeProvider _timeProvider;
-    private readonly IOpenBankingApiService _openBankingApiService;
+    private readonly IBankAggregators _bankAggregators;
     private readonly IAccountSnapshotFetcher _accountSnapshotFetcher;
     private readonly IAccountSnapshotWriter _accountSnapshotWriter;
     private readonly FinTrackMetrics _metrics;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
-    /// <param name="openBankingApiService">Calls the bank's provider.</param>
+    /// <param name="bankAggregators">Finds the service each connection goes through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="accountSnapshotFetcher">Fetches an account from the bank.</param>
@@ -41,12 +34,12 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// <param name="metrics">Records its metrics.</param>
     public OpenBankingSyncService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
-        IOpenBankingApiService openBankingApiService, ILogger<OpenBankingSyncService> logger,
+        IBankAggregators bankAggregators, ILogger<OpenBankingSyncService> logger,
         TimeProvider timeProvider, IAccountSnapshotFetcher accountSnapshotFetcher,
         IAccountSnapshotWriter accountSnapshotWriter, FinTrackMetrics metrics)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
-        _openBankingApiService = openBankingApiService;
+        _bankAggregators = bankAggregators;
         _timeProvider = timeProvider;
         _accountSnapshotFetcher = accountSnapshotFetcher;
         _accountSnapshotWriter = accountSnapshotWriter;
@@ -84,19 +77,15 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             .Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
-        string? authToken = await GetValidAccessTokenAsync(context, connection, cancellationToken);
+        IBankAggregator aggregator = _bankAggregators.For(connection.Aggregator);
+        string? authToken = await GetValidAccessTokenAsync(context, connection, aggregator, cancellationToken);
         if (authToken is null)
         {
             Logger.LogConnectionNotAuthenticated(connection.Id, UserId);
             return;
         }
 
-        ExternalOpenBankingListAllAccountsResponse accountsResponse =
-            await _openBankingApiService.GetAllAccountsAsync(authToken, cancellationToken);
-
-        List<ExternalOpenBankingAccount> externalAccounts = accountsResponse.Results is null
-            ? []
-            : await accountsResponse.Results.ToListAsync(cancellationToken);
+        List<AggregatorAccount> externalAccounts = await aggregator.GetAccountsAsync(authToken, cancellationToken);
 
         Dictionary<string, BankAccount> accounts = await context.BankAccounts
             .Where(x => x.ConnectionId == connection.Id)
@@ -114,27 +103,26 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
 
         DateTime now = _timeProvider.UtcNow;
         SyncTypes enhancedAuthenticationWindowFlags = EnhancedAuthenticationWindowSyncFlags(connection, syncFlags, now);
-        foreach (ExternalOpenBankingAccount externalAccount in externalAccounts)
+        foreach (AggregatorAccount externalAccount in externalAccounts)
         {
-            if (accounts.TryGetValue(externalAccount.AccountId, out BankAccount? account))
+            if (accounts.TryGetValue(externalAccount.ExternalId, out BankAccount? account))
             {
                 account.UpdateDetails(externalAccount.AccountType, externalAccount.DisplayName,
                     externalAccount.Currency);
             }
             else
             {
-                account = new BankAccount(connection.UserId, connection.Id, externalAccount.AccountId,
+                account = new BankAccount(connection.UserId, connection.Id, externalAccount.ExternalId,
                     externalAccount.AccountType, externalAccount.DisplayName, externalAccount.Currency);
                 context.BankAccounts.Add(account);
-                accounts.Add(externalAccount.AccountId, account);
+                accounts.Add(externalAccount.ExternalId, account);
             }
 
             // A span for each account, its fetches from the bank inside it
             using Activity? accountActivity = StartAccountActivity("Sync account", account);
             tally.Accounts++;
 
-            account.UpdateIdentifier(AccountIdentifier.Create(externalAccount.AccountNumber?.SortCode,
-                externalAccount.AccountNumber?.Number, externalAccount.AccountNumber?.Iban));
+            account.UpdateIdentifier(externalAccount.Identifier);
             context.SyncLog.Add(account.RecordSync(SyncType.Account, now));
 
             AccountSnapshot snapshot = await _accountSnapshotFetcher.FetchAccountAsync(connection, account, authToken,
@@ -144,11 +132,8 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             await _accountSnapshotWriter.ApplyAsync(context, account, snapshot, now, tally, cancellationToken);
         }
 
-        if (connection.Scopes.Contains(CardsScope))
-        {
-            await SyncCardsAsync(context, connection, accounts, lastTransactionSync, authToken, syncFlags, now, tally,
-                cancellationToken);
-        }
+        await SyncCardsAsync(context, connection, aggregator, accounts, lastTransactionSync, authToken, syncFlags,
+            now, tally, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         Summarise(connection, tally, Stopwatch.GetElapsedTime(startedAt));
@@ -237,6 +222,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// </summary>
     /// <param name="context">The context to save through.</param>
     /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The service the connection goes through.</param>
     /// <param name="accounts">The connection's accounts and cards so far.</param>
     /// <param name="lastTransactionSync">When each account's transactions last synced.</param>
     /// <param name="authToken">The connection's access token.</param>
@@ -245,35 +231,31 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// <param name="tally">Counts what the sync does.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task SyncCardsAsync(FinanceTrackerContext context, BankConnection connection,
-        Dictionary<string, BankAccount> accounts, Dictionary<Guid, DateTime> lastTransactionSync, string authToken,
-        SyncTypes syncFlags, DateTime now, ConnectionSyncTally tally, CancellationToken cancellationToken)
+        IBankAggregator aggregator, Dictionary<string, BankAccount> accounts,
+        Dictionary<Guid, DateTime> lastTransactionSync, string authToken, SyncTypes syncFlags, DateTime now,
+        ConnectionSyncTally tally, CancellationToken cancellationToken)
     {
-        ExternalOpenBankingListAllCardsResponse cardsResponse =
-            await _openBankingApiService.GetAllCardsAsync(authToken, cancellationToken);
+        List<AggregatorCard> externalCards = await aggregator.GetCardsAsync(connection, authToken, cancellationToken);
 
-        List<ExternalOpenBankingCard> externalCards = cardsResponse.Results is null
-            ? []
-            : await cardsResponse.Results.ToListAsync(cancellationToken);
-
-        foreach (ExternalOpenBankingCard externalCard in externalCards)
+        foreach (AggregatorCard externalCard in externalCards)
         {
-            if (accounts.TryGetValue(externalCard.AccountId, out BankAccount? card))
+            if (accounts.TryGetValue(externalCard.ExternalId, out BankAccount? card))
             {
-                card.UpdateDetails(externalCard.AccountType(), externalCard.DisplayName, externalCard.Currency);
+                card.UpdateDetails(externalCard.AccountType, externalCard.DisplayName, externalCard.Currency);
             }
             else
             {
-                card = new BankAccount(connection.UserId, connection.Id, externalCard.AccountId,
-                    externalCard.AccountType(), externalCard.DisplayName, externalCard.Currency,
+                card = new BankAccount(connection.UserId, connection.Id, externalCard.ExternalId,
+                    externalCard.AccountType, externalCard.DisplayName, externalCard.Currency,
                     BankAccountKind.Card);
                 context.BankAccounts.Add(card);
-                accounts.Add(externalCard.AccountId, card);
+                accounts.Add(externalCard.ExternalId, card);
             }
 
             using Activity? cardActivity = StartAccountActivity("Sync card", card);
             tally.Cards++;
 
-            card.UpdateCard(externalCard.ToDetails());
+            card.UpdateCard(externalCard.Details);
             context.SyncLog.Add(card.RecordSync(SyncType.Account, now));
 
             AccountSnapshot snapshot = await _accountSnapshotFetcher.FetchCardAsync(connection, card, authToken,
@@ -289,9 +271,10 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     /// </summary>
     /// <param name="context">The context to save through.</param>
     /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The service the connection goes through.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<string?> GetValidAccessTokenAsync(FinanceTrackerContext context, BankConnection connection,
-        CancellationToken cancellationToken)
+        IBankAggregator aggregator, CancellationToken cancellationToken)
     {
         AccessToken? activeToken = connection.ActiveToken;
         if (activeToken is null)
@@ -305,12 +288,10 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         }
 
         using Activity? refreshActivity = FinTrackActivitySources.Infrastructure.StartActivity("Refresh access token");
-        ExternalOpenBankingAccessResponse refreshed =
-            await _openBankingApiService.GetAccessTokenByRefreshTokenAsync(activeToken.RefreshToken,
-                cancellationToken);
+        AggregatorTokens refreshed = await aggregator.RefreshAsync(activeToken.RefreshToken, cancellationToken);
 
         AccessToken issued = connection.IssueToken(refreshed.AccessToken, refreshed.RefreshToken, _timeProvider.UtcNow,
-            refreshed.ExpiresIn);
+            refreshed.ExpiresInSeconds);
 
         // Persist straight away, the previous refresh token is no longer valid with the provider
         await context.SaveChangesAsync(cancellationToken);

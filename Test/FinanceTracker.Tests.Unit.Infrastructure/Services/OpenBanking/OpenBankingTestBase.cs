@@ -3,6 +3,7 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking;
+using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -23,7 +24,12 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     protected const string OtherUsername = "secondary";
     protected const string Token = "active-token";
 
-    protected IOpenBankingApiService OpenBankingApi { get; } = Substitute.For<IOpenBankingApiService>();
+    protected ITrueLayerApiService OpenBankingApi { get; } = Substitute.For<ITrueLayerApiService>();
+
+    /// <summary>
+    /// TrueLayer, the only aggregator, over the fake API.
+    /// </summary>
+    protected IBankAggregators BankAggregators => new BankAggregators([new TrueLayerAggregator(OpenBankingApi)]);
 
     [Before(Test)]
     public void SetupApi() => GivenProviderReturns();

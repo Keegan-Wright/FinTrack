@@ -1211,11 +1211,11 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         ILogger<AccountSnapshotWriter>? writerLogger = null)
     {
         AccountSnapshotFetcher accountSnapshotFetcher =
-            new(OpenBankingApi, fetcherLogger ?? NullLogger<AccountSnapshotFetcher>.Instance);
+            new(BankAggregators, fetcherLogger ?? NullLogger<AccountSnapshotFetcher>.Instance);
         AccountSnapshotWriter accountSnapshotWriter =
             new(writerLogger ?? NullLogger<AccountSnapshotWriter>.Instance);
 
-        return new OpenBankingSyncService(CurrentUserFor(Username), DbContextFactory, OpenBankingApi,
+        return new OpenBankingSyncService(CurrentUserFor(Username), DbContextFactory, BankAggregators,
             logger ?? NullLogger<OpenBankingSyncService>.Instance, TimeProvider.System, accountSnapshotFetcher,
             accountSnapshotWriter,
             metrics ?? TestMetrics.Unobserved);

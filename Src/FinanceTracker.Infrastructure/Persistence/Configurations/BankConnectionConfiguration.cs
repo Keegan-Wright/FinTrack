@@ -25,6 +25,8 @@ internal sealed class BankConnectionConfiguration : AggregateRootConfiguration<B
 
         builder.Property(x => x.Scopes).HasField("_scopes").Encrypted();
 
+        builder.Property(x => x.Aggregator).HasConversion<string>().HasDefaultValue(BankAggregator.TrueLayer);
+
         builder.HasMany(x => x.AccessTokens)
             .WithOne()
             .HasForeignKey("ConnectionId")

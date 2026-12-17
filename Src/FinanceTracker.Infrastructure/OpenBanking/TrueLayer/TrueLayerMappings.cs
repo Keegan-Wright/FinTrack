@@ -92,8 +92,40 @@ internal static class TrueLayerMappings
         }
     }
 
+    extension(ExternalOpenBankingAccessResponse tokens)
+    {
+        public AggregatorTokens ToTokens() => new(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresIn);
+    }
+
+    extension(ExternalOpenBankingAccountConnection connection)
+    {
+        public async Task<AggregatorConnection> ToConnectionAsync(CancellationToken cancellationToken)
+        {
+            ExternalOpenBankingAccountConnectionProvider provider =
+                connection.Provider ?? throw new InvalidOperationException();
+
+            List<string> scopes = connection.Scopes is null
+                ? []
+                : await connection.Scopes.ToListAsync(cancellationToken);
+
+            return new AggregatorConnection(provider.ProviderId, provider.DisplayName, provider.LogoUri, scopes,
+                connection.ConsentExpiresAt.ToUtc());
+        }
+    }
+
+    extension(ExternalOpenBankingAccount account)
+    {
+        public AggregatorAccount ToAccount() => new(account.AccountId, account.AccountType, account.DisplayName,
+            account.Currency,
+            AccountIdentifier.Create(account.AccountNumber?.SortCode, account.AccountNumber?.Number,
+                account.AccountNumber?.Iban));
+    }
+
     extension(ExternalOpenBankingCard card)
     {
+        public AggregatorCard ToCard() =>
+            new(card.AccountId, card.AccountType(), card.DisplayName, card.Currency, card.ToDetails());
+
         public CardDetails ToDetails() => new(
             NullIfBlank(card.CardNetwork),
             NullIfBlank(card.CardType),

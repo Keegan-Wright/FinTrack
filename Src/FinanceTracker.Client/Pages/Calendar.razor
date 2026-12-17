@@ -31,7 +31,7 @@
             <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Previous month"
                            OnClick="@(() => ChangeMonthAsync(-1))"/>
         </MudTooltip>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@GoToTodayAsync"
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@GoToTodayAsync"
                    Disabled="@IsCurrentMonth">Today
         </MudButton>
         <MudTooltip Text="Next month">

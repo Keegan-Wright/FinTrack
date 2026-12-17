@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.OpenBanking;
 
-public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
+public class TrueLayerApiServiceTests : UnitTestBase
 {
     [Test]
     public async Task ExchangeCodeForAccessTokenAsync_ValidRequest_ReturnsMappedResponse()
@@ -26,7 +26,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
             TokenType = "Bearer"
         };
 
-        TrueLayerOpenBankingApiService subject = BuildSubject(async request =>
+        TrueLayerApiService subject = BuildSubject(async request =>
         {
             capturedRequest = request;
             return new HttpResponseMessage(HttpStatusCode.OK)
@@ -59,7 +59,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task ExchangeCodeForAccessTokenAsync_RejectedCode_Throws()
     {
         // Arrange
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
             {
                 Content = JsonContent.Create(new { error = "invalid_grant" })
@@ -74,7 +74,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task GetProviderInformation_FailedRequest_ReturnsDefaultResponse()
     {
         // Arrange
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)));
 
         // Act
@@ -96,7 +96,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
             new()
         };
 
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(providers)
@@ -117,7 +117,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task BuildAuthUrl_ValidProvidersAndScopes_BuildsExpectedUrl()
     {
         // Arrange
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
 
         // Act
@@ -139,7 +139,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
         // Arrange
         HttpRequestMessage? capturedRequest = null;
         string? formBody = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(async request =>
+        TrueLayerApiService subject = BuildSubject(async request =>
         {
             capturedRequest = request;
             formBody = await request.Content!.ReadAsStringAsync();
@@ -170,7 +170,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
         // Arrange
         HttpRequestMessage? capturedRequest = null;
         string? capturedBody = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(async request =>
+        TrueLayerApiService subject = BuildSubject(async request =>
         {
             capturedRequest = request;
             capturedBody = await request.Content!.ReadAsStringAsync();
@@ -199,7 +199,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetReauthenticationUrlAsync_Refused_Throws()
     {
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -209,7 +209,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetReauthenticationUrlAsync_NotSuccessful_Throws()
     {
-        TrueLayerOpenBankingApiService subject =
+        TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(Json(new { result = string.Empty, success = false })));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -222,7 +222,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
         // Arrange
         byte[] logo = [137, 80, 78, 71];
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(logo) });
@@ -244,7 +244,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetProviderLogoAsync_FailedRequest_Throws()
     {
-        TrueLayerOpenBankingApiService subject =
+        TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -256,7 +256,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -290,7 +290,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -330,7 +330,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -371,7 +371,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new { results = Array.Empty<object>() }));
@@ -396,7 +396,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -426,7 +426,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new { results = Array.Empty<ExternalOpenBankingAccountTransaction>() }));
@@ -445,7 +445,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -478,7 +478,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new { results = Array.Empty<ExternalOpenBankingAccountTransaction>() }));
@@ -499,7 +499,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -531,7 +531,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -559,7 +559,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAllAccountsAsync_FailedRequest_ReturnsEmptyResponse()
     {
-        TrueLayerOpenBankingApiService subject =
+        TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
 
         ExternalOpenBankingListAllAccountsResponse result =
@@ -571,7 +571,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAccountBalanceAsync_FailedRequest_ThrowsWithTheTraceId()
     {
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
         {
             var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
             response.Headers.Add("tl-trace-id", "trace-123");
@@ -591,7 +591,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAllAccountsAsync_RefusedRequest_TagsTheSpanThatAskedWithTheTraceId()
     {
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
         using SpanRecorder spans = new();
 
         using (spans.StartRoot())
@@ -605,8 +605,8 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAllAccountsAsync_RefusedRequest_LogsItWithTheTraceId()
     {
-        var logger = new CapturingLogger<TrueLayerOpenBankingApiService>();
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
+        var logger = new CapturingLogger<TrueLayerApiService>();
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
 
         await subject.GetAllAccountsAsync("token", CancellationToken);
 
@@ -622,8 +622,8 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAccountBalanceAsync_RefusedRequest_LogsItBeforeThrowing()
     {
-        var logger = new CapturingLogger<TrueLayerOpenBankingApiService>();
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
+        var logger = new CapturingLogger<TrueLayerApiService>();
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             subject.GetAccountBalanceAsync("acc-1", "token", CancellationToken));
@@ -634,8 +634,8 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAccountDirectDebitsAsync_AcceptedRequest_LogsNothing()
     {
-        var logger = new CapturingLogger<TrueLayerOpenBankingApiService>();
-        TrueLayerOpenBankingApiService subject =
+        var logger = new CapturingLogger<TrueLayerApiService>();
+        TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(Json(new { results = Array.Empty<object>() })), logger);
 
         await subject.GetAccountDirectDebitsAsync("acc-1", "token", CancellationToken);
@@ -647,7 +647,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task GetAccountTransactionsAsync_FailedRequest_Throws()
     {
         // An empty response would be recorded as a sync, moving where the next one fetches from
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             subject.GetAccountTransactionsAsync("acc-1", "token", null, CancellationToken));
@@ -657,7 +657,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task GetAccountPendingTransactionsAsync_FailedRequest_Throws()
     {
         // An empty response would remove every stored pending transaction, so a failure must not look like one
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ =>
+        TrueLayerApiService subject = BuildSubject(_ =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -668,7 +668,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task GetAccountStandingOrdersAsync_FailedRequest_Throws()
     {
         // An empty response would remove every stored standing order, so a failure must not look like one
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             subject.GetAccountStandingOrdersAsync("acc-1", "token", CancellationToken));
@@ -678,7 +678,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     public async Task GetAccountDirectDebitsAsync_FailedRequest_Throws()
     {
         // An empty response would remove every stored direct debit, so a failure must not look like one
-        TrueLayerOpenBankingApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
+        TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()));
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             subject.GetAccountDirectDebitsAsync("acc-1", "token", CancellationToken));
@@ -689,7 +689,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(new
@@ -727,7 +727,7 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
-        TrueLayerOpenBankingApiService subject = BuildSubject(request =>
+        TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
             return Task.FromResult(Json(Array.Empty<ExternalOpenBankingProvider>()));
@@ -754,9 +754,9 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
 
     private static HttpResponseMessage Json<T>(T body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
 
-    private static TrueLayerOpenBankingApiService BuildSubject(
+    private static TrueLayerApiService BuildSubject(
         Func<HttpRequestMessage, Task<HttpResponseMessage>> responseFactory,
-        ILogger<TrueLayerOpenBankingApiService>? logger = null)
+        ILogger<TrueLayerApiService>? logger = null)
     {
         var configuration = new TrueLayerOpenBankingConfiguration
         {
@@ -771,8 +771,8 @@ public class TrueLayerOpenBankingApiServiceTests : UnitTestBase
         HttpClient client = new(new FakeHttpMessageHandler(responseFactory));
         var clientFactory = new FakeHttpClientFactory(client);
 
-        return new TrueLayerOpenBankingApiService(configuration, clientFactory, TimeProvider.System,
-            logger ?? NullLogger<TrueLayerOpenBankingApiService>.Instance);
+        return new TrueLayerApiService(configuration, clientFactory, TimeProvider.System,
+            logger ?? NullLogger<TrueLayerApiService>.Instance);
     }
 
     private sealed class FakeHttpClientFactory(HttpClient httpClient) : IHttpClientFactory

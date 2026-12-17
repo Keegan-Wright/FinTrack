@@ -12,7 +12,7 @@ browser as WebAssembly, calling that API.
 | `FinanceTracker.Client.Common` | The shared building blocks pages are made from like headers, sections, stats, money text, the search field, the page and dialog bases with the loading overlay. |
 | `FinanceTracker.Contracts` | What the server and browser share. Requests, responses, routes and service interfaces. |
 | `FinanceTracker.Domain` | The entities and their rules, with no dependencies on the database or web. |
-| `FinanceTracker.Infrastructure` | The services behind the API, the database context, TrueLayer, exports and notifications. |
+| `FinanceTracker.Infrastructure` | The services behind the API, the database context, the bank aggregators, exports and notifications. |
 | `FinanceTracker.Infrastructure.Common` | What any database context can share, the core's or a module's. Column encryption, blind indexes, row integrity tags and key rotation. |
 | `FinanceTracker.Infrastructure.Migrations` | The database migrations. |
 | `FinanceTracker.Emails` | Email templates, rendered from Razor components. |
@@ -129,6 +129,17 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
   `IEncryptedContext`, calling `UseEncryptedContext()` when it's configured, and `UseEncryption` and
   `UseRowIntegrity` when its model is built.
 - Each user only sees their own data, plus what's been shared with them.
+
+## Bank aggregators
+
+FinTrack reaches banks through an open banking service, an aggregator, such as TrueLayer. Each one implements
+`IBankAggregator`, which connects banks and fetches accounts, cards, balances, transactions, standing orders and direct
+debits in FinTrack's own shapes. Nothing outside it sees the service's API.
+
+Each connection records the aggregator it goes through, and `IBankAggregators` finds it, so syncing and renewing go
+through the right one. New connections go through TrueLayer, the only one so far.
+
+TrueLayer's is `TrueLayerAggregator`, over `ITrueLayerApiService`, which calls its API in its own shapes.
 
 ## Background jobs
 

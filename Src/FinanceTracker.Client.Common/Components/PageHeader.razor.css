@@ -26,9 +26,12 @@
     margin: 4px 4px;
 }
 
-/* MudBlazor's small toggle items sit too tight */
+/* Toggle items as tall as the buttons beside them, in the same type. Five pixels each way plus the group's border
+   match a medium outlined button. */
 .ft-page-header__actions ::deep .mud-toggle-item {
-    padding: 4px 14px;
+    padding: 5px 15px;
+    font-size: var(--mud-typography-button-size);
+    line-height: var(--mud-typography-button-lineheight);
     white-space: nowrap;
 }
 

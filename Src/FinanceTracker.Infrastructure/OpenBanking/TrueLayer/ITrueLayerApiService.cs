@@ -1,12 +1,12 @@
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 
-namespace FinanceTracker.Infrastructure.OpenBanking;
+namespace FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 
 /// <summary>
-/// The open banking provider's API, TrueLayer's. Its auth API for tokens and connecting, its data API for what's
-/// synced.
+/// TrueLayer's API, in its own shapes. Its auth API for tokens and connecting, its data API for what's synced. Only
+/// <see cref="TrueLayerAggregator"/> uses it, the rest of FinTrack goes through <see cref="IBankAggregator"/>.
 /// </summary>
-public interface IOpenBankingApiService
+public interface ITrueLayerApiService
 {
     /// <summary>
     /// Exchanges the code a bank gave back, once the user consented, for tokens.

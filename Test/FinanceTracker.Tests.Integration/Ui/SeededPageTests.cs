@@ -87,6 +87,43 @@ public class SeededPageTests : UiTestBase
         }
     }
 
+    /// <summary>
+    /// The pages whose title row has a switch or toggle beside buttons.
+    /// </summary>
+    public static IEnumerable<string> PagesWithHeaderActions() =>
+    [
+        "/", "/Accounts", "/Transactions", "/Calendar", "/Budgets", "/Bills", "/SavingsGoals", "/NetWorth",
+        "/Reports", "/MonthlyReview", "/YearInReview", "/Documents", "/TaxYear", "/Assets"
+    ];
+
+    [Test]
+    [MethodDataSource(nameof(PagesWithHeaderActions))]
+    public async Task PageHeader_Actions_AreAllOneHeight(string path)
+    {
+        // Arrange
+        SignedInUser user = await RegisterSeededUserAsync();
+        IPage page = await OpenAsync(ScreenSize.Desktop, user);
+
+        // Act
+        await GoToAsync(page, path);
+        await WaitUntilLoadedAsync(page);
+        await page.Locator(".ft-page-header__title").WaitForAsync();
+        double[] heights = await page.EvaluateAsync<double[]>(HeaderActionHeightsScript);
+
+        // Assert, icon buttons aside, each switch, toggle and button stands as tall as the rest
+        await Assert.That(heights.Distinct()).HasSingleItem();
+    }
+
+    // The height of each switch, toggle and button in the title row, to the nearest pixel
+    private const string HeaderActionHeightsScript = """
+                                                     () => [...document.querySelectorAll(
+                                                             '.ft-page-header__actions .mud-toggle-group, ' +
+                                                             '.ft-page-header__actions .mud-button-root' +
+                                                             ':not(.mud-icon-button):not(.mud-toggle-item)')]
+                                                         .filter(x => x.offsetParent !== null)
+                                                         .map(x => Math.round(x.getBoundingClientRect().height))
+                                                     """;
+
     private string WithSeededIds(string path) => path
         .Replace(DebtId, Scenario.DebtMappings[SeededUser.Debt].ToString(), StringComparison.Ordinal)
         .Replace(RuleId, Scenario.RuleMappings[SeededUser.Rule].ToString(), StringComparison.Ordinal);

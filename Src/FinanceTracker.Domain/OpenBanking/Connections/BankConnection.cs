@@ -45,14 +45,17 @@ public sealed class BankConnection : AggregateRoot
     /// <param name="logo">The bank's logo.</param>
     /// <param name="consentGrantedAt">When the user consented.</param>
     /// <param name="consentExpiresAt">When the consent ends.</param>
+    /// <param name="aggregator">The open banking service it goes through.</param>
     public BankConnection(Guid userId, string externalProviderId, string name, string accessCode,
-        IEnumerable<string> scopes, byte[] logo, DateTime consentGrantedAt, DateTime consentExpiresAt) : base(userId)
+        IEnumerable<string> scopes, byte[] logo, DateTime consentGrantedAt, DateTime consentExpiresAt,
+        BankAggregator aggregator = BankAggregator.TrueLayer) : base(userId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(externalProviderId);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(logo);
 
         ExternalProviderId = externalProviderId;
+        Aggregator = aggregator;
         Name = name;
         Logo = logo;
         Reauthenticate(accessCode, scopes, consentGrantedAt, consentExpiresAt);
@@ -62,6 +65,11 @@ public sealed class BankConnection : AggregateRoot
     /// The provider's id for the bank.
     /// </summary>
     public string ExternalProviderId { get; private set; }
+
+    /// <summary>
+    /// The open banking service it goes through.
+    /// </summary>
+    public BankAggregator Aggregator { get; private set; }
 
     /// <summary>
     /// The bank's name.
