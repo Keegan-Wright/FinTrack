@@ -5,6 +5,7 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
+using FinanceTracker.Tests.Unit.Infrastructure.OpenBanking;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Fakers.TrueLayer;
@@ -36,13 +37,16 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     /// TrueLayer over the fake API, and <see cref="OtherAggregator"/>.
     /// </summary>
     protected IBankAggregators BankAggregators =>
-        new BankAggregators([new TrueLayerAggregator(OpenBankingApi), OtherAggregator]);
+        new BankAggregators([
+            new TrueLayerAggregator(OpenBankingApi, TestOpenBankingConfiguration.TrueLayer), OtherAggregator
+        ]);
 
     [Before(Test)]
     public void SetupApi()
     {
         GivenProviderReturns();
         OtherAggregator.Kind.Returns(BankAggregator.EnableBanking);
+        OtherAggregator.IsConfigured.Returns(true);
         GivenOtherAggregatorReturns();
     }
 

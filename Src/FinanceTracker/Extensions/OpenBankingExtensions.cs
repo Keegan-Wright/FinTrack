@@ -3,6 +3,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.OpenBanking.EnableBanking;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Telemetry;
 using Microsoft.Extensions.Http.Resilience;
@@ -10,15 +11,16 @@ using Microsoft.Extensions.Http.Resilience;
 namespace FinanceTracker.Extensions;
 
 /// <summary>
-/// Registers the TrueLayer integration: its settings and the two HTTP clients
-/// <see cref="TrueLayerApiService"/> calls it through.
+/// Registers the bank aggregators' settings and the HTTP clients they're called through, TrueLayer's two that
+/// <see cref="TrueLayerApiService"/> uses and Enable Banking's one that <see cref="EnableBankingApiService"/> uses.
+/// Either aggregator's settings can be left out, it isn't offered then.
 /// </summary>
 /// <remarks>
 /// Every HTTP client gets the standard resilience handler from the service defaults. Its options and pipeline go by
 /// one name shared across every client, so these clients swap it for their own, tuned for TrueLayer, whose rate limiter
-/// refuses bursts with a 429 and no <c>Retry-After</c>:
+/// refuses bursts with a 429 and no <c>Retry-After</c>. Enable Banking's documents no <c>Retry-After</c> either.
 /// <list type="bullet">
-/// <item>Both wait longer before retrying a 429, see <see cref="TooManyRequestsDelay"/>.</item>
+/// <item>Every one waits longer before retrying a 429, see <see cref="TooManyRequestsDelay"/>.</item>
 /// <item>The data client, which a sync calls, is throttled by <see cref="CreateDataRateLimiter"/>. The standard client,
 /// for sign-ins and logos, isn't, so a running sync doesn't hold them up.</item>
 /// </list>
@@ -38,7 +40,7 @@ public static class OpenBankingExtensions
     extension(WebApplicationBuilder builder)
     {
         /// <summary>
-        /// TrueLayer's settings and its two HTTP clients:
+        /// Enable Banking's settings and HTTP client, and TrueLayer's settings and its two HTTP clients,
         /// <see cref="TrueLayerApiService.StandardHttpClientName"/> and the throttled
         /// <see cref="TrueLayerApiService.DataHttpClientName"/>, limited by
         /// <see cref="TrueLayerThrottlingOptions"/> from <see cref="TrueLayerThrottlingOptions.SectionName"/>.
@@ -46,6 +48,7 @@ public static class OpenBankingExtensions
         public WebApplicationBuilder AddOpenBanking()
         {
             builder.Services.AddSingleton(ReadTrueLayerConfiguration(builder.Configuration));
+            builder.Services.AddSingleton(ReadEnableBankingConfiguration(builder.Configuration));
 
             TrueLayerThrottlingOptions throttling =
                 builder.Configuration.GetSection(TrueLayerThrottlingOptions.SectionName)
@@ -55,14 +58,17 @@ public static class OpenBankingExtensions
             // Built at startup for up front errors.
             RateLimiter? dataRateLimiter = CreateDataRateLimiter(throttling);
 
-            AddTrueLayerClient(builder.Services, TrueLayerApiService.StandardHttpClientName);
+            AddAggregatorClient(builder.Services, TrueLayerApiService.StandardHttpClientName);
             IHttpStandardResiliencePipelineBuilder dataClient =
-                AddTrueLayerClient(builder.Services, TrueLayerApiService.DataHttpClientName);
+                AddAggregatorClient(builder.Services, TrueLayerApiService.DataHttpClientName);
 
             if (dataRateLimiter is not null)
             {
                 ThrottleClient(dataClient, dataRateLimiter);
             }
+
+            // Enable Banking's limits are per account at each bank, so its client isn't throttled as a whole
+            AddAggregatorClient(builder.Services, EnableBankingApiService.HttpClientName);
 
             return builder;
         }
@@ -142,17 +148,60 @@ public static class OpenBankingExtensions
     /// <param name="configuration">The app's settings.</param>
     private static TrueLayerOpenBankingConfiguration ReadTrueLayerConfiguration(IConfiguration configuration) => new()
     {
-        BaseAuthUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseAuthUrl)!,
-        BaseDataUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseDataUrl)!,
-        AuthRedirectUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerAuthRedirectUrl)!,
-        ClientId = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientId)!,
-        ClientSecret = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientSecret)!,
+        BaseAuthUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseAuthUrl),
+        BaseDataUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseDataUrl),
+        AuthRedirectUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerAuthRedirectUrl),
+        ClientId = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientId),
+        ClientSecret = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientSecret),
         PublicIpAddress = configuration.GetValue<string>(FinTrackEnvironment.PublicIpAddress) ?? string.Empty
     };
 
     /// <summary>
-    /// Registers a TrueLayer client with its own standard resilience handler in place of the service defaults' one. It
-    /// waits <see cref="TooManyRequestsDelay"/> before retrying a 429, rather than the few seconds it waits by default.
+    /// Enable Banking's settings, from the <c>OPEN_BANKING_ENABLE_BANKING_*</c> environment variables. The private key
+    /// is read from its file now, so a wrong path stops FinTrack starting rather than the first connection.
+    /// </summary>
+    /// <param name="configuration">The app's settings.</param>
+    /// <exception cref="InvalidOperationException">The private key's file can't be read.</exception>
+    public static EnableBankingConfiguration ReadEnableBankingConfiguration(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        string? privateKeyPath = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingPrivateKeyPath);
+        string? privateKeyPem = null;
+        if (!string.IsNullOrWhiteSpace(privateKeyPath))
+        {
+            try
+            {
+                privateKeyPem = File.ReadAllText(privateKeyPath);
+            }
+            catch (IOException exception)
+            {
+                throw new InvalidOperationException(
+                    $"Enable Banking's private key can't be read from {privateKeyPath}.", exception);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                throw new InvalidOperationException(
+                    $"Enable Banking's private key can't be read from {privateKeyPath}.", exception);
+            }
+        }
+
+        string countries = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingCountries) ?? string.Empty;
+
+        return new EnableBankingConfiguration
+        {
+            ApplicationId = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingApplicationId),
+            PrivateKeyPem = privateKeyPem,
+            AuthRedirectUrl = configuration.GetValue<Uri>(FinTrackEnvironment.EnableBankingAuthRedirectUrl),
+            Countries = [.. countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static x => x.ToUpperInvariant())]
+        };
+    }
+
+    /// <summary>
+    /// Registers an aggregator's client with its own standard resilience handler in place of the service defaults'
+    /// one. It waits <see cref="TooManyRequestsDelay"/> before retrying a 429, rather than the few seconds it waits by
+    /// default.
     /// </summary>
     /// <param name="services">The app's services.</param>
     /// <param name="clientName">The client's name.</param>
@@ -161,7 +210,7 @@ public static class OpenBankingExtensions
     /// pipeline are named <c>-standard</c> whichever client uses it. A handler added on the named client goes by
     /// <c>{clientName}-standard</c> and keeps its own retry and circuit breaker state.
     /// </remarks>
-    private static IHttpStandardResiliencePipelineBuilder AddTrueLayerClient(
+    private static IHttpStandardResiliencePipelineBuilder AddAggregatorClient(
         IServiceCollection services, string clientName)
     {
         IHttpClientBuilder client = services.AddHttpClient(clientName);

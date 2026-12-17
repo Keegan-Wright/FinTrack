@@ -758,15 +758,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         Func<HttpRequestMessage, Task<HttpResponseMessage>> responseFactory,
         ILogger<TrueLayerApiService>? logger = null)
     {
-        var configuration = new TrueLayerOpenBankingConfiguration
-        {
-            BaseAuthUrl = new Uri("https://auth.example.com/"),
-            BaseDataUrl = new Uri("https://data.example.com/"),
-            AuthRedirectUrl = new Uri("https://localhost/callback"),
-            ClientId = "client-id",
-            ClientSecret = "client-secret",
-            PublicIpAddress = "127.0.0.1"
-        };
+        TrueLayerOpenBankingConfiguration configuration = TestOpenBankingConfiguration.TrueLayer;
 
         HttpClient client = new(new FakeHttpMessageHandler(responseFactory));
         var clientFactory = new FakeHttpClientFactory(client);

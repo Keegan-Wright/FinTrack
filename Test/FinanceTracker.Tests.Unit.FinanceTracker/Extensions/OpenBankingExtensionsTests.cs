@@ -3,9 +3,12 @@ using System.Net;
 using System.Threading.RateLimiting;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Extensions;
+using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.OpenBanking.EnableBanking;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker.Extensions;
@@ -138,7 +141,8 @@ public class OpenBankingExtensionsTests
     [Test]
     [Arguments(TrueLayerApiService.StandardHttpClientName)]
     [Arguments(TrueLayerApiService.DataHttpClientName)]
-    public async Task AddOpenBanking_BothClientsWaitLongerBeforeRetryingTooManyRequests(string clientName)
+    [Arguments(EnableBankingApiService.HttpClientName)]
+    public async Task AddOpenBanking_EveryClientWaitsLongerBeforeRetryingTooManyRequests(string clientName)
     {
         // Arrange
         StubTrueLayerHandler trueLayer =
@@ -207,6 +211,71 @@ public class OpenBankingExtensionsTests
         await Assert.That(trueLayer.Calls).IsEqualTo(3);
     }
 
+    [Test]
+    public async Task ReadEnableBankingConfiguration_AllSet_IsConfiguredWithTheKeyFromItsFile()
+    {
+        // Arrange
+        string keyPath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(keyPath, "-----BEGIN PRIVATE KEY-----");
+            IConfiguration configuration = Configuration(new Dictionary<string, string?>
+            {
+                [FinTrackEnvironment.EnableBankingApplicationId] = "application",
+                [FinTrackEnvironment.EnableBankingPrivateKeyPath] = keyPath,
+                [FinTrackEnvironment.EnableBankingAuthRedirectUrl] = "https://localhost/callback",
+                [FinTrackEnvironment.EnableBankingCountries] = "fi, se,,"
+            });
+
+            // Act
+            EnableBankingConfiguration enableBanking =
+                OpenBankingExtensions.ReadEnableBankingConfiguration(configuration);
+
+            // Assert
+            using (Assert.Multiple())
+            {
+                await Assert.That(enableBanking.IsConfigured).IsTrue();
+                await Assert.That(enableBanking.PrivateKeyPem).IsEqualTo("-----BEGIN PRIVATE KEY-----");
+                await Assert.That(enableBanking.Countries).IsEquivalentTo(["FI", "SE"]);
+                await Assert.That(enableBanking.BaseUrl).IsEqualTo(EnableBankingConfiguration.DefaultBaseUrl);
+            }
+        }
+        finally
+        {
+            File.Delete(keyPath);
+        }
+    }
+
+    [Test]
+    public async Task ReadEnableBankingConfiguration_NothingSet_IsntConfigured()
+    {
+        // Act
+        EnableBankingConfiguration enableBanking =
+            OpenBankingExtensions.ReadEnableBankingConfiguration(Configuration([]));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(enableBanking.IsConfigured).IsFalse();
+            await Assert.That(enableBanking.Countries).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task ReadEnableBankingConfiguration_KeyFileMissing_Throws()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.EnableBankingPrivateKeyPath] =
+                Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}", "missing.pem")
+        });
+
+        // Act & Assert
+        await Assert.That(() => OpenBankingExtensions.ReadEnableBankingConfiguration(configuration))
+            .Throws<InvalidOperationException>();
+    }
+
     private static readonly Uri TrueLayerUrl = new("https://truelayer.test/data/v1/me");
 
     /// <summary>
@@ -231,6 +300,9 @@ public class OpenBankingExtensionsTests
 
         return builder.Services.BuildServiceProvider();
     }
+
+    private static IConfiguration Configuration(Dictionary<string, string?> values) =>
+        new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 
     private static async Task WaitForCallsAsync(StubTrueLayerHandler trueLayer, int calls)
     {

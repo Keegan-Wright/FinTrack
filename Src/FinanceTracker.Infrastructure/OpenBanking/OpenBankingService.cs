@@ -92,8 +92,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
 
     /// <inheritdoc/>
     public Task<string> BuildAuthUrlAsync(ProviderSetupUrl setupProvider, CancellationToken cancellationToken) =>
-        Task.FromResult(_bankAggregators.For(ConnectThrough)
-            .BuildAuthUrl(setupProvider.ProviderIds, setupProvider.Scopes));
+        _bankAggregators.For(ConnectThrough)
+            .GetAuthUrlAsync(setupProvider.ProviderIds, setupProvider.Scopes, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<bool> AddVendorViaAccessCodeAsync(AddVendor addVendor, CancellationToken cancellationToken)
