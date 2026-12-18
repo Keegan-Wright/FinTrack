@@ -27,9 +27,9 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     private const string InterestCategory = "INTEREST";
 
     /// <summary>
-    /// The category of one brought in from a file, as files don't say, in the provider's own words for that.
+    /// The category of one whose source gives none, such as a file or Enable Banking, in TrueLayer's words for that.
     /// </summary>
-    private const string ImportedCategory = "UNKNOWN";
+    public const string UnknownCategory = "UNKNOWN";
 
     /// <summary>
     /// The longest <see cref="Note"/>.
@@ -438,7 +438,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         DateTime occurredAt = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), timeZone);
 
-        TransactionDetails details = new(externalId, description, type, ImportedCategory, amount, account.Currency,
+        TransactionDetails details = new(externalId, description, type, UnknownCategory, amount, account.Currency,
             occurredAt, IsPending: false, ProviderClassifications: [],
             new TransactionMetadata(reference, null, null, null, null), LabelledAsTransfer: false);
 

@@ -11,11 +11,15 @@ public sealed class BankAggregators : IBankAggregators
 {
     private readonly Dictionary<BankAggregator, IBankAggregator> _aggregators;
 
-    /// <param name="aggregators">Every aggregator FinTrack has.</param>
+    /// <param name="aggregators">Every aggregator FinTrack has, only those set up are used.</param>
     public BankAggregators(IEnumerable<IBankAggregator> aggregators)
     {
-        _aggregators = aggregators.ToDictionary(static x => x.Kind);
+        _aggregators = aggregators.Where(static x => x.IsConfigured).ToDictionary(static x => x.Kind);
+        Configured = [.. _aggregators.Keys.Order()];
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<BankAggregator> Configured { get; }
 
     /// <inheritdoc/>
     public IBankAggregator For(BankAggregator kind)
@@ -25,6 +29,6 @@ public sealed class BankAggregators : IBankAggregators
             return aggregator;
         }
 
-        throw new InvalidOperationException($"There's no aggregator for {kind}.");
+        throw new InvalidOperationException($"{kind} isn't set up.");
     }
 }

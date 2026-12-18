@@ -121,6 +121,30 @@ if (!string.IsNullOrEmpty(builder.Configuration["Backups:Path"]))
                 .WithDescription("The backup key ring's id new values are encrypted with, e.g. 1."));
 }
 
+// Enable Banking is optional, only wired up when an application id is configured. Its other values are then asked for
+// like the required ones
+if (!string.IsNullOrEmpty(builder.Configuration["OpenBanking:EnableBanking:ApplicationId"]))
+{
+    finTrack
+        .WithEnvironment(FinTrackEnvironment.EnableBankingApplicationId,
+            builder.AddParameterFromConfiguration("EnableBanking-Application-Id",
+                "OpenBanking:EnableBanking:ApplicationId"))
+        .WithEnvironment(FinTrackEnvironment.EnableBankingPrivateKeyPath,
+            builder.AddParameterFromConfiguration("EnableBanking-Private-Key-Path",
+                    "OpenBanking:EnableBanking:PrivateKeyPath")
+                .WithDescription("The path to the private key your registered Enable Banking certificate is for."))
+        .WithEnvironment(FinTrackEnvironment.EnableBankingAuthRedirectUrl,
+            builder.AddParameterFromConfiguration("EnableBanking-Auth-Redirect-Url",
+                    "OpenBanking:EnableBanking:AuthRedirectUrl")
+                .WithDescription("Where Enable Banking sends people back to after connecting a bank."));
+
+    if (!string.IsNullOrEmpty(builder.Configuration["OpenBanking:EnableBanking:Countries"]))
+    {
+        finTrack.WithEnvironment(FinTrackEnvironment.EnableBankingCountries,
+            builder.Configuration["OpenBanking:EnableBanking:Countries"]);
+    }
+}
+
 #if FINTRACK_AI
 // Ollama for the AI module, on this machine's GPU when it has one
 finTrack.WithOllama(builder);

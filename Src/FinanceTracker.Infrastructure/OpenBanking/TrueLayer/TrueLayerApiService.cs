@@ -33,6 +33,31 @@ public class TrueLayerApiService : ITrueLayerApiService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<TrueLayerApiService> _logger;
 
+    /// <summary>
+    /// FinTrack's client id at TrueLayer.
+    /// </summary>
+    private string ClientId => _trueLayerOpenBankingConfiguration.ClientId ?? throw NotConfigured();
+
+    /// <summary>
+    /// FinTrack's client secret at TrueLayer.
+    /// </summary>
+    private string ClientSecret => _trueLayerOpenBankingConfiguration.ClientSecret ?? throw NotConfigured();
+
+    /// <summary>
+    /// TrueLayer's auth API.
+    /// </summary>
+    private Uri BaseAuthUrl => _trueLayerOpenBankingConfiguration.BaseAuthUrl ?? throw NotConfigured();
+
+    /// <summary>
+    /// TrueLayer's data API.
+    /// </summary>
+    private Uri BaseDataUrl => _trueLayerOpenBankingConfiguration.BaseDataUrl ?? throw NotConfigured();
+
+    /// <summary>
+    /// Where TrueLayer sends the user back to.
+    /// </summary>
+    private Uri AuthRedirectUrl => _trueLayerOpenBankingConfiguration.AuthRedirectUrl ?? throw NotConfigured();
+
     /// <param name="trueLayerOpenBankingConfiguration">TrueLayer's settings.</param>
     /// <param name="httpClientFactory">Makes the API's client.</param>
     /// <param name="timeProvider">The clock.</param>
@@ -56,12 +81,12 @@ public class TrueLayerApiService : ITrueLayerApiService
         List<KeyValuePair<string, string>> formData =
         [
             new("grant_type", "authorization_code"),
-            new("client_id", _trueLayerOpenBankingConfiguration.ClientId),
+            new("client_id", ClientId),
             new("client_secret",
-                _trueLayerOpenBankingConfiguration.ClientSecret.ToString()),
+                ClientSecret),
 
             new("redirect_uri",
-                _trueLayerOpenBankingConfiguration.AuthRedirectUrl.ToString()),
+                AuthRedirectUrl.ToString()),
             new("code", vendorAccessCode)
         ];
 
@@ -85,9 +110,9 @@ public class TrueLayerApiService : ITrueLayerApiService
         List<KeyValuePair<string, string>> formData =
         [
             new("grant_type", "refresh_token"),
-            new("client_id", _trueLayerOpenBankingConfiguration.ClientId),
+            new("client_id", ClientId),
             new("client_secret",
-                _trueLayerOpenBankingConfiguration.ClientSecret.ToString()),
+                ClientSecret),
             new("refresh_token", refreshToken)
         ];
 
@@ -110,7 +135,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         var request = new ExternalOpenBankingReauthenticationRequest
         {
             RefreshToken = refreshToken,
-            RedirectUri = _trueLayerOpenBankingConfiguration.AuthRedirectUrl.ToString()
+            RedirectUri = AuthRedirectUrl.ToString()
         };
 
         HttpResponseMessage response = await httpClient.PostAsJsonAsync("v1/reauthuri", request, cancellationToken);
@@ -298,7 +323,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         using HttpClient httpClient = await BuildStandardHttpClient();
 
         HttpResponseMessage response =
-            await httpClient.GetAsync($"api/providers?client_id={_trueLayerOpenBankingConfiguration.ClientId}",
+            await httpClient.GetAsync($"api/providers?client_id={ClientId}",
                 cancellationToken);
 
         // The list is cached, a failure has to throw rather than read as no providers
@@ -319,15 +344,15 @@ public class TrueLayerApiService : ITrueLayerApiService
     {
         StringBuilder sb = new();
 
-        sb.Append(_trueLayerOpenBankingConfiguration.BaseAuthUrl);
+        sb.Append(BaseAuthUrl);
         sb.Append(CultureInfo.CurrentCulture,
-            $"?response_type=code&client_id={_trueLayerOpenBankingConfiguration.ClientId}");
+            $"?response_type=code&client_id={ClientId}");
         sb.Append('&');
         sb.Append(CultureInfo.CurrentCulture, $"scope={Uri.EscapeDataString(string.Join(" ", scopes))}");
         sb.Append(Uri.EscapeDataString(" "));
 
 
-        sb.Append(CultureInfo.CurrentCulture, $"&redirect_uri={_trueLayerOpenBankingConfiguration.AuthRedirectUrl}");
+        sb.Append(CultureInfo.CurrentCulture, $"&redirect_uri={AuthRedirectUrl}");
         sb.Append(CultureInfo.CurrentCulture, $"&providers={Uri.EscapeDataString(string.Join(" ", providerIds))}");
 
         sb.Append(Uri.EscapeDataString(" "));
@@ -368,14 +393,14 @@ public class TrueLayerApiService : ITrueLayerApiService
     /// A client for TrueLayer's auth API.
     /// </summary>
     private Task<HttpClient> BuildStandardHttpClient() =>
-        BuildHttpClient(StandardHttpClientName, _trueLayerOpenBankingConfiguration.BaseAuthUrl, null);
+        BuildHttpClient(StandardHttpClientName, BaseAuthUrl, null);
 
     /// <summary>
     /// A client for TrueLayer's data API, signed in with <paramref name="authToken"/>.
     /// </summary>
     /// <param name="authToken">The connection's access token.</param>
     private Task<HttpClient> BuildDataHttpClient(string authToken) =>
-        BuildHttpClient(DataHttpClientName, _trueLayerOpenBankingConfiguration.BaseDataUrl, authToken);
+        BuildHttpClient(DataHttpClientName, BaseDataUrl, authToken);
 
     /// <summary>
     /// A named client for <paramref name="baseUrl"/>, with the user's address header TrueLayer asks for.
@@ -451,4 +476,9 @@ public class TrueLayerApiService : ITrueLayerApiService
 
         return "none";
     }
+
+    /// <summary>
+    /// Thrown when TrueLayer is used without its settings, which it's only offered once they're set.
+    /// </summary>
+    private static InvalidOperationException NotConfigured() => new("TrueLayer isn't set up.");
 }

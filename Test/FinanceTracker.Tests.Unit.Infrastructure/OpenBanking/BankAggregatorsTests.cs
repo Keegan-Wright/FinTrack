@@ -1,4 +1,5 @@
 using FinanceTracker.Domain.OpenBanking.Connections;
+using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using NSubstitute;
@@ -11,7 +12,8 @@ public class BankAggregatorsTests
     public async Task For_AKindItHas_GivesThatAggregator()
     {
         // Arrange
-        TrueLayerAggregator trueLayer = new(Substitute.For<ITrueLayerApiService>());
+        TrueLayerAggregator trueLayer =
+            new(Substitute.For<ITrueLayerApiService>(), TestOpenBankingConfiguration.TrueLayer);
         BankAggregators subject = new([trueLayer]);
 
         // Act
@@ -32,5 +34,38 @@ public class BankAggregatorsTests
 
         // Assert
         await Assert.That(Find).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task For_AKindNotSetUp_Throws()
+    {
+        // Arrange, TrueLayer without its settings
+        TrueLayerAggregator trueLayer = new(Substitute.For<ITrueLayerApiService>(),
+            new TrueLayerOpenBankingConfiguration { PublicIpAddress = string.Empty });
+        BankAggregators subject = new([trueLayer]);
+
+        // Act
+        IBankAggregator Find() => subject.For(BankAggregator.TrueLayer);
+
+        // Assert
+        await Assert.That(Find).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task Configured_ListsOnlyTheAggregatorsSetUp()
+    {
+        // Arrange
+        IBankAggregator trueLayer = Substitute.For<IBankAggregator>();
+        trueLayer.Kind.Returns(BankAggregator.TrueLayer);
+        trueLayer.IsConfigured.Returns(false);
+        IBankAggregator enableBanking = Substitute.For<IBankAggregator>();
+        enableBanking.Kind.Returns(BankAggregator.EnableBanking);
+        enableBanking.IsConfigured.Returns(true);
+
+        // Act
+        BankAggregators subject = new([trueLayer, enableBanking]);
+
+        // Assert
+        await Assert.That(subject.Configured).IsEquivalentTo([BankAggregator.EnableBanking]);
     }
 }

@@ -23,15 +23,22 @@ public sealed class TrueLayerAggregator : IBankAggregator
     private const string CardsScope = "cards";
 
     private readonly ITrueLayerApiService _trueLayerApiService;
+    private readonly TrueLayerOpenBankingConfiguration _trueLayerOpenBankingConfiguration;
 
     /// <param name="trueLayerApiService">Calls TrueLayer.</param>
-    public TrueLayerAggregator(ITrueLayerApiService trueLayerApiService)
+    /// <param name="trueLayerOpenBankingConfiguration">TrueLayer's settings.</param>
+    public TrueLayerAggregator(ITrueLayerApiService trueLayerApiService,
+        TrueLayerOpenBankingConfiguration trueLayerOpenBankingConfiguration)
     {
         _trueLayerApiService = trueLayerApiService;
+        _trueLayerOpenBankingConfiguration = trueLayerOpenBankingConfiguration;
     }
 
     /// <inheritdoc/>
     public BankAggregator Kind => BankAggregator.TrueLayer;
+
+    /// <inheritdoc/>
+    public bool IsConfigured => _trueLayerOpenBankingConfiguration.IsConfigured;
 
     /// <inheritdoc/>
     public async IAsyncEnumerable<OpenBankingProvider> GetBanksAsync(
@@ -45,8 +52,9 @@ public sealed class TrueLayerAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
-    public string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes) =>
-        _trueLayerApiService.BuildAuthUrl(providerIds, scopes);
+    public Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(_trueLayerApiService.BuildAuthUrl(providerIds, scopes));
 
     /// <inheritdoc/>
     public async Task<AggregatorTokens> ExchangeCodeAsync(string accessCode, CancellationToken cancellationToken)

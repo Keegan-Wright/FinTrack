@@ -18,6 +18,11 @@ public interface IBankAggregator
     BankAggregator Kind { get; }
 
     /// <summary>
+    /// Whether its settings are filled in. Banks are only offered and synced through it once they are.
+    /// </summary>
+    bool IsConfigured { get; }
+
+    /// <summary>
     /// The banks that can be connected.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -28,7 +33,10 @@ public interface IBankAggregator
     /// </summary>
     /// <param name="providerIds">The banks to offer.</param>
     /// <param name="scopes">What to ask the user to share.</param>
-    string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes);
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="ArgumentException">The aggregator can't offer those banks together.</exception>
+    Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Exchanges the code a bank gave back, once the user consented, for tokens.
