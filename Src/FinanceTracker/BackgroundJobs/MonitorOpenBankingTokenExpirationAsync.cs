@@ -57,7 +57,7 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
     }
 
     /// <summary>
-    /// Revokes the active token of each connection whose consent has ended.
+    /// Revokes the active token of each authorisation whose consent has ended.
     /// </summary>
     /// <param name="activity">The job's span, noting each connection.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -67,15 +67,17 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
 
         DateTime now = _timeProvider.UtcNow;
         List<BankConnection> lapsedConnections = await dbContext.BankConnections
-            .Where(x => x.ConsentExpiresAt <= now && x.AccessTokens.Any(t => t.RevokedAt == null))
-            .Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))
+            .Where(x => x.Authorisations.Any(a =>
+                a.ConsentExpiresAt <= now && a.AccessTokens.Any(t => t.RevokedAt == null)))
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))
             .ToListAsync(cancellationToken);
 
         foreach (BankConnection connection in lapsedConnections)
         {
             activity?.AddEvent(new ActivityEvent(
                 $"Consent lapsed for connection {connection.Id} of user {connection.UserId}"));
-            connection.RevokeActiveToken(now);
+            connection.RevokeLapsed(now);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -98,7 +100,8 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
 
             // A user an admin has locked isn't told, they couldn't sign in to reconnect
             owners = await dbContext.BankConnections
-                .Where(x => x.ConsentExpiresAt <= warnFrom && x.ConsentExpiresAt > endedSince)
+                .Where(x => x.Authorisations.Max(a => a.ConsentExpiresAt) <= warnFrom
+                            && x.Authorisations.Max(a => a.ConsentExpiresAt) > endedSince)
                 .Where(x => !dbContext.Users.Any(u =>
                     u.Id == x.UserId && u.LockoutEnd == FinanceTrackerUser.LockedByAdminUntil))
                 .Select(static x => x.UserId)

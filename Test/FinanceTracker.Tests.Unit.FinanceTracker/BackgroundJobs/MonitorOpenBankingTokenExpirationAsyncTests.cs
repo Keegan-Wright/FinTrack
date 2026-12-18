@@ -41,8 +41,8 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.ActiveToken).IsNull();
-            await Assert.That(connection.AccessTokens.Single().RevokedAt!.Value).IsGreaterThanOrEqualTo(before);
+            await Assert.That(connection.Syncing.ActiveToken).IsNull();
+            await Assert.That(connection.Syncing.AccessTokens.Single().RevokedAt!.Value).IsGreaterThanOrEqualTo(before);
         }
     }
 
@@ -62,7 +62,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
 
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
-        await Assert.That(connection.ActiveToken).IsNotNull();
+        await Assert.That(connection.Syncing.ActiveToken).IsNotNull();
     }
 
     [Test]
@@ -84,7 +84,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
 
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
-        await Assert.That(connection.AccessTokens.Single().RevokedAt).IsEqualTo(revokedAt);
+        await Assert.That(connection.Syncing.AccessTokens.Single().RevokedAt).IsEqualTo(revokedAt);
     }
 
     [Test]
@@ -110,9 +110,9 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That((await LoadConnectionAsync("lapsed")).ActiveToken).IsNull();
-            await Assert.That((await LoadConnectionAsync("their-lapsed")).ActiveToken).IsNull();
-            await Assert.That((await LoadConnectionAsync("valid")).ActiveToken).IsNotNull();
+            await Assert.That((await LoadConnectionAsync("lapsed")).Syncing.ActiveToken).IsNull();
+            await Assert.That((await LoadConnectionAsync("their-lapsed")).Syncing.ActiveToken).IsNull();
+            await Assert.That((await LoadConnectionAsync("valid")).Syncing.ActiveToken).IsNotNull();
         }
     }
 
@@ -136,8 +136,8 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(2);
-            await Assert.That(connection.AccessTokens.All(x => x.IsRevoked)).IsTrue();
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(2);
+            await Assert.That(connection.Syncing.AccessTokens.All(x => x.IsRevoked)).IsTrue();
         }
     }
 
@@ -192,7 +192,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.ConnectionMappings[connectionName];
-        return await context.BankConnections.Include(x => x.AccessTokens)
+        return await context.BankConnections.Include(x => x.Authorisations).ThenInclude(x => x.AccessTokens)
             .SingleAsync(x => x.Id == id, CancellationToken);
     }
 

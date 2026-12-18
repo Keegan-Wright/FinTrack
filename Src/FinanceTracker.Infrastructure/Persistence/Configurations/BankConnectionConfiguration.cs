@@ -15,24 +15,20 @@ internal sealed class BankConnectionConfiguration : AggregateRootConfiguration<B
     {
         builder.ToTable("BankConnections");
 
-        string providerBlindIndex = builder.HasBlindIndex(x => x.ExternalProviderId);
-        builder.HasIndex(nameof(BankConnection.UserId), providerBlindIndex).IsUnique();
-
-        builder.Property(x => x.ExternalProviderId).Encrypted();
         builder.Property(x => x.Name).Encrypted();
-        builder.Property(x => x.AccessCode).Encrypted();
         builder.Property(x => x.Logo).Encrypted();
 
-        builder.Property(x => x.Scopes).HasField("_scopes").Encrypted();
+        // Not personal, so left plain. Connections made before there was a choice sync through TrueLayer
+        builder.Property(x => x.SyncsThrough).HasConversion<string>().HasDefaultValue(BankAggregator.TrueLayer);
 
-        builder.Property(x => x.Aggregator).HasConversion<string>().HasDefaultValue(BankAggregator.TrueLayer);
-
-        builder.HasMany(x => x.AccessTokens)
+        builder.HasMany(x => x.Authorisations)
             .WithOne()
             .HasForeignKey("ConnectionId")
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(x => x.AccessTokens).HasField("_accessTokens");
+        // Its consent is theirs, so they come with it. Their tokens don't, see the remarks on BankConnection
+        builder.Navigation(x => x.Authorisations).HasField("_authorisations").AutoInclude();
 
-        builder.Ignore(x => x.ActiveToken);
+        builder.Ignore(x => x.Syncing);
+        builder.Ignore(x => x.ConsentExpiresAt);
     }
 }

@@ -58,7 +58,8 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
     [Test]
     [Arguments(typeof(SavingsGoal), nameof(SavingsGoal.Name))]
     [Arguments(typeof(SavingsGoal), nameof(SavingsGoal.Saved))]
-    [Arguments(typeof(BankConnection), nameof(BankConnection.AccessCode))]
+    [Arguments(typeof(BankAuthorisation), nameof(BankAuthorisation.AccessCode))]
+    [Arguments(typeof(BankAuthorisation), nameof(BankAuthorisation.ExternalProviderId))]
     [Arguments(typeof(BankConnection), nameof(BankConnection.Logo))]
     [Arguments(typeof(AccessToken), nameof(AccessToken.Token))]
     [Arguments(typeof(AccessToken), nameof(AccessToken.RefreshToken))]
@@ -76,8 +77,8 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
     }
 
     [Test]
-    [Arguments(typeof(BankConnection), nameof(BankConnection.ConsentGrantedAt))]
-    [Arguments(typeof(BankConnection), nameof(BankConnection.ConsentExpiresAt))]
+    [Arguments(typeof(BankAuthorisation), nameof(BankAuthorisation.ConsentGrantedAt))]
+    [Arguments(typeof(BankAuthorisation), nameof(BankAuthorisation.ConsentExpiresAt))]
     [Arguments(typeof(AccessToken), nameof(AccessToken.ExpiresAt))]
     [Arguments(typeof(AccessToken), nameof(AccessToken.RevokedAt))]
     public async Task Model_QueriedProperties_AreNotEncrypted(Type entityType, string propertyName)
@@ -93,7 +94,7 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
     }
 
     [Test]
-    [Arguments(typeof(BankConnection), nameof(BankConnection.Scopes))]
+    [Arguments(typeof(BankAuthorisation), nameof(BankAuthorisation.Scopes))]
     [Arguments(typeof(BankTransaction), nameof(BankTransaction.ProviderClassifications))]
     public async Task Model_EncryptedCollections_CompareByElements(Type entityType, string propertyName)
     {

@@ -56,9 +56,13 @@ public sealed class ConsentNotices : ServiceBase<ConsentNotices>, IConsentNotice
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
+            // A connection stops syncing when the last of its consents ends
             connections = (await context.BankConnections.OwnedBy(UserId)
+                    .Select(static x => new
+                    {
+                        x.Id, x.Name, ConsentExpiresAt = x.Authorisations.Max(a => a.ConsentExpiresAt)
+                    })
                     .Where(x => x.ConsentExpiresAt <= warnFrom && x.ConsentExpiresAt > endedSince)
-                    .Select(static x => new { x.Id, x.Name, x.ConsentExpiresAt })
                     .ToListAsync(cancellationToken))
                 .Select(static x => (x.Id, x.Name, x.ConsentExpiresAt))
                 .ToList();

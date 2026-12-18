@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Balances;
+using FinanceTracker.Domain.OpenBanking.Connections;
 
 namespace FinanceTracker.Domain.OpenBanking.Accounts;
 
@@ -12,6 +13,7 @@ public sealed class BankAccount : AggregateRoot
 {
     private readonly List<StandingOrder> _standingOrders = [];
     private readonly List<DirectDebit> _directDebits = [];
+    private readonly List<BankAccountLink> _links = [];
 
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
@@ -22,20 +24,21 @@ public sealed class BankAccount : AggregateRoot
 
     /// <param name="userId">The user it belongs to.</param>
     /// <param name="connectionId">The bank connection it comes through.</param>
-    /// <param name="externalId">The provider's id for it.</param>
+    /// <param name="externalId">The aggregator's id for it.</param>
     /// <param name="accountType">What the provider says it is, e.g. a current or savings account.</param>
     /// <param name="displayName">The name the provider gives it.</param>
     /// <param name="currency">Its currency code, e.g. GBP.</param>
     /// <param name="kind">Whether it's an account or a card.</param>
+    /// <param name="aggregator">The aggregator <paramref name="externalId"/> is from.</param>
     public BankAccount(Guid userId, Guid connectionId, string externalId, string accountType, string displayName,
-        string currency, BankAccountKind kind = BankAccountKind.Account) : base(userId)
+        string currency, BankAccountKind kind = BankAccountKind.Account,
+        BankAggregator aggregator = BankAggregator.TrueLayer) : base(userId)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(connectionId, Guid.Empty);
-        ArgumentException.ThrowIfNullOrWhiteSpace(externalId);
 
         ConnectionId = connectionId;
-        ExternalId = externalId;
         Kind = kind;
+        Link(aggregator, externalId);
         UpdateDetails(accountType, displayName, currency);
     }
 
@@ -45,9 +48,15 @@ public sealed class BankAccount : AggregateRoot
     public Guid ConnectionId { get; private set; }
 
     /// <summary>
-    /// The provider's id for it.
+    /// Its id with each aggregator its bank is authorised through, see <see cref="ExternalIdThrough"/>.
     /// </summary>
-    public string ExternalId { get; private set; }
+    public IReadOnlyCollection<BankAccountLink> Links => _links.AsReadOnly();
+
+    /// <summary>
+    /// The aggregator its transactions last synced through, null before they first have. When a sync goes through
+    /// another, what it fetches again has that aggregator's ids, so it's matched to what's stored by day and amount.
+    /// </summary>
+    public BankAggregator? TransactionsSyncedThrough { get; private set; }
 
     /// <summary>
     /// Whether it's an account or a card.
@@ -122,6 +131,34 @@ public sealed class BankAccount : AggregateRoot
     /// Its direct debits as of the last sync.
     /// </summary>
     public IReadOnlyCollection<DirectDebit> DirectDebits => _directDebits.AsReadOnly();
+
+    /// <summary>
+    /// Its id with <paramref name="aggregator"/>, null when it hasn't been seen through it.
+    /// </summary>
+    /// <param name="aggregator">The aggregator.</param>
+    public string? ExternalIdThrough(BankAggregator aggregator) =>
+        _links.SingleOrDefault(x => x.Aggregator == aggregator)?.ExternalId;
+
+    /// <summary>
+    /// Records its id with <paramref name="aggregator"/>. One it already has an id with keeps it.
+    /// </summary>
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="externalId">The aggregator's id for it.</param>
+    public void Link(BankAggregator aggregator, string externalId)
+    {
+        if (ExternalIdThrough(aggregator) is not null)
+        {
+            return;
+        }
+
+        _links.Add(new BankAccountLink(aggregator, externalId));
+    }
+
+    /// <summary>
+    /// Records the aggregator its transactions synced through, see <see cref="TransactionsSyncedThrough"/>.
+    /// </summary>
+    /// <param name="aggregator">The aggregator.</param>
+    public void RecordTransactionsSyncedThrough(BankAggregator aggregator) => TransactionsSyncedThrough = aggregator;
 
     /// <summary>
     /// Takes in the details the provider reports for it.

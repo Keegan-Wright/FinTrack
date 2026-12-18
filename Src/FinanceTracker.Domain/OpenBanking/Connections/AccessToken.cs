@@ -3,7 +3,7 @@ using FinanceTracker.Domain.Common;
 namespace FinanceTracker.Domain.OpenBanking.Connections;
 
 /// <summary>
-/// A single token issued for a <see cref="BankConnection"/>.
+/// A single token issued under a <see cref="BankAuthorisation"/>.
 /// </summary>
 public sealed class AccessToken : Entity
 {

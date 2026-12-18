@@ -27,12 +27,24 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     protected ITrueLayerApiService OpenBankingApi { get; } = Substitute.For<ITrueLayerApiService>();
 
     /// <summary>
-    /// TrueLayer, the only aggregator, over the fake API.
+    /// A second aggregator, standing in for one a bank can also be authorised through. Gives nothing until a test
+    /// says otherwise, see <see cref="GivenOtherAggregatorReturns"/>.
     /// </summary>
-    protected IBankAggregators BankAggregators => new BankAggregators([new TrueLayerAggregator(OpenBankingApi)]);
+    protected IBankAggregator OtherAggregator { get; } = Substitute.For<IBankAggregator>();
+
+    /// <summary>
+    /// TrueLayer over the fake API, and <see cref="OtherAggregator"/>.
+    /// </summary>
+    protected IBankAggregators BankAggregators =>
+        new BankAggregators([new TrueLayerAggregator(OpenBankingApi), OtherAggregator]);
 
     [Before(Test)]
-    public void SetupApi() => GivenProviderReturns();
+    public void SetupApi()
+    {
+        GivenProviderReturns();
+        OtherAggregator.Kind.Returns(BankAggregator.EnableBanking);
+        GivenOtherAggregatorReturns();
+    }
 
     protected Task<TestingScenario> SeedAccountAsync(ExternalOpenBankingAccount externalAccount,
         TimeSpan authenticatedAgo = default) =>
@@ -128,6 +140,29 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
                 { Results = (pendingTransactions ?? []).ToAsyncEnumerable() });
     }
 
+    /// <summary>
+    /// Sets what <see cref="OtherAggregator"/> returns for every account, nothing when omitted. It has no cards,
+    /// standing orders or direct debits.
+    /// </summary>
+    protected void GivenOtherAggregatorReturns(AggregatorAccount[]? accounts = null,
+        TransactionDetails[]? transactions = null)
+    {
+        OtherAggregator.GetAccountsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => (accounts ?? []).ToList());
+        OtherAggregator.GetCardsAsync(Arg.Any<BankAuthorisation>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new List<AggregatorCard>());
+        OtherAggregator.GetBalancesAsync(Arg.Any<BankAccount>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new List<AccountBalance>());
+        OtherAggregator.GetTransactionsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
+            Arg.Any<CancellationToken>()).Returns(_ => (transactions ?? []).ToList());
+        OtherAggregator.GetPendingTransactionsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(_ => new List<TransactionDetails>());
+        OtherAggregator.GetStandingOrdersAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(_ => new List<StandingOrderDetails>());
+        OtherAggregator.GetDirectDebitsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(_ => new List<DirectDebitDetails>());
+    }
+
     protected async Task<List<BankAccount>> LoadAccountsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
@@ -153,7 +188,9 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.ConnectionMappings[connectionName];
-        return await context.BankConnections.Include(x => x.AccessTokens)
+        return await context.BankConnections
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
             .SingleAsync(x => x.Id == id, CancellationToken);
     }
 

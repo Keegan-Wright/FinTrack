@@ -78,10 +78,10 @@ public interface IBankAggregator
     /// <summary>
     /// The connection's credit and charge cards, none without asking when its consent doesn't cover them.
     /// </summary>
-    /// <param name="connection">The connection.</param>
+    /// <param name="authorisation">The consent it goes through.</param>
     /// <param name="accessToken">The connection's access token.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    Task<List<AggregatorCard>> GetCardsAsync(BankConnection connection, string accessToken,
+    Task<List<AggregatorCard>> GetCardsAsync(BankAuthorisation authorisation, string accessToken,
         CancellationToken cancellationToken);
 
     /// <summary>

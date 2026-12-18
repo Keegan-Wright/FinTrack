@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217093343_BankConnectionAggregator";
+    public override string LastMigrationId => "20261217113243_BankAuthorisations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1684,10 +1684,6 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<string>("ExternalId")
-                    .IsRequired()
-                    .HasColumnType("text");
-
                 b.Property<string>("HistoryBackfilled")
                     .IsRequired()
                     .HasColumnType("text")
@@ -1714,6 +1710,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SavingsChosen")
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("TransactionsSyncedThrough")
+                    .HasColumnType("text");
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -1799,12 +1798,46 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("ConnectionId");
+
                 b.HasIndex("UserId");
 
-                b.HasIndex("ConnectionId", "ExternalId")
+                b.ToTable("BankAccounts");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Accounts.BankAccountLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Aggregator")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ExternalId")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId", "Aggregator")
                     .IsUnique();
 
-                b.ToTable("BankAccounts");
+                b.ToTable("BankAccountLinks");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -2080,7 +2113,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
-                b.Property<Guid>("ConnectionId")
+                b.Property<Guid>("AuthorisationId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime>("Created")
@@ -2113,7 +2146,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("ConnectionId")
+                b.HasIndex("AuthorisationId")
                     .IsUnique()
                     .HasFilter("\"RevokedAt\" IS NULL");
 
@@ -2122,7 +2155,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
-        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankConnection", b =>
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankAuthorisation", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
@@ -2134,9 +2167,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Aggregator")
                     .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("text")
-                    .HasDefaultValue("TrueLayer");
+                    .HasColumnType("text");
+
+                b.Property<Guid>("ConnectionId")
+                    .HasColumnType("uuid");
 
                 b.Property<DateTime>("ConsentExpiresAt")
                     .HasColumnType("timestamp with time zone");
@@ -2160,6 +2194,35 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("Scopes")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ConnectionId", "Aggregator")
+                    .IsUnique();
+
+                b.ToTable("BankAuthorisations");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankConnection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
                 b.Property<string>("Logo")
                     .IsRequired()
                     .HasColumnType("text")
@@ -2176,13 +2239,14 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.Property<string>("Scopes")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
-
                 b.Property<DateTime?>("SyncFailingSince")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SyncsThrough")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("TrueLayer");
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -2192,8 +2256,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("UserId", "ExternalProviderIdBlindIndex")
-                    .IsUnique();
+                b.HasIndex("UserId");
 
                 b.ToTable("BankConnections");
 
@@ -4242,6 +4305,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Accounts.BankAccountLink", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
+                    .WithMany("Links")
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Accounts.DirectDebit", b =>
             {
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Accounts.BankAccount", null)
@@ -4286,8 +4358,17 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.AccessToken", b =>
             {
-                b.HasOne("FinanceTracker.Domain.OpenBanking.Connections.BankConnection", null)
+                b.HasOne("FinanceTracker.Domain.OpenBanking.Connections.BankAuthorisation", null)
                     .WithMany("AccessTokens")
+                    .HasForeignKey("AuthorisationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankAuthorisation", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.OpenBanking.Connections.BankConnection", null)
+                    .WithMany("Authorisations")
                     .HasForeignKey("ConnectionId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
@@ -4621,12 +4702,19 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
             {
                 b.Navigation("DirectDebits");
 
+                b.Navigation("Links");
+
                 b.Navigation("StandingOrders");
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankAuthorisation", b =>
+            {
+                b.Navigation("AccessTokens");
             });
 
         modelBuilder.Entity("FinanceTracker.Domain.OpenBanking.Connections.BankConnection", b =>
             {
-                b.Navigation("AccessTokens");
+                b.Navigation("Authorisations");
             });
 #pragma warning restore 612, 618
     }

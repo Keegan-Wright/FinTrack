@@ -2,6 +2,7 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
+using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
@@ -60,6 +61,41 @@ public class BlindIndexTests : InfrastructureTestBase
             .SingleAsync(CancellationToken);
 
         await Assert.That(blindIndex).IsEqualTo(ColumnEncryptionService.ComputeBlindIndex("renamed-id"));
+    }
+
+    [Test]
+    public async Task WhereAnyEncryptedEquals_FindsTheRootByItsChildsValueOnTheSameChild()
+    {
+        // Arrange, the bank is "ob-bank" with TrueLayer and something else with Enable Banking
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("bank", BankAggregator.EnableBanking,
+                DateTime.UtcNow.AddDays(90)));
+
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        string providerId = (await context.BankConnections.SingleAsync(CancellationToken))
+            .AuthorisationThrough(BankAggregator.TrueLayer)!.ExternalProviderId;
+
+        // Act
+        int throughTrueLayer = await context.BankConnections
+            .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context,
+                x => x.Aggregator == BankAggregator.TrueLayer)
+            .CountAsync(CancellationToken);
+        int throughEnableBanking = await context.BankConnections
+            .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context,
+                x => x.Aggregator == BankAggregator.EnableBanking)
+            .CountAsync(CancellationToken);
+        int anyAggregator = await context.BankConnections
+            .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context)
+            .CountAsync(CancellationToken);
+
+        // Assert, the id and the aggregator have to be on the same authorisation
+        using (Assert.Multiple())
+        {
+            await Assert.That(throughTrueLayer).IsEqualTo(1);
+            await Assert.That(throughEnableBanking).IsEqualTo(0);
+            await Assert.That(anyAggregator).IsEqualTo(1);
+        }
     }
 
     [Test]

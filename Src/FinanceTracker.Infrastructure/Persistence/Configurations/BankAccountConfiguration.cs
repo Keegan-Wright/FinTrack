@@ -33,7 +33,14 @@ internal sealed class BankAccountConfiguration : AggregateRootConfiguration<Bank
             .HasForeignKey(x => x.ConnectionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(x => new { x.ConnectionId, x.ExternalId }).IsUnique();
+        builder.Property(x => x.TransactionsSyncedThrough).HasConversion<string>();
+
+        builder.HasMany(x => x.Links)
+            .WithOne()
+            .HasForeignKey("AccountId")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(x => x.Links).HasField("_links").AutoInclude();
 
         builder.ComplexProperty(x => x.Balance, balance =>
         {

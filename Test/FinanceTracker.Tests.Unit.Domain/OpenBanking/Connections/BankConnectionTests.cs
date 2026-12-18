@@ -20,14 +20,14 @@ public class BankConnectionTests
         using (Assert.Multiple())
         {
             await Assert.That(connection.UserId).IsEqualTo(userId);
-            await Assert.That(connection.ExternalProviderId).IsEqualTo("ob-bank");
+            await Assert.That(connection.Syncing.ExternalProviderId).IsEqualTo("ob-bank");
             await Assert.That(connection.Name).IsEqualTo("Bank");
-            await Assert.That(connection.AccessCode).IsEqualTo("access-code");
+            await Assert.That(connection.Syncing.AccessCode).IsEqualTo("access-code");
             await Assert.That(connection.Logo).IsEquivalentTo(logo);
-            await Assert.That(connection.Scopes).IsEquivalentTo(["accounts", "balance"]);
-            await Assert.That(connection.ConsentGrantedAt).IsEqualTo(consentGrantedAt);
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(0);
-            await Assert.That(connection.ActiveToken).IsNull();
+            await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(["accounts", "balance"]);
+            await Assert.That(connection.Syncing.ConsentGrantedAt).IsEqualTo(consentGrantedAt);
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(0);
+            await Assert.That(connection.Syncing.ActiveToken).IsNull();
         }
     }
 
@@ -37,7 +37,7 @@ public class BankConnectionTests
         var connection = new BankConnection(Guid.NewGuid(), "ob-bank", "Bank", "code", ["accounts", "accounts", "info"],
             [], DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
 
-        await Assert.That(connection.Scopes).IsEquivalentTo(["accounts", "info"]);
+        await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(["accounts", "info"]);
     }
 
     [Test]
@@ -82,12 +82,12 @@ public class BankConnectionTests
     {
         BankConnection connection = BuildConnection();
 
-        AccessToken token = connection.IssueToken("token", "refresh", IssuedAt, 3600);
+        AccessToken token = connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.ActiveToken).IsEqualTo(token);
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(1);
+            await Assert.That(connection.Syncing.ActiveToken).IsEqualTo(token);
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(1);
             await Assert.That(token.Token).IsEqualTo("token");
             await Assert.That(token.RefreshToken).IsEqualTo("refresh");
             await Assert.That(token.IssuedAt).IsEqualTo(IssuedAt);
@@ -101,15 +101,15 @@ public class BankConnectionTests
     public async Task BankConnection_IssueToken_RevokesPreviousTokenAtIssueTime()
     {
         BankConnection connection = BuildConnection();
-        AccessToken first = connection.IssueToken("first", "refresh", IssuedAt, 3600);
+        AccessToken first = connection.Syncing.IssueToken("first", "refresh", IssuedAt, 3600);
         DateTime refreshedAt = IssuedAt.AddMinutes(30);
 
-        AccessToken second = connection.IssueToken("second", "refresh", refreshedAt, 3600);
+        AccessToken second = connection.Syncing.IssueToken("second", "refresh", refreshedAt, 3600);
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.ActiveToken).IsEqualTo(second);
-            await Assert.That(connection.AccessTokens.Count).IsEqualTo(2);
+            await Assert.That(connection.Syncing.ActiveToken).IsEqualTo(second);
+            await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(2);
             await Assert.That(first.IsRevoked).IsTrue();
             await Assert.That(first.RevokedAt).IsEqualTo(refreshedAt);
         }
@@ -126,13 +126,13 @@ public class BankConnectionTests
         BankConnection connection = BuildConnection();
 
         Assert.Throws<ArgumentException>(() =>
-            connection.IssueToken(token, refreshToken, IssuedAt, expiresInSeconds));
+            connection.Syncing.IssueToken(token, refreshToken, IssuedAt, expiresInSeconds));
     }
 
     [Test]
     public async Task AccessToken_IsExpired_FromExpiryTime()
     {
-        AccessToken token = BuildConnection().IssueToken("token", "refresh", IssuedAt, 60);
+        AccessToken token = BuildConnection().Syncing.IssueToken("token", "refresh", IssuedAt, 60);
 
         using (Assert.Multiple())
         {
@@ -146,14 +146,14 @@ public class BankConnectionTests
     public async Task BankConnection_RevokeActiveToken_LeavesNoActiveToken()
     {
         BankConnection connection = BuildConnection();
-        AccessToken token = connection.IssueToken("token", "refresh", IssuedAt, 3600);
+        AccessToken token = connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
         DateTime revokedAt = IssuedAt.AddDays(1);
 
-        connection.RevokeActiveToken(revokedAt);
+        connection.Syncing.RevokeActiveToken(revokedAt);
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.ActiveToken).IsNull();
+            await Assert.That(connection.Syncing.ActiveToken).IsNull();
             await Assert.That(token.RevokedAt).IsEqualTo(revokedAt);
         }
     }
@@ -163,28 +163,28 @@ public class BankConnectionTests
     {
         BankConnection connection = BuildConnection();
 
-        connection.RevokeActiveToken(IssuedAt);
+        connection.Syncing.RevokeActiveToken(IssuedAt);
 
-        await Assert.That(connection.AccessTokens.Count).IsEqualTo(0);
+        await Assert.That(connection.Syncing.AccessTokens.Count).IsEqualTo(0);
     }
 
     [Test]
-    public async Task BankConnection_Reauthenticate_ReplacesConsentAndRevokesActiveToken()
+    public async Task BankConnection_AuthoriseAgain_ReplacesConsentAndRevokesActiveToken()
     {
         BankConnection connection = BuildConnection();
-        AccessToken token = connection.IssueToken("token", "refresh", IssuedAt, 3600);
+        AccessToken token = connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
         DateTime reauthenticatedAt = IssuedAt.AddHours(1);
 
-        connection.Reauthenticate("new-code", ["transactions", "transactions"], reauthenticatedAt,
-            reauthenticatedAt.AddDays(90));
+        connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "new-code", ["transactions", "transactions"],
+            reauthenticatedAt, reauthenticatedAt.AddDays(90));
 
         using (Assert.Multiple())
         {
-            await Assert.That(connection.AccessCode).IsEqualTo("new-code");
-            await Assert.That(connection.Scopes).IsEquivalentTo(["transactions"]);
-            await Assert.That(connection.ConsentGrantedAt).IsEqualTo(reauthenticatedAt);
+            await Assert.That(connection.Syncing.AccessCode).IsEqualTo("new-code");
+            await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(["transactions"]);
+            await Assert.That(connection.Syncing.ConsentGrantedAt).IsEqualTo(reauthenticatedAt);
             await Assert.That(connection.ConsentExpiresAt).IsEqualTo(reauthenticatedAt.AddDays(90));
-            await Assert.That(connection.ActiveToken).IsNull();
+            await Assert.That(connection.Syncing.ActiveToken).IsNull();
             await Assert.That(token.RevokedAt).IsEqualTo(reauthenticatedAt);
         }
     }
@@ -192,30 +192,32 @@ public class BankConnectionTests
     [Test]
     [Arguments("")]
     [Arguments(" ")]
-    public void BankConnection_Reauthenticate_InvalidCode_Throws_ArgumentException(string accessCode)
+    public void BankConnection_AuthoriseAgain_InvalidCode_Throws_ArgumentException(string accessCode)
     {
         BankConnection connection = BuildConnection();
 
         Assert.Throws<ArgumentException>(() =>
-            connection.Reauthenticate(accessCode, [], DateTime.UtcNow, DateTime.UtcNow.AddDays(90)));
+            connection.Authorise(BankAggregator.TrueLayer, "ob-bank", accessCode, [], DateTime.UtcNow,
+                DateTime.UtcNow.AddDays(90)));
     }
 
     [Test]
-    public void BankConnection_Reauthenticate_NullScopes_Throws_ArgumentNullException()
+    public void BankConnection_AuthoriseAgain_NullScopes_Throws_ArgumentNullException()
     {
         BankConnection connection = BuildConnection();
 
         Assert.Throws<ArgumentNullException>(() =>
-            connection.Reauthenticate("code", null!, DateTime.UtcNow, DateTime.UtcNow.AddDays(90)));
+            connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "code", null!, DateTime.UtcNow,
+                DateTime.UtcNow.AddDays(90)));
     }
 
     [Test]
-    public void BankConnection_Reauthenticate_ExpiryNotAfterGrant_Throws_ArgumentOutOfRangeException()
+    public void BankConnection_AuthoriseAgain_ExpiryNotAfterGrant_Throws_ArgumentOutOfRangeException()
     {
         BankConnection connection = BuildConnection();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            connection.Reauthenticate("code", [], IssuedAt, IssuedAt));
+            connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "code", [], IssuedAt, IssuedAt));
     }
 
     [Test]
@@ -248,11 +250,11 @@ public class BankConnectionTests
     public async Task BankConnection_RefreshTokenForRenewal_IsTheLatestEvenOnceRevoked()
     {
         BankConnection connection = BuildConnection();
-        connection.IssueToken("first", "first-refresh", IssuedAt, 3600);
-        connection.IssueToken("second", "second-refresh", IssuedAt.AddHours(1), 3600);
-        connection.RevokeActiveToken(ExpiresAt);
+        connection.Syncing.IssueToken("first", "first-refresh", IssuedAt, 3600);
+        connection.Syncing.IssueToken("second", "second-refresh", IssuedAt.AddHours(1), 3600);
+        connection.Syncing.RevokeActiveToken(ExpiresAt);
 
-        await Assert.That(connection.RefreshTokenForRenewal()).IsEqualTo("second-refresh");
+        await Assert.That(connection.Syncing.RefreshTokenForRenewal()).IsEqualTo("second-refresh");
     }
 
     [Test]
@@ -260,7 +262,7 @@ public class BankConnectionTests
     {
         BankConnection connection = BuildConnection();
 
-        Assert.Throws<InvalidOperationException>(() => connection.RefreshTokenForRenewal());
+        Assert.Throws<InvalidOperationException>(() => connection.Syncing.RefreshTokenForRenewal());
     }
 
     [Test]
@@ -274,7 +276,7 @@ public class BankConnectionTests
     {
         BankConnection connection = BuildConnection();
 
-        await Assert.That(connection.IsWithinEnhancedAuthenticationWindow(IssuedAt.AddMinutes(minutesLater)))
+        await Assert.That(connection.Syncing.IsWithinEnhancedAuthenticationWindow(IssuedAt.AddMinutes(minutesLater)))
             .IsEqualTo(within);
     }
 
@@ -286,10 +288,129 @@ public class BankConnectionTests
         DateTime renewedAt = IssuedAt.AddDays(30);
 
         // Act
-        connection.Reauthenticate("new-code", ["accounts"], renewedAt, renewedAt.AddDays(90));
+        connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "new-code", ["accounts"], renewedAt,
+            renewedAt.AddDays(90));
 
         // Assert
-        await Assert.That(connection.IsWithinEnhancedAuthenticationWindow(renewedAt.AddMinutes(1))).IsTrue();
+        await Assert.That(connection.Syncing.IsWithinEnhancedAuthenticationWindow(renewedAt.AddMinutes(1))).IsTrue();
+    }
+
+    [Test]
+    public async Task Authorise_AnotherAggregator_AddsItBesideTheFirstWhichStillSyncs()
+    {
+        // Arrange
+        BankConnection connection = BuildConnection();
+
+        // Act
+        BankAuthorisation added = connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code",
+            ["accounts"], IssuedAt, ExpiresAt.AddDays(90));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(connection.Authorisations.Count).IsEqualTo(2);
+            await Assert.That(connection.AuthorisationThrough(BankAggregator.EnableBanking)).IsEqualTo(added);
+            await Assert.That(added.ExternalProviderId).IsEqualTo("Bank-GB");
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.TrueLayer);
+        }
+    }
+
+    [Test]
+    public async Task Consent_WithTwoAuthorisations_LastsUntilTheLaterEnds()
+    {
+        // Arrange, the second lasts 90 days longer
+        BankConnection connection = BuildConnection();
+        DateTime laterExpiry = ExpiresAt.AddDays(90);
+        connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt, laterExpiry);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(connection.ConsentExpiresAt).IsEqualTo(laterExpiry);
+            await Assert.That(connection.HasConsentLapsed(ExpiresAt)).IsFalse();
+            await Assert.That(connection.NeedsRenewal(ExpiresAt)).IsFalse();
+            await Assert.That(connection.HasConsentLapsed(laterExpiry)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task ChooseSyncing_SyncingOneLapsed_MovesToOneThatCan()
+    {
+        // Arrange, TrueLayer's consent has ended, Enable Banking's lasts
+        BankConnection connection = BuildConnection();
+        connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+        BankAuthorisation standIn = connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [],
+            IssuedAt, ExpiresAt.AddDays(90));
+        standIn.IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
+
+        // Act
+        bool moved = connection.ChooseSyncing(ExpiresAt);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved).IsTrue();
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.EnableBanking);
+            await Assert.That(connection.Syncing).IsEqualTo(standIn);
+        }
+    }
+
+    [Test]
+    public async Task ChooseSyncing_SyncingOneCanStill_StaysPut()
+    {
+        // Arrange, both can sync
+        BankConnection connection = BuildConnection();
+        connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+        connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt, ExpiresAt.AddDays(90))
+            .IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
+
+        // Act
+        bool moved = connection.ChooseSyncing(IssuedAt.AddDays(1));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved).IsFalse();
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.TrueLayer);
+        }
+    }
+
+    [Test]
+    public async Task ChooseSyncing_NoOtherCanSync_StaysPut()
+    {
+        // Arrange, the other has no token
+        BankConnection connection = BuildConnection();
+        connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt, ExpiresAt.AddDays(90));
+
+        // Act
+        bool moved = connection.ChooseSyncing(ExpiresAt);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(moved).IsFalse();
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.TrueLayer);
+        }
+    }
+
+    [Test]
+    public async Task RevokeLapsed_OnlyRevokesTheTokensOfConsentsThatEnded()
+    {
+        // Arrange
+        BankConnection connection = BuildConnection();
+        AccessToken lapsed = connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+        AccessToken lasting = connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt,
+            ExpiresAt.AddDays(90)).IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
+
+        // Act
+        connection.RevokeLapsed(ExpiresAt);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(lapsed.RevokedAt).IsEqualTo(ExpiresAt);
+            await Assert.That(lasting.IsRevoked).IsFalse();
+        }
     }
 
     private static DateTime ExpiresAt => IssuedAt.AddDays(90);

@@ -1,15 +1,15 @@
-using System.Diagnostics.CodeAnalysis;
 using FinanceTracker.Domain.Common;
 
 namespace FinanceTracker.Domain.OpenBanking.Connections;
 
 /// <summary>
-/// A user's authorised link to a single open banking provider.
-/// Holds the consented access code and scopes and the full history of issued access tokens.
+/// A user's link to one bank, through one or more aggregators. Each holds its own consent and tokens, a
+/// <see cref="BankAuthorisation"/>, and the bank's accounts are shared between them. Only one syncs at a time,
+/// <see cref="Syncing"/>, the others standing in when its consent lapses.
 /// </summary>
 /// <remarks>
-/// Token history grows with every refresh, load only the active token where possible
-/// <c>Include(x => x.AccessTokens.Where(t => t.RevokedAt == null))</c>.
+/// Token history grows with every refresh, load only the active tokens where possible
+/// <c>Include(x => x.Authorisations).ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))</c>.
 /// </remarks>
 public sealed class BankConnection : AggregateRoot
 {
@@ -27,8 +27,7 @@ public sealed class BankConnection : AggregateRoot
     /// </summary>
     public static readonly TimeSpan EnhancedAuthenticationWindow = TimeSpan.FromMinutes(45);
 
-    private readonly List<string> _scopes = [];
-    private readonly List<AccessToken> _accessTokens = [];
+    private readonly List<BankAuthorisation> _authorisations = [];
 
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
@@ -38,38 +37,26 @@ public sealed class BankConnection : AggregateRoot
 #pragma warning restore CS8618
 
     /// <param name="userId">The user it belongs to.</param>
-    /// <param name="externalProviderId">The provider's id for the bank.</param>
+    /// <param name="externalProviderId">The aggregator's id for the bank.</param>
     /// <param name="name">The bank's name.</param>
     /// <param name="accessCode">The code the bank gave back when the user consented.</param>
     /// <param name="scopes">What the user consented to share.</param>
     /// <param name="logo">The bank's logo.</param>
     /// <param name="consentGrantedAt">When the user consented.</param>
     /// <param name="consentExpiresAt">When the consent ends.</param>
-    /// <param name="aggregator">The open banking service it goes through.</param>
+    /// <param name="aggregator">The open banking service it was first connected through, which syncs it.</param>
     public BankConnection(Guid userId, string externalProviderId, string name, string accessCode,
         IEnumerable<string> scopes, byte[] logo, DateTime consentGrantedAt, DateTime consentExpiresAt,
         BankAggregator aggregator = BankAggregator.TrueLayer) : base(userId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(externalProviderId);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(logo);
 
-        ExternalProviderId = externalProviderId;
-        Aggregator = aggregator;
         Name = name;
         Logo = logo;
-        Reauthenticate(accessCode, scopes, consentGrantedAt, consentExpiresAt);
+        SyncsThrough = aggregator;
+        Authorise(aggregator, externalProviderId, accessCode, scopes, consentGrantedAt, consentExpiresAt);
     }
-
-    /// <summary>
-    /// The provider's id for the bank.
-    /// </summary>
-    public string ExternalProviderId { get; private set; }
-
-    /// <summary>
-    /// The open banking service it goes through.
-    /// </summary>
-    public BankAggregator Aggregator { get; private set; }
 
     /// <summary>
     /// The bank's name.
@@ -77,125 +64,119 @@ public sealed class BankConnection : AggregateRoot
     public string Name { get; private set; }
 
     /// <summary>
-    /// The code the bank gave back when the user last consented.
-    /// </summary>
-    public string AccessCode { get; private set; }
-
-    /// <summary>
     /// The bank's logo.
     /// </summary>
     public byte[] Logo { get; private set; }
 
     /// <summary>
-    /// What the user consented to share.
+    /// The aggregator it syncs through, one of <see cref="Authorisations"/>.
     /// </summary>
-    public IReadOnlyCollection<string> Scopes => _scopes.AsReadOnly();
+    public BankAggregator SyncsThrough { get; private set; }
 
     /// <summary>
-    /// Every token issued for it, see the remarks on loading them.
+    /// Its consent through each aggregator, see the remarks on loading their tokens.
     /// </summary>
-    public IReadOnlyCollection<AccessToken> AccessTokens => _accessTokens.AsReadOnly();
+    public IReadOnlyCollection<BankAuthorisation> Authorisations => _authorisations.AsReadOnly();
 
     /// <summary>
-    /// When the user last granted consent.
+    /// The authorisation it syncs through, see <see cref="SyncsThrough"/>.
     /// </summary>
-    public DateTime ConsentGrantedAt { get; private set; }
+    public BankAuthorisation Syncing => _authorisations.Single(x => x.Aggregator == SyncsThrough);
 
     /// <summary>
-    /// When the consent ends, as the provider reports it. The user has to renew it before then to keep syncing.
+    /// When the last of its consents ends, when it stops syncing unless the user renews one.
     /// </summary>
-    public DateTime ConsentExpiresAt { get; private set; }
-
-    /// <summary>
-    /// The token in use, null when none is loaded or all have been revoked.
-    /// </summary>
-    public AccessToken? ActiveToken => _accessTokens.SingleOrDefault(x => !x.IsRevoked);
-
-    /// <summary>
-    /// Whether consent has ended, so it can't sync until the user renews it.
-    /// </summary>
-    /// <param name="now">The time now, in UTC.</param>
-    public bool HasConsentLapsed(DateTime now) => now >= ConsentExpiresAt;
-
-    /// <summary>
-    /// Consent ends within <see cref="RenewalWindow"/>, or already has, so the user should renew it.
-    /// </summary>
-    /// <param name="now">The time now, in UTC.</param>
-    public bool NeedsRenewal(DateTime now) => now >= ConsentExpiresAt - RenewalWindow;
-
-    /// <summary>
-    /// The user authenticated within <see cref="EnhancedAuthenticationWindow"/>, connecting or renewing, so the bank
-    /// still releases standing orders and direct debits.
-    /// </summary>
-    /// <param name="now">The time now, in UTC.</param>
-    public bool IsWithinEnhancedAuthenticationWindow(DateTime now) =>
-        now < ConsentGrantedAt + EnhancedAuthenticationWindow;
-
-    /// <summary>
-    /// The refresh token to renew the consent with: the latest one issued, revoked or not, as renewing works for a
-    /// while after consent has lapsed. Needs the latest token loaded.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">No token has been issued for the connection.</exception>
-    public string RefreshTokenForRenewal()
-    {
-        AccessToken? latest = _accessTokens.MaxBy(static x => x.IssuedAt);
-        if (latest is null)
-        {
-            throw new InvalidOperationException($"Connection {Id} has no token to renew with.");
-        }
-
-        return latest.RefreshToken;
-    }
-
-    /// <summary>
-    /// Replaces the consent for this connection. Any active token belongs to the old consent and is revoked.
-    /// </summary>
-    /// <param name="accessCode">The code the bank gave back when the user consented again.</param>
-    /// <param name="scopes">What the user consented to share.</param>
-    /// <param name="reauthenticatedAt">When the user consented again.</param>
-    /// <param name="consentExpiresAt">When the new consent ends.</param>
-    [MemberNotNull(nameof(AccessCode))]
-    public void Reauthenticate(string accessCode, IEnumerable<string> scopes, DateTime reauthenticatedAt,
-        DateTime consentExpiresAt)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessCode);
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(consentExpiresAt, reauthenticatedAt);
-
-        AccessCode = accessCode;
-        ConsentGrantedAt = reauthenticatedAt;
-        ConsentExpiresAt = consentExpiresAt;
-        _scopes.Clear();
-        _scopes.AddRange(scopes.Distinct());
-        ActiveToken?.Revoke(reauthenticatedAt);
-    }
-
-    /// <summary>
-    /// Records a newly issued token (code exchange or refresh), revoking the previously active one.
-    /// </summary>
-    /// <param name="accessToken">The new access token.</param>
-    /// <param name="refreshToken">The new refresh token.</param>
-    /// <param name="issuedAt">When it was issued.</param>
-    /// <param name="expiresInSeconds">How long the access token lasts.</param>
-    public AccessToken IssueToken(string accessToken, string refreshToken, DateTime issuedAt, int expiresInSeconds)
-    {
-        ActiveToken?.Revoke(issuedAt);
-
-        AccessToken token = new(accessToken, refreshToken, issuedAt, expiresInSeconds);
-        _accessTokens.Add(token);
-        return token;
-    }
-
-    /// <summary>
-    /// Ends the current consent, e.g. when the banking provider's consent window has elapsed.
-    /// </summary>
-    /// <param name="revokedAt">When it ended.</param>
-    public void RevokeActiveToken(DateTime revokedAt) => ActiveToken?.Revoke(revokedAt);
+    public DateTime ConsentExpiresAt => _authorisations.Max(static x => x.ConsentExpiresAt);
 
     /// <summary>
     /// Since when its syncs have been failing, null while they succeed.
     /// </summary>
     public DateTime? SyncFailingSince { get; private set; }
+
+    /// <summary>
+    /// Whether every consent has ended, so it can't sync until the user renews one.
+    /// </summary>
+    /// <param name="now">The time now, in UTC.</param>
+    public bool HasConsentLapsed(DateTime now) => _authorisations.TrueForAll(x => x.HasConsentLapsed(now));
+
+    /// <summary>
+    /// Its last consent ends within <see cref="RenewalWindow"/>, or already has, so the user should renew one.
+    /// </summary>
+    /// <param name="now">The time now, in UTC.</param>
+    public bool NeedsRenewal(DateTime now) => now >= ConsentExpiresAt - RenewalWindow;
+
+    /// <summary>
+    /// The authorisation through <paramref name="aggregator"/>, null when it isn't authorised through it.
+    /// </summary>
+    /// <param name="aggregator">The aggregator.</param>
+    public BankAuthorisation? AuthorisationThrough(BankAggregator aggregator) =>
+        _authorisations.SingleOrDefault(x => x.Aggregator == aggregator);
+
+    /// <summary>
+    /// Records the user's consent through <paramref name="aggregator"/>, renewing it when they'd already given one
+    /// through it, otherwise adding it beside the others.
+    /// </summary>
+    /// <param name="aggregator">The open banking service it goes through.</param>
+    /// <param name="externalProviderId">The aggregator's id for the bank.</param>
+    /// <param name="accessCode">The code the bank gave back when the user consented.</param>
+    /// <param name="scopes">What the user consented to share.</param>
+    /// <param name="consentGrantedAt">When the user consented.</param>
+    /// <param name="consentExpiresAt">When the consent ends.</param>
+    /// <returns>The authorisation, to issue its tokens.</returns>
+    public BankAuthorisation Authorise(BankAggregator aggregator, string externalProviderId, string accessCode,
+        IEnumerable<string> scopes, DateTime consentGrantedAt, DateTime consentExpiresAt)
+    {
+        BankAuthorisation? existing = AuthorisationThrough(aggregator);
+        if (existing is not null)
+        {
+            existing.Reauthenticate(accessCode, scopes, consentGrantedAt, consentExpiresAt);
+            return existing;
+        }
+
+        BankAuthorisation authorisation = new(aggregator, externalProviderId, accessCode, scopes, consentGrantedAt,
+            consentExpiresAt);
+        _authorisations.Add(authorisation);
+        return authorisation;
+    }
+
+    /// <summary>
+    /// Moves syncing to another authorisation when the one syncing can't, as its consent has lapsed or it has no
+    /// active token. Of the others that can, the one whose consent lasts longest takes over. It stays put when none
+    /// can.
+    /// Needs the active tokens loaded.
+    /// </summary>
+    /// <param name="now">The time now, in UTC.</param>
+    /// <returns>Whether it moved.</returns>
+    public bool ChooseSyncing(DateTime now)
+    {
+        if (CanSync(Syncing, now))
+        {
+            return false;
+        }
+
+        BankAuthorisation? standIn = _authorisations
+            .Where(x => CanSync(x, now))
+            .MaxBy(static x => x.ConsentExpiresAt);
+        if (standIn is null)
+        {
+            return false;
+        }
+
+        SyncsThrough = standIn.Aggregator;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends each consent that has lapsed, revoking its active token.
+    /// </summary>
+    /// <param name="now">The time now, in UTC.</param>
+    public void RevokeLapsed(DateTime now)
+    {
+        foreach (BankAuthorisation authorisation in _authorisations.Where(x => x.HasConsentLapsed(now)))
+        {
+            authorisation.RevokeActiveToken(now);
+        }
+    }
 
     /// <summary>
     /// A sync failed.
@@ -217,4 +198,12 @@ public sealed class BankConnection : AggregateRoot
     /// A sync succeeded, so a failure after it is news again.
     /// </summary>
     public void RecordSyncSucceeded() => SyncFailingSince = null;
+
+    /// <summary>
+    /// Whether <paramref name="authorisation"/> can sync. Its consent lasts and it has an active token.
+    /// </summary>
+    /// <param name="authorisation">The authorisation.</param>
+    /// <param name="now">The time now, in UTC.</param>
+    private static bool CanSync(BankAuthorisation authorisation, DateTime now) =>
+        !authorisation.HasConsentLapsed(now) && authorisation.ActiveToken is not null;
 }

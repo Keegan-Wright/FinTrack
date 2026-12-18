@@ -84,7 +84,7 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         using (Assert.Multiple())
         {
-            await Assert.That(synced.ExternalId).IsEqualTo(account.AccountId);
+            await Assert.That(synced.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo(account.AccountId);
             await Assert.That(synced.DisplayName).IsEqualTo(account.DisplayName);
             await Assert.That(synced.Balance!.Current).IsEqualTo(balance.Current);
             await Assert.That(synced.Balance!.Available).IsEqualTo(balance.Available);
@@ -329,7 +329,8 @@ public class BackgroundSyncTests : IntegrationTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 
         BankConnection connection = await context.BankConnections
-            .Include(x => x.AccessTokens)
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
             .SingleAsync(x => x.Id == connectionId, CancellationToken);
 
         using (Assert.Multiple())
@@ -337,8 +338,8 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert.That(App.TrueLayer.RefreshRequestsFor(refreshToken)).Count().IsEqualTo(1);
             await Assert.That(App.TrueLayer.RequestsWithToken(expiredToken)).IsEmpty();
             await Assert.That(App.TrueLayer.RequestsWithToken(refreshed.AccessToken)).IsNotEmpty();
-            await Assert.That(connection.ActiveToken!.Token).IsEqualTo(refreshed.AccessToken);
-            await Assert.That(connection.ActiveToken!.RefreshToken).IsEqualTo(refreshed.RefreshToken);
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(refreshed.AccessToken);
+            await Assert.That(connection.Syncing.ActiveToken!.RefreshToken).IsEqualTo(refreshed.RefreshToken);
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
@@ -480,10 +481,11 @@ public class BackgroundSyncTests : IntegrationTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 
         BankConnection connection = await context.BankConnections
-            .Include(x => x.AccessTokens)
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
             .SingleAsync(x => x.Id == connectionId, CancellationToken);
 
-        await Assert.That(connection.ActiveToken).IsNull();
+        await Assert.That(connection.Syncing.ActiveToken).IsNull();
     }
 
     [Test]

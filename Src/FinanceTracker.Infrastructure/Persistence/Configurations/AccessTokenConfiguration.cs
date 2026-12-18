@@ -17,13 +17,13 @@ internal sealed class AccessTokenConfiguration : IEntityTypeConfiguration<Access
 
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
-        builder.Property<Guid>("ConnectionId");
+        builder.Property<Guid>("AuthorisationId");
 
         builder.Property(x => x.Token).Encrypted();
         builder.Property(x => x.RefreshToken).Encrypted();
 
-        // At most one active token per connection
-        builder.HasIndex("ConnectionId")
+        // At most one active token per authorisation
+        builder.HasIndex("AuthorisationId")
             .IsUnique()
             .HasFilter($"\"{nameof(AccessToken.RevokedAt)}\" IS NULL");
     }
