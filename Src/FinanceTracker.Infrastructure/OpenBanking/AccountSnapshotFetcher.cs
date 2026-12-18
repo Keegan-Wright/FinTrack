@@ -34,18 +34,26 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
         IBankAggregator aggregator = _bankAggregators.For(connection.SyncsThrough);
         string accountId = account.Id.ToString();
 
+        // An aggregator that doesn't give them isn't asked, so the ones stored from another are kept. No flags at all,
+        // as All is a flag of its own that taking theirs out of wouldn't clear
+        SyncTypes recurringPaymentsFlags = enhancedAuthenticationWindowFlags;
+        if (!aggregator.GivesRecurringPayments)
+        {
+            recurringPaymentsFlags = default;
+        }
+
         Task<List<AccountBalance>?> balances = FetchAsync("Fetch balance", syncFlags,
             SyncTypes.Balance,
             () => aggregator.GetBalancesAsync(account, authToken, cancellationToken),
             ex => _logger.LogErrorSyncingAccountBalance(ex, connection.Id, accountId, connection.UserId), tally);
 
         Task<List<StandingOrderDetails>?> standingOrders = FetchAsync("Fetch standing orders",
-            enhancedAuthenticationWindowFlags, SyncTypes.StandingOrders,
+            recurringPaymentsFlags, SyncTypes.StandingOrders,
             () => aggregator.GetStandingOrdersAsync(account, authToken, cancellationToken),
             ex => _logger.LogErrorSyncingStandingOrders(ex, connection.Id, accountId, connection.UserId), tally);
 
         Task<List<DirectDebitDetails>?> directDebits = FetchAsync("Fetch direct debits",
-            enhancedAuthenticationWindowFlags, SyncTypes.DirectDebits,
+            recurringPaymentsFlags, SyncTypes.DirectDebits,
             () => aggregator.GetDirectDebitsAsync(account, authToken, cancellationToken),
             ex => _logger.LogErrorSyncingDirectDebits(ex, connection.Id, accountId, connection.UserId), tally);
 

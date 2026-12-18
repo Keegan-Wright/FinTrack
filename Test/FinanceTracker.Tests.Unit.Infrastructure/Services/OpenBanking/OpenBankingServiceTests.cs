@@ -1,9 +1,13 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.OpenBanking;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking;
+using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
+using FinanceTracker.Tests.Unit.Infrastructure.OpenBanking;
 using FinanceTracker.Tests.Unit.Shared.Fakers.TrueLayer;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
@@ -144,7 +148,8 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
-        OpenBankingApi.BuildAuthUrl(Arg.Any<IEnumerable<string>>(), Arg.Any<IEnumerable<string>>())
+        OpenBankingApi.BuildAuthUrl(Arg.Any<IEnumerable<string>>(), Arg.Any<IEnumerable<string>>(),
+                Arg.Any<string>())
             .Returns("https://example.test/auth");
 
         OpenBankingService subject = BuildSubject();
@@ -162,7 +167,8 @@ public class OpenBankingServiceTests : OpenBankingTestBase
             await Assert.That(url).IsEqualTo("https://example.test/auth");
             OpenBankingApi.Received(1).BuildAuthUrl(
                 Arg.Is<IEnumerable<string>>(x => x.SequenceEqual(new[] { "provider-1" })),
-                Arg.Is<IEnumerable<string>>(x => x.SequenceEqual(new[] { "accounts", "transactions" })));
+                Arg.Is<IEnumerable<string>>(x => x.SequenceEqual(new[] { "accounts", "transactions" })),
+                Arg.Is<string>(x => x.Length == 32));
         }
     }
 
@@ -332,7 +338,8 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         OpenBankingService subject = BuildSubject();
 
         // Act
-        string url = await subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["bank"], CancellationToken);
+        string url = await subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["bank"],
+            OpenBankingAggregator.TrueLayer, CancellationToken);
 
         // Assert
         await Assert.That(url).IsEqualTo("https://bank.example.test/reauth");
@@ -351,7 +358,8 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["theirs"], CancellationToken));
+            subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["theirs"], OpenBankingAggregator.TrueLayer,
+                CancellationToken));
         await OpenBankingApi.DidNotReceive()
             .GetReauthenticationUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -614,7 +622,367 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         await Assert.That(connection.Syncing.Scopes.Count).IsEqualTo(0);
     }
 
-    private OpenBankingService BuildSubject() =>
-        new(CurrentUserFor(Username), DbContextFactory, BankAggregators, NullLogger<OpenBankingService>.Instance,
-            TimeProvider.System, _hybridCache, _openBankingSyncScheduler);
+    [Test]
+    public async Task GetOpenBankingProvidersForClientAsync_ListsEveryAggregatorsBanksMarkedWithIt()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(
+            new[] { new ExternalOpenBankingProvider { ProviderId = "uk-ob-bank", DisplayName = "Bank" } }
+                .ToAsyncEnumerable());
+        OtherAggregator.ConnectsOneBankAtATime.Returns(true);
+        OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            new OpenBankingProvider
+                { ProviderId = "FI:Bank", DisplayName = "Bank", Country = "fi", LogoUrl = string.Empty }
+        }.ToAsyncEnumerable());
+
+        // Act
+        List<OpenBankingProvider> providers = await BuildSubject(bothAggregators: true)
+            .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(providers.Select(x => (x.ProviderId, x.Aggregator, x.ConnectsOnItsOwn))).IsEquivalentTo([
+            ("uk-ob-bank", OpenBankingAggregator.TrueLayer, false),
+            ("FI:Bank", OpenBankingAggregator.EnableBanking, true)
+        ]);
+    }
+
+    [Test]
+    public async Task GetOpenBankingProvidersForClientAsync_OneAggregatorUnreachable_ListsTheOthersBanks()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throw new HttpRequestException("down"));
+        OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            new OpenBankingProvider
+                { ProviderId = "FI:Bank", DisplayName = "Bank", Country = "fi", LogoUrl = string.Empty }
+        }.ToAsyncEnumerable());
+
+        // Act
+        List<OpenBankingProvider> providers = await BuildSubject(bothAggregators: true)
+            .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(providers.Select(x => x.ProviderId)).IsEquivalentTo(["FI:Bank"]);
+    }
+
+    [Test]
+    public async Task BuildAuthUrlAsync_GoesThroughTheChosenAggregator()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act
+        string state = await StartOtherSignInAsync(subject);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(state).IsNotEmpty();
+            OpenBankingApi.DidNotReceiveWithAnyArgs().BuildAuthUrl(default!, default!, default!);
+        }
+    }
+
+    [Test]
+    public async Task BuildAuthUrlAsync_AddingToAnotherUsersConnection_IsNotFound()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            StartOtherSignInAsync(subject, Scenario.ConnectionMappings["theirs"]));
+        await OtherAggregator.DidNotReceiveWithAnyArgs().GetAuthUrlAsync(default!, default!, default!, default);
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_WithTheSignInsState_ConnectsThroughItsAggregator()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        DateTime consentExpiresAt = DateTime.UtcNow.AddDays(180);
+        GivenOtherAggregatorConnects("FI:Example Bank", "Example Bank", consentExpiresAt);
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        string state = await StartOtherSignInAsync(subject);
+
+        // Act
+        await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
+            CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        BankConnection connection = await context.BankConnections
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens)
+            .SingleAsync(CancellationToken);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.EnableBanking);
+            await Assert.That(connection.Syncing.ExternalProviderId).IsEqualTo("FI:Example Bank");
+            await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo("other-token");
+            await Assert.That(connection.ConsentExpiresAt).IsEqualTo(consentExpiresAt);
+            await OpenBankingApi.DidNotReceiveWithAnyArgs().ExchangeCodeForAccessTokenAsync(default!, default);
+        }
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_StateNotFromTheSignIn_RefusesBeforeExchangingTheCode()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        await StartOtherSignInAsync(subject);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<DomainRuleException>(() => subject.AddVendorViaAccessCodeAsync(
+            new AddVendor { AccessCode = "other-code", State = "someone-elses" }, CancellationToken));
+        await OtherAggregator.DidNotReceiveWithAnyArgs().ExchangeCodeAsync(default!, default);
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_StateOnceTheSignInIsFinished_Refuses()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        GivenOtherAggregatorConnects("FI:Example Bank", "Example Bank", DateTime.UtcNow.AddDays(180));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        string state = await StartOtherSignInAsync(subject);
+        await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
+            CancellationToken);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<DomainRuleException>(() => subject.AddVendorViaAccessCodeAsync(
+            new AddVendor { AccessCode = "other-code", State = state }, CancellationToken));
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_PastedWithNoSignInAndSeveralAggregators_Refuses()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<DomainRuleException>(() => subject.AddVendorViaAccessCodeAsync(
+            new AddVendor { AccessCode = "code" }, CancellationToken));
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_PastedAfterStartingASignIn_FinishesThatSignIn()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        GivenOtherAggregatorConnects("FI:Example Bank", "Example Bank", DateTime.UtcNow.AddDays(180));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        await StartOtherSignInAsync(subject);
+
+        // Act
+        await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code" }, CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        await Assert.That((await context.BankConnections.SingleAsync(CancellationToken)).SyncsThrough)
+            .IsEqualTo(BankAggregator.EnableBanking);
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_AddingToAConnection_AuthorisesItThroughTheOtherAggregatorToo()
+    {
+        // Arrange
+        await SeedConnectionAsync();
+        DateTime consentExpiresAt = DateTime.UtcNow.AddDays(180);
+        GivenOtherAggregatorConnects("FI:Example Bank", "Example Bank", consentExpiresAt);
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        string state = await StartOtherSignInAsync(subject, Scenario.ConnectionMappings["bank"]);
+
+        // Act
+        await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
+            CancellationToken);
+
+        // Assert
+        BankConnection connection = await LoadConnectionAsync("bank");
+        BankAuthorisation added = connection.AuthorisationThrough(BankAggregator.EnableBanking)!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(connection.Authorisations.Count).IsEqualTo(2);
+            await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.TrueLayer);
+            await Assert.That(added.ExternalProviderId).IsEqualTo("FI:Example Bank");
+            await Assert.That(added.ActiveToken!.Token).IsEqualTo("other-token");
+            await Assert.That(added.ConsentExpiresAt).IsEqualTo(consentExpiresAt);
+        }
+    }
+
+    [Test]
+    public async Task AddVendorViaAccessCodeAsync_AddingABankConnectedAsAnother_RefusesAndChangesNeither()
+    {
+        // Arrange
+        await SeedConnectionAsync()
+            .Do(s => s.BankConnectionScenario.WithConnection("other", Username, Named("Other Bank")))
+            .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("other", BankAggregator.EnableBanking,
+                DateTime.UtcNow.AddDays(60)));
+        GivenOtherAggregatorConnects("EnableBanking-bank", "Other Bank", DateTime.UtcNow.AddDays(180));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+        string state = await StartOtherSignInAsync(subject, Scenario.ConnectionMappings["bank"]);
+
+        // Act
+        await Assert.ThrowsAsync<DomainRuleException>(() => subject.AddVendorViaAccessCodeAsync(
+            new AddVendor { AccessCode = "other-code", State = state }, CancellationToken));
+
+        // Assert
+        await Assert.That((await LoadConnectionAsync("bank")).Authorisations.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task GetRenewalUrlAsync_ThroughAnotherAggregator_RenewsThatAuthorisationAndFinishesOnIt()
+    {
+        // Arrange
+        await SeedConnectionAsync()
+            .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("bank", BankAggregator.EnableBanking,
+                DateTime.UtcNow.AddDays(5), token: "other-session"));
+        string state = string.Empty;
+        OtherAggregator.GetRenewalUrlAsync(Arg.Any<string>(), Arg.Do<string>(x => state = x),
+            Arg.Any<CancellationToken>()).Returns("https://other.example.test/renew");
+        DateTime renewedUntil = DateTime.UtcNow.AddDays(180);
+        GivenOtherAggregatorConnects("EnableBanking-bank", "Bank", renewedUntil);
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act
+        string url = await subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["bank"],
+            OpenBankingAggregator.EnableBanking, CancellationToken);
+        await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
+            CancellationToken);
+
+        // Assert
+        BankConnection connection = await LoadConnectionAsync("bank");
+        using (Assert.Multiple())
+        {
+            await Assert.That(url).IsEqualTo("https://other.example.test/renew");
+            await Assert.That(connection.AuthorisationThrough(BankAggregator.EnableBanking)!.ConsentExpiresAt)
+                .IsEqualTo(renewedUntil);
+            await OpenBankingApi.DidNotReceiveWithAnyArgs().GetReauthenticationUrlAsync(default!, default);
+        }
+    }
+
+    [Test]
+    public async Task GetRenewalUrlAsync_AggregatorItIsNotAuthorisedThrough_IsNotFound()
+    {
+        // Arrange
+        await SeedConnectionAsync();
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<NotFoundException>(() => subject.GetRenewalUrlAsync(
+            Scenario.ConnectionMappings["bank"], OpenBankingAggregator.EnableBanking, CancellationToken));
+    }
+
+    [Test]
+    public async Task GetConnectionsAsync_OnlyThroughAnAggregatorWithoutStandingOrders_SaysNothingOfThem()
+    {
+        // Arrange, a sync through it recorded the step though it gave none
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
+                new BankConnection(userId, "FI:Bank", "Bank", "code", ["accounts"], [1], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90), BankAggregator.EnableBanking)))
+            .Do(s => s.BankAccountScenario.WithAccount("current", "bank"))
+            .Do(s => s.BankAccountScenario.WithSyncLog("current", SyncType.StandingOrders, DateTime.UtcNow));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act
+        List<BankConnectionSummary> connections = await subject.GetConnectionsAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(connections.Single().RecurringPaymentsUpdatedAt).IsNull();
+    }
+
+    [Test]
+    public async Task GetConnectionsAsync_ListsEachAuthorisationAndWhereElseItCouldConnect()
+    {
+        // Arrange
+        DateTime standInEnds = DateTime.UtcNow.AddDays(5);
+        await SeedConnectionAsync()
+            .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("bank", BankAggregator.EnableBanking,
+                standInEnds))
+            .Do(s => s.BankConnectionScenario.WithConnection("single", Username, Named("Single Bank")));
+        OpenBankingService subject = BuildSubject(bothAggregators: true);
+
+        // Act
+        List<BankConnectionSummary> connections = await subject.GetConnectionsAsync(CancellationToken)
+            .ToListAsync(CancellationToken);
+
+        // Assert
+        BankConnectionSummary both = connections.Single(x => x.Name == "Bank");
+        BankConnectionSummary single = connections.Single(x => x.Name == "Single Bank");
+        using (Assert.Multiple())
+        {
+            await Assert.That(both.Authorisations.Select(x => (x.Aggregator, x.Syncing, x.ConsentState)))
+                .IsEquivalentTo([
+                    (OpenBankingAggregator.TrueLayer, true, ConsentState.Active),
+                    (OpenBankingAggregator.EnableBanking, false, ConsentState.RenewSoon)
+                ]);
+            await Assert.That(both.Authorisations[1].ConsentExpiresAt).IsEqualTo(standInEnds);
+            await Assert.That(both.CanAlsoConnectThrough).IsEmpty();
+            await Assert.That(single.CanAlsoConnectThrough).IsEquivalentTo([OpenBankingAggregator.EnableBanking]);
+        }
+    }
+
+    /// <summary>
+    /// The service, through TrueLayer alone unless <paramref name="bothAggregators"/>, when
+    /// <see cref="OpenBankingTestBase.OtherAggregator"/> is set up too.
+    /// </summary>
+    private OpenBankingService BuildSubject(bool bothAggregators = false)
+    {
+        IBankAggregators aggregators = new BankAggregators([
+            new TrueLayerAggregator(OpenBankingApi, TestOpenBankingConfiguration.TrueLayer)
+        ]);
+        if (bothAggregators)
+        {
+            aggregators = BankAggregators;
+        }
+
+        return new OpenBankingService(CurrentUserFor(Username), DbContextFactory, aggregators,
+            NullLogger<OpenBankingService>.Instance, TimeProvider.System, _hybridCache, _openBankingSyncScheduler);
+    }
+
+    /// <summary>
+    /// Has <see cref="OpenBankingTestBase.OtherAggregator"/> give back one bank for <c>other-code</c>, consented
+    /// until <paramref name="consentExpiresAt"/>.
+    /// </summary>
+    private void GivenOtherAggregatorConnects(string providerId, string name, DateTime consentExpiresAt)
+    {
+        OtherAggregator.ExchangeCodeAsync("other-code", Arg.Any<CancellationToken>())
+            .Returns(new AggregatorTokens("other-token", "other-refresh", 3600));
+        OtherAggregator.GetConnectionsAsync("other-token", Arg.Any<CancellationToken>()).Returns(
+            [new AggregatorConnection(providerId, name, "https://example.test/logo.png", ["accounts"], consentExpiresAt)]);
+        OtherAggregator.GetLogoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([2]);
+    }
+
+    /// <summary>
+    /// Starts a sign in through <see cref="OpenBankingTestBase.OtherAggregator"/>, giving the state it was sent.
+    /// </summary>
+    private async Task<string> StartOtherSignInAsync(OpenBankingService subject, Guid? connectionId = null)
+    {
+        string state = string.Empty;
+        OtherAggregator.GetAuthUrlAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<IEnumerable<string>>(),
+                Arg.Do<string>(x => state = x), Arg.Any<CancellationToken>())
+            .Returns("https://other.example.test/auth");
+
+        await subject.BuildAuthUrlAsync(new ProviderSetupUrl
+        {
+            ProviderIds = ["FI:Example Bank"],
+            Scopes = ["accounts"],
+            Aggregator = OpenBankingAggregator.EnableBanking,
+            ConnectionId = connectionId
+        }, CancellationToken);
+
+        return state;
+    }
 }

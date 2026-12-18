@@ -34,9 +34,10 @@ public static class OpenBankingEndpoints
             openBanking.MapGet("connections", (IOpenBankingService service, CancellationToken cancellationToken) =>
                 service.GetConnectionsAsync(cancellationToken));
 
-            openBanking.MapPost("connections/{id:guid}/renewal-url", async Task<Ok<string>> (Guid id,
-                    IOpenBankingService service, CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.GetRenewalUrlAsync(id, cancellationToken)));
+            openBanking.MapPost("connections/{id:guid}/authorisations/{aggregator}/renewal-url",
+                async Task<Ok<string>> (Guid id, OpenBankingAggregator aggregator, IOpenBankingService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetRenewalUrlAsync(id, aggregator, cancellationToken)));
 
             return api;
         }

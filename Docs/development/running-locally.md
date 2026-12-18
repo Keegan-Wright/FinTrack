@@ -26,7 +26,11 @@ cd Src/FinanceTracker.AppHost
 dotnet user-secrets set "Encryption:Keys" "1:$(openssl rand -base64 32)"
 dotnet user-secrets set "Encryption:CurrentKeyId" "1"
 dotnet user-secrets set "OpenBanking:TrueLayer:PublicIpAddress" "<your public IP>"
+dotnet user-secrets set "OpenBanking:TrueLayer:AuthRedirectUrl" "https://localhost:7180/ProviderSetup"
 ```
+
+Add the redirect URL to your TrueLayer app's allowed redirect URIs too. TrueLayer then sends you back to FinTrack once
+you've approved access. `https://console.truelayer.com/redirect-page` shows the code to paste instead.
 
 Then point TrueLayer at the sandbox. The script asks for your client id and secret.
 

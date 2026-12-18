@@ -38,6 +38,12 @@ public sealed class TrueLayerAggregator : IBankAggregator
     public BankAggregator Kind => BankAggregator.TrueLayer;
 
     /// <inheritdoc/>
+    public bool ConnectsOneBankAtATime => false;
+
+    /// <inheritdoc/>
+    public bool GivesRecurringPayments => true;
+
+    /// <inheritdoc/>
     public bool IsConfigured => _trueLayerOpenBankingConfiguration.IsConfigured;
 
     /// <inheritdoc/>
@@ -52,9 +58,9 @@ public sealed class TrueLayerAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
-    public Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes,
+    public Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes, string state,
         CancellationToken cancellationToken) =>
-        Task.FromResult(_trueLayerApiService.BuildAuthUrl(providerIds, scopes));
+        Task.FromResult(_trueLayerApiService.BuildAuthUrl(providerIds, scopes, state));
 
     /// <inheritdoc/>
     public async Task<AggregatorTokens> ExchangeCodeAsync(string accessCode, CancellationToken cancellationToken)
@@ -75,7 +81,8 @@ public sealed class TrueLayerAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
-    public Task<string> GetRenewalUrlAsync(string refreshToken, CancellationToken cancellationToken) =>
+    /// <remarks>TrueLayer's renewal link takes no state, so none comes back with the code.</remarks>
+    public Task<string> GetRenewalUrlAsync(string refreshToken, string state, CancellationToken cancellationToken) =>
         _trueLayerApiService.GetReauthenticationUrlAsync(refreshToken, cancellationToken);
 
     /// <inheritdoc/>

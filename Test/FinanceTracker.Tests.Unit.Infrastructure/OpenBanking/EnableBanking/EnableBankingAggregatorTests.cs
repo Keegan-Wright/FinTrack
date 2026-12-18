@@ -62,7 +62,8 @@ public class EnableBankingAggregatorTests : UnitTestBase
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
-        string url = await subject.GetAuthUrlAsync(["FI:Example Bank"], ["accounts"], CancellationToken);
+        string url = await subject.GetAuthUrlAsync(["FI:Example Bank"], ["accounts"], "sign-in-state",
+            CancellationToken);
 
         // Assert
         EnableBankingAuthorisationRequest request = StartedAuthorisation();
@@ -76,6 +77,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             await Assert.That(request.Access.Transactions).IsTrue();
             await Assert.That(request.RedirectUrl).IsEqualTo(new Uri("https://localhost/callback"));
             await Assert.That(request.PsuType).IsEqualTo("personal");
+            await Assert.That(request.State).IsEqualTo("sign-in-state");
         }
     }
 
@@ -86,7 +88,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
-        await subject.GetAuthUrlAsync(["FI:Unlisted Bank"], ["accounts"], CancellationToken);
+        await subject.GetAuthUrlAsync(["FI:Unlisted Bank"], ["accounts"], "state", CancellationToken);
 
         // Assert
         await Assert.That(StartedAuthorisation().Access.ValidUntil).IsEqualTo(new DateTimeOffset(Now.AddDays(90)));
@@ -100,7 +102,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            subject.GetAuthUrlAsync(["FI:Example Bank", "FI:Other Bank"], ["accounts"], CancellationToken));
+            subject.GetAuthUrlAsync(["FI:Example Bank", "FI:Other Bank"], ["accounts"], "state", CancellationToken));
     }
 
     [Test]
@@ -143,13 +145,14 @@ public class EnableBankingAggregatorTests : UnitTestBase
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
-        string url = await subject.GetRenewalUrlAsync(SessionId, CancellationToken);
+        string url = await subject.GetRenewalUrlAsync(SessionId, "renewal-state", CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(url).IsEqualTo("https://bank.example.test/consent");
             await Assert.That(StartedAuthorisation().Aspsp).IsEqualTo(Bank);
+            await Assert.That(StartedAuthorisation().State).IsEqualTo("renewal-state");
         }
     }
 
@@ -171,6 +174,48 @@ public class EnableBankingAggregatorTests : UnitTestBase
             await Assert.That(connection.LogoUri).IsEqualTo("https://logos.example.test/bank.png");
             await Assert.That(connection.ConsentExpiresAt).IsEqualTo(Now.AddDays(100));
         }
+    }
+
+    [Test]
+    [Arguments("Bills", "Girokonto", "A Holder", "Bills")]
+    [Arguments(null, "Girokonto", "A Holder", "Girokonto")]
+    [Arguments(null, null, "A Holder", "A Holder")]
+    [Arguments(null, null, null, "Account")]
+    public async Task GetAccountsAsync_NamesAnAccountByItsDescriptionThenProductBeforeItsHolder(string? details,
+        string? product, string? holder, string expected)
+    {
+        // Arrange
+        GivenAccountDetails("uid-1", new EnableBankingAccount
+        {
+            Uid = "uid-1",
+            IdentificationHash = "hash-1",
+            Details = details,
+            Product = product,
+            Name = holder,
+            CashAccountType = "CACC",
+            Currency = "EUR"
+        });
+        GivenAccountDetails("uid-2", new EnableBankingAccount
+        {
+            Uid = "uid-2",
+            IdentificationHash = "hash-2",
+            CashAccountType = "CARD",
+            Currency = "EUR"
+        });
+        GivenAccountDetails("uid-3", new EnableBankingAccount
+        {
+            Uid = "uid-3",
+            IdentificationHash = "hash-3",
+            CashAccountType = "CARD",
+            Currency = "EUR"
+        });
+        EnableBankingAggregator subject = BuildSubject();
+
+        // Act
+        List<AggregatorAccount> accounts = await subject.GetAccountsAsync(SessionId, CancellationToken);
+
+        // Assert
+        await Assert.That(accounts.Single().DisplayName).IsEqualTo(expected);
     }
 
     [Test]

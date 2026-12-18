@@ -142,6 +142,13 @@ if [[ -z "$(current "OpenBanking:TrueLayer:ClientId")" ]] || yes_no "Change True
     "$scripts/truelayer-env.sh" "--$environment"
 fi
 load_secrets
+if [[ -z "$(current "OpenBanking:TrueLayer:AuthRedirectUrl")" ]]; then
+    set_secret "OpenBanking:TrueLayer:AuthRedirectUrl" "https://localhost:7180/ProviderSetup"
+    load_secrets
+fi
+echo "Add the redirect URL to your app's allowed redirect URIs in TrueLayer's console too."
+echo "https://console.truelayer.com/redirect-page shows the code to paste instead."
+ask "OpenBanking:TrueLayer:AuthRedirectUrl" "Redirect URL"
 ask "OpenBanking:TrueLayer:PublicIpAddress" "This machine's public IP address"
 
 heading "Optional: single sign-on"
@@ -198,7 +205,8 @@ fi
 heading "Required values"
 load_secrets
 missing=0
-for key in Encryption:Keys Encryption:CurrentKeyId OpenBanking:TrueLayer:ClientId \
+for key in Encryption:Keys Encryption:CurrentKeyId OpenBanking:TrueLayer:BaseAuthUrl \
+    OpenBanking:TrueLayer:BaseDataUrl OpenBanking:TrueLayer:AuthRedirectUrl OpenBanking:TrueLayer:ClientId \
     OpenBanking:TrueLayer:ClientSecret OpenBanking:TrueLayer:PublicIpAddress; do
     if [[ -n "$(current "$key")" ]]; then
         echo "  set      $key"

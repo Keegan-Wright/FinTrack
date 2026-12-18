@@ -136,7 +136,8 @@ public interface ITrueLayerApiService
     /// </summary>
     /// <param name="providerIds">The banks to offer.</param>
     /// <param name="scopes">What to ask the user to share.</param>
-    string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes);
+    /// <param name="state">Sent back with the code, to check it comes from this sign in.</param>
+    string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes, string state);
 
     /// <summary>
     /// The connection's details, such as its bank and when consent ends.

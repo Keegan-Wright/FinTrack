@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
+using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tests.Integration.Http;
@@ -110,7 +111,7 @@ public class CrossUserApiTests : IntegrationTestBase
             ["Delete an event"] = static (api, ids, ct) => api.Get<ICalendarService>()
                 .DeleteEventAsync(ids.CalendarEventMappings[SeededUser.Event], ct),
             ["Renew a bank connection"] = static (api, ids, ct) => api.Get<IOpenBankingService>()
-                .GetRenewalUrlAsync(ids.ConnectionMappings["bank"], ct),
+                .GetRenewalUrlAsync(ids.ConnectionMappings["bank"], OpenBankingAggregator.TrueLayer, ct),
             ["Mark a notification read"] = static async (api, ids, ct) => RefusedUnlessDone(
                 await api.Get<INotificationsService>().MarkReadAsync(ids.NotificationMappings[SeededUser.Notice], ct))
         };

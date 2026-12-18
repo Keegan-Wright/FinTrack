@@ -262,6 +262,40 @@ public class OpenBankingExtensionsTests
     }
 
     [Test]
+    public async Task ReadEnableBankingConfiguration_NoRedirectSet_ComesBackToTheBankConnectionsPage()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PublicUrl] = "https://fintrack.example.com/money"
+        });
+
+        // Act
+        EnableBankingConfiguration enableBanking = OpenBankingExtensions.ReadEnableBankingConfiguration(configuration);
+
+        // Assert
+        await Assert.That(enableBanking.AuthRedirectUrl)
+            .IsEqualTo(new Uri("https://fintrack.example.com/money/ProviderSetup"));
+    }
+
+    [Test]
+    public async Task ReadEnableBankingConfiguration_RedirectSet_IsUsedOverTheAppsAddress()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PublicUrl] = "https://fintrack.example.com",
+            [FinTrackEnvironment.EnableBankingAuthRedirectUrl] = "https://elsewhere.example.com/back"
+        });
+
+        // Act
+        EnableBankingConfiguration enableBanking = OpenBankingExtensions.ReadEnableBankingConfiguration(configuration);
+
+        // Assert
+        await Assert.That(enableBanking.AuthRedirectUrl).IsEqualTo(new Uri("https://elsewhere.example.com/back"));
+    }
+
+    [Test]
     public async Task ReadEnableBankingConfiguration_KeyFileMissing_Throws()
     {
         // Arrange

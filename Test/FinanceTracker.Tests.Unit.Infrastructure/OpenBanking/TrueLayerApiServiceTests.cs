@@ -121,7 +121,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
 
         // Act
-        string result = subject.BuildAuthUrl(["providerA", "providerB"], ["info", "accounts"]);
+        string result = subject.BuildAuthUrl(["providerA", "providerB"], ["info", "accounts"], "sign-in state");
 
         // Assert
         using (Assert.Multiple())
@@ -130,6 +130,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
             await Assert.That(result).Contains("scope=info%20accounts%20");
             await Assert.That(result).Contains("redirect_uri=https://localhost/callback");
             await Assert.That(result).Contains("providers=providerA%20providerB%20uk-oauth-all");
+            await Assert.That(result).EndsWith("&state=sign-in%20state");
         }
     }
 

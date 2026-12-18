@@ -1,3 +1,5 @@
+using System.Net.Http.Json;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.Services;
@@ -30,15 +32,24 @@ public sealed class OpenBankingApiClient : IOpenBankingService
             cancellationToken);
 
     /// <inheritdoc/>
-    public Task<bool> AddVendorViaAccessCodeAsync(AddVendor addVendor, CancellationToken cancellationToken) =>
-        _http.PostReadAsync<AddVendor, bool>($"{ApiRoutes.OpenBanking}/connections", addVendor, cancellationToken);
+    /// <exception cref="RuleBrokenException">The sign in doesn't match or has expired, which the API answers 422.
+    /// </exception>
+    public async Task<bool> AddVendorViaAccessCodeAsync(AddVendor addVendor, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.OpenBanking}/connections",
+            addVendor, ApiJson.Options, cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+        return await response.ReadRequiredJsonAsync<bool>(cancellationToken);
+    }
 
     /// <inheritdoc/>
     public IAsyncEnumerable<BankConnectionSummary> GetConnectionsAsync(CancellationToken cancellationToken) =>
         _http.GetStreamAsync<BankConnectionSummary>($"{ApiRoutes.OpenBanking}/connections", cancellationToken);
 
     /// <inheritdoc/>
-    public Task<string> GetRenewalUrlAsync(Guid connectionId, CancellationToken cancellationToken) =>
-        _http.PostReadAsync<object?, string>($"{ApiRoutes.OpenBanking}/connections/{connectionId}/renewal-url", null,
+    public Task<string> GetRenewalUrlAsync(Guid connectionId, OpenBankingAggregator aggregator,
+        CancellationToken cancellationToken) =>
+        _http.PostReadAsync<object?, string>(
+            $"{ApiRoutes.OpenBanking}/connections/{connectionId}/authorisations/{aggregator}/renewal-url", null,
             cancellationToken);
 }
