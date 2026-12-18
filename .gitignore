@@ -24,3 +24,4 @@ coverage*.json
 
 # This clone's own build settings, see Directory.Build.props
 FinTrack.local.props
+*.pem
