@@ -413,6 +413,37 @@ public class BankConnectionTests
         }
     }
 
+    [Test]
+    public async Task PauseSync_ThenResumeSync_SyncsAgainWithTheOldFailureForgotten()
+    {
+        // Arrange
+        BankConnection connection = BuildConnection();
+        connection.RecordSyncFailed(IssuedAt);
+
+        // Act
+        connection.PauseSync();
+        bool pausedWhilePaused = connection.SyncPaused;
+        connection.ResumeSync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(pausedWhilePaused).IsTrue();
+            await Assert.That(connection.SyncPaused).IsFalse();
+            await Assert.That(connection.SyncFailingSince).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task New_HasNoLogo_ReadsItAsEmpty()
+    {
+        // Act
+        BankConnection connection = new(Guid.NewGuid(), "ob-bank", "Bank", "code", [], [], IssuedAt, ExpiresAt);
+
+        // Assert
+        await Assert.That(connection.Logo).IsEmpty();
+    }
+
     private static DateTime ExpiresAt => IssuedAt.AddDays(90);
 
     private static BankConnection BuildConnection() =>

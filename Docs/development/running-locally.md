@@ -46,6 +46,11 @@ By hand, set `OpenBanking:EnableBanking:ApplicationId`, `OpenBanking:EnableBanki
 `OpenBanking:EnableBanking:AuthRedirectUrl`, `https://localhost:7180/ProviderSetup` locally, and optionally
 `OpenBanking:EnableBanking:Countries`. The application's sandbox banks work for every country.
 
+Plaid is optional too. The setup script fills in its sandbox, `https://sandbox.plaid.com`, `US,CA` and the redirect
+URL and asks for your client id and sandbox secret from Plaid's dashboard. By hand, set `OpenBanking:Plaid:BaseUrl`,
+`OpenBanking:Plaid:ClientId`, `OpenBanking:Plaid:Secret`, `OpenBanking:Plaid:AuthRedirectUrl` and
+`OpenBanking:Plaid:Countries`. Sign in to a sandbox bank with `user_good` and `pass_good`.
+
 Single sign-on is optional. Set `OIDC:Authority`, `OIDC:ClientId` and `OIDC:ClientSecret` to use it, with
 `https://localhost:7180/signin-oidc` as the redirect URI.
 

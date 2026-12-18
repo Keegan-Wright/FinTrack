@@ -16,6 +16,7 @@ public static class BankAggregatorMappings
         public OpenBankingAggregator ToContract() => aggregator switch
         {
             BankAggregator.EnableBanking => OpenBankingAggregator.EnableBanking,
+            BankAggregator.Plaid => OpenBankingAggregator.Plaid,
             _ => OpenBankingAggregator.TrueLayer
         };
     }
@@ -28,6 +29,7 @@ public static class BankAggregatorMappings
         public BankAggregator ToDomain() => aggregator switch
         {
             OpenBankingAggregator.EnableBanking => BankAggregator.EnableBanking,
+            OpenBankingAggregator.Plaid => BankAggregator.Plaid,
             _ => BankAggregator.TrueLayer
         };
     }

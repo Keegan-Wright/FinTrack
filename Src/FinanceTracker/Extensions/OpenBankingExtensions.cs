@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking.EnableBanking;
+using FinanceTracker.Infrastructure.OpenBanking.Plaid;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
 using FinanceTracker.Telemetry;
 using Microsoft.Extensions.Http.Resilience;
@@ -12,7 +13,8 @@ namespace FinanceTracker.Extensions;
 
 /// <summary>
 /// Registers the bank aggregators' settings and the HTTP clients they're called through, TrueLayer's two that
-/// <see cref="TrueLayerApiService"/> uses and Enable Banking's one that <see cref="EnableBankingApiService"/> uses.
+/// <see cref="TrueLayerApiService"/> uses, Enable Banking's one that <see cref="EnableBankingApiService"/> uses and
+/// Plaid's one that <see cref="PlaidApiService"/> uses.
 /// Either aggregator's settings can be left out, it isn't offered then.
 /// </summary>
 /// <remarks>
@@ -45,7 +47,7 @@ public static class OpenBankingExtensions
     extension(WebApplicationBuilder builder)
     {
         /// <summary>
-        /// Enable Banking's settings and HTTP client, and TrueLayer's settings and its two HTTP clients,
+        /// Enable Banking's and Plaid's settings and HTTP clients, and TrueLayer's settings and its two HTTP clients,
         /// <see cref="TrueLayerApiService.StandardHttpClientName"/> and the throttled
         /// <see cref="TrueLayerApiService.DataHttpClientName"/>, limited by
         /// <see cref="TrueLayerThrottlingOptions"/> from <see cref="TrueLayerThrottlingOptions.SectionName"/>.
@@ -54,6 +56,7 @@ public static class OpenBankingExtensions
         {
             builder.Services.AddSingleton(ReadTrueLayerConfiguration(builder.Configuration));
             builder.Services.AddSingleton(ReadEnableBankingConfiguration(builder.Configuration));
+            builder.Services.AddSingleton(ReadPlaidConfiguration(builder.Configuration));
 
             TrueLayerThrottlingOptions throttling =
                 builder.Configuration.GetSection(TrueLayerThrottlingOptions.SectionName)
@@ -74,6 +77,7 @@ public static class OpenBankingExtensions
 
             // Enable Banking's limits are per account at each bank, so its client isn't throttled as a whole
             AddAggregatorClient(builder.Services, EnableBankingApiService.HttpClientName);
+            AddAggregatorClient(builder.Services, PlaidApiService.HttpClientName);
 
             return builder;
         }
@@ -198,6 +202,27 @@ public static class OpenBankingExtensions
             ApplicationId = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingApplicationId),
             PrivateKeyPem = privateKeyPem,
             AuthRedirectUrl = RedirectUrl(configuration, FinTrackEnvironment.EnableBankingAuthRedirectUrl),
+            Countries = [.. countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static x => x.ToUpperInvariant())]
+        };
+    }
+
+    /// <summary>
+    /// Plaid's settings, from the <c>OPEN_BANKING_PLAID_*</c> environment variables.
+    /// </summary>
+    /// <param name="configuration">The app's settings.</param>
+    public static PlaidConfiguration ReadPlaidConfiguration(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        string countries = configuration.GetValue<string>(FinTrackEnvironment.PlaidCountries) ?? string.Empty;
+
+        return new PlaidConfiguration
+        {
+            BaseUrl = configuration.GetValue<Uri>(FinTrackEnvironment.PlaidBaseUrl),
+            ClientId = configuration.GetValue<string>(FinTrackEnvironment.PlaidClientId),
+            Secret = configuration.GetValue<string>(FinTrackEnvironment.PlaidSecret),
+            AuthRedirectUrl = RedirectUrl(configuration, FinTrackEnvironment.PlaidAuthRedirectUrl),
             Countries = [.. countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(static x => x.ToUpperInvariant())]
         };

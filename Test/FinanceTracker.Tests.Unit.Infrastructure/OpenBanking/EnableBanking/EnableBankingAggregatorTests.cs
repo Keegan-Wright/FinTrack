@@ -127,6 +127,16 @@ public class EnableBankingAggregatorTests : UnitTestBase
     }
 
     [Test]
+    public async Task RevokeAsync_DeletesTheSession()
+    {
+        // Act
+        await BuildSubject().RevokeAsync(SessionId, CancellationToken);
+
+        // Assert
+        await _enableBankingApiService.Received(1).DeleteSessionAsync(SessionId, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task RefreshAsync_SessionNoLongerAuthorised_Throws()
     {
         // Arrange

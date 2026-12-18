@@ -40,6 +40,25 @@ public class ConsentNoticesTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task Notify_APausedBankEndingSoon_SaysNothing()
+    {
+        // Arrange
+        await EndsAtAsync(Now.AddDays(5));
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            (await context.BankConnections.SingleAsync(CancellationToken)).PauseSync();
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await NotifyAsync(Username);
+
+        // Assert
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default, default!, default!, default!, default,
+            default);
+    }
+
+    [Test]
     public async Task Notify_FiveDaysLeft_SaysHowManyAndWhenToRenewBy()
     {
         // Arrange

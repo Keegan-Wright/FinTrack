@@ -98,15 +98,21 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
             DateTime warnFrom = now + ConsentNotices.WeekOut;
             DateTime endedSince = ConsentNotices.EndedSince(now);
 
-            // A user an admin has locked isn't told, they couldn't sign in to reconnect
-            owners = await dbContext.BankConnections
+            // A user an admin has locked isn't told, they couldn't sign in to reconnect. Nor about a bank they've
+            // paused, which is encrypted so it's checked once loaded
+            var endingSoon = await dbContext.BankConnections
                 .Where(x => x.Authorisations.Max(a => a.ConsentExpiresAt) <= warnFrom
                             && x.Authorisations.Max(a => a.ConsentExpiresAt) > endedSince)
                 .Where(x => !dbContext.Users.Any(u =>
                     u.Id == x.UserId && u.LockoutEnd == FinanceTrackerUser.LockedByAdminUntil))
+                .Select(static x => new { x.UserId, x.SyncPaused })
+                .ToListAsync(cancellationToken);
+
+            owners = endingSoon
+                .Where(static x => !x.SyncPaused)
                 .Select(static x => x.UserId)
                 .Distinct()
-                .ToListAsync(cancellationToken);
+                .ToList();
         }
 
         foreach (Guid owner in owners)

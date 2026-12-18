@@ -16,5 +16,10 @@ public enum OpenBankingAggregator
     /// <summary>
     /// Enable Banking.
     /// </summary>
-    EnableBanking
+    EnableBanking,
+
+    /// <summary>
+    /// Plaid.
+    /// </summary>
+    Plaid
 }

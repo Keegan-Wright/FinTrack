@@ -1012,6 +1012,30 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     }
 
     [Test]
+    public async Task PerformSyncAsync_LeavesAPausedConnectionAlone()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("syncing", Username))
+            .Do(s => s.BankConnectionScenario.WithAccessToken("syncing", token: "syncing-token"))
+            .Do(s => s.BankConnectionScenario.WithConnection("paused", Username, Paused))
+            .Do(s => s.BankConnectionScenario.WithAccessToken("paused", token: "paused-token"));
+
+        OpenBankingSyncService subject = BuildSubject();
+
+        // Act
+        await subject.PerformSyncAsync(SyncTypes.All, CancellationToken);
+        await subject.SyncConnectionAsync(Scenario.ConnectionMappings["paused"], SyncTypes.All, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await OpenBankingApi.Received(1).GetAllAccountsAsync("syncing-token", CancellationToken);
+            await OpenBankingApi.DidNotReceive().GetAllAccountsAsync("paused-token", Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
     public async Task SyncConnectionAsync_ExistingTransaction_PersistsUpdatedProviderClassifications()
     {
         // Arrange
@@ -1219,5 +1243,16 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             logger ?? NullLogger<OpenBankingSyncService>.Instance, TimeProvider.System, accountSnapshotFetcher,
             accountSnapshotWriter,
             metrics ?? TestMetrics.Unobserved);
+    }
+
+    /// <summary>
+    /// A connection the user has paused.
+    /// </summary>
+    private static BankConnection Paused(Guid userId)
+    {
+        BankConnection connection = new(userId, "ob-paused", "Paused Bank", "code", ["accounts"], [1],
+            DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
+        connection.PauseSync();
+        return connection;
     }
 }

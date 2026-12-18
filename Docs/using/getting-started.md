@@ -44,3 +44,5 @@ Click a group's heading to close it, and again to open it. The menu remembers wh
 
 Each bank's access runs out after a while. FinTrack reminds you two weeks before, and shows a count next to **Bank
 connections**. Renewing is the same sign in. A bank connected through two services shows each, renewed on its own.
+To stop syncing a bank but keep its data, turn off its **Sync** switch. Removing it deletes everything from it, see
+[Pausing and removing](../self-hosting/open-banking.md#pausing-and-removing).

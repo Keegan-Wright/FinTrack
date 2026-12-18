@@ -642,4 +642,58 @@ public static partial class LoggerMessages
     [LoggerMessage(LogLevel.Error, "{step} failed for user {userId} after an import or its undo")]
     public static partial void LogImportStepFailed(this ILogger logger, Exception exception, string step,
         Guid userId);
+
+    /// <summary>
+    /// Logs at warning <c>Couldn't tell {aggregator} to stop reading the bank of connection {connectionId} for user
+    /// {userId}, it's removed all the same</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why.</param>
+    /// <param name="aggregator">The service.</param>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="userId">The user.</param>
+    [LoggerMessage(LogLevel.Warning,
+        "Couldn't tell {aggregator} to stop reading the bank of connection {connectionId} for user {userId}, " +
+        "it's removed all the same")]
+    public static partial void LogConnectionRevokeFailed(this ILogger logger, Exception exception, string aggregator,
+        Guid connectionId, Guid userId);
+
+    /// <summary>
+    /// Logs at information <c>Removed connection {connectionId} for user {userId} with {accounts} accounts,
+    /// {transactions} transactions and {documents} documents</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="accounts">How many accounts went.</param>
+    /// <param name="transactions">How many transactions went.</param>
+    /// <param name="documents">How many documents went.</param>
+    [LoggerMessage(LogLevel.Information,
+        "Removed connection {connectionId} for user {userId} with {accounts} accounts, {transactions} " +
+        "transactions and {documents} documents")]
+    public static partial void LogConnectionRemoved(this ILogger logger, Guid connectionId, Guid userId,
+        int accounts, int transactions, int documents);
+
+    /// <summary>
+    /// Logs at information <c>User {userId} {change} syncing connection {connectionId}</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="change">Paused or resumed.</param>
+    /// <param name="connectionId">The connection.</param>
+    [LoggerMessage(LogLevel.Information, "User {userId} {change} syncing connection {connectionId}")]
+    public static partial void LogConnectionSyncChanged(this ILogger logger, Guid userId, string change,
+        Guid connectionId);
+
+    /// <summary>
+    /// Logs at error <c>{step} failed for user {userId} after removing a bank connection</c>. The removal is saved,
+    /// the next sync runs the step again.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">What went wrong.</param>
+    /// <param name="step">The step, e.g. Sync bills.</param>
+    /// <param name="userId">The user.</param>
+    [LoggerMessage(LogLevel.Error, "{step} failed for user {userId} after removing a bank connection")]
+    public static partial void LogConnectionRemovalStepFailed(this ILogger logger, Exception exception, string step,
+        Guid userId);
 }

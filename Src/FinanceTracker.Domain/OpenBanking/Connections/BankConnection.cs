@@ -29,6 +29,9 @@ public sealed class BankConnection : AggregateRoot
 
     private readonly List<BankAuthorisation> _authorisations = [];
 
+    // An empty logo is stored encrypted as nothing, which EF reads back as null
+    private byte[]? _logo;
+
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
     private BankConnection()
@@ -64,9 +67,13 @@ public sealed class BankConnection : AggregateRoot
     public string Name { get; private set; }
 
     /// <summary>
-    /// The bank's logo.
+    /// The bank's logo, empty when the aggregator has none.
     /// </summary>
-    public byte[] Logo { get; private set; }
+    public byte[] Logo
+    {
+        get => _logo ?? [];
+        private set => _logo = value;
+    }
 
     /// <summary>
     /// The aggregator it syncs through, one of <see cref="Authorisations"/>.
@@ -92,6 +99,12 @@ public sealed class BankConnection : AggregateRoot
     /// Since when its syncs have been failing, null while they succeed.
     /// </summary>
     public DateTime? SyncFailingSince { get; private set; }
+
+    /// <summary>
+    /// Whether the user has paused its syncs. Its data stays, and nothing is fetched or asked to be renewed until
+    /// they resume it.
+    /// </summary>
+    public bool SyncPaused { get; private set; }
 
     /// <summary>
     /// Whether every consent has ended, so it can't sync until the user renews one.
@@ -198,6 +211,21 @@ public sealed class BankConnection : AggregateRoot
     /// A sync succeeded, so a failure after it is news again.
     /// </summary>
     public void RecordSyncSucceeded() => SyncFailingSince = null;
+
+    /// <summary>
+    /// Stops syncing it until <see cref="ResumeSync"/>, keeping everything already synced.
+    /// </summary>
+    public void PauseSync() => SyncPaused = true;
+
+    /// <summary>
+    /// Syncs it again after <see cref="PauseSync"/>. A failure from before the pause is forgotten, so one after it
+    /// is news.
+    /// </summary>
+    public void ResumeSync()
+    {
+        SyncPaused = false;
+        SyncFailingSince = null;
+    }
 
     /// <summary>
     /// Whether <paramref name="authorisation"/> can sync. Its consent lasts and it has an active token.

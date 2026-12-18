@@ -13,5 +13,10 @@ public enum BankAggregator
     /// <summary>
     /// Enable Banking.
     /// </summary>
-    EnableBanking = 1
+    EnableBanking = 1,
+
+    /// <summary>
+    /// Plaid.
+    /// </summary>
+    Plaid = 2
 }

@@ -148,6 +148,16 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public async Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        using HttpClient httpClient = BuildHttpClient();
+        using HttpResponseMessage response =
+            await httpClient.DeleteAsync($"sessions/{Uri.EscapeDataString(sessionId)}", cancellationToken);
+
+        await EnsureSuccessAsync(response, "session removal", cancellationToken);
+    }
+
     /// <summary>
     /// Gets <paramref name="path"/> from the API.
     /// </summary>

@@ -175,6 +175,11 @@ public sealed class EnableBankingAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
+    /// <remarks>The session id stands in for the refresh token.</remarks>
+    public Task RevokeAsync(string refreshToken, CancellationToken cancellationToken) =>
+        _enableBankingApiService.DeleteSessionAsync(refreshToken, cancellationToken);
+
+    /// <inheritdoc/>
     /// <remarks>A new consent at the session's bank. Its accounts are the same ones, known by their hashes.</remarks>
     public async Task<string> GetRenewalUrlAsync(string refreshToken, string state,
         CancellationToken cancellationToken)

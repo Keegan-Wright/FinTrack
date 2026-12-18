@@ -390,6 +390,15 @@ public class TrueLayerApiService : ITrueLayerApiService
         return await httpClient.GetByteArrayAsync(logoUri, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public async Task DeleteConnectionAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using HttpClient httpClient = await BuildHttpClient(StandardHttpClientName, BaseAuthUrl, accessToken);
+        using HttpResponseMessage response = await httpClient.DeleteAsync("api/delete", cancellationToken);
+
+        EnsureSuccess(response, "connection removal");
+    }
+
     /// <summary>
     /// A client for TrueLayer's auth API.
     /// </summary>

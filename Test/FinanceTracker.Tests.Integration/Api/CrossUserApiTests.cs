@@ -112,6 +112,10 @@ public class CrossUserApiTests : IntegrationTestBase
                 .DeleteEventAsync(ids.CalendarEventMappings[SeededUser.Event], ct),
             ["Renew a bank connection"] = static (api, ids, ct) => api.Get<IOpenBankingService>()
                 .GetRenewalUrlAsync(ids.ConnectionMappings["bank"], OpenBankingAggregator.TrueLayer, ct),
+            ["Pause a bank connection"] = static (api, ids, ct) => api.Get<IOpenBankingService>()
+                .ChangeSyncAsync(ids.ConnectionMappings["bank"], new ChangeConnectionSync { Paused = true }, ct),
+            ["Remove a bank connection"] = static (api, ids, ct) => api.Get<IOpenBankingService>()
+                .RemoveConnectionAsync(ids.ConnectionMappings["bank"], ct),
             ["Mark a notification read"] = static async (api, ids, ct) => RefusedUnlessDone(
                 await api.Get<INotificationsService>().MarkReadAsync(ids.NotificationMappings[SeededUser.Notice], ct))
         };

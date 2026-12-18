@@ -70,14 +70,20 @@ public abstract class OpenBankingSyncJob
         var toSync = new List<(Guid Id, Guid UserId)>();
         await using (FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            // A user an admin has locked is left alone until they're unlocked, their data catches up then
+            // A user an admin has locked is left alone until they're unlocked, their data catches up then. A paused
+            // connection is skipped, checked once loaded as it's encrypted
             await foreach (var connection in dbContext.BankConnections
                                .Where(connections)
                                .Where(x => !dbContext.Users.Any(u =>
                                    u.Id == x.UserId && u.LockoutEnd == FinanceTrackerUser.LockedByAdminUntil))
-                               .Select(static x => new { x.Id, x.UserId })
+                               .Select(static x => new { x.Id, x.UserId, x.SyncPaused })
                                .AsAsyncEnumerable().WithCancellation(cancellationToken))
             {
+                if (connection.SyncPaused)
+                {
+                    continue;
+                }
+
                 toSync.Add((connection.Id, connection.UserId));
             }
         }

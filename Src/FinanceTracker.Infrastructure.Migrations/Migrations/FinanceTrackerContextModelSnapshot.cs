@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217113243_BankAuthorisations";
+    public override string LastMigrationId => "20261218205736_EncryptBankConnectionSyncPaused";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2241,6 +2241,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("SyncFailingSince")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("SyncPaused")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<string>("SyncsThrough")
                     .IsRequired()

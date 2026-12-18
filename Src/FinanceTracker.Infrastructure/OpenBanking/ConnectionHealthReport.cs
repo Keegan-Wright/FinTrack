@@ -24,8 +24,12 @@ public static class ConnectionHealthReport
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(metrics);
 
-        List<BankConnection> connections = await context.BankConnections.AsNoTracking()
-            .ToListAsync(cancellationToken);
+        // One the user paused isn't expected to sync, so it's left out rather than counted as stale. It's encrypted,
+        // so checked once loaded
+        List<BankConnection> connections = (await context.BankConnections.AsNoTracking()
+                .ToListAsync(cancellationToken))
+            .Where(static x => !x.SyncPaused)
+            .ToList();
         CountStates(connections, metrics, now);
 
         metrics.OldestSyncFound(await OldestSyncAsync(context, connections, now, cancellationToken));

@@ -83,6 +83,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         $"--OpenBanking:TrueLayer:ClientId={FakeTrueLayer.ClientId}",
         $"--OpenBanking:TrueLayer:ClientSecret={FakeTrueLayer.ClientSecret}",
         "--OpenBanking:TrueLayer:PublicIpAddress=127.0.0.1",
+        // Only the fake TrueLayer, whatever other aggregators the developer's user secrets set up
+        "--OpenBanking:EnableBanking:ApplicationId=",
+        "--OpenBanking:Plaid:ClientId=",
         // A free port, so the tests run beside the app running locally
         "--Postgres:Port=",
         "--OIDC:Authority=",

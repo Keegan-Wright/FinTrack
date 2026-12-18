@@ -171,11 +171,11 @@ public sealed class ApplicationState : INotifyPropertyChanged
 
     /// <summary>
     /// Sets <see cref="ConnectionsToRenew"/> from the user's connections, counting those not
-    /// <see cref="ConsentState.Active"/>.
+    /// <see cref="ConsentState.Active"/> that the user hasn't paused.
     /// </summary>
     /// <param name="connections">The user's bank connections.</param>
     public void CountConnectionsToRenew(IEnumerable<BankConnectionSummary> connections) =>
-        ConnectionsToRenew = connections.Count(static x => x.ConsentState != ConsentState.Active);
+        ConnectionsToRenew = connections.Count(static x => !x.SyncPaused && x.ConsentState != ConsentState.Active);
 
     /// <summary>
     /// Raised once a background sync has finished and the layout has refreshed its own counts, so the page showing

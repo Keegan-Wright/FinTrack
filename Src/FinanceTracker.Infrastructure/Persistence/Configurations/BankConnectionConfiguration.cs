@@ -16,7 +16,10 @@ internal sealed class BankConnectionConfiguration : AggregateRootConfiguration<B
         builder.ToTable("BankConnections");
 
         builder.Property(x => x.Name).Encrypted();
-        builder.Property(x => x.Logo).Encrypted();
+        // Through the property, so a logo read back as nothing is written back as empty, never null
+        builder.Property(x => x.Logo).HasField("_logo").UsePropertyAccessMode(PropertyAccessMode.Property).Encrypted();
+
+        builder.Property(x => x.SyncPaused).Encrypted();
 
         // Not personal, so left plain. Connections made before there was a choice sync through TrueLayer
         builder.Property(x => x.SyncsThrough).HasConversion<string>().HasDefaultValue(BankAggregator.TrueLayer);

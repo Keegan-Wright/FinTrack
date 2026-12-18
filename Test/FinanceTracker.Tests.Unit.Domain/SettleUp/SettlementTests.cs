@@ -49,4 +49,22 @@ public class SettlementTests
         Assert.Throws<ArgumentException>(() =>
             _ = new Settlement(UserId, Guid.NewGuid(), SettlementDirection.TheyPaid, 5m, Day, null, note, false));
     }
+
+    [Test]
+    public async Task ForgetPayment_LeavesTheSettlementWithoutIt()
+    {
+        // Arrange
+        Settlement settlement = new(UserId, Guid.NewGuid(), SettlementDirection.TheyPaid, 20m, Day, Guid.NewGuid(),
+            null, true);
+
+        // Act
+        settlement.ForgetPayment();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(settlement.TransactionId).IsNull();
+            await Assert.That(settlement.Amount).IsEqualTo(20m);
+        }
+    }
 }

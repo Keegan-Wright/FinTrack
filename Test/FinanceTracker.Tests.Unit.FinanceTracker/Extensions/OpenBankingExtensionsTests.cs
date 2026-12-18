@@ -296,6 +296,57 @@ public class OpenBankingExtensionsTests
     }
 
     [Test]
+    public async Task ReadPlaidConfiguration_EverySetting_IsUsedWithTheAppsPage()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PlaidBaseUrl] = "https://plaid.example.test",
+            [FinTrackEnvironment.PlaidClientId] = "client",
+            [FinTrackEnvironment.PlaidSecret] = "secret",
+            [FinTrackEnvironment.PlaidCountries] = "us, gb,,",
+            [FinTrackEnvironment.PublicUrl] = "https://fintrack.example.com"
+        });
+
+        // Act
+        PlaidConfiguration plaid = OpenBankingExtensions.ReadPlaidConfiguration(configuration);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plaid.IsConfigured).IsTrue();
+            await Assert.That(plaid.BaseUrl).IsEqualTo(new Uri("https://plaid.example.test"));
+            await Assert.That(plaid.Countries).IsEquivalentTo(["US", "GB"]);
+            await Assert.That(plaid.AuthRedirectUrl)
+                .IsEqualTo(new Uri("https://fintrack.example.com/ProviderSetup"));
+        }
+    }
+
+    [Test]
+    [Arguments(FinTrackEnvironment.PlaidBaseUrl)]
+    [Arguments(FinTrackEnvironment.PlaidCountries)]
+    public async Task ReadPlaidConfiguration_WithoutAnAddressOrCountries_IsNotConfigured(string missingSetting)
+    {
+        // Arrange
+        Dictionary<string, string?> settings = new()
+        {
+            [FinTrackEnvironment.PlaidBaseUrl] = "https://plaid.example.test",
+            [FinTrackEnvironment.PlaidClientId] = "client",
+            [FinTrackEnvironment.PlaidSecret] = "secret",
+            [FinTrackEnvironment.PlaidCountries] = "US",
+            [FinTrackEnvironment.PublicUrl] = "https://fintrack.example.com"
+        };
+
+        settings.Remove(missingSetting);
+
+        // Act
+        PlaidConfiguration plaid = OpenBankingExtensions.ReadPlaidConfiguration(Configuration(settings));
+
+        // Assert
+        await Assert.That(plaid.IsConfigured).IsFalse();
+    }
+
+    [Test]
     public async Task ReadEnableBankingConfiguration_KeyFileMissing_Throws()
     {
         // Arrange
