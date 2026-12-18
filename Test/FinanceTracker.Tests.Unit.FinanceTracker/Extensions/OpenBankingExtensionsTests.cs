@@ -296,6 +296,67 @@ public class OpenBankingExtensionsTests
     }
 
     [Test]
+    public async Task ReadPlaidConfiguration_OnlyTheCredentials_UsesTheSandboxTheUsAndCanadaAndTheAppsPage()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PlaidClientId] = "client",
+            [FinTrackEnvironment.PlaidSecret] = "secret",
+            [FinTrackEnvironment.PublicUrl] = "https://fintrack.example.com"
+        });
+
+        // Act
+        PlaidConfiguration plaid = OpenBankingExtensions.ReadPlaidConfiguration(configuration);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plaid.IsConfigured).IsTrue();
+            await Assert.That(plaid.BaseUrl).IsEqualTo(PlaidConfiguration.SandboxBaseUrl);
+            await Assert.That(plaid.Countries).IsEquivalentTo(["US", "CA"]);
+            await Assert.That(plaid.AuthRedirectUrl)
+                .IsEqualTo(new Uri("https://fintrack.example.com/ProviderSetup"));
+        }
+    }
+
+    [Test]
+    public async Task ReadPlaidConfiguration_ProductionAndCountries_AreUsed()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PlaidEnvironment] = "Production",
+            [FinTrackEnvironment.PlaidCountries] = "us, gb,,"
+        });
+
+        // Act
+        PlaidConfiguration plaid = OpenBankingExtensions.ReadPlaidConfiguration(configuration);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plaid.IsConfigured).IsFalse();
+            await Assert.That(plaid.BaseUrl).IsEqualTo(PlaidConfiguration.ProductionBaseUrl);
+            await Assert.That(plaid.Countries).IsEquivalentTo(["US", "GB"]);
+        }
+    }
+
+    [Test]
+    public async Task ReadPlaidConfiguration_AnotherEnvironment_Throws()
+    {
+        // Arrange
+        IConfiguration configuration = Configuration(new Dictionary<string, string?>
+        {
+            [FinTrackEnvironment.PlaidEnvironment] = "development"
+        });
+
+        // Act & Assert
+        await Assert.That(() => OpenBankingExtensions.ReadPlaidConfiguration(configuration))
+            .Throws<InvalidOperationException>();
+    }
+
+    [Test]
     public async Task ReadEnableBankingConfiguration_KeyFileMissing_Throws()
     {
         // Arrange

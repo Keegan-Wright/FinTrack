@@ -65,6 +65,28 @@ public static class FinTrackEnvironment
     public const string EnableBankingCountries = "OPEN_BANKING_ENABLE_BANKING_COUNTRIES";
 
     /// <summary>
+    /// FinTrack's client id at Plaid. Plaid is offered once it, the secret and the redirect address are all set.
+    /// </summary>
+    public const string PlaidClientId = "OPEN_BANKING_PLAID_CLIENT_ID";
+    /// <summary>
+    /// FinTrack's secret at Plaid, the one for <see cref="PlaidEnvironment"/>.
+    /// </summary>
+    public const string PlaidSecret = "OPEN_BANKING_PLAID_SECRET";
+    /// <summary>
+    /// Which of Plaid's environments to use, <c>sandbox</c> or <c>production</c>. Sandbox when not set.
+    /// </summary>
+    public const string PlaidEnvironment = "OPEN_BANKING_PLAID_ENVIRONMENT";
+    /// <summary>
+    /// Where Plaid sends the user back to once they've connected a bank.
+    /// </summary>
+    public const string PlaidAuthRedirectUrl = "OPEN_BANKING_PLAID_AUTH_REDIRECT_URL";
+    /// <summary>
+    /// The countries Plaid offers banks from, ISO codes separated by commas, e.g. <c>US,CA</c>. The US and Canada
+    /// when not set.
+    /// </summary>
+    public const string PlaidCountries = "OPEN_BANKING_PLAID_COUNTRIES";
+
+    /// <summary>
     /// <c>true</c> to let a request move the app's clock with the <see cref="TestClock.Cookie"/> cookie, so the
     /// integration tests can see what a day like the 1st of a month or a pay day looks like. Only the integration
     /// tests set it, never the AppHost.

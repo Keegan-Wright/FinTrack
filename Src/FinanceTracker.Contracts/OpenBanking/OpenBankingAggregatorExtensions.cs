@@ -13,6 +13,7 @@ public static class OpenBankingAggregatorExtensions
         public string DisplayName => aggregator switch
         {
             OpenBankingAggregator.EnableBanking => "Enable Banking",
+            OpenBankingAggregator.Plaid => "Plaid",
             _ => "TrueLayer"
         };
     }
