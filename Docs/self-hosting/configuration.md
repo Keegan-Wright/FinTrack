@@ -61,13 +61,13 @@ Banks connect through TrueLayer, Enable Banking or both. Each is offered once al
 |---|---|---|
 | `OPENBANKING_AUTH_URL`, as `OPEN_BANKING_TRUELAYER_BASE_AUTH_URL` | For TrueLayer | TrueLayer's sign in address. |
 | `OPENBANKING_DATA_URL`, as `OPEN_BANKING_TRUELAYER_BASE_DATA_URL` | For TrueLayer | TrueLayer's data API address. |
-| `OPENBANKING_AUTH_REDIRECT_URL`, as `OPEN_BANKING_TRUELAYER_AUTH_REDIRECT_URL` | For TrueLayer | Where TrueLayer sends you after connecting a bank. |
+| `OPENBANKING_AUTH_REDIRECT_URL`, as `OPEN_BANKING_TRUELAYER_AUTH_REDIRECT_URL` | For TrueLayer | Where TrueLayer sends you after connecting a bank, e.g. FinTrack's `https://fintrack.example.com/ProviderSetup`. |
 | `OPENBANKING_CLIENT_ID`, as `OPEN_BANKING_TRUELAYER_CLIENT_ID` | For TrueLayer | Your TrueLayer client id. |
 | `OPENBANKING_CLIENT_SECRET`, as `OPEN_BANKING_TRUELAYER_CLIENT_SECRET` | For TrueLayer | Your TrueLayer client secret. |
 | `OPENBANKING_PUBLIC_IP_ADDRESS`, as `OPEN_BANKING_PUBLIC_IP_ADDRESS` | For TrueLayer | Your public IP address. |
 | `ENABLEBANKING_APPLICATION_ID`, as `OPEN_BANKING_ENABLE_BANKING_APPLICATION_ID` | For Enable Banking | Your application's id, given when you register its certificate. |
 | `ENABLEBANKING_PRIVATE_KEY_PATH`, as `OPEN_BANKING_ENABLE_BANKING_PRIVATE_KEY_PATH` | For Enable Banking | Where the private key for that certificate is. FinTrack won't start if it's set and can't be read. |
-| `ENABLEBANKING_AUTH_REDIRECT_URL`, as `OPEN_BANKING_ENABLE_BANKING_AUTH_REDIRECT_URL` | For Enable Banking | Where Enable Banking sends you after connecting a bank. It must be one of your application's redirect URLs. |
+| `ENABLEBANKING_AUTH_REDIRECT_URL`, as `OPEN_BANKING_ENABLE_BANKING_AUTH_REDIRECT_URL` | For Enable Banking | Where Enable Banking sends you after connecting a bank, FinTrack's `https://fintrack.example.com/ProviderSetup`. It must be one of your application's redirect URLs. |
 | `ENABLEBANKING_COUNTRIES`, as `OPEN_BANKING_ENABLE_BANKING_COUNTRIES` | No | The countries to offer banks from, e.g. `FI,SE`. Every country Enable Banking covers when not set. |
 
 ## Email

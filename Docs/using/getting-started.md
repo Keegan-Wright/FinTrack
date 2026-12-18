@@ -4,10 +4,11 @@
 
 1. Open **Bank connections**, under **Settings** in the menu.
 2. Pick your banks and continue. Your bank's sign in opens in a new tab.
-3. Sign in and approve access. You'll then be shown an access code.
-4. Paste the code into FinTrack.
+3. Sign in and approve access. You're brought back to FinTrack, or shown an access code.
+4. If you were given a code, paste it into FinTrack.
 
-You can pick more than one bank in step 2, but each one is approved on its own, with its own access code.
+You can pick more than one bank in step 2, but each one is approved on its own. When banks can be connected through
+more than one service, each says which, and only banks from the same service are signed in to together.
 
 ## What happens next
 
@@ -42,4 +43,4 @@ Click a group's heading to close it, and again to open it. The menu remembers wh
 ## Keeping it connected
 
 Each bank's access runs out after a while. FinTrack reminds you two weeks before, and shows a count next to **Bank
-connections**. Renewing is the same sign in and access code.
+connections**. Renewing is the same sign in. A bank connected through two services shows each, renewed on its own.

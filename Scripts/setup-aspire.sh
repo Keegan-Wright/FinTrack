@@ -87,6 +87,47 @@ key_ring() {
     fi
 }
 
+# Enable Banking's settings. Offers to make the private key and the certificate to register for it when there's no
+# readable key yet, and never overwrites one already made
+enable_banking_settings() {
+    local folder="$HOME/.local/share/FinTrack/enable-banking"
+    local key_path
+    key_path="$(current "OpenBanking:EnableBanking:PrivateKeyPath")"
+
+    if [[ ( -z "$key_path" || ! -r "$key_path" ) ]] &&
+        yes_no "Make a private key and a certificate to register with Enable Banking?"; then
+        mkdir -p "$folder"
+        chmod 700 "$folder"
+        if [[ -e "$folder/fintrack.key" ]]; then
+            echo "Kept the key already in $folder."
+        else
+            openssl req -new -x509 -days 3650 -nodes -newkey rsa:2048 -keyout "$folder/fintrack.key" \
+                -out "$folder/fintrack.crt" -subj "/CN=FinTrack" 2> /dev/null
+            chmod 600 "$folder/fintrack.key"
+        fi
+        set_secret "OpenBanking:EnableBanking:PrivateKeyPath" "$folder/fintrack.key"
+        echo "Register $folder/fintrack.crt with your application in Enable Banking's Control Panel."
+    else
+        ask "OpenBanking:EnableBanking:PrivateKeyPath" "Private key file"
+    fi
+
+    ask "OpenBanking:EnableBanking:ApplicationId" "Application id"
+
+    if [[ -z "$(current "OpenBanking:EnableBanking:AuthRedirectUrl")" ]]; then
+        set_secret "OpenBanking:EnableBanking:AuthRedirectUrl" "https://localhost:7180/ProviderSetup"
+        load_secrets
+    fi
+    echo "Add the redirect URL to your application's redirect URLs too."
+    ask "OpenBanking:EnableBanking:AuthRedirectUrl" "Redirect URL"
+    ask "OpenBanking:EnableBanking:Countries" "Countries to list banks from, e.g. FI,SE, blank for every one"
+
+    load_secrets
+    key_path="$(current "OpenBanking:EnableBanking:PrivateKeyPath")"
+    if [[ -n "$key_path" && ! -r "$key_path" ]]; then
+        echo "FinTrack won't start until it can read $key_path."
+    fi
+}
+
 load_secrets
 
 heading "Required: encryption"
@@ -120,6 +161,22 @@ elif yes_no "Set up single sign-on? The redirect URI is https://localhost:7180/s
     ask "OIDC:Authority" "Authority"
     ask "OIDC:ClientId" "Client id"
     ask_hidden "OIDC:ClientSecret" "Client secret"
+fi
+
+heading "Optional: Enable Banking, another way to connect banks, mostly European ones"
+load_secrets
+if [[ -n "$(current "OpenBanking:EnableBanking:ApplicationId")" ]]; then
+    echo "Set up, with application $(current "OpenBanking:EnableBanking:ApplicationId")."
+    if yes_no "Turn it off? The key file is kept"; then
+        remove_secret "OpenBanking:EnableBanking:ApplicationId"
+        remove_secret "OpenBanking:EnableBanking:PrivateKeyPath"
+        remove_secret "OpenBanking:EnableBanking:AuthRedirectUrl"
+        remove_secret "OpenBanking:EnableBanking:Countries"
+    elif yes_no "Change it?"; then
+        enable_banking_settings
+    fi
+elif yes_no "Set up Enable Banking? See Docs/self-hosting/open-banking.md"; then
+    enable_banking_settings
 fi
 
 heading "Optional: scheduled backups"

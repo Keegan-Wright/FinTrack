@@ -36,6 +36,12 @@ Scripts/truelayer-env.sh --sandbox
 
 `--live` switches back to real banks.
 
+Enable Banking is optional, beside TrueLayer. The setup script can make its private key and certificate, into
+`~/.local/share/FinTrack/enable-banking`, for you to register with an application in Enable Banking's Control Panel.
+By hand, set `OpenBanking:EnableBanking:ApplicationId`, `OpenBanking:EnableBanking:PrivateKeyPath` and
+`OpenBanking:EnableBanking:AuthRedirectUrl`, `https://localhost:7180/ProviderSetup` locally, and optionally
+`OpenBanking:EnableBanking:Countries`. The application's sandbox banks work for every country.
+
 Single sign-on is optional. Set `OIDC:Authority`, `OIDC:ClientId` and `OIDC:ClientSecret` to use it, with
 `https://localhost:7180/signin-oidc` as the redirect URI.
 
