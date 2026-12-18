@@ -69,6 +69,11 @@ Banks connect through TrueLayer, Enable Banking or both. Each is offered once al
 | `ENABLEBANKING_PRIVATE_KEY_PATH`, as `OPEN_BANKING_ENABLE_BANKING_PRIVATE_KEY_PATH` | For Enable Banking | Where the private key for that certificate is. FinTrack won't start if it's set and can't be read. |
 | `ENABLEBANKING_AUTH_REDIRECT_URL`, as `OPEN_BANKING_ENABLE_BANKING_AUTH_REDIRECT_URL` | No | Where Enable Banking sends you after connecting a bank. FinTrack's Bank connections page at `FINTRACK_PUBLIC_URL` when not set. It must be one of your application's redirect URLs. |
 | `ENABLEBANKING_COUNTRIES`, as `OPEN_BANKING_ENABLE_BANKING_COUNTRIES` | No | The countries to offer banks from, e.g. `FI,SE`. Every country Enable Banking covers when not set. |
+| `PLAID_CLIENT_ID`, as `OPEN_BANKING_PLAID_CLIENT_ID` | For Plaid | Your Plaid client id. |
+| `PLAID_SECRET`, as `OPEN_BANKING_PLAID_SECRET` | For Plaid | Your Plaid secret for the environment below. |
+| `PLAID_ENVIRONMENT`, as `OPEN_BANKING_PLAID_ENVIRONMENT` | No | `sandbox` or `production`. Sandbox when not set. |
+| `PLAID_AUTH_REDIRECT_URL`, as `OPEN_BANKING_PLAID_AUTH_REDIRECT_URL` | No | Where Plaid sends you after connecting a bank. FinTrack's Bank connections page at `FINTRACK_PUBLIC_URL` when not set. |
+| `PLAID_COUNTRIES`, as `OPEN_BANKING_PLAID_COUNTRIES` | No | The countries to offer banks from, e.g. `US,CA`. The US and Canada when not set. |
 
 ## Email
 
