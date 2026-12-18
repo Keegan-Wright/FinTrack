@@ -4,6 +4,7 @@ using System.Text.Json;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking.EnableBanking;
 using FinanceTracker.Infrastructure.OpenBanking.EnableBanking.Contracts;
+using FinanceTracker.Tests.Unit.Infrastructure.Services.Notifications.Webhooks;
 using FinanceTracker.Tests.Unit.Shared;
 using NSubstitute;
 
@@ -237,28 +238,4 @@ public class EnableBankingApiServiceTests : UnitTestBase
     {
         Content = new StringContent(body, Encoding.UTF8, "application/json")
     };
-
-    /// <summary>
-    /// Answers each request with <paramref name="respond"/>, keeping the requests.
-    /// </summary>
-    private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
-        : HttpMessageHandler
-    {
-        public List<HttpRequestMessage> Requests { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Requests.Add(request);
-            return Task.FromResult(respond(request));
-        }
-    }
-
-    /// <summary>
-    /// A client factory whose clients all go through <paramref name="handler"/>.
-    /// </summary>
-    private sealed class HandlerClientFactory(HttpMessageHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
 }
