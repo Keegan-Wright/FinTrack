@@ -86,6 +86,16 @@ public sealed class TrueLayerAggregator : IBankAggregator
         _trueLayerApiService.GetReauthenticationUrlAsync(refreshToken, cancellationToken);
 
     /// <inheritdoc/>
+    /// <remarks>TrueLayer ends a connection with its access token, so a fresh one is got first.</remarks>
+    public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        ExternalOpenBankingAccessResponse tokens =
+            await _trueLayerApiService.GetAccessTokenByRefreshTokenAsync(refreshToken, cancellationToken);
+
+        await _trueLayerApiService.DeleteConnectionAsync(tokens.AccessToken, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<List<AggregatorConnection>> GetConnectionsAsync(string accessToken,
         CancellationToken cancellationToken)
     {

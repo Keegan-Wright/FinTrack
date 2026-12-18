@@ -31,6 +31,11 @@ public sealed record BankConnectionSummary
     public required ConsentState ConsentState { get; init; }
 
     /// <summary>
+    /// Whether the user has paused its syncs, so it isn't synced or counted as needing renewal.
+    /// </summary>
+    public bool SyncPaused { get; init; }
+
+    /// <summary>
     /// When its standing orders and direct debits were last fetched, null when they never have been, as for a
     /// connection with only cards. Banks only release them just after the user authenticates, so they're as of the
     /// last connect or renewal.

@@ -36,6 +36,14 @@ public interface IPlaidApiService
     Task<PlaidItem> GetItemAsync(string accessToken, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Removes the connection, so Plaid stops reading the bank and billing for it.
+    /// </summary>
+    /// <param name="accessToken">The connection's access token.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="HttpRequestException">Plaid refused.</exception>
+    Task RemoveItemAsync(string accessToken, CancellationToken cancellationToken);
+
+    /// <summary>
     /// A bank, with its logo.
     /// </summary>
     /// <param name="institutionId">Plaid's id for the bank.</param>

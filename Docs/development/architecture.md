@@ -152,6 +152,12 @@ or it has no token, the sync moves to whichever other one lasts longest. Each ac
 aggregator it's been seen through, so a second aggregator finds the same accounts by their sort code and number, and
 transactions that come through it again aren't stored twice.
 
+A paused connection, `SyncPaused`, keeps its data but is left out of syncs, renewal notices and the connection health
+metrics. The flag is encrypted, so those queries check it once the connections are loaded. Removing one calls each
+aggregator's `RevokeAsync` first, then `BankConnectionRemoval` deletes it. The database cascades its accounts and
+everything with a foreign key to them, and `BankConnectionRemoval` clears what only holds their ids, such as payday
+allocations, savings goals, shares, money owed and settle up.
+
 - TrueLayer's is `TrueLayerAggregator`, over `ITrueLayerApiService`, which calls its API in its own shapes.
 - Enable Banking's is `EnableBankingAggregator`, over `IEnableBankingApiService`. Each request carries a JWT that
   FinTrack signs itself with its application's private key. There are no tokens, so the session id stands in for

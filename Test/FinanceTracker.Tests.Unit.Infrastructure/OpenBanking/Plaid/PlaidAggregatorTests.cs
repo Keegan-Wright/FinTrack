@@ -188,6 +188,16 @@ public class PlaidAggregatorTests : UnitTestBase
     }
 
     [Test]
+    public async Task RevokeAsync_RemovesTheItem()
+    {
+        // Act
+        await BuildSubject().RevokeAsync(AccessToken, CancellationToken);
+
+        // Assert
+        await _plaidApiService.Received(1).RemoveItemAsync(AccessToken, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task RefreshAsync_WhenTheBankNeedsSigningInAgain_Throws()
     {
         // Arrange

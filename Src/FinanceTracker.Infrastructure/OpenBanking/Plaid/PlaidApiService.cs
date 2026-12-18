@@ -82,6 +82,16 @@ public sealed class PlaidApiService : IPlaidApiService
     }
 
     /// <inheritdoc/>
+    public async Task RemoveItemAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using HttpClient httpClient = BuildHttpClient();
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync("item/remove",
+            new PlaidAccessTokenRequest { AccessToken = accessToken }, SerializerOptions, cancellationToken);
+
+        await EnsureSuccessAsync(response, "connection removal", cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<PlaidInstitution> GetInstitutionAsync(string institutionId,
         CancellationToken cancellationToken)
     {

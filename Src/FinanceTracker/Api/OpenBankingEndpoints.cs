@@ -13,8 +13,8 @@ public static class OpenBankingEndpoints
     extension(RouteGroupBuilder api)
     {
         /// <summary>
-        /// <see cref="IOpenBankingService"/> at <see cref="ApiRoutes.OpenBanking"/>. Only connecting banks and
-        /// renewing their consent, syncing stays with the background jobs.
+        /// <see cref="IOpenBankingService"/> at <see cref="ApiRoutes.OpenBanking"/>. Connecting banks, renewing,
+        /// pausing and removing them, syncing stays with the background jobs.
         /// </summary>
         public RouteGroupBuilder MapOpenBankingEndpoints()
         {
@@ -38,6 +38,17 @@ public static class OpenBankingEndpoints
                 async Task<Ok<string>> (Guid id, OpenBankingAggregator aggregator, IOpenBankingService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.GetRenewalUrlAsync(id, aggregator, cancellationToken)));
+
+            openBanking.MapPut("connections/{id:guid}/sync", async Task<NoContent> (Guid id,
+                ChangeConnectionSync request, IOpenBankingService service, CancellationToken cancellationToken) =>
+            {
+                await service.ChangeSyncAsync(id, request, cancellationToken);
+                return TypedResults.NoContent();
+            });
+
+            openBanking.MapDelete("connections/{id:guid}", async Task<Ok<BankConnectionRemoved>> (Guid id,
+                    IOpenBankingService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.RemoveConnectionAsync(id, cancellationToken)));
 
             return api;
         }

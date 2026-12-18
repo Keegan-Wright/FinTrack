@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Contracts.OpenBanking;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker;
 
@@ -23,6 +24,23 @@ public class ApplicationStateTests
             await Assert.That(subject.Loading).IsTrue();
             await Assert.That(changed).IsEquivalentTo([nameof(ApplicationState.Loading)]);
         }
+    }
+
+    [Test]
+    public async Task CountConnectionsToRenew_LeavesOutPausedBanks()
+    {
+        // Arrange
+        var subject = new ApplicationState();
+
+        // Act
+        subject.CountConnectionsToRenew([
+            Connection(ConsentState.RenewSoon, paused: false),
+            Connection(ConsentState.Lapsed, paused: true),
+            Connection(ConsentState.Active, paused: false)
+        ]);
+
+        // Assert
+        await Assert.That(subject.ConnectionsToRenew).IsEqualTo(1);
     }
 
     [Test]
@@ -76,4 +94,14 @@ public class ApplicationStateTests
     {
         await Assert.That(new ApplicationState()).IsAssignableTo<INotifyPropertyChanged>();
     }
+
+    private static BankConnectionSummary Connection(ConsentState state, bool paused) => new()
+    {
+        ConnectionId = Guid.NewGuid(),
+        Name = "Bank",
+        Logo = [],
+        ConsentExpiresAt = DateTime.UtcNow,
+        ConsentState = state,
+        SyncPaused = paused
+    };
 }

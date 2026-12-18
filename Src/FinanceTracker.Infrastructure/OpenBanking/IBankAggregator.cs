@@ -77,6 +77,15 @@ public interface IBankAggregator
     Task<string> GetRenewalUrlAsync(string refreshToken, string state, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Ends the consent behind <paramref name="refreshToken"/> at the service, so it stops reading the bank, as the
+    /// user has removed it.
+    /// </summary>
+    /// <param name="refreshToken">The connection's latest refresh token.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="HttpRequestException">The service refused or couldn't be reached.</exception>
+    Task RevokeAsync(string refreshToken, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The banks the user consented to with these tokens.
     /// </summary>
     /// <param name="accessToken">The new access token.</param>

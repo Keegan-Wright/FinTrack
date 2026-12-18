@@ -114,8 +114,8 @@ TrueLayer.
 - **Spending categories, not transaction types.** Plaid's own categories, e.g. food and drink, are kept with each
   transaction, but they aren't FinTrack's categories.
 - **It costs money outside the sandbox.** Plaid bills each connected bank every month for as long as it's connected.
-  Its free Trial plan covers up to 10 banks, in the US and Canada. FinTrack can't remove a bank connection yet, so to
-  stop paying for one, remove the item in Plaid's dashboard.
+  Its free Trial plan covers up to 10 banks, in the US and Canada. Removing the bank in FinTrack removes it at Plaid
+  too, which stops the billing. Pausing its sync doesn't.
 
 ## Connecting a bank
 
@@ -142,3 +142,25 @@ and direct debits from TrueLayer are kept while Enable Banking syncs, as it does
 Each bank sets how long its consent lasts. FinTrack reminds you 14 days before it runs out, and renewing is the same
 sign in. A bank connected through two services is renewed through each on its own. Plaid rarely gives an end date,
 see [Only with Plaid](#only-with-plaid).
+
+## Pausing and removing
+
+Each bank on the Bank connections page has a **Sync** switch. Turn it off to stop syncing a bank but keep everything
+already in FinTrack. A paused bank isn't synced, and you aren't reminded to renew it. Turn it back on and it syncs
+straight away, as long as its access hasn't ended.
+
+The bin removes a bank and everything that came from it: its accounts and their transactions, balances, bills,
+standing orders, direct debits and attachments. Payday allocations into its accounts, shares of them and money owed
+for its payments go too. A savings goal that followed one of its accounts keeps its last balance and becomes one you
+update yourself. Settle up payments it paid stay settled. It can't be undone.
+
+Some things are left as they were:
+
+- Budgets, rules and saved views that pick out its accounts stop matching them, but keep their other settings. Edit
+  them if they now match nothing.
+- Net worth history keeps its past totals, including what the bank held. From the next snapshot on it's left out.
+- Connecting the same bank again later starts afresh, with a new connection and its history fetched again.
+
+FinTrack tells each service the bank goes through to stop reading it first. If one can't be reached, the bank is
+removed all the same and FinTrack says which, so you can end it in that service's dashboard.
+

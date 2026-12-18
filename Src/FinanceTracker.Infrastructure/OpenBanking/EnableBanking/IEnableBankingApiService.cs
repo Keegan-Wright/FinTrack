@@ -65,4 +65,12 @@ public interface IEnableBankingApiService
     /// <param name="logoUri">Where the logo is.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task<byte[]> GetLogoAsync(string logoUri, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends a session, so Enable Banking stops reading the bank.
+    /// </summary>
+    /// <param name="sessionId">The session.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="HttpRequestException">Enable Banking refused.</exception>
+    Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken);
 }

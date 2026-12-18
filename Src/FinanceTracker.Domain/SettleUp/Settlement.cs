@@ -84,4 +84,10 @@ public sealed class Settlement : AggregateRoot
     /// Whether FinTrack recorded it, the payment being exactly what was owed.
     /// </summary>
     public bool Automatic { get; private set; }
+
+    /// <summary>
+    /// The payment that settled it is gone, as its bank was removed. The settlement stands, paid another way as far
+    /// as FinTrack can tell.
+    /// </summary>
+    public void ForgetPayment() => TransactionId = null;
 }

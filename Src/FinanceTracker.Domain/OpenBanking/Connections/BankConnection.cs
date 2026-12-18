@@ -101,6 +101,12 @@ public sealed class BankConnection : AggregateRoot
     public DateTime? SyncFailingSince { get; private set; }
 
     /// <summary>
+    /// Whether the user has paused its syncs. Its data stays, and nothing is fetched or asked to be renewed until
+    /// they resume it.
+    /// </summary>
+    public bool SyncPaused { get; private set; }
+
+    /// <summary>
     /// Whether every consent has ended, so it can't sync until the user renews one.
     /// </summary>
     /// <param name="now">The time now, in UTC.</param>
@@ -205,6 +211,21 @@ public sealed class BankConnection : AggregateRoot
     /// A sync succeeded, so a failure after it is news again.
     /// </summary>
     public void RecordSyncSucceeded() => SyncFailingSince = null;
+
+    /// <summary>
+    /// Stops syncing it until <see cref="ResumeSync"/>, keeping everything already synced.
+    /// </summary>
+    public void PauseSync() => SyncPaused = true;
+
+    /// <summary>
+    /// Syncs it again after <see cref="PauseSync"/>. A failure from before the pause is forgotten, so one after it
+    /// is news.
+    /// </summary>
+    public void ResumeSync()
+    {
+        SyncPaused = false;
+        SyncFailingSince = null;
+    }
 
     /// <summary>
     /// Whether <paramref name="authorisation"/> can sync. Its consent lasts and it has an active token.

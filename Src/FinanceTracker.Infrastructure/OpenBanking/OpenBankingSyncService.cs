@@ -53,9 +53,15 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            connectionIds = await context.BankConnections.OwnedBy(UserId)
-                .Select(static x => x.Id)
+            // Paused is encrypted, so it's checked once loaded
+            var connections = await context.BankConnections.OwnedBy(UserId)
+                .Select(static x => new { x.Id, x.SyncPaused })
                 .ToListAsync(cancellationToken);
+
+            connectionIds = connections
+                .Where(static x => !x.SyncPaused)
+                .Select(static x => x.Id)
+                .ToList();
         }
 
         foreach (Guid connectionId in connectionIds)
@@ -77,6 +83,12 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
+
+        // The user paused it, so it keeps what it has until they resume it
+        if (connection.SyncPaused)
+        {
+            return;
+        }
 
         DateTime now = _timeProvider.UtcNow;
         if (connection.ChooseSyncing(now))

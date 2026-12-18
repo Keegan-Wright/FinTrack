@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using NSubstitute;
 
 namespace FinanceTracker.Tests.Unit.Client.Connections;
@@ -219,6 +220,75 @@ public class ProviderSetupPageTests : ComponentTestBase
             await Assert.That(rows).Contains("Beta Bank");
             await Assert.That(rows).DoesNotContain("Alpha Bank");
         }
+    }
+
+    [Test]
+    public async Task SyncSwitch_TurnedOff_PausesTheBank()
+    {
+        // Arrange
+        BankConnectionSummary connection = Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true));
+        GivenConnections(connection);
+        IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find(".provider-setup__sync input").Change(false));
+
+        // Assert
+        await _openBankingService.Received(1).ChangeSyncAsync(connection.ConnectionId,
+            Arg.Is<ChangeConnectionSync>(x => x.Paused), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task PausedBank_SaysSoAndThatPlaidStillBills()
+    {
+        // Arrange
+        GivenConnections(Connection(Authorisation(OpenBankingAggregator.Plaid, syncing: true))
+            with { SyncPaused = true });
+
+        // Act
+        IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
+
+        // Assert
+        await Assert.That(cut.Markup)
+            .Contains("Sync paused, its data stays. Plaid still bills for it until you remove it");
+    }
+
+    [Test]
+    public async Task Remove_Confirmed_RemovesTheBank()
+    {
+        // Arrange
+        BankConnectionSummary connection = Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true));
+        GivenConnections(connection);
+        _openBankingService.RemoveConnectionAsync(connection.ConnectionId, Arg.Any<CancellationToken>())
+            .Returns(new BankConnectionRemoved());
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task removing = cut.InvokeAsync(() => cut.Find("button[aria-label='Remove Bank']").Click());
+        await RowMenu.ConfirmAsync(dialogs, "Remove");
+        await removing;
+
+        // Assert
+        await _openBankingService.Received(1).RemoveConnectionAsync(connection.ConnectionId,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Remove_Cancelled_KeepsTheBank()
+    {
+        // Arrange
+        GivenConnections(Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true)));
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        Task removing = cut.InvokeAsync(() => cut.Find("button[aria-label='Remove Bank']").Click());
+        await RowMenu.ConfirmAsync(dialogs, "Cancel");
+        await removing;
+
+        // Assert
+        await _openBankingService.DidNotReceiveWithAnyArgs().RemoveConnectionAsync(default, default);
     }
 
     private void GivenBanks(params OpenBankingProvider[] banks) =>

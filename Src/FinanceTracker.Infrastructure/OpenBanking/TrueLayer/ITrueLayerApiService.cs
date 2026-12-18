@@ -153,4 +153,12 @@ public interface ITrueLayerApiService
     /// <param name="logoUri">Where the logo is.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task<byte[]> GetProviderLogoAsync(string logoUri, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends the connection behind <paramref name="accessToken"/>, so TrueLayer stops reading the bank.
+    /// </summary>
+    /// <param name="accessToken">The connection's access token.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="HttpRequestException">TrueLayer refused.</exception>
+    Task DeleteConnectionAsync(string accessToken, CancellationToken cancellationToken);
 }

@@ -116,6 +116,58 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task BankConnectionWithoutALogo_SavedAgain_KeepsAnEmptyOne()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
+                new BankConnection(userId, "ob-bank", "Bank", "code", ["accounts"], [], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90))));
+
+        // Act, as re-tagging a row writes its encrypted values again
+        await using (FinanceTrackerContext writer = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            BankConnection loaded = await writer.BankConnections.SingleAsync(CancellationToken);
+            writer.Entry(loaded).Property(x => x.Logo).IsModified = true;
+            await writer.SaveChangesAsync(CancellationToken);
+        }
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
+        await Assert.That(connection.Logo).IsNotNull().And.IsEmpty();
+    }
+
+    [Test]
+    public async Task BankConnectionSyncPaused_IsEncryptedAndRoundTrips()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
+            {
+                BankConnection paused = new(userId, "ob-bank", "Bank", "code", ["accounts"], [], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90));
+                paused.PauseSync();
+                return paused;
+            }));
+
+        // Act
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        string stored = await context.Database
+            .SqlQueryRaw<string>("SELECT \"SyncPaused\" AS \"Value\" FROM \"BankConnections\"")
+            .SingleAsync(CancellationToken);
+        BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(stored).DoesNotContain("true");
+            await Assert.That(stored).StartsWith("1:");
+            await Assert.That(connection.SyncPaused).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task HouseholdMemberPayeeNamesAndLinkedAccounts_AreEncryptedAndRoundTrip()
     {
         // Arrange

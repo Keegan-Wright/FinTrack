@@ -25,3 +25,15 @@
     gap: 8px 12px;
     margin-bottom: 12px;
 }
+
+.provider-setup__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.provider-setup__sync {
+    margin-left: -6px;
+}

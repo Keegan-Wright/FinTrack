@@ -746,6 +746,41 @@ public class TrueLayerApiServiceTests : UnitTestBase
         }
     }
 
+    [Test]
+    public async Task DeleteConnectionAsync_DeletesWithTheAccessToken()
+    {
+        // Arrange
+        HttpRequestMessage? captured = null;
+        TrueLayerApiService subject = BuildSubject(request =>
+        {
+            captured = request;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+
+        // Act
+        await subject.DeleteConnectionAsync("access-token", CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(captured!.Method).IsEqualTo(HttpMethod.Delete);
+            await Assert.That(captured.RequestUri!.ToString()).EndsWith("api/delete");
+            await Assert.That(captured.Headers.Authorization!.Parameter).IsEqualTo("access-token");
+        }
+    }
+
+    [Test]
+    public async Task DeleteConnectionAsync_Refused_Throws()
+    {
+        // Arrange
+        TrueLayerApiService subject = BuildSubject(_ =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        // Act & Assert
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            subject.DeleteConnectionAsync("access-token", CancellationToken));
+    }
+
     private static HttpResponseMessage TooManyRequests()
     {
         var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);

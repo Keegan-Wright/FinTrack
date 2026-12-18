@@ -224,6 +224,24 @@ public class EnableBankingApiServiceTests : UnitTestBase
         await Assert.ThrowsAsync<HttpRequestException>(() => subject.GetSessionAsync("session-1", CancellationToken));
     }
 
+    [Test]
+    public async Task DeleteSessionAsync_DeletesTheSession()
+    {
+        // Arrange
+        RecordingHandler handler = new(_ => Json("{}"));
+
+        // Act
+        await BuildSubject(handler).DeleteSessionAsync("session-1", CancellationToken);
+
+        // Assert
+        HttpRequestMessage request = handler.Requests.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(request.Method).IsEqualTo(HttpMethod.Delete);
+            await Assert.That(request.RequestUri!.ToString()).IsEqualTo("https://api.example.test/sessions/session-1");
+        }
+    }
+
     private static EnableBankingApiService BuildSubject(RecordingHandler handler)
     {
         IEnableBankingApplicationToken token = Substitute.For<IEnableBankingApplicationToken>();

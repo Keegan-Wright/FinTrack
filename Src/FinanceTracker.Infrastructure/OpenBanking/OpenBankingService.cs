@@ -8,8 +8,13 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.Documents;
+using FinanceTracker.Infrastructure.OpenBanking.Transfers;
+using FinanceTracker.Infrastructure.PaydayAllocations;
+using FinanceTracker.Infrastructure.PayPeriods;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
@@ -60,6 +65,11 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     private readonly IBankAggregators _bankAggregators;
     private readonly HybridCache _cache;
     private readonly IOpenBankingSyncScheduler _openBankingSyncScheduler;
+    private readonly IDocumentFileStore _documentFileStore;
+    private readonly ITransferMatchingService _transferMatchingService;
+    private readonly IBillSyncService _billSyncService;
+    private readonly IPaySyncService _paySyncService;
+    private readonly IPaydayAllocationSyncService _paydayAllocationSyncService;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
@@ -68,16 +78,29 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     /// <param name="timeProvider">The clock.</param>
     /// <param name="cache">Caches the banks each aggregator offers, and the sign in each user has started.</param>
     /// <param name="openBankingSyncScheduler">Queues syncs.</param>
+    /// <param name="documentFileStore">Deletes a removed bank's document files.</param>
+    /// <param name="transferMatchingService">Matches a removed bank's transfers' other halves again.</param>
+    /// <param name="billSyncService">Refreshes bills once a bank's removed.</param>
+    /// <param name="paySyncService">Finds pay again once a bank's removed.</param>
+    /// <param name="paydayAllocationSyncService">Refreshes the payday allocation once a bank's removed.</param>
     public OpenBankingService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
         IBankAggregators bankAggregators, ILogger<OpenBankingService> logger,
-        TimeProvider timeProvider, HybridCache cache, IOpenBankingSyncScheduler openBankingSyncScheduler)
+        TimeProvider timeProvider, HybridCache cache, IOpenBankingSyncScheduler openBankingSyncScheduler,
+        IDocumentFileStore documentFileStore, ITransferMatchingService transferMatchingService,
+        IBillSyncService billSyncService, IPaySyncService paySyncService,
+        IPaydayAllocationSyncService paydayAllocationSyncService)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _bankAggregators = bankAggregators;
         _timeProvider = timeProvider;
         _cache = cache;
         _openBankingSyncScheduler = openBankingSyncScheduler;
+        _documentFileStore = documentFileStore;
+        _transferMatchingService = transferMatchingService;
+        _billSyncService = billSyncService;
+        _paySyncService = paySyncService;
+        _paydayAllocationSyncService = paydayAllocationSyncService;
     }
 
     /// <summary>
@@ -253,6 +276,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                 Logo = connection.Logo,
                 ConsentExpiresAt = connection.ConsentExpiresAt,
                 ConsentState = ConsentStateOf(connection.HasConsentLapsed(now), connection.NeedsRenewal(now)),
+                SyncPaused = connection.SyncPaused,
                 RecurringPaymentsUpdatedAt = GivesRecurringPayments(connection)
                     ? UpdatedAtOrNull(recurringPaymentsUpdatedAt, connection.Id)
                     : null,
@@ -356,6 +380,158 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         await RememberSignInAsync(new PendingBankSignIn(state, kind, connection.Id), cancellationToken);
 
         return url;
+    }
+
+    /// <inheritdoc/>
+    public async Task ChangeSyncAsync(Guid connectionId, ChangeConnectionSync change,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        await using (FinanceTrackerContext context =
+                     await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            BankConnection connection = await context.BankConnections.OwnedBy(UserId)
+                .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
+
+            if (change.Paused)
+            {
+                connection.PauseSync();
+            }
+            else
+            {
+                connection.ResumeSync();
+            }
+
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        Logger.LogConnectionSyncChanged(UserId, change.Paused ? "paused" : "resumed", connectionId);
+
+        if (!change.Paused)
+        {
+            await _openBankingSyncScheduler.ScheduleUserSyncAsync(UserId, cancellationToken);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // The latest token of each, revoked or not, as a lapsed consent may still be live at the service
+        BankConnection connection = await context.BankConnections.OwnedBy(UserId)
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.OrderByDescending(t => t.IssuedAt).Take(1))
+            .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
+
+        List<OpenBankingAggregator> notStopped = await RevokeEachAsync(connection, cancellationToken);
+
+        RemovedBankData removed = await BankConnectionRemoval.RemoveAsync(context, connection, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        // Their files only once the rows are gone, so a failed save leaves nothing pointing at a missing file
+        foreach (Guid documentId in removed.DocumentIds)
+        {
+            _documentFileStore.Delete(documentId);
+        }
+
+        Logger.LogConnectionRemoved(connectionId, UserId, removed.AccountCount, removed.TransactionCount,
+            removed.DocumentIds.Count);
+
+        await FollowUpRemovalAsync(removed.Partners, cancellationToken);
+
+        return new BankConnectionRemoved { NotStopped = notStopped };
+    }
+
+    /// <summary>
+    /// Tells each service the connection goes through to stop reading the bank.
+    /// </summary>
+    /// <param name="connection">The connection, with each authorisation's latest token.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The services that couldn't be told, or aren't set up any more.</returns>
+    private async Task<List<OpenBankingAggregator>> RevokeEachAsync(BankConnection connection,
+        CancellationToken cancellationToken)
+    {
+        List<OpenBankingAggregator> notStopped = [];
+        foreach (BankAuthorisation authorisation in connection.Authorisations)
+        {
+            if (!await TryRevokeAsync(connection, authorisation, cancellationToken))
+            {
+                notStopped.Add(authorisation.Aggregator.ToContract());
+            }
+        }
+
+        return notStopped;
+    }
+
+    /// <summary>
+    /// Tells the service behind <paramref name="authorisation"/> to stop reading the bank.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="authorisation">The authorisation, with its latest token.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>Whether it was told.</returns>
+    private async Task<bool> TryRevokeAsync(BankConnection connection, BankAuthorisation authorisation,
+        CancellationToken cancellationToken)
+    {
+        if (!_bankAggregators.Configured.Contains(authorisation.Aggregator))
+        {
+            return false;
+        }
+
+        try
+        {
+            await _bankAggregators.For(authorisation.Aggregator)
+                .RevokeAsync(authorisation.RefreshTokenForRenewal(), cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogConnectionRevokeFailed(ex, authorisation.Aggregator.ToString(), connection.Id, UserId);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Brings transfers, bills, pay and the payday allocation up to date without the removed bank. A step that fails
+    /// is logged, the next sync runs it again.
+    /// </summary>
+    /// <param name="partners">The other halves of the removed bank's transfers.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task FollowUpRemovalAsync(IReadOnlyList<Guid> partners, CancellationToken cancellationToken)
+    {
+        if (partners.Count > 0)
+        {
+            await RunRemovalStepAsync("Match transfers again",
+                () => _transferMatchingService.MatchAroundAsync(partners, cancellationToken), cancellationToken);
+        }
+
+        await RunRemovalStepAsync("Sync bills", () => _billSyncService.SyncAsync(cancellationToken),
+            cancellationToken);
+        await RunRemovalStepAsync("Sync pay", () => _paySyncService.SyncAsync(cancellationToken), cancellationToken);
+        await RunRemovalStepAsync("Refresh payday allocation",
+            () => _paydayAllocationSyncService.RefreshAsync(cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs one step after a removal, logging it when it fails rather than throwing.
+    /// </summary>
+    /// <param name="step">The step, e.g. Sync bills.</param>
+    /// <param name="run">What it runs.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task RunRemovalStepAsync(string step, Func<Task> run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await run();
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.LogConnectionRemovalStepFailed(ex, step, UserId);
+        }
     }
 
     /// <summary>

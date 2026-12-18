@@ -4,8 +4,13 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.Bills;
+using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Infrastructure.OpenBanking;
+using FinanceTracker.Infrastructure.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer;
+using FinanceTracker.Infrastructure.PaydayAllocations;
+using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.OpenBanking.TrueLayer.Contracts;
 using FinanceTracker.Tests.Unit.Infrastructure.OpenBanking;
 using FinanceTracker.Tests.Unit.Shared.Fakers.TrueLayer;
@@ -22,6 +27,13 @@ namespace FinanceTracker.Tests.Unit.Infrastructure.Services.OpenBanking;
 public class OpenBankingServiceTests : OpenBankingTestBase
 {
     private readonly IOpenBankingSyncScheduler _openBankingSyncScheduler = Substitute.For<IOpenBankingSyncScheduler>();
+    private readonly IDocumentFileStore _documentFileStore = Substitute.For<IDocumentFileStore>();
+    private readonly ITransferMatchingService _transferMatchingService = Substitute.For<ITransferMatchingService>();
+    private readonly IBillSyncService _billSyncService = Substitute.For<IBillSyncService>();
+    private readonly IPaySyncService _paySyncService = Substitute.For<IPaySyncService>();
+
+    private readonly IPaydayAllocationSyncService _paydayAllocationSyncService =
+        Substitute.For<IPaydayAllocationSyncService>();
 
     private readonly HybridCache _hybridCache = new ServiceCollection().AddHybridCache().Services.BuildServiceProvider()
         .GetRequiredService<HybridCache>();
@@ -974,7 +986,9 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         }
 
         return new OpenBankingService(CurrentUserFor(Username), DbContextFactory, aggregators,
-            NullLogger<OpenBankingService>.Instance, TimeProvider.System, _hybridCache, _openBankingSyncScheduler);
+            NullLogger<OpenBankingService>.Instance, TimeProvider.System, _hybridCache, _openBankingSyncScheduler,
+            _documentFileStore, _transferMatchingService, _billSyncService, _paySyncService,
+            _paydayAllocationSyncService);
     }
 
     /// <summary>

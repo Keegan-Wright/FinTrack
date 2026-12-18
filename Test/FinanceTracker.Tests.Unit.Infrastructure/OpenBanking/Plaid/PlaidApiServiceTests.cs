@@ -130,6 +130,29 @@ public class PlaidApiServiceTests : UnitTestBase
             .Throws<InvalidOperationException>();
     }
 
+    [Test]
+    public async Task RemoveItemAsync_PostsTheAccessTokenToItemRemove()
+    {
+        // Arrange
+        string? body = null;
+        RecordingHandler handler = new(request =>
+        {
+            body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json("""{"request_id": "r"}""");
+        });
+
+        // Act
+        await BuildSubject(handler).RemoveItemAsync("access-1", CancellationToken);
+
+        // Assert
+        HttpRequestMessage request = handler.Requests.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(request.RequestUri!.ToString()).IsEqualTo("https://plaid.example.test/item/remove");
+            await Assert.That(body).Contains("\"access_token\":\"access-1\"");
+        }
+    }
+
     private static PlaidApiService BuildSubject(RecordingHandler handler) => new(new PlaidConfiguration
     {
         BaseUrl = new Uri("https://plaid.example.test/"),

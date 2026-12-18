@@ -62,4 +62,24 @@ public interface IOpenBankingService
     /// </exception>
     Task<string> GetRenewalUrlAsync(Guid connectionId, OpenBankingAggregator aggregator,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Pauses or resumes a connection's syncs. Paused, it keeps its data but isn't synced and isn't counted as
+    /// needing renewal. Resumed, it's synced straight away.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="change">Whether it's paused.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">The connection doesn't exist or the user doesn't own it.</exception>
+    Task ChangeSyncAsync(Guid connectionId, ChangeConnectionSync change, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes a connection and everything that came from it, its accounts, their transactions, balances, bills and
+    /// attachments. Each service it goes through is told to stop reading the bank first. One that can't be is named
+    /// in the result, the connection is removed all the same.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">The connection doesn't exist or the user doesn't own it.</exception>
+    Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId, CancellationToken cancellationToken);
 }

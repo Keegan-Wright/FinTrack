@@ -24,8 +24,8 @@ public interface IOpenBankingSyncService
     /// <param name="syncFlags">What to fetch.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <remarks>
-    /// A connection without an active token is skipped. A provider call that fails is logged and skips only that
-    /// data, the rest still syncs.
+    /// A connection without an active token, or one the user has paused, is skipped. A provider call that fails is
+    /// logged and skips only that data, the rest still syncs.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The connection doesn't exist or the current user doesn't own it.</exception>
     Task SyncConnectionAsync(Guid connectionId, SyncTypes syncFlags, CancellationToken cancellationToken);

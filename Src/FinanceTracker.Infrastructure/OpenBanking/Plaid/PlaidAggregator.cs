@@ -217,6 +217,12 @@ public sealed class PlaidAggregator : IBankAggregator
     }
 
     /// <inheritdoc/>
+    /// <remarks>The access token stands in for the refresh token. Plaid stops billing for the bank once it's gone.
+    /// </remarks>
+    public Task RevokeAsync(string refreshToken, CancellationToken cancellationToken) =>
+        _plaidApiService.RemoveItemAsync(refreshToken, cancellationToken);
+
+    /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">The bank can't be read until the user signs in again.</exception>
     public async Task<AggregatorTokens> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
