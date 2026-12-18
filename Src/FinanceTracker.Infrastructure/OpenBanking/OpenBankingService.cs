@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Generated.Attributes;
@@ -24,20 +27,33 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     private static readonly TimeSpan DefaultConsentLifetime = TimeSpan.FromDays(90);
 
     /// <summary>
-    /// The service new connections go through, the only one so far.
+    /// The start of the cache key for the banks an aggregator offers, followed by the aggregator.
     /// </summary>
-    private const BankAggregator ConnectThrough = BankAggregator.TrueLayer;
+    private const string ProvidersCacheKey = "open-banking:providers:";
 
     /// <summary>
-    /// The cache key for the banks the provider offers.
+    /// The start of the cache key for the sign in a user has started, followed by the user's id.
     /// </summary>
-    private const string ProvidersCacheKey = "open-banking:providers";
+    private const string SignInCacheKey = "open-banking:sign-in:";
 
-    // The same for every user and rarely changes, so the provider is asked at most every few hours
+    // The same for every user and rarely changes, so each aggregator is asked at most every few hours
     private static readonly HybridCacheEntryOptions ProvidersCacheOptions = new()
     {
         Expiration = TimeSpan.FromHours(6),
         LocalCacheExpiration = TimeSpan.FromHours(6)
+    };
+
+    // Long enough to sign in at the bank, short enough that a forgotten one doesn't linger
+    private static readonly HybridCacheEntryOptions SignInCacheOptions = new()
+    {
+        Expiration = TimeSpan.FromHours(1),
+        LocalCacheExpiration = TimeSpan.FromHours(1)
+    };
+
+    // Reads the sign in without storing anything when there's none
+    private static readonly HybridCacheEntryOptions ReadSignInOptions = new()
+    {
+        Flags = HybridCacheEntryFlags.DisableLocalCacheWrite | HybridCacheEntryFlags.DisableDistributedCacheWrite
     };
 
     private readonly TimeProvider _timeProvider;
@@ -50,7 +66,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     /// <param name="bankAggregators">Finds the service each connection goes through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
-    /// <param name="cache">Caches the banks the provider offers.</param>
+    /// <param name="cache">Caches the banks each aggregator offers, and the sign in each user has started.</param>
     /// <param name="openBankingSyncScheduler">Queues syncs.</param>
     public OpenBankingService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
@@ -64,46 +80,100 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         _openBankingSyncScheduler = openBankingSyncScheduler;
     }
 
+    /// <summary>
+    /// The cache key for the signed in user's sign in.
+    /// </summary>
+    private string SignInKey => $"{SignInCacheKey}{UserId}";
+
     /// <inheritdoc/>
     public async IAsyncEnumerable<OpenBankingProvider> GetOpenBankingProvidersForClientAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        List<OpenBankingProvider> providers = await _cache.GetOrCreateAsync(ProvidersCacheKey, LoadProvidersAsync,
-            ProvidersCacheOptions, cancellationToken: cancellationToken);
+        List<OpenBankingProvider> providers = [];
+        List<HttpRequestException> failures = [];
+        foreach (BankAggregator kind in _bankAggregators.Configured)
+        {
+            try
+            {
+                providers.AddRange(await _cache.GetOrCreateAsync($"{ProvidersCacheKey}{kind}",
+                    token => LoadProvidersAsync(kind, token), ProvidersCacheOptions,
+                    cancellationToken: cancellationToken));
+            }
+            catch (HttpRequestException ex)
+            {
+                // A failure isn't cached, so the next visit asks that aggregator again
+                Logger.LogAggregatorBanksUnavailable(ex, kind);
+                failures.Add(ex);
+            }
+        }
 
-        foreach (OpenBankingProvider provider in providers)
+        if (failures.Count > 0 && failures.Count == _bankAggregators.Configured.Count)
+        {
+            throw new HttpRequestException("No open banking service could be reached.", failures[0]);
+        }
+
+        foreach (OpenBankingProvider provider in providers.OrderBy(static x => x.DisplayName)
+                     .ThenBy(static x => x.Aggregator))
         {
             yield return provider;
         }
     }
 
-    // A failed request throws, so nothing is cached and the next visit asks again
     /// <summary>
-    /// Loads the banks the provider offers, by name, with their logos.
+    /// Loads the banks an aggregator offers, with their logos, each marked with the aggregator.
     /// </summary>
+    /// <param name="kind">The aggregator.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async ValueTask<List<OpenBankingProvider>> LoadProvidersAsync(CancellationToken cancellationToken)
+    private async ValueTask<List<OpenBankingProvider>> LoadProvidersAsync(BankAggregator kind,
+        CancellationToken cancellationToken)
     {
-        return await _bankAggregators.For(ConnectThrough)
-            .GetBanksAsync(cancellationToken)
-            .OrderBy(static x => x.DisplayName)
+        IBankAggregator aggregator = _bankAggregators.For(kind);
+
+        return await aggregator.GetBanksAsync(cancellationToken)
+            .Select(x => x with
+            {
+                Aggregator = kind.ToContract(),
+                ConnectsOnItsOwn = aggregator.ConnectsOneBankAtATime
+            })
             .ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc/>
-    public Task<string> BuildAuthUrlAsync(ProviderSetupUrl setupProvider, CancellationToken cancellationToken) =>
-        _bankAggregators.For(ConnectThrough)
-            .GetAuthUrlAsync(setupProvider.ProviderIds, setupProvider.Scopes, cancellationToken);
+    public async Task<string> BuildAuthUrlAsync(ProviderSetupUrl setupProvider, CancellationToken cancellationToken)
+    {
+        if (setupProvider.ConnectionId is { } connectionId)
+        {
+            await EnsureConnectionIsTheirsAsync(connectionId, cancellationToken);
+        }
+
+        IBankAggregator aggregator = _bankAggregators.For(setupProvider.Aggregator.ToDomain());
+        string state = NewState();
+
+        string url = await aggregator.GetAuthUrlAsync(setupProvider.ProviderIds, setupProvider.Scopes, state,
+            cancellationToken);
+
+        await RememberSignInAsync(new PendingBankSignIn(state, aggregator.Kind, setupProvider.ConnectionId),
+            cancellationToken);
+
+        return url;
+    }
 
     /// <inheritdoc/>
     public async Task<bool> AddVendorViaAccessCodeAsync(AddVendor addVendor, CancellationToken cancellationToken)
     {
-        IBankAggregator aggregator = _bankAggregators.For(ConnectThrough);
+        PendingBankSignIn signIn = await SignInToFinishAsync(addVendor.State, cancellationToken);
+        IBankAggregator aggregator = _bankAggregators.For(signIn.Aggregator);
+
         AggregatorTokens providerAccessToken = await aggregator.ExchangeCodeAsync(addVendor.AccessCode,
             cancellationToken);
 
         List<AggregatorConnection> externalConnections =
             await aggregator.GetConnectionsAsync(providerAccessToken.AccessToken, cancellationToken);
+
+        if (signIn.ConnectionId is not null && externalConnections.Count != 1)
+        {
+            throw new DomainRuleException("Choose only the one bank when renewing it or adding to it.");
+        }
 
         // What happened to each, logged once saved
         List<(Guid Id, string Action)> connected = [];
@@ -114,8 +184,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             {
                 List<string> scopes = externalConnection.Scopes;
 
-                BankConnection? connection = await AuthorisedConnectionAsync(context, aggregator.Kind,
-                    externalConnection.ProviderId, cancellationToken);
+                BankConnection? connection = await ConnectionToAuthoriseAsync(context, signIn,
+                    externalConnection, cancellationToken);
 
                 DateTime consentExpiresAt = ConsentExpiresAt(externalConnection);
                 if (connection is null)
@@ -129,7 +199,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                 }
                 else
                 {
-                    // Adding a bank that is already connected through it re-authenticates it, as does renewing it
+                    // Adding a bank that is already connected re-authenticates it, as does renewing it, and adding it
+                    // through another aggregator authorises it there too
                     connection.Authorise(aggregator.Kind, externalConnection.ProviderId, addVendor.AccessCode,
                         scopes, _timeProvider.UtcNow, consentExpiresAt);
                     connected.Add((connection.Id, "reconnected"));
@@ -141,6 +212,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
 
             await context.SaveChangesAsync(cancellationToken);
         }
+
+        await _cache.RemoveAsync(SignInKey, cancellationToken);
 
         foreach ((Guid id, string action) in connected)
         {
@@ -178,11 +251,45 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                 Name = connection.Name,
                 Logo = connection.Logo,
                 ConsentExpiresAt = connection.ConsentExpiresAt,
-                ConsentState = ConsentStateOf(connection, now),
-                RecurringPaymentsUpdatedAt = UpdatedAtOrNull(recurringPaymentsUpdatedAt, connection.Id)
+                ConsentState = ConsentStateOf(connection.HasConsentLapsed(now), connection.NeedsRenewal(now)),
+                RecurringPaymentsUpdatedAt = GivesRecurringPayments(connection)
+                    ? UpdatedAtOrNull(recurringPaymentsUpdatedAt, connection.Id)
+                    : null,
+                Authorisations = AuthorisationsOf(connection, now),
+                CanAlsoConnectThrough = _bankAggregators.Configured
+                    .Where(x => connection.AuthorisationThrough(x) is null)
+                    .Select(static x => x.ToContract())
+                    .ToList()
             };
         }
     }
+
+    /// <summary>
+    /// Whether any aggregator the connection is authorised through gives standing orders and direct debits, so it
+    /// has them to show.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private bool GivesRecurringPayments(BankConnection connection) =>
+        connection.Authorisations.Any(x => _bankAggregators.Configured.Contains(x.Aggregator) &&
+                                           _bankAggregators.For(x.Aggregator).GivesRecurringPayments);
+
+    /// <summary>
+    /// A connection's consent through each aggregator, the one it syncs through first.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="now">The time now, in UTC.</param>
+    private static List<BankAuthorisationSummary> AuthorisationsOf(BankConnection connection, DateTime now) =>
+        connection.Authorisations
+            .OrderByDescending(x => x.Aggregator == connection.SyncsThrough)
+            .ThenBy(static x => x.Aggregator)
+            .Select(x => new BankAuthorisationSummary
+            {
+                Aggregator = x.Aggregator.ToContract(),
+                ConsentExpiresAt = x.ConsentExpiresAt,
+                ConsentState = ConsentStateOf(x.HasConsentLapsed(now), x.NeedsRenewal(now)),
+                Syncing = x.Aggregator == connection.SyncsThrough
+            })
+            .ToList();
 
     // A connection missing from the dictionary has never had them, which is null rather than DateTime's default
     /// <summary>
@@ -223,7 +330,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     }
 
     /// <inheritdoc/>
-    public async Task<string> GetRenewalUrlAsync(Guid connectionId, CancellationToken cancellationToken)
+    public async Task<string> GetRenewalUrlAsync(Guid connectionId, OpenBankingAggregator aggregator,
+        CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
@@ -235,10 +343,18 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             .ThenInclude(x => x.AccessTokens.OrderByDescending(t => t.IssuedAt).Take(1))
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
-        BankAuthorisation syncing = connection.Syncing;
+        BankAggregator kind = aggregator.ToDomain();
+        BankAuthorisation authorisation = connection.AuthorisationThrough(kind)
+                                          ?? throw new NotFoundException(
+                                              $"No authorisation through {kind} the user can see was found.");
 
-        return await _bankAggregators.For(syncing.Aggregator)
-            .GetRenewalUrlAsync(syncing.RefreshTokenForRenewal(), cancellationToken);
+        string state = NewState();
+        string url = await _bankAggregators.For(kind)
+            .GetRenewalUrlAsync(authorisation.RefreshTokenForRenewal(), state, cancellationToken);
+
+        await RememberSignInAsync(new PendingBankSignIn(state, kind, connection.Id), cancellationToken);
+
+        return url;
     }
 
     /// <summary>
@@ -262,18 +378,18 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     }
 
     /// <summary>
-    /// Whether a connection's consent has ended, ends soon or is fine.
+    /// Whether a consent has ended, ends soon or is fine.
     /// </summary>
-    /// <param name="connection">The connection.</param>
-    /// <param name="now">The time now, in UTC.</param>
-    private static ConsentState ConsentStateOf(BankConnection connection, DateTime now)
+    /// <param name="lapsed">Whether it has ended.</param>
+    /// <param name="needsRenewal">Whether it ends soon, or has.</param>
+    private static ConsentState ConsentStateOf(bool lapsed, bool needsRenewal)
     {
-        if (connection.HasConsentLapsed(now))
+        if (lapsed)
         {
             return ConsentState.Lapsed;
         }
 
-        if (connection.NeedsRenewal(now))
+        if (needsRenewal)
         {
             return ConsentState.RenewSoon;
         }
@@ -294,5 +410,106 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         }
 
         return _timeProvider.UtcNow + DefaultConsentLifetime;
+    }
+
+    /// <summary>
+    /// The connection to authorise for a bank the user consented to. The one being renewed or added to when the sign
+    /// in was for one, otherwise the user's connection to the bank through that aggregator, null when they have none.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="signIn">The sign in being finished.</param>
+    /// <param name="externalConnection">The bank as the aggregator reports it.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="DomainRuleException">The bank is connected through that aggregator as another bank.</exception>
+    private async Task<BankConnection?> ConnectionToAuthoriseAsync(FinanceTrackerContext context,
+        PendingBankSignIn signIn, AggregatorConnection externalConnection, CancellationToken cancellationToken)
+    {
+        BankConnection? authorised = await AuthorisedConnectionAsync(context, signIn.Aggregator,
+            externalConnection.ProviderId, cancellationToken);
+
+        if (signIn.ConnectionId is not { } connectionId)
+        {
+            return authorised;
+        }
+
+        if (authorised is not null && authorised.Id != connectionId)
+        {
+            throw new DomainRuleException(
+                $"{externalConnection.DisplayName} is already connected as {authorised.Name}, renew it there instead.");
+        }
+
+        return await context.BankConnections.OwnedBy(UserId)
+            .Include(x => x.Authorisations)
+            .ThenInclude(x => x.AccessTokens.Where(t => t.RevokedAt == null))
+            .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks the user owns the connection.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">They don't, or it doesn't exist.</exception>
+    private async Task EnsureConnectionIsTheirsAsync(Guid connectionId, CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        bool theirs = await context.BankConnections.OwnedBy(UserId)
+            .AnyAsync(x => x.Id == connectionId, cancellationToken);
+        if (!theirs)
+        {
+            throw new NotFoundException("No connection the user can see or change was found.");
+        }
+    }
+
+    /// <summary>
+    /// A new random state for a sign in.
+    /// </summary>
+    private static string NewState() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+
+    /// <summary>
+    /// Keeps the sign in the user has just started, in place of any earlier one.
+    /// </summary>
+    /// <param name="signIn">The sign in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task RememberSignInAsync(PendingBankSignIn signIn, CancellationToken cancellationToken) =>
+        await _cache.SetAsync(SignInKey, signIn, SignInCacheOptions, cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// The sign in a code finishes. With a state it has to be the one the user started. Without one, as when they
+    /// pasted the code in, it's the one they started, or the only aggregator set up when there's none to go on.
+    /// </summary>
+    /// <param name="state">The state that came back with the code, null when pasted in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="DomainRuleException">It doesn't match, or there's nothing to go on.</exception>
+    private async Task<PendingBankSignIn> SignInToFinishAsync(string? state, CancellationToken cancellationToken)
+    {
+        PendingBankSignIn? signIn = await _cache.GetOrCreateAsync(SignInKey,
+            static _ => ValueTask.FromResult<PendingBankSignIn?>(null), ReadSignInOptions,
+            cancellationToken: cancellationToken);
+
+        if (state is not null)
+        {
+            if (signIn is null || !string.Equals(signIn.State, state, StringComparison.Ordinal))
+            {
+                throw new DomainRuleException(
+                    "That sign in wasn't started here, or has expired. Start connecting again.");
+            }
+
+            return signIn;
+        }
+
+        if (signIn is not null)
+        {
+            return signIn;
+        }
+
+        if (_bankAggregators.Configured.Count == 1)
+        {
+            return new PendingBankSignIn(string.Empty, _bankAggregators.Configured[0], null);
+        }
+
+        throw new DomainRuleException("That sign in has expired. Start connecting again.");
     }
 }

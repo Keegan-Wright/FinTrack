@@ -203,6 +203,16 @@ public static partial class LoggerMessages
         Guid userId, BankAggregator aggregator);
 
     /// <summary>
+    /// Logs at warning: <c>Left out {aggregator}'s banks, it couldn't be reached</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why it couldn't.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    [LoggerMessage(LogLevel.Warning, "Left out {aggregator}'s banks, it couldn't be reached")]
+    public static partial void LogAggregatorBanksUnavailable(this ILogger logger, Exception exception,
+        BankAggregator aggregator);
+
+    /// <summary>
     /// Logs at debug: <c>Left out standing orders and direct debits for connection {connectionId} for user {userId},
     /// the bank only releases them just after the user authenticates, last at {consentGrantedAt}. The stored ones are
     /// kept until the next renewal</c>.

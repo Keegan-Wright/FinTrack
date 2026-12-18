@@ -28,6 +28,11 @@ namespace FinanceTracker.Extensions;
 public static class OpenBankingExtensions
 {
     /// <summary>
+    /// The Bank connections page, which finishes connecting a bank when the aggregator sends the user back to it.
+    /// </summary>
+    private const string BankConnectionsPath = "ProviderSetup";
+
+    /// <summary>
     /// The gap between retries of a 429, each retry waits one more step than the last.
     /// </summary>
     private static readonly TimeSpan TooManyRequestsBackOffStep = TimeSpan.FromSeconds(15);
@@ -150,7 +155,7 @@ public static class OpenBankingExtensions
     {
         BaseAuthUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseAuthUrl),
         BaseDataUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerBaseDataUrl),
-        AuthRedirectUrl = configuration.GetValue<Uri>(FinTrackEnvironment.TrueLayerAuthRedirectUrl),
+        AuthRedirectUrl = RedirectUrl(configuration, FinTrackEnvironment.TrueLayerAuthRedirectUrl),
         ClientId = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientId),
         ClientSecret = configuration.GetValue<string>(FinTrackEnvironment.TrueLayerClientSecret),
         PublicIpAddress = configuration.GetValue<string>(FinTrackEnvironment.PublicIpAddress) ?? string.Empty
@@ -192,10 +197,28 @@ public static class OpenBankingExtensions
         {
             ApplicationId = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingApplicationId),
             PrivateKeyPem = privateKeyPem,
-            AuthRedirectUrl = configuration.GetValue<Uri>(FinTrackEnvironment.EnableBankingAuthRedirectUrl),
+            AuthRedirectUrl = RedirectUrl(configuration, FinTrackEnvironment.EnableBankingAuthRedirectUrl),
             Countries = [.. countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(static x => x.ToUpperInvariant())]
         };
+    }
+
+    /// <summary>
+    /// Where an aggregator sends the user back to. The setting when it's given, otherwise FinTrack's own Bank
+    /// connections page at <see cref="FinTrackEnvironment.PublicUrl"/>, which finishes connecting by itself. Null when
+    /// neither is set.
+    /// </summary>
+    /// <param name="configuration">The app's settings.</param>
+    /// <param name="setting">The aggregator's redirect setting.</param>
+    private static Uri? RedirectUrl(IConfiguration configuration, string setting)
+    {
+        Uri? configured = configuration.GetValue<Uri>(setting);
+        if (configured is not null)
+        {
+            return configured;
+        }
+
+        return configuration.GetPublicAddress().LinkTo(BankConnectionsPath);
     }
 
     /// <summary>

@@ -105,6 +105,32 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
         }
     }
 
+    [Test]
+    public async Task SyncConnectionAsync_ThroughOneWithoutStandingOrders_KeepsThoseStoredAndDoesNotAsk()
+    {
+        // Arrange, a standing order synced through TrueLayer, then TrueLayer's consent lapsed
+        await SeedConnectionAsync();
+        GivenProviderReturns(accounts: [NumberedAccount()],
+            standingOrders: [new ExternalOpenBankingAccountStandingOrderFaker().Generate()]);
+        await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All,
+            CancellationToken);
+
+        await LapseTrueLayerBesideTheOtherAsync();
+        GivenOtherAggregatorReturns(accounts: [OtherAccount()]);
+
+        // Act
+        await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All,
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That((await LoadAccountsAsync()).Single().StandingOrders.Count).IsEqualTo(1);
+            await OtherAggregator.DidNotReceiveWithAnyArgs().GetStandingOrdersAsync(default!, default!, default);
+            await OtherAggregator.DidNotReceiveWithAnyArgs().GetDirectDebitsAsync(default!, default!, default);
+        }
+    }
+
     /// <summary>
     /// Ends TrueLayer's consent yesterday and authorises the bank through
     /// <see cref="OpenBankingTestBase.OtherAggregator"/> for another 90 days.

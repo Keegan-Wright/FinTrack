@@ -1,6 +1,6 @@
 # Installing
 
-You'll need a machine with Docker Compose, and TrueLayer credentials for connecting banks, see
+You'll need a machine with Docker Compose, and TrueLayer or Enable Banking credentials for connecting banks, see
 [Your bank connection](open-banking.md).
 
 ## Set up
@@ -11,7 +11,7 @@ You'll need a machine with Docker Compose, and TrueLayer credentials for connect
     - `FINTRACK_VERSION`, a tag from [Docker Hub](https://hub.docker.com/r/keeganwright12/fintrackweb/tags).
     - `FINTRACK_POSTGRES_PASSWORD`, any long random password.
     - Your [encryption keys](encryption-keys.md).
-    - Your TrueLayer settings.
+    - Your TrueLayer or Enable Banking settings, or both.
 3. The compose file expects a reverse proxy on the `proxy-net` network. If you don't use one, remove the `proxy`
    network and publish port 8080 instead. See [Reverse proxy](reverse-proxy.md).
 4. Start it.

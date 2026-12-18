@@ -104,6 +104,12 @@ public sealed class EnableBankingAggregator : IBankAggregator
     public bool IsConfigured => _enableBankingConfiguration.IsConfigured;
 
     /// <inheritdoc/>
+    public bool ConnectsOneBankAtATime => true;
+
+    /// <inheritdoc/>
+    public bool GivesRecurringPayments => false;
+
+    /// <inheritdoc/>
     public async IAsyncEnumerable<OpenBankingProvider> GetBanksAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -126,7 +132,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
     /// <inheritdoc/>
     /// <remarks>Enable Banking consents to one bank at a time, and always to its balances and transactions.</remarks>
     public async Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes,
-        CancellationToken cancellationToken)
+        string state, CancellationToken cancellationToken)
     {
         List<string> banks = [.. providerIds];
         if (banks.Count != 1)
@@ -134,7 +140,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
             throw new ArgumentException("Enable Banking connects one bank at a time.", nameof(providerIds));
         }
 
-        return await StartAuthorisationAsync(EnableBankingBankId.Parse(banks[0]), cancellationToken);
+        return await StartAuthorisationAsync(EnableBankingBankId.Parse(banks[0]), state, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -170,13 +176,14 @@ public sealed class EnableBankingAggregator : IBankAggregator
 
     /// <inheritdoc/>
     /// <remarks>A new consent at the session's bank. Its accounts are the same ones, known by their hashes.</remarks>
-    public async Task<string> GetRenewalUrlAsync(string refreshToken, CancellationToken cancellationToken)
+    public async Task<string> GetRenewalUrlAsync(string refreshToken, string state,
+        CancellationToken cancellationToken)
     {
         EnableBankingSessionStatus session = await _enableBankingApiService.GetSessionAsync(refreshToken,
             cancellationToken);
 
         return await StartAuthorisationAsync(new EnableBankingBankId(session.Aspsp.Country, session.Aspsp.Name),
-            cancellationToken);
+            state, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -310,8 +317,9 @@ public sealed class EnableBankingAggregator : IBankAggregator
     /// user signs in.
     /// </summary>
     /// <param name="bankId">The bank.</param>
+    /// <param name="state">Sent back with the code.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<string> StartAuthorisationAsync(EnableBankingBankId bankId,
+    private async Task<string> StartAuthorisationAsync(EnableBankingBankId bankId, string state,
         CancellationToken cancellationToken)
     {
         EnableBankingBank? bank = await FindBankAsync(bankId, cancellationToken);
@@ -331,7 +339,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
                 Transactions = true
             },
             Aspsp = new EnableBankingBankReference { Name = bankId.Name, Country = bankId.Country },
-            State = Guid.NewGuid().ToString("N"),
+            State = state,
             RedirectUrl = _enableBankingConfiguration.AuthRedirectUrl
                           ?? throw new InvalidOperationException("Enable Banking isn't set up."),
             PsuType = PersonalAccounts

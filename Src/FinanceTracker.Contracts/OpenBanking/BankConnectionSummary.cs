@@ -21,7 +21,7 @@ public sealed record BankConnectionSummary
     public required byte[] Logo { get; init; }
 
     /// <summary>
-    /// When the consent ends, as the provider reports it.
+    /// When the last of its consents ends, as the aggregators report it.
     /// </summary>
     public required DateTime ConsentExpiresAt { get; init; }
 
@@ -36,4 +36,14 @@ public sealed record BankConnectionSummary
     /// last connect or renewal.
     /// </summary>
     public DateTime? RecurringPaymentsUpdatedAt { get; init; }
+
+    /// <summary>
+    /// Its consent through each aggregator, each renewed on its own.
+    /// </summary>
+    public IReadOnlyList<BankAuthorisationSummary> Authorisations { get; init; } = [];
+
+    /// <summary>
+    /// The aggregators set up that it isn't authorised through yet, so could be.
+    /// </summary>
+    public IReadOnlyList<OpenBankingAggregator> CanAlsoConnectThrough { get; init; } = [];
 }

@@ -1,12 +1,12 @@
 namespace FinanceTracker.Contracts.OpenBanking;
 
 /// <summary>
-/// A bank that can be connected through the open banking provider.
+/// A bank that can be connected, through one aggregator. A bank offered by several is listed once for each.
 /// </summary>
 public sealed record OpenBankingProvider
 {
     /// <summary>
-    /// The provider's id for the bank, passed back in <see cref="ProviderSetupUrl.ProviderIds"/>.
+    /// The aggregator's id for the bank, passed back in <see cref="ProviderSetupUrl.ProviderIds"/>.
     /// </summary>
     public required string ProviderId { get; init; }
 
@@ -30,4 +30,15 @@ public sealed record OpenBankingProvider
     /// <see cref="ProviderSetupUrl.Scopes"/>.
     /// </summary>
     public IReadOnlyList<string> Scopes { get; init; } = [];
+
+    /// <summary>
+    /// The aggregator it's connected through, passed back in <see cref="ProviderSetupUrl.Aggregator"/>.
+    /// </summary>
+    public OpenBankingAggregator Aggregator { get; init; }
+
+    /// <summary>
+    /// Whether it has to be connected on its own. Otherwise it can be chosen with other banks from the same
+    /// aggregator, and the user consents to them all at once.
+    /// </summary>
+    public bool ConnectsOnItsOwn { get; init; }
 }

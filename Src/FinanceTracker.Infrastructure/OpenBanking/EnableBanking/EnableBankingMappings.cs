@@ -77,12 +77,13 @@ internal static class EnableBankingMappings
 
         /// <summary>
         /// The account in our terms. Its id is the one that lasts across sessions, so it stays the same account once
-        /// the consent is renewed.
+        /// the consent is renewed. It's called by its description, then its product, and only then by its holder's
+        /// name, which is what Enable Banking's <c>name</c> holds.
         /// </summary>
         public AggregatorAccount ToAccount() => new(
             account.IdentificationHash,
             AccountType(account.CashAccountType),
-            FirstNamed(account.Name, account.Product, account.Details) ?? UnnamedAccount,
+            FirstNamed(account.Details, account.Product, account.Name) ?? UnnamedAccount,
             account.Currency,
             AccountIdentifier.Create(null, null, account.AccountId?.Iban));
     }

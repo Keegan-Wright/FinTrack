@@ -340,7 +340,7 @@ public class TrueLayerApiService : ITrueLayerApiService
     }
 
     /// <inheritdoc/>
-    public string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes)
+    public string BuildAuthUrl(IEnumerable<string> providerIds, IEnumerable<string> scopes, string state)
     {
         StringBuilder sb = new();
 
@@ -358,6 +358,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         sb.Append(Uri.EscapeDataString(" "));
 
         sb.Append("uk-oauth-all");
+        sb.Append(CultureInfo.CurrentCulture, $"&state={Uri.EscapeDataString(state)}");
 
         return sb.ToString();
     }

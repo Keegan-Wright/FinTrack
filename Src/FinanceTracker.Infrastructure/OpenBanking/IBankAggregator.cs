@@ -22,6 +22,17 @@ public interface IBankAggregator
     /// </summary>
     bool IsConfigured { get; }
 
+        /// <summary>
+    /// Whether the user consents to one bank at a time through it. Otherwise one consent can cover several.
+    /// </summary>
+    bool ConnectsOneBankAtATime { get; }
+
+    /// <summary>
+    /// Whether it gives standing orders and direct debits. When it doesn't, a sync through it leaves the stored ones
+    /// alone rather than taking its silence for none.
+    /// </summary>
+    bool GivesRecurringPayments { get; }
+
     /// <summary>
     /// The banks that can be connected.
     /// </summary>
@@ -33,9 +44,10 @@ public interface IBankAggregator
     /// </summary>
     /// <param name="providerIds">The banks to offer.</param>
     /// <param name="scopes">What to ask the user to share.</param>
+    /// <param name="state">Sent back with the code, to check it comes from this sign in.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="ArgumentException">The aggregator can't offer those banks together.</exception>
-    Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes,
+    Task<string> GetAuthUrlAsync(IEnumerable<string> providerIds, IEnumerable<string> scopes, string state,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -58,9 +70,11 @@ public interface IBankAggregator
     /// connecting.
     /// </summary>
     /// <param name="refreshToken">The connection's latest refresh token.</param>
+    /// <param name="state">Sent back with the code where the aggregator allows it, to check it comes from this sign
+    /// in.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="HttpRequestException">The service refused.</exception>
-    Task<string> GetRenewalUrlAsync(string refreshToken, CancellationToken cancellationToken);
+    Task<string> GetRenewalUrlAsync(string refreshToken, string state, CancellationToken cancellationToken);
 
     /// <summary>
     /// The banks the user consented to with these tokens.

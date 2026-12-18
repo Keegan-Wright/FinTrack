@@ -137,7 +137,14 @@ implements `IBankAggregator`, which connects banks and fetches accounts, cards, 
 and direct debits in FinTrack's own shapes. Nothing outside it sees the service's API.
 
 An aggregator is only used once its settings are all filled in. `IBankAggregators` lists those that are, and finds the
-one a connection syncs through. New connections still go through TrueLayer until connecting lets you choose.
+one a connection syncs through. The bank list merges every configured aggregator's banks, each marked with its
+aggregator, and one that can't be reached is left out rather than failing the page.
+
+Connecting is a round trip. `OpenBankingService` keeps the sign in the user started, its random `state`, aggregator and
+the connection being renewed or added to, in the cache for an hour. The bank sends the user back to the Bank
+connections page with the code and the state, which has to match. A code pasted in by hand has no state, and finishes
+the sign in the user started. A code in the address without a state is only filled in, so a link from elsewhere can't
+connect a bank by itself.
 
 A connection is a bank. It holds a `BankAuthorisation`, a consent with its tokens, for each aggregator the bank is
 authorised through, and syncs through one of them at a time. When that one can't sync, because its consent has lapsed

@@ -1,8 +1,10 @@
 @page "/ProviderSetup"
 @* The user's connected banks, with when each one's consent ends and a way to renew it, and connecting more in three
-   steps: pick providers, consent on the provider's page, then paste back the access code (IOpenBankingService).
-   Renewing is the same round trip from a renewal link, sharing the paste step. *@
+   steps: pick banks, consent on the bank's page, then come back or paste the access code (IOpenBankingService).
+   Renewing is the same round trip from a renewal link, sharing the last step. With more than one aggregator set up,
+   each bank says which it goes through, and a connected bank can be authorised through another as well. *@
 @using System.Globalization
+@using FinanceTracker.Client.Components.Connections
 @using FinanceTracker.Contracts.OpenBanking
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -11,6 +13,7 @@
 
 @inject ISnackbar Snackbar
 @inject IOpenBankingService OpenBankingService
+@inject NavigationManager NavigationManager
 
 <PageTitle>FinTrack - Bank connections</PageTitle>
 <PageHeader Title="Bank connections" Subtitle="Keep your banks syncing, or connect another in three steps"/>
@@ -19,38 +22,49 @@
     @if (Connections is { Count: > 0 })
     {
         <MudItem xs="12">
-            <Section Title="Your banks" Caption="Banks ask you to renew access every 90 days">
+            <Section Title="Your banks" Caption="Banks ask you to renew access every few months">
                 <div class="ft-list">
                     @foreach (BankConnectionSummary connection in Connections)
                     {
-                        bool renewing = _renewing?.ConnectionId == connection.ConnectionId;
                         <div class="ft-list__row">
                             <AccountLogo Logo="@connection.Logo"/>
                             <div class="ft-list__main">
                                 <MudText Typo="Typo.body2" Class="text-truncate">@connection.Name</MudText>
                                 <MudText Typo="Typo.caption"
-                                         Class="@ConsentClass(connection)">@ConsentText(connection)</MudText>
+                                         Class="@ConsentClass(connection.ConsentState)">@ConsentText(connection)</MudText>
                                 @if (RecurringPaymentsText(connection) is { } recurringPayments)
                                 {
                                     <MudText Typo="Typo.caption"
                                              Class="mud-text-secondary d-block">@recurringPayments</MudText>
                                 }
+                                @if (ManyAggregators)
+                                {
+                                    @foreach (BankAuthorisationSummary authorisation in connection.Authorisations)
+                                    {
+                                        <div class="provider-setup__authorisation">
+                                            <MudText Typo="Typo.caption"
+                                                     Class="@ConsentClass(authorisation.ConsentState)">
+                                                @AuthorisationText(authorisation)
+                                            </MudText>
+                                            @RenewButton(connection, authorisation.Aggregator,
+                                                authorisation.ConsentState != ConsentState.Active)
+                                        </div>
+                                    }
+                                    @foreach (OpenBankingAggregator aggregator in AlsoConnectThrough(connection))
+                                    {
+                                        <div class="provider-setup__authorisation">
+                                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                                       StartIcon="@Icons.Material.Outlined.AddLink"
+                                                       OnClick="@(() => StartAddingThrough(connection, aggregator))">
+                                                Also connect through @aggregator.DisplayName
+                                            </MudButton>
+                                        </div>
+                                    }
+                                }
                             </div>
-                            @if (renewing)
+                            @if (!ManyAggregators)
                             {
-                                <MudButton Href="@_renewalUrl" Target="_blank" Variant="Variant.Filled"
-                                           Color="Color.Primary" Size="Size.Small"
-                                           EndIcon="@Icons.Material.Outlined.OpenInNew">
-                                    Open my bank
-                                </MudButton>
-                            }
-                            else
-                            {
-                                <MudButton Variant="@(NeedsRenewal(connection) ? Variant.Filled : Variant.Text)"
-                                           Color="Color.Primary" Size="Size.Small"
-                                           OnClick="@(() => StartRenewalAsync(connection))">
-                                    Renew
-                                </MudButton>
+                                @RenewButton(connection, SyncingAggregator(connection), NeedsRenewal(connection))
                             }
                         </div>
                     }
@@ -58,7 +72,8 @@
                 @if (_renewing is not null)
                 {
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
-                        Sign in to @_renewing.Name in the new tab, then paste the access code in step 3.
+                        Sign in to @_renewing.Name in the new tab. If you're not brought back here, paste the access
+                        code in step 3.
                     </MudText>
                 }
             </Section>
@@ -71,17 +86,30 @@
                 <SearchField @bind-Value="_searchString" Placeholder="Search banks"/>
             </Actions>
             <ChildContent>
+                @if (_addingTo is not null)
+                {
+                    <div class="provider-setup__adding">
+                        <MudText Typo="Typo.body2">
+                            Choose @_addingTo.Name in @_addingThrough.DisplayName's list, so it can sync that way too.
+                        </MudText>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   OnClick="@StopAdding">Cancel</MudButton>
+                    </div>
+                }
                 @{
-                    var shown = (OpenBankingProviders ?? []).Where(QuickFilter).OrderBy(static x => x.DisplayName).ToList();
+                    // Already in order from the server, and only the rows in view are drawn, as the list can run to
+                    // thousands with every aggregator's banks
+                    List<OpenBankingProvider> shown = (OpenBankingProviders ?? []).Where(QuickFilter).ToList();
                 }
                 @if (shown.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">No banks match that search.</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@NoBanksText</MudText>
                 }
                 <div class="ft-list ft-list--scroll">
-                    @foreach (var provider in shown)
-                    {
-                        var selected = _selected.Contains(provider);
+                    <Virtualize Items="@shown" ItemSize="BankRowHeight" OverscanCount="10" Context="provider">
+                        @{
+                            var selected = _selected.Contains(provider);
+                        }
                         <div
                             class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
                             role="checkbox" tabindex="0" aria-checked="@(selected ? "true" : "false")"
@@ -91,13 +119,13 @@
                             <div class="ft-list__main">
                                 <MudText Typo="Typo.body2" Class="text-truncate">@provider.DisplayName</MudText>
                                 <MudText Typo="Typo.caption"
-                                         Class="mud-text-secondary">@provider.Country.ToUpperInvariant()</MudText>
+                                         Class="mud-text-secondary">@ProviderCaption(provider)</MudText>
                             </div>
                             <MudIcon
                                 Icon="@(selected ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.Circle)"
                                 Color="@(selected ? Color.Primary : Color.Default)"/>
                         </div>
-                    }
+                    </Virtualize>
                 </div>
             </ChildContent>
         </Section>
@@ -116,11 +144,12 @@
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">Choose a bank first.</MudText>
                 }
             </Section>
-            <Section Title="3. Paste your access code" Caption="Your bank shows it once you've approved access">
+            <Section Title="3. Paste your access code"
+                     Caption="If your bank doesn't bring you back here, it shows the code once you've approved access">
                 <div class="ft-code-row">
                     <MudTextField T="string" @bind-Value="_vendorAccessToken" Placeholder="Access code"
                                   Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Disabled="@(string.IsNullOrEmpty(_openBankingAuthUrl) && _renewing is null)"/>
+                                  Disabled="@(!ExpectsCode)"/>
                     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@AddProviderAsync"
                                Disabled="@string.IsNullOrWhiteSpace(_vendorAccessToken)">Connect
                     </MudButton>
@@ -144,40 +173,231 @@
     [PersistentState]
     public List<BankConnectionSummary>? Connections { get; set; }
 
+    /// <summary>
+    /// The access code a bank sent the user back with.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "code")]
+    public string? CodeInAddress { get; set; }
+
+    /// <summary>
+    /// The state a bank sent back with the code, which has to match the sign in the user started.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "state")]
+    public string? StateInAddress { get; set; }
+
+    /// <summary>
+    /// Set when the bank sent the user back without connecting, as when they cancelled.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? ErrorInAddress { get; set; }
+
+    /// <summary>
+    /// A bank row's height in pixels, the logo and the row's padding and border, for drawing only those in view.
+    /// </summary>
+    private const float BankRowHeight = 65;
+
     private readonly HashSet<OpenBankingProvider> _selected = [];
     private string _searchString = string.Empty;
     private string _openBankingAuthUrl = string.Empty;
     private string _vendorAccessToken = string.Empty;
 
     /// <summary>
+    /// Whether the code was filled in from the address, waiting for the user to confirm it.
+    /// </summary>
+    private bool _codeFromAddress;
+
+    /// <summary>
     /// The connection being renewed once its renewal link has been fetched.
     /// </summary>
     private BankConnectionSummary? _renewing;
 
+    /// <summary>
+    /// The aggregator whose consent is being renewed, see <see cref="_renewing"/>.
+    /// </summary>
+    private OpenBankingAggregator _renewingThrough;
+
     private string _renewalUrl = string.Empty;
+
+    /// <summary>
+    /// The connection being authorised through another aggregator as well.
+    /// </summary>
+    private BankConnectionSummary? _addingTo;
+
+    /// <summary>
+    /// The aggregator it's being authorised through, see <see cref="_addingTo"/>.
+    /// </summary>
+    private OpenBankingAggregator _addingThrough;
+
+    /// <summary>
+    /// Whether banks can be connected through more than one aggregator, so each says which it goes through. Worked
+    /// out when the banks and connections load, see <see cref="CountAggregators"/>, rather than for every row.
+    /// </summary>
+    private bool ManyAggregators { get; set; }
+
+    /// <summary>
+    /// Said when no bank matches the search, naming the aggregator while adding a connected bank to it.
+    /// </summary>
+    private string NoBanksText
+    {
+        get
+        {
+            if (_addingTo is null)
+            {
+                return "No banks match that search.";
+            }
+
+            return $"{_addingThrough.DisplayName} doesn't list a bank called that. Try part of its name.";
+        }
+    }
+
+    /// <summary>
+    /// Whether a sign in has started, so an access code is due.
+    /// </summary>
+    private bool ExpectsCode =>
+        !string.IsNullOrEmpty(_openBankingAuthUrl) || _renewing is not null || _codeFromAddress;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        OpenBankingProviders = await LoadOnceAsync(OpenBankingProviders, "Loading Providers", cancellationToken =>
-            OpenBankingService.GetOpenBankingProvidersForClientAsync(cancellationToken)
-                .ToListAsync(cancellationToken).AsTask());
+
+        // Sent back by a bank, the list of banks waits until the code is used, so a long list doesn't hold it up
+        if (string.IsNullOrWhiteSpace(CodeInAddress))
+        {
+            await LoadProvidersAsync();
+        }
+
         Connections = await LoadOnceAsync(Connections, "Loading your banks", cancellationToken =>
             OpenBankingService.GetConnectionsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+        CountAggregators();
     }
 
     /// <summary>
-    /// Gets a link from the bank to renew a connection, shown for the user to follow.
+    /// Loads the banks that can be connected, once.
+    /// </summary>
+    private async Task LoadProvidersAsync() =>
+        OpenBankingProviders = await LoadOnceAsync(OpenBankingProviders, "Loading Providers", cancellationToken =>
+            OpenBankingService.GetOpenBankingProvidersForClientAsync(cancellationToken)
+                .ToListAsync(cancellationToken).AsTask());
+
+    /// <summary>
+    /// Works out <see cref="ManyAggregators"/> from the banks and connections.
+    /// </summary>
+    private void CountAggregators() =>
+        ManyAggregators =
+            (OpenBankingProviders ?? []).Select(static x => x.Aggregator).Distinct().Count() > 1 ||
+            (Connections ?? []).Any(static x => x.Authorisations.Count + x.CanAlsoConnectThrough.Count > 1);
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        // Only once interactive, so a prerender doesn't finish the sign in a second time
+        if (!firstRender)
+        {
+            return;
+        }
+
+        bool providersWaiting = OpenBankingProviders is null;
+        await FinishFromAddressAsync();
+
+        if (providersWaiting)
+        {
+            await LoadProvidersAsync();
+            CountAggregators();
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Finishes the sign in the bank sent the user back from. With the state that came back it connects straight
+    /// away. Without one the code is filled in for the user to confirm, so a link from elsewhere can't connect a bank
+    /// they didn't choose.
+    /// </summary>
+    private async Task FinishFromAddressAsync()
+    {
+        if (!string.IsNullOrEmpty(ErrorInAddress))
+        {
+            ClearAddress();
+            Snackbar.Add("Your bank didn't connect, try giving consent again", Severity.Warning);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(CodeInAddress))
+        {
+            return;
+        }
+
+        string code = CodeInAddress;
+        string? state = StateInAddress;
+        ClearAddress();
+
+        if (string.IsNullOrEmpty(state))
+        {
+            _vendorAccessToken = code;
+            _codeFromAddress = true;
+            StateHasChanged();
+            return;
+        }
+
+        await ConnectAsync(code, state);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Takes the code and state out of the address, so they aren't sent again or left in the history.
+    /// </summary>
+    private void ClearAddress() =>
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["code"] = null,
+            ["state"] = null,
+            ["error"] = null,
+            ["error_description"] = null,
+            ["scope"] = null
+        }), replace: true);
+
+    /// <summary>
+    /// The button that renews a connection's consent through an aggregator, or opens the bank once the link is in.
     /// </summary>
     /// <param name="connection">The connection.</param>
-    private async Task StartRenewalAsync(BankConnectionSummary connection)
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="prominent">Whether it needs renewing, so the button stands out.</param>
+    private RenderFragment RenewButton(BankConnectionSummary connection, OpenBankingAggregator aggregator,
+        bool prominent) => @<text>
+        @if (_renewing?.ConnectionId == connection.ConnectionId && _renewingThrough == aggregator)
+        {
+            <MudButton Href="@_renewalUrl" Target="_blank" Variant="Variant.Filled"
+                       Color="Color.Primary" Size="Size.Small"
+                       EndIcon="@Icons.Material.Outlined.OpenInNew">
+                Open my bank
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="@(prominent ? Variant.Filled : Variant.Text)"
+                       Color="Color.Primary" Size="Size.Small"
+                       OnClick="@(() => StartRenewalAsync(connection, aggregator))">
+                Renew
+            </MudButton>
+        }
+    </text>;
+
+    /// <summary>
+    /// Gets a link from the bank to renew a connection's consent through an aggregator, shown for the user to follow.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    private async Task StartRenewalAsync(BankConnectionSummary connection, OpenBankingAggregator aggregator)
     {
         SetLoadingState(true, $"Asking {connection.Name} for a renewal link");
         try
         {
-            _renewalUrl = await OpenBankingService.GetRenewalUrlAsync(connection.ConnectionId, PageCancellation);
+            _renewalUrl = await OpenBankingService.GetRenewalUrlAsync(connection.ConnectionId, aggregator,
+                PageCancellation);
             _renewing = connection;
+            _renewingThrough = aggregator;
         }
         catch (HttpRequestException)
         {
@@ -187,6 +407,48 @@
         {
             SetLoadingState(false);
         }
+    }
+
+    /// <summary>
+    /// Starts authorising a connected bank through another aggregator, by finding it in that aggregator's list.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    private void StartAddingThrough(BankConnectionSummary connection, OpenBankingAggregator aggregator)
+    {
+        _addingTo = connection;
+        _addingThrough = aggregator;
+        _searchString = ListedAs(connection, aggregator)?.DisplayName ?? connection.Name;
+        _selected.Clear();
+        _openBankingAuthUrl = string.Empty;
+    }
+
+    /// <summary>
+    /// The aggregators a connection could be authorised through as well, those that list a bank by its name.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private IEnumerable<OpenBankingAggregator> AlsoConnectThrough(BankConnectionSummary connection) =>
+        connection.CanAlsoConnectThrough.Where(x => ListedAs(connection, x) is not null);
+
+    /// <summary>
+    /// The bank in <paramref name="aggregator"/>'s list that the connection is, by name, null when it lists none.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    private OpenBankingProvider? ListedAs(BankConnectionSummary connection, OpenBankingAggregator aggregator) =>
+        (OpenBankingProviders ?? [])
+        .Where(x => x.Aggregator == aggregator)
+        .FirstOrDefault(x => BankNames.AreAlike(x.DisplayName, connection.Name));
+
+    /// <summary>
+    /// Goes back to connecting new banks.
+    /// </summary>
+    private void StopAdding()
+    {
+        _addingTo = null;
+        _searchString = string.Empty;
+        _selected.Clear();
+        _openBankingAuthUrl = string.Empty;
     }
 
     /// <summary>
@@ -200,6 +462,7 @@
     private async Task ReloadConnectionsAsync()
     {
         Connections = await OpenBankingService.GetConnectionsAsync(PageCancellation).ToListAsync(PageCancellation);
+        CountAggregators();
         RefreshConnectionsToRenew(Connections);
     }
 
@@ -209,6 +472,21 @@
     /// <param name="connection">The connection.</param>
     private static bool NeedsRenewal(BankConnectionSummary connection) =>
         connection.ConsentState != ConsentState.Active;
+
+    /// <summary>
+    /// The aggregator a connection syncs through, TrueLayer when it doesn't say.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private static OpenBankingAggregator SyncingAggregator(BankConnectionSummary connection)
+    {
+        BankAuthorisationSummary? syncing = connection.Authorisations.FirstOrDefault(static x => x.Syncing);
+        if (syncing is null)
+        {
+            return OpenBankingAggregator.TrueLayer;
+        }
+
+        return syncing.Aggregator;
+    }
 
     /// <summary>
     /// When a connection's consent ends, or ended.
@@ -223,6 +501,25 @@
             ConsentState.RenewSoon => $"Access ends {date}, renew to keep syncing",
             _ => $"Access until {date}"
         };
+    }
+
+    /// <summary>
+    /// Which aggregator a consent goes through, whether the bank syncs through it, and when it ends.
+    /// </summary>
+    /// <param name="authorisation">The consent.</param>
+    internal static string AuthorisationText(BankAuthorisationSummary authorisation)
+    {
+        string date = authorisation.ConsentExpiresAt.ToLocalTime()
+            .ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+        string role = authorisation.Syncing ? "syncs it" : "stands by";
+        string access = authorisation.ConsentState switch
+        {
+            ConsentState.Lapsed => $"access ended {date}",
+            ConsentState.RenewSoon => $"access ends {date}",
+            _ => $"access until {date}"
+        };
+
+        return $"{authorisation.Aggregator.DisplayName} {role}, {access}";
     }
 
     /// <summary>
@@ -243,8 +540,8 @@
     /// <summary>
     /// Red once consent has ended, amber when it ends soon.
     /// </summary>
-    /// <param name="connection">The connection.</param>
-    private static string ConsentClass(BankConnectionSummary connection) => connection.ConsentState switch
+    /// <param name="state">Where the consent is in its lifetime.</param>
+    private static string ConsentClass(ConsentState state) => state switch
     {
         ConsentState.Lapsed => "mud-error-text",
         ConsentState.RenewSoon => "mud-warning-text",
@@ -252,19 +549,45 @@
     };
 
     /// <summary>
-    /// Keeps the banks whose name contains what's searched, every bank when nothing is.
+    /// The bank's country, and the aggregator it goes through when there's more than one.
     /// </summary>
-    private Func<OpenBankingProvider, bool> QuickFilter =>
-        x => string.IsNullOrWhiteSpace(_searchString) || x.DisplayName.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
+    /// <param name="provider">The bank.</param>
+    private string ProviderCaption(OpenBankingProvider provider)
+    {
+        string country = provider.Country.ToUpperInvariant();
+        if (!ManyAggregators)
+        {
+            return country;
+        }
+
+        return $"{country} · {provider.Aggregator.DisplayName}";
+    }
 
     /// <summary>
-    /// Picks or drops a bank to connect.
+    /// Keeps the banks whose name contains what's searched, every bank when nothing is. While a connected bank is
+    /// being authorised through another aggregator, only that aggregator's banks.
+    /// </summary>
+    private Func<OpenBankingProvider, bool> QuickFilter => x =>
+        (_addingTo is null || x.Aggregator == _addingThrough) &&
+        (string.IsNullOrWhiteSpace(_searchString) ||
+         x.DisplayName.Contains(_searchString, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Picks or drops a bank to connect. Banks are consented to together only through the same aggregator, and only
+    /// when it allows more than one, so picking one that can't join the others starts the choice again.
     /// </summary>
     /// <param name="provider">The bank.</param>
     private async Task ToggleAsync(OpenBankingProvider provider)
     {
         if (!_selected.Remove(provider))
+        {
+            if (!CanJoinSelection(provider))
+            {
+                _selected.Clear();
+            }
+
             _selected.Add(provider);
+        }
 
         // The consent link covers every chosen bank, so it changes with the choice
         if (_selected.Count == 0)
@@ -276,10 +599,26 @@
         var requestModel = new ProviderSetupUrl
         {
             ProviderIds = _selected.Select(x => x.ProviderId).ToList(),
-            Scopes = _selected.SelectMany(x => x.Scopes).Distinct().ToList()
+            Scopes = _selected.SelectMany(x => x.Scopes).Distinct().ToList(),
+            Aggregator = provider.Aggregator,
+            ConnectionId = _addingTo?.ConnectionId
         };
 
         _openBankingAuthUrl = await OpenBankingService.BuildAuthUrlAsync(requestModel, PageCancellation);
+    }
+
+    /// <summary>
+    /// Whether a bank can be consented to along with those already chosen.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private bool CanJoinSelection(OpenBankingProvider provider)
+    {
+        if (_addingTo is not null || provider.ConnectsOnItsOwn)
+        {
+            return false;
+        }
+
+        return _selected.All(x => x.Aggregator == provider.Aggregator && !x.ConnectsOnItsOwn);
     }
 
     /// <summary>
@@ -293,39 +632,71 @@
             await ToggleAsync(provider);
     }
 
-    async Task AddProviderAsync()
+    /// <summary>
+    /// Connects with the access code the user pasted in.
+    /// </summary>
+    private Task AddProviderAsync() => ConnectAsync(_vendorAccessToken, null);
+
+    /// <summary>
+    /// Hands the access code to FinTrack, which connects, renews or adds to the bank the sign in was for.
+    /// </summary>
+    /// <param name="accessCode">The code.</param>
+    /// <param name="state">The state that came back with it, null when the user pasted it in.</param>
+    private async Task ConnectAsync(string accessCode, string? state)
     {
         SetLoadingState(true, "Shaking hands with your bank");
-
-        var requestModel = new AddVendor
+        try
         {
-            AccessCode = _vendorAccessToken
-        };
-
-        var response = await OpenBankingService.AddVendorViaAccessCodeAsync(requestModel, PageCancellation);
-
-        SetLoadingState(false);
-        if (response)
-        {
-            _vendorAccessToken = string.Empty;
-            ShowSyncing();
-            if (_renewing is null)
+            await OpenBankingService.AddVendorViaAccessCodeAsync(new AddVendor
             {
-                Snackbar.Add("Bank connected, your accounts will appear after the next sync", Severity.Success);
-            }
-            else
-            {
-                Snackbar.Add($"Access renewed for {_renewing.Name}", Severity.Success);
-                _renewing = null;
-                _renewalUrl = string.Empty;
-            }
-
-            await ReloadConnectionsAsync();
+                AccessCode = accessCode,
+                State = state
+            }, PageCancellation);
         }
-        else
+        catch (HttpRequestException)
         {
             Snackbar.Add("That code didn't work, try giving consent again", Severity.Error);
+            return;
         }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        Snackbar.Add(ConnectedMessage(), Severity.Success);
+        _vendorAccessToken = string.Empty;
+        _codeFromAddress = false;
+        _renewing = null;
+        _renewalUrl = string.Empty;
+        _addingTo = null;
+        _selected.Clear();
+        _openBankingAuthUrl = string.Empty;
+        ShowSyncing();
+
+        await ReloadConnectionsAsync();
+    }
+
+    /// <summary>
+    /// What's said once a code connected, for whichever of connecting, renewing or adding to a bank it was.
+    /// </summary>
+    private string ConnectedMessage()
+    {
+        if (_renewing is not null)
+        {
+            return $"Access renewed for {_renewing.Name}";
+        }
+
+        if (_addingTo is not null)
+        {
+            return $"{_addingTo.Name} can now sync through {_addingThrough.DisplayName} too";
+        }
+
+        return "Bank connected, your accounts will appear after the next sync";
     }
 
 }
