@@ -1,11 +1,19 @@
-@* A bank's or account's logo on a light tile, which keeps dark and wide logos readable on either theme. Takes the SVG
-   bytes an account's provider sends, or a URL. *@
-<img class="@($"ft-logo {Class}")" alt="" src="@Source"/>
+@* A bank's or account's logo on a light tile, which keeps dark and wide logos readable on either theme. Takes the image
+   bytes an account's provider sends, SVG from TrueLayer, PNG or another format from others, or a URL. An empty tile
+   when there's neither. *@
+@if (Source is { } source)
+{
+    <img class="@($"ft-logo {Class}")" alt="" src="@source"/>
+}
+else
+{
+    <span class="@($"ft-logo ft-logo--empty {Class}")"></span>
+}
 
 @code {
 
     /// <summary>
-    /// The logo as SVG bytes, used when <see cref="Src"/> isn't set.
+    /// The logo's image bytes, used when <see cref="Src"/> isn't set.
     /// </summary>
     [Parameter] public byte[] Logo { get; set; } = [];
 
@@ -20,8 +28,63 @@
     [Parameter] public string? Class { get; set; }
 
     /// <summary>
-    /// Where the image comes from, the logo as a data address unless a source is given.
+    /// How a PNG starts.
     /// </summary>
-    private string Source => Src ?? $"data:image/svg+xml;base64,{Convert.ToBase64String(Logo)}";
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>
+    /// How a JPEG starts.
+    /// </summary>
+    private static ReadOnlySpan<byte> JpegSignature => [0xFF, 0xD8, 0xFF];
+
+    /// <summary>
+    /// Where the image comes from, the logo as a data address unless a source is given. Null when there's no logo.
+    /// </summary>
+    private string? Source
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(Src))
+            {
+                return Src;
+            }
+
+            if (Logo.Length == 0)
+            {
+                return null;
+            }
+
+            return $"data:{MediaTypeOf(Logo)};base64,{Convert.ToBase64String(Logo)}";
+        }
+    }
+
+    /// <summary>
+    /// The image's type, told from its first bytes. SVG when it's none of the others, as TrueLayer's are.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    internal static string MediaTypeOf(ReadOnlySpan<byte> image)
+    {
+        if (image.StartsWith(PngSignature))
+        {
+            return "image/png";
+        }
+
+        if (image.StartsWith(JpegSignature))
+        {
+            return "image/jpeg";
+        }
+
+        if (image.StartsWith("GIF8"u8))
+        {
+            return "image/gif";
+        }
+
+        if (image.Length >= 12 && image.StartsWith("RIFF"u8) && image[8..12].SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
+        return "image/svg+xml";
+    }
 
 }
