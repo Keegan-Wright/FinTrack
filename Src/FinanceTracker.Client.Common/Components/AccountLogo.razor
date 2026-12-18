@@ -1,9 +1,15 @@
 @* A bank's or account's logo on a light tile, which keeps dark and wide logos readable on either theme. Takes the image
-   bytes an account's provider sends, SVG from TrueLayer, PNG or another format from others, or a URL. An empty tile
-   when there's neither. *@
+   bytes an account's provider sends, SVG from TrueLayer, PNG or another format from others, or a URL. The icon when
+   there's neither, or an empty tile without one. *@
 @if (Source is { } source)
 {
     <img class="@($"ft-logo {Class}")" alt="" src="@source"/>
+}
+else if (Icon is not null)
+{
+    <span class="@($"ft-logo ft-logo--icon {Class}")">
+        <MudIcon Icon="@Icon" Color="Color.Dark"/>
+    </span>
 }
 else
 {
@@ -21,6 +27,11 @@ else
     /// The logo's URL, e.g. a provider's.
     /// </summary>
     [Parameter] public string? Src { get; set; }
+
+    /// <summary>
+    /// An icon to show when there's no logo, e.g. for a choice that isn't one bank.
+    /// </summary>
+    [Parameter] public string? Icon { get; set; }
 
     /// <summary>
     /// More classes for the tile.

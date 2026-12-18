@@ -41,4 +41,10 @@ public sealed record OpenBankingProvider
     /// aggregator, and the user consents to them all at once.
     /// </summary>
     public bool ConnectsOnItsOwn { get; init; }
+
+    /// <summary>
+    /// Whether it stands for any bank, the user picking theirs on the aggregator's own page. Such a choice is listed
+    /// first and kept whatever's searched for.
+    /// </summary>
+    public bool StandsForAnyBank { get; init; }
 }

@@ -145,6 +145,28 @@ if (!string.IsNullOrEmpty(builder.Configuration["OpenBanking:EnableBanking:Appli
     }
 }
 
+// Plaid is optional, only wired up when a client id is configured. Its other values are then asked for like the
+// required ones
+if (!string.IsNullOrEmpty(builder.Configuration["OpenBanking:Plaid:ClientId"]))
+{
+    finTrack
+        .WithEnvironment(FinTrackEnvironment.PlaidBaseUrl,
+            builder.AddParameterFromConfiguration("Plaid-Base-Url", "OpenBanking:Plaid:BaseUrl")
+                .WithDescription("Plaid's API, https://sandbox.plaid.com or https://production.plaid.com."))
+        .WithEnvironment(FinTrackEnvironment.PlaidClientId,
+            builder.AddParameterFromConfiguration("Plaid-Client-Id", "OpenBanking:Plaid:ClientId"))
+        .WithEnvironment(FinTrackEnvironment.PlaidSecret,
+            builder.AddParameterFromConfiguration("Plaid-Secret", "OpenBanking:Plaid:Secret", secret: true)
+                .WithDescription("Your Plaid secret for that address, from [Plaid's dashboard]" +
+                    "(https://dashboard.plaid.com/developers/keys).", enableMarkdown: true))
+        .WithEnvironment(FinTrackEnvironment.PlaidAuthRedirectUrl,
+            builder.AddParameterFromConfiguration("Plaid-Auth-Redirect-Url", "OpenBanking:Plaid:AuthRedirectUrl")
+                .WithDescription("Where Plaid sends people back to after connecting a bank."))
+        .WithEnvironment(FinTrackEnvironment.PlaidCountries,
+            builder.AddParameterFromConfiguration("Plaid-Countries", "OpenBanking:Plaid:Countries")
+                .WithDescription("The countries to offer banks from, e.g. US,CA."));
+}
+
 #if FINTRACK_AI
 // Ollama for the AI module, on this machine's GPU when it has one
 finTrack.WithOllama(builder);

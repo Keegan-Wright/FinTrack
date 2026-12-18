@@ -75,9 +75,18 @@ public sealed class PlaidAggregator : IBankAggregator
     private static readonly TimeSpan DefaultConsentLength = TimeSpan.FromDays(365);
 
     /// <summary>
-    /// How far back transactions go when the earliest isn't given, the most Plaid holds.
+    /// How far back transactions go when the earliest isn't given, the most Plaid holds, and how much history a new
+    /// connection asks Plaid for.
     /// </summary>
     private static readonly TimeSpan LongestLookBack = TimeSpan.FromDays(730);
+
+    /// <summary>
+    /// Asks Plaid for as much history as it holds when connecting.
+    /// </summary>
+    private static readonly PlaidLinkTransactions MostHistory = new()
+    {
+        DaysRequested = (int)LongestLookBack.TotalDays
+    };
 
     /// <summary>
     /// How far back pending transactions are looked for, when they weren't read with the settled ones.
@@ -150,7 +159,8 @@ public sealed class PlaidAggregator : IBankAggregator
             DisplayName = "Your bank, picked on Plaid's page",
             Country = string.Join(", ", _plaidConfiguration.Countries).ToLowerInvariant(),
             LogoUrl = string.Empty,
-            Scopes = GrantedScopes
+            Scopes = GrantedScopes,
+            StandsForAnyBank = true
         };
     }
 
@@ -363,6 +373,7 @@ public sealed class PlaidAggregator : IBankAggregator
             // Not personal, the sign in's state stands in for the user
             User = new PlaidLinkUser { ClientUserId = state },
             Products = accessToken is null ? Products : null,
+            Transactions = accessToken is null ? MostHistory : null,
             AccessToken = accessToken,
             HostedLink = new PlaidHostedLink { CompletionRedirectUri = CompletionAddress(redirectUrl, state) }
         };

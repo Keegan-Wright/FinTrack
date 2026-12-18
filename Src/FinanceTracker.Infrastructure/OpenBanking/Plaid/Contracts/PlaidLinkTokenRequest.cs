@@ -32,6 +32,11 @@ public sealed record PlaidLinkTokenRequest
     public IReadOnlyList<string>? Products { get; init; }
 
     /// <summary>
+    /// How transactions are read, left out when signing in again as it can't be changed then.
+    /// </summary>
+    public PlaidLinkTransactions? Transactions { get; init; }
+
+    /// <summary>
     /// The connection to sign in to again, null for a new one.
     /// </summary>
     public string? AccessToken { get; init; }

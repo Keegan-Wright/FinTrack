@@ -71,6 +71,7 @@ public class PlaidAggregatorTests : UnitTestBase
         {
             await Assert.That(banks.Single().ProviderId).IsEqualTo(PlaidAggregator.AnyBankId);
             await Assert.That(banks.Single().Country).IsEqualTo("us, ca");
+            await Assert.That(banks.Single().StandsForAnyBank).IsTrue();
         }
     }
 
@@ -87,6 +88,7 @@ public class PlaidAggregatorTests : UnitTestBase
         {
             await Assert.That(url).IsEqualTo("https://hosted.plaid.example.test");
             await Assert.That(request.Products).IsEquivalentTo(["transactions"]);
+            await Assert.That(request.Transactions?.DaysRequested).IsEqualTo(730);
             await Assert.That(request.AccessToken).IsNull();
             await Assert.That(request.CountryCodes).IsEquivalentTo(["US", "CA"]);
             await Assert.That(request.HostedLink.CompletionRedirectUri)
@@ -179,6 +181,7 @@ public class PlaidAggregatorTests : UnitTestBase
             await Assert.That(tokens.AccessToken).IsEqualTo(AccessToken);
             await Assert.That(request.AccessToken).IsEqualTo(AccessToken);
             await Assert.That(request.Products).IsNull();
+            await Assert.That(request.Transactions).IsNull();
         }
 
         await _plaidApiService.DidNotReceiveWithAnyArgs().ExchangePublicTokenAsync(default!, default);

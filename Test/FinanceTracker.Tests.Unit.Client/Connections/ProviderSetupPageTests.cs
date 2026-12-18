@@ -199,6 +199,28 @@ public class ProviderSetupPageTests : ComponentTestBase
             .IsEqualTo(1);
     }
 
+    [Test]
+    public async Task Searching_KeepsTheChoiceForAnyBank()
+    {
+        // Arrange
+        GivenBanks(Bank("tl-alpha", "Alpha Bank"), Bank("tl-beta", "Beta Bank"),
+            Bank("any", "Your bank, picked on their page", OpenBankingAggregator.Plaid, connectsOnItsOwn: true)
+                with { StandsForAnyBank = true });
+        IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("input[placeholder='Search banks']").Input("Beta"));
+
+        // Assert
+        string rows = string.Join("|", cut.FindAll(".ft-list--scroll .ft-list__row").Select(x => x.TextContent));
+        using (Assert.Multiple())
+        {
+            await Assert.That(rows).Contains("Your bank");
+            await Assert.That(rows).Contains("Beta Bank");
+            await Assert.That(rows).DoesNotContain("Alpha Bank");
+        }
+    }
+
     private void GivenBanks(params OpenBankingProvider[] banks) =>
         _openBankingService.GetOpenBankingProvidersForClientAsync(Arg.Any<CancellationToken>())
             .Returns(_ => banks.ToAsyncEnumerable());

@@ -649,6 +649,31 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     }
 
     [Test]
+    public async Task GetOpenBankingProvidersForClientAsync_PutsAChoiceForAnyBankFirst()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username));
+        OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(
+            new[] { new ExternalOpenBankingProvider { ProviderId = "uk-ob-alpha", DisplayName = "Alpha Bank" } }
+                .ToAsyncEnumerable());
+        OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            new OpenBankingProvider
+            {
+                ProviderId = "any", DisplayName = "Your bank", Country = "us", LogoUrl = string.Empty,
+                StandsForAnyBank = true
+            }
+        }.ToAsyncEnumerable());
+
+        // Act
+        List<OpenBankingProvider> providers = await BuildSubject(bothAggregators: true)
+            .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(string.Join(",", providers.Select(x => x.ProviderId))).IsEqualTo("any,uk-ob-alpha");
+    }
+
+    [Test]
     public async Task GetOpenBankingProvidersForClientAsync_OneAggregatorUnreachable_ListsTheOthersBanks()
     {
         // Arrange

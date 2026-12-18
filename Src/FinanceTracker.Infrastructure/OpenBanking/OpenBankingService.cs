@@ -112,7 +112,8 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             throw new HttpRequestException("No open banking service could be reached.", failures[0]);
         }
 
-        foreach (OpenBankingProvider provider in providers.OrderBy(static x => x.DisplayName)
+        foreach (OpenBankingProvider provider in providers.OrderByDescending(static x => x.StandsForAnyBank)
+                     .ThenBy(static x => x.DisplayName)
                      .ThenBy(static x => x.Aggregator))
         {
             yield return provider;

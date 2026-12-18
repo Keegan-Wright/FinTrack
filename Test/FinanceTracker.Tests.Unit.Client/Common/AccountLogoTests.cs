@@ -1,5 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Common.Components;
+using MudBlazor;
 
 namespace FinanceTracker.Tests.Unit.Client.Common;
 
@@ -64,6 +65,22 @@ public class AccountLogoTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll("img")).IsEmpty();
             await Assert.That(cut.FindAll(".ft-logo--empty").Count).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task Render_WithNoLogoAndAnIcon_ShowsTheIconInTheTile()
+    {
+        // Act
+        IRenderedComponent<AccountLogo> cut = Render<AccountLogo>(p => p
+            .Add(x => x.Src, string.Empty)
+            .Add(x => x.Icon, Icons.Material.Outlined.AccountBalance));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.FindAll("img")).IsEmpty();
+            await Assert.That(cut.FindAll(".ft-logo--icon svg").Count).IsEqualTo(1);
         }
     }
 }

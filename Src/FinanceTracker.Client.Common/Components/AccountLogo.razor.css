@@ -11,3 +11,9 @@
 .ft-logo--empty {
     display: inline-block;
 }
+
+.ft-logo--icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

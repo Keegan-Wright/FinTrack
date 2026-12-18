@@ -132,9 +132,9 @@ the image's `-ai` tags. The plain tags have none of its code, packages, pages or
 
 ## Bank aggregators
 
-FinTrack reaches banks through an open banking service, an aggregator, such as TrueLayer or Enable Banking. Each one
-implements `IBankAggregator`, which connects banks and fetches accounts, cards, balances, transactions, standing orders
-and direct debits in FinTrack's own shapes. Nothing outside it sees the service's API.
+FinTrack reaches banks through an open banking service, an aggregator, such as TrueLayer, Enable Banking or Plaid.
+Each one implements `IBankAggregator`, which connects banks and fetches accounts, cards, balances, transactions,
+standing orders and direct debits in FinTrack's own shapes. Nothing outside it sees the service's API.
 
 An aggregator is only used once its settings are all filled in. `IBankAggregators` lists those that are, and finds the
 one a connection syncs through. The bank list merges every configured aggregator's banks, each marked with its
@@ -157,6 +157,12 @@ transactions that come through it again aren't stored twice.
   FinTrack signs itself with its application's private key. There are no tokens, so the session id stands in for
   them, and accounts are known by the hash Enable Banking keeps the same when the consent is renewed. It gives no
   standing orders or direct debits, and its card accounts aren't synced yet.
+- Plaid's is `PlaidAggregator`, over `IPlaidApiService`. It uses Plaid's Hosted Link, which sends the user back with
+  no code of its own, so the sign in's state is sent as the code too, and the link token is kept in the cache under
+  it until the code comes back to be swapped for an access token. Plaid's access tokens don't expire, so the access
+  token is the refresh token too, with a day's lifetime so the item is checked daily. Its bank list is one choice,
+  `StandsForAnyBank`, as the user picks their bank on Plaid's page. It gives no standing orders, direct debits or
+  account numbers, so its accounts can't be matched with another aggregator's.
 
 ## Background jobs
 

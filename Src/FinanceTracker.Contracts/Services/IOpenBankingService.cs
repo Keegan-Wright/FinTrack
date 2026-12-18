@@ -14,8 +14,8 @@ namespace FinanceTracker.Contracts.Services;
 public interface IOpenBankingService
 {
     /// <summary>
-    /// The banks that can be connected, by display name, through every aggregator that's set up. One that can't be
-    /// reached is left out until it can.
+    /// The banks that can be connected, by display name, through every aggregator that's set up. A choice standing for
+    /// any bank comes first. One that can't be reached is left out until it can.
     /// </summary>
     IAsyncEnumerable<OpenBankingProvider> GetOpenBankingProvidersForClientAsync(
         CancellationToken cancellationToken);

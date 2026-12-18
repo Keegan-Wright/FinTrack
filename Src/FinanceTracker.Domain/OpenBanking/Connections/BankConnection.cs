@@ -29,6 +29,9 @@ public sealed class BankConnection : AggregateRoot
 
     private readonly List<BankAuthorisation> _authorisations = [];
 
+    // An empty logo is stored encrypted as nothing, which EF reads back as null
+    private byte[]? _logo;
+
     [Obsolete("EF Use Only")]
 #pragma warning disable CS8618 // EF Core sets the properties when it materialises the entity
     private BankConnection()
@@ -64,9 +67,13 @@ public sealed class BankConnection : AggregateRoot
     public string Name { get; private set; }
 
     /// <summary>
-    /// The bank's logo.
+    /// The bank's logo, empty when the aggregator has none.
     /// </summary>
-    public byte[] Logo { get; private set; }
+    public byte[] Logo
+    {
+        get => _logo ?? [];
+        private set => _logo = value;
+    }
 
     /// <summary>
     /// The aggregator it syncs through, one of <see cref="Authorisations"/>.

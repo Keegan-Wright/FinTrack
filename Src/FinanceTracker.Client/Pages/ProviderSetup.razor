@@ -115,7 +115,7 @@
                             role="checkbox" tabindex="0" aria-checked="@(selected ? "true" : "false")"
                             @onclick="@(() => ToggleAsync(provider))"
                             @onkeyup="@(e => OnProviderKeyUp(e, provider))">
-                            <AccountLogo Src="@provider.LogoUrl"/>
+                            <AccountLogo Src="@provider.LogoUrl" Icon="@ProviderIcon(provider)"/>
                             <div class="ft-list__main">
                                 <MudText Typo="Typo.body2" Class="text-truncate">@provider.DisplayName</MudText>
                                 <MudText Typo="Typo.caption"
@@ -564,12 +564,28 @@
     }
 
     /// <summary>
-    /// Keeps the banks whose name contains what's searched, every bank when nothing is. While a connected bank is
-    /// being authorised through another aggregator, only that aggregator's banks.
+    /// A bank icon for a choice that stands for any bank, as it has no logo of its own.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private static string? ProviderIcon(OpenBankingProvider provider)
+    {
+        if (!provider.StandsForAnyBank)
+        {
+            return null;
+        }
+
+        return Icons.Material.Outlined.AccountBalance;
+    }
+
+    /// <summary>
+    /// Keeps the banks whose name contains what's searched, every bank when nothing is, and a choice standing for any
+    /// bank whatever's searched. While a connected bank is being authorised through another aggregator, only that
+    /// aggregator's banks.
     /// </summary>
     private Func<OpenBankingProvider, bool> QuickFilter => x =>
         (_addingTo is null || x.Aggregator == _addingThrough) &&
-        (string.IsNullOrWhiteSpace(_searchString) ||
+        (x.StandsForAnyBank ||
+         string.IsNullOrWhiteSpace(_searchString) ||
          x.DisplayName.Contains(_searchString, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>

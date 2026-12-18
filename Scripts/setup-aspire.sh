@@ -128,6 +128,27 @@ enable_banking_settings() {
     fi
 }
 
+# Plaid's settings, its sandbox and the US and Canada unless others are given
+plaid_settings() {
+    if [[ -z "$(current "OpenBanking:Plaid:BaseUrl")" ]]; then
+        set_secret "OpenBanking:Plaid:BaseUrl" "https://sandbox.plaid.com"
+    fi
+    if [[ -z "$(current "OpenBanking:Plaid:Countries")" ]]; then
+        set_secret "OpenBanking:Plaid:Countries" "US,CA"
+    fi
+    if [[ -z "$(current "OpenBanking:Plaid:AuthRedirectUrl")" ]]; then
+        set_secret "OpenBanking:Plaid:AuthRedirectUrl" "https://localhost:7180/ProviderSetup"
+    fi
+    load_secrets
+
+    echo "https://sandbox.plaid.com has test banks, https://production.plaid.com real ones."
+    ask "OpenBanking:Plaid:BaseUrl" "API address"
+    ask "OpenBanking:Plaid:ClientId" "Client id"
+    ask_hidden "OpenBanking:Plaid:Secret" "Secret for that address"
+    ask "OpenBanking:Plaid:AuthRedirectUrl" "Redirect URL"
+    ask "OpenBanking:Plaid:Countries" "Countries to list banks from"
+}
+
 load_secrets
 
 heading "Required: encryption"
@@ -184,6 +205,23 @@ if [[ -n "$(current "OpenBanking:EnableBanking:ApplicationId")" ]]; then
     fi
 elif yes_no "Set up Enable Banking? See Docs/self-hosting/open-banking.md"; then
     enable_banking_settings
+fi
+
+heading "Optional: Plaid, another way to connect banks, mostly American and Canadian ones"
+load_secrets
+if [[ -n "$(current "OpenBanking:Plaid:ClientId")" ]]; then
+    echo "Set up, with $(current "OpenBanking:Plaid:BaseUrl")."
+    if yes_no "Turn it off?"; then
+        remove_secret "OpenBanking:Plaid:BaseUrl"
+        remove_secret "OpenBanking:Plaid:ClientId"
+        remove_secret "OpenBanking:Plaid:Secret"
+        remove_secret "OpenBanking:Plaid:AuthRedirectUrl"
+        remove_secret "OpenBanking:Plaid:Countries"
+    elif yes_no "Change it?"; then
+        plaid_settings
+    fi
+elif yes_no "Set up Plaid? See Docs/self-hosting/open-banking.md"; then
+    plaid_settings
 fi
 
 heading "Optional: scheduled backups"

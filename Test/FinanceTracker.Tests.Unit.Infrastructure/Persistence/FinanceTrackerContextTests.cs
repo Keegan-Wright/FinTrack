@@ -99,6 +99,23 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task BankConnectionWithoutALogo_ReadsBackAnEmptyOne()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
+                new BankConnection(userId, "ob-bank", "Bank", "code", ["accounts"], [], DateTime.UtcNow,
+                    DateTime.UtcNow.AddDays(90))));
+
+        // Act
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(connection.Logo).IsNotNull().And.IsEmpty();
+    }
+
+    [Test]
     public async Task HouseholdMemberPayeeNamesAndLinkedAccounts_AreEncryptedAndRoundTrip()
     {
         // Arrange
