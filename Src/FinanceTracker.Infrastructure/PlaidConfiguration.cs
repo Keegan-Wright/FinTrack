@@ -9,24 +9,9 @@ namespace FinanceTracker.Infrastructure;
 public sealed class PlaidConfiguration
 {
     /// <summary>
-    /// Plaid's sandbox, where test banks and test sign ins work.
+    /// Plaid's API, its sandbox or production address.
     /// </summary>
-    public static readonly Uri SandboxBaseUrl = new("https://sandbox.plaid.com");
-
-    /// <summary>
-    /// Plaid's live API, for real banks.
-    /// </summary>
-    public static readonly Uri ProductionBaseUrl = new("https://production.plaid.com");
-
-    /// <summary>
-    /// The countries banks are offered from when none are set.
-    /// </summary>
-    public static readonly IReadOnlyList<string> DefaultCountries = ["US", "CA"];
-
-    /// <summary>
-    /// Plaid's API, sandbox or production.
-    /// </summary>
-    public Uri BaseUrl { get; init; } = SandboxBaseUrl;
+    public Uri? BaseUrl { get; init; }
 
     /// <summary>
     /// FinTrack's client id at Plaid.
@@ -46,14 +31,16 @@ public sealed class PlaidConfiguration
     /// <summary>
     /// The countries to offer banks from, ISO 3166-1 alpha-2 codes.
     /// </summary>
-    public IReadOnlyList<string> Countries { get; init; } = DefaultCountries;
+    public IReadOnlyList<string> Countries { get; init; } = [];
 
     /// <summary>
-    /// Whether the client id, secret and redirect address are all set.
+    /// Whether the address, client id, secret, redirect address and countries are all set.
     /// </summary>
-    [MemberNotNullWhen(true, nameof(ClientId), nameof(Secret), nameof(AuthRedirectUrl))]
+    [MemberNotNullWhen(true, nameof(BaseUrl), nameof(ClientId), nameof(Secret), nameof(AuthRedirectUrl))]
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(ClientId)
+        BaseUrl is not null
+        && !string.IsNullOrWhiteSpace(ClientId)
         && !string.IsNullOrWhiteSpace(Secret)
-        && AuthRedirectUrl is not null;
+        && AuthRedirectUrl is not null
+        && Countries.Count > 0;
 }

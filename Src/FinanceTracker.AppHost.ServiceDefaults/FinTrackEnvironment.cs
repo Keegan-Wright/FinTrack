@@ -65,24 +65,24 @@ public static class FinTrackEnvironment
     public const string EnableBankingCountries = "OPEN_BANKING_ENABLE_BANKING_COUNTRIES";
 
     /// <summary>
-    /// FinTrack's client id at Plaid. Plaid is offered once it, the secret and the redirect address are all set.
+    /// Plaid's API address, e.g. <c>https://sandbox.plaid.com</c> or <c>https://production.plaid.com</c>.
+    /// </summary>
+    public const string PlaidBaseUrl = "OPEN_BANKING_PLAID_BASE_URL";
+    /// <summary>
+    /// FinTrack's client id at Plaid. Plaid is offered once it, the address, the secret, the redirect address and the
+    /// countries are all set.
     /// </summary>
     public const string PlaidClientId = "OPEN_BANKING_PLAID_CLIENT_ID";
     /// <summary>
-    /// FinTrack's secret at Plaid, the one for <see cref="PlaidEnvironment"/>.
+    /// FinTrack's secret at Plaid, the one for <see cref="PlaidBaseUrl"/>'s environment.
     /// </summary>
     public const string PlaidSecret = "OPEN_BANKING_PLAID_SECRET";
-    /// <summary>
-    /// Which of Plaid's environments to use, <c>sandbox</c> or <c>production</c>. Sandbox when not set.
-    /// </summary>
-    public const string PlaidEnvironment = "OPEN_BANKING_PLAID_ENVIRONMENT";
     /// <summary>
     /// Where Plaid sends the user back to once they've connected a bank.
     /// </summary>
     public const string PlaidAuthRedirectUrl = "OPEN_BANKING_PLAID_AUTH_REDIRECT_URL";
     /// <summary>
-    /// The countries Plaid offers banks from, ISO codes separated by commas, e.g. <c>US,CA</c>. The US and Canada
-    /// when not set.
+    /// The countries Plaid offers banks from, ISO codes separated by commas, e.g. <c>US,CA</c>.
     /// </summary>
     public const string PlaidCountries = "OPEN_BANKING_PLAID_COUNTRIES";
 

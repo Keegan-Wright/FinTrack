@@ -208,46 +208,23 @@ public static class OpenBankingExtensions
     }
 
     /// <summary>
-    /// Plaid's settings, from the <c>OPEN_BANKING_PLAID_*</c> environment variables. Its sandbox unless the
-    /// environment is <c>production</c>, and the US and Canada unless countries are set.
+    /// Plaid's settings, from the <c>OPEN_BANKING_PLAID_*</c> environment variables.
     /// </summary>
     /// <param name="configuration">The app's settings.</param>
-    /// <exception cref="InvalidOperationException">The environment is neither sandbox nor production.</exception>
     public static PlaidConfiguration ReadPlaidConfiguration(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
-        string? environment = configuration.GetValue<string>(FinTrackEnvironment.PlaidEnvironment);
-        Uri baseUrl = PlaidConfiguration.SandboxBaseUrl;
-
-        if (string.Equals(environment, "production", StringComparison.OrdinalIgnoreCase))
-        {
-            baseUrl = PlaidConfiguration.ProductionBaseUrl;
-        }
-        else if (!string.IsNullOrWhiteSpace(environment) &&
-                 !string.Equals(environment, "sandbox", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                $"{FinTrackEnvironment.PlaidEnvironment} should be sandbox or production, not {environment}.");
-        }
-
         string countries = configuration.GetValue<string>(FinTrackEnvironment.PlaidCountries) ?? string.Empty;
-        List<string> countryCodes = [.. countries.Split(',',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static x => x.ToUpperInvariant())];
-
-        if (countryCodes.Count == 0)
-        {
-            countryCodes = [.. PlaidConfiguration.DefaultCountries];
-        }
 
         return new PlaidConfiguration
         {
-            BaseUrl = baseUrl,
+            BaseUrl = configuration.GetValue<Uri>(FinTrackEnvironment.PlaidBaseUrl),
             ClientId = configuration.GetValue<string>(FinTrackEnvironment.PlaidClientId),
             Secret = configuration.GetValue<string>(FinTrackEnvironment.PlaidSecret),
             AuthRedirectUrl = RedirectUrl(configuration, FinTrackEnvironment.PlaidAuthRedirectUrl),
-            Countries = countryCodes
+            Countries = [.. countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static x => x.ToUpperInvariant())]
         };
     }
 
