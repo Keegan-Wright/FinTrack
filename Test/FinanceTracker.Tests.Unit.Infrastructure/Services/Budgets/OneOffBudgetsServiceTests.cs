@@ -1,9 +1,12 @@
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts;
 using FinanceTracker.Domain.Budgeting;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Budgets;
+using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -29,6 +32,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
 
     private static readonly DateOnly TripStartsOn = new(2026, 3, 10);
     private static readonly DateOnly TripEndsOn = new(2026, 3, 20);
+    private static readonly DateOnly SummerStartsOn = new(2026, 6, 20);
 
     [Test]
     public async Task GetMonthAsync_LeavesOneOffBudgetsOut_AndCountsWhatTheyCoverAsBudgeted()
@@ -133,7 +137,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         {
             DomainBudget trip = await writer.Budgets.SingleAsync(CancellationToken);
             SavingsGoal goal = await writer.SavingsGoals.SingleAsync(CancellationToken);
-            trip.LinkSavingsGoal(goal);
+            trip.LinkSavingsGoal(goal, TripStartsOn);
             await writer.SaveChangesAsync(CancellationToken);
 
             writer.SavingsGoals.Remove(goal);
@@ -321,6 +325,129 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task AddBudgetAsync_MakingAGoal_AimsItAndSaysWhatToSaveAMonth()
+    {
+        // Arrange, three whole months ahead
+        await SeedAsync();
+        BudgetsService subject = BuildSubject();
+        SaveBudget summer = SaveSummer();
+        summer.CreateSavingsGoal = true;
+
+        // Act
+        Budget added = await subject.AddBudgetAsync(summer, CancellationToken);
+        OneOffBudgetStatus status = (await subject.GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        SavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.SavingsGoalId).IsEqualTo(goal.Id);
+            await Assert.That(goal.Name).IsEqualTo("Summer away");
+            await Assert.That(goal.Target).IsEqualTo(1500m);
+            await Assert.That(goal.TargetDate).IsEqualTo(SummerStartsOn.ToDateTime(TimeOnly.MinValue));
+            await Assert.That(goal.MonthlyContribution).IsEqualTo(500m);
+            await Assert.That(status.SavingsGoalName).IsEqualTo("Summer away");
+            await Assert.That(status.SetAsidePerMonth).IsEqualTo(500m);
+        }
+    }
+
+    [Test]
+    public async Task AddBudgetAsync_MakingAGoalWithATakenName_IsRefusedAndAddsNothing()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal("taken", Username, static userId =>
+                new SavingsGoal(userId, "Summer away", 0m, 0m, 0m, null)));
+        SaveBudget summer = SaveSummer();
+        summer.CreateSavingsGoal = true;
+
+        // Act & Assert
+        await Assert.That(async () => await BuildSubject().AddBudgetAsync(summer, CancellationToken))
+            .Throws<NameTakenException>();
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        await Assert.That(await context.Budgets.AnyAsync(CancellationToken)).IsFalse();
+    }
+
+    [Test]
+    public async Task GetOneOffStatusesAsync_PartSavedAndPartPaidAhead_AsksOnlyForTheRest()
+    {
+        // Arrange, 1,500 less the 300 paid ahead and the 600 saved, over three months
+        await SeedAsync()
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username, static userId =>
+                new SavingsGoal(userId, "Holiday fund", 600m, 0m, 0m, null)));
+        await SpendOn(Scenario, "flights", -300m, new DateTime(2026, 3, 1));
+        SaveBudget summer = SaveSummer();
+        summer.SavingsGoalId = Scenario.SavingsGoalMappings["fund"];
+        summer.OneOff!.CountsFrom = new DateOnly(2026, 2, 1);
+        BudgetsService subject = BuildSubject();
+
+        // Act
+        await subject.AddBudgetAsync(summer, CancellationToken);
+        OneOffBudgetStatus status = (await subject.GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(status.Saved).IsEqualTo(600m);
+            await Assert.That(status.SetAsidePerMonth).IsEqualTo(200m);
+        }
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_WithoutItsGoal_StopsSavingInItAndKeepsTheGoal()
+    {
+        // Arrange
+        await SeedAsync().Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username));
+        BudgetsService subject = BuildSubject();
+        SaveBudget summer = SaveSummer();
+        summer.SavingsGoalId = Scenario.SavingsGoalMappings["fund"];
+        Budget added = await subject.AddBudgetAsync(summer, CancellationToken);
+
+        // Act
+        Budget saved = await subject.UpdateBudgetAsync(added.Id, SaveSummer(), CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.SavingsGoalId).IsNotNull();
+            await Assert.That(saved.SavingsGoalId).IsNull();
+            await Assert.That(await context.SavingsGoals.CountAsync(CancellationToken)).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task AddBudgetAsync_GoalAlreadySavingForAnotherStillToStart_IsRefused()
+    {
+        // Arrange
+        await SeedAsync().Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username));
+        BudgetsService subject = BuildSubject();
+        SaveBudget summer = SaveSummer();
+        summer.SavingsGoalId = Scenario.SavingsGoalMappings["fund"];
+        await subject.AddBudgetAsync(summer, CancellationToken);
+
+        // Act & Assert
+        await Assert.That(async () => await subject.AddBudgetAsync(summer, CancellationToken))
+            .Throws<DomainRuleException>();
+    }
+
+    [Test]
+    public async Task AddBudgetAsync_SomeoneElsesGoal_IsNotFound()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.UserScenario.WithUser("secondary"))
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal("theirs", "secondary"));
+        SaveBudget summer = SaveSummer();
+        summer.SavingsGoalId = Scenario.SavingsGoalMappings["theirs"];
+
+        // Act & Assert
+        await Assert.That(async () => await BuildSubject().AddBudgetAsync(summer, CancellationToken))
+            .Throws<NotFoundException>();
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
@@ -348,6 +475,16 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
     };
 
     /// <summary>
+    /// Still to start, three whole months after <see cref="Now"/>.
+    /// </summary>
+    private SaveBudget SaveSummer() => new()
+    {
+        Name = "Summer away",
+        TagIds = [Scenario.ClassificationMappings["eating-out"]],
+        OneOff = new OneOffBudget { StartsOn = SummerStartsOn, EndsOn = SummerStartsOn.AddDays(13), Total = 1500m }
+    };
+
+    /// <summary>
     /// Adds spending tagged as eating out.
     /// </summary>
     private static async Task<TestingScenario> SpendOn(TestingScenario scenario, string name, decimal amount, DateTime on)
@@ -371,5 +508,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
 
     private BudgetsService BuildSubject() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(Now),
+            new SavingsGoalsService(CurrentUserFor(Username), DbContextFactory,
+                NullLogger<SavingsGoalsService>.Instance, new FixedTimeProvider(Now)));
 }

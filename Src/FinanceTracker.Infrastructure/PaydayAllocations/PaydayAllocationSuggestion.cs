@@ -17,14 +17,17 @@ internal static class PaydayAllocationSuggestion
     /// <param name="accountId">The account the money arrives in, null when it isn't known yet.</param>
     /// <param name="budgets">The budgets the user sees.</param>
     /// <param name="goals">The savings goals the user sees.</param>
+    /// <param name="oneOffs">The one-off budgets the user sees, for the goals they're saved up for in.</param>
     /// <param name="debts">The debts the user sees.</param>
     /// <param name="hasBills">Whether the user has any bills.</param>
     /// <param name="inView">Whether an account is one the user sees, to move money to.</param>
     public static List<AllocationLine> Lines(Guid? accountId, IEnumerable<Budget> budgets,
-        IEnumerable<SavingsGoal> goals, IEnumerable<Debt> debts, bool hasBills, Func<Guid, bool> inView)
+        IEnumerable<SavingsGoal> goals, IEnumerable<OneOffBudgetStatus> oneOffs, IEnumerable<Debt> debts,
+        bool hasBills, Func<Guid, bool> inView)
     {
         ArgumentNullException.ThrowIfNull(budgets);
         ArgumentNullException.ThrowIfNull(goals);
+        ArgumentNullException.ThrowIfNull(oneOffs);
         ArgumentNullException.ThrowIfNull(debts);
         ArgumentNullException.ThrowIfNull(inView);
 
@@ -51,8 +54,15 @@ internal static class PaydayAllocationSuggestion
             lines.Add(Line(AllocationLineKind.Debt, debt.Id, MovedTo(debt.AccountId, accountId, inView)));
         }
 
+        // A goal saving for a trip still to start needs money in it, whatever its own monthly amount
+        HashSet<Guid> savedForOneOffs =
+        [
+            .. oneOffs.Where(static x => x.SetAsidePerMonth > 0).Select(static x => x.SavingsGoalId).OfType<Guid>()
+        ];
+
         IEnumerable<SavingsGoal> goalsBeingSaved = goals
-            .Where(static x => x.SharedBy is null && x.MonthlyContribution > 0 && !IsReached(x))
+            .Where(static x => x.SharedBy is null && !IsReached(x))
+            .Where(x => x.MonthlyContribution > 0 || savedForOneOffs.Contains(x.Id))
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase);
         foreach (SavingsGoal goal in goalsBeingSaved)
         {

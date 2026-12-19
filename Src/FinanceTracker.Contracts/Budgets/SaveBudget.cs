@@ -52,6 +52,19 @@ public class SaveBudget
     public OneOffBudget? OneOff { get; set; }
 
     /// <summary>
+    /// The savings goal a one-off budget is saved up for in, null for none. It's aimed at having the total by the first
+    /// day. Only its owner can change it, it's left as it is when someone it's shared with saves it.
+    /// </summary>
+    [Description("The savings goal a one-off budget is saved up for in, null for none")]
+    public Guid? SavingsGoalId { get; set; }
+
+    /// <summary>
+    /// Whether to make a savings goal named after a one-off budget to save up for it in.
+    /// </summary>
+    [Description("Whether to make a savings goal named after a one-off budget to save up for it in")]
+    public bool CreateSavingsGoal { get; set; }
+
+    /// <summary>
     /// The household member the budget belongs to, null for the household as a whole. Only its owner can change
     /// it, it's left as it is when someone it's shared with saves it.
     /// </summary>

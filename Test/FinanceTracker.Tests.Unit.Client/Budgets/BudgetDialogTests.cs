@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using FinanceTracker.Client.Components.Budgets;
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Validation;
 using FluentValidation;
 using Microsoft.AspNetCore.Components.Web;
@@ -15,6 +16,7 @@ public class BudgetDialogTests : ComponentTestBase
     private static readonly Guid Shopping = Guid.NewGuid();
     private static readonly Dictionary<Guid, string> TagNames = new() { [Shopping] = "Shopping" };
     private static readonly Guid Joint = Guid.NewGuid();
+    private static readonly Guid HolidayFund = Guid.NewGuid();
     private static readonly Dictionary<Guid, string> AccountNames = new() { [Joint] = "Joint" };
 
     private IRenderedComponent<MudDialogProvider> _dialogs = null!;
@@ -263,6 +265,40 @@ public class BudgetDialogTests : ComponentTestBase
         }
     }
 
+    [Test]
+    [Arguments("Holiday fund", false)]
+    [Arguments("Create a new goal", true)]
+    public async Task EditOneOff_GoalChosen_IsReturned(string choice, bool makesOne)
+    {
+        // Arrange
+        await OpenAsync(Trip());
+
+        // Act
+        await ChooseAsync("Savings goal", choice);
+        string markup = _dialogs.Markup;
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SaveBudget saved = (SaveBudget)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(markup).Contains("the total by the first day");
+            await Assert.That(saved.CreateSavingsGoal).IsEqualTo(makesOne);
+            await Assert.That(saved.SavingsGoalId).IsEqualTo(makesOne ? null : HolidayFund);
+        }
+    }
+
+    [Test]
+    public async Task EditOneOff_AlreadyStartedWithoutAGoal_DoesntOfferOne()
+    {
+        // Act
+        await OpenAsync(Trip(), today: new DateOnly(2026, 6, 3));
+
+        // Assert
+        await Assert.That(Labels()).DoesNotContain("Savings goal");
+    }
+
     private static Budget Trip() => new()
     {
         Id = Guid.NewGuid(),
@@ -284,7 +320,7 @@ public class BudgetDialogTests : ComponentTestBase
     private List<string?> Labels() =>
         _dialogs.FindAll(".mud-input-control label").Select(static x => (string?)x.TextContent.Trim()).ToList();
 
-    private async Task OpenAsync(Budget? budget, bool hasEnded = false)
+    private async Task OpenAsync(Budget? budget, bool hasEnded = false, DateOnly? today = null)
     {
         _popovers = Render<MudPopoverProvider>();
         _dialogs = Render<MudDialogProvider>();
@@ -294,7 +330,9 @@ public class BudgetDialogTests : ComponentTestBase
             { x => x.Budget, budget },
             { x => x.TagNames, TagNames },
             { x => x.AccountNames, AccountNames },
-            { x => x.HasEnded, hasEnded }
+            { x => x.HasEnded, hasEnded },
+            { x => x.Goals, [new SavingsGoal { Id = HolidayFund, Name = "Holiday fund" }] },
+            { x => x.Today, today ?? new DateOnly(2026, 3, 15) }
         };
 
         _dialog = await _dialogs.InvokeAsync(() => dialogService.ShowAsync<BudgetDialog>(null, parameters));

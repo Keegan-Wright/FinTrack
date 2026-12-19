@@ -17,6 +17,8 @@ about it is stored.
 - **Worth a look.** Up to three categories spent on well above or below your average over the six months before.
   Small changes are left out: a category has to move by at least £20 and a quarter, or be new spending of £50 or more.
 - **Budgets.** What each had, what was spent and what was left, and how far under or over they were together.
+- **Trips and projects.** Any [one-off budgets](budgets.md#trips-and-projects) that ended in the month, and how far under
+  or over each went.
 - **Savings goals and debts.** What went into each goal and was paid off each debt, and any goal reached or debt
   paid off.
 - **Net worth.** At the end of the month, and how it changed over it.
@@ -33,8 +35,8 @@ In a household, each of you gets your own review, over what you can see. Both re
 ## Year in review
 
 **Year in review**, under Insights or from the monthly review, looks back at a whole year. Money in and out month by
-month, the biggest categories and month, what went on subscriptions, net worth at the end of each month, and the goals
-reached and debts paid off. It opens on the year so far.
+month, the biggest categories and month, what went on subscriptions, net worth at the end of each month, the one-off
+budgets that ended, and the goals reached and debts paid off. It opens on the year so far.
 
 ![The year in review](../images/year-in-review-desktop.png)
 

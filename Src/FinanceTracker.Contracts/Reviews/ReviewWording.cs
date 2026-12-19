@@ -147,6 +147,27 @@ public static class ReviewWording
     }
 
     /// <summary>
+    /// e.g. <c>£1,420.00 of £1,500.00 spent</c>.
+    /// </summary>
+    /// <param name="budget">The one-off budget.</param>
+    public static string OneOffSpent(ReviewOneOffBudget budget) =>
+        $"{Money(budget.Spent)} of {Money(budget.Total)} spent";
+
+    /// <summary>
+    /// e.g. <c>£80.00 under</c>, <c>£30.00 over</c> or <c>On budget</c>.
+    /// </summary>
+    /// <param name="budget">The one-off budget.</param>
+    public static string OneOffLeft(ReviewOneOffBudget budget)
+    {
+        if (budget.Left < 0)
+        {
+            return $"{Money(-budget.Left)} over";
+        }
+
+        return budget.Left == 0 ? "On budget" : $"{Money(budget.Left)} under";
+    }
+
+    /// <summary>
     /// e.g. <c>£150.00 in · £1,275.50 of £2,500.00 saved</c>.
     /// </summary>
     /// <param name="goal">The goal.</param>

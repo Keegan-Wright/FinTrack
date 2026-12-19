@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
 using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
@@ -36,6 +37,10 @@ public class BudgetsPageTests : ComponentTestBase
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Classification>());
 
+        ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+        savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+        Services.AddSingleton(savingsGoalsService);
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());

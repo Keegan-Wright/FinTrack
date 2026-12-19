@@ -31,7 +31,7 @@ goes and plan what's coming.
   before applying it.
 - **Bills and subscriptions.** Standing orders and direct debits become bills, and repeat payments are suggested as
   subscriptions.
-- **Budgets.** Monthly limits on your tags, your accounts or both, e.g. a joint account as a whole, with rollover, and following your pay day if you like.
+- **Budgets.** Monthly limits on your tags, your accounts or both, e.g. a joint account as a whole, with rollover, and following your pay day if you like. One-off budgets for a trip or a project, with what you've saved up for it. See [Budgets](Docs/using/budgets.md).
 - **Payday allocation.** Share out each payday's money over your bills, budgets, goals and more, top line first, ticked off as FinTrack sees it move. See [Payday allocation](Docs/using/payday-allocation.md).
 - **Savings goals and debts.** Track goals against an account or tags, and see when debts will be paid off.
 - **Net worth.** Daily balance history for every account, back-filled from your transactions, plus your home,

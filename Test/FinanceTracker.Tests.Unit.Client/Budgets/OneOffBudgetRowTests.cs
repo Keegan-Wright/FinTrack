@@ -130,6 +130,26 @@ public class OneOffBudgetRowTests : ComponentTestBase
         }
     }
 
+    [Test]
+    [Arguments(OneOffBudgetState.Upcoming, 183.34, "£400.00 saved in Holiday fund, £183.34 a month needed")]
+    [Arguments(OneOffBudgetState.Upcoming, 0, "£400.00 saved in Holiday fund")]
+    [Arguments(OneOffBudgetState.Running, 0, "£400.00 saved in Holiday fund")]
+    [Arguments(OneOffBudgetState.Ended, 0, null)]
+    public async Task SavedFor_SaysWhatsSavedAndStillNeeded(OneOffBudgetState state, decimal setAside,
+        string? expected)
+    {
+        // Arrange
+        using CultureScope culture = new();
+        OneOffBudgetStatus status = new()
+        {
+            Name = "Trip to Spain", State = state, SavingsGoalName = "Holiday fund", Saved = 400m,
+            SetAsidePerMonth = setAside
+        };
+
+        // Act, Assert
+        await Assert.That(OneOffBudgetText.SavedFor(status)).IsEqualTo(expected);
+    }
+
     private IRenderedComponent<OneOffBudgetRow> RenderRow(OneOffBudgetStatus status, DateOnly today) =>
         Render<OneOffBudgetRow>(p => p
             .Add(x => x.Status, status)

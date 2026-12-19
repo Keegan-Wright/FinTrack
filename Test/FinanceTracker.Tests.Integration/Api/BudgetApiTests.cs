@@ -1,8 +1,10 @@
 using System.Net;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Contracts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -74,6 +76,42 @@ public class BudgetApiTests : IntegrationTestBase
             await Assert.That(statuses.Single().State).IsEqualTo(OneOffBudgetState.Running);
             await Assert.That(statuses.Single().Remaining).IsEqualTo(1500m);
             await Assert.That(month.Budgets).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task OneOffBudget_SavedUpForInANewGoal_ThenTheGoalDeleted_KeepsTheBudget()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        IBudgetsService service = api.Get<IBudgetsService>();
+        ISavingsGoalsService goals = api.Get<ISavingsGoalsService>();
+        Classification holiday = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+        DateOnly startsOn = DateOnly.FromDateTime(DateTime.Now).AddMonths(4);
+        SaveBudget trip = new()
+        {
+            Name = "Trip away",
+            TagIds = [holiday.ClassificationId],
+            CreateSavingsGoal = true,
+            OneOff = new OneOffBudget { StartsOn = startsOn, EndsOn = startsOn.AddDays(6), Total = 800m }
+        };
+
+        // Act
+        Budget added = await service.AddBudgetAsync(trip, CancellationToken);
+        SavingsGoal goal = await goals.GetSavingsGoalsAsync(CancellationToken).SingleAsync(CancellationToken);
+        await Assert.ThrowsAsync<NameTakenException>(() => service.AddBudgetAsync(trip, CancellationToken));
+        await goals.DeleteSavingsGoalAsync(goal.Id, CancellationToken);
+        OneOffBudgetStatus kept = (await service.GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.SavingsGoalId).IsEqualTo(goal.Id);
+            await Assert.That(goal.Target).IsEqualTo(800m);
+            await Assert.That(kept.BudgetId).IsEqualTo(added.Id);
+            await Assert.That(kept.SavingsGoalId).IsNull();
         }
     }
 

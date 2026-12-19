@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -138,7 +139,72 @@ public class BudgetNoticesTests : InfrastructureTestBase
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    [Arguments(170, NotificationKind.BudgetNearLimit, "budget-near", "Trip away has £30.00 left",
+        "Trip away is nearly used up", "£170.00 of £200.00 spent.")]
+    [Arguments(230, NotificationKind.BudgetOverLimit, "budget-over", "Trip away is £30.00 over",
+        "Trip away is over budget", "£230.00 of £200.00 spent.")]
+    public async Task Notify_RunningOneOff_IsForItsWholeTotalAndSaidOnce(decimal spent, NotificationKind kind,
+        string key, string title, string titleWithoutAmounts, string message)
+    {
+        // Arrange, its days run over two months
+        using CultureScope culture = new();
+        await AddTripAsync(new DateOnly(2026, 10, 25), new DateOnly(2026, 12, 2));
+        await SpendAsync(spent);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(kind, $"{key}:{TripId:N}", title, titleWithoutAmounts,
+            message, BudgetNotices.BudgetsLink, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_RunningOneOffOnPaceToGoOver_SaysByWhen()
+    {
+        // Arrange, £150 over 20 of 30 days is on pace for £225
+        using CultureScope culture = new();
+        await AddTripAsync(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+        await SpendAsync(150m);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, $"budget-pace:{TripId:N}",
+            "Trip away is on pace for £225.00", "Trip away is on pace to go over",
+            "£150.00 of £200.00 spent. At this pace it'll be £25.00 over by its last day.", BudgetNotices.BudgetsLink,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Notify_OneOffThatEndedOver_SaysNothingOfIt()
+    {
+        // Arrange
+        await AddTripAsync(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10));
+        await SpendAsync(230m);
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(Arg.Any<NotificationKind>(),
+            Arg.Is<string>(x => x.Contains($"{TripId:N}")), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
     private Guid BudgetId => Scenario.BudgetMappings["groceries"];
+
+    private Guid TripId => Scenario.BudgetMappings["trip"];
+
+    /// <summary>
+    /// A £200 one-off budget covering groceries too.
+    /// </summary>
+    private async Task AddTripAsync(DateOnly startsOn, DateOnly endsOn) =>
+        await Scenario.Do(s => s.BudgetScenario.WithBudget("trip", Username, userId =>
+            new Budget(userId, "Trip away", [Scenario.ClassificationMappings["groceries"]], [],
+                new OneOffBudgetDetails(startsOn, endsOn, startsOn, 200m, false))));
 
     /// <summary>
     /// Spends <paramref name="amount"/> on groceries earlier this month.
@@ -163,7 +229,7 @@ public class BudgetNoticesTests : InfrastructureTestBase
     {
         FixedTimeProvider clock = new(Now, TimeZoneInfo.Utc);
         BudgetsService budgets = new(CurrentUserFor(Username), DbContextFactory,
-            NullLogger<BudgetsService>.Instance, clock);
+            NullLogger<BudgetsService>.Instance, clock, Substitute.For<ISavingsGoalsService>());
 
         return new BudgetNotices(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetNotices>.Instance,
             clock, budgets, _notifier).NotifyAsync(CancellationToken);

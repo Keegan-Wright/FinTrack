@@ -11,6 +11,7 @@
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.PaydayAllocations
 @using FinanceTracker.Contracts.PayPeriods
+@using FinanceTracker.Contracts.SavingsGoals
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
 
@@ -19,6 +20,7 @@
 @inject IPayPeriodsService PayPeriodsService
 @inject IPaydayAllocationService PaydayAllocationService
 @inject IClassificationService ClassificationService
+@inject ISavingsGoalsService SavingsGoalsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject TimeProvider TimeProvider
@@ -627,12 +629,20 @@
             accountNames = budget.AccountChoices;
         }
 
+        List<SavingsGoal>? goals = await GoalsAsync();
+        if (goals is null)
+        {
+            return null;
+        }
+
         DialogParameters<BudgetDialog> parameters = new()
         {
             { x => x.Budget, budget },
             { x => x.TagNames, tagNames },
             { x => x.AccountNames, accountNames },
-            { x => x.HasEnded, hasEnded }
+            { x => x.HasEnded, hasEnded },
+            { x => x.Goals, goals },
+            { x => x.Today, Today }
         };
 
         IDialogReference dialog = await DialogService.ShowAsync<BudgetDialog>(null, parameters);
@@ -644,6 +654,25 @@
         }
 
         return (SaveBudget)result.Data!;
+    }
+
+    /// <summary>
+    /// The user's own savings goals, to save up for a one-off budget in. Null when they couldn't be loaded, which is
+    /// said.
+    /// </summary>
+    private async Task<List<SavingsGoal>?> GoalsAsync()
+    {
+        try
+        {
+            return await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't load your savings goals, try again", Severity.Error);
+            return null;
+        }
     }
 
     /// <summary>
@@ -665,9 +694,18 @@
             PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);
         }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
         catch (InvalidOperationException)
         {
-            Snackbar.Add("A tag or account in this budget can't be used any more, choose another", Severity.Error);
+            Snackbar.Add("A tag, account or goal in this budget can't be used any more, choose another",
+                Severity.Error);
         }
         catch (Exception)
         {

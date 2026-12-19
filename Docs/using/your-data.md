@@ -6,7 +6,7 @@ where you [import transactions](importing.md) from a file.
 ## Statement
 
 A PDF of one pay period across all your accounts. It has money in and out, spending by tag, your bills, budgets,
-savings goals and debts, then every transaction in the period.
+one-off budgets with days in the period, savings goals and debts, then every transaction in the period.
 
 Pick the period and press **Download statement**. Periods run from your pay day to the day before the next. Until
 FinTrack picks up your pay, they're calendar months.

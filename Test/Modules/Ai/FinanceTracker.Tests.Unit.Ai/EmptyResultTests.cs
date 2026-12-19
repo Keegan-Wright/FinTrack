@@ -50,6 +50,8 @@ public class EmptyResultTests : AiToolTestBase
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
         budgets.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview { Month = new DateOnly(2026, 5, 1) });
+        budgets.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        budgets.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Budget>());
         IDebtsService debts = Substitute.For<IDebtsService>();
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
@@ -91,7 +93,8 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("search_transactions", "{}", "No transactions matched")]
     [Arguments("get_bills", """{"year":2026,"month":5}""", "No bills")]
     [Arguments("get_upcoming_payments", "{}", "No bills")]
-    [Arguments("get_budgets", """{"year":2026,"month":5}""", "No budgets")]
+    [Arguments("get_budgets", """{"year":2026,"month":5}""", "No monthly budgets")]
+    [Arguments("get_one_off_budgets", "{}", "no one-off budgets in FinTrack")]
     [Arguments("get_debts", "{}", "no debts in FinTrack")]
     [Arguments("get_savings_goals", "{}", "no savings goals in FinTrack")]
     [Arguments("get_net_worth", "{}", "isn't known")]

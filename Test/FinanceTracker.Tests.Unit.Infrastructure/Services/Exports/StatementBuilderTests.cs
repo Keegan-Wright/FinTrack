@@ -28,6 +28,7 @@ public class StatementBuilderTests : UnitTestBase
         {
             Month = new DateOnly(2026, 11, 1), Start = new DateOnly(2026, 10, 30), End = new DateOnly(2026, 11, 27)
         });
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new SpentInTimePeriod());
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
@@ -114,6 +115,29 @@ public class StatementBuilderTests : UnitTestBase
         await Assert.That(statement.Transactions.Select(static x => x.Description)).IsEquivalentTo(
             ["OLDER", "NEWER"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
+
+    [Test]
+    public async Task BuildAsync_OneOffBudgets_AreThoseWithDaysInThePeriod()
+    {
+        // Arrange, the period's 30 October to 27 November
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            OneOff("Starts after", new DateOnly(2026, 11, 28), new DateOnly(2026, 12, 5)),
+            OneOff("Starts on its last day", new DateOnly(2026, 11, 27), new DateOnly(2026, 12, 5)),
+            OneOff("Ends on its first day", new DateOnly(2026, 10, 20), new DateOnly(2026, 10, 30)),
+            OneOff("Ended before", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 29))
+        ]);
+
+        // Act
+        Statement statement = await BuildAsync();
+
+        // Assert
+        await Assert.That(statement.OneOffBudgets.Select(static x => x.Name)).IsEquivalentTo(
+            ["Ends on its first day", "Starts on its last day"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    private static OneOffBudgetStatus OneOff(string name, DateOnly startsOn, DateOnly endsOn) =>
+        new() { Name = name, StartsOn = startsOn, EndsOn = endsOn, Total = 500m };
 
     private Task<Statement> BuildAsync(TimeZoneInfo? timeZone = null) =>
         BuildBuilder(_budgetsService, _dashboardService, _reportService, _transactionsService, timeZone ?? London)

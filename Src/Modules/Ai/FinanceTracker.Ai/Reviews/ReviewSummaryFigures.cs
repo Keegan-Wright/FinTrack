@@ -32,6 +32,7 @@ public static class ReviewSummaryFigures
             ["moneyOutAverageOf3MonthsBefore"] = review.AverageOut,
             ["spendingAwayFromUsual"] = new JsonArray([.. review.WorthALook.Select(Highlight)]),
             ["budgets"] = new JsonArray([.. review.Budgets.Select(Budget)]),
+            ["oneOffBudgetsEnded"] = new JsonArray([.. review.OneOffBudgets.Select(OneOffBudget)]),
             ["savingsGoals"] = new JsonArray([.. review.Goals.Select(Goal)]),
             ["debts"] = new JsonArray([.. review.Debts.Select(Debt)]),
             ["billChanges"] = new JsonArray([.. review.Bills.Select(BillChange)])
@@ -72,7 +73,8 @@ public static class ReviewSummaryFigures
             ["subscriptions"] = year.Subscriptions,
             ["netWorthByMonthEnd"] = new JsonArray([.. year.NetWorth.Select(NetWorth)]),
             ["savingsGoalsReached"] = new JsonArray([.. year.GoalsReached.Select(static x => JsonValue.Create(x))]),
-            ["debtsPaidOff"] = new JsonArray([.. year.DebtsCleared.Select(static x => JsonValue.Create(x))])
+            ["debtsPaidOff"] = new JsonArray([.. year.DebtsCleared.Select(static x => JsonValue.Create(x))]),
+            ["oneOffBudgetsEnded"] = new JsonArray([.. year.OneOffBudgets.Select(OneOffBudget)])
         };
     }
 
@@ -86,6 +88,16 @@ public static class ReviewSummaryFigures
     private static JsonNode Budget(ReviewBudget budget) => new JsonObject
     {
         ["name"] = budget.Name, ["available"] = budget.Available, ["spent"] = budget.Spent
+    };
+
+    private static JsonNode OneOffBudget(ReviewOneOffBudget budget) => new JsonObject
+    {
+        ["name"] = budget.Name,
+        ["from"] = Day(budget.StartsOn),
+        ["to"] = Day(budget.EndsOn),
+        ["total"] = budget.Total,
+        ["spentOverAllOfIt"] = budget.Spent,
+        ["left"] = budget.Left
     };
 
     private static JsonNode Goal(ReviewGoal goal) => new JsonObject

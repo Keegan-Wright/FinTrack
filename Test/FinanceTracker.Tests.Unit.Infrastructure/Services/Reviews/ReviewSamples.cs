@@ -28,6 +28,19 @@ internal static class ReviewSamples
             new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m, Left = 20m }
         ],
         BudgetsLeft = 20m,
+        OneOffBudgets =
+        [
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Trip to Spain", StartsOn = new DateOnly(2026, 9, 26),
+                EndsOn = new DateOnly(2026, 10, 9), Total = 1500m, Spent = 1420m, Left = 80m
+            },
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Garden", StartsOn = new DateOnly(2026, 9, 1),
+                EndsOn = new DateOnly(2026, 10, 20), Total = 600m, Spent = 645.5m, Left = -45.5m
+            }
+        ],
         Goals =
         [
             new ReviewGoal
@@ -79,6 +92,19 @@ internal static class ReviewSamples
         BiggestMonth = new DateOnly(2026, 1, 1),
         Subscriptions = 420m,
         GoalsReached = ["Holiday"],
-        DebtsCleared = ["Credit card"]
+        DebtsCleared = ["Credit card"],
+        OneOffBudgets =
+        [
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Trip to Spain", StartsOn = new DateOnly(2026, 9, 26),
+                EndsOn = new DateOnly(2026, 10, 9), Total = 1500m, Spent = 1420m, Left = 80m
+            },
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Garden", StartsOn = new DateOnly(2026, 9, 1),
+                EndsOn = new DateOnly(2026, 10, 20), Total = 600m, Spent = 645.5m, Left = -45.5m
+            }
+        ]
     };
 }

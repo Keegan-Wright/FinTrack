@@ -15,7 +15,7 @@ public static class BudgetEndpoints
     {
         /// <summary>
         /// <see cref="IBudgetsService"/> at <see cref="ApiRoutes.Budgets"/>. Ids that don't exist or aren't the user's,
-        /// and tags that aren't theirs, answer 404.
+        /// and tags that aren't theirs, answer 404. Making a savings goal with a name that's taken answers 409.
         /// </summary>
         public RouteGroupBuilder MapBudgetEndpoints()
         {
@@ -47,12 +47,14 @@ public static class BudgetEndpoints
             budgets.MapPost(string.Empty, async Task<Ok<Budget>> (SaveBudget request, IBudgetsService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.AddBudgetAsync(request, cancellationToken)))
-                .Validated<SaveBudget>();
+                .Validated<SaveBudget>()
+                .ConflictWhenNameTaken();
 
             budgets.MapPut("{id:guid}", async Task<Ok<Budget>> (Guid id, SaveBudget request, IBudgetsService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.UpdateBudgetAsync(id, request, cancellationToken)))
-                .Validated<SaveBudget>();
+                .Validated<SaveBudget>()
+                .ConflictWhenNameTaken();
 
             budgets.MapGet("moves", (IBudgetsService budgetsService, CancellationToken cancellationToken) =>
                 budgetsService.GetMovesAsync(cancellationToken));

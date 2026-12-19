@@ -112,10 +112,41 @@ public class OneOffBudgetTests
         SavingsGoal goal = new(UserId, "Spain fund", 0m, 100m, 1500m, null);
 
         // Act
-        trip.LinkSavingsGoal(goal);
+        trip.LinkSavingsGoal(goal, StartsOn.AddDays(-60));
 
         // Assert
         await Assert.That(trip.SavingsGoalId).IsEqualTo(goal.Id);
+    }
+
+    [Test]
+    public async Task LinkSavingsGoal_StillToStart_AimsTheGoalAtItsTotalByItsFirstDay()
+    {
+        // Arrange
+        Budget trip = Trip();
+        SavingsGoal goal = new(UserId, "Trip fund", 0m, 100m, 200m, null);
+
+        // Act
+        trip.LinkSavingsGoal(goal, StartsOn.AddDays(-1));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(goal.Target).IsEqualTo(trip.OneOff!.Total);
+            await Assert.That(goal.TargetDate).IsEqualTo(StartsOn.ToDateTime(TimeOnly.MinValue));
+        }
+    }
+
+    [Test]
+    public async Task LinkSavingsGoal_AlreadyStarted_LeavesTheGoalsTarget()
+    {
+        // Arrange
+        SavingsGoal goal = new(UserId, "Trip fund", 0m, 100m, 200m, null);
+
+        // Act
+        Trip().LinkSavingsGoal(goal, StartsOn);
+
+        // Assert
+        await Assert.That(goal.Target).IsEqualTo(200m);
     }
 
     [Test]
@@ -126,7 +157,7 @@ public class OneOffBudgetTests
         SavingsGoal theirs = new(Guid.NewGuid(), "Their fund", 0m, 100m, 1500m, null);
 
         // Act & Assert
-        await Assert.That(() => trip.LinkSavingsGoal(theirs)).Throws<DomainRuleException>();
+        await Assert.That(() => trip.LinkSavingsGoal(theirs, StartsOn.AddDays(-60))).Throws<DomainRuleException>();
     }
 
     [Test]
@@ -138,6 +169,6 @@ public class OneOffBudgetTests
         SavingsGoal goal = new(UserId, "Fund", 0m, 100m, 1500m, null);
 
         // Act & Assert
-        await Assert.That(() => monthly.LinkSavingsGoal(goal)).Throws<DomainRuleException>();
+        await Assert.That(() => monthly.LinkSavingsGoal(goal, StartsOn.AddDays(-60))).Throws<DomainRuleException>();
     }
 }

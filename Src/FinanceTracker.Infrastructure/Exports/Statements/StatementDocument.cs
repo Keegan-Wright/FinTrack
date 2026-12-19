@@ -15,8 +15,8 @@ using static FinanceTracker.Infrastructure.Exports.Pdf.PdfTheme;
 namespace FinanceTracker.Infrastructure.Exports.Statements;
 
 /// <summary>
-/// Lays a <see cref="Statement"/> out: a summary of money in and out, spending by tag, bills, budgets, savings goals
-/// and debts, then every transaction from a new page.
+/// Lays a <see cref="Statement"/> out. A summary of money in and out, spending by tag, bills, budgets, one-off
+/// budgets, savings goals and debts, then every transaction from a new page.
 /// </summary>
 public sealed class StatementDocument : FinTrackDocument
 {
@@ -56,6 +56,12 @@ public sealed class StatementDocument : FinTrackDocument
             column.Item().Component(new PdfSection("Bills", BillsCaption(), ComposeBills));
             column.Item().Component(new PdfSection("Budgets",
                 $"Not in a budget: {Money(_statement.Budgets.Unbudgeted)}", ComposeBudgets));
+
+            if (_statement.OneOffBudgets.Count > 0)
+            {
+                column.Item().Component(new PdfSection("Trips and projects",
+                    $"Over all their days, as they stand on {LongDate(MadeOn)}", ComposeOneOffBudgets));
+            }
 
             if (_statement.SavingsGoals.Count > 0 || _statement.Debts.Count > 0)
             {
@@ -241,6 +247,20 @@ public sealed class StatementDocument : FinTrackDocument
                     .FontColor(budget.Remaining < 0 ? MoneyOut : TextPrimary);
             }
         });
+    }
+
+    /// <summary>
+    /// The one-off budgets running in the period.
+    /// </summary>
+    /// <param name="container">Where it's laid out.</param>
+    private void ComposeOneOffBudgets(IContainer container)
+    {
+        List<OneOffBudgetsTableRow> rows =
+        [
+            .. _statement.OneOffBudgets.Select(static x =>
+                new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Remaining))
+        ];
+        container.Component(new OneOffBudgetsTable(rows));
     }
 
     /// <summary>

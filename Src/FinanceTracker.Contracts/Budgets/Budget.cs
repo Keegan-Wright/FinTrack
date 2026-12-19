@@ -71,6 +71,12 @@ public class Budget
     public OneOffBudget? OneOff { get; init; }
 
     /// <summary>
+    /// The savings goal a one-off budget is saved up for in, null for none. Only given to its owner.
+    /// </summary>
+    [Description("The savings goal a one-off budget is saved up for in, null for none")]
+    public Guid? SavingsGoalId { get; init; }
+
+    /// <summary>
     /// The first and last name of whoever shares it with the user, null when it's their own.
     /// </summary>
     [Description("Who shares the budget with the user, empty when it's their own")]

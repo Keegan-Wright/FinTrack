@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Services;
@@ -64,7 +65,7 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Budgets, budget, ApiJson.Options,
             cancellationToken);
-        await response.EnsureFoundAsync(cancellationToken);
+        await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, budget.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
 
@@ -73,7 +74,7 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Budgets}/{id}", budget, ApiJson.Options, cancellationToken);
-        await response.EnsureFoundAsync(cancellationToken);
+        await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, budget.Name, cancellationToken);
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
 

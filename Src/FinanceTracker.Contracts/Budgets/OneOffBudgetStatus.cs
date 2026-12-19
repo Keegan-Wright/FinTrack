@@ -105,6 +105,31 @@ public class OneOffBudgetStatus
     public bool GoingOver { get; init; }
 
     /// <summary>
+    /// The savings goal it's saved up for in, null for none. Only given to its owner.
+    /// </summary>
+    [Description("The savings goal it's saved up for in, null for none")]
+    public Guid? SavingsGoalId { get; init; }
+
+    /// <summary>
+    /// The name of its savings goal, null without one.
+    /// </summary>
+    [Description("The name of its savings goal, null without one")]
+    public string? SavingsGoalName { get; init; }
+
+    /// <summary>
+    /// What its savings goal has saved, 0 without one.
+    /// </summary>
+    [Description("What its savings goal has saved")]
+    public decimal Saved { get; init; }
+
+    /// <summary>
+    /// What to put in its savings goal each month to have what's left of the total by its first day. 0 once it's
+    /// started, all saved or without a goal.
+    /// </summary>
+    [Description("What to save each month to have what's left of the total by its first day")]
+    public decimal SetAsidePerMonth { get; init; }
+
+    /// <summary>
     /// The first and last name of whoever shares it with the user, null when it's their own.
     /// </summary>
     [Description("Who shares the budget with the user, empty when it's their own")]

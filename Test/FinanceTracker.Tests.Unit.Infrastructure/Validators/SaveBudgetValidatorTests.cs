@@ -161,6 +161,41 @@ public class SaveBudgetValidatorTests : UnitTestBase
             .IsEquivalentTo(["It can only count from its first day or earlier"]);
     }
 
+    [Test]
+    public async Task ValidateAsync_AOneOffWithAGoalAndANewOne_IsInvalid()
+    {
+        // Arrange
+        SaveBudget trip = Trip();
+        trip.SavingsGoalId = Guid.CreateVersion7();
+        trip.CreateSavingsGoal = true;
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(trip, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["Choose a goal or make a new one, not both"]);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ValidateAsync_AMonthlyBudgetSavedUpFor_IsInvalid(bool newGoal)
+    {
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(new SaveBudget
+        {
+            Name = "Groceries",
+            TagIds = [Guid.CreateVersion7()],
+            SavingsGoalId = newGoal ? null : Guid.CreateVersion7(),
+            CreateSavingsGoal = newGoal
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["Only a one-off budget can be saved up for"]);
+    }
+
     private static SaveBudget Trip() => new()
     {
         Name = "Spain",

@@ -53,6 +53,8 @@ public class MonthReviewPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("£1,950.00 last month · £2,010.00 on average");
             await Assert.That(cut.Markup).Contains("Eating out £180.00, 38% above your 6 month average");
             await Assert.That(cut.Markup).Contains("£20.00 left");
+            await Assert.That(cut.Markup).Contains(" – 9 Oct · £1,545.00 of £1,500.00 spent");
+            await Assert.That(cut.Markup).Contains("£45.00 over");
             await Assert.That(cut.Markup).Contains("£150.00 in · £1,275.50 of £2,500.00 saved");
             await Assert.That(cut.Markup).Contains("£250.00 paid off · £7,750.00 left");
             await Assert.That(cut.Markup).Contains("Went up from £10.99 to £12.99 on 8 Oct");
@@ -77,6 +79,7 @@ public class MonthReviewPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Nothing stood out");
             await Assert.That(cut.Markup).DoesNotContain("have no tag");
             await Assert.That(cut.Markup).DoesNotContain("Payday allocation");
+            await Assert.That(cut.Markup).DoesNotContain("Trips and projects");
         }
     }
 
@@ -128,6 +131,14 @@ public class MonthReviewPageTests : ComponentTestBase
         Budgets =
             [new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m, Left = 20m }],
         BudgetsLeft = 20m,
+        OneOffBudgets =
+        [
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Trip to Spain", StartsOn = new DateOnly(2026, 9, 26),
+                EndsOn = new DateOnly(2026, 10, 9), Total = 1500m, Spent = 1545m, Left = -45m
+            }
+        ],
         Goals =
         [
             new ReviewGoal

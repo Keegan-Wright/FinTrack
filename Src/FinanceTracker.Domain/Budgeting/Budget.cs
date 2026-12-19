@@ -315,11 +315,13 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     }
 
     /// <summary>
-    /// Saves up for a one-off budget in <paramref name="goal"/>.
+    /// Saves up for a one-off budget in <paramref name="goal"/>, aimed at having its total by its first day. A goal for
+    /// one that's already started keeps its own target.
     /// </summary>
     /// <param name="goal">The goal.</param>
+    /// <param name="today">Today where the user is.</param>
     /// <exception cref="DomainRuleException">It's a monthly budget, or the goal belongs to another user.</exception>
-    public void LinkSavingsGoal(SavingsGoal goal)
+    public void LinkSavingsGoal(SavingsGoal goal, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(goal);
         if (!IsOneOff)
@@ -333,6 +335,10 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         }
 
         SavingsGoalId = goal.Id;
+        if (today < OneOff.StartsOn)
+        {
+            goal.SetTarget(OneOff.Total, OneOff.StartsOn.ToDateTime(TimeOnly.MinValue));
+        }
     }
 
     /// <summary>

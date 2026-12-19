@@ -22,7 +22,7 @@ public class PaydayAllocationSuggestionTests
         SavingsGoal holiday = Goal("Holiday");
 
         // Act
-        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, [food, bills], [holiday], [loan],
+        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, [food, bills], [holiday], [], [loan],
             hasBills: true, static _ => true);
 
         // Assert
@@ -51,7 +51,7 @@ public class PaydayAllocationSuggestionTests
         List<Debt> debts = [Debt("Paid", owed: 0m)];
 
         // Act
-        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, budgets, goals, debts,
+        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, budgets, goals, [], debts,
             hasBills: false, static _ => true);
 
         // Assert
@@ -67,7 +67,7 @@ public class PaydayAllocationSuggestionTests
         Debt card = Debt("Card", accountId: Card);
 
         // Act
-        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, [fun], [onCurrent], [card],
+        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, [fun], [onCurrent], [], [card],
             hasBills: false, static id => id != Card);
 
         // Assert, the card isn't one they see, and the goal's already where the money arrives
@@ -76,6 +76,24 @@ public class PaydayAllocationSuggestionTests
             (AllocationDestination.Account, (Guid?)Saver), (AllocationDestination.StaysInAccount, null),
             (AllocationDestination.StaysInAccount, null), (AllocationDestination.StaysInAccount, null)
         ], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Lines_GoalSavingForATripStillToStart_IsIncludedWithoutAMonthlyAmount()
+    {
+        // Arrange
+        SavingsGoal fund = new() { Id = Guid.NewGuid(), Name = "Trip fund", MonthlyContribution = 0m };
+        OneOffBudgetStatus trip = new()
+        {
+            Name = "Trip away", State = OneOffBudgetState.Upcoming, SavingsGoalId = fund.Id, SetAsidePerMonth = 200m
+        };
+
+        // Act
+        List<AllocationLine> lines = PaydayAllocationSuggestion.Lines(Current, [], [fund], [trip], [],
+            hasBills: false, static _ => true);
+
+        // Assert
+        await Assert.That(lines[0].TargetId).IsEqualTo(fund.Id);
     }
 
     private static Budget Budget(string name) => new() { Id = Guid.NewGuid(), Name = name };

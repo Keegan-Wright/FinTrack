@@ -188,6 +188,25 @@ public class PaydayAllocationCalculatorTests
     }
 
     [Test]
+    [Arguments(250)]
+    [Arguments(0)]
+    public async Task Allocate_GoalSavingForAOneOffBudget_AsksWhatThatNeedsInsteadOfItsOwnAmount(decimal setAside)
+    {
+        // Arrange
+        AllocationGoal fund = new(Guid.NewGuid(), "Trip fund", 50m, IsReached: false, setAside);
+        AllocationTargets targets = Targets with
+        {
+            Goals = new Dictionary<Guid, AllocationGoal> { [fund.Id] = fund }
+        };
+
+        // Act
+        AllocationResult result = PaydayAllocationCalculator.Allocate(1_000m, [Goal(fund.Id)], targets);
+
+        // Assert
+        await Assert.That(result.Lines[0].Asked).IsEqualTo(setAside);
+    }
+
+    [Test]
     public async Task Allocate_DebtNearlyPaid_AsksNoMoreThanOwed()
     {
         // Act

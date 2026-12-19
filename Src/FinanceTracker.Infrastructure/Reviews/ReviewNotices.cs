@@ -228,6 +228,11 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
             figures.Add(new EmailFigure("Budgets", ReviewWording.BudgetsLeft(review.BudgetsLeft)));
         }
 
+        foreach (ReviewOneOffBudget oneOff in review.OneOffBudgets)
+        {
+            figures.Add(new EmailFigure(oneOff.Name, OneOffText(oneOff)));
+        }
+
         if (review.NetWorthEnd is { } netWorth)
         {
             figures.Add(new EmailFigure("Net worth", ReviewWording.Money(netWorth)));
@@ -270,8 +275,20 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
             figures.Add(new EmailFigure("Debt paid off", debt));
         }
 
+        foreach (ReviewOneOffBudget oneOff in year.OneOffBudgets)
+        {
+            figures.Add(new EmailFigure(oneOff.Name, OneOffText(oneOff)));
+        }
+
         return figures;
     }
+
+    /// <summary>
+    /// How a one-off budget went, e.g. <c>£1,420.00 of £1,500.00 spent, £80.00 under</c>.
+    /// </summary>
+    /// <param name="oneOff">The budget.</param>
+    private static string OneOffText(ReviewOneOffBudget oneOff) =>
+        $"{ReviewWording.OneOffSpent(oneOff)}, {ReviewWording.OneOffLeft(oneOff).ToLower(CultureInfo.CurrentCulture)}";
 
     /// <summary>
     /// The user's pay calendar.

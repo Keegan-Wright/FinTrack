@@ -47,6 +47,8 @@ public class YearReviewPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Groceries");
             await Assert.That(cut.Markup).Contains("Holiday reached");
             await Assert.That(cut.Markup).Contains("Credit card paid off");
+            await Assert.That(cut.Markup).Contains("Trip to Spain");
+            await Assert.That(cut.Markup).Contains("£45.00 over");
         }
     }
 
@@ -117,7 +119,15 @@ public class YearReviewPageTests : ComponentTestBase
             BiggestCategories = [new ReviewCategory { Category = "Groceries", Spent = 600m }],
             BiggestMonth = new DateOnly(year, 3, 1),
             GoalsReached = ["Holiday"],
-            DebtsCleared = ["Credit card"]
+            OneOffBudgets =
+        [
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Trip to Spain", StartsOn = new DateOnly(2026, 9, 26),
+                EndsOn = new DateOnly(2026, 10, 9), Total = 1500m, Spent = 1545m, Left = -45m
+            }
+        ],
+        DebtsCleared = ["Credit card"]
         };
     }
 }

@@ -87,6 +87,24 @@ public static class OneOffBudgetText
     }
 
     /// <summary>
+    /// What's saved up for it, e.g. <c>£400.00 saved in Holiday fund</c>, with what to save a month while it's still to
+    /// start. Null without a goal, or once it's ended.
+    /// </summary>
+    /// <param name="status">The budget's status.</param>
+    public static string? SavedFor(OneOffBudgetStatus status)
+    {
+        if (status.SavingsGoalName is null || status.State == OneOffBudgetState.Ended)
+        {
+            return null;
+        }
+
+        string saved = $"{CurrencyFormatter.Format(status.Saved)} saved in {status.SavingsGoalName}";
+        return status.SetAsidePerMonth > 0
+            ? $"{saved}, {CurrencyFormatter.Format(status.SetAsidePerMonth)} a month needed"
+            : saved;
+    }
+
+    /// <summary>
     /// For screen readers, e.g. <c>Trip to Spain, £1,420.00 of £1,500.00 spent</c>.
     /// </summary>
     /// <param name="status">The budget's status.</param>

@@ -307,6 +307,9 @@ public class McpIsolationTests : McpTestBase
             .Do(s => s.BudgetScenario.WithBudget($"{mark} budget", user.Username, userId =>
                 new Budget(userId, $"{mark} budget", [Scenario.ClassificationMappings[$"{mark} tag"]], [], 300m,
                     new BudgetMonth(2026, 1), RolloverMode.None)))
+            .Do(s => s.BudgetScenario.WithBudget($"{mark} trip", user.Username, userId =>
+                new Budget(userId, $"{mark} trip", [Scenario.ClassificationMappings[$"{mark} tag"]], [],
+                    new OneOffBudgetDetails(Today.AddDays(-5), Today.AddDays(5), Today.AddDays(-5), amount, false))))
             .Do(s => s.RuleScenario.WithRule($"{mark} rule", user.Username, userId =>
                 new Rule(userId, $"{mark} rule", 0, RuleMatchMode.All,
                     [new RuleCondition(RuleField.Description, RuleOperator.Contains, mark)],

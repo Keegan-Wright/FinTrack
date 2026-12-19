@@ -31,7 +31,7 @@ public class McpServerTests : McpTestBase
         using (Assert.Multiple())
         {
             await Assert.That(tools.Select(static x => x.Name)).IsEquivalentTo([
-                "list_accounts", "list_tags", "get_budgets", "get_totals", "get_spending_breakdown",
+                "list_accounts", "list_tags", "get_budgets", "get_one_off_budgets", "get_totals", "get_spending_breakdown",
                 "compare_periods", "get_bills", "get_upcoming_payments", "get_net_worth", "get_savings_goals",
                 "search_transactions", "get_debts", "get_today", "list_banks", "get_balance_history",
                 "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills",

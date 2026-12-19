@@ -1,5 +1,7 @@
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Domain.Budgeting;
+using FinanceTracker.Domain.YearlyCosts;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using BudgetLimit = FinanceTracker.Contracts.Budgets.BudgetLimit;
 using OneOffBudgetState = FinanceTracker.Contracts.Budgets.OneOffBudgetState;
@@ -29,6 +31,7 @@ internal static class BudgetMapper
             MonthlyLimit = MonthlyLimitOf(budget, currentMonth),
             Limits = budget.Limits.Select(static x => new BudgetLimit { From = x.From, Amount = x.Amount }).ToList(),
             OneOff = ToContract(budget.OneOff),
+            SavingsGoalId = sharing?.SharedBy is null ? budget.SavingsGoalId : null,
             SharedBy = sharing?.SharedBy,
             CanChange = sharing?.CanChange ?? true,
             IsHousehold = sharing?.IsHousehold ?? false,
@@ -106,8 +109,9 @@ internal static class BudgetMapper
     /// <param name="result">How it's doing.</param>
     /// <param name="today">Today where the user is.</param>
     /// <param name="sharing">How it's shared with the user.</param>
+    /// <param name="goal">The goal the user saves up for it in, null for none.</param>
     public static OneOffBudgetStatus ToContract(DomainBudget budget, OneOffBudgetResult result, DateOnly today,
-        BudgetSharing sharing) => new()
+        BudgetSharing sharing, SavingsGoal? goal) => new()
     {
         BudgetId = budget.Id,
         Name = budget.Name,
@@ -125,10 +129,33 @@ internal static class BudgetMapper
         OnPace = result.OnPace,
         OnPaceFor = result.OnPaceFor,
         GoingOver = result.GoingOver,
+        SavingsGoalId = goal?.Id,
+        SavingsGoalName = goal?.Name,
+        Saved = goal?.Saved ?? 0,
+        SetAsidePerMonth = SetAside(budget.OneOff, result, today, goal),
         SharedBy = sharing.SharedBy,
         IsHousehold = sharing.IsHousehold,
         CanChange = sharing.CanChange
     };
+
+    /// <summary>
+    /// What to save a month to have what's left of a one-off budget by its first day. What's already paid ahead doesn't
+    /// need saving for. Nothing once it's started or without a goal.
+    /// </summary>
+    /// <param name="oneOff">Its days.</param>
+    /// <param name="result">How it's doing.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="goal">The goal it's saved up for in, null for none.</param>
+    private static decimal SetAside(OneOffBudgetDetails oneOff, OneOffBudgetResult result, DateOnly today,
+        SavingsGoal? goal)
+    {
+        if (goal is null || today >= oneOff.StartsOn)
+        {
+            return 0;
+        }
+
+        return YearlyCostCalculator.SetAside(result.Remaining, goal.Saved, today, oneOff.StartsOn);
+    }
 
     /// <summary>
     /// Where <paramref name="oneOff"/> is in its days on <paramref name="today"/>. It's still running on its last.

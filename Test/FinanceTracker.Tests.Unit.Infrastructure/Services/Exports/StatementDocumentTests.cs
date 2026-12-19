@@ -139,6 +139,19 @@ public class StatementDocumentTests
                 }
             ]
         },
+        OneOffBudgets =
+        [
+            new OneOffBudgetStatus
+            {
+                Name = "Trip to Spain", State = OneOffBudgetState.Ended, StartsOn = new DateOnly(2026, 10, 24),
+                EndsOn = new DateOnly(2026, 11, 6), Total = 1500m, Spent = 1545m, Remaining = -45m
+            },
+            new OneOffBudgetStatus
+            {
+                Name = "Garden", State = OneOffBudgetState.Running, StartsOn = new DateOnly(2026, 11, 20),
+                EndsOn = new DateOnly(2026, 12, 20), Total = 600m, Spent = 130m, Remaining = 470m
+            }
+        ],
         SavingsGoals =
         [
             new SavingsGoal { Id = Guid.NewGuid(), Name = "Holiday", Saved = 640m, Target = 1500m },

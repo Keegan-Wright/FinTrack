@@ -223,6 +223,14 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
             bill.UnlinkSavingsGoal();
         }
 
+        List<Domain.Budgeting.Budget> budgets = await context.Budgets
+            .Where(x => x.SavingsGoalId == id)
+            .ToListAsync(cancellationToken);
+        foreach (Domain.Budgeting.Budget budget in budgets)
+        {
+            budget.UnlinkSavingsGoal();
+        }
+
         context.SavingsGoals.Remove(savingsGoal);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "savings goal", id);

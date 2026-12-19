@@ -9,21 +9,25 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Domain.YearlyCosts;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Rules;
+using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using BudgetMove = FinanceTracker.Contracts.Budgets.BudgetMove;
+using ContractSavingsGoal = FinanceTracker.Contracts.SavingsGoals.SavingsGoal;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
 using DomainBudgetMove = FinanceTracker.Domain.Budgeting.BudgetMove;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
+using DomainSavingsGoal = FinanceTracker.Domain.SavingsGoals.SavingsGoal;
 
 namespace FinanceTracker.Infrastructure.Budgets;
 
@@ -33,16 +37,20 @@ namespace FinanceTracker.Infrastructure.Budgets;
 public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 {
     private readonly TimeProvider _timeProvider;
+    private readonly ISavingsGoalsService _savingsGoalsService;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
+    /// <param name="savingsGoalsService">The user's savings goals, for what's saved for their one-off budgets.</param>
     public BudgetsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<BudgetsService> logger,
-        TimeProvider timeProvider) : base(currentUser, financeTrackerContextFactory, logger)
+        TimeProvider timeProvider, ISavingsGoalsService savingsGoalsService)
+        : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
+        _savingsGoalsService = savingsGoalsService;
     }
 
     /// <summary>
@@ -161,6 +169,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, BudgetSpending> spending =
             await SpendingAsync(context, oneOffs, sharing, budgets => DaysCounted(budgets, today), cancellationToken);
 
+        Dictionary<Guid, ContractSavingsGoal> goals = await GoalsForAsync(oneOffs, cancellationToken);
         List<OneOffBudgetStatus> statuses = [];
         foreach (VisibleItem<DomainBudget> oneOff in oneOffs)
         {
@@ -168,7 +177,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             OneOffBudgetResult result = BudgetCalculator.ForOneOff(oneOff.Item, spent.Transactions, timeZone, today,
                 spent.ShownCopies);
 
-            statuses.Add(BudgetMapper.ToContract(oneOff.Item, result, today, sharing[oneOff.Item.Id]));
+            statuses.Add(BudgetMapper.ToContract(oneOff.Item, result, today, sharing[oneOff.Item.Id],
+                GoalOf(oneOff, goals)));
         }
 
         return
@@ -258,8 +268,10 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         await HouseholdBelonging.BelongToAsync(context, newBudget, UserId, budget.BelongsToHouseholdMemberId,
             cancellationToken);
 
+        await SaveUpForAsync(context, newBudget, budget, cancellationToken);
+
         context.Budgets.Add(newBudget);
-        await context.SaveChangesAsync(cancellationToken);
+        await SaveAsync(context, budget, cancellationToken);
         Logger.LogChanged(UserId, "created", "budget", newBudget.Id);
 
         BudgetSharing sharing = new(null, true, false, [], [], NamesOf(newBudget.AccountIds, accounts), []);
@@ -297,9 +309,19 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         {
             await HouseholdBelonging.BelongToAsync(context, updated, UserId, budget.BelongsToHouseholdMemberId,
                 cancellationToken);
+
+            // Its goal is its owner's, so it isn't for someone it's shared with to change
+            if (visible.IsOwn)
+            {
+                await SaveUpForAsync(context, updated, budget, cancellationToken);
+            }
+            else
+            {
+                await AimGoalAsync(context, updated, cancellationToken);
+            }
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await SaveAsync(context, budget, cancellationToken);
         Logger.LogChanged(UserId, "updated", "budget", id);
 
         Dictionary<Guid, BudgetSharing> sharing =
@@ -351,6 +373,146 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         }
 
         updated.ChangeOneOff(details);
+    }
+
+    /// <summary>
+    /// Saves up for a one-off budget in the goal asked for, a new one named after it, or none. Nothing to do for a
+    /// monthly one.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="budget">The user's own budget, its days and total already as asked for.</param>
+    /// <param name="save">What was asked for.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="DomainRuleException">The goal already saves for another one-off budget still to start.
+    /// </exception>
+    private async Task SaveUpForAsync(FinanceTrackerContext context, DomainBudget budget, SaveBudget save,
+        CancellationToken cancellationToken)
+    {
+        if (!budget.IsOneOff)
+        {
+            return;
+        }
+
+        DateOnly today = _timeProvider.Today;
+        if (save.CreateSavingsGoal)
+        {
+            await SavingsGoalNames.EnsureFreeAsync(context, UserId, budget.Name, null, cancellationToken);
+            DomainSavingsGoal created = NewGoalFor(budget, budget.OneOff, today);
+            context.SavingsGoals.Add(created);
+            budget.LinkSavingsGoal(created, today);
+            return;
+        }
+
+        if (save.SavingsGoalId is not { } goalId)
+        {
+            budget.UnlinkSavingsGoal();
+            return;
+        }
+
+        DomainSavingsGoal goal = await context.SavingsGoals.OwnedBy(UserId)
+            .SingleOrNotFoundAsync(x => x.Id == goalId, "savings goal", cancellationToken);
+
+        // What's saved can only go towards one at a time, a goal is free again once its trip has started
+        List<DomainBudget> savedForInIt = await context.Budgets.OwnedBy(UserId).AsNoTracking()
+            .Where(x => x.SavingsGoalId == goalId && x.Id != budget.Id)
+            .ToListAsync(cancellationToken);
+        if (today < budget.OneOff.StartsOn && savedForInIt.Exists(x => today < x.OneOff!.StartsOn))
+        {
+            throw new DomainRuleException("This goal already saves for another one-off budget.");
+        }
+
+        budget.LinkSavingsGoal(goal, today);
+    }
+
+    /// <summary>
+    /// The goal made to save up for <paramref name="budget"/>, named after it. What to put in it a month is its total
+    /// over the months until it starts.
+    /// </summary>
+    /// <param name="budget">The budget.</param>
+    /// <param name="oneOff">Its days and total.</param>
+    /// <param name="today">Today where the user is.</param>
+    private DomainSavingsGoal NewGoalFor(DomainBudget budget, OneOffBudgetDetails oneOff, DateOnly today)
+    {
+        decimal monthly = 0;
+        if (today < oneOff.StartsOn)
+        {
+            monthly = YearlyCostCalculator.SetAside(oneOff.Total, 0, today, oneOff.StartsOn);
+        }
+
+        return new DomainSavingsGoal(UserId, budget.Name, 0, monthly, oneOff.Total, null);
+    }
+
+    /// <summary>
+    /// Keeps the owner's goal aimed at a one-off budget's total and first day once someone it's shared with changes
+    /// them.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="budget">The budget, already changed.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task AimGoalAsync(FinanceTrackerContext context, DomainBudget budget,
+        CancellationToken cancellationToken)
+    {
+        if (budget.SavingsGoalId is not { } goalId)
+        {
+            return;
+        }
+
+        DomainSavingsGoal goal = await context.SavingsGoals.OwnedBy(budget.UserId)
+            .SingleAsync(x => x.Id == goalId, cancellationToken);
+        budget.LinkSavingsGoal(goal, _timeProvider.Today);
+    }
+
+    /// <summary>
+    /// Saves, keeping the names of savings goals apart when one was made for the budget.
+    /// </summary>
+    /// <param name="context">The context to save.</param>
+    /// <param name="save">What was asked for.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NameTakenException">A goal already has the budget's name.</exception>
+    private static async Task SaveAsync(FinanceTrackerContext context, SaveBudget save,
+        CancellationToken cancellationToken)
+    {
+        if (save.CreateSavingsGoal)
+        {
+            await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, save.Name,
+                cancellationToken);
+            return;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The user's savings goals by id, none read when none of <paramref name="oneOffs"/> has one to show.
+    /// </summary>
+    /// <param name="oneOffs">The one-off budgets.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, ContractSavingsGoal>> GoalsForAsync(List<VisibleItem<DomainBudget>> oneOffs,
+        CancellationToken cancellationToken)
+    {
+        if (!oneOffs.Exists(static x => x.IsOwn && x.Item.SavingsGoalId is not null))
+        {
+            return [];
+        }
+
+        return await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
+            .ToDictionaryAsync(static x => x.Id, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// The goal the user saves up for <paramref name="oneOff"/> in, null without one or when it's someone else's.
+    /// </summary>
+    /// <param name="oneOff">The one-off budget.</param>
+    /// <param name="goals">The user's goals, by id.</param>
+    private static ContractSavingsGoal? GoalOf(VisibleItem<DomainBudget> oneOff,
+        Dictionary<Guid, ContractSavingsGoal> goals)
+    {
+        if (!oneOff.IsOwn || oneOff.Item.SavingsGoalId is not { } goalId)
+        {
+            return null;
+        }
+
+        return goals.GetValueOrDefault(goalId);
     }
 
     /// <inheritdoc/>

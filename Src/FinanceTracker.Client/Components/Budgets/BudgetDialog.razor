@@ -1,10 +1,12 @@
 @* A new budget, or an existing one to change its name, the tags and accounts it covers, and its monthly limit
-   and what carries over, or a one-off's days and total. A changed limit applies from this month on. A budget stays the
-   kind it was made as, and only the name and total of a one-off that's ended can change. *@
+   and what carries over, or a one-off's days, total and the savings goal it's saved up for in. A changed limit applies
+   from this month on. A budget stays the kind it was made as, and only the name and total of a one-off that's ended can
+   change. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts.Budgets
+@using FinanceTracker.Contracts.SavingsGoals
 @using FluentValidation
 @using FluentValidation.Results
 @inject IValidator<SaveBudget> Validator
@@ -120,6 +122,26 @@
                               Validation="@(Validator.ValidateValue(_model, TotalName))"
                               HelperText="How much you can spend over all of it"/>
 
+                @if (CanSaveUp)
+                {
+                    <MudSelect T="string" Label="Savings goal" @bind-Value="_goal" ToStringFunc="@GoalName"
+                               HelperText="Where you're saving up for it">
+                        <MudSelectItem T="string" Value="@NoGoal">None</MudSelectItem>
+                        @if (IsStillToStart)
+                        {
+                            <MudSelectItem T="string" Value="@NewGoal">Create a new goal</MudSelectItem>
+                        }
+                        @foreach (SavingsGoal goal in Goals.OrderBy(static x => x.Name))
+                        {
+                            <MudSelectItem T="string" Value="@goal.Id.ToString()">@goal.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    @if (GoalHelp is { } goalHelp)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@goalHelp</MudText>
+                    }
+                }
+
                 <div class="ft-budget-form__option">
                     <MudCheckBox T="bool" @bind-Value="oneOff.KeepsOutOfMonthly" Color="Color.Primary"
                                  Label="Keep its spending out of monthly budgets" Dense="true" Disabled="@HasEnded"/>
@@ -155,6 +177,16 @@
 @code {
 
     /// <summary>
+    /// The goal picker's value for none.
+    /// </summary>
+    private const string NoGoal = "none";
+
+    /// <summary>
+    /// The goal picker's value for a new goal.
+    /// </summary>
+    private const string NewGoal = "new";
+
+    /// <summary>
     /// The budget to change, null for a new one.
     /// </summary>
     [Parameter] public Budget? Budget { get; set; }
@@ -174,6 +206,16 @@
     /// </summary>
     [Parameter] public bool HasEnded { get; set; }
 
+    /// <summary>
+    /// The user's own savings goals, to save up for a one-off in.
+    /// </summary>
+    [Parameter] public IReadOnlyList<SavingsGoal> Goals { get; set; } = [];
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
     private MudForm _form = null!;
     private SaveBudget _model = new();
     private IReadOnlyCollection<Guid> _tagIds = [];
@@ -181,6 +223,7 @@
     private DateTime? _startsOn;
     private DateTime? _endsOn;
     private DateTime? _countsFrom;
+    private string _goal = NoGoal;
     private string? _coversError;
     private List<ValidationFailure> _errors = [];
 
@@ -193,6 +236,36 @@
     /// Whether it's a one-off budget rather than a monthly one.
     /// </summary>
     private bool IsOneOff => _model.OneOff is not null;
+
+    /// <summary>
+    /// Whether a one-off's first day is ahead, or not chosen yet.
+    /// </summary>
+    private bool IsStillToStart => _startsOn is null || DayOf(_startsOn) > Today;
+
+    /// <summary>
+    /// Whether the goal can be chosen. There's nothing to save up for once it's started, unless it has a goal to take
+    /// off. Only its owner chooses it.
+    /// </summary>
+    private bool CanSaveUp => !HasEnded && Budget?.SharedBy is null &&
+                              (IsStillToStart || Budget?.SavingsGoalId is not null);
+
+    /// <summary>
+    /// What happens to the chosen goal, said under the picker, null when nothing does.
+    /// </summary>
+    private string? GoalHelp
+    {
+        get
+        {
+            if (_goal == NoGoal || !IsStillToStart)
+            {
+                return null;
+            }
+
+            return _goal == NewGoal
+                ? "A goal named after it is made, aiming for the total by the first day."
+                : "The goal's target changes to the total by the first day.";
+        }
+    }
 
     /// <summary>
     /// What an ended one covers stays as it was, unless it's all gone, when it can be given something again.
@@ -248,6 +321,7 @@
         _startsOn = Budget.OneOff?.StartsOn.ToDateTime(TimeOnly.MinValue);
         _endsOn = Budget.OneOff?.EndsOn.ToDateTime(TimeOnly.MinValue);
         _countsFrom = Budget.OneOff?.CountsFrom?.ToDateTime(TimeOnly.MinValue);
+        _goal = Budget.SavingsGoalId?.ToString() ?? NoGoal;
         CoverageLocked = HasEnded && (tagIds.Count > 0 || accountIds.Count > 0);
     }
 
@@ -280,6 +354,44 @@
     /// </summary>
     /// <param name="date">The picker's date.</param>
     private static DateOnly DayOf(DateTime? date) => date is { } chosen ? DateOnly.FromDateTime(chosen) : default;
+
+    /// <summary>
+    /// A goal's name as the picker shows it.
+    /// </summary>
+    /// <param name="goal">A goal's id, <see cref="NoGoal"/> or <see cref="NewGoal"/>.</param>
+    private string GoalName(string goal)
+    {
+        if (goal == NoGoal)
+        {
+            return "None";
+        }
+
+        if (goal == NewGoal)
+        {
+            return "Create a new goal";
+        }
+
+        return Goals.FirstOrDefault(x => x.Id.ToString() == goal)?.Name ?? "A goal";
+    }
+
+    /// <summary>
+    /// Puts the chosen goal on what's saved. A new one isn't made for a budget that's already started.
+    /// </summary>
+    private void SetGoal()
+    {
+        _model.SavingsGoalId = null;
+        _model.CreateSavingsGoal = false;
+        if (!IsOneOff || !CanSaveUp)
+        {
+            return;
+        }
+
+        _model.CreateSavingsGoal = _goal == NewGoal && IsStillToStart;
+        if (Guid.TryParse(_goal, out Guid goalId))
+        {
+            _model.SavingsGoalId = goalId;
+        }
+    }
 
     /// <summary>
     /// The chosen tags or accounts names, for a picker's text.
@@ -320,6 +432,8 @@
             oneOff.EndsOn = DayOf(_endsOn);
             oneOff.CountsFrom = _countsFrom is null ? null : DayOf(_countsFrom);
         }
+
+        SetGoal();
 
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);

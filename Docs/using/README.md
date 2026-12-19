@@ -13,7 +13,8 @@
 - [Documents](documents.md). Keeping receipts, warranty claims and support chats with the payment they're for.
 - [Saved views](saved-views.md). Filters on the transactions page kept under a name, pinned to the dashboard or
   shared.
-- [Budgets](budgets.md). Monthly limits on your spending, and moving money between them when one runs over.
+- [Budgets](budgets.md). Monthly limits on your spending, moving money between them when one runs over, and one-off
+  budgets for a trip or a project.
 - [Bills and yearly costs](bills-and-yearly-costs.md). What bills cost a year, their price changes, and putting money
   aside for what comes round quarterly or yearly.
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.

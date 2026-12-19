@@ -199,6 +199,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
         budgets.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
+        budgets.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
         goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
         IDebtsService debts = Substitute.For<IDebtsService>();

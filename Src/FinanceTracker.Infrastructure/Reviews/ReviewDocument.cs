@@ -52,6 +52,12 @@ public sealed class ReviewDocument : FinTrackDocument
                     ComposeBudgets));
             }
 
+            if (_review.OneOffBudgets.Count > 0)
+            {
+                column.Item().Component(new PdfSection("Trips and projects", "Ended in this period, over all their days",
+                    ComposeOneOffBudgets));
+            }
+
             if (_review.Goals.Count > 0 || _review.Debts.Count > 0)
             {
                 column.Item().Component(new PdfSection("Savings goals and debts", null, ComposeGoalsAndDebts));
@@ -152,6 +158,19 @@ public sealed class ReviewDocument : FinTrackDocument
                 .FontColor(budget.Left < 0 ? MoneyOut : TextPrimary);
         }
     });
+
+    /// <summary>
+    /// The one-off budgets that ended and how each went.
+    /// </summary>
+    private void ComposeOneOffBudgets(IContainer container)
+    {
+        List<OneOffBudgetsTableRow> rows =
+        [
+            .. _review.OneOffBudgets.Select(static x =>
+                new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Left))
+        ];
+        container.Component(new OneOffBudgetsTable(rows));
+    }
 
     /// <summary>
     /// What went into each goal and off each debt.

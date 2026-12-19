@@ -38,9 +38,10 @@ namespace FinanceTracker.Infrastructure.Forecasting;
 /// <remarks>
 /// Gathers what <see cref="CashFlowForecaster"/> works from. That's the accounts in the user's view with their
 /// balances less pending, their pay, their bills and any standing orders or direct debits that aren't bills yet,
-/// what's left of their budgets each month and their payday allocation's lines moving money out. Savings goals and debts are only
-/// counted through the payday allocation, as their payments are most often bills already. A what if forecasts again
-/// from a copy with its changes made, see <see cref="ForecastWhatIf"/>.
+/// what's left of their budgets each month and of their one-off budgets over their own days, and their payday
+/// allocation's lines moving money out. Savings goals and debts are only counted through the payday allocation, as
+/// their payments are most often bills already. A what if forecasts again from a copy with its changes made, see
+/// <see cref="ForecastWhatIf"/>.
 /// </remarks>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IForecastService>]
@@ -173,6 +174,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         List<ForecastSpread> spreads =
             await BudgetSpreadsAsync(calendar.Containing(today), view, spendingAccountId, today, until,
                 cancellationToken);
+        spreads.AddRange(await OneOffSpreadsAsync(view, spendingAccountId, until, cancellationToken));
 
         decimal keepAtLeast = await context.ForecastSettings.OwnedBy(UserId).AsNoTracking()
             .Select(static x => x.KeepAtLeast)
@@ -586,6 +588,44 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             yield return new ForecastSpread(status.Name, accountId, overview.Start, overview.End, status.Remaining,
                 ForecastItemKind.Budget);
         }
+    }
+
+    /// <summary>
+    /// What's left of each one-off budget running or starting by <paramref name="until"/>, spread over its days left.
+    /// One running past it only has its days up to it forecast.
+    /// </summary>
+    /// <param name="view">The accounts the user sees.</param>
+    /// <param name="spendingAccountId">The account most spending comes out of, null when there's none.</param>
+    /// <param name="until">The last day forecast.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<ForecastSpread>> OneOffSpreadsAsync(AccountsInView view, Guid? spendingAccountId,
+        DateOnly until, CancellationToken cancellationToken)
+    {
+        List<OneOffBudgetStatus> ahead =
+        [
+            .. (await _budgetsService.GetOneOffStatusesAsync(cancellationToken))
+                .Where(static x => x.State != OneOffBudgetState.Ended && !x.CoversNothing && x.Remaining > 0)
+                .Where(x => x.StartsOn <= until)
+        ];
+        if (ahead.Count == 0)
+        {
+            return [];
+        }
+
+        Dictionary<Guid, Budget> budgets = await _budgetsService.GetOneOffBudgetsAsync(cancellationToken)
+            .ToDictionaryAsync(static x => x.Id, cancellationToken: cancellationToken);
+
+        List<ForecastSpread> spreads = [];
+        foreach (OneOffBudgetStatus status in ahead)
+        {
+            if (BudgetAccount(budgets.GetValueOrDefault(status.BudgetId), view, spendingAccountId) is { } accountId)
+            {
+                spreads.Add(new ForecastSpread(status.Name, accountId, status.StartsOn, status.EndsOn,
+                    status.Remaining, ForecastItemKind.Budget));
+            }
+        }
+
+        return spreads;
     }
 
     /// <summary>

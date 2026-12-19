@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Infrastructure;
@@ -8,6 +9,7 @@ using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using BudgetMove = FinanceTracker.Contracts.Budgets.BudgetMove;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
 using DomainBudgetMove = FinanceTracker.Domain.Budgeting.BudgetMove;
@@ -226,5 +228,5 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
 
     private BudgetsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>());
 }

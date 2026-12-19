@@ -63,6 +63,10 @@
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary">@pending</MudText>
         }
+        @if (OneOffBudgetText.SavedFor(Status) is { } savedFor)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@savedFor</MudText>
+        }
         @if (Budget?.OneOff is { KeepsOutOfMonthly: true })
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Kept out of monthly budgets</MudText>

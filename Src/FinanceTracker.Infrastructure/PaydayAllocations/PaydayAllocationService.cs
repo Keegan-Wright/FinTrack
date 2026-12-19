@@ -239,11 +239,14 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         List<Contracts.Debts.Debt> debts =
             await _debtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken);
 
+        List<Contracts.Budgets.OneOffBudgetStatus> oneOffs =
+            await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+
         bool hasBills = await _billsService.GetBillsAsync(cancellationToken)
             .AnyAsync(static x => x.EndedOn is null, cancellationToken);
 
         List<AllocationLine> lines =
-            PaydayAllocationSuggestion.Lines(accountId, budgets, goals, debts, hasBills, view.Contains);
+            PaydayAllocationSuggestion.Lines(accountId, budgets, goals, oneOffs, debts, hasBills, view.Contains);
 
         if (accountId is not { } account)
         {

@@ -20,8 +20,9 @@ public sealed class ForecastTools(IForecastService forecastService, PageLinks pa
         "out too. Each day's balance counts every account, savings included and cards as what's owed, and its " +
         "spendable balance leaves savings out. They start from today's balances less money pending out. " +
         "Pay comes from the user's pay schedule, bills on their due days, and what's left of each budget is spread " +
-        "evenly over the rest of its month. Savings goals and debts are only counted through the payday " +
-        "allocation. A bill paying another of the user's accounts, such as a card, moves money between them. " +
+        "evenly over the rest of its month, or over a one-off budget's own days. " +
+        "Savings goals and debts are only counted through the payday allocation. A bill paying another of the " +
+        "user's accounts, such as a card, moves money between them. " +
         ToolText.FromPeople;
 
     /// <summary>
