@@ -16,7 +16,7 @@ using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Budgets;
 
 /// <summary>
-/// One-off budgets in <see cref="BudgetsService"/>, which leaves them out of everything monthly.
+/// One-off budgets in <see cref="BudgetsService"/>, with their own figures and left out of everything monthly.
 /// </summary>
 public class OneOffBudgetsServiceTests : InfrastructureTestBase
 {
@@ -152,6 +152,175 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         }
     }
 
+    [Test]
+    public async Task GetOneOffBudgetsAsync_GivesOnlyOneOffs_WithTheirDays()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.BudgetScenario.WithBudget("eating-out", Username, EatingOut))
+            .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId => Trip(userId, keepsOutOfMonthly: true)));
+
+        // Act
+        List<Budget> budgets =
+            await BuildSubject().GetOneOffBudgetsAsync(CancellationToken).ToListAsync(CancellationToken);
+
+        // Assert
+        Budget trip = budgets.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(trip.OneOff!.StartsOn).IsEqualTo(TripStartsOn);
+            await Assert.That(trip.OneOff.EndsOn).IsEqualTo(TripEndsOn);
+            await Assert.That(trip.OneOff.CountsFrom).IsNull();
+            await Assert.That(trip.OneOff.Total).IsEqualTo(1500m);
+            await Assert.That(trip.OneOff.KeepsOutOfMonthly).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task GetOneOffStatusesAsync_CountsFromBeforeItStarts_AndNothingOutsideItsDays()
+    {
+        // Arrange, flights in January, a meal before it counts, one on its first day
+        await SeedAsync()
+            .Do(s => s.BudgetScenario.WithBudget("trip", Username,
+                userId => OneOff(userId, "Spain", TripStartsOn, TripEndsOn, new DateOnly(2026, 1, 10))))
+            .Do(s => SpendOn(s, "early", -15m, new DateTime(2026, 1, 9)))
+            .Do(s => SpendOn(s, "flights", -400m, new DateTime(2026, 1, 10)))
+            .Do(s => SpendOn(s, "dinner", -40m, new DateTime(2026, 3, 10)));
+
+        // Act
+        OneOffBudgetStatus trip = (await BuildSubject().GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(trip.State).IsEqualTo(OneOffBudgetState.Running);
+            await Assert.That(trip.Spent).IsEqualTo(440m);
+            await Assert.That(trip.PaidBefore).IsEqualTo(400m);
+            await Assert.That(trip.Remaining).IsEqualTo(1060m);
+        }
+    }
+
+    [Test]
+    public async Task GetOneOffStatusesAsync_OverlappingAndApart_EachCountsItsOwnDaysOnce()
+    {
+        // Arrange, one over all of February, one within it, one a year before
+        await SeedAsync()
+            .Do(s => s.BudgetScenario.WithBudget("kitchen", Username, userId =>
+                OneOff(userId, "Kitchen", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28))))
+            .Do(s => s.BudgetScenario.WithBudget("weekend", Username, userId =>
+                OneOff(userId, "Weekend", new DateOnly(2026, 2, 6), new DateOnly(2026, 2, 8))))
+            .Do(s => s.BudgetScenario.WithBudget("last-year", Username, userId =>
+                OneOff(userId, "Last year", new DateOnly(2025, 2, 1), new DateOnly(2025, 2, 10))))
+            .Do(s => SpendOn(s, "in-both", -10m, new DateTime(2026, 2, 7)))
+            .Do(s => SpendOn(s, "in-kitchen", -20m, new DateTime(2026, 2, 28)))
+            .Do(s => SpendOn(s, "in-last-year", -40m, new DateTime(2025, 2, 10)));
+
+        // Act
+        List<OneOffBudgetStatus> statuses = await BuildSubject().GetOneOffStatusesAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(statuses.ToDictionary(static x => x.Name, static x => x.Spent)).IsEquivalentTo(
+            new Dictionary<string, decimal> { ["Kitchen"] = 30m, ["Weekend"] = 10m, ["Last year"] = 40m });
+    }
+
+    [Test]
+    public async Task GetOneOffStatusesAsync_RunningThenUpcomingThenEnded_ItsLastDayStillRunning()
+    {
+        // Arrange, today is 15 March
+        await SeedAsync()
+            .Do(s => s.BudgetScenario.WithBudget("ended", Username, userId =>
+                OneOff(userId, "Ended", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 14))))
+            .Do(s => s.BudgetScenario.WithBudget("upcoming", Username, userId =>
+                OneOff(userId, "Upcoming", new DateOnly(2026, 3, 16), new DateOnly(2026, 3, 20))))
+            .Do(s => s.BudgetScenario.WithBudget("last-day", Username, userId =>
+                OneOff(userId, "Last day", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 15))));
+
+        // Act
+        List<OneOffBudgetStatus> statuses = await BuildSubject().GetOneOffStatusesAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(statuses.Select(static x => x.Name).SequenceEqual(["Last day", "Upcoming", "Ended"]))
+                .IsTrue();
+            await Assert.That(statuses.Select(static x => x.State).SequenceEqual(
+                [OneOffBudgetState.Running, OneOffBudgetState.Upcoming, OneOffBudgetState.Ended])).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task AddThenUpdateBudgetAsync_AOneOff_SavesItsDaysAndTotal()
+    {
+        // Arrange
+        await SeedAsync();
+        BudgetsService subject = BuildSubject();
+        Budget added = await subject.AddBudgetAsync(SaveTrip(1500m), CancellationToken);
+        SaveBudget changes = SaveTrip(1650m);
+        changes.OneOff!.EndsOn = TripEndsOn.AddDays(2);
+        changes.OneOff.CountsFrom = TripStartsOn.AddDays(-30);
+
+        // Act
+        await subject.UpdateBudgetAsync(added.Id, changes, CancellationToken);
+        Budget saved = await subject.GetBudgetAsync(added.Id, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.OneOff!.Total).IsEqualTo(1500m);
+            await Assert.That(saved.OneOff!.Total).IsEqualTo(1650m);
+            await Assert.That(saved.OneOff.EndsOn).IsEqualTo(TripEndsOn.AddDays(2));
+            await Assert.That(saved.OneOff.CountsFrom).IsEqualTo(TripStartsOn.AddDays(-30));
+        }
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_OnceItsEnded_ChangesOnlyItsNameAndTotal()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.ClassificationScenario.WithClassification("travel", Username, "Travel"))
+            .Do(s => s.BudgetScenario.WithBudget("ended", Username, userId =>
+                OneOff(userId, "Ended", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 14))));
+        SaveBudget changes = SaveTrip(900m);
+        changes.Name = "Wales";
+        changes.TagIds = [Scenario.ClassificationMappings["travel"]];
+
+        // Act
+        Budget saved = await BuildSubject().UpdateBudgetAsync(Scenario.BudgetMappings["ended"], changes,
+            CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved.Name).IsEqualTo("Wales");
+            await Assert.That(saved.OneOff!.Total).IsEqualTo(900m);
+            await Assert.That(saved.OneOff.StartsOn).IsEqualTo(new DateOnly(2026, 3, 1));
+            await Assert.That(saved.OneOff.EndsOn).IsEqualTo(new DateOnly(2026, 3, 14));
+            await Assert.That(saved.TagIds).IsEquivalentTo([Scenario.ClassificationMappings["eating-out"]]);
+        }
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_IntoTheOtherKind_IsRefused()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.BudgetScenario.WithBudget("eating-out", Username, EatingOut))
+            .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId => Trip(userId, keepsOutOfMonthly: false)));
+        SaveBudget monthly = SaveTrip(0m);
+        monthly.OneOff = null;
+
+        // Act & Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(async () => await BuildSubject().UpdateBudgetAsync(
+                Scenario.BudgetMappings["trip"], monthly, CancellationToken)).Throws<InvalidOperationException>();
+            await Assert.That(async () => await BuildSubject().UpdateBudgetAsync(
+                    Scenario.BudgetMappings["eating-out"], SaveTrip(10m), CancellationToken))
+                .Throws<InvalidOperationException>();
+        }
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
@@ -165,6 +334,29 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
     private DomainBudget Trip(Guid userId, bool keepsOutOfMonthly) =>
         new(userId, "Spain", [Scenario.ClassificationMappings["eating-out"]], [],
             new OneOffBudgetDetails(TripStartsOn, TripEndsOn, TripStartsOn, 1500m, keepsOutOfMonthly));
+
+    private DomainBudget OneOff(Guid userId, string name, DateOnly startsOn, DateOnly endsOn,
+        DateOnly? countsFrom = null) =>
+        new(userId, name, [Scenario.ClassificationMappings["eating-out"]], [],
+            new OneOffBudgetDetails(startsOn, endsOn, countsFrom ?? startsOn, 1500m, false));
+
+    private SaveBudget SaveTrip(decimal total) => new()
+    {
+        Name = "Spain",
+        TagIds = [Scenario.ClassificationMappings["eating-out"]],
+        OneOff = new OneOffBudget { StartsOn = TripStartsOn, EndsOn = TripEndsOn, Total = total }
+    };
+
+    /// <summary>
+    /// Adds spending tagged as eating out.
+    /// </summary>
+    private static async Task<TestingScenario> SpendOn(TestingScenario scenario, string name, decimal amount, DateTime on)
+    {
+        await scenario.TransactionScenario.WithTransaction(name, "main", Spend(amount, on));
+        await scenario.TransactionScenario.WithCustomClassification(name, "eating-out");
+
+        return scenario;
+    }
 
     private static TransactionDetails Spend(decimal amount, DateTime occurredAt) =>
         new TransactionDetailsFaker().Generate() with

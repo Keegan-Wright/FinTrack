@@ -88,4 +88,45 @@ public class BudgetFlowTests : UiTestBase
             await Assert.That(BrowserErrors).IsEmpty();
         }
     }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task NewOneOffBudget_FilledInAndSaved_IsUnderTripsAndProjects(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.ClassificationScenario.WithClassification("holiday", user.Username, "Holiday"));
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/Budgets");
+
+        // Act
+        await Button(page, "New budget").ClickAsync();
+        ILocator dialog = Dialog(page);
+        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        await dialog.GetByText("One-off", new LocatorGetByTextOptions { Exact = true }).ClickAsync();
+        await dialog.GetByLabel("Name").FillAsync("Weekend away");
+        await TickOptionAsync(page, dialog, "Tags", "Holiday");
+        await page.Keyboard.PressAsync("Escape");
+        await PickTodayAsync(page, dialog, "First day");
+        await PickTodayAsync(page, dialog, "Last day");
+        await dialog.GetByLabel("Total").FillAsync("250");
+        List<string> dialogProblems = await AccessibilityProblemsAsync(page);
+        List<string> dialogTooWide = await WhatScrollsSidewaysAsync(page);
+        await Button(page, "OK").ClickAsync();
+
+        // Assert
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+        await Assertions.Expect(page.GetByText("Trips and projects")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Weekend away" }))
+            .ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Last day")).ToBeVisibleAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(dialogProblems).IsEmpty();
+            await Assert.That(dialogTooWide).IsEmpty();
+            await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
+            await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
+    }
 }

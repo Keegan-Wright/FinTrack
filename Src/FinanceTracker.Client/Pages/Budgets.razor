@@ -1,7 +1,8 @@
 @page "/Budgets"
 @* Monthly limits on what the user's tags, accounts or both cover, month by month (IBudgetsService). A month runs from pay to pay once
    the user's pay is picked up (IPayPeriodsService), otherwise it's the calendar month. The current month shows the
-   pace and can be changed, earlier months are as they were. *@
+   pace and can be changed, earlier months are as they were. One-off budgets, for a trip or a project, have their own
+   section as they don't follow the month. *@
 @using FinanceTracker.Client.Components.Budgets
 @using FinanceTracker.Contracts
 @using FinanceTracker.Client.Components.PaydayAllocations
@@ -23,7 +24,7 @@
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Budgets</PageTitle>
-<PageHeader Title="Budgets" Subtitle="What you plan to spend each month, and how it's going">
+<PageHeader Title="Budgets" Subtitle="What you plan to spend, and how it's going">
     <Actions>
         <HouseholdViewSwitch/>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
@@ -84,6 +85,33 @@
         </Section>
     }
 
+    @if (OneOffs is { Count: > 0 })
+    {
+        <Section Title="Trips and projects" Caption="One total each over their own days, whatever the month above">
+            @if (CurrentOneOffs.Count > 0)
+            {
+                <div class="ft-budget-list">
+                    @foreach (OneOffBudgetStatus status in CurrentOneOffs)
+                    {
+                        @OneOffRow(status)
+                    }
+                </div>
+            }
+            @if (EndedOneOffs.Count > 0)
+            {
+                <details class="ft-budgets-ended">
+                    <summary>Ended (@EndedOneOffs.Count)</summary>
+                    <div class="ft-budget-list">
+                        @foreach (OneOffBudgetStatus status in EndedOneOffs)
+                        {
+                            @OneOffRow(status)
+                        }
+                    </div>
+                </details>
+            }
+        </Section>
+    }
+
     @if (Overview is not null)
     {
         <Section Title="Unbudgeted"
@@ -119,6 +147,18 @@
     /// </summary>
     [PersistentState]
     public List<Budget>? BudgetList { get; set; }
+
+    /// <summary>
+    /// How the user's one-off budgets are doing, running ones first, then upcoming, then ended.
+    /// </summary>
+    [PersistentState]
+    public List<OneOffBudgetStatus>? OneOffs { get; set; }
+
+    /// <summary>
+    /// The user's one-off budgets, to edit.
+    /// </summary>
+    [PersistentState]
+    public List<Budget>? OneOffBudgetList { get; set; }
 
     /// <summary>
     /// The user's tags, for the budget dialog.
@@ -197,11 +237,47 @@
         (Accounts ?? []).ToDictionary(static x => x.AccountId, static x => x.Name);
 
     /// <summary>
+    /// The one-off budgets running or still to start.
+    /// </summary>
+    private List<OneOffBudgetStatus> CurrentOneOffs =>
+        (OneOffs ?? []).Where(static x => x.State != OneOffBudgetState.Ended).ToList();
+
+    /// <summary>
+    /// The one-off budgets that have ended, the latest first.
+    /// </summary>
+    private List<OneOffBudgetStatus> EndedOneOffs =>
+        (OneOffs ?? []).Where(static x => x.State == OneOffBudgetState.Ended).ToList();
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
     /// What's said when the month has no budgets.
     /// </summary>
-    private string EmptyText => BudgetList is null or { Count: 0 }
-        ? "No budgets yet. Make one for anything you want to keep to a limit, like £400 a month on groceries."
-        : "None of your budgets had started by this month.";
+    private string EmptyText
+    {
+        get
+        {
+            if (BudgetList is { Count: > 0 })
+            {
+                return "None of your budgets had started by this month.";
+            }
+
+            string none = OneOffs is { Count: > 0 } ? "No monthly budgets yet." : "No budgets yet.";
+            return $"{none} Make one for anything you want to keep to a limit, like £400 a month on groceries.";
+        }
+    }
+
+    /// <summary>
+    /// A one-off budget's row.
+    /// </summary>
+    /// <param name="status">How it's doing.</param>
+    private RenderFragment OneOffRow(OneOffBudgetStatus status) =>
+        @<OneOffBudgetRow @key="status.BudgetId" Status="@status" Today="@Today" TagNames="@TagNames"
+                          Budget="@OneOffBudgetList?.Find(x => x.Id == status.BudgetId)"
+                          OnEdit="@(() => EditOneOffAsync(status))" OnDelete="@(() => DeleteOneOffAsync(status))"/>;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
@@ -216,6 +292,11 @@
 
         BudgetList = await LoadOnceAsync(BudgetList, "Loading your budgets", cancellationToken =>
             BudgetsService.GetBudgetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
+        OneOffs = await LoadOnceAsync(OneOffs, "Loading your budgets", BudgetsService.GetOneOffStatusesAsync);
+
+        OneOffBudgetList = await LoadOnceAsync(OneOffBudgetList, "Loading your budgets", cancellationToken =>
+            BudgetsService.GetOneOffBudgetsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
 
         Tags = await LoadOnceAsync(Tags, "Loading your budgets", cancellationToken =>
             // Only their own, tags shared with them are for their transactions, not rules, budgets or goals yet
@@ -239,6 +320,7 @@
         // A sync can pick up the pay
         Pay = await PayPeriodsService.GetYourPayAsync(PageCancellation);
         PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
+        OneOffs = await BudgetsService.GetOneOffStatusesAsync(PageCancellation);
         DateOnly month = Month;
         BudgetMonthOverview overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
 
@@ -369,19 +451,36 @@
     private async Task EditAsync(Guid budgetId)
     {
         Budget? existing = BudgetList?.Find(x => x.Id == budgetId);
+        await EditAsync(existing, hasEnded: false);
+    }
+
+    /// <summary>
+    /// Changes a one-off budget in the dialog, only its name and total once it's ended.
+    /// </summary>
+    /// <param name="status">How it's doing.</param>
+    private async Task EditOneOffAsync(OneOffBudgetStatus status)
+    {
+        Budget? existing = OneOffBudgetList?.Find(x => x.Id == status.BudgetId);
+        await EditAsync(existing, status.State == OneOffBudgetState.Ended);
+    }
+
+    /// <param name="existing">The budget, null when it's no longer there.</param>
+    /// <param name="hasEnded">Whether it's a one-off that's ended.</param>
+    private async Task EditAsync(Budget? existing, bool hasEnded)
+    {
         if (existing is null)
         {
             return;
         }
 
-        SaveBudget? budget = await ShowDialogAsync(existing);
+        SaveBudget? budget = await ShowDialogAsync(existing, hasEnded);
         if (budget is null)
         {
             return;
         }
 
         await SaveAsync($"{budget.Name} saved",
-            () => BudgetsService.UpdateBudgetAsync(budgetId, budget, PageCancellation));
+            () => BudgetsService.UpdateBudgetAsync(existing.Id, budget, PageCancellation));
     }
 
     /// <summary>
@@ -392,6 +491,23 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {status.Name}?",
             "Its transactions keep their tags, only the limit goes.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await SaveAsync($"{status.Name} deleted",
+            () => BudgetsService.DeleteBudgetAsync(status.BudgetId, PageCancellation));
+    }
+
+    /// <summary>
+    /// Deletes a one-off budget once the user confirms.
+    /// </summary>
+    /// <param name="status">How it's doing.</param>
+    private async Task DeleteOneOffAsync(OneOffBudgetStatus status)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {status.Name}?",
+            "Its transactions keep their tags, only the budget goes.", yesText: "Delete", cancelText: "Cancel");
         if (confirmed != true)
         {
             return;
@@ -497,8 +613,10 @@
         }
     }
 
+    /// <param name="budget">The budget to change, null for a new one.</param>
+    /// <param name="hasEnded">Whether it's a one-off that's ended.</param>
     /// <returns>What the user entered, null when they cancelled.</returns>
-    private async Task<SaveBudget?> ShowDialogAsync(Budget? budget)
+    private async Task<SaveBudget?> ShowDialogAsync(Budget? budget, bool hasEnded = false)
     {
         // Someone else's covers their tags and accounts, those shared with the user
         IReadOnlyDictionary<Guid, string> tagNames = TagNames;
@@ -513,7 +631,8 @@
         {
             { x => x.Budget, budget },
             { x => x.TagNames, tagNames },
-            { x => x.AccountNames, accountNames }
+            { x => x.AccountNames, accountNames },
+            { x => x.HasEnded, hasEnded }
         };
 
         IDialogReference dialog = await DialogService.ShowAsync<BudgetDialog>(null, parameters);
@@ -539,6 +658,9 @@
             DateOnly month = Month;
             Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
             BudgetList = await BudgetsService.GetBudgetsAsync(PageCancellation).ToListAsync(PageCancellation);
+            OneOffs = await BudgetsService.GetOneOffStatusesAsync(PageCancellation);
+            OneOffBudgetList = await BudgetsService.GetOneOffBudgetsAsync(PageCancellation)
+                .ToListAsync(PageCancellation);
             // A budget's limit is what its payday allocation line asks for
             PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);

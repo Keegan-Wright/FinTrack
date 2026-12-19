@@ -35,6 +35,19 @@ public sealed class BudgetsApiClient : IBudgetsService
         _http.GetStreamAsync<Budget>(ApiRoutes.Budgets, cancellationToken);
 
     /// <inheritdoc/>
+    public IAsyncEnumerable<Budget> GetOneOffBudgetsAsync(CancellationToken cancellationToken) =>
+        _http.GetStreamAsync<Budget>($"{ApiRoutes.Budgets}/one-off", cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.GetAsync($"{ApiRoutes.Budgets}/one-off/status", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<List<OneOffBudgetStatus>>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public IAsyncEnumerable<BudgetAccount> GetAccountsAsync(CancellationToken cancellationToken) =>
         _http.GetStreamAsync<BudgetAccount>($"{ApiRoutes.Budgets}/accounts", cancellationToken);
 

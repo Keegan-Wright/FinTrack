@@ -3,8 +3,9 @@
    months can't be edited. A shared one says it's a household budget, and whose. *@
 @using FinanceTracker.Contracts.Budgets
 
-<div class="ft-budget">
-    <div class="ft-budget__line">
+<BudgetRowFrame Progress="@BudgetText.Progress(Status)" PaceMarker="@PaceMarker" BarColor="@BarColor"
+                BarLabel="@BudgetText.BarLabel(Status)" Problem="@Problem">
+    <Line>
         <MudText Typo="Typo.body2" Class="ft-budget__name">@Status.Name</MudText>
         <MudText Typo="Typo.body2" Class="ft-money" Color="@RemainingColor">@BudgetText.Remaining(Status)</MudText>
         @if (CanCover)
@@ -34,36 +35,18 @@
                 }
             </MudMenu>
         }
-    </div>
-    @if (Budget is not null && BudgetText.Covers(Budget, TagNames) is { } covers)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary ft-budget__covers">@covers</MudText>
-    }
-    @if (BudgetText.SharedText(Status) is { } shared)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">@shared</MudText>
-    }
-
-    <div class="ft-budget__bar">
-        <MudProgressLinear Value="@(BudgetText.Progress(Status) * 100)" Color="@BarColor" Rounded="true"
-                           Size="Size.Medium" aria-label="@BudgetText.BarLabel(Status)"/>
-        @if (ShowPace)
+    </Line>
+    <ChildContent>
+        @if (Budget is not null && BudgetText.Covers(Budget, TagNames) is { } covers)
         {
-            <span class="ft-budget__pace" style="@($"left: {BudgetText.PaceMarker(Status) * 100:0.##}%")"
-                  title="Where a steady pace would be by today"></span>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary ft-budget__covers">@covers</MudText>
         }
-    </div>
-
-    @if (BudgetText.Problem(Status) is { } problem)
-    {
-        <MudText Typo="Typo.caption" Color="Color.Warning">@problem</MudText>
-    }
-    else if (Budget is not null && BudgetText.AccountsProblem(Budget) is { } accountsProblem)
-    {
-        <MudText Typo="Typo.caption" Color="Color.Warning">@accountsProblem</MudText>
-    }
-
-    <div class="ft-budget__details">
+        @if (BudgetText.SharedText(Status) is { } shared)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@shared</MudText>
+        }
+    </ChildContent>
+    <Details>
         <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">@BudgetText.SpentOf(Status)</MudText>
         @if (ShowPace && BudgetText.GoingOver(Status) is { } goingOver)
         {
@@ -85,8 +68,8 @@
         {
             <MudText Typo="Typo.caption" Class="mud-text-secondary">@moved</MudText>
         }
-    </div>
-</div>
+    </Details>
+</BudgetRowFrame>
 
 @code {
 
@@ -140,6 +123,27 @@
     /// Whether to offer covering its overspend from another budget.
     /// </summary>
     private bool CanCover => Editable && Status.CanChange && CanMove && Status.Remaining < 0;
+
+    /// <summary>
+    /// Where a steady pace would be by today, null when it isn't shown.
+    /// </summary>
+    private double? PaceMarker => ShowPace ? BudgetText.PaceMarker(Status) : null;
+
+    /// <summary>
+    /// What's stopping it tracking spending, its tags gone or one of its accounts.
+    /// </summary>
+    private string? Problem
+    {
+        get
+        {
+            if (BudgetText.Problem(Status) is { } problem)
+            {
+                return problem;
+            }
+
+            return Budget is null ? null : BudgetText.AccountsProblem(Budget);
+        }
+    }
 
     /// <summary>
     /// Red when overspent.

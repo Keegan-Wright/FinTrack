@@ -28,9 +28,16 @@ public static class BudgetText
     /// How spending compares with a steady pace, only meaningful in the current month.
     /// </summary>
     /// <param name="status">The budget's status.</param>
-    public static string Pace(BudgetStatus status)
+    public static string Pace(BudgetStatus status) => Pace(status.Spent, status.ExpectedByNow);
+
+    /// <summary>
+    /// How <paramref name="spent"/> compares with a steady pace, e.g. <c>£40.00 ahead of pace</c>.
+    /// </summary>
+    /// <param name="spent">What's been spent.</param>
+    /// <param name="expectedByNow">What a steady pace would have reached by today.</param>
+    public static string Pace(decimal spent, decimal expectedByNow)
     {
-        decimal ahead = status.Spent - status.ExpectedByNow;
+        decimal ahead = spent - expectedByNow;
         if (ahead <= 0)
         {
             return "On pace";
@@ -51,8 +58,14 @@ public static class BudgetText
             return null;
         }
 
-        return $"On pace for {CurrencyFormatter.Format(status.OnPaceFor)}";
+        return OnPaceFor(status.OnPaceFor);
     }
+
+    /// <summary>
+    /// e.g. <c>On pace for £455.00</c>.
+    /// </summary>
+    /// <param name="amount">What spending at its pace so far comes to.</param>
+    public static string OnPaceFor(decimal amount) => $"On pace for {CurrencyFormatter.Format(amount)}";
 
     /// <summary>
     /// What came in from the month before, null when nothing did.
@@ -122,17 +135,27 @@ public static class BudgetText
     /// How much of what's spent is pending, null when none is.
     /// </summary>
     /// <param name="status">The budget's status.</param>
-    public static string? Pending(BudgetStatus status) => status.Pending > 0
-        ? $"{CurrencyFormatter.Format(status.Pending)} still pending"
+    public static string? Pending(BudgetStatus status) => Pending(status.Pending);
+
+    /// <summary>
+    /// e.g. <c>£12.00 still pending</c>, null when nothing is.
+    /// </summary>
+    /// <param name="pending">How much is pending.</param>
+    public static string? Pending(decimal pending) => pending > 0
+        ? $"{CurrencyFormatter.Format(pending)} still pending"
         : null;
+
+    /// <summary>
+    /// Said of a budget whose tags and accounts have all gone.
+    /// </summary>
+    internal const string CoversNothingText =
+        "Its tags were deleted, edit it to choose a tag or account so it tracks spending again";
 
     /// <summary>
     /// Why the budget can't track anything as it stands, null when it can.
     /// </summary>
     /// <param name="status">The budget's status.</param>
-    public static string? Problem(BudgetStatus status) => status.CoversNothing
-        ? "Its tags were deleted, edit it to choose a tag or account so it tracks spending again"
-        : null;
+    public static string? Problem(BudgetStatus status) => status.CoversNothing ? CoversNothingText : null;
 
     /// <summary>
     /// What <paramref name="budget"/> covers, e.g. <c>Groceries, Household</c>, <c>All spending on Joint</c>,
@@ -198,14 +221,22 @@ public static class BudgetText
     /// How much of what's available is spent, 0 to 1. A budget with nothing available is full once anything's spent.
     /// </summary>
     /// <param name="status">The budget's status.</param>
-    public static double Progress(BudgetStatus status)
+    public static double Progress(BudgetStatus status) => Share(status.Spent, status.Available);
+
+    /// <summary>
+    /// How much of <paramref name="available"/> <paramref name="amount"/> is, 0 to 1. With nothing available, all of it
+    /// once there's any amount.
+    /// </summary>
+    /// <param name="amount">The amount, e.g. what's spent.</param>
+    /// <param name="available">What can be spent.</param>
+    public static double Share(decimal amount, decimal available)
     {
-        if (status.Available <= 0)
+        if (available <= 0)
         {
-            return status.Spent > 0 ? 1 : 0;
+            return amount > 0 ? 1 : 0;
         }
 
-        return Math.Clamp((double)(status.Spent / status.Available), 0, 1);
+        return Math.Clamp((double)(amount / available), 0, 1);
     }
 
     /// <summary>
@@ -247,12 +278,22 @@ public static class BudgetText
     public static string? SharedText(BudgetStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);
-        if (status.SharedBy is { } sharedBy)
+        return SharedText(status.SharedBy, status.IsHousehold);
+    }
+
+    /// <summary>
+    /// How a budget is shared, see <see cref="SharedText(BudgetStatus)"/>.
+    /// </summary>
+    /// <param name="sharedBy">Who shares it with the user, null for their own.</param>
+    /// <param name="isHousehold">Whether it's shared at all.</param>
+    public static string? SharedText(string? sharedBy, bool isHousehold)
+    {
+        if (sharedBy is not null)
         {
             return $"Household · {sharedBy}'s";
         }
 
-        if (status.IsHousehold)
+        if (isHousehold)
         {
             return "Household";
         }

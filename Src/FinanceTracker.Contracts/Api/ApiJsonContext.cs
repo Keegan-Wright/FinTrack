@@ -79,6 +79,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(BudgetAccount))]
 [JsonSerializable(typeof(BudgetMonthOverview))]
 [JsonSerializable(typeof(BudgetMove))]
+[JsonSerializable(typeof(List<OneOffBudgetStatus>))]
 [JsonSerializable(typeof(CalendarEvent))]
 [JsonSerializable(typeof(CalendarItems))]
 [JsonSerializable(typeof(CashFlowForecast))]

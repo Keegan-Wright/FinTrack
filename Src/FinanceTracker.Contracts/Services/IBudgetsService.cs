@@ -3,7 +3,8 @@ using FinanceTracker.Contracts.Budgets;
 namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
-/// The signed in user's budgets, monthly limits on what their tags cover, and how each month is going.
+/// The signed in user's budgets and how each is going, monthly limits on what their tags cover and one-offs for a
+/// trip or a project.
 /// </summary>
 /// <remarks>
 /// What's spent is always worked out from the transactions, in the server's time zone. Methods that look up by id
@@ -19,9 +20,21 @@ public interface IBudgetsService
     Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken);
 
     /// <summary>
-    /// All of the user's monthly budgets, by name. One-off budgets aren't included.
+    /// All of the user's monthly budgets, by name. One-off budgets aren't included, see
+    /// <see cref="GetOneOffBudgetsAsync"/>.
     /// </summary>
     IAsyncEnumerable<Budget> GetBudgetsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// All of the user's one-off budgets, by name, ended ones included.
+    /// </summary>
+    IAsyncEnumerable<Budget> GetOneOffBudgetsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How the user's one-off budgets in their chosen view are doing. Running ones come first, those ending soonest at
+    /// the top, then upcoming ones, those starting soonest first, then ended ones, the latest first.
+    /// </summary>
+    Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// The accounts the user can give their own budgets, theirs and those shared with them, cards included, by name.
@@ -35,7 +48,7 @@ public interface IBudgetsService
     Task<Budget> GetBudgetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Adds a budget for the user, running from the current month. Validate the request with
+    /// Adds a budget for the user, a monthly one running from the current month. Validate the request with
     /// <see cref="Validation.SaveBudgetValidator"/> first.
     /// </summary>
     /// <returns>The budget as stored, with its new id.</returns>
@@ -44,10 +57,12 @@ public interface IBudgetsService
 
     /// <summary>
     /// Replaces everything about one of the user's budgets. A new limit applies from the current month on, the months
-    /// before keep theirs. Validate the request with <see cref="Validation.SaveBudgetValidator"/> first.
+    /// before keep theirs. Only the name and total of a one-off budget that's ended change, and what it covers once
+    /// its tags and accounts have all gone. The rest stays as it was. Validate the request with
+    /// <see cref="Validation.SaveBudgetValidator"/> first.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The user has no budget with <paramref name="id"/>, or a tag isn't
-    /// theirs.</exception>
+    /// <exception cref="InvalidOperationException">The user has no budget with <paramref name="id"/>, a tag isn't
+    /// theirs, or it would turn a monthly budget into a one-off or back.</exception>
     Task<Budget> UpdateBudgetAsync(Guid id, SaveBudget budget, CancellationToken cancellationToken);
 
     /// <summary>

@@ -71,6 +71,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(List<PastImport>))]
 [JsonSerializable(typeof(List<Budget>))]
 [JsonSerializable(typeof(List<BudgetAccount>))]
+[JsonSerializable(typeof(List<OneOffBudgetStatus>))]
 [JsonSerializable(typeof(List<CalendarItems>))]
 [JsonSerializable(typeof(List<Classification>))]
 [JsonSerializable(typeof(List<Debt>))]

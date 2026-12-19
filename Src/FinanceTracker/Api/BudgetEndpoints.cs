@@ -30,6 +30,13 @@ public static class BudgetEndpoints
             budgets.MapGet(string.Empty, (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetBudgetsAsync(cancellationToken));
 
+            budgets.MapGet("one-off", (IBudgetsService service, CancellationToken cancellationToken) =>
+                service.GetOneOffBudgetsAsync(cancellationToken));
+
+            budgets.MapGet("one-off/status", async Task<Ok<List<OneOffBudgetStatus>>> (IBudgetsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetOneOffStatusesAsync(cancellationToken)));
+
             budgets.MapGet("accounts", (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetAccountsAsync(cancellationToken));
 

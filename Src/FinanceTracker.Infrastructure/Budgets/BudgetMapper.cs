@@ -2,6 +2,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Domain.Budgeting;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using BudgetLimit = FinanceTracker.Contracts.Budgets.BudgetLimit;
+using OneOffBudgetState = FinanceTracker.Contracts.Budgets.OneOffBudgetState;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 using RolloverMode = FinanceTracker.Contracts.Budgets.RolloverMode;
@@ -27,6 +28,7 @@ internal static class BudgetMapper
             RolloverMode = Enum.Parse<RolloverMode>(budget.RolloverMode.ToString()),
             MonthlyLimit = MonthlyLimitOf(budget, currentMonth),
             Limits = budget.Limits.Select(static x => new BudgetLimit { From = x.From, Amount = x.Amount }).ToList(),
+            OneOff = ToContract(budget.OneOff),
             SharedBy = sharing?.SharedBy,
             CanChange = sharing?.CanChange ?? true,
             IsHousehold = sharing?.IsHousehold ?? false,
@@ -77,6 +79,76 @@ internal static class BudgetMapper
         OnPaceFor = result.OnPaceFor,
         GoingOver = result.GoingOver
     };
+
+    /// <summary>
+    /// A one-off budget's days and total, null for a monthly one. The day it counts from is only given when it's
+    /// earlier than its first.
+    /// </summary>
+    /// <param name="oneOff">The days and total.</param>
+    private static OneOffBudget? ToContract(OneOffBudgetDetails? oneOff)
+    {
+        if (oneOff is null)
+        {
+            return null;
+        }
+
+        return new OneOffBudget
+        {
+            StartsOn = oneOff.StartsOn,
+            EndsOn = oneOff.EndsOn,
+            CountsFrom = oneOff.CountsFrom < oneOff.StartsOn ? oneOff.CountsFrom : null,
+            Total = oneOff.Total,
+            KeepsOutOfMonthly = oneOff.KeepsOutOfMonthly
+        };
+    }
+
+    /// <param name="budget">A one-off budget.</param>
+    /// <param name="result">How it's doing.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <param name="sharing">How it's shared with the user.</param>
+    public static OneOffBudgetStatus ToContract(DomainBudget budget, OneOffBudgetResult result, DateOnly today,
+        BudgetSharing sharing) => new()
+    {
+        BudgetId = budget.Id,
+        Name = budget.Name,
+        CoversNothing = budget.CoversNothing,
+        State = StateOn(budget.OneOff!, today),
+        StartsOn = budget.OneOff!.StartsOn,
+        EndsOn = budget.OneOff.EndsOn,
+        CountsFrom = budget.OneOff.CountsFrom,
+        Total = result.Total,
+        Spent = result.Spent,
+        PaidBefore = result.PaidBefore,
+        Pending = result.Pending,
+        Remaining = result.Remaining,
+        ExpectedByNow = result.ExpectedByNow,
+        OnPace = result.OnPace,
+        OnPaceFor = result.OnPaceFor,
+        GoingOver = result.GoingOver,
+        SharedBy = sharing.SharedBy,
+        IsHousehold = sharing.IsHousehold,
+        CanChange = sharing.CanChange
+    };
+
+    /// <summary>
+    /// Where <paramref name="oneOff"/> is in its days on <paramref name="today"/>. It's still running on its last.
+    /// </summary>
+    /// <param name="oneOff">The days.</param>
+    /// <param name="today">Today where the user is.</param>
+    public static OneOffBudgetState StateOn(OneOffBudgetDetails oneOff, DateOnly today)
+    {
+        if (today < oneOff.StartsOn)
+        {
+            return OneOffBudgetState.Upcoming;
+        }
+
+        return today > oneOff.EndsOn ? OneOffBudgetState.Ended : OneOffBudgetState.Running;
+    }
+
+    /// <param name="oneOff">The days and total asked for.</param>
+    public static OneOffBudgetDetails ToDomain(OneOffBudget oneOff) =>
+        new(oneOff.StartsOn, oneOff.EndsOn, oneOff.CountsFrom ?? oneOff.StartsOn, oneOff.Total,
+            oneOff.KeepsOutOfMonthly);
 
     public static DomainRolloverMode ToDomain(RolloverMode rolloverMode) =>
         Enum.Parse<DomainRolloverMode>(rolloverMode.ToString());

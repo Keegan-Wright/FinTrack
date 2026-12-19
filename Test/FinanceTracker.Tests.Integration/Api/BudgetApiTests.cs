@@ -43,6 +43,41 @@ public class BudgetApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task AddOneOffBudget_HasItsOwnFigures_AndStaysOutOfTheMonth()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        IBudgetsService service = api.Get<IBudgetsService>();
+        Classification holiday = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+        DateTime now = DateTime.Now;
+        DateOnly today = DateOnly.FromDateTime(now);
+        SaveBudget trip = new()
+        {
+            Name = "Spain",
+            TagIds = [holiday.ClassificationId],
+            OneOff = new OneOffBudget { StartsOn = today.AddDays(-1), EndsOn = today.AddDays(5), Total = 1500m }
+        };
+
+        // Act
+        Budget added = await service.AddBudgetAsync(trip, CancellationToken);
+        List<Budget> oneOffs = await service.GetOneOffBudgetsAsync(CancellationToken).ToListAsync(CancellationToken);
+        List<OneOffBudgetStatus> statuses = await service.GetOneOffStatusesAsync(CancellationToken);
+        BudgetMonthOverview month = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(oneOffs.Single().Id).IsEqualTo(added.Id);
+            await Assert.That(oneOffs.Single().OneOff!.EndsOn).IsEqualTo(today.AddDays(5));
+            await Assert.That(statuses.Single().State).IsEqualTo(OneOffBudgetState.Running);
+            await Assert.That(statuses.Single().Remaining).IsEqualTo(1500m);
+            await Assert.That(month.Budgets).IsEmpty();
+        }
+    }
+
+    [Test]
     public async Task AddBudget_Invalid_IsABadRequest()
     {
         // Arrange

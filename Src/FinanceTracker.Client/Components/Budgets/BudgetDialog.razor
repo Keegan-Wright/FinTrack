@@ -1,5 +1,6 @@
-@* A new budget, or an existing one to change its name, the tags and accounts it covers, its monthly limit and what
-   carries over. A changed limit applies from this month on. *@
+@* A new budget, or an existing one to change its name, the tags and accounts it covers, and its monthly limit
+   and what carries over, or a one-off's days and total. A changed limit applies from this month on. A budget stays the
+   kind it was made as, and only the name and total of a one-off that's ended can change. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
@@ -12,9 +13,30 @@
             ResponseConstructor="BuildResponseModel">
     <Content>
         <MudForm @ref="_form" Model="@_model" class="ft-budget-form">
+            @if (Budget is null)
+            {
+                <MudToggleGroup T="bool" Value="@IsOneOff" ValueChanged="@ChangeKind" Size="Size.Small"
+                                Color="Color.Primary" aria-label="Kind of budget">
+                    <MudToggleItem Value="false" Text="Monthly"/>
+                    <MudToggleItem Value="true" Text="One-off"/>
+                </MudToggleGroup>
+            }
+            @if (HasEnded)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    It's ended, so only its name and total can change.
+                </MudText>
+            }
+            else if (IsOneOff)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    One total over its own days, for a trip or a project.
+                </MudText>
+            }
+
             <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
                           Validation="@(Validator.ValidateValue(_model, nameof(SaveBudget.Name)))"
-                          HelperText="e.g. Groceries" Immediate="true"/>
+                          HelperText="@(IsOneOff ? "e.g. Trip to Spain" : "e.g. Groceries")" Immediate="true"/>
 
             <div class="ft-budget-form__covers">
                 <MudText Typo="Typo.subtitle2">What it covers</MudText>
@@ -29,7 +51,7 @@
                 </MudText>
             </div>
 
-            <MudSelect T="Guid" Label="Tags" MultiSelection="true" @bind-SelectedValues="_tagIds"
+            <MudSelect T="Guid" Label="Tags" MultiSelection="true" @bind-SelectedValues="_tagIds" Disabled="@CoverageLocked"
                        MultiSelectionTextFunc="@(selected => NamesText(selected, TagNames))"
                        HelperText="Spending with any of these counts">
                 @foreach ((Guid tagId, string tagName) in TagNames.OrderBy(static x => x.Value))
@@ -39,6 +61,7 @@
             </MudSelect>
 
             <MudSelect T="Guid" Label="Accounts" MultiSelection="true" @bind-SelectedValues="_accountIds"
+                       Disabled="@CoverageLocked"
                        MultiSelectionTextFunc="@(selected => NamesText(selected, AccountNames))"
                        HelperText="Only spending on these counts, none for every account">
                 @foreach ((Guid accountId, string accountName) in AccountNames.OrderBy(static x => x.Value))
@@ -54,7 +77,8 @@
             {
                 <div class="ft-budget-form__transfers">
                     <MudCheckBox T="bool" @bind-Value="_model.CountsTransfersOut" Color="Color.Primary"
-                                 Label="Count money moved out to other accounts" Dense="true"/>
+                                 Label="Count money moved out to other accounts" Dense="true"
+                                 Disabled="@CoverageLocked"/>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         For an account you can't pay from, so you move money elsewhere first.
                     </MudText>
@@ -75,23 +99,55 @@
                 </MudText>
             }
 
-            <MudTextField T="decimal" @bind-Value="_model.MonthlyLimit" Label="Monthly limit"
-                          For="@(() => _model.MonthlyLimit)" InputMode="@(InputMode.@decimal)"
-                          Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
-                          Validation="@(Validator.ValidateValue(_model, nameof(SaveBudget.MonthlyLimit)))"
-                          HelperText="@LimitHelp" Immediate="true"/>
-
-            <MudSelect T="RolloverMode" Label="At the end of the month" @bind-Value="_model.RolloverMode"
-                       ToStringFunc="@(static mode => BudgetText.RolloverName(mode))"
-                       For="@(() => _model.RolloverMode)">
-                @foreach (RolloverMode mode in Enum.GetValues<RolloverMode>())
+            @if (_model.OneOff is { } oneOff)
+            {
+                <div class="ft-budget-form__pair">
+                    <MudDatePicker @bind-Date="_startsOn" Label="First day" Disabled="@HasEnded"/>
+                    <MudDatePicker @bind-Date="_endsOn" Label="Last day" MinDate="@_startsOn" Disabled="@HasEnded"/>
+                </div>
+                @foreach (string error in DateErrors)
                 {
-                    <MudSelectItem T="RolloverMode" Value="@mode">@BudgetText.RolloverName(mode)</MudSelectItem>
+                    <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
                 }
-            </MudSelect>
+
+                <MudDatePicker @bind-Date="_countsFrom" Label="Count spending from" Clearable="true"
+                               MaxDate="@_startsOn" Disabled="@HasEnded"
+                               HelperText="Optional, an earlier day so what you pay ahead counts, like flights"/>
+
+                <MudTextField T="decimal" @bind-Value="oneOff.Total" Label="Total" For="@(() => oneOff.Total)"
+                              InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                              AdornmentText="@CurrencySymbol" Immediate="true"
+                              Validation="@(Validator.ValidateValue(_model, TotalName))"
+                              HelperText="How much you can spend over all of it"/>
+
+                <div class="ft-budget-form__option">
+                    <MudCheckBox T="bool" @bind-Value="oneOff.KeepsOutOfMonthly" Color="Color.Primary"
+                                 Label="Keep its spending out of monthly budgets" Dense="true" Disabled="@HasEnded"/>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        So meals on a trip don't use up your eating out budget too.
+                    </MudText>
+                </div>
+            }
+            else
+            {
+                <MudTextField T="decimal" @bind-Value="_model.MonthlyLimit" Label="Monthly limit"
+                              For="@(() => _model.MonthlyLimit)" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SaveBudget.MonthlyLimit)))"
+                              HelperText="@LimitHelp" Immediate="true"/>
+
+                <MudSelect T="RolloverMode" Label="At the end of the month" @bind-Value="_model.RolloverMode"
+                           ToStringFunc="@(static mode => BudgetText.RolloverName(mode))"
+                           For="@(() => _model.RolloverMode)">
+                    @foreach (RolloverMode mode in Enum.GetValues<RolloverMode>())
+                    {
+                        <MudSelectItem T="RolloverMode" Value="@mode">@BudgetText.RolloverName(mode)</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
                              For="@(() => _model.BelongsToHouseholdMemberId)"
-                             Disabled="@(Budget?.SharedBy is not null)"/>
+                             Disabled="@(HasEnded || Budget?.SharedBy is not null)"/>
         </MudForm>
     </Content>
 </DialogBase>
@@ -113,11 +169,43 @@
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyDictionary<Guid, string> AccountNames { get; set; }
 
+    /// <summary>
+    /// Whether it's a one-off that's ended, so only its name and total can change.
+    /// </summary>
+    [Parameter] public bool HasEnded { get; set; }
+
     private MudForm _form = null!;
     private SaveBudget _model = new();
     private IReadOnlyCollection<Guid> _tagIds = [];
     private IReadOnlyCollection<Guid> _accountIds = [];
+    private DateTime? _startsOn;
+    private DateTime? _endsOn;
+    private DateTime? _countsFrom;
     private string? _coversError;
+    private List<ValidationFailure> _errors = [];
+
+    /// <summary>
+    /// The total's name to the validator, as it's within the budget.
+    /// </summary>
+    private const string TotalName = $"{nameof(SaveBudget.OneOff)}.{nameof(OneOffBudget.Total)}";
+
+    /// <summary>
+    /// Whether it's a one-off budget rather than a monthly one.
+    /// </summary>
+    private bool IsOneOff => _model.OneOff is not null;
+
+    /// <summary>
+    /// What an ended one covers stays as it was, unless it's all gone, when it can be given something again.
+    /// </summary>
+    private bool CoverageLocked { get; set; }
+
+    /// <summary>
+    /// What's wrong with a one-off's days, none until it's been saved.
+    /// </summary>
+    private IEnumerable<string> DateErrors => _errors
+        .Where(static x => x.PropertyName.StartsWith($"{nameof(SaveBudget.OneOff)}.", StringComparison.Ordinal))
+        .Where(static x => x.PropertyName != TotalName)
+        .Select(static x => x.ErrorMessage);
 
     /// <summary>
     /// The current culture's currency symbol, shown on amount fields.
@@ -152,11 +240,46 @@
             CountsTransfersOut = Budget.CountsTransfersOut,
             MonthlyLimit = Budget.MonthlyLimit,
             RolloverMode = Budget.RolloverMode,
+            OneOff = CopyOf(Budget.OneOff),
             BelongsToHouseholdMemberId = Budget.BelongsToHouseholdMemberId
         };
         _tagIds = tagIds;
         _accountIds = accountIds;
+        _startsOn = Budget.OneOff?.StartsOn.ToDateTime(TimeOnly.MinValue);
+        _endsOn = Budget.OneOff?.EndsOn.ToDateTime(TimeOnly.MinValue);
+        _countsFrom = Budget.OneOff?.CountsFrom?.ToDateTime(TimeOnly.MinValue);
+        CoverageLocked = HasEnded && (tagIds.Count > 0 || accountIds.Count > 0);
     }
+
+    /// <summary>
+    /// A copy to change, so cancelling leaves the page's as it was. The days are kept by their pickers.
+    /// </summary>
+    /// <param name="oneOff">The budget's days and total, null for a monthly one.</param>
+    private static OneOffBudget? CopyOf(OneOffBudget? oneOff)
+    {
+        if (oneOff is null)
+        {
+            return null;
+        }
+
+        return new OneOffBudget { Total = oneOff.Total, KeepsOutOfMonthly = oneOff.KeepsOutOfMonthly };
+    }
+
+    /// <summary>
+    /// Makes the new budget a one-off or a monthly one. What both have stays filled in.
+    /// </summary>
+    /// <param name="oneOff">Whether it's a one-off.</param>
+    private void ChangeKind(bool oneOff)
+    {
+        _model.OneOff = oneOff ? new OneOffBudget() : null;
+        _errors = [];
+    }
+
+    /// <summary>
+    /// What a picker holds as a day, the default when nothing's chosen, which the validator refuses.
+    /// </summary>
+    /// <param name="date">The picker's date.</param>
+    private static DateOnly DayOf(DateTime? date) => date is { } chosen ? DateOnly.FromDateTime(chosen) : default;
 
     /// <summary>
     /// The chosen tags or accounts names, for a picker's text.
@@ -191,8 +314,16 @@
             _model.CountsTransfersOut = false;
         }
 
+        if (_model.OneOff is { } oneOff)
+        {
+            oneOff.StartsOn = DayOf(_startsOn);
+            oneOff.EndsOn = DayOf(_endsOn);
+            oneOff.CountsFrom = _countsFrom is null ? null : DayOf(_countsFrom);
+        }
+
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);
+        _errors = result.Errors;
         _coversError = result.Errors
             .FirstOrDefault(static x => x.PropertyName is nameof(SaveBudget.TagIds) or nameof(SaveBudget.AccountIds))
             ?.ErrorMessage;

@@ -95,6 +95,11 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
             names.Add(Name(SearchNameKind.Budget, budget.Id, budget.Name));
         }
 
+        await foreach (Budget oneOff in _budgetsService.GetOneOffBudgetsAsync(cancellationToken))
+        {
+            names.Add(Name(SearchNameKind.Budget, oneOff.Id, oneOff.Name));
+        }
+
         await foreach (SavingsGoal goal in _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken))
         {
             names.Add(Name(SearchNameKind.SavingsGoal, goal.Id, goal.Name));

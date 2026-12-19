@@ -100,4 +100,74 @@ public class SaveBudgetValidatorTests : UnitTestBase
         await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
             .IsEquivalentTo(["Each account can only be chosen once"]);
     }
+
+    [Test]
+    public async Task ValidateAsync_AOneOff_NeedsNoMonthlyLimitOrRollover()
+    {
+        // Arrange
+        SaveBudget trip = Trip();
+        trip.MonthlyLimit = -1m;
+        trip.RolloverMode = (RolloverMode)9;
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(trip, CancellationToken);
+
+        // Assert
+        await Assert.That(result.IsValid).IsTrue();
+    }
+
+    [Test]
+    public async Task ValidateAsync_AOneOffWithNothingFilledIn_AsksForItsDays()
+    {
+        // Arrange
+        SaveBudget trip = Trip();
+        trip.OneOff = new OneOffBudget { Total = -1m };
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(trip, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.PropertyName))
+            .IsEquivalentTo(["OneOff.StartsOn", "OneOff.EndsOn", "OneOff.Total"]);
+    }
+
+    [Test]
+    public async Task ValidateAsync_AOneOffEndingBeforeItStarts_IsInvalid()
+    {
+        // Arrange
+        SaveBudget trip = Trip();
+        trip.OneOff!.EndsOn = trip.OneOff.StartsOn.AddDays(-1);
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(trip, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["Choose its last day, on or after the first"]);
+    }
+
+    [Test]
+    public async Task ValidateAsync_AOneOffCountingFromAfterItStarts_IsInvalid()
+    {
+        // Arrange
+        SaveBudget trip = Trip();
+        trip.OneOff!.CountsFrom = trip.OneOff.StartsOn.AddDays(1);
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(trip, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["It can only count from its first day or earlier"]);
+    }
+
+    private static SaveBudget Trip() => new()
+    {
+        Name = "Spain",
+        TagIds = [Guid.CreateVersion7()],
+        OneOff = new OneOffBudget
+        {
+            StartsOn = new DateOnly(2026, 6, 1), EndsOn = new DateOnly(2026, 6, 14), Total = 1500m
+        }
+    };
 }

@@ -89,7 +89,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
 
         Dictionary<Guid, BudgetSpending> spending =
-            await SpendingAsync(context, running, sharing, target, calendar, cancellationToken);
+            await SpendingAsync(context, running, sharing, budgets => DaysNeeded(budgets, target, calendar),
+                cancellationToken);
 
         // Every move to or from them, whoever made it and wherever it went, as each is part of what a budget has
         List<DomainBudgetMove> moves =
@@ -111,7 +112,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .ToList();
 
         List<BankTransaction> ownSpending =
-            await LoadTransactionsAsync(context, OwnTransactions(context), [], target, calendar, cancellationToken);
+            await LoadTransactionsAsync(context, OwnTransactions(context), DaysNeeded([], target, calendar),
+                cancellationToken);
 
         PayPeriod period = calendar.Named(target.Year, target.Month);
         bool isCurrent = target == BudgetCalculator.MonthOf(today, calendar);
@@ -134,15 +136,65 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <inheritdoc/>
-    public async IAsyncEnumerable<Budget> GetBudgetsAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<Budget> GetBudgetsAsync(CancellationToken cancellationToken) =>
+        BudgetsOfKindAsync(oneOff: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public IAsyncEnumerable<Budget> GetOneOffBudgetsAsync(CancellationToken cancellationToken) =>
+        BudgetsOfKindAsync(oneOff: true, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own monthly budgets and those shared with them, whichever view they chose, so any can be picked. Names
-        // are encrypted, so they're ordered once decrypted
+        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+        List<VisibleItem<DomainBudget>> oneOffs = (await VisibleAsync(context, cancellationToken))
+            .Where(static x => x.Item.IsOneOff)
+            .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x.Item, justMe, x.IsOwn))
+            .ToList();
+
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        DateOnly today = _timeProvider.Today;
+        Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, oneOffs, cancellationToken);
+        Dictionary<Guid, BudgetSpending> spending =
+            await SpendingAsync(context, oneOffs, sharing, budgets => DaysCounted(budgets, today), cancellationToken);
+
+        List<OneOffBudgetStatus> statuses = [];
+        foreach (VisibleItem<DomainBudget> oneOff in oneOffs)
+        {
+            BudgetSpending spent = spending[oneOff.Item.Id];
+            OneOffBudgetResult result = BudgetCalculator.ForOneOff(oneOff.Item, spent.Transactions, timeZone, today,
+                spent.ShownCopies);
+
+            statuses.Add(BudgetMapper.ToContract(oneOff.Item, result, today, sharing[oneOff.Item.Id]));
+        }
+
+        return
+        [
+            .. statuses.Where(static x => x.State == OneOffBudgetState.Running).OrderBy(static x => x.EndsOn),
+            .. statuses.Where(static x => x.State == OneOffBudgetState.Upcoming).OrderBy(static x => x.StartsOn),
+            .. statuses.Where(static x => x.State == OneOffBudgetState.Ended)
+                .OrderByDescending(static x => x.EndsOn)
+        ];
+    }
+
+    /// <summary>
+    /// The user's monthly budgets or their one-off ones, by name.
+    /// </summary>
+    /// <param name="oneOff">Whether to give the one-off ones.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async IAsyncEnumerable<Budget> BudgetsOfKindAsync(bool oneOff,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Their own and those shared with them, whichever view they chose, so any can be picked. Names are encrypted,
+        // so they're ordered once decrypted
         List<VisibleItem<DomainBudget>> budgets = (await VisibleAsync(context, cancellationToken))
-            .Where(static x => !x.Item.IsOneOff)
+            .Where(x => x.Item.IsOneOff == oneOff)
             .ToList();
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, budgets, cancellationToken);
@@ -201,8 +253,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
 
-        DomainBudget newBudget = new(UserId, budget.Name, budget.TagIds, budget.AccountIds, budget.MonthlyLimit,
-            currentMonth, BudgetMapper.ToDomain(budget.RolloverMode));
+        DomainBudget newBudget = NewBudget(budget, currentMonth);
         newBudget.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
         await HouseholdBelonging.BelongToAsync(context, newBudget, UserId, budget.BelongsToHouseholdMemberId,
             cancellationToken);
@@ -225,18 +276,28 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         VisibleItem<DomainBudget> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainBudget updated = await context.Budgets.SingleAsync(x => x.Id == id, cancellationToken);
         context.RecordSharedChange(UserId, updated, SharedThing.Budget, SharedChange.Changed);
-        IReadOnlySet<Guid> choices = await TagChoicesForAsync(context, visible, cancellationToken);
-        IReadOnlySet<Guid> accountChoices = await AccountChoicesForAsync(context, visible, cancellationToken);
-
-        // From this month on, the months before keep the limit they had
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
+
+        // Once a one-off has ended it's a record of how it went, so what it covered stays, unless that's all gone
+        bool hasEnded = updated.IsOneOff &&
+                        BudgetMapper.StateOn(updated.OneOff, _timeProvider.Today) == OneOffBudgetState.Ended;
+
         updated.Rename(budget.Name);
-        updated.ReplaceCoverage(budget.TagIds, choices, budget.AccountIds, accountChoices);
-        updated.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
-        updated.ChangeRolloverMode(BudgetMapper.ToDomain(budget.RolloverMode));
-        updated.ChangeLimit(budget.MonthlyLimit, currentMonth);
-        await HouseholdBelonging.BelongToAsync(context, updated, UserId, budget.BelongsToHouseholdMemberId,
-            cancellationToken);
+        ChangeAmount(updated, budget, currentMonth, hasEnded);
+
+        if (!hasEnded || updated.CoversNothing)
+        {
+            IReadOnlySet<Guid> choices = await TagChoicesForAsync(context, visible, cancellationToken);
+            IReadOnlySet<Guid> accountChoices = await AccountChoicesForAsync(context, visible, cancellationToken);
+            updated.ReplaceCoverage(budget.TagIds, choices, budget.AccountIds, accountChoices);
+            updated.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
+        }
+
+        if (!hasEnded)
+        {
+            await HouseholdBelonging.BelongToAsync(context, updated, UserId, budget.BelongsToHouseholdMemberId,
+                cancellationToken);
+        }
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "updated", "budget", id);
@@ -244,6 +305,52 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, BudgetSharing> sharing =
             await SharingAsync(context, [visible with { Item = updated }], cancellationToken);
         return BudgetMapper.ToContract(updated, currentMonth, sharing[id]);
+    }
+
+    /// <summary>
+    /// The user's new budget, a one-off when it has days and a total.
+    /// </summary>
+    /// <param name="budget">What was asked for.</param>
+    /// <param name="currentMonth">The month a monthly one runs from.</param>
+    private DomainBudget NewBudget(SaveBudget budget, BudgetMonth currentMonth)
+    {
+        if (budget.OneOff is { } oneOff)
+        {
+            return new DomainBudget(UserId, budget.Name, budget.TagIds, budget.AccountIds,
+                BudgetMapper.ToDomain(oneOff));
+        }
+
+        return new DomainBudget(UserId, budget.Name, budget.TagIds, budget.AccountIds, budget.MonthlyLimit,
+            currentMonth, BudgetMapper.ToDomain(budget.RolloverMode));
+    }
+
+    /// <summary>
+    /// Changes a one-off budget's days and total, only its total once it's ended, or a monthly one's limit and
+    /// rollover.
+    /// </summary>
+    /// <param name="updated">The budget.</param>
+    /// <param name="budget">What was asked for.</param>
+    /// <param name="currentMonth">The month a new limit applies from, the months before keep the one they had.</param>
+    /// <param name="hasEnded">Whether it's a one-off that's ended.</param>
+    /// <exception cref="DomainRuleException">It would turn a monthly budget into a one-off or back.</exception>
+    private static void ChangeAmount(DomainBudget updated, SaveBudget budget, BudgetMonth currentMonth, bool hasEnded)
+    {
+        if (budget.OneOff is null)
+        {
+            updated.ChangeRolloverMode(BudgetMapper.ToDomain(budget.RolloverMode));
+            updated.ChangeLimit(budget.MonthlyLimit, currentMonth);
+            return;
+        }
+
+        OneOffBudgetDetails details = BudgetMapper.ToDomain(budget.OneOff);
+        if (hasEnded)
+        {
+            OneOffBudgetDetails ended = updated.OneOff!;
+            details = new OneOffBudgetDetails(ended.StartsOn, ended.EndsOn, ended.CountsFrom, details.Total,
+                ended.KeepsOutOfMonthly);
+        }
+
+        updated.ChangeOneOff(details);
     }
 
     /// <inheritdoc/>
@@ -461,32 +568,86 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <summary>
-    /// <paramref name="source"/>'s transactions from the start of the earliest carrying budget's first period, see
-    /// <see cref="FirstMonthNeeded"/>, to the end of <paramref name="target"/>'s, a day either side for time zones.
+    /// <paramref name="source"/>'s transactions in any of <paramref name="days"/>, a day either side for time zones.
     /// Dates are encrypted, so this narrows by their day index. Only those in the app's currency, as limits are in it.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="source">Whose transactions, the budget's owner.</param>
+    /// <param name="days">The days needed.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<List<BankTransaction>> LoadTransactionsAsync(FinanceTrackerContext context,
+        IQueryable<BankTransaction> source, List<DaysToLoad> days, CancellationToken cancellationToken)
+    {
+        // The days either side can be in two ranges, so each transaction is kept once
+        Dictionary<Guid, BankTransaction> transactions = [];
+        foreach (DaysToLoad range in days)
+        {
+            DateTime from = range.Start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
+            DateTime to = range.End.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(2);
+
+            List<BankTransaction> inRange = await source
+                .WhereEncryptedDayBetween(x => x.OccurredAt, from, to, context)
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            foreach (BankTransaction transaction in inRange)
+            {
+                transactions.TryAdd(transaction.Id, transaction);
+            }
+        }
+
+        return
+        [
+            .. transactions.Values.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
+        ];
+    }
+
+    /// <summary>
+    /// The days monthly budgets need for <paramref name="target"/>, from the start of the earliest carrying budget's
+    /// first period, see <see cref="FirstMonthNeeded"/>, to the end of the month's.
+    /// </summary>
     /// <param name="running">The budgets running.</param>
     /// <param name="target">The month to work out.</param>
     /// <param name="calendar">The user's periods.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private static async Task<List<BankTransaction>> LoadTransactionsAsync(FinanceTrackerContext context,
-        IQueryable<BankTransaction> source, List<DomainBudget> running, BudgetMonth target, PayCalendar calendar,
-        CancellationToken cancellationToken)
+    private static List<DaysToLoad> DaysNeeded(List<DomainBudget> running, BudgetMonth target, PayCalendar calendar)
     {
         BudgetMonth first = FirstMonthNeeded(running, target);
         DateOnly start = calendar.Named(first.Year, first.Month).Start;
         DateOnly end = calendar.Named(target.Year, target.Month).End;
-        DateTime from = start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
-        DateTime to = end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(2);
 
-        List<BankTransaction> transactions = await source
-            .WhereEncryptedDayBetween(x => x.OccurredAt, from, to, context)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
+        return [new DaysToLoad(start, end)];
+    }
 
-        return [.. transactions.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))];
+    /// <summary>
+    /// The days <paramref name="oneOffs"/> count up to today, those that overlap joined, so the months between two
+    /// trips aren't read.
+    /// </summary>
+    /// <param name="oneOffs">The one-off budgets.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static List<DaysToLoad> DaysCounted(List<DomainBudget> oneOffs, DateOnly today)
+    {
+        List<DaysToLoad> days = [];
+        foreach (OneOffBudgetDetails oneOff in oneOffs.Select(static x => x.OneOff!).OrderBy(static x => x.CountsFrom))
+        {
+            if (oneOff.CountsFrom > today)
+            {
+                continue;
+            }
+
+            DateOnly end = oneOff.EndsOn < today ? oneOff.EndsOn : today;
+            if (days.Count == 0 || oneOff.CountsFrom > days[^1].End)
+            {
+                days.Add(new DaysToLoad(oneOff.CountsFrom, end));
+                continue;
+            }
+
+            if (end > days[^1].End)
+            {
+                days[^1] = days[^1] with { End = end };
+            }
+        }
+
+        return days;
     }
 
     /// <summary>
@@ -523,14 +684,13 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     /// looks, so a joint account shared with them counts.
     /// </summary>
     /// <param name="context">The context to work through.</param>
-    /// <param name="running">The budgets running.</param>
+    /// <param name="running">The budgets to work out.</param>
     /// <param name="sharing">How each budget is shared.</param>
-    /// <param name="target">The month to work out.</param>
-    /// <param name="calendar">The user's periods.</param>
+    /// <param name="daysFor">The days some of them need between them.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<Dictionary<Guid, BudgetSpending>> SpendingAsync(FinanceTrackerContext context,
-        List<VisibleItem<DomainBudget>> running, Dictionary<Guid, BudgetSharing> sharing, BudgetMonth target,
-        PayCalendar calendar, CancellationToken cancellationToken)
+        List<VisibleItem<DomainBudget>> running, Dictionary<Guid, BudgetSharing> sharing,
+        Func<List<DomainBudget>, List<DaysToLoad>> daysFor, CancellationToken cancellationToken)
     {
         Dictionary<Guid, BudgetSpending> spending = [];
 
@@ -540,8 +700,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .ToList();
         if (ownOnly.Count > 0)
         {
-            List<BankTransaction> own = await LoadTransactionsAsync(context, OwnTransactions(context), ownOnly,
-                target, calendar, cancellationToken);
+            List<BankTransaction> own = await LoadTransactionsAsync(context, OwnTransactions(context),
+                daysFor(ownOnly), cancellationToken);
             foreach (DomainBudget budget in ownOnly)
             {
                 spending[budget.Id] = new BudgetSpending(own, new Dictionary<Guid, Guid>());
@@ -556,7 +716,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             AccountsInView ownersView = await AccountScope.ResolveAllForAsync(context, owner.Key, cancellationToken);
             List<DomainBudget> budgets = owner.ToList();
             List<BankTransaction> inView = await LoadTransactionsAsync(context,
-                context.BankTransactions.InView(ownersView), budgets, target, calendar, cancellationToken);
+                context.BankTransactions.InView(ownersView), daysFor(budgets), cancellationToken);
             foreach (DomainBudget budget in budgets)
             {
                 spending[budget.Id] = new BudgetSpending(inView, ownersView.FillingAccounts);

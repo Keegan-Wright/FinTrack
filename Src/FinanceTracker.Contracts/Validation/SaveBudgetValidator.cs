@@ -6,7 +6,8 @@ using FluentValidation;
 namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
-/// Requires a name, at least one tag or account, each once, a limit of 0 or more and a rollover mode.
+/// Requires a name and at least one tag or account, each once. A monthly budget also needs a limit of 0 or more and a
+/// rollover mode, and a one-off its days and total, see <see cref="OneOffBudgetValidator"/>.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SaveBudget>>]
@@ -27,8 +28,13 @@ public class SaveBudgetValidator : AbstractValidator<SaveBudget>
             .Must(static x => x.Distinct().Count() == x.Count)
             .WithMessage("Each account can only be chosen once");
 
-        RuleFor(x => x.MonthlyLimit).GreaterThanOrEqualTo(0).WithMessage("Limit must be 0 or more");
+        RuleFor(x => x.MonthlyLimit).GreaterThanOrEqualTo(0).WithMessage("Limit must be 0 or more")
+            .When(static x => x.OneOff is null);
 
-        RuleFor(x => x.RolloverMode).IsInEnum().WithMessage("Choose what carries over");
+        RuleFor(x => x.RolloverMode).IsInEnum().WithMessage("Choose what carries over")
+            .When(static x => x.OneOff is null);
+
+        RuleFor(x => x.OneOff!).SetValidator(new OneOffBudgetValidator())
+            .When(static x => x.OneOff is not null);
     }
 }
