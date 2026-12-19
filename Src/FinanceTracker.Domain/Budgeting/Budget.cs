@@ -1,17 +1,20 @@
 using System.Diagnostics.CodeAnalysis;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.SavingsGoals;
 
 namespace FinanceTracker.Domain.Budgeting;
 
 /// <summary>
-/// A monthly spending limit, e.g. £400 on groceries. It covers its <see cref="TagIds"/>, its <see cref="AccountIds"/>
-/// or both. Tagged spending on any account, all spending on its accounts, or tagged spending on its accounts. Rules do
-/// the tagging. A budget is only what it covers and how much.
+/// A spending limit, e.g. £400 a month on groceries, or £1,500 for a trip, see <see cref="OneOff"/>. It covers its
+/// <see cref="TagIds"/>, its <see cref="AccountIds"/> or both. Tagged spending on any account, all spending on its
+/// accounts, or tagged spending on its accounts. Rules do the tagging. A budget is only what it covers and how much.
 /// </summary>
 /// <remarks>
-/// Its limit is kept per month from when each one was set, see <see cref="ChangeLimit"/>, so past months keep the limit
-/// they had. What's spent is never stored, <see cref="BudgetCalculator"/> works it out from the transactions.
+/// A monthly budget's limit is kept per month from when each one was set, see <see cref="ChangeLimit"/>, so past months
+/// keep the limit they had. A one-off budget has one total over its days instead, and nothing monthly. It has no
+/// limits, no rollover and no money moved. What's spent is never stored, <see cref="BudgetCalculator"/> works
+/// it out from the transactions.
 /// </remarks>
 public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
 {
@@ -41,6 +44,26 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         SetCoverage(tagIds, accountIds);
         ChangeRolloverMode(rolloverMode);
         ChangeLimit(monthlyLimit, from);
+    }
+
+    /// <summary>
+    /// A one-off budget, e.g. for a trip or a project.
+    /// </summary>
+    /// <param name="userId">The user it belongs to.</param>
+    /// <param name="name">What the user calls it.</param>
+    /// <param name="tagIds">The user's tags it covers, none for all spending on its accounts.</param>
+    /// <param name="accountIds">The accounts it covers, none for every account.</param>
+    /// <param name="oneOff">Its days and total.</param>
+    /// <exception cref="ArgumentException">There are no tags and no accounts.</exception>
+    public Budget(Guid userId, string name, IEnumerable<Guid> tagIds, IEnumerable<Guid> accountIds,
+        OneOffBudgetDetails oneOff) : base(userId)
+    {
+        ArgumentNullException.ThrowIfNull(oneOff);
+
+        Rename(name);
+        SetCoverage(tagIds, accountIds);
+        RolloverMode = RolloverMode.None;
+        OneOff = oneOff;
     }
 
     /// <summary>
@@ -76,14 +99,42 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public RolloverMode RolloverMode { get; private set; }
 
     /// <summary>
+    /// Its days and total when it's a one-off budget, null for a monthly one.
+    /// </summary>
+    public OneOffBudgetDetails? OneOff { get; private set; }
+
+    /// <summary>
+    /// Whether it's a one-off budget, see <see cref="OneOff"/>.
+    /// </summary>
+    [MemberNotNullWhen(true, nameof(OneOff))]
+    public bool IsOneOff => OneOff is not null;
+
+    /// <summary>
+    /// The savings goal a one-off budget is saved up for in, null when it has none.
+    /// </summary>
+    public Guid? SavingsGoalId { get; private set; }
+
+    /// <summary>
     /// Whether all of its tags and accounts have gone, so it covers nothing until it's given one.
     /// </summary>
     public bool CoversNothing => _tagIds.Count == 0 && _accountIds.Count == 0;
 
     /// <summary>
-    /// The first month it runs, before which it has no limit.
+    /// The first month a monthly budget runs, before which it has no limit.
     /// </summary>
-    public BudgetMonth FirstMonth => _limits[0].Month;
+    /// <exception cref="InvalidOperationException">It's a one-off budget, which has no months.</exception>
+    public BudgetMonth FirstMonth
+    {
+        get
+        {
+            if (IsOneOff)
+            {
+                throw new InvalidOperationException("A one-off budget has no months.");
+            }
+
+            return _limits[0].Month;
+        }
+    }
 
     /// <inheritdoc/>
     public Guid? BelongsToHouseholdMemberId { get; private set; }
@@ -203,8 +254,14 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     /// Changes what happens to what's left or overspent at the end of a month.
     /// </summary>
     /// <param name="rolloverMode">The new mode.</param>
+    /// <exception cref="DomainRuleException">It's a one-off budget.</exception>
     public void ChangeRolloverMode(RolloverMode rolloverMode)
     {
+        if (IsOneOff)
+        {
+            throw new DomainRuleException("A one-off budget doesn't roll over.");
+        }
+
         if (!Enum.IsDefined(rolloverMode))
         {
             throw new ArgumentOutOfRangeException(nameof(rolloverMode), rolloverMode, "Unknown rollover mode.");
@@ -221,9 +278,14 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     /// <param name="from">The first month it applies to.</param>
     /// <returns>Whether the limit changed.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The amount is negative.</exception>
+    /// <exception cref="DomainRuleException">It's a one-off budget.</exception>
     public bool ChangeLimit(decimal amount, BudgetMonth from)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        if (IsOneOff)
+        {
+            throw new DomainRuleException("A one-off budget has one total, not a monthly limit.");
+        }
 
         if (LimitFor(from) == amount && !_limits.Exists(x => x.Month > from))
         {
@@ -237,7 +299,56 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     }
 
     /// <summary>
-    /// The limit for <paramref name="month"/>, null before the budget's first month.
+    /// Changes a one-off budget's days and total. Once it's ended, changing the total records what was really allowed.
+    /// </summary>
+    /// <param name="oneOff">Its new days and total.</param>
+    /// <exception cref="DomainRuleException">It's a monthly budget.</exception>
+    public void ChangeOneOff(OneOffBudgetDetails oneOff)
+    {
+        ArgumentNullException.ThrowIfNull(oneOff);
+        if (!IsOneOff)
+        {
+            throw new DomainRuleException("A monthly budget can't become a one-off.");
+        }
+
+        OneOff = oneOff;
+    }
+
+    /// <summary>
+    /// Saves up for a one-off budget in <paramref name="goal"/>.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    /// <exception cref="DomainRuleException">It's a monthly budget, or the goal belongs to another user.</exception>
+    public void LinkSavingsGoal(SavingsGoal goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        if (!IsOneOff)
+        {
+            throw new DomainRuleException("Only a one-off budget can be saved up for in a goal.");
+        }
+
+        if (goal.UserId != UserId)
+        {
+            throw new DomainRuleException("A budget can only be saved up for in its owner's own goals.");
+        }
+
+        SavingsGoalId = goal.Id;
+    }
+
+    /// <summary>
+    /// Stops saving up for it in a goal. The goal stays as it is.
+    /// </summary>
+    public void UnlinkSavingsGoal() => SavingsGoalId = null;
+
+    /// <summary>
+    /// Whether spending on <paramref name="day"/> counts towards it as a one-off budget, see
+    /// <see cref="OneOffBudgetDetails.Counts"/>. Never for a monthly one.
+    /// </summary>
+    /// <param name="day">The day, where the user is.</param>
+    public bool CountsOn(DateOnly day) => IsOneOff && OneOff.Counts(day);
+
+    /// <summary>
+    /// The limit for <paramref name="month"/>, null before the budget's first month and for a one-off budget.
     /// </summary>
     /// <param name="month">The month to look at.</param>
     public decimal? LimitFor(BudgetMonth month)

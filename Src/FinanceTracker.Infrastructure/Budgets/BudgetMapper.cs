@@ -25,7 +25,7 @@ internal static class BudgetMapper
             Name = budget.Name,
             TagIds = budget.TagIds.ToList(),
             RolloverMode = Enum.Parse<RolloverMode>(budget.RolloverMode.ToString()),
-            MonthlyLimit = budget.LimitFor(currentMonth) ?? budget.Limits[^1].Amount,
+            MonthlyLimit = MonthlyLimitOf(budget, currentMonth),
             Limits = budget.Limits.Select(static x => new BudgetLimit { From = x.From, Amount = x.Amount }).ToList(),
             SharedBy = sharing?.SharedBy,
             CanChange = sharing?.CanChange ?? true,
@@ -39,6 +39,22 @@ internal static class BudgetMapper
             BelongsToHouseholdMemberId = budget.BelongsToHouseholdMemberId,
             IsInView = isInView
         };
+
+    /// <summary>
+    /// A monthly budget's limit for <paramref name="currentMonth"/>, or its first one's when it starts later. Nothing
+    /// for a one-off budget, which has a total instead.
+    /// </summary>
+    /// <param name="budget">The budget.</param>
+    /// <param name="currentMonth">The current month.</param>
+    private static decimal MonthlyLimitOf(DomainBudget budget, BudgetMonth currentMonth)
+    {
+        if (budget.IsOneOff)
+        {
+            return 0;
+        }
+
+        return budget.LimitFor(currentMonth) ?? budget.Limits[^1].Amount;
+    }
 
     public static BudgetStatus ToContract(DomainBudget budget, BudgetMonthResult result,
         BudgetSharing? sharing = null) => new()

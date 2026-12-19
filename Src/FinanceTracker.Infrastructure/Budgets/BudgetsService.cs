@@ -71,10 +71,16 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
 
-        List<VisibleItem<DomainBudget>> running = visible
-            .Where(x => x.Item.FirstMonth <= target)
+        List<VisibleItem<DomainBudget>> inView = visible
             .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x.Item, justMe, x.IsOwn))
             .ToList();
+
+        // One-off budgets have no months, they only keep what they count out of these when asked to
+        List<VisibleItem<DomainBudget>> running = inView
+            .Where(x => !x.Item.IsOneOff && x.Item.FirstMonth <= target)
+            .ToList();
+
+        OneOffBudgetKeepOut keepOut = new(inView.Select(static x => x.Item));
 
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, running, cancellationToken);
 
@@ -92,14 +98,18 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<BudgetStatus> statuses = running
             .Select(x => BudgetMapper.ToContract(x.Item,
                 BudgetCalculator.ForMonth(x.Item, spending[x.Item.Id].Transactions, target, timeZone, today,
-                    calendar, spending[x.Item.Id].ShownCopies, moves)!,
+                    calendar, spending[x.Item.Id].ShownCopies, moves, keepOut)!,
                 sharing[x.Item.Id]))
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        // What's left unbudgeted is theirs, from their own spending and budgets. It's only the month's, so no budget
-        // is passed to reach further back
-        List<DomainBudget> own = running.Where(static x => x.IsOwn).Select(static x => x.Item).ToList();
+        // What's left unbudgeted is theirs, from their own spending and budgets, one-off budgets covering what they
+        // count. It's only the month's, so no budget is passed to reach further back
+        List<DomainBudget> own = inView
+            .Where(x => x.IsOwn && (x.Item.IsOneOff || x.Item.FirstMonth <= target))
+            .Select(static x => x.Item)
+            .ToList();
+
         List<BankTransaction> ownSpending =
             await LoadTransactionsAsync(context, OwnTransactions(context), [], target, calendar, cancellationToken);
 
@@ -129,9 +139,11 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        // Their own and those shared with them, whichever view they chose, so any can be picked. Names are
-        // encrypted, so they're ordered once decrypted
-        List<VisibleItem<DomainBudget>> budgets = await VisibleAsync(context, cancellationToken);
+        // Their own monthly budgets and those shared with them, whichever view they chose, so any can be picked. Names
+        // are encrypted, so they're ordered once decrypted
+        List<VisibleItem<DomainBudget>> budgets = (await VisibleAsync(context, cancellationToken))
+            .Where(static x => !x.Item.IsOneOff)
+            .ToList();
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, budgets, cancellationToken);
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
@@ -267,6 +279,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
         VisibleItem<DomainBudget> from = ChangeableIn(visible, move.FromBudgetId);
         VisibleItem<DomainBudget> to = ChangeableIn(visible, move.ToBudgetId);
+
+        if (from.Item.IsOneOff || to.Item.IsOneOff)
+        {
+            throw new DomainRuleException(
+                "Money can't be moved to or from a one-off budget, change its total instead.");
+        }
 
         // Only this month, the months before stay as they were
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);

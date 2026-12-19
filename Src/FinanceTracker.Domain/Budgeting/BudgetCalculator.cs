@@ -8,6 +8,7 @@ namespace FinanceTracker.Domain.Budgeting;
 /// Works out how budgets are doing from the user's transactions, nothing about spending is stored. A
 /// <see cref="BudgetMonth"/> is the user's period named after that month, from pay to pay or a calendar month, see
 /// <see cref="PayCalendar"/>, so past months are worked out the same way as the current one.
+/// A one-off budget is worked out over its own days instead.
 /// </summary>
 public static class BudgetCalculator
 {
@@ -25,15 +26,24 @@ public static class BudgetCalculator
     /// there are none.</param>
     /// <param name="moves">Money moved to and from the budget, see <see cref="BudgetMove"/>. Each month's is added to or
     /// taken from what it has, and rolls over with the rest. None when there are none.</param>
+    /// <param name="keepOut">What one-off budgets keep out of monthly ones, see <see cref="OneOffBudgetKeepOut"/>. None
+    /// when not given.</param>
     /// <returns>Null before the budget's first month.</returns>
+    /// <exception cref="ArgumentException">It's a one-off budget, see <see cref="ForOneOff"/>.</exception>
     public static BudgetMonthResult? ForMonth(Budget budget, IEnumerable<BankTransaction> transactions,
         BudgetMonth month, TimeZoneInfo timeZone, DateOnly today, PayCalendar calendar,
-        IReadOnlyDictionary<Guid, Guid>? shownCopies = null, IEnumerable<BudgetMove>? moves = null)
+        IReadOnlyDictionary<Guid, Guid>? shownCopies = null, IEnumerable<BudgetMove>? moves = null,
+        OneOffBudgetKeepOut? keepOut = null)
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(transactions);
         ArgumentNullException.ThrowIfNull(timeZone);
         ArgumentNullException.ThrowIfNull(calendar);
+
+        if (budget.IsOneOff)
+        {
+            throw new ArgumentException("A one-off budget has no months, see ForOneOff.", nameof(budget));
+        }
 
         if (month < budget.FirstMonth)
         {
@@ -41,7 +51,9 @@ public static class BudgetCalculator
         }
 
         IReadOnlyDictionary<Guid, Guid> shownAs = shownCopies ?? new Dictionary<Guid, Guid>();
-        Func<BankTransaction, decimal> amountOf = x => budget.AmountOf(x, CountsOn(x, shownAs));
+        OneOffBudgetKeepOut keptOut = keepOut ?? OneOffBudgetKeepOut.None;
+        Func<BankTransaction, decimal> amountOf = x =>
+            keptOut.AmountFor(budget, x, CountsOn(x, shownAs), x.OccurredAt.LocalDayIn(timeZone));
 
         Dictionary<BudgetMonth, List<BankTransaction>> byMonth = transactions
             .Where(x => budget.Covers(x, CountsOn(x, shownAs)))
@@ -77,13 +89,69 @@ public static class BudgetCalculator
     }
 
     /// <summary>
+    /// How <paramref name="budget"/> is doing on <paramref name="today"/>.
+    /// </summary>
+    /// <param name="budget">A one-off budget.</param>
+    /// <param name="transactions">The user's transactions, at least those from the day it counts from to its
+    /// last.</param>
+    /// <param name="timeZone">Where the user is, so a transaction falls on the day it was where they are.</param>
+    /// <param name="today">Today where the user is, for the pace.</param>
+    /// <param name="shownCopies">The hidden copies of merged joint accounts in the transactions, by hidden copy, each
+    /// with its shown copy, see <see cref="ForMonth"/>. None when there are none.</param>
+    /// <exception cref="ArgumentException">It's a monthly budget, see <see cref="ForMonth"/>.</exception>
+    public static OneOffBudgetResult ForOneOff(Budget budget, IEnumerable<BankTransaction> transactions,
+        TimeZoneInfo timeZone, DateOnly today, IReadOnlyDictionary<Guid, Guid>? shownCopies = null)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        ArgumentNullException.ThrowIfNull(transactions);
+        ArgumentNullException.ThrowIfNull(timeZone);
+
+        if (!budget.IsOneOff)
+        {
+            throw new ArgumentException("A monthly budget is worked out by month, see ForMonth.", nameof(budget));
+        }
+
+        OneOffBudgetDetails oneOff = budget.OneOff;
+        IReadOnlyDictionary<Guid, Guid> shownAs = shownCopies ?? new Dictionary<Guid, Guid>();
+
+        decimal all = 0;
+        decimal before = 0;
+        decimal pending = 0;
+        foreach (BankTransaction transaction in transactions)
+        {
+            DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+            if (!oneOff.Counts(day))
+            {
+                continue;
+            }
+
+            decimal amount = budget.AmountOf(transaction, CountsOn(transaction, shownAs));
+            all += amount;
+            if (day < oneOff.StartsOn)
+            {
+                before += amount;
+            }
+
+            if (transaction.IsPending)
+            {
+                pending += amount;
+            }
+        }
+
+        int daysIn = Math.Clamp(today.DayNumber - oneOff.StartsOn.DayNumber + 1, 0, oneOff.Days);
+
+        return new OneOffBudgetResult(oneOff.Total, Math.Max(0, -all), Math.Max(0, -before), -pending, daysIn,
+            oneOff.Days);
+    }
+
+    /// <summary>
     /// Money out in <paramref name="month"/> that none of <paramref name="budgets"/> cover, so nothing goes unseen,
     /// less refunds. A transaction is covered when a budget covers its account and has no tags, otherwise by the tags
-    /// of the budgets that cover its account, only the parts carrying them when it's split. Untagged money in could be
-    /// income or a refund, so only what the bank calls a purchase counts, see <see cref="BankTransaction.IsRefund"/>.
-    /// Never below nothing.
+    /// of the budgets that cover its account, only the parts carrying them when it's split. A one-off budget covers
+    /// it only on a day it counts. Untagged money in could be income or a refund, so only what the bank calls a
+    /// purchase counts, see <see cref="BankTransaction.IsRefund"/>. Never below nothing.
     /// </summary>
-    /// <param name="budgets">The user's budgets.</param>
+    /// <param name="budgets">The user's budgets, monthly and one-off.</param>
     /// <param name="transactions">The user's transactions, at least those in the month.</param>
     /// <param name="month">The month to work out.</param>
     /// <param name="timeZone">Where the user is, so a transaction falls in the month it was where they are.</param>
@@ -96,27 +164,43 @@ public static class BudgetCalculator
         ArgumentNullException.ThrowIfNull(timeZone);
         ArgumentNullException.ThrowIfNull(calendar);
 
-        List<Budget> running = budgets
-            .Where(x => month >= x.FirstMonth && !x.CoversNothing)
+        List<Budget> covering = budgets
+            .Where(static x => !x.CoversNothing)
+            .Where(x => x.IsOneOff || month >= x.FirstMonth)
             .ToList();
 
-        decimal net = transactions
-            .Where(static x => x.CountsAsIncomeOrSpending && (x.Amount < 0 || x.IsRefund))
-            .Where(x => MonthOf(x.OccurredAt.LocalDayIn(timeZone), calendar) == month)
-            .Sum(x => x.Amount - Budgeted(running, x));
+        decimal net = 0;
+        foreach (BankTransaction transaction in transactions)
+        {
+            if (!transaction.CountsAsIncomeOrSpending || (transaction.Amount >= 0 && !transaction.IsRefund))
+            {
+                continue;
+            }
+
+            DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+            if (MonthOf(day, calendar) != month)
+            {
+                continue;
+            }
+
+            net += transaction.Amount - Budgeted(covering, transaction, day);
+        }
 
         return Math.Max(0, -net);
     }
 
     /// <summary>
     /// How much of <paramref name="transaction"/> any of <paramref name="budgets"/> cover: all of it when one covers
-    /// its account without tags, otherwise what's under the tags of those covering its account.
+    /// its account without tags, otherwise what's under the tags of those covering its account. A one-off budget
+    /// only covers it on a day it counts.
     /// </summary>
-    /// <param name="budgets">The budgets running in its month.</param>
+    /// <param name="budgets">The monthly budgets running in its month, and the one-off budgets.</param>
     /// <param name="transaction">The transaction to check.</param>
-    private static decimal Budgeted(List<Budget> budgets, BankTransaction transaction)
+    /// <param name="day">The day it was, where the user is.</param>
+    private static decimal Budgeted(List<Budget> budgets, BankTransaction transaction, DateOnly day)
     {
         List<Budget> onItsAccount = budgets
+            .Where(x => !x.IsOneOff || x.CountsOn(day))
             .Where(x => x.AccountIds.Count == 0 || x.AccountIds.Contains(transaction.AccountId))
             .ToList();
 

@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
@@ -165,6 +166,47 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
             await Assert.That(stored).StartsWith("1:");
             await Assert.That(connection.SyncPaused).IsTrue();
         }
+    }
+
+    [Test]
+    public async Task OneOffBudget_IsEncryptedAndRoundTrips()
+    {
+        // Arrange
+        OneOffBudgetDetails details = new(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14),
+            new DateOnly(2026, 2, 1), 1500m, true);
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId =>
+                new Budget(userId, "Trip", [], [Guid.NewGuid()], details)));
+
+        // Act
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        string stored = await context.Database
+            .SqlQueryRaw<string>("SELECT \"OneOff_Total\" AS \"Value\" FROM \"Budgets\"")
+            .SingleAsync(CancellationToken);
+        Budget trip = await context.Budgets.SingleAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(stored).DoesNotContain("1500");
+            await Assert.That(stored).StartsWith("1:");
+            await Assert.That(trip.OneOff).IsEqualTo(details);
+        }
+    }
+
+    [Test]
+    public async Task MonthlyBudget_ReadsBackWithoutAOneOff()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.BudgetScenario.WithBudget("monthly", Username));
+
+        // Act
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        Budget monthly = await context.Budgets.SingleAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(monthly.IsOneOff).IsFalse();
     }
 
     [Test]

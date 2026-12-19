@@ -12,14 +12,14 @@ namespace FinanceTracker.Contracts.Services;
 public interface IBudgetsService
 {
     /// <summary>
-    /// How the user's budgets are doing in a month, past, current or future, with what no budget covers. A budget
-    /// that hadn't started by then isn't included.
+    /// How the user's monthly budgets are doing in a month, past, current or future, with what no budget covers. A
+    /// budget that hadn't started by then isn't included, nor are one-off budgets, which have no months.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The year or month is out of range.</exception>
     Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken);
 
     /// <summary>
-    /// All of the user's budgets, by name.
+    /// All of the user's monthly budgets, by name. One-off budgets aren't included.
     /// </summary>
     IAsyncEnumerable<Budget> GetBudgetsAsync(CancellationToken cancellationToken);
 
