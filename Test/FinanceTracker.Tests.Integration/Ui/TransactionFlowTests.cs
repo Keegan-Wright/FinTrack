@@ -199,8 +199,12 @@ public class TransactionFlowTests : UiTestBase
         await Button(page, "OK").ClickAsync();
         await Assertions.Expect(Dialog(page)).ToBeHiddenAsync();
         await Button(page, "Coffee runs").ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Pin to the dashboard" })
-            .ClickAsync();
+
+        // Waiting for the pin to be saved, leaving the page sooner would cancel it
+        ILocator pin = page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Pin to the dashboard" });
+        await page.RunAndWaitForResponseAsync(() => pin.ClickAsync(),
+            response => response.Request.Method == "PUT" && response.Url.EndsWith("/pin", StringComparison.Ordinal));
+
         await GoToAsync(page, "/");
         await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Coffee runs" }).ClickAsync();
 
