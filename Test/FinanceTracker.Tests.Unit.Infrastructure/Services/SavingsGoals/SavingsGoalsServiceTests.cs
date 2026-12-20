@@ -258,6 +258,32 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task DeleteSavingsGoalAsync_SavedInForAOneOffBudget_UnlinksItSoItStillLoads()
+    {
+        // Arrange
+        await Scenario.Do(s => s.UserScenario.WithUser(Username))
+            .Do(s => s.ClassificationScenario.WithClassification("holiday", Username, "Holiday"))
+            .Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username))
+            .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId =>
+                new Domain.Budgeting.Budget(userId, "Trip away", [Scenario.ClassificationMappings["holiday"]], [],
+                    new Domain.Budgeting.OneOffBudgetDetails(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14),
+                        new DateOnly(2026, 6, 1), 1500m, false))));
+        await using (FinanceTrackerContext linking = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            DomainSavingsGoal goal = await linking.SavingsGoals.SingleAsync(CancellationToken);
+            (await linking.Budgets.SingleAsync(CancellationToken)).LinkSavingsGoal(goal, new DateOnly(2026, 3, 15));
+            await linking.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await BuildSubject(Username).DeleteSavingsGoalAsync(Scenario.SavingsGoalMappings["fund"], CancellationToken);
+
+        // Assert, loading checks its integrity tag
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        await Assert.That((await context.Budgets.SingleAsync(CancellationToken)).SavingsGoalId).IsNull();
+    }
+
+    [Test]
     public async Task DeleteSavingsGoalAsync_WhenNotFound_ReturnsFalse()
     {
         // Arrange

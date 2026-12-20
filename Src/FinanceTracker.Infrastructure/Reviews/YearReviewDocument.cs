@@ -53,6 +53,12 @@ public sealed class YearReviewDocument : FinTrackDocument
                 column.Item().Component(new PdfSection("Net worth", "At the end of each month", ComposeNetWorth));
             }
 
+            if (_year.OneOffBudgets.Count > 0)
+            {
+                column.Item().Component(new PdfSection("Trips and projects", "Ended in this year, over all their days",
+                    ComposeOneOffBudgets));
+            }
+
             if (_year.GoalsReached.Count > 0 || _year.DebtsCleared.Count > 0)
             {
                 // A short list, kept whole rather than split over a page
@@ -204,6 +210,19 @@ public sealed class YearReviewDocument : FinTrackDocument
             table.Cell().TableCell().AlignRight().Text(Money(point.NetWorth));
         }
     });
+
+    /// <summary>
+    /// The one-off budgets that ended and how each went.
+    /// </summary>
+    private void ComposeOneOffBudgets(IContainer container)
+    {
+        List<OneOffBudgetsTableRow> rows =
+        [
+            .. _year.OneOffBudgets.Select(static x =>
+                new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Left))
+        ];
+        container.Component(new OneOffBudgetsTable(rows));
+    }
 
     /// <summary>
     /// The goals reached and debts paid off.

@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
 using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
@@ -36,6 +37,10 @@ public class BudgetsPageTests : ComponentTestBase
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Classification>());
 
+        ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+        savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+        Services.AddSingleton(savingsGoalsService);
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
@@ -46,6 +51,9 @@ public class BudgetsPageTests : ComponentTestBase
         Services.AddSingleton<IValidator<MoveBudgetMoney>>(new MoveBudgetMoneyValidator());
 
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Budget>());
+        _budgetsService.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Budget>());
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         _budgetsService.GetAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<BudgetAccount>());
         _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>()).Returns(Overview(3, current: true));
@@ -324,6 +332,80 @@ public class BudgetsPageTests : ComponentTestBase
             await Assert.That(cut.FindAll("[aria-label='Undo Fun to Groceries']")).IsEmpty();
         }
     }
+
+    [Test]
+    public async Task Render_NoOneOffs_HasNoSectionForThem()
+    {
+        // Act
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).DoesNotContain("Trips and projects");
+    }
+
+    [Test]
+    public async Task Render_OneOffs_ListsEndedOnesApart()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            OneOff("Spain", OneOffBudgetState.Running, new DateOnly(2026, 3, 10), new DateOnly(2026, 3, 20)),
+            OneOff("Wales", OneOffBudgetState.Ended, new DateOnly(2026, 1, 2), new DateOnly(2026, 1, 4))
+        ]);
+
+        // Act
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Assert
+        AngleSharp.Dom.IElement ended = cut.Find("details.ft-budgets-ended");
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Trips and projects");
+            await Assert.That(ended.HasAttribute("open")).IsFalse();
+            await Assert.That(ended.QuerySelector("summary")!.TextContent).IsEqualTo("Ended (1)");
+            await Assert.That(ended.TextContent).Contains("Wales");
+            await Assert.That(ended.TextContent).DoesNotContain("Spain");
+        }
+    }
+
+    [Test]
+    public async Task DeleteOneOff_Confirmed_DeletesItAndLoadsThemAgain()
+    {
+        // Arrange
+        OneOffBudgetStatus spain = OneOff("Spain", OneOffBudgetState.Running, new DateOnly(2026, 3, 10),
+            new DateOnly(2026, 3, 20));
+        List<OneOffBudgetStatus> noneLeft = [];
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([spain], noneLeft);
+        IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<BudgetsPage> cut = RenderPage();
+
+        // Act
+        Task choosing = await RowMenu.StartAsync(cut, popovers, "Spain", "Delete");
+        await RowMenu.ConfirmAsync(dialogs, "Delete");
+        await choosing;
+
+        // Assert
+        cut.WaitForState(() => !cut.Markup.Contains("Trips and projects"));
+        await _budgetsService.Received(1).DeleteBudgetAsync(spain.BudgetId, Arg.Any<CancellationToken>());
+    }
+
+    private static OneOffBudgetStatus OneOff(string name, OneOffBudgetState state, DateOnly startsOn,
+        DateOnly endsOn) => new()
+    {
+        BudgetId = Guid.NewGuid(),
+        Name = name,
+        State = state,
+        StartsOn = startsOn,
+        EndsOn = endsOn,
+        CountsFrom = startsOn,
+        Total = 500m,
+        Spent = 100m,
+        Remaining = 400m,
+        OnPace = true
+    };
 
     private void PaidFromPayToPay()
     {

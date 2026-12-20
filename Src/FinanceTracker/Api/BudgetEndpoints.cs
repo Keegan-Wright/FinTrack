@@ -15,7 +15,7 @@ public static class BudgetEndpoints
     {
         /// <summary>
         /// <see cref="IBudgetsService"/> at <see cref="ApiRoutes.Budgets"/>. Ids that don't exist or aren't the user's,
-        /// and tags that aren't theirs, answer 404.
+        /// and tags that aren't theirs, answer 404. Making a savings goal with a name that's taken answers 409.
         /// </summary>
         public RouteGroupBuilder MapBudgetEndpoints()
         {
@@ -30,6 +30,13 @@ public static class BudgetEndpoints
             budgets.MapGet(string.Empty, (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetBudgetsAsync(cancellationToken));
 
+            budgets.MapGet("one-off", (IBudgetsService service, CancellationToken cancellationToken) =>
+                service.GetOneOffBudgetsAsync(cancellationToken));
+
+            budgets.MapGet("one-off/status", async Task<Ok<List<OneOffBudgetStatus>>> (IBudgetsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetOneOffStatusesAsync(cancellationToken)));
+
             budgets.MapGet("accounts", (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetAccountsAsync(cancellationToken));
 
@@ -40,12 +47,14 @@ public static class BudgetEndpoints
             budgets.MapPost(string.Empty, async Task<Ok<Budget>> (SaveBudget request, IBudgetsService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.AddBudgetAsync(request, cancellationToken)))
-                .Validated<SaveBudget>();
+                .Validated<SaveBudget>()
+                .ConflictWhenNameTaken();
 
             budgets.MapPut("{id:guid}", async Task<Ok<Budget>> (Guid id, SaveBudget request, IBudgetsService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.UpdateBudgetAsync(id, request, cancellationToken)))
-                .Validated<SaveBudget>();
+                .Validated<SaveBudget>()
+                .ConflictWhenNameTaken();
 
             budgets.MapGet("moves", (IBudgetsService budgetsService, CancellationToken cancellationToken) =>
                 budgetsService.GetMovesAsync(cancellationToken));

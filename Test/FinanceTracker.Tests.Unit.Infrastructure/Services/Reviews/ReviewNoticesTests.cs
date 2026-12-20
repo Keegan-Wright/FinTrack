@@ -49,7 +49,8 @@ public class ReviewNoticesTests : InfrastructureTestBase
                 "monthly-review:20261001", "October: £20.00 under budget, net worth up £1,050.00",
                 "Your October review is ready",
                 "£2,400.00 came in and £2,100.00 went out. 1 thing is worth a look.", "MonthlyReview?month=2026-10",
-                Arg.Is<NotificationExtras>(x => IsReviewPdf(x) && x.Figures.Count > 0 && x.Data != null),
+                Arg.Is<NotificationExtras>(x => IsReviewPdf(x) && x.Data != null &&
+                    x.Figures.Any(f => f.Label == "Garden" && f.Value == "£645.50 of £600.00 spent, £45.50 over")),
                 Arg.Any<CancellationToken>());
         }
     }

@@ -34,16 +34,35 @@ public class SaveBudget
     public bool CountsTransfersOut { get; set; }
 
     /// <summary>
-    /// How much can be spent each month, from the current month on.
+    /// How much can be spent each month, from the current month on. Not used for a one-off budget.
     /// </summary>
     [Description("How much can be spent each month, from the current month on")]
     public decimal MonthlyLimit { get; set; }
 
     /// <summary>
-    /// What it carries from one month into the next.
+    /// What it carries from one month into the next. Not used for a one-off budget.
     /// </summary>
     [Description("What the budget carries from one month into the next")]
     public RolloverMode RolloverMode { get; set; } = RolloverMode.None;
+
+    /// <summary>
+    /// Its days and total for a one-off budget, null for a monthly one. A budget stays the kind it was made as.
+    /// </summary>
+    [Description("The days and total of a one-off budget, null for a monthly one")]
+    public OneOffBudget? OneOff { get; set; }
+
+    /// <summary>
+    /// The savings goal a one-off budget is saved up for in, null for none. It's aimed at having the total by the first
+    /// day. Only its owner can change it, it's left as it is when someone it's shared with saves it.
+    /// </summary>
+    [Description("The savings goal a one-off budget is saved up for in, null for none")]
+    public Guid? SavingsGoalId { get; set; }
+
+    /// <summary>
+    /// Whether to make a savings goal named after a one-off budget to save up for it in.
+    /// </summary>
+    [Description("Whether to make a savings goal named after a one-off budget to save up for it in")]
+    public bool CreateSavingsGoal { get; set; }
 
     /// <summary>
     /// The household member the budget belongs to, null for the household as a whole. Only its owner can change

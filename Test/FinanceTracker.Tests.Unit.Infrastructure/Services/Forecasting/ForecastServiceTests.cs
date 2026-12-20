@@ -41,6 +41,7 @@ public class ForecastServiceTests : InfrastructureTestBase
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => _goals.ToAsyncEnumerable());
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => _debts.ToAsyncEnumerable());
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
     }
@@ -144,6 +145,40 @@ public class ForecastServiceTests : InfrastructureTestBase
             .ToList();
         await Assert.That(january.Select(static x => (x.Name, x.Kind))).IsEquivalentTo(
             [("GYM", ForecastItemKind.StandingOrder), ("LANDLORD", ForecastItemKind.Bill)]);
+    }
+
+    [Test]
+    public async Task GetForecastAsync_OneOffBudgets_SpreadsWhatsLeftOverTheirDaysAhead()
+    {
+        // Arrange, one running with 5 days left, one to come, then those with nothing to add
+        await SeedAsync();
+        DateOnly later = new(2027, 1, 10);
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            OneOff("Running", OneOffBudgetState.Running, Today.AddDays(-5), Today.AddDays(4), remaining: 100m),
+            OneOff("To come", OneOffBudgetState.Upcoming, later, later.AddDays(9), remaining: 500m),
+            OneOff("Over", OneOffBudgetState.Running, Today.AddDays(-5), Today.AddDays(4), remaining: -20m),
+            OneOff("Ended", OneOffBudgetState.Ended, Today.AddDays(-9), Today.AddDays(-2), remaining: 60m),
+            OneOff("Next year", OneOffBudgetState.Upcoming, Today.AddMonths(8), Today.AddMonths(9), remaining: 900m)
+        ]);
+        _budgetsService.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => AsyncEnumerable.Empty<Budget>());
+
+        // Act
+        CashFlowForecast forecast = await BuildSubject().GetForecastAsync(CancellationToken);
+
+        // Assert
+        List<(string Name, decimal Amount)> spent = forecast.Days.SelectMany(static x => x.Items)
+            .Where(static x => x.Kind == ForecastItemKind.Budget)
+            .Select(static x => (x.Name, x.Amount))
+            .ToList();
+        using (Assert.Multiple())
+        {
+            await Assert.That(spent.Count(static x => x == ("Running", -20m))).IsEqualTo(5);
+            await Assert.That(spent.Count(static x => x == ("To come", -50m))).IsEqualTo(10);
+            await Assert.That(spent).Count().IsEqualTo(15);
+            await Assert.That(forecast.Days[^1].Balance).IsEqualTo(400m);
+        }
     }
 
     [Test]
@@ -492,6 +527,13 @@ public class ForecastServiceTests : InfrastructureTestBase
             await Assert.That(result.After.SurplusPerMonth).IsEqualTo(result.Before.SurplusPerMonth);
         }
     }
+
+    private static OneOffBudgetStatus OneOff(string name, OneOffBudgetState state, DateOnly startsOn,
+        DateOnly endsOn, decimal remaining) => new()
+    {
+        BudgetId = Guid.NewGuid(), Name = name, State = state, StartsOn = startsOn, EndsOn = endsOn,
+        Total = 1_000m, Remaining = remaining
+    };
 
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))

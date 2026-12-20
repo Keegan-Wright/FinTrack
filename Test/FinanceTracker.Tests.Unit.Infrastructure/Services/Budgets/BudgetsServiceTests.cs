@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
@@ -9,6 +10,7 @@ using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
@@ -416,5 +418,5 @@ public class BudgetsServiceTests : InfrastructureTestBase
 
     private BudgetsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>());
 }

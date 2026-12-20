@@ -42,6 +42,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             {
                 Budgets = [new BudgetStatus { BudgetId = FoodId, Name = "Food", Limit = 350m, CarriedIn = 50m }]
             });
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
@@ -93,6 +94,43 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
                 .IsEquivalentTo(allocation.Lines.Select(static x => x.Id));
             await Assert.That(await context.PaydayAllocations.AnyAsync(CancellationToken)).IsFalse();
         }
+    }
+
+    [Test]
+    [Arguments(OneOffBudgetState.Upcoming, true, 250)]
+    [Arguments(OneOffBudgetState.Ended, true, 0)]
+    [Arguments(OneOffBudgetState.Ended, false, 40)]
+    public async Task GetAllocationAsync_GoalSavingForAOneOffBudget_AsksWhatItNeedsUntilItStarts(
+        OneOffBudgetState state, bool stillAimedAtIt, decimal expected)
+    {
+        // Arrange, a goal putting in 40 a month of its own, 250 needed for the trip before it starts
+        await SeedWithPayAsync();
+        await SyncPayAsync();
+        DateOnly startsOn = new(2026, 10, 1);
+        Guid fundId = Guid.NewGuid();
+        _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
+        {
+            new SavingsGoal
+            {
+                Id = fundId, Name = "Trip fund", MonthlyContribution = 40m, Target = 1_000m,
+                TargetDate = startsOn.AddYears(stillAimedAtIt ? 0 : 1).ToDateTime(TimeOnly.MinValue)
+            }
+        }.ToAsyncEnumerable());
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new OneOffBudgetStatus
+            {
+                Name = "Trip away", State = state, StartsOn = startsOn, EndsOn = startsOn.AddDays(6),
+                SavingsGoalId = fundId, SetAsidePerMonth = state == OneOffBudgetState.Upcoming ? 250m : 0m
+            }
+        ]);
+
+        // Act
+        YourPaydayAllocation allocation = await BuildSubject().GetAllocationAsync(CancellationToken);
+
+        // Assert
+        await Assert.That(allocation.Payday!.Lines.Single(static x => x.Kind == AllocationLineKind.SavingsGoal).Asked)
+            .IsEqualTo(expected);
     }
 
     [Test]

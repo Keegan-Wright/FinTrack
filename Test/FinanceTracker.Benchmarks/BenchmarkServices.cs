@@ -6,6 +6,7 @@ using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Reports;
+using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using FinanceTracker.Tests.Unit.Shared;
@@ -22,7 +23,8 @@ public sealed class BenchmarkServices
     {
         AccountScope accountScope = new(user);
         Accounts = new AccountService(user, contexts, NullLogger<AccountService>.Instance, accountScope);
-        Budgets = new BudgetsService(user, contexts, NullLogger<BudgetsService>.Instance, TimeProvider.System);
+        Budgets = new BudgetsService(user, contexts, NullLogger<BudgetsService>.Instance, TimeProvider.System,
+            new SavingsGoalsService(user, contexts, NullLogger<SavingsGoalsService>.Instance, TimeProvider.System));
         Reports = new ReportService(user, contexts, NullLogger<ReportService>.Instance, TimeProvider.System,
             accountScope);
         Transactions = new TransactionsService(user, contexts, NullLogger<TransactionsService>.Instance,

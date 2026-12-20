@@ -1,7 +1,8 @@
 @page "/MonthlyReview"
 @* A look back at a month, from pay to pay once the user's pay is followed (IPayPeriodsService). What came in and went
-   out against the month before and the average, what's worth a look, how budgets, goals, debts and net worth did,
-   bills that changed, the biggest spending and the payday allocation. Opens on the month just ended. *@
+   out against the month before and the average, what's worth a look, how budgets, trips that ended, goals,
+   debts and net worth did, bills that changed, the biggest spending and the payday allocation. Opens on the month just
+   ended. *@
 @using FinanceTracker.Client.Common.Modules
 @using FinanceTracker.Client.Components.Budgets
 @using FinanceTracker.Client.Components.PayPeriods
@@ -180,6 +181,13 @@
                 </ChildContent>
             </Section>
         </div>
+
+        @if (Review.OneOffBudgets.Count > 0)
+        {
+            <Section Title="Trips and projects" Caption="Those that ended this month, over all their days">
+                <ReviewOneOffBudgets Budgets="@Review.OneOffBudgets" Today="@Today"/>
+            </Section>
+        }
 
         <div class="ft-review__pair">
             <Section Title="Biggest spending" Caption="The five biggest amounts spent">

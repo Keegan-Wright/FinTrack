@@ -52,6 +52,8 @@ public class SearchServiceTests : InfrastructureTestBase
             new Contracts.Classifications.Classification { ClassificationId = Guid.NewGuid(), Tag = " " }));
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Budget { Id = Guid.NewGuid(), Name = "Groceries" }));
+        _budgetsService.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(Each(
+            new Budget { Id = Guid.NewGuid(), Name = "Spain" }));
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new SavingsGoal { Id = Guid.NewGuid(), Name = "New car" }));
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(Each(
@@ -88,6 +90,7 @@ public class SearchServiceTests : InfrastructureTestBase
             (SearchNameKind.Account, "Joint"),
             (SearchNameKind.Tag, "Holiday"),
             (SearchNameKind.Budget, "Groceries"),
+            (SearchNameKind.Budget, "Spain"),
             (SearchNameKind.SavingsGoal, "New car"),
             (SearchNameKind.Bill, "Council tax"),
             (SearchNameKind.Debt, "Car loan"),

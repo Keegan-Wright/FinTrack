@@ -228,6 +228,9 @@ public class CrossUserApiTests : IntegrationTestBase
             ["rules"] = await api.Get<IRulesService>().GetRulesAsync(CancellationToken).ToListAsync(CancellationToken),
             ["budgets"] = await api.Get<IBudgetsService>()
                 .GetBudgetsAsync(CancellationToken).ToListAsync(CancellationToken),
+            ["one-off budgets"] = await api.Get<IBudgetsService>()
+                .GetOneOffBudgetsAsync(CancellationToken).ToListAsync(CancellationToken),
+            ["one-off statuses"] = await api.Get<IBudgetsService>().GetOneOffStatusesAsync(CancellationToken),
             ["people"] = await api.Get<IHouseholdMemberService>()
                 .GetHouseholdMembersAsync(CancellationToken).ToListAsync(CancellationToken),
             ["events"] = await api.Get<ICalendarService>()

@@ -1,8 +1,10 @@
 using System.Net;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Contracts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -39,6 +41,77 @@ public class BudgetApiTests : IntegrationTestBase
             await Assert.That(month.Budgets.Single().Available).IsEqualTo(400m);
             await Assert.That(updated.MonthlyLimit).IsEqualTo(450m);
             await Assert.That(afterDelete).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task AddOneOffBudget_HasItsOwnFigures_AndStaysOutOfTheMonth()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        IBudgetsService service = api.Get<IBudgetsService>();
+        Classification holiday = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+        DateTime now = DateTime.Now;
+        DateOnly today = DateOnly.FromDateTime(now);
+        SaveBudget trip = new()
+        {
+            Name = "Spain",
+            TagIds = [holiday.ClassificationId],
+            OneOff = new OneOffBudget { StartsOn = today.AddDays(-1), EndsOn = today.AddDays(5), Total = 1500m }
+        };
+
+        // Act
+        Budget added = await service.AddBudgetAsync(trip, CancellationToken);
+        List<Budget> oneOffs = await service.GetOneOffBudgetsAsync(CancellationToken).ToListAsync(CancellationToken);
+        List<OneOffBudgetStatus> statuses = await service.GetOneOffStatusesAsync(CancellationToken);
+        BudgetMonthOverview month = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(oneOffs.Single().Id).IsEqualTo(added.Id);
+            await Assert.That(oneOffs.Single().OneOff!.EndsOn).IsEqualTo(today.AddDays(5));
+            await Assert.That(statuses.Single().State).IsEqualTo(OneOffBudgetState.Running);
+            await Assert.That(statuses.Single().Remaining).IsEqualTo(1500m);
+            await Assert.That(month.Budgets).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task OneOffBudget_SavedUpForInANewGoal_ThenTheGoalDeleted_KeepsTheBudget()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        ApiSession api = ApiFor(user);
+        IBudgetsService service = api.Get<IBudgetsService>();
+        ISavingsGoalsService goals = api.Get<ISavingsGoalsService>();
+        Classification holiday = await api.Get<IClassificationService>()
+            .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+        DateOnly startsOn = DateOnly.FromDateTime(DateTime.Now).AddMonths(4);
+        SaveBudget trip = new()
+        {
+            Name = "Trip away",
+            TagIds = [holiday.ClassificationId],
+            CreateSavingsGoal = true,
+            OneOff = new OneOffBudget { StartsOn = startsOn, EndsOn = startsOn.AddDays(6), Total = 800m }
+        };
+
+        // Act
+        Budget added = await service.AddBudgetAsync(trip, CancellationToken);
+        SavingsGoal goal = await goals.GetSavingsGoalsAsync(CancellationToken).SingleAsync(CancellationToken);
+        await Assert.ThrowsAsync<NameTakenException>(() => service.AddBudgetAsync(trip, CancellationToken));
+        await goals.DeleteSavingsGoalAsync(goal.Id, CancellationToken);
+        OneOffBudgetStatus kept = (await service.GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(added.SavingsGoalId).IsEqualTo(goal.Id);
+            await Assert.That(goal.Target).IsEqualTo(800m);
+            await Assert.That(kept.BudgetId).IsEqualTo(added.Id);
+            await Assert.That(kept.SavingsGoalId).IsNull();
         }
     }
 

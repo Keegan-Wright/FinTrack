@@ -1,7 +1,8 @@
 # Budgets
 
 A budget is a monthly limit on what you spend on something, like £400 a month on groceries. FinTrack counts what's
-spent against it and shows how much is left.
+spent against it and shows how much is left. For a trip or a project, a [one-off budget](#trips-and-projects) has one
+total over its own days instead.
 
 ![Budgets](../images/budget-moves-desktop.png)
 
@@ -42,3 +43,44 @@ Deleting a budget deletes the moves to and from it. The other budgets go back to
 
 A budget shared with you can only have money moved to or from it if you're allowed to change it. If someone moves
 money from a budget you can't see, its name shows as **Another budget**.
+
+## Trips and projects
+
+A one-off budget is for something that won't come round again, like a holiday or a new kitchen. It has a first day, a
+last day and one total. It never starts afresh or rolls over.
+
+![One-off budgets](../images/one-off-budgets-desktop.png)
+
+Press **New budget** and choose **One-off**. It covers tags, accounts or both, the same as a monthly budget, along with:
+
+- **Count spending from.** An earlier day than the first, so flights or a deposit paid ahead count towards the total.
+- **Keep its spending out of monthly budgets.** Meals on the trip then don't use up your eating out budget too.
+- **Savings goal.** Where you're saving up for it, see [below](#saving-up-for-one).
+
+They're listed under **Trips and projects**, whichever month you're looking at. While one's running it shows which day
+it's on and how its spending compares with a steady pace. One that's still to start says how many days are left and
+what you've paid ahead. Those that have ended are folded away under **Ended**, with how far under or over each went.
+
+Once one has ended, only its name and total can change. A budget can't be turned from monthly into one-off, or back.
+Money can't be moved to or from a one-off budget.
+
+### Saving up for one
+
+Choose one of your savings goals, or **Create a new goal** to make one named after the budget. The goal's target becomes
+the budget's total, by its first day. If the goal had a target of its own, this replaces it.
+
+The budget then shows what's saved, and what to put in each month to have the rest in time. Anything you've already paid
+ahead is taken off first. A savings goal line in your [payday allocation](payday-allocation.md) asks for that amount
+each payday until the budget starts, then for nothing. Give the goal a new target date and the line goes back to asking
+for the goal's own monthly amount.
+
+A goal can save for one budget that's still to start at a time. Only the budget's owner can choose its goal, and
+someone it's shared with doesn't see the goal.
+
+### Where else they show
+
+- **Notifications.** You're told when one that's running is nearly used up, over, or on pace to go over. Each is said
+  once for the whole budget.
+- **[Cash flow forecast](cash-flow-forecast.md).** What's left is spread over its days.
+- **[Monthly review](monthly-review.md).** The month and year it ended in say how it went.
+- **[Statement](your-data.md#statement).** Any with days in the period are listed.

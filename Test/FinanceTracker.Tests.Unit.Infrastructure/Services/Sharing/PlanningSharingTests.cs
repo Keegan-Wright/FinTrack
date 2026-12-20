@@ -141,6 +141,43 @@ public class PlanningSharingTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task ASharedOneOffBudget_AlexChangesItsTotal_KeepsSamsGoalAimedAtItAndOutOfAlexsSight()
+    {
+        // Arrange
+        DateOnly startsOn = DateOnly.FromDateTime(UtcClock.GetUtcNow().UtcDateTime).AddMonths(3);
+        SaveBudget trip = new()
+        {
+            Name = "Trip away",
+            TagIds = [Tag("groceries")],
+            CreateSavingsGoal = true,
+            OneOff = new OneOffBudget { StartsOn = startsOn, EndsOn = startsOn.AddDays(6), Total = 900m }
+        };
+        Budget budget = await Budgets(Sam).AddBudgetAsync(trip, CancellationToken);
+        await ShareAsync(SharedItemKind.Budget, budget.Id, ShareMode.AllowChanges);
+        OneOffBudgetStatus asAlex = (await Budgets(Alex).GetOneOffStatusesAsync(CancellationToken)).Single();
+
+        // Act
+        Budget saved = await Budgets(Alex).UpdateBudgetAsync(budget.Id, new SaveBudget
+        {
+            Name = "Trip away",
+            TagIds = [Tag("groceries")],
+            OneOff = new OneOffBudget { StartsOn = startsOn, EndsOn = startsOn.AddDays(6), Total = 1200m }
+        }, CancellationToken);
+
+        // Assert
+        OneOffBudgetStatus asSam = (await Budgets(Sam).GetOneOffStatusesAsync(CancellationToken)).Single();
+        SavingsGoal goal = await Goals(Sam).GetSavingsGoalsAsync(CancellationToken).SingleAsync(CancellationToken);
+        using (Assert.Multiple())
+        {
+            await Assert.That(asAlex.SavingsGoalName).IsNull();
+            await Assert.That(asAlex.Saved).IsEqualTo(0m);
+            await Assert.That(saved.SavingsGoalId).IsNull();
+            await Assert.That(asSam.SavingsGoalId).IsEqualTo(goal.Id);
+            await Assert.That(goal.Target).IsEqualTo(1200m);
+        }
+    }
+
+    [Test]
     public async Task ASharedBudget_ReadOnly_AlexCantMoveMoneyToOrFromIt()
     {
         // Arrange
@@ -432,7 +469,8 @@ public class PlanningSharingTests : InfrastructureTestBase
     private AccountScope Scope(string username) => new(CurrentUserFor(username));
 
     private BudgetsService Budgets(string username) =>
-        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, UtcClock);
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, UtcClock,
+            Goals(username));
 
     private SavingsGoalsService Goals(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<SavingsGoalsService>.Instance,

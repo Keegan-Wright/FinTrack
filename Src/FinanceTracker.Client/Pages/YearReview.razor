@@ -1,7 +1,7 @@
 @page "/YearInReview"
 @* A look back at a year, the calendar year or the UK tax year from 6 April. Money in and out month by month, the
-   biggest categories and month, what went on subscriptions, net worth through the year, and the goals reached and
-   debts paid off. Opens on the year so far. *@
+   biggest categories and month, what went on subscriptions, net worth through the year, the trips and projects
+   that ended, and the goals reached and debts paid off. Opens on the year so far. *@
 @using FinanceTracker.Client.Common.Modules
 @using FinanceTracker.Client.Components.Reviews
 @using FinanceTracker.Contracts.Api
@@ -136,6 +136,13 @@
                 </ChildContent>
             </Section>
         </div>
+
+        @if (Review.OneOffBudgets.Count > 0)
+        {
+            <Section Title="Trips and projects" Caption="Those that ended this year, over all their days">
+                <ReviewOneOffBudgets Budgets="@Review.OneOffBudgets" Today="@Today"/>
+            </Section>
+        }
 
         <div class="ft-year-review__pair">
             <Section Title="Net worth" Caption="@YearReviewText.NetWorthChange(Review.NetWorth)">

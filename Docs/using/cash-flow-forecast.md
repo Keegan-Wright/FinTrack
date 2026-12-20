@@ -86,7 +86,8 @@ on, a budget whose spending so far would take it over by the end of the month sa
 for £455.00**, in amber.
 
 You're notified once a month for each budget that's on pace to go over, unless it's already near its limit or over,
-which have notifications of their own. It's "A budget on pace to go over" under **Notifications**, **Settings**.
+which have notifications of their own. A [one-off budget](budgets.md#trips-and-projects) is compared with a steady pace
+over its own days, and you're notified once. It's "A budget on pace to go over" under **Notifications**, **Settings**.
 
 ## What's counted
 
@@ -97,6 +98,7 @@ which have notifications of their own. It's "A budget on pace to go over" under 
 | Bills | On each due day, the expected amount, until it's paid. One more than three days late is left out, as it may have moved or stopped. |
 | Standing orders and direct debits | The same, for any your bank lists that isn't a bill yet. |
 | Budgets | What's left of each spread evenly over the rest of its month. An overspent budget adds nothing. |
+| One-off budgets | What's left of each [trip or project](budgets.md#trips-and-projects) spread evenly over its days still to come. This is on top of your monthly budgets. |
 | Payday allocation | Each line moving money to another account, or somewhere FinTrack doesn't see, on each payday. This payday's lines that haven't moved yet go today. |
 
 A bill whose last payment was a move to another of your accounts, such as paying off your card, is forecast as a move.

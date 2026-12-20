@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218205736_EncryptBankConnectionSyncPaused";
+    public override string LastMigrationId => "20261218214038_OneOffBudgets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -388,6 +388,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
+                b.Property<Guid?>("SavingsGoalId")
+                    .HasColumnType("uuid");
+
                 b.PrimitiveCollection<Guid[]>("TagIds")
                     .IsRequired()
                     .HasColumnType("uuid[]");
@@ -397,6 +400,39 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "OneOff", "FinanceTracker.Domain.Budgeting.Budget.OneOff#OneOffBudgetDetails", b1 =>
+                    {
+                        b1.Property<string>("CountsFrom")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("OneOff_CountsFrom")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("EndsOn")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("OneOff_EndsOn")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("KeepsOutOfMonthly")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("OneOff_KeepsOutOfMonthly")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("StartsOn")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("OneOff_StartsOn")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Total")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("OneOff_Total")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+                    });
 
                 b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_limits", "FinanceTracker.Domain.Budgeting.Budget._limits#BudgetLimit", b1 =>
                     {
@@ -418,6 +454,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BelongsToHouseholdMemberId");
+
+                b.HasIndex("SavingsGoalId");
 
                 b.HasIndex("UserId");
 
@@ -4084,6 +4122,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
                     .WithMany()
                     .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.SavingsGoals.SavingsGoal", null)
+                    .WithMany()
+                    .HasForeignKey("SavingsGoalId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)

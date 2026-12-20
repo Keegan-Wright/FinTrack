@@ -3,7 +3,8 @@ using System.ComponentModel;
 namespace FinanceTracker.Contracts.Budgets;
 
 /// <summary>
-/// One of the user's budgets, a monthly limit on what its tags, accounts or both cover.
+/// One of the user's budgets, a monthly limit on what its tags, accounts or both cover, or one total over its own
+/// days, see <see cref="OneOff"/>.
 /// </summary>
 public class Budget
 {
@@ -52,7 +53,7 @@ public class Budget
     public RolloverMode RolloverMode { get; init; }
 
     /// <summary>
-    /// The limit for the current month.
+    /// The limit for the current month, 0 for a one-off budget.
     /// </summary>
     [Description("The limit for the current month")]
     public decimal MonthlyLimit { get; init; }
@@ -62,6 +63,18 @@ public class Budget
     /// </summary>
     [Description("Every limit the budget has had, oldest first")]
     public List<BudgetLimit> Limits { get; init; } = [];
+
+    /// <summary>
+    /// Its days and total when it's a one-off budget, null for a monthly one.
+    /// </summary>
+    [Description("The days and total of a one-off budget, null for a monthly one")]
+    public OneOffBudget? OneOff { get; init; }
+
+    /// <summary>
+    /// The savings goal a one-off budget is saved up for in, null for none. Only given to its owner.
+    /// </summary>
+    [Description("The savings goal a one-off budget is saved up for in, null for none")]
+    public Guid? SavingsGoalId { get; init; }
 
     /// <summary>
     /// The first and last name of whoever shares it with the user, null when it's their own.

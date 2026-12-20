@@ -52,6 +52,7 @@ public sealed class StatementBuilder : IStatementBuilder
     {
         // The budgets page's period for the month, from pay to pay once the user's pay is picked up
         BudgetMonthOverview budgets = await _budgetsService.GetMonthAsync(year, month, cancellationToken);
+        List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
         BillMonthOverview bills = await _billsService.GetMonthAsync(year, month, cancellationToken);
 
         // The period's days where the user is, as the instants transactions are stored in
@@ -88,6 +89,12 @@ public sealed class StatementBuilder : IStatementBuilder
             Tags = tags,
             Bills = bills,
             Budgets = budgets,
+            OneOffBudgets =
+            [
+                .. oneOffs
+                    .Where(x => x.StartsOn <= budgets.End && x.EndsOn >= budgets.Start)
+                    .OrderBy(static x => x.StartsOn)
+            ],
             SavingsGoals = savingsGoals,
             Debts = debts,
             Transactions = transactions

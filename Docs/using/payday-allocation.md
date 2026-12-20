@@ -30,7 +30,7 @@ line with its up and down arrows.
 | Line | What it asks for |
 |---|---|
 | Budget | Its limit, less anything carried over from last month. Turn on **Ask for the whole limit** to ignore what's carried over. |
-| Savings goal | Its monthly amount, nothing once it's reached. |
+| Savings goal | Its monthly amount, nothing once it's reached. One saving up for a [trip or project](budgets.md#saving-up-for-one) asks for what that still needs a month until it starts. |
 | Debt | Its monthly payment. |
 | Bills | The bills due from the account before the next payday. |
 | Yearly costs | What to put aside a month for your quarterly and yearly costs, see [Bills and yearly costs](bills-and-yearly-costs.md). |

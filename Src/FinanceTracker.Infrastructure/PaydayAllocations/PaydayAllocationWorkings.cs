@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
@@ -346,7 +348,7 @@ internal sealed class PaydayAllocationWorkings
         Dictionary<Guid, AllocationBudget> budgets = [];
         if (kinds.Contains(AllocationLineKind.Budget))
         {
-            Contracts.Budgets.BudgetMonthOverview month =
+            BudgetMonthOverview month =
                 await _budgetsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
             budgets = month.Budgets.ToDictionary(static x => x.BudgetId,
                 static x => new AllocationBudget(x.BudgetId, x.Name, x.Limit, x.CarriedIn));
@@ -355,10 +357,11 @@ internal sealed class PaydayAllocationWorkings
         Dictionary<Guid, AllocationGoal> goals = [];
         if (kinds.Contains(AllocationLineKind.SavingsGoal))
         {
+            List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
             goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToDictionaryAsync(
                 static x => x.Id,
-                static x => new AllocationGoal(x.Id, x.Name, x.MonthlyContribution,
-                    IsReached: x.Target > 0 && x.Saved >= x.Target),
+                x => new AllocationGoal(x.Id, x.Name, x.MonthlyContribution,
+                    IsReached: x.Target > 0 && x.Saved >= x.Target, SetAsideFor(x, oneOffs)),
                 cancellationToken: cancellationToken);
         }
 
@@ -383,6 +386,32 @@ internal sealed class PaydayAllocationWorkings
         }
 
         return new AllocationTargets(budgets, goals, debts, billsDue, yearlyCosts);
+    }
+
+    /// <summary>
+    /// What to put aside a month in a goal for the one-off budget it saves for, null when it asks its own monthly
+    /// amount. Nothing once the budget has started, so a trip that's over doesn't go on being saved for, unless the goal
+    /// has been given a new date to save towards.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    /// <param name="oneOffs">The user's one-off budgets.</param>
+    private static decimal? SetAsideFor(SavingsGoal goal, List<OneOffBudgetStatus> oneOffs)
+    {
+        List<OneOffBudgetStatus> savedFor = [.. oneOffs.Where(x => x.SavingsGoalId == goal.Id)];
+        OneOffBudgetStatus? upcoming = savedFor.Find(static x => x.State == OneOffBudgetState.Upcoming);
+
+        if (upcoming is not null)
+        {
+            return upcoming.SetAsidePerMonth;
+        }
+
+        if (goal.TargetDate is { } targetDate &&
+            savedFor.Exists(x => x.StartsOn == DateOnly.FromDateTime(targetDate)))
+        {
+            return 0;
+        }
+
+        return null;
     }
 
     /// <summary>

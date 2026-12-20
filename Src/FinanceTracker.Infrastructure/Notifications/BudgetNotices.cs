@@ -14,11 +14,11 @@ namespace FinanceTracker.Infrastructure.Notifications;
 
 /// <summary>
 /// Tells the current user when a budget's spending this month is on pace to go over, when it reaches the percentage
-/// they're warned at, and when it goes over.
+/// they're warned at, and when it goes over. A one-off budget's are for its whole total while it's running.
 /// </summary>
 /// <remarks>
 /// Works from the Budgets page's own figures for the current month, so what's said matches what's shown. Keyed by
-/// the budget and the month, so each is said once a month.
+/// the budget and the month, so each is said once a month, or by the budget alone for a one-off, so once.
 /// </remarks>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<ISyncNotices>]
@@ -66,6 +66,12 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
         {
             await NotifyForAsync(budget, month, warningPercent, cancellationToken);
         }
+
+        List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+        foreach (OneOffBudgetStatus oneOff in oneOffs.Where(static x => x.State == OneOffBudgetState.Running))
+        {
+            await NotifyForAsync(oneOff, warningPercent, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -107,6 +113,50 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
                 cancellationToken);
         }
     }
+
+    /// <summary>
+    /// The same for a running one-off budget, against its whole total.
+    /// </summary>
+    /// <param name="oneOff">How the budget is doing.</param>
+    /// <param name="warningPercent">How much of the budget is spent before warning, as a percentage.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task NotifyForAsync(OneOffBudgetStatus oneOff, int warningPercent,
+        CancellationToken cancellationToken)
+    {
+        string spent = $"{NoticeText.Money(oneOff.Spent)} of {NoticeText.Money(oneOff.Total)} spent.";
+        string name = NoticeText.Named(oneOff.Name, oneOff.SharedBy);
+
+        if (oneOff.Remaining < 0)
+        {
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetOverLimit, Key("budget-over", oneOff),
+                $"{name} is {NoticeText.Money(-oneOff.Remaining)} over", $"{name} is over budget", spent, BudgetsLink,
+                cancellationToken);
+            return;
+        }
+
+        if (oneOff.Total > 0 && oneOff.Spent >= oneOff.Total * warningPercent / 100)
+        {
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Key("budget-near", oneOff),
+                $"{name} has {NoticeText.Money(oneOff.Remaining)} left", $"{name} is nearly used up", spent,
+                BudgetsLink, cancellationToken);
+            return;
+        }
+
+        if (oneOff.GoingOver)
+        {
+            string over = NoticeText.Money(oneOff.OnPaceFor - oneOff.Total);
+            await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, Key("budget-pace", oneOff),
+                $"{name} is on pace for {NoticeText.Money(oneOff.OnPaceFor)}", $"{name} is on pace to go over",
+                $"{spent} At this pace it'll be {over} over by its last day.", BudgetsLink, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Keyed by a one-off budget alone, so each is said once.
+    /// </summary>
+    /// <param name="what">What the notification is about.</param>
+    /// <param name="oneOff">The budget.</param>
+    private static string Key(string what, OneOffBudgetStatus oneOff) => $"{what}:{oneOff.BudgetId:N}";
 
     /// <summary>
     /// Keyed by the budget and the month, so each is said once a month.

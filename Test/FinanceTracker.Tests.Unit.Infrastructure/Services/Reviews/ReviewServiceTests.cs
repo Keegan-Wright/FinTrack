@@ -37,6 +37,7 @@ public class ReviewServiceTests : InfrastructureTestBase
 
         _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview());
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInTimePeriodReport>());
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
@@ -74,6 +75,40 @@ public class ReviewServiceTests : InfrastructureTestBase
             await Assert.That(review.AverageIn).IsEqualTo(2400m);
             await Assert.That(review.AverageOut).IsEqualTo(2010m);
         }
+    }
+
+    [Test]
+    public async Task GetMonth_OneOffBudgets_AreThoseThatEndedInIt()
+    {
+        // Arrange
+        HasOneOffs();
+
+        // Act
+        MonthlyReview review = await Subject().GetMonthAsync(2026, 10, CancellationToken);
+
+        // Assert, its whole spending though it started the month before
+        ReviewOneOffBudget trip = review.OneOffBudgets.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(trip.Name).IsEqualTo("October trip");
+            await Assert.That(trip.Spent).IsEqualTo(420m);
+            await Assert.That(trip.Left).IsEqualTo(80m);
+            await Assert.That(review.BudgetsLeft).IsEqualTo(0m);
+        }
+    }
+
+    [Test]
+    public async Task GetYear_OneOffBudgets_AreThoseThatEndedInItInOrder()
+    {
+        // Arrange
+        HasOneOffs();
+
+        // Act
+        YearInReview year = await Subject().GetYearAsync(2026, taxYear: false, CancellationToken);
+
+        // Assert
+        await Assert.That(year.OneOffBudgets.Select(static x => x.Name)).IsEquivalentTo(["March trip", "October trip"],
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]
@@ -371,6 +406,25 @@ public class ReviewServiceTests : InfrastructureTestBase
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[] { report }.ToAsyncEnumerable());
     }
+
+    /// <summary>
+    /// Trips that ended in October, March and the year before, with one still running.
+    /// </summary>
+    private void HasOneOffs() =>
+        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            OneOff("Running", OneOffBudgetState.Running, new DateOnly(2026, 10, 28), new DateOnly(2026, 11, 10)),
+            OneOff("October trip", OneOffBudgetState.Ended, new DateOnly(2026, 9, 26), new DateOnly(2026, 10, 3)),
+            OneOff("March trip", OneOffBudgetState.Ended, new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 8)),
+            OneOff("Last year", OneOffBudgetState.Ended, new DateOnly(2025, 7, 1), new DateOnly(2025, 7, 8))
+        ]);
+
+    private static OneOffBudgetStatus OneOff(string name, OneOffBudgetState state, DateOnly startsOn,
+        DateOnly endsOn) => new()
+    {
+        BudgetId = Guid.NewGuid(), Name = name, State = state, StartsOn = startsOn, EndsOn = endsOn, Total = 500m,
+        Spent = 420m, Remaining = 80m
+    };
 
     private static SpentInCategoryReport Category(string name, params (DateOnly Start, decimal Out)[] months) => new()
     {

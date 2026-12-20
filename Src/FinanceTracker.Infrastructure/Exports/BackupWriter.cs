@@ -140,8 +140,11 @@ public sealed class BackupWriter : IBackupWriter
             _billsService.GetBillsAsync(cancellationToken).Where(static x => x.SharedBy is null),
             cancellationToken);
 
+        // Monthly ones, then one-offs, which have their days and total
         files["budgets.json"] = await WriteListAsync(zip, "budgets.json",
-            _budgetsService.GetBudgetsAsync(cancellationToken).Where(static x => x.SharedBy is null),
+            _budgetsService.GetBudgetsAsync(cancellationToken)
+                .Concat(_budgetsService.GetOneOffBudgetsAsync(cancellationToken))
+                .Where(static x => x.SharedBy is null),
             cancellationToken);
 
         // Money moved to or from their own budgets

@@ -64,4 +64,60 @@ public class BudgetToolsTests : AiToolTestBase
             await Assert.That(budget.GetProperty("onAccounts")[0].GetString()).IsEqualTo("Current");
         }
     }
+
+    [Test]
+    public async Task GetOneOffBudgets_GivesThePaceWhileRunning_AndWhatToSaveBeforeItStarts()
+    {
+        // Arrange
+        Guid runningId = Guid.NewGuid();
+        Guid tag = Guid.NewGuid();
+        DateOnly startsOn = new(2026, 6, 1);
+        IBudgetsService budgets = Substitute.For<IBudgetsService>();
+        budgets.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new OneOffBudgetStatus
+            {
+                BudgetId = runningId, Name = "Trip to Spain", State = OneOffBudgetState.Running, StartsOn = startsOn,
+                EndsOn = startsOn.AddDays(13), Total = 1500m, Spent = 900m, Remaining = 600m, ExpectedByNow = 700m,
+                OnPaceFor = 1800m, GoingOver = true
+            },
+            new OneOffBudgetStatus
+            {
+                BudgetId = Guid.NewGuid(), Name = "Garden", State = OneOffBudgetState.Upcoming,
+                StartsOn = startsOn.AddMonths(3), EndsOn = startsOn.AddMonths(4), Total = 600m, Remaining = 600m,
+                SavingsGoalId = Guid.NewGuid(), SavingsGoalName = "Garden fund", Saved = 150m, SetAsidePerMonth = 150m
+            }
+        ]);
+        budgets.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            new Budget
+            {
+                Id = runningId, Name = "Trip to Spain", TagIds = [tag],
+                OneOff = new OneOffBudget { StartsOn = startsOn, Total = 1500m, KeepsOutOfMonthly = true }
+            }
+        }.ToAsyncEnumerable());
+        IClassificationService tags = Substitute.For<IClassificationService>();
+        tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
+            .Returns(new[] { new Classification { ClassificationId = tag, Tag = "Holiday" } }.ToAsyncEnumerable());
+        Services.AddSingleton(budgets);
+        Services.AddSingleton(tags);
+
+        // Act
+        JsonElement result = await CallAsync("get_one_off_budgets", new { });
+
+        // Assert
+        JsonElement running = result.GetProperty("budgets")[0];
+        JsonElement upcoming = result.GetProperty("budgets")[1];
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.GetProperty("link").GetString()).IsEqualTo("/Budgets");
+            await Assert.That(running.GetProperty("state").GetString()).IsEqualTo("Running");
+            await Assert.That(running.GetProperty("onPaceFor").GetDecimal()).IsEqualTo(1800m);
+            await Assert.That(running.GetProperty("keptOutOfMonthlyBudgets").GetBoolean()).IsTrue();
+            await Assert.That(running.GetProperty("tags")[0].GetString()).IsEqualTo("Holiday");
+            await Assert.That(upcoming.GetProperty("savingsGoal").GetString()).IsEqualTo("Garden fund");
+            await Assert.That(upcoming.GetProperty("saveEachMonth").GetDecimal()).IsEqualTo(150m);
+            await Assert.That(upcoming.TryGetProperty("onPaceFor", out _)).IsFalse();
+        }
+    }
 }

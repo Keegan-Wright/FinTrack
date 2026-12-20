@@ -13,9 +13,17 @@
     margin-top: 8px;
 }
 
-/* The money moved out option sits under the accounts it applies to, its explanation in short lines */
-.ft-budget-form__transfers {
+/* A tick box with its explanation under it in short lines */
+.ft-budget-form__transfers,
+.ft-budget-form__option {
     display: flex;
     flex-direction: column;
     gap: 2px;
+}
+
+/* A one-off's first and last day share a line and stack on a phone */
+.ft-budget-form__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    gap: 8px 16px;
 }

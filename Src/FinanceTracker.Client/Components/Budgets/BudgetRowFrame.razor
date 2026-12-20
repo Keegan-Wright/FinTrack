@@ -1,0 +1,70 @@
+@* How a monthly and a one-off budget's row is laid out. The name, what's left and the menu come first, then what it
+   covers, a bar with where a steady pace would be, anything wrong with it, and its details. *@
+@using System.Globalization
+
+<div class="ft-budget">
+    <div class="ft-budget__line">@Line</div>
+    @ChildContent
+
+    <div class="ft-budget__bar">
+        <MudProgressLinear Value="@(Progress * 100)" Color="@BarColor" Rounded="true" Size="Size.Medium"
+                           aria-label="@BarLabel"/>
+        @if (PaceMarker is { } marker)
+        {
+            <span class="ft-budget__pace"
+                  style="@(string.Create(CultureInfo.InvariantCulture, $"left: {marker * 100:0.##}%"))"
+                  title="Where a steady pace would be by today"></span>
+        }
+    </div>
+
+    @if (Problem is not null)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning">@Problem</MudText>
+    }
+
+    <div class="ft-budget__details">@Details</div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The name, what's left and any buttons.
+    /// </summary>
+    [Parameter] [EditorRequired] public required RenderFragment Line { get; set; }
+
+    /// <summary>
+    /// What goes between the line and the bar, e.g. what it covers.
+    /// </summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// The short facts under the bar.
+    /// </summary>
+    [Parameter] public RenderFragment? Details { get; set; }
+
+    /// <summary>
+    /// How full the bar is, 0 to 1.
+    /// </summary>
+    [Parameter] [EditorRequired] public required double Progress { get; set; }
+
+    /// <summary>
+    /// Where a steady pace would be on the bar, 0 to 1, null to leave it out.
+    /// </summary>
+    [Parameter] public double? PaceMarker { get; set; }
+
+    /// <summary>
+    /// The bar's colour.
+    /// </summary>
+    [Parameter] public Color BarColor { get; set; } = Color.Primary;
+
+    /// <summary>
+    /// What the bar says to screen readers.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string BarLabel { get; set; }
+
+    /// <summary>
+    /// What's stopping it tracking spending, null when nothing is.
+    /// </summary>
+    [Parameter] public string? Problem { get; set; }
+
+}

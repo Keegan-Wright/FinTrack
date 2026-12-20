@@ -1,0 +1,34 @@
+@* The one-off budgets that ended in a review's month or year, and how each went over all of its days. *@
+@using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Contracts.Reviews
+
+<div class="ft-list">
+    @foreach (ReviewOneOffBudget budget in Budgets)
+    {
+        <div class="ft-list__row" @key="budget.BudgetId">
+            <div class="ft-list__main">
+                <MudText Typo="Typo.body2">@budget.Name</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @BillText.Day(budget.StartsOn, Today) – @BillText.Day(budget.EndsOn, Today) · @ReviewWording.OneOffSpent(budget)
+                </MudText>
+            </div>
+            <MudText Typo="Typo.body2" Class="@(budget.Left < 0 ? "ft-money ft-money--out" : "ft-money")">
+                @ReviewWording.OneOffLeft(budget)
+            </MudText>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The budgets, the first to end first.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<ReviewOneOffBudget> Budgets { get; set; }
+
+    /// <summary>
+    /// Today where the user is, as days in another year say which.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+}

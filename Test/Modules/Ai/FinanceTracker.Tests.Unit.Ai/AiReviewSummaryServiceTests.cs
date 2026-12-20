@@ -50,6 +50,7 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
             await Assert.That(_scriptedChatClient.Requests.Single()[0].Text).Contains("GBP (£)");
             await Assert.That(figures).Contains("\"moneyIn\":2400");
             await Assert.That(figures).Contains("Eating out");
+            await Assert.That(figures).Contains("\"spentOverAllOfIt\":1420");
             await Assert.That(figures).DoesNotContain("Sample Garage");
             await Assert.That(figures).DoesNotContain("Current account");
         }
@@ -117,6 +118,14 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
         MoneyOut = 2100m,
         WorthALook =
             [new ReviewHighlight { Category = "Eating out", ThisPeriod = 180m, Average = 130m, ChangePercent = 38 }],
+        OneOffBudgets =
+        [
+            new ReviewOneOffBudget
+            {
+                BudgetId = Guid.NewGuid(), Name = "Trip to Spain", StartsOn = new DateOnly(2026, 9, 26),
+                EndsOn = new DateOnly(2026, 10, 9), Total = 1500m, Spent = 1420m, Left = 80m
+            }
+        ],
         Biggest =
         [
             new ReviewTransaction

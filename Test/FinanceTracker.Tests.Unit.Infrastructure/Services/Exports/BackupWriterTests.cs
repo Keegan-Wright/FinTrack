@@ -404,6 +404,7 @@ public class BackupWriterTests : UnitTestBase
         bills.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
         budgets.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
+        budgets.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
         budgets.GetMovesAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<BudgetMove>());
         IDebtsService debts = Substitute.For<IDebtsService>();
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());

@@ -25,6 +25,12 @@
     gap: 12px;
 }
 
+/* The select's own wrapper, so a long account name is cut short rather than pushed past the screen */
+.ft-your-data__import ::deep > .mud-select {
+    min-width: 0;
+    max-width: 280px;
+}
+
 /* Wide enough for "September 2026, so far", the full width on a phone */
 ::deep .ft-your-data__period {
     flex: 1 1 220px;
@@ -32,6 +38,7 @@
 }
 
 @media (max-width: 600px) {
+    .ft-your-data__import ::deep > .mud-select,
     ::deep .ft-your-data__period {
         max-width: none;
     }

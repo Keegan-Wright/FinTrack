@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.Budgeting;
@@ -26,6 +27,7 @@ using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using BudgetMonthOverview = FinanceTracker.Contracts.Budgets.BudgetMonthOverview;
 using NotificationKind = FinanceTracker.Domain.Notifications.NotificationKind;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
@@ -672,7 +674,8 @@ public class JointAccountsTests : InfrastructureTestBase
             .ToListAsync(CancellationToken).AsTask();
 
     private BudgetsService Budgets(string username) =>
-        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, TimeProvider.System);
+        new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, TimeProvider.System,
+            Substitute.For<ISavingsGoalsService>());
 
     private SharingService Sharing(string username) =>
         SharingTestServices.Build(CurrentUserFor(username), DbContextFactory,

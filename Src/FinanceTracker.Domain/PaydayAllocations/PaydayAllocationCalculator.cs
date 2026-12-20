@@ -144,13 +144,19 @@ public static class PaydayAllocationCalculator
     }
 
     /// <summary>
-    /// A goal's monthly contribution, nothing once it's reached.
+    /// A goal's monthly contribution, nothing once it's reached. One saving for a one-off budget asks what that still
+    /// needs instead.
     /// </summary>
     private static Ask GoalAsk(AllocationLine line, AllocationTargets targets)
     {
         if (line.TargetId is not { } id || !targets.Goals.TryGetValue(id, out AllocationGoal? goal))
         {
             return Missing(line);
+        }
+
+        if (goal.SetAside is { } setAside)
+        {
+            return new Ask(Math.Max(setAside, 0), goal.Name, IsMissing: false);
         }
 
         if (goal.IsReached)

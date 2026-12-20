@@ -356,6 +356,27 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task OneOffBudgets_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the budgets docs, a trip that's running, a project being saved up for and a trip that's over
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await SeedOneOffBudgetsAsync(user);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Budgets");
+        await page.GetByText("Trip to Spain").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"one-off-budgets-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task NeedsAndWants_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the spending insights docs, the spending tagged and grouped as essentials, treats and saving
@@ -752,6 +773,66 @@ public class ScreenshotTests : UiTestBase
 
         // Assert
         await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    /// <summary>
+    /// Adds a monthly budget and one-off budgets running, still to start and ended, over the user's eating out and
+    /// online shopping.
+    /// </summary>
+    private async Task SeedOneOffBudgetsAsync(SignedInUser user)
+    {
+        DateTime now = NowFor(user);
+        DateOnly today = DateOnly.FromDateTime(now);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+
+        ApiSession api = ApiFor(user);
+        IClassificationService tags = api.Get<IClassificationService>();
+        Classification food = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Food shop" },
+            CancellationToken);
+        Classification trips = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Trips" },
+            CancellationToken);
+        Classification home = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Home" },
+            CancellationToken);
+        await TagByDescriptionAsync(user, new Dictionary<string, Guid>
+        {
+            ["Supermarket"] = food.ClassificationId,
+            ["Noodle bar"] = trips.ClassificationId,
+            ["Online shop"] = trips.ClassificationId
+        });
+
+        IBudgetsService budgets = api.Get<IBudgetsService>();
+        await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "Groceries", TagIds = [food.ClassificationId], MonthlyLimit = 320m
+        }, CancellationToken);
+        await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "Trip to Spain",
+            TagIds = [trips.ClassificationId],
+            OneOff = new OneOffBudget
+            {
+                StartsOn = today.AddDays(-5), EndsOn = today.AddDays(8), CountsFrom = today.AddDays(-20), Total = 400m,
+                KeepsOutOfMonthly = true
+            }
+        }, CancellationToken);
+        await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "New kitchen",
+            TagIds = [home.ClassificationId],
+            CreateSavingsGoal = true,
+            OneOff = new OneOffBudget
+            {
+                StartsOn = today.AddMonths(6), EndsOn = today.AddMonths(8), Total = 3000m
+            }
+        }, CancellationToken);
+
+        DateOnly lastMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+        await budgets.AddBudgetAsync(new SaveBudget
+        {
+            Name = "Weekend away",
+            TagIds = [trips.ClassificationId],
+            OneOff = new OneOffBudget { StartsOn = lastMonth, EndsOn = lastMonth.AddDays(9), Total = 60m }
+        }, CancellationToken);
     }
 
     /// <summary>

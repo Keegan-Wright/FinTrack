@@ -116,6 +116,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
             WorthALook = [.. WorthALook.Pick(trends).Select(ToHighlight)],
             Budgets = [.. budgets.Budgets.Where(static x => !x.CoversNothing).Select(ToReview)],
             BudgetsLeft = budgets.Budgets.Where(static x => !x.CoversNothing).Sum(static x => x.Available - x.Spent),
+            OneOffBudgets = await OneOffsEndedAsync(period.Start, period.End, cancellationToken),
             Goals = await GoalsAsync(period, last, cancellationToken),
             Debts = await DebtsAsync(period, timeZone, cancellationToken),
             NetWorthStart = ReviewFigures.NetWorthAt(netWorth.Points, period.Start.AddDays(-1)),
@@ -166,7 +167,8 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
             Subscriptions = await SubscriptionsAsync(inYear, cancellationToken),
             NetWorth = NetWorthByMonth(netWorth, months, last),
             GoalsReached = await GoalsReachedAsync(range, last, cancellationToken),
-            DebtsCleared = await DebtsClearedAsync(range, timeZone, cancellationToken)
+            DebtsCleared = await DebtsClearedAsync(range, timeZone, cancellationToken),
+            OneOffBudgets = await OneOffsEndedAsync(range.Start, range.End, cancellationToken)
         };
     }
 
@@ -236,6 +238,26 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         }
 
         return spent;
+    }
+
+    /// <summary>
+    /// The one-off budgets whose last day was from <paramref name="first"/> to <paramref name="last"/> and is over, the
+    /// first to end first.
+    /// </summary>
+    private async Task<List<ReviewOneOffBudget>> OneOffsEndedAsync(DateOnly first, DateOnly last,
+        CancellationToken cancellationToken)
+    {
+        List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+
+        return
+        [
+            .. oneOffs
+                .Where(static x => x.State == OneOffBudgetState.Ended && !x.CoversNothing)
+                .Where(x => IsBetween(x.EndsOn, first, last))
+                .OrderBy(static x => x.EndsOn)
+                .ThenBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(ToReview)
+        ];
     }
 
     /// <summary>
@@ -515,6 +537,20 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         Spent = budget.Spent,
         Left = budget.Available - budget.Spent,
         CarriedIn = budget.CarriedIn
+    };
+
+    /// <summary>
+    /// What a review shows of a one-off budget.
+    /// </summary>
+    private static ReviewOneOffBudget ToReview(OneOffBudgetStatus oneOff) => new()
+    {
+        BudgetId = oneOff.BudgetId,
+        Name = oneOff.Name,
+        StartsOn = oneOff.StartsOn,
+        EndsOn = oneOff.EndsOn,
+        Total = oneOff.Total,
+        Spent = oneOff.Spent,
+        Left = oneOff.Remaining
     };
 
     /// <summary>

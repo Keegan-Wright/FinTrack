@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -56,6 +57,31 @@ public class ExportFlowTests : UiTestBase
             await Assert.That(await StartOfAsync(statement, 5)).IsEqualTo("%PDF-");
             await Assert.That(backup.SuggestedFilename).StartsWith("fintrack-backup-");
             await Assert.That(await StartOfAsync(backup, 2)).IsEqualTo("PK");
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
+    }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task YourData_LongAccountName_FitsTheScreen(ScreenSize screen)
+    {
+        // Arrange
+        const string accountName = "Placeholder everyday joint current account with a very long name";
+        SignedInUser user = await RegisterUserAsync();
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("current", "bank", (userId, connectionId) =>
+                new BankAccount(userId, connectionId, "acc-1", "TRANSACTION", accountName, "GBP")));
+        IPage page = await OpenAsync(screen, user);
+
+        // Act
+        await GoToAsync(page, "/YourData");
+        await Assertions.Expect(page.Locator(".ft-your-data__import").GetByText(accountName).First)
+            .ToBeVisibleAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();
         }
     }

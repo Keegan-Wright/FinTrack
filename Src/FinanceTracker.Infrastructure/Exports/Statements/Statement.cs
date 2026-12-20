@@ -83,6 +83,12 @@ public sealed class Statement
     public required BudgetMonthOverview Budgets { get; init; }
 
     /// <summary>
+    /// The one-off budgets with any of their days in the period, each over all of its days as it stands on
+    /// <see cref="MadeOn"/>.
+    /// </summary>
+    public IReadOnlyList<OneOffBudgetStatus> OneOffBudgets { get; init; } = [];
+
+    /// <summary>
     /// As they stand on <see cref="MadeOn"/>.
     /// </summary>
     public required IReadOnlyList<SavingsGoal> SavingsGoals { get; init; }

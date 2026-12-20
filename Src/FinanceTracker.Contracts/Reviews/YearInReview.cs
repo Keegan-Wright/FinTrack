@@ -70,4 +70,9 @@ public class YearInReview
     /// The names of the debts paid off in the year.
     /// </summary>
     public List<string> DebtsCleared { get; init; } = [];
+
+    /// <summary>
+    /// The one-off budgets that ended in the year and how each went, the first to end first.
+    /// </summary>
+    public List<ReviewOneOffBudget> OneOffBudgets { get; init; } = [];
 }

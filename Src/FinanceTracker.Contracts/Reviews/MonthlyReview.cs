@@ -82,6 +82,11 @@ public class MonthlyReview
     public decimal BudgetsLeft { get; init; }
 
     /// <summary>
+    /// The one-off budgets that ended and how each went over all of its days, the first to end first.
+    /// </summary>
+    public List<ReviewOneOffBudget> OneOffBudgets { get; init; } = [];
+
+    /// <summary>
     /// Each savings goal and what went in.
     /// </summary>
     public List<ReviewGoal> Goals { get; init; } = [];

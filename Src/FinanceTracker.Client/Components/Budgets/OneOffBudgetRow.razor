@@ -1,0 +1,168 @@
+@* One one-off budget, for a trip or a project. Its days, what it covers, what's spent of its total and what's left. The
+   pace only shows while it's running, and an ended one says how it went. Its name opens the transactions it counts. *@
+@using FinanceTracker.Contracts.Budgets
+
+<BudgetRowFrame Progress="@BudgetText.Share(Status.Spent, Status.Total)" PaceMarker="@PaceMarker" BarColor="@BarColor"
+                BarLabel="@OneOffBudgetText.BarLabel(Status)" Problem="@Problem">
+    <Line>
+        <MudText Typo="Typo.body2" Class="ft-budget__name">
+            @if (TransactionsLink is { } link)
+            {
+                <MudLink Href="@link" Typo="Typo.body2" title="See what it counts">@Status.Name</MudLink>
+            }
+            else
+            {
+                @Status.Name
+            }
+        </MudText>
+        <MudText Typo="Typo.body2" Class="ft-money" Color="@(Status.Remaining < 0 ? Color.Error : Color.Default)">
+            @OneOffBudgetText.Remaining(Status)
+        </MudText>
+        @if (Status.CanChange)
+        {
+            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                     AriaLabel="@($"Actions for {Status.Name}")">
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
+                @* Only its owner deletes it *@
+                @if (Status.SharedBy is null)
+                {
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
+                }
+            </MudMenu>
+        }
+    </Line>
+    <ChildContent>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@OneOffBudgetText.Dates(Status, Today)</MudText>
+        @if (Budget is not null && BudgetText.Covers(Budget, TagNames) is { } covers)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary ft-budget__covers">@covers</MudText>
+        }
+        @if (BudgetText.SharedText(Status.SharedBy, Status.IsHousehold) is { } shared)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@shared</MudText>
+        }
+    </ChildContent>
+    <Details>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">@OneOffBudgetText.SpentOf(Status)</MudText>
+        @if (IsRunning && Status.GoingOver)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning">@BudgetText.OnPaceFor(Status.OnPaceFor)</MudText>
+        }
+        else if (IsRunning)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @BudgetText.Pace(Status.Spent, Status.ExpectedByNow)
+            </MudText>
+        }
+        @if (OneOffBudgetText.PaidBefore(Status) is { } paidBefore)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@paidBefore</MudText>
+        }
+        @if (BudgetText.Pending(Status.Pending) is { } pending)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@pending</MudText>
+        }
+        @if (OneOffBudgetText.SavedFor(Status) is { } savedFor)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@savedFor</MudText>
+        }
+        @if (Budget?.OneOff is { KeepsOutOfMonthly: true })
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Kept out of monthly budgets</MudText>
+        }
+    </Details>
+</BudgetRowFrame>
+
+@code {
+
+    /// <summary>
+    /// How the budget is doing, or how it went.
+    /// </summary>
+    [Parameter] [EditorRequired] public required OneOffBudgetStatus Status { get; set; }
+
+    /// <summary>
+    /// The budget itself, for what it covers. Null leaves that and the link to its transactions out.
+    /// </summary>
+    [Parameter] public Budget? Budget { get; set; }
+
+    /// <summary>
+    /// The user's tags by id, to name what their own budget covers.
+    /// </summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> TagNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to edit it.
+    /// </summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to delete it.
+    /// </summary>
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Whether it's running, the only time it has a pace.
+    /// </summary>
+    private bool IsRunning => Status.State == OneOffBudgetState.Running;
+
+    /// <summary>
+    /// Where a steady pace would be by today, null unless it's running.
+    /// </summary>
+    private double? PaceMarker => IsRunning ? BudgetText.Share(Status.ExpectedByNow, Status.Total) : null;
+
+    /// <summary>
+    /// Opens the transactions it counts, null when there's nothing to filter by.
+    /// </summary>
+    private string? TransactionsLink =>
+        Budget is null ? null : OneOffBudgetText.TransactionsLink(Status, Budget, TagNames);
+
+    /// <summary>
+    /// What's stopping it tracking spending. What an ended one covers can't change, so a missing account isn't
+    /// mentioned.
+    /// </summary>
+    private string? Problem
+    {
+        get
+        {
+            if (Status.CoversNothing)
+            {
+                return BudgetText.CoversNothingText;
+            }
+
+            if (Budget is null || Status.State == OneOffBudgetState.Ended)
+            {
+                return null;
+            }
+
+            return BudgetText.AccountsProblem(Budget);
+        }
+    }
+
+    /// <summary>
+    /// Red once over, amber when spending is ahead of a steady pace while it's running.
+    /// </summary>
+    private Color BarColor
+    {
+        get
+        {
+            if (Status.Remaining < 0)
+            {
+                return Color.Error;
+            }
+
+            if (IsRunning && !Status.OnPace)
+            {
+                return Color.Warning;
+            }
+
+            return Color.Primary;
+        }
+    }
+
+}
