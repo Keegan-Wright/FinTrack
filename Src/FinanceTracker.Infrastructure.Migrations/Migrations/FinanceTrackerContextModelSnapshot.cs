@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218214038_OneOffBudgets";
+    public override string LastMigrationId => "20261221110520_AssetRunningCosts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -60,6 +60,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.NameBlindIndexSource", "Name");
+
+                b.Property<string>("OwnedSince")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<int?>("RemindEveryMonths")
                     .HasColumnType("integer");
@@ -134,6 +138,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("AssetId")
+                    .HasColumnType("uuid");
 
                 b.Property<Guid?>("BelongsToHouseholdMemberId")
                     .HasColumnType("uuid");
@@ -257,6 +264,8 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
+
+                b.HasIndex("AssetId");
 
                 b.HasIndex("BelongsToHouseholdMemberId");
 
@@ -2451,6 +2460,12 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .HasColumnType("timestamp with time zone")
                             .HasColumnName("AssetPayment_DecidedAt");
 
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasColumnType("text")
+                            .HasColumnName("AssetPayment_Kind")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                         b1.Property<Guid?>("RuleId")
                             .HasColumnType("uuid")
                             .HasColumnName("AssetPayment_RuleId");
@@ -4084,6 +4099,11 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("FinanceTracker.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("AssetId")
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
                     .WithMany()

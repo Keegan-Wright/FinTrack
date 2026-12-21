@@ -42,8 +42,8 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
             .WithMessage("A rule can only pay off one debt");
 
         RuleFor(x => x.Actions)
-            .Must(x => x.Count(static action => action.Type == RuleActionType.PayIntoAsset) <= 1)
-            .WithMessage("A rule can only pay into one asset");
+            .Must(x => x.Count(static action => IsForAsset(action.Type)) <= 1)
+            .WithMessage("A rule can only link one asset");
 
         RuleFor(x => x.Actions)
             .Must(x => x.Count(static action => action.Type == RuleActionType.AddNote) <= 1)
@@ -147,13 +147,13 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
 
             action.RuleFor(x => x.AssetId)
                 .NotNull()
-                .When(x => x.Type == RuleActionType.PayIntoAsset)
+                .When(x => IsForAsset(x.Type))
                 .WithMessage("Choose an asset");
 
             action.RuleFor(x => x.AssetId)
                 .Null()
-                .When(x => x.Type != RuleActionType.PayIntoAsset)
-                .WithMessage("Only pay into asset takes an asset");
+                .When(x => !IsForAsset(x.Type))
+                .WithMessage("Only an asset's actions take an asset");
         });
     }
 
@@ -166,4 +166,11 @@ public class SaveRuleValidator : AbstractValidator<SaveRule>
 
     private static bool DecidesTransfer(RuleActionType type) =>
         type is RuleActionType.MarkAsTransfer or RuleActionType.MarkNotATransfer;
+
+    /// <summary>
+    /// Whether the action says which asset a transaction is for, paid into or a cost of.
+    /// </summary>
+    /// <param name="type">The action's type.</param>
+    private static bool IsForAsset(RuleActionType type) =>
+        type is RuleActionType.PayIntoAsset or RuleActionType.AssetCost;
 }

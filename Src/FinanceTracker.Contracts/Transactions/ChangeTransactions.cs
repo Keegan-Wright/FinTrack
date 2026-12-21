@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.Assets;
+
 namespace FinanceTracker.Contracts.Transactions;
 
 /// <summary>
@@ -46,6 +48,12 @@ public class ChangeTransactions
     /// The asset each paid money into or took it out of, null for none, for <see cref="BulkChange.PayIntoAsset"/>.
     /// </summary>
     public Guid? AssetId { get; init; }
+
+    /// <summary>
+    /// Whether each changes <see cref="AssetId"/>'s value or is a cost of owning it, for
+    /// <see cref="BulkChange.PayIntoAsset"/>.
+    /// </summary>
+    public AssetLinkKind AssetKind { get; init; }
 
     /// <summary>
     /// The household member each belongs to, null for the household as a whole, for <see cref="BulkChange.BelongTo"/>.

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -161,6 +162,12 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     /// none.
     /// </summary>
     public Guid? SavingsGoalId { get; private set; }
+
+    /// <summary>
+    /// The asset it's a running cost of, e.g. a car's insurance. Its payments count as the asset's costs unless a
+    /// payment says otherwise. Null for none.
+    /// </summary>
+    public Guid? AssetId { get; private set; }
 
     /// <summary>
     /// The day a free trial ends and it starts costing, null for none.
@@ -466,6 +473,28 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     /// Stops putting money aside for it in a goal. The goal stays as it is.
     /// </summary>
     public void UnlinkSavingsGoal() => SavingsGoalId = null;
+
+    /// <summary>
+    /// Makes it a running cost of <paramref name="asset"/>, or of no asset.
+    /// </summary>
+    /// <param name="asset">The asset, null for none.</param>
+    public void CostOf(Asset? asset) => AssetId = asset?.Id;
+
+    /// <summary>
+    /// Forgets the asset it's a cost of when that's <paramref name="assetId"/>, which is being deleted.
+    /// </summary>
+    /// <param name="assetId">The deleted asset.</param>
+    /// <returns>Whether it was a cost of it.</returns>
+    public bool UnlinkAsset(Guid assetId)
+    {
+        if (AssetId != assetId)
+        {
+            return false;
+        }
+
+        AssetId = null;
+        return true;
+    }
 
     /// <summary>
     /// Aims its goal at its next payment, that payment's amount by its due date. Run each day, so once a payment's

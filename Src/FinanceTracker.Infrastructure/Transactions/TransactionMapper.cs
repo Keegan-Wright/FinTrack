@@ -2,6 +2,7 @@ using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Assets;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -747,6 +748,7 @@ internal sealed class TransactionMapper
         {
             AssetId = payment.AssetId,
             AssetName = asset?.Name,
+            Kind = AssetCosts.ToContract(payment.Kind),
             DecidedBy = DebtMapper.DecidedBy(payment.Source),
             RuleName = payment.RuleId is { } ruleId ? _ruleNames.GetValueOrDefault(ruleId) : null,
             OwnerName = OwnerName(asset?.UserId)

@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.SavingsGoals;
@@ -51,6 +52,13 @@ internal sealed class BillConfiguration : AggregateRootConfiguration<Bill>
         builder.HasOne<SavingsGoal>()
             .WithMany()
             .HasForeignKey(x => x.SavingsGoalId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Outlives the asset it's a cost of, it just stops being one. Deleting the asset unlinks it first, so its
+        // integrity tag is made again, this only backs that up
+        builder.HasOne<Asset>()
+            .WithMany()
+            .HasForeignKey(x => x.AssetId)
             .OnDelete(DeleteBehavior.SetNull);
 
         // Goes with its account, like the account's transactions

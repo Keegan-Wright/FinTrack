@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -18,6 +19,7 @@ using Microsoft.Extensions.Logging;
 using Asset = FinanceTracker.Contracts.Assets.Asset;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
+using DomainAssetLinkKind = FinanceTracker.Domain.Assets.AssetLinkKind;
 
 namespace FinanceTracker.Infrastructure.Assets;
 
@@ -83,6 +85,8 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
         added.ChooseIsa(asset.IsIsa);
+        EnsureOwnedSinceNotAfterToday(asset.OwnedSince, today);
+        added.ChangeOwnedSince(asset.OwnedSince);
         await HouseholdBelonging.BelongToAsync(context, added, UserId, asset.BelongsToHouseholdMemberId,
             cancellationToken);
         context.Assets.Add(added);
@@ -109,6 +113,8 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         updated.ChangeKind(AssetMapper.ToDomain(asset.Kind));
         updated.ChangeReminder(asset.RemindEveryMonths);
         updated.ChooseIsa(asset.IsIsa);
+        EnsureOwnedSinceNotAfterToday(asset.OwnedSince, _timeProvider.Today);
+        updated.ChangeOwnedSince(asset.OwnedSince);
 
         await HouseholdBelonging.BelongToAsync(context, updated, UserId, asset.BelongsToHouseholdMemberId,
             cancellationToken);
@@ -152,6 +158,15 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         foreach (BankTransaction payment in payments)
         {
             payment.RemoveDeletedAsset(id);
+        }
+
+        // Whoever's bill is a cost of it, as with a mortgage on it below
+        List<Bill> bills = await context.Bills
+            .Where(x => x.AssetId == id)
+            .ToListAsync(cancellationToken);
+        foreach (Bill bill in bills)
+        {
+            bill.UnlinkAsset(id);
         }
 
         // Action ids are inside each rule's JSON, so every rule is checked
@@ -239,7 +254,8 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             asset = await VisibleAsync(context, assetId, mustChange: true, cancellationToken);
         }
 
-        await AssetPayments.PayAsync(context, UserId, transaction, asset, _timeProvider.UtcNow, cancellationToken);
+        await AssetPayments.PayAsync(context, UserId, transaction, asset, _timeProvider.UtcNow,
+            AssetCosts.ToDomain(payment.Kind), cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the asset paid into by", "transaction", transactionId);
 
@@ -277,12 +293,19 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
         Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(all).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
-        List<BankTransaction> seen = await context.BankTransactions.InView(all).AsNoTracking()
+        List<BankTransaction> linkedSeen = await context.BankTransactions.InView(all).AsNoTracking()
             .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId != null &&
                         ids.Contains(x.AssetPayment.AssetId.Value))
             .ToListAsync(cancellationToken);
+
+        // The kind is encrypted, so the costs are told apart once read. They're listed with the running costs
+        List<BankTransaction> seen = linkedSeen
+            .Where(static x => x.AssetPayment!.Kind == DomainAssetLinkKind.Value)
+            .ToList();
+        List<AssetCostPayment> costs = await AssetCosts.LoadAsync(context, ids, cancellationToken);
+        Dictionary<Guid, string> tagNames = await AssetCosts.TagNamesAsync(context, costs, cancellationToken);
         Dictionary<Guid, string> ruleNames = await RuleNamesAsync(context,
-            [UserId, .. assets.Select(static x => x.Item.UserId)], seen, cancellationToken);
+            [UserId, .. assets.Select(static x => x.Item.UserId)], linkedSeen, cancellationToken);
 
         // Dates are encrypted, so they're ordered once decrypted
         ILookup<Guid, AssetPaymentItem> items = seen
@@ -292,9 +315,22 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
                 x => AssetMapper.ToItem(x, accountNames.GetValueOrDefault(x.AccountId) ?? string.Empty,
                     RuleName(ruleNames, x.AssetPayment!.RuleId)));
 
+        // Everyone's costs count, only those on accounts the user sees are listed
+        ILookup<Guid, AssetCostPayment> costsByAsset = costs.ToLookup(static x => x.AssetId);
+        ILookup<Guid, AssetCostItem> costItems = costs
+            .Where(x => accountNames.ContainsKey(x.Transaction.AccountId))
+            .OrderByDescending(static x => x.Transaction.OccurredAt)
+            .ThenByDescending(static x => x.Transaction.Id)
+            .ToLookup(static x => x.AssetId,
+                x => AssetCosts.ToItem(x, accountNames[x.Transaction.AccountId],
+                    RuleName(ruleNames, x.Transaction.AssetPayment?.RuleId)));
+
         DateOnly today = _timeProvider.Today;
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId,
+            AssetCosts.Build(x, [.. costsByAsset[x.Asset.Id]], tagNames, [.. costItems[x.Asset.Id]], today,
+                timeZone),
             HouseholdBelonging.IsInView(x.Asset, view, x.Visible.IsOwn)));
     }
 
@@ -367,6 +403,20 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         if (on > today)
         {
             throw new DomainRuleException("An asset's value can't be for a day after today.");
+        }
+    }
+
+    /// <summary>
+    /// Throws when the day the user got an asset is after today.
+    /// </summary>
+    /// <param name="ownedSince">The day, null for none.</param>
+    /// <param name="today">Today where the user is.</param>
+    /// <exception cref="DomainRuleException">It's after today.</exception>
+    private static void EnsureOwnedSinceNotAfterToday(DateOnly? ownedSince, DateOnly today)
+    {
+        if (ownedSince > today)
+        {
+            throw new DomainRuleException("The day you got it can't be after today.");
         }
     }
 

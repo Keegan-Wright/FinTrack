@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts;
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
@@ -24,6 +25,29 @@ internal static class SharedAssets
     public static Task<List<VisibleItem<Asset>>> ForAsync(FinanceTrackerContext context, Guid userId,
         bool justMe, CancellationToken cancellationToken) =>
         SharedChosenItems.ForAsync(context, context.Assets, userId, ShareItemType.Asset, justMe, cancellationToken);
+
+    /// <summary>
+    /// Makes sure the user and the owner of what's linked to it, e.g. a mortgage or a bill, both see asset
+    /// <paramref name="assetId"/>, their own or one shared with them.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="ownerId">The owner of what's linked, the same as <paramref name="userId"/> for their own.</param>
+    /// <param name="assetId">The asset.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">Either doesn't see it.</exception>
+    public static async Task EnsureBothSeeAsync(FinanceTrackerContext context, Guid userId, Guid ownerId,
+        Guid assetId, CancellationToken cancellationToken)
+    {
+        foreach (Guid who in new HashSet<Guid> { userId, ownerId })
+        {
+            List<VisibleItem<Asset>> seen = await ForAsync(context, who, justMe: false, cancellationToken);
+            if (!seen.Exists(x => x.Item.Id == assetId))
+            {
+                throw new NotFoundException($"No asset {assetId} the user and its link's owner both see was found.");
+            }
+        }
+    }
 
     /// <summary>
     /// Every asset <paramref name="userId"/> sees, each with what its linked transactions moved.
@@ -137,8 +161,9 @@ internal static class SharedAssets
     }
 
     /// <summary>
-    /// Every transaction linked to one of <paramref name="assetIds"/>, untracked, whoever's account it's on. Each
-    /// moved money in or out once, so a joint account's hidden copy is left out unless it fills a gap.
+    /// Every transaction that moved money into or out of one of <paramref name="assetIds"/>, untracked, whoever's
+    /// account it's on. Costs of owning them are left out, as they don't change their value. Each moved money once, so
+    /// a joint account's hidden copy is left out unless it fills a gap.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="assetIds">The assets.</param>
@@ -152,10 +177,13 @@ internal static class SharedAssets
         }
 
         IQueryable<Guid> hiddenCopies = context.JointAccounts.Select(static x => x.HiddenAccountId);
-        return await context.BankTransactions.AsNoTracking()
+        List<BankTransaction> linked = await context.BankTransactions.AsNoTracking()
             .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId != null &&
                         assetIds.Contains(x.AssetPayment.AssetId.Value))
             .Where(x => x.FillsJointGap || !hiddenCopies.Contains(x.AccountId))
             .ToListAsync(cancellationToken);
+
+        // The kind is encrypted, so the costs are left out once read
+        return linked.Where(static x => x.AssetPayment!.Kind == AssetLinkKind.Value).ToList();
     }
 }

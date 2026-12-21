@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.SavingsGoals;
@@ -549,6 +550,48 @@ public class BillTests
         {
             await Assert.That(ended).IsFalse();
             await Assert.That(bill.EndedOn).IsEqualTo(new DateOnly(2026, 2, 1));
+        }
+    }
+
+    [Test]
+    public async Task CostOf_AnAsset_ThenNone_LinksAndUnlinks()
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 1));
+        Asset car = new(UserId, "Car", AssetKind.Vehicle, 8_000m, new DateOnly(2026, 1, 1), null);
+
+        // Act
+        bill.CostOf(car);
+        Guid? linked = bill.AssetId;
+        bill.CostOf(null);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(linked).IsEqualTo(car.Id);
+            await Assert.That(bill.AssetId).IsNull();
+        }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task UnlinkAsset_OnlyTheDeletedOne(bool deletedIsItsAsset)
+    {
+        // Arrange
+        Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 1));
+        Asset car = new(UserId, "Car", AssetKind.Vehicle, 8_000m, new DateOnly(2026, 1, 1), null);
+        bill.CostOf(car);
+        Guid deleted = deletedIsItsAsset ? car.Id : Guid.NewGuid();
+
+        // Act
+        bool unlinked = bill.UnlinkAsset(deleted);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(unlinked).IsEqualTo(deletedIsItsAsset);
+            await Assert.That(bill.AssetId).IsEqualTo(deletedIsItsAsset ? null : car.Id);
         }
     }
 

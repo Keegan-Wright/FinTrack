@@ -11,6 +11,7 @@ using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Sharing;
@@ -19,6 +20,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Bill = FinanceTracker.Contracts.Bills.Bill;
 using BillSuggestion = FinanceTracker.Contracts.Bills.BillSuggestion;
+using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using DomainBillPeriod = FinanceTracker.Domain.Bills.BillPeriod;
 using DomainBillSource = FinanceTracker.Domain.Bills.BillSource;
@@ -78,6 +80,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         List<BankTransaction> payments = await SharedBills.PaymentsAsync(context, running, cancellationToken);
         Dictionary<Guid, string> accountNames = await LoadAccountNamesAsync(context, all, cancellationToken);
+        Dictionary<Guid, string> assetNames = await AssetNamesAsync(context, cancellationToken);
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
 
         List<BillStatus> statuses = [];
@@ -97,7 +100,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             statuses.Add(new BillStatus
             {
                 Bill = BillMapper.ToContract(bill, AccountName(accountNames, bill.AccountId), payments, timeZone,
-                    today, sharedBy, canChange),
+                    today, sharedBy, canChange, assetName: AssetName(assetNames, bill)),
                 Periods = periods.Select(BillMapper.ToContract).ToList()
             });
         }
@@ -130,6 +133,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, UserId, all, cancellationToken);
         List<BankTransaction> payments = await SharedBills.PaymentsAsync(context, bills, cancellationToken);
         Dictionary<Guid, string> accountNames = await LoadAccountNamesAsync(context, all, cancellationToken);
+        Dictionary<Guid, string> assetNames = await AssetNamesAsync(context, cancellationToken);
 
         DateOnly today = _timeProvider.Today;
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
@@ -138,7 +142,8 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
                      .OrderBy(static x => x.Item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             yield return BillMapper.ToContract(bill, AccountName(accountNames, bill.AccountId), payments, timeZone,
-                today, sharedBy, canChange, HouseholdBelonging.IsInView(bill, view, sharedBy is null));
+                today, sharedBy, canChange, HouseholdBelonging.IsInView(bill, view, sharedBy is null),
+                AssetName(assetNames, bill));
         }
     }
 
@@ -165,6 +170,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
                 BillMapper.ToDomain(bill.Frequency), bill.ExpectedAmount, bill.NextDue, DomainBillSource.Manual);
             added.ChangeTolerance(bill.TolerancePercent);
             added.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
+            await CostOfAsync(context, added, bill.AssetId, cancellationToken);
             await HouseholdBelonging.BelongToAsync(context, added, UserId, bill.BelongsToHouseholdMemberId,
                 cancellationToken);
 
@@ -208,6 +214,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             updated.ChangeAmount(bill.ExpectedAmount, _timeProvider.Today);
             updated.ChangeTolerance(bill.TolerancePercent);
             updated.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
+            await CostOfAsync(context, updated, bill.AssetId, cancellationToken);
             await HouseholdBelonging.BelongToAsync(context, updated, UserId, bill.BelongsToHouseholdMemberId,
                 cancellationToken);
 
@@ -488,10 +495,67 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<BankTransaction> payments = await SharedBills.PaymentsAsync(context, [visible], cancellationToken);
         Dictionary<Guid, string> accountNames = await LoadAccountNamesAsync(context, all, cancellationToken);
+        Dictionary<Guid, string> assetNames = await AssetNamesAsync(context, cancellationToken);
 
         return BillMapper.ToContract(visible.Item, AccountName(accountNames, visible.Item.AccountId), payments,
             _timeProvider.LocalTimeZone, _timeProvider.Today, visible.SharedBy, visible.CanChange,
-            HouseholdBelonging.IsInView(visible.Item, view, visible.IsOwn));
+            HouseholdBelonging.IsInView(visible.Item, view, visible.IsOwn), AssetName(assetNames, visible.Item));
+    }
+
+    /// <summary>
+    /// Makes <paramref name="bill"/> a running cost of asset <paramref name="assetId"/>, or of none. A new asset must
+    /// be one the user and the bill's owner both see, one kept as it was may not be.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="bill">The bill.</param>
+    /// <param name="assetId">The asset, null for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">Either doesn't see the asset.</exception>
+    private async Task CostOfAsync(FinanceTrackerContext context, DomainBill bill, Guid? assetId,
+        CancellationToken cancellationToken)
+    {
+        if (assetId is not { } id)
+        {
+            bill.CostOf(null);
+            return;
+        }
+
+        if (id == bill.AssetId)
+        {
+            return;
+        }
+
+        await SharedAssets.EnsureBothSeeAsync(context, UserId, bill.UserId, id, cancellationToken);
+        DomainAsset asset = await context.Assets.AsNoTracking().SingleAsync(x => x.Id == id, cancellationToken);
+        bill.CostOf(asset);
+    }
+
+    /// <summary>
+    /// The names of the assets the user sees, by id. Names are encrypted, so they're read and decrypted.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, string>> AssetNamesAsync(FinanceTrackerContext context,
+        CancellationToken cancellationToken)
+    {
+        List<VisibleItem<DomainAsset>> assets =
+            await SharedAssets.ForAsync(context, UserId, justMe: false, cancellationToken);
+        return assets.ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
+    }
+
+    /// <summary>
+    /// The name of the asset <paramref name="bill"/> is a cost of, null for none or one the user doesn't see.
+    /// </summary>
+    /// <param name="assetNames">The names of the assets the user sees, by id.</param>
+    /// <param name="bill">The bill.</param>
+    private static string? AssetName(IReadOnlyDictionary<Guid, string> assetNames, DomainBill bill)
+    {
+        if (bill.AssetId is not { } assetId)
+        {
+            return null;
+        }
+
+        return assetNames.GetValueOrDefault(assetId);
     }
 
     /// <summary>

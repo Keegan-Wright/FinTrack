@@ -67,4 +67,11 @@ public class SaveBill
     /// </summary>
     [Description("The household member the bill belongs to, null for the household as a whole")]
     public Guid? BelongsToHouseholdMemberId { get; set; }
+
+    /// <summary>
+    /// The asset it's a running cost of, e.g. a car's insurance, null for none. One the user and the bill's owner both
+    /// see.
+    /// </summary>
+    [Description("The asset the bill is a running cost of, e.g. a car's insurance, empty for none")]
+    public Guid? AssetId { get; set; }
 }

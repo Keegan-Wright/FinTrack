@@ -7,6 +7,7 @@ using FinanceTracker.Domain.Rules;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.NetWorth;
+using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -181,6 +182,37 @@ public class AssetPaymentsTests : InfrastructureTestBase
             await Assert.That(transaction.AssetPayment).IsNull();
             await Assert.That(saved.Actions).IsEmpty();
             await Assert.That(saved.IsEnabled).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task LinkedBeforeCostsCame_ReadsBackAsChangingItsValue()
+    {
+        // Arrange, a link from before it had a kind, then the update the AssetRunningCosts migration makes
+        await LinkAsync("september");
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            await context.Database.ExecuteSqlRawAsync("""
+                UPDATE "BankTransactions" SET "AssetPayment_Kind" = NULL
+                """, CancellationToken);
+            await context.Database.ExecuteSqlRawAsync("""
+                UPDATE "BankTransactions"
+                SET "AssetPayment_Kind" = 'Value', "IntegrityTag" = NULL
+                WHERE "AssetPayment_Source" IS NOT NULL
+                """, CancellationToken);
+        }
+
+        // Act
+        await new FinanceTrackerContextKeyRotator(DbContextFactory,
+                NullLogger<FinanceTrackerContextKeyRotator>.Instance)
+            .RotateAsync(CancellationToken);
+        Asset pension = await Subject().GetAssetAsync(_pensionId, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(pension.Value).IsEqualTo(40_900m);
+            await Assert.That(pension.RunningCosts.Payments).IsEmpty();
         }
     }
 

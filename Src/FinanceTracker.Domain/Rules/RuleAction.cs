@@ -98,6 +98,21 @@ public sealed record RuleAction(
     }
 
     /// <summary>
+    /// Says the transaction is a cost of owning <paramref name="asset"/>.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static RuleAction AssetCost(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        return new RuleAction(RuleActionType.AssetCost, null, AssetId: asset.Id);
+    }
+
+    /// <summary>
+    /// Whether it says which asset the transaction is for, paid into or a cost of.
+    /// </summary>
+    public bool IsForAsset => Type is RuleActionType.PayIntoAsset or RuleActionType.AssetCost;
+
+    /// <summary>
     /// Says the transaction belongs to <paramref name="householdMemberId"/>.
     /// </summary>
     /// <param name="householdMemberId">One of the owner's household members.</param>

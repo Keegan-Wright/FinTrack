@@ -322,6 +322,33 @@ public class BulkChangesServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task PayIntoAsset_AsACost_LinksEachAsACost()
+    {
+        // Arrange
+        Asset car = new(Scenario.UserMappings[Sam], "Car", AssetKind.Vehicle, 8_000m, new DateOnly(2026, 1, 1), null);
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            context.Assets.Add(car);
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await ChangeAsync(Sam, new ChangeTransactions
+        {
+            TransactionIds = [Id("coffee"), Id("lunch")], Change = BulkChange.PayIntoAsset, AssetId = car.Id,
+            AssetKind = Contracts.Assets.AssetLinkKind.Cost
+        });
+
+        // Assert
+        Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+        using (Assert.Multiple())
+        {
+            await Assert.That(saved[Id("coffee")].AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
+            await Assert.That(saved[Id("lunch")].AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
+        }
+    }
+
+    [Test]
     public async Task ExpectMoneyBack_EachPaymentsWholeAmount_NotMoneyIn()
     {
         // Act

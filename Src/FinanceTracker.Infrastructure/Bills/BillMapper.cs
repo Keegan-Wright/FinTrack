@@ -32,8 +32,11 @@ internal static class BillMapper
     /// <param name="sharedBy">Whoever shares it with the user, null when it's theirs.</param>
     /// <param name="canChange">Whether the user can edit it.</param>
     /// <param name="isInView">Whether it shows in the user's chosen view.</param>
+    /// <param name="assetName">The name of the asset it's a cost of, null for none or one the user doesn't see.
+    /// </param>
     public static Bill ToContract(DomainBill bill, string accountName, IEnumerable<BankTransaction> payments,
-        TimeZoneInfo timeZone, DateOnly today, string? sharedBy = null, bool canChange = true, bool isInView = true)
+        TimeZoneInfo timeZone, DateOnly today, string? sharedBy = null, bool canChange = true, bool isInView = true,
+        string? assetName = null)
     {
         BankTransaction? latest = payments
             .Where(x => x.PaysBill(bill.Id))
@@ -66,7 +69,9 @@ internal static class BillMapper
             SharedBy = sharedBy,
             CanChange = canChange,
             BelongsToHouseholdMemberId = bill.BelongsToHouseholdMemberId,
-            IsInView = isInView
+            IsInView = isInView,
+            AssetId = bill.AssetId,
+            AssetName = assetName
         };
     }
 

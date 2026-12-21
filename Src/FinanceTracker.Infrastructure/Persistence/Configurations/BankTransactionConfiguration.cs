@@ -96,6 +96,7 @@ internal sealed class BankTransactionConfiguration : AggregateRootConfiguration<
             payment.Property(x => x.Source).HasColumnName("AssetPayment_Source").Encrypted();
             payment.Property(x => x.DecidedAt).HasColumnName("AssetPayment_DecidedAt");
             payment.Property(x => x.RuleId).HasColumnName("AssetPayment_RuleId");
+            payment.Property(x => x.Kind).HasColumnName("AssetPayment_Kind").Encrypted();
         });
 
         // An asset's payments are loaded by its id

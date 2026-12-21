@@ -119,4 +119,16 @@ public class Asset
     /// </summary>
     [Description("Whether the asset shows in the user's chosen view, Just me leaving out what belongs to someone else")]
     public bool IsInView { get; init; } = true;
+
+    /// <summary>
+    /// The day the user got it, null when they haven't said.
+    /// </summary>
+    [Description("The day the user got the asset, empty when they haven't said")]
+    public DateOnly? OwnedSince { get; init; }
+
+    /// <summary>
+    /// What it costs to own.
+    /// </summary>
+    [Description("What the asset costs to own, e.g. fuel, insurance and repairs")]
+    public AssetRunningCosts RunningCosts { get; init; } = new();
 }

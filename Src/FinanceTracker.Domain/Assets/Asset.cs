@@ -99,6 +99,12 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
     public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
+    /// The day the user got it, from when its running costs count in its total. Null to count from the day it was
+    /// added.
+    /// </summary>
+    public DateOnly? OwnedSince { get; private set; }
+
+    /// <summary>
     /// The day the user is next reminded to update its value, null with no reminder.
     /// </summary>
     public DateOnly? UpdateDueOn
@@ -202,6 +208,12 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
             _isaPaidElsewhere.Add(new IsaPaidElsewhere(startYear, amount));
         }
     }
+
+    /// <summary>
+    /// Changes the day the user got it, null to count its running costs from the day it was added.
+    /// </summary>
+    /// <param name="ownedSince">The day, null for none.</param>
+    public void ChangeOwnedSince(DateOnly? ownedSince) => OwnedSince = ownedSince;
 
     /// <summary>
     /// Changes how often the user is reminded to update its value.
