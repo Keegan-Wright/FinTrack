@@ -1,0 +1,284 @@
+@* The Net worth page's Looking ahead tab. Net worth carried forward to the age the user chooses, in today's money,
+   with a band for growth a little lower and higher. What it assumes is changed in a dialog and saved. A what if, more
+   or less saved a month or a later or earlier age, is tried without saving. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.NetWorth
+@implements IDisposable
+@inject INetWorthService NetWorthService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_projection is null)
+{
+    <Section Title="Looking ahead">
+        @if (_failed)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Couldn't look ahead just now, try again in a moment.
+            </MudText>
+        }
+        else
+        {
+            <LoadingFrame Loading="true" Message="Looking ahead" MinHeight="200"/>
+        }
+    </Section>
+}
+else if (_projection.NeedsBornIn)
+{
+    <Section Title="Looking ahead" Caption="Where your net worth could get to by an age you choose">
+        <div class="ft-looking-ahead__empty">
+            <MudText Typo="Typo.body2">
+                To look ahead, FinTrack needs the month you were born and the age to look ahead to.
+            </MudText>
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Tune"
+                           OnClick="@ChangeSettingsAsync">Set it up
+                </MudButton>
+            </div>
+        </div>
+    </Section>
+}
+else if (_projection.IsPastTargetAge)
+{
+    <Section Title="Looking ahead" Caption="Where your net worth could get to by an age you choose">
+        <div class="ft-looking-ahead__empty">
+            <MudText Typo="Typo.body2">
+                You're already @_projection.TargetAge or older. Choose a later age to look ahead to.
+            </MudText>
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Tune"
+                           OnClick="@ChangeSettingsAsync">Choose an age
+                </MudButton>
+            </div>
+        </div>
+    </Section>
+}
+else
+{
+    ProjectionPoint end = _projection.Points[^1];
+    <StatStrip>
+        <Stat Label="@ProjectionText.AtTarget(_projection)" Value="@end.Middle" Signed="true">
+            @ProjectionText.Range(_projection)
+        </Stat>
+        @if (_projection.HasHome)
+        {
+            <Stat Label="Without your home" Value="@end.WithoutHome" Signed="true">
+                Your home and its mortgages left out
+            </Stat>
+        }
+        <Stat Label="Saved a month" Value="@_projection.MonthlySaving" Signed="true">
+            @ProjectionText.SavingSource(_projection)
+        </Stat>
+    </StatStrip>
+
+    <Section Title="Over time" Caption="@ProjectionText.ChartCaption(_projection)">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSettingsAsync">What it assumes
+            </MudButton>
+        </Actions>
+        <ChildContent>
+            <ProjectionChart Points="@_projection.Points" HasHome="@_projection.HasHome"/>
+        </ChildContent>
+    </Section>
+
+    <Section Title="What if" Caption="Try a change without saving it">
+        <div class="ft-looking-ahead__what-if">
+            <MudTextField T="decimal" @bind-Value="_extraSaving" For="@(() => _extraSaving)"
+                          Label="More saved a month" InputMode="@(InputMode.@decimal)" Variant="Variant.Outlined"
+                          Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                          HelperText="Below 0 for less" Class="ft-looking-ahead__field"/>
+            <MudNumericField T="int" @bind-Value="_yearsLater" For="@(() => _yearsLater)" Label="Years later"
+                             Min="@(-ProjectionWhatIf.MostYears)" Max="@ProjectionWhatIf.MostYears"
+                             Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Below 0 for earlier"
+                             Class="ft-looking-ahead__field"/>
+            <div class="ft-looking-ahead__buttons">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@TryWhatIfAsync">Try it</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(_shownWhatIf is null)"
+                           OnClick="@ClearWhatIfAsync">Back to as it is
+                </MudButton>
+            </div>
+        </div>
+        @if (_shownWhatIf is not null)
+        {
+            <MudText Typo="Typo.body2" Class="mt-2">Showing @_shownWhatIf</MudText>
+        }
+    </Section>
+
+    @if (_projection.Payoffs.Count > 0)
+    {
+        <Section Title="Debts paid off" Caption="On their monthly payments as they are now">
+            <div class="ft-list">
+                @foreach (ProjectionPayoff payoff in _projection.Payoffs)
+                {
+                    <div class="ft-list__row">
+                        <MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Size="Size.Small"
+                                 Class="mud-text-secondary"/>
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@payoff.Name</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @ProjectionText.PaidOff(payoff, _projection.Settings.BornIn!.Value)
+                            </MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+        </Section>
+    }
+
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+        An estimate, not a prediction. It assumes steady growth and saving, with no tax or pension rules.
+    </MudText>
+}
+
+@code {
+
+    /// <summary>
+    /// The shared UI state, whose loading overlay covers the page while this saves, and which says when a sync or
+    /// the household view has changed the figures.
+    /// </summary>
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    private NetWorthProjection? _projection;
+    private bool _failed;
+    private decimal _extraSaving;
+    private int _yearsLater;
+    private string? _shownWhatIf;
+    private ProjectionWhatIf _whatIf = ProjectionWhatIf.None;
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        ApplicationState.Synced += OnSyncedAsync;
+
+        try
+        {
+            _projection = await NetWorthService.GetProjectionAsync(ProjectionWhatIf.None, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => ApplicationState.Synced -= OnSyncedAsync;
+
+    /// <summary>
+    /// Looks ahead again with the new balances or view, keeping the what if shown.
+    /// </summary>
+    private async Task OnSyncedAsync()
+    {
+        try
+        {
+            _projection = await NetWorthService.GetProjectionAsync(_whatIf, CancellationToken.None);
+            _failed = false;
+        }
+        catch (Exception)
+        {
+            // What's shown stays as it was until the next sync
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Asks what the projection should assume and saves it, showing the projection as saved.
+    /// </summary>
+    private async Task ChangeSettingsAsync()
+    {
+        DialogParameters<ProjectionSettingsDialog> parameters = new() { { x => x.Projection, _projection! } };
+        IDialogReference dialog = await DialogService.ShowAsync<ProjectionSettingsDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        ProjectionSettings settings = (ProjectionSettings)result.Data!;
+        ApplicationState.ShowLoading("Saving");
+
+        try
+        {
+            _projection = await NetWorthService.SaveProjectionSettingsAsync(settings, CancellationToken.None);
+            ForgetWhatIf();
+            Snackbar.Add("Saved", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Shows the projection with the what if entered, without saving it.
+    /// </summary>
+    private async Task TryWhatIfAsync()
+    {
+        if (Math.Abs(_extraSaving) > ProjectionWhatIf.MostExtraSaving)
+        {
+            Snackbar.Add("Choose an amount within a million either way", Severity.Warning);
+
+            return;
+        }
+
+        ProjectionWhatIf whatIf = new() { ExtraMonthlySaving = _extraSaving, YearsLater = _yearsLater };
+        await ShowAsync(whatIf);
+    }
+
+    /// <summary>
+    /// Shows the projection as it's saved again.
+    /// </summary>
+    private async Task ClearWhatIfAsync()
+    {
+        _extraSaving = 0;
+        _yearsLater = 0;
+        await ShowAsync(ProjectionWhatIf.None);
+    }
+
+    /// <summary>
+    /// Loads the projection with <paramref name="whatIf"/> tried on it.
+    /// </summary>
+    /// <param name="whatIf">The what if, <see cref="ProjectionWhatIf.None"/> for none.</param>
+    private async Task ShowAsync(ProjectionWhatIf whatIf)
+    {
+        ApplicationState.ShowLoading("Working it out");
+
+        try
+        {
+            _projection = await NetWorthService.GetProjectionAsync(whatIf, CancellationToken.None);
+            _whatIf = whatIf;
+            _shownWhatIf = ProjectionText.WhatIf(whatIf.ExtraMonthlySaving, whatIf.YearsLater);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't work that out, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Clears the what if, as the projection is shown as saved.
+    /// </summary>
+    private void ForgetWhatIf()
+    {
+        _extraSaving = 0;
+        _yearsLater = 0;
+        _whatIf = ProjectionWhatIf.None;
+        _shownWhatIf = null;
+    }
+
+}

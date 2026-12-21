@@ -5,7 +5,9 @@ using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.NetWorth;
+using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
@@ -247,6 +249,38 @@ public static class ScreenshotUser
         bill.CostOf(car);
         await context.SaveChangesAsync();
         return car.Id;
+    }
+
+    /// <summary>
+    /// A home with a mortgage on it, a workplace pension paid into from pay each month, and projection settings to
+    /// look ahead with. Born in March 1990, looking ahead to 67, pensions growing at 5% a year.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="now">The user's now, in UTC.</param>
+    /// <param name="dbContextFactory">Makes the context the assets, mortgage and settings are added through.</param>
+    public static async Task LookingAheadAsync(TestingScenario scenario, string username, DateTime now,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        DateOnly today = DateOnly.FromDateTime(now);
+        Guid userId = scenario.UserMappings[username];
+
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        Asset home = new(userId, "Home", AssetKind.Property, 285_000m, today.AddYears(-3), null);
+        Asset pension = new(userId, "Workplace pension", AssetKind.Pension, 42_000m, today.AddMonths(-1), null);
+        pension.ChangeAddedEachMonth(350m);
+        context.Assets.AddRange(home, pension);
+
+        Debt mortgage = new(userId, "Mortgage", "Example Lender", 190_000m, today, 4.5m, 1_050m);
+        mortgage.MakeMortgage(today.AddYears(2), home);
+        context.Debts.Add(mortgage);
+
+        ProjectionSettings settings = new(userId);
+        settings.ChangeAges(new DateOnly(1990, 3, 1), 67);
+        settings.ChangeGrowth(2, ProjectionGrowthRates.FollowingInflation with { Pension = 5 });
+        context.ProjectionSettings.Add(settings);
+
+        await context.SaveChangesAsync();
     }
 
     /// <summary>
