@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
@@ -438,6 +439,46 @@ public class RulesServiceTests : InfrastructureTestBase
             await Assert.That(change.BillBefore).IsNull();
             await Assert.That(change.BillAfter).IsEqualTo(billName);
             await Assert.That((await LoadTransactionAsync("payment")).BillPayment).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task PreviewRuleAsync_ValueLinkBecomingARunningCost_SaysTheKindChanges()
+    {
+        // Arrange
+        await SeedAsync(Username)
+            .Do(s => s.TransactionScenario.WithTransaction("fuel", "main", Details("GROCER STORE")));
+        Guid carId;
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            // Linked to the car's value by a rule since deleted, so the new rule can change it
+            Domain.Assets.Asset car = new(Scenario.UserMappings[Username], "Car", Domain.Assets.AssetKind.Vehicle,
+                8_000m, new DateOnly(2026, 1, 1), null);
+            context.Assets.Add(car);
+            DomainRule earlier = new(Scenario.UserMappings[Username], "Car", 0, Domain.Rules.RuleMatchMode.All,
+                [new Domain.Rules.RuleCondition(Domain.Rules.RuleField.Description,
+                    Domain.Rules.RuleOperator.Contains, "GROCER")],
+                [Domain.Rules.RuleAction.PayIntoAsset(car)]);
+            BankTransaction fuel = await context.BankTransactions.SingleAsync(CancellationToken);
+            Domain.Rules.RuleEvaluator.Apply([earlier], fuel, DateTime.UtcNow);
+            await context.SaveChangesAsync(CancellationToken);
+            carId = car.Id;
+        }
+
+        SaveRule rule = TagGroceries("shopping");
+        rule.Actions = [new RuleAction { Type = RuleActionType.AssetCost, AssetId = carId }];
+
+        // Act
+        RulePreview preview = await BuildSubject(Username).PreviewRuleAsync(null, rule, CancellationToken);
+
+        // Assert
+        RulePreviewChange change = preview.Changes.Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(change.AssetBefore).IsEqualTo("Car");
+            await Assert.That(change.AssetAfter).IsEqualTo("Car");
+            await Assert.That(change.AssetKindBefore).IsEqualTo(AssetLinkKind.Value);
+            await Assert.That(change.AssetKindAfter).IsEqualTo(AssetLinkKind.Cost);
         }
     }
 

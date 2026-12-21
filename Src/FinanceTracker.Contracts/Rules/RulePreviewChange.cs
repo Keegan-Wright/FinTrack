@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Contracts.Rules;
@@ -109,6 +110,18 @@ public class RulePreviewChange
     /// </summary>
     [Description("The asset it would pay into")]
     public string? AssetAfter { get; init; }
+
+    /// <summary>
+    /// Whether it changes <see cref="AssetBefore"/>'s value or is a running cost of it, null without an asset.
+    /// </summary>
+    [Description("Whether it changes the asset's value now or is a running cost of it")]
+    public AssetLinkKind? AssetKindBefore { get; init; }
+
+    /// <summary>
+    /// Whether it would change <see cref="AssetAfter"/>'s value or be a running cost of it, null without an asset.
+    /// </summary>
+    [Description("Whether it would change the asset's value or be a running cost of it")]
+    public AssetLinkKind? AssetKindAfter { get; init; }
 
     /// <summary>
     /// Whether it would be split differently, or put back together.
