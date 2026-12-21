@@ -167,9 +167,31 @@ public class NetWorthPageTests : ComponentTestBase
         await Assert.That(cut.FindAll("a[href='Assets']")).Count().IsEqualTo(1);
     }
 
-    private IRenderedComponent<NetWorthPage> RenderPage()
+    [Test]
+    public async Task Render_LookingAhead_ShowsTheProjectionNotTheHistory()
+    {
+        // Arrange
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(History());
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(new NetWorthProjection { NeedsBornIn = true, TargetAge = 67 });
+
+        // Act
+        IRenderedComponent<NetWorthPage> cut = RenderPage("ahead");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("needs the month you were born");
+            await Assert.That(cut.Markup).DoesNotContain("What makes it up");
+            await Assert.That(cut.Markup).DoesNotContain("3 months");
+        }
+    }
+
+    private IRenderedComponent<NetWorthPage> RenderPage(string? tab = null)
     {
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
-        return Render<NetWorthPage>(p => p.AddCascadingValue(_applicationState));
+
+        return Render<NetWorthPage>(p => p.AddCascadingValue(_applicationState).Add(x => x.TabSlug, tab));
     }
 }

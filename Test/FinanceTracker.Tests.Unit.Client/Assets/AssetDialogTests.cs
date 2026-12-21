@@ -51,6 +51,23 @@ public class AssetDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Save_AddedEachMonth_ReturnsIt()
+    {
+        // Arrange
+        await OpenAsync(null);
+        Field("Name").Input("Workplace pension");
+        Field("Value").Input("40000");
+        Field("Added each month").Change("350");
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await Assert.That(((NewAsset)result!.Data!).AddedEachMonth).IsEqualTo(350m);
+    }
+
+    [Test]
     public async Task Save_ReminderTurnedOff_HasNone()
     {
         // Arrange

@@ -46,17 +46,17 @@ internal static class ProjectionMapper
         RateFor(rates, ContractAssetKind.Other));
 
     /// <summary>
-    /// A point of the projection.
+    /// A point of the projection, to the nearest pound, as pence would claim more than an estimate knows.
     /// </summary>
     /// <param name="year">The point.</param>
     public static ProjectionPoint ToContract(ProjectionYear year) => new()
     {
         On = year.On,
         Age = year.Age,
-        Low = year.Low,
-        Middle = year.Middle,
-        High = year.High,
-        WithoutHome = year.WithoutHome
+        Low = Math.Round(year.Low),
+        Middle = Math.Round(year.Middle),
+        High = Math.Round(year.High),
+        WithoutHome = Math.Round(year.WithoutHome)
     };
 
     /// <summary>
