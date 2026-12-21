@@ -42,6 +42,11 @@ public static class ApiRoutes
     public const string Assets = "api/assets";
 
     /// <summary>
+    /// <see cref="Services.IRenewalsService"/>.
+    /// </summary>
+    public const string Renewals = "api/renewals";
+
+    /// <summary>
     /// <see cref="Services.IBillsService"/>.
     /// </summary>
     public const string Bills = "api/bills";

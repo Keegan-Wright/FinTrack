@@ -59,6 +59,7 @@ internal static class SharingActivityText
         SharedThing.CalendarEvent => "calendar event",
         SharedThing.SavedView => "saved view",
         SharedThing.Asset => "asset",
+        SharedThing.Renewal => "renewal",
         _ => "thing"
     };
 

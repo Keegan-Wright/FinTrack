@@ -70,10 +70,12 @@ public static class ApiEndpoints
                 .MapForecastEndpoints()
                 .MapTaxYearEndpoints()
                 .MapYearlyCostEndpoints()
+                .MapRenewalEndpoints()
                 .MapReviewEndpoints()
                 .MapTransactionEndpoints()
                 .MapTransferEndpoints()
                 .MapUsersEndpoints();
+
 #if FINTRACK_AI
             api.MapAiEndpoints();
 #endif

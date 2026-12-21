@@ -61,6 +61,7 @@ public static class NotificationKindText
         NotificationKind.ReturnWindowCloses => "The last day to return something in 3 days",
         NotificationKind.WarrantyEnds => "A warranty ending in a month",
         NotificationKind.BackupFailed => "Backups needing attention",
+        NotificationKind.RenewalDue => "Something due for renewal",
         _ => kind.ToString()
     };
 
@@ -106,6 +107,7 @@ public static class NotificationKindText
         NotificationKind.ReturnWindowCloses => Icons.Material.Outlined.AssignmentReturn,
         NotificationKind.WarrantyEnds => Icons.Material.Outlined.VerifiedUser,
         NotificationKind.BackupFailed => Icons.Material.Outlined.Backup,
+        NotificationKind.RenewalDue => Icons.Material.Outlined.EventRepeat,
         _ => Icons.Material.Outlined.Notifications
     };
 }

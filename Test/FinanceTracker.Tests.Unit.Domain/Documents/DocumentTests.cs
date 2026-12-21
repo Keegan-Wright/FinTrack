@@ -2,6 +2,7 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Renewals;
 
 namespace FinanceTracker.Tests.Unit.Domain.Documents;
 
@@ -266,6 +267,38 @@ public class DocumentTests
 
         // Assert
         await Assert.That(document.Text!.Length).IsEqualTo(Document.MaxTextLength);
+    }
+
+    [Test]
+    public async Task Attach_ToARenewal_BelongsToItAndNoTransaction()
+    {
+        // Arrange
+        Renewal renewal = new(Guid.NewGuid(), "Car insurance", RenewalKind.Insurance, new DateOnly(2027, 3, 14));
+
+        // Act
+        Document document = Document.Attach(renewal.UserId, renewal, 0, DocumentKind.Other, "schedule.pdf", Pdf);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(document.RenewalId).IsEqualTo(renewal.Id);
+            await Assert.That(document.TransactionId).IsNull();
+            await Assert.That(document.FileType).IsEqualTo(DocumentFileType.Pdf);
+        }
+    }
+
+    [Test]
+    public async Task Attach_RenewalFull_Throws()
+    {
+        // Arrange
+        Renewal renewal = new(Guid.NewGuid(), "Passport", RenewalKind.Passport, new DateOnly(2030, 1, 1));
+
+        // Act & Assert
+        await Assert.That(() =>
+                Document.Attach(renewal.UserId, renewal, DocumentFiles.MaxPerTransaction, DocumentKind.Other, "a.pdf",
+                    Pdf))
+            .Throws<DomainRuleException>()
+            .WithMessageContaining("A renewal can have 10 documents");
     }
 
     private static BankTransaction Transaction(bool pending = false) =>

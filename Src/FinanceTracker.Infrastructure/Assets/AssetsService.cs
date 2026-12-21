@@ -7,6 +7,7 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
@@ -198,6 +199,16 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         foreach (Debt mortgage in mortgages)
         {
             mortgage.UnlinkProperty(id);
+        }
+
+        // Whoever's renewal it is, e.g. its insurance, for the same reason
+        List<Renewal> renewals = await context.Renewals
+            .Where(x => x.AssetId == id)
+            .ToListAsync(cancellationToken);
+
+        foreach (Renewal renewal in renewals)
+        {
+            renewal.UnlinkAsset(id);
         }
 
         context.Assets.Remove(asset);

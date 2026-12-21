@@ -3,11 +3,13 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Infrastructure.Renewals;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -63,7 +65,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
             .Where(x => x.TransactionId == transactionId)
             .ToListAsync(cancellationToken);
 
-        bool canChange = await CanChangeAsync(context, transaction.Id, cancellationToken);
+        bool canChange = await CanChangeTransactionAsync(context, transaction.Id, cancellationToken);
 
         Dictionary<Guid, string> names = await AddedByNamesAsync(context, documents, cancellationToken);
 
@@ -95,7 +97,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         List<Guid> ids = transactions.Select(static x => x.Id).ToList();
 
         List<Document> documents = await context.Documents.AsNoTracking()
-            .Where(x => ids.Contains(x.TransactionId))
+            .Where(x => x.TransactionId != null && ids.Contains(x.TransactionId.Value))
             .ToListAsync(cancellationToken);
 
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
@@ -111,7 +113,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, transactions,
             _timeProvider.LocalTimeZone, cancellationToken);
 
-        ILookup<Guid, Document> byTransaction = documents.ToLookup(static x => x.TransactionId);
+        ILookup<Guid, Document> byTransaction = documents.ToLookup(static x => x.TransactionId!.Value);
 
         return transactions.OrderByDescending(static x => x.OccurredAt)
             .Select(x => new DocumentedTransaction
@@ -168,13 +170,74 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     }
 
     /// <inheritdoc/>
+    public async Task<List<DocumentContract>> GetRenewalDocumentsAsync(Guid renewalId,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        VisibleItem<Renewal> renewal = await SharedRenewals.VisibleAsync(context, UserId, renewalId,
+            mustChange: false, cancellationToken);
+
+        List<Document> documents = await context.Documents.AsNoTracking()
+            .Where(x => x.RenewalId == renewalId)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, string> names = await AddedByNamesAsync(context, documents, cancellationToken);
+
+        return documents.OrderBy(static x => x.Created)
+            .Select(x => ToContract(x, names, renewal.CanChange))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public async Task<DocumentContract> AddRenewalDocumentAsync(Guid renewalId, DocumentKindContract kind,
+        string fileName, Stream content, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        byte[] bytes = await content.ReadUpToAsync(FileUploads.MaxSize, FileUploads.TooBig, cancellationToken);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        await SharedRenewals.VisibleAsync(context, UserId, renewalId, mustChange: true, cancellationToken);
+        Renewal renewal = await context.Renewals.SingleAsync(x => x.Id == renewalId, cancellationToken);
+
+        int documentsAlready = await context.Documents.CountAsync(x => x.RenewalId == renewalId,
+            cancellationToken);
+
+        Document document = Document.Attach(UserId, renewal, documentsAlready, (DocumentKind)kind, fileName, bytes);
+
+        // The file first, so a document is never saved without one. Taken away again when the document isn't saved
+        await _documentFileStore.WriteAsync(document.Id, _fileEncryptionService.Encrypt(bytes, document.Id),
+            cancellationToken);
+
+        try
+        {
+            context.Documents.Add(document);
+            context.RecordSharedChange(UserId, renewal, SharedThing.Renewal, SharedChange.Changed);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            _documentFileStore.Delete(document.Id);
+            throw;
+        }
+
+        Logger.LogChanged(UserId, "added a document to", "renewal", renewalId);
+
+        return ToContract(document, [], canDelete: true);
+    }
+
+    /// <inheritdoc/>
     public async Task<DocumentContract> GetDocumentAsync(Guid documentId, CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         Document document = await FindInViewAsync(context, documentId, cancellationToken);
-        bool canChange = await CanChangeAsync(context, document.TransactionId, cancellationToken);
+        bool canChange = await CanChangeAsync(context, document, cancellationToken);
         Dictionary<Guid, string> names = await AddedByNamesAsync(context, [document], cancellationToken);
         return ToContract(document, names, canChange);
     }
@@ -199,16 +262,15 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        (Document document, BankTransaction transaction) =
-            await FindChangeableAsync(context, documentId, cancellationToken);
+        Document document = await FindChangeableAsync(context, documentId, cancellationToken);
 
         context.Documents.Remove(document);
-        context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
+        await RecordChangeAsync(context, document, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         // After the document's gone, so a file is never missing for a document still there
         _documentFileStore.Delete(document.Id);
-        Logger.LogChanged(UserId, "deleted a document from", "transaction", transaction.Id);
+        LogChanged("deleted a document from", document);
     }
 
     /// <inheritdoc/>
@@ -219,14 +281,13 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        (Document document, BankTransaction transaction) =
-            await FindChangeableAsync(context, documentId, cancellationToken);
+        Document document = await FindChangeableAsync(context, documentId, cancellationToken);
 
         if (document.ChangeKind((DocumentKind)request.Kind))
         {
-            context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
+            await RecordChangeAsync(context, document, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
-            Logger.LogChanged(UserId, "changed what a document is on", "transaction", transaction.Id);
+            LogChanged("changed what a document is on", document);
         }
 
         Dictionary<Guid, string> names = await AddedByNamesAsync(context, [document], cancellationToken);
@@ -234,28 +295,29 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     }
 
     /// <summary>
-    /// The document with <paramref name="documentId"/> and its transaction, when the user can change it, tracked for
-    /// changing.
+    /// The document with <paramref name="documentId"/>, tracked for changing, when the user can change its
+    /// transaction or its renewal.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="documentId">The document.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="NotFoundException">The user can't change a transaction with such a document.</exception>
-    private async Task<(Document Document, BankTransaction Transaction)> FindChangeableAsync(
-        FinanceTrackerContext context, Guid documentId, CancellationToken cancellationToken)
+    /// <exception cref="NotFoundException">The user can't change a transaction or renewal with such a document.
+    /// </exception>
+    private async Task<Document> FindChangeableAsync(FinanceTrackerContext context, Guid documentId,
+        CancellationToken cancellationToken)
     {
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
         IQueryable<BankTransaction> transactions = context.BankTransactions.ChangeableIn(changeable);
-        Document document = await context.Documents
-            .Where(x => transactions.Any(t => t.Id == x.TransactionId))
+        List<Guid> renewalIds = await RenewalIdsAsync(context, mustChange: true, cancellationToken);
+
+        return await context.Documents
+            .Where(x => transactions.Any(t => t.Id == x.TransactionId) ||
+                        (x.RenewalId != null && renewalIds.Contains(x.RenewalId.Value)))
             .SingleOrNotFoundAsync(x => x.Id == documentId, "document", cancellationToken);
-        BankTransaction transaction = await transactions.SingleAsync(x => x.Id == document.TransactionId,
-            cancellationToken);
-        return (document, transaction);
     }
 
     /// <summary>
-    /// The document with <paramref name="documentId"/>, when its transaction is one the user sees.
+    /// The document with <paramref name="documentId"/>, when its transaction or its renewal is one the user sees.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="documentId">The document.</param>
@@ -266,9 +328,48 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
         IQueryable<BankTransaction> transactions = context.BankTransactions.InView(view);
+        List<Guid> renewalIds = await RenewalIdsAsync(context, mustChange: false, cancellationToken);
+
         return await context.Documents.AsNoTracking()
-            .Where(x => transactions.Any(t => t.Id == x.TransactionId))
+            .Where(x => transactions.Any(t => t.Id == x.TransactionId) ||
+                        (x.RenewalId != null && renewalIds.Contains(x.RenewalId.Value)))
             .SingleOrNotFoundAsync(x => x.Id == documentId, "document", cancellationToken);
+    }
+
+    /// <summary>
+    /// The renewals the user sees, or those they can change.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="mustChange">Whether only those they can change.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<Guid>> RenewalIdsAsync(FinanceTrackerContext context, bool mustChange,
+        CancellationToken cancellationToken)
+    {
+        List<VisibleItem<Renewal>> renewals = await SharedRenewals.ForAsync(context, UserId, justMe: false,
+            cancellationToken);
+
+        return renewals.Where(x => !mustChange || x.CanChange)
+            .Select(static x => x.Item.Id)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Whether the user can change <paramref name="document"/>, as they can change its transaction or renewal.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<bool> CanChangeAsync(FinanceTrackerContext context, Document document,
+        CancellationToken cancellationToken)
+    {
+        if (document.TransactionId is { } transactionId)
+        {
+            return await CanChangeTransactionAsync(context, transactionId, cancellationToken);
+        }
+
+        List<Guid> renewalIds = await RenewalIdsAsync(context, mustChange: true, cancellationToken);
+
+        return renewalIds.Contains(document.RenewalId!.Value);
     }
 
     /// <summary>
@@ -277,12 +378,53 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     /// <param name="context">The context to work through.</param>
     /// <param name="transactionId">The transaction.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<bool> CanChangeAsync(FinanceTrackerContext context, Guid transactionId,
+    private async Task<bool> CanChangeTransactionAsync(FinanceTrackerContext context, Guid transactionId,
         CancellationToken cancellationToken)
     {
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         return await context.BankTransactions.ChangeableIn(changeable)
             .AnyAsync(x => x.Id == transactionId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Notes that <paramref name="document"/>'s transaction or renewal changed, for whoever it's shared with.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="document">The document.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task RecordChangeAsync(FinanceTrackerContext context, Document document,
+        CancellationToken cancellationToken)
+    {
+        if (document.TransactionId is { } transactionId)
+        {
+            BankTransaction transaction = await context.BankTransactions
+                .SingleAsync(x => x.Id == transactionId, cancellationToken);
+
+            context.RecordSharedChange(UserId, transaction, SharedThing.Transaction, SharedChange.Changed);
+
+            return;
+        }
+
+        Renewal renewal = await context.Renewals.SingleAsync(x => x.Id == document.RenewalId, cancellationToken);
+        context.RecordSharedChange(UserId, renewal, SharedThing.Renewal, SharedChange.Changed);
+    }
+
+    /// <summary>
+    /// Logs a change to <paramref name="document"/>, against its transaction or renewal.
+    /// </summary>
+    /// <param name="action">What was done, e.g. deleted a document from.</param>
+    /// <param name="document">The document.</param>
+    private void LogChanged(string action, Document document)
+    {
+        if (document.TransactionId is { } transactionId)
+        {
+            Logger.LogChanged(UserId, action, "transaction", transactionId);
+
+            return;
+        }
+
+        Logger.LogChanged(UserId, action, "renewal", document.RenewalId!.Value);
     }
 
     /// <summary>
@@ -325,6 +467,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         {
             Id = document.Id,
             TransactionId = document.TransactionId,
+            RenewalId = document.RenewalId,
             Kind = (DocumentKindContract)document.Kind,
             FileName = document.FileName,
             ContentType = DocumentFiles.ContentType(document.FileType),

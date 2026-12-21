@@ -26,6 +26,7 @@ using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Profile;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
@@ -64,6 +65,10 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(AddVendor))]
 [JsonSerializable(typeof(AdminChange))]
 [JsonSerializable(typeof(Asset))]
+[JsonSerializable(typeof(Renewal))]
+[JsonSerializable(typeof(List<Renewal>))]
+[JsonSerializable(typeof(SaveRenewal))]
+[JsonSerializable(typeof(RenewRenewal))]
 [JsonSerializable(typeof(AuthenticatorSetup))]
 [JsonSerializable(typeof(AutomationCron))]
 [JsonSerializable(typeof(AutomationJobSummary))]

@@ -7,6 +7,7 @@ using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Renewals;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -75,6 +76,8 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
         List<BankTransaction> payments;
         Dictionary<Guid, BankAccount> accounts;
         int reminderDays;
+        HashSet<Guid> renewedBills;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -84,6 +87,12 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             accounts = await context.BankAccounts.InView(all).AsNoTracking()
                 .ToDictionaryAsync(static x => x.Id, cancellationToken);
             reminderDays = await ReminderDaysAsync(context, cancellationToken);
+
+            // A renewal linked to a bill reminds instead, so the user hears once
+            renewedBills = (await SharedRenewals.ForAsync(context, UserId, justMe: false, cancellationToken))
+                .Where(static x => x.Item.BillId is not null)
+                .Select(static x => x.Item.BillId!.Value)
+                .ToHashSet();
         }
 
         foreach (VisibleItem<Bill> bill in bills)
@@ -92,7 +101,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             BankAccount? account = accounts.GetValueOrDefault(bill.Item.AccountId);
             await NotifyPastAsync(bill, account, payments, today, timeZone, cancellationToken);
             await RemindAsync(bill, account, payments, reminderDays, today, timeZone, cancellationToken);
-            await NotifyEndingAsync(bill, today, cancellationToken);
+            await NotifyEndingAsync(bill, today, renewedBills.Contains(bill.Item.Id), cancellationToken);
         }
     }
 
@@ -102,14 +111,15 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
     /// </summary>
     /// <param name="visible">The bill, as the user sees it.</param>
     /// <param name="today">Today where the user is.</param>
+    /// <param name="hasRenewal">Whether a renewal is linked to it, which says when it renews or ends instead.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task NotifyEndingAsync(VisibleItem<Bill> visible, DateOnly today,
+    private async Task NotifyEndingAsync(VisibleItem<Bill> visible, DateOnly today, bool hasRenewal,
         CancellationToken cancellationToken)
     {
         Bill bill = visible.Item;
         string name = NoticeText.Named(bill.Name, visible.SharedBy);
 
-        if (bill.Frequency == BillFrequency.Yearly && bill.NextDue(today) is { } renews &&
+        if (!hasRenewal && bill.Frequency == BillFrequency.Yearly && bill.NextDue(today) is { } renews &&
             IsWithin(renews, today, RenewsDays))
         {
             string title = $"{name} renews {NoticeText.DueIn(renews, today)}";
@@ -133,7 +143,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
                 BillsLink, cancellationToken);
         }
 
-        if (bill.ContractEndsOn is { } contractEnds && IsWithin(contractEnds, today, ContractDays))
+        if (!hasRenewal && bill.ContractEndsOn is { } contractEnds && IsWithin(contractEnds, today, ContractDays))
         {
             // The title says no amount, nor does the message
             string title = $"{name}'s contract ends on {NoticeText.Day(contractEnds)}";

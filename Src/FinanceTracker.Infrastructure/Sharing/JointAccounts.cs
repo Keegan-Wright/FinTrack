@@ -420,8 +420,11 @@ internal static class JointAccounts
     {
         IQueryable<Guid> fromIds = context.BankTransactions.Where(x => x.AccountId == fromAccountId)
             .Select(static x => x.Id);
-        List<Document> documents = await context.Documents.Where(x => fromIds.Contains(x.TransactionId))
+
+        List<Document> documents = await context.Documents
+            .Where(x => x.TransactionId != null && fromIds.Contains(x.TransactionId.Value))
             .ToListAsync(cancellationToken);
+
         if (documents.Count == 0)
         {
             return;
@@ -438,7 +441,8 @@ internal static class JointAccounts
             .ToDictionary(static x => x.From.Id, static x => x.To.Id);
         foreach (Document document in documents)
         {
-            if (sameTransaction.TryGetValue(document.TransactionId, out Guid targetId))
+            if (document.TransactionId is { } transactionId &&
+                sameTransaction.TryGetValue(transactionId, out Guid targetId))
             {
                 document.MoveTo(targetId);
             }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FinanceTracker.Contracts.Documents;
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Generated.Attributes;
@@ -41,6 +42,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly IPaydayAllocationService _paydayAllocationService;
     private readonly INetWorthService _netWorthService;
     private readonly IAssetsService _assetsService;
+    private readonly IRenewalsService _renewalsService;
     private readonly ITaxYearService _taxYearService;
     private readonly IDocumentsService _documentsService;
     private readonly IImportsService _importsService;
@@ -65,6 +67,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="paydayAllocationService">Gives the user's payday allocation.</param>
     /// <param name="netWorthService">Gives net worth.</param>
     /// <param name="assetsService">Gives the assets.</param>
+    /// <param name="renewalsService">Gives the renewals.</param>
     /// <param name="taxYearService">Gives the tax year and its allowances.</param>
     /// <param name="documentsService">Gives the documents kept with transactions and their files.</param>
     /// <param name="importsService">Gives the files imported.</param>
@@ -78,7 +81,8 @@ public sealed class BackupWriter : IBackupWriter
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
-        ITaxYearService taxYearService, IDocumentsService documentsService, IImportsService importsService,
+        IRenewalsService renewalsService, ITaxYearService taxYearService, IDocumentsService documentsService,
+        IImportsService importsService,
         TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
@@ -99,6 +103,7 @@ public sealed class BackupWriter : IBackupWriter
         _paydayAllocationService = paydayAllocationService;
         _netWorthService = netWorthService;
         _assetsService = assetsService;
+        _renewalsService = renewalsService;
         _taxYearService = taxYearService;
         _documentsService = documentsService;
         _importsService = importsService;
@@ -209,6 +214,14 @@ public sealed class BackupWriter : IBackupWriter
         files["assets.json"] = await WriteListAsync(zip, "assets.json",
             _assetsService.GetAssetsAsync(cancellationToken).Where(static x => x.SharedBy is null), cancellationToken);
 
+        // Their own, each with when it was renewed before. Their files are with the documents
+        List<Renewal> renewals = (await _renewalsService.GetRenewalsAsync(cancellationToken))
+            .Where(static x => x.SharedBy is null)
+            .ToList();
+
+        files["renewals.json"] = await WriteListAsync(zip, "renewals.json", renewals.ToAsyncEnumerable(),
+            cancellationToken);
+
         // The current tax year with the allowances it's measured against. What was paid into ISA assets from
         // elsewhere is with each asset
         files["tax-year.json"] = await WriteOneAsync(zip, "tax-year.json",
@@ -220,7 +233,7 @@ public sealed class BackupWriter : IBackupWriter
         // Only when asked for, as the files can make it much bigger
         if (backup.IncludeDocuments)
         {
-            files["documents.json"] = await WriteDocumentsAsync(zip, cancellationToken);
+            files["documents.json"] = await WriteDocumentsAsync(zip, renewals, cancellationToken);
         }
 
         foreach (IBackupSection section in _sections)
@@ -266,17 +279,24 @@ public sealed class BackupWriter : IBackupWriter
     }
 
     /// <summary>
-    /// Writes the documents on the transactions in the backup to <c>documents.json</c>, and each one's file, as it was
-    /// added and under its own name, in <see cref="BackupDocument.Folder"/>.
+    /// Writes the documents on the transactions and renewals in the backup to <c>documents.json</c>, and each one's
+    /// file, as it was added and under its own name, in <see cref="BackupDocument.Folder"/>.
     /// </summary>
     /// <param name="zip">The backup.</param>
+    /// <param name="renewals">The renewals in the backup.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>How many documents it holds.</returns>
-    private async Task<int> WriteDocumentsAsync(BackupZip zip, CancellationToken cancellationToken)
+    private async Task<int> WriteDocumentsAsync(BackupZip zip, List<Renewal> renewals,
+        CancellationToken cancellationToken)
     {
         List<Document> documents = (await _documentsService.GetDocumentedTransactionsAsync(cancellationToken))
             .SelectMany(static x => x.Documents)
             .ToList();
+
+        foreach (Renewal renewal in renewals.Where(static x => x.DocumentCount > 0))
+        {
+            documents.AddRange(await _documentsService.GetRenewalDocumentsAsync(renewal.Id, cancellationToken));
+        }
 
         List<BackupDocument> listed = [];
         HashSet<string> taken = new(StringComparer.OrdinalIgnoreCase);
@@ -295,6 +315,7 @@ public sealed class BackupWriter : IBackupWriter
             {
                 Id = document.Id,
                 TransactionId = document.TransactionId,
+                RenewalId = document.RenewalId,
                 Kind = document.Kind,
                 FileName = document.FileName,
                 ContentType = document.ContentType,

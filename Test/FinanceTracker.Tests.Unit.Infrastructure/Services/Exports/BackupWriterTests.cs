@@ -12,6 +12,7 @@ using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
@@ -60,7 +61,8 @@ public class BackupWriterTests : UnitTestBase
         "settle-up.json",
         "saved-views.json",
         "calendar-events.json", "household.json", "pay.json",
-        "payday-allocation.json", "net-worth.json", "assets.json", "tax-year.json", "balance-history.json"
+        "payday-allocation.json", "net-worth.json", "assets.json", "renewals.json", "tax-year.json",
+        "balance-history.json"
     ];
 
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
@@ -348,6 +350,50 @@ public class BackupWriterTests : UnitTestBase
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
+    [Test]
+    public async Task WriteAsync_WithDocuments_TakesTheDocumentsOfTheirOwnRenewalsOnly()
+    {
+        // Arrange
+        Renewal own = new() { Id = Guid.NewGuid(), Name = "Car insurance", DocumentCount = 1 };
+        Renewal shared = new() { Id = Guid.NewGuid(), Name = "Home insurance", DocumentCount = 1, SharedBy = "Sam" };
+        IRenewalsService renewals = Substitute.For<IRenewalsService>();
+        renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([own, shared]);
+
+        Document schedule = new()
+        {
+            Id = Guid.NewGuid(),
+            RenewalId = own.Id,
+            Kind = DocumentKind.Other,
+            FileName = "schedule.pdf",
+            ContentType = "application/pdf",
+            Size = 6,
+            AddedAt = Now
+        };
+
+        IDocumentsService documents = DocumentsWith();
+        documents.GetRenewalDocumentsAsync(own.Id, Arg.Any<CancellationToken>()).Returns([schedule]);
+        MemoryStream backup = new();
+
+        // Act
+        await BuildWriter(_transactionsService, _accountService, documents, renewals: renewals)
+            .WriteAsync(backup, new ExportBackup { IncludeDocuments = true }, CancellationToken);
+
+        // Assert
+        backup.Position = 0;
+        using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(Read<List<BackupDocument>>(zip, "documents.json").Select(static x => x.RenewalId))
+                .IsEquivalentTo([(Guid?)own.Id]);
+
+            await Assert.That(Read<List<Renewal>>(zip, "renewals.json").Select(static x => x.Id))
+                .IsEquivalentTo([own.Id]);
+
+            await documents.DidNotReceive().GetRenewalDocumentsAsync(shared.Id, Arg.Any<CancellationToken>());
+        }
+    }
+
     /// <summary>
     /// Documents on one transaction, each file written as <see cref="TillContent"/>.
     /// </summary>
@@ -372,8 +418,14 @@ public class BackupWriterTests : UnitTestBase
     /// </summary>
     internal static BackupWriter BuildWriter(ITransactionsService? transactions = null,
         IAccountService? accounts = null, IDocumentsService? documents = null, IImportsService? imports = null,
-        params IBackupSection[] sections)
+        IRenewalsService? renewals = null, params IBackupSection[] sections)
     {
+        if (renewals is null)
+        {
+            renewals = Substitute.For<IRenewalsService>();
+            renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        }
+
         if (imports is null)
         {
             imports = Substitute.For<IImportsService>();
@@ -454,8 +506,8 @@ public class BackupWriterTests : UnitTestBase
         });
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, taxYear, documents,
-            imports, new FixedTimeProvider(Now), sections);
+            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, renewals, taxYear,
+            documents, imports, new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

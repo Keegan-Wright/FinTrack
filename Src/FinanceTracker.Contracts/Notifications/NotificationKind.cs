@@ -194,5 +194,11 @@ public enum NotificationKind
     /// A scheduled backup failed, or the weekly check found the newest backup couldn't be restored from. Only for
     /// admins, and said once until a check passes again.
     /// </summary>
-    BackupFailed = 35
+    BackupFailed = 35,
+
+    /// <summary>
+    /// Something with a date to renew by, e.g. car insurance or a passport, is due soon, as many days ahead as the
+    /// user chose for it. Said once for each date it's due.
+    /// </summary>
+    RenewalDue = 36
 }

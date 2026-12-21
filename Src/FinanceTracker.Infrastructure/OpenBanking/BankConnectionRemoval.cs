@@ -48,7 +48,7 @@ internal static class BankConnectionRemoval
             .ToList();
 
         List<Guid> documentIds = await context.Documents
-            .Where(x => transactionIds.Contains(x.TransactionId))
+            .Where(x => x.TransactionId != null && transactionIds.Contains(x.TransactionId.Value))
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken);
 

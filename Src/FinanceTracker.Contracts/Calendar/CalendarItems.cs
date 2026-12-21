@@ -54,4 +54,10 @@ public class CalendarItems
     /// </summary>
     [Description("Things bought whose last day to return them, or whose warranty, ends on this day")]
     public IEnumerable<CalendarPurchaseItem> PurchaseDates { get; init; } = [];
+
+    /// <summary>
+    /// The renewals due on the day.
+    /// </summary>
+    [Description("Renewals due on the day, e.g. car insurance or a passport")]
+    public IEnumerable<CalendarRenewalItem> Renewals { get; init; } = [];
 }

@@ -71,6 +71,7 @@ public static class NotificationMapper
         DomainKind.ReturnWindowCloses => ContractKind.ReturnWindowCloses,
         DomainKind.WarrantyEnds => ContractKind.WarrantyEnds,
         DomainKind.BackupFailed => ContractKind.BackupFailed,
+        DomainKind.RenewalDue => ContractKind.RenewalDue,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -116,6 +117,7 @@ public static class NotificationMapper
         ContractKind.ReturnWindowCloses => DomainKind.ReturnWindowCloses,
         ContractKind.WarrantyEnds => DomainKind.WarrantyEnds,
         ContractKind.BackupFailed => DomainKind.BackupFailed,
+        ContractKind.RenewalDue => DomainKind.RenewalDue,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }

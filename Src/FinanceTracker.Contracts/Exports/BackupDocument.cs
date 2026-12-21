@@ -20,10 +20,16 @@ public class BackupDocument
     public Guid Id { get; init; }
 
     /// <summary>
-    /// The transaction it's kept with, as in <c>transactions.json</c>.
+    /// The transaction it's kept with, as in <c>transactions.json</c>, null when it's kept with a renewal.
     /// </summary>
-    [Description("The id of the transaction it's kept with")]
-    public Guid TransactionId { get; init; }
+    [Description("The id of the transaction it's kept with, null when it's kept with a renewal")]
+    public Guid? TransactionId { get; init; }
+
+    /// <summary>
+    /// The renewal it's kept with, as in <c>renewals.json</c>, null when it's kept with a transaction.
+    /// </summary>
+    [Description("The id of the renewal it's kept with, null when it's kept with a transaction")]
+    public Guid? RenewalId { get; init; }
 
     /// <summary>
     /// What it is.

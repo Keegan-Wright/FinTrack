@@ -284,10 +284,11 @@ internal sealed class TransactionMapper
         CancellationToken cancellationToken)
     {
         List<Guid> ids = transactions.Select(static x => x.Id).ToList();
+
         var documents = await context.Documents
-            .Where(x => ids.Contains(x.TransactionId))
+            .Where(x => x.TransactionId != null && ids.Contains(x.TransactionId.Value))
             .OrderBy(static x => x.Created)
-            .Select(static x => new { x.TransactionId, x.Kind })
+            .Select(static x => new { TransactionId = x.TransactionId!.Value, x.Kind })
             .ToListAsync(cancellationToken);
 
         return documents.GroupBy(static x => x.TransactionId)

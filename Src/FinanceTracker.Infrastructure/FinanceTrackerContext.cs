@@ -21,6 +21,7 @@ using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.Places;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
@@ -250,6 +251,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// What users own that isn't synced, e.g. their home or a pension, see <see cref="Domain.Assets.Asset"/>.
     /// </summary>
     public DbSet<Asset> Assets { get; private set; }
+
+    /// <summary>
+    /// What users renew by a date, e.g. insurance or a passport, see <see cref="Domain.Renewals.Renewal"/>.
+    /// </summary>
+    public DbSet<Renewal> Renewals { get; private set; }
 
     /// <summary>
     /// Users' calendar events.

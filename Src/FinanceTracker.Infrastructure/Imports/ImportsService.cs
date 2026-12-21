@@ -233,7 +233,7 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
             .ToList();
 
         List<Document> documents = await context.Documents
-            .Where(x => transactionIds.Contains(x.TransactionId))
+            .Where(x => x.TransactionId != null && transactionIds.Contains(x.TransactionId.Value))
             .ToListAsync(cancellationToken);
 
         context.Documents.RemoveRange(documents);
@@ -285,8 +285,8 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
         List<Guid> transactionIds = transactions.Select(static x => x.Id).ToList();
 
         HashSet<Guid> withDocuments = (await context.Documents.AsNoTracking()
-                .Where(x => transactionIds.Contains(x.TransactionId))
-                .Select(static x => x.TransactionId)
+                .Where(x => x.TransactionId != null && transactionIds.Contains(x.TransactionId.Value))
+                .Select(static x => x.TransactionId!.Value)
                 .ToListAsync(cancellationToken))
             .ToHashSet();
 

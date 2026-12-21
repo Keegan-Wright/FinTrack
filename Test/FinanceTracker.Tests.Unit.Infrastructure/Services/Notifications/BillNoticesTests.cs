@@ -2,11 +2,13 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -249,6 +251,48 @@ public class BillNoticesTests : InfrastructureTestBase
                 $"bill-contract:{BillId:N}:{contractEnds:yyyyMMdd}", $"Rent's contract ends on {contractEnds:d MMMM}",
                 $"Rent's contract ends on {contractEnds:d MMMM}", "Shop around before it rolls onto a new rate.",
                 BillNotices.BillsLink, Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task Notify_ContractEndingWithARenewalLinked_LeavesItToTheRenewal()
+    {
+        // Arrange
+        DateOnly contractEnds = Today.AddDays(BillNotices.ContractDays);
+
+        await Scenario.Do(s => s.BillScenario.WithBill(Bill, Username, Account, (userId, accountId) =>
+        {
+            Bill bill = new(userId, accountId, "Car insurance", "EXAMPLE INSURER", BillFrequency.Yearly, 400m,
+                Today.AddDays(BillNotices.RenewsDays), BillSource.Manual);
+            bill.ChangeEndDates(null, contractEnds);
+            return bill;
+        }));
+
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            Bill bill = await context.Bills.SingleAsync(x => x.Id == BillId, CancellationToken);
+
+            Renewal renewal = new(Scenario.UserMappings[Username], "Car insurance", RenewalKind.Insurance,
+                contractEnds);
+
+            renewal.PaidBy(bill);
+            context.Renewals.Add(renewal);
+            await context.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.ContractEnds, Arg.Any<string>(),
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
+
+            await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.YearlyBillRenews,
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                Arg.Any<CancellationToken>());
         }
     }
 

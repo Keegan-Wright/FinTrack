@@ -53,5 +53,10 @@ public enum SharedItemKind
     /// <summary>
     /// Something the owner values themselves, such as their home. Counted in the other person's net worth.
     /// </summary>
-    Asset = 8
+    Asset = 8,
+
+    /// <summary>
+    /// Something with a date to renew by, such as the home insurance. The other person is reminded of it too.
+    /// </summary>
+    Renewal = 9
 }

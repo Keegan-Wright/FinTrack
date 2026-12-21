@@ -41,6 +41,29 @@ public interface IDocumentsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// The documents kept with renewal <paramref name="renewalId"/>, oldest first.
+    /// </summary>
+    /// <param name="renewalId">The renewal, one the user sees.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">The user sees no such renewal.</exception>
+    Task<List<Document>> GetRenewalDocumentsAsync(Guid renewalId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Keeps a document with renewal <paramref name="renewalId"/>, e.g. its policy schedule, the file encrypted.
+    /// </summary>
+    /// <param name="renewalId">The renewal, one the user can change.</param>
+    /// <param name="kind">What it is.</param>
+    /// <param name="fileName">What the file is called.</param>
+    /// <param name="content">The file's content.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The document added.</returns>
+    /// <exception cref="NotFoundException">The user can't change such a renewal.</exception>
+    /// <exception cref="InvalidOperationException">The file isn't one a document can be, is too big, or the renewal
+    /// has as many as it can.</exception>
+    Task<Document> AddRenewalDocumentAsync(Guid renewalId, DocumentKind kind, string fileName, Stream content,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Says what a document on a transaction the user can change is.
     /// </summary>
     /// <returns>The document as it is now.</returns>

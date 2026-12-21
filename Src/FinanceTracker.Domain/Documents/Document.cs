@@ -1,5 +1,6 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Renewals;
 
 namespace FinanceTracker.Domain.Documents;
 
@@ -28,16 +29,18 @@ public sealed class Document : AggregateRoot
 #pragma warning restore CS8618
 
     /// <param name="userId">Who added it.</param>
-    /// <param name="transactionId">The transaction it's for.</param>
+    /// <param name="transactionId">The transaction it's for, null when it's for a renewal.</param>
+    /// <param name="renewalId">The renewal it's for, null when it's for a transaction.</param>
     /// <param name="kind">What it is.</param>
     /// <param name="fileName">What the file was called.</param>
     /// <param name="fileType">What kind of file it is.</param>
     /// <param name="size">How big the file is, in bytes.</param>
-    private Document(Guid userId, Guid transactionId, DocumentKind kind, string fileName, DocumentFileType fileType,
-        long size)
+    private Document(Guid userId, Guid? transactionId, Guid? renewalId, DocumentKind kind, string fileName,
+        DocumentFileType fileType, long size)
         : base(userId)
     {
         TransactionId = transactionId;
+        RenewalId = renewalId;
         Kind = kind;
         FileName = fileName;
         FileType = fileType;
@@ -45,9 +48,14 @@ public sealed class Document : AggregateRoot
     }
 
     /// <summary>
-    /// The transaction it's for.
+    /// The transaction it's for, null when it's for a renewal.
     /// </summary>
-    public Guid TransactionId { get; private set; }
+    public Guid? TransactionId { get; private set; }
+
+    /// <summary>
+    /// The renewal it's for, e.g. an insurance policy's schedule, null when it's for a transaction.
+    /// </summary>
+    public Guid? RenewalId { get; private set; }
 
     /// <summary>
     /// What it is, e.g. the receipt or a warranty claim.
@@ -115,6 +123,48 @@ public sealed class Document : AggregateRoot
                 $"A transaction can have {DocumentFiles.MaxPerTransaction} documents. Delete one to add another.");
         }
 
+        DocumentFileType fileType = CheckedFileType(content);
+
+        return new Document(userId, transaction.Id, null, kind, NameFor(fileName, fileType), fileType,
+            content.Length);
+    }
+
+    /// <summary>
+    /// A document for <paramref name="renewal"/>, e.g. its policy schedule, once its content is checked to be one a
+    /// document can be.
+    /// </summary>
+    /// <param name="userId">Who's adding it.</param>
+    /// <param name="renewal">The renewal it's for.</param>
+    /// <param name="documentsAlready">How many documents the renewal has already.</param>
+    /// <param name="kind">What it is.</param>
+    /// <param name="fileName">What the file is called, null or blank for none.</param>
+    /// <param name="content">The file's content.</param>
+    /// <exception cref="DomainRuleException">The renewal has <see cref="DocumentFiles.MaxPerTransaction"/> documents,
+    /// the kind isn't one there is, or the file is empty, too big or not a kind a document can be.</exception>
+    public static Document Attach(Guid userId, Renewal renewal, int documentsAlready, DocumentKind kind,
+        string? fileName, ReadOnlySpan<byte> content)
+    {
+        ArgumentNullException.ThrowIfNull(renewal);
+        EnsureKnown(kind);
+
+        if (documentsAlready >= DocumentFiles.MaxPerTransaction)
+        {
+            throw new DomainRuleException(
+                $"A renewal can have {DocumentFiles.MaxPerTransaction} documents. Delete one to add another.");
+        }
+
+        DocumentFileType fileType = CheckedFileType(content);
+
+        return new Document(userId, null, renewal.Id, kind, NameFor(fileName, fileType), fileType, content.Length);
+    }
+
+    /// <summary>
+    /// What kind of file <paramref name="content"/> is, once it's checked to be one a document can be.
+    /// </summary>
+    /// <param name="content">The file's content.</param>
+    /// <exception cref="DomainRuleException">The file is empty, too big or not a kind a document can be.</exception>
+    private static DocumentFileType CheckedFileType(ReadOnlySpan<byte> content)
+    {
         if (content.IsEmpty)
         {
             throw new DomainRuleException("The file is empty.");
@@ -130,7 +180,7 @@ public sealed class Document : AggregateRoot
             throw new DomainRuleException("A document can be a photo (JPEG, PNG, WebP or HEIC) or a PDF.");
         }
 
-        return new Document(userId, transaction.Id, kind, NameFor(fileName, fileType), fileType, content.Length);
+        return fileType;
     }
 
     /// <summary>
