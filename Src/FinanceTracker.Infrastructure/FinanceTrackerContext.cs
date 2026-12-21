@@ -10,6 +10,7 @@ using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.NetWorth;
+using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -224,6 +225,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Each user's tax year allowances, one each once changed.
     /// </summary>
     public DbSet<TaxYearSettings> TaxYearSettings { get; private set; }
+
+    /// <summary>
+    /// Each user's net worth projection settings, one each once changed.
+    /// </summary>
+    public DbSet<ProjectionSettings> ProjectionSettings { get; private set; }
 
     /// <summary>
     /// Each user's what ifs saved by name.

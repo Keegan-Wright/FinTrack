@@ -138,6 +138,21 @@ public class AssetsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task UpdateAssetAsync_AddedEachMonth_KeepsIt()
+    {
+        // Arrange
+        AssetsService subject = BuildSubject(Username);
+        Asset added = await subject.AddAssetAsync(Home(), CancellationToken);
+
+        // Act
+        Asset updated = await subject.UpdateAssetAsync(added.Id,
+            new SaveAsset { Name = "Pension", Kind = AssetKind.Pension, AddedEachMonth = 350m }, CancellationToken);
+
+        // Assert
+        await Assert.That(updated.AddedEachMonth).IsEqualTo(350m);
+    }
+
+    [Test]
     public async Task AnotherUsersAsset_IsNotFound()
     {
         // Arrange

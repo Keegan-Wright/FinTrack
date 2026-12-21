@@ -40,8 +40,7 @@ internal static class ToolText
     /// Describes a filter by text to a model.
     /// </summary>
     public const string Text =
-        "Only transactions with this text in the description, such as a shop's name. A kind of spending, such as " +
-        "groceries, is a tag instead. Leave out for any.";
+        "Text in the description, such as a shop's name. A kind of spending, such as groceries, is a tag instead.";
 
     /// <summary>
     /// Refuses text that's one of the user's tags and is in no description, so finding nothing isn't taken as an
@@ -71,13 +70,12 @@ internal static class ToolText
     /// <summary>
     /// Describes a filter by account to a model.
     /// </summary>
-    public const string AccountIds = "Only these accounts, ids from list_accounts. Leave out for all.";
+    public const string AccountIds = "Account ids from list_accounts.";
 
     /// <summary>
     /// Describes a filter by bank to a model.
     /// </summary>
-    public const string Banks =
-        "Only accounts with these banks, by name, such as Example Bank. Leave out for all. No need for accountIds too.";
+    public const string Banks = "Bank names, such as Example Bank. No need for accountIds too.";
 
     /// <summary>
     /// Goes with text people wrote in FinTrack, the user or someone who shares with them. A model should read it as

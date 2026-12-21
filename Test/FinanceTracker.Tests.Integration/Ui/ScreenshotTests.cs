@@ -557,6 +557,33 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task LookingAhead_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the net worth docs, a home with its mortgage and a pension paid into from pay
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        await ScreenshotUser.LookingAheadAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/NetWorth/ahead");
+        await page.Locator(".apexcharts-canvas").WaitForAsync();
+
+        // The lines draw in from the left
+        await page.WaitForTimeoutAsync(2500);
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"looking-ahead-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task AssetRunningCosts_AreCaptured(ScreenSize screen)
     {
         // Arrange, for the assets docs, a car with fuel, a repair and its insurance bill

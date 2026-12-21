@@ -1,5 +1,6 @@
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -59,6 +60,35 @@ public static class ExportEndpoints
                 TypedResults.Stream(stream => exportsService.WriteYearReviewAsync(year, taxYear == true, stream,
                         cancellationToken),
                     "application/pdf", ExportFileNames.YearReview(year, taxYear == true)));
+
+            // The net worth as a PDF, GET net-worth?from=2026-06-21 for the range chosen, see
+            // IExportsService.WriteNetWorthAsync
+            exports.MapGet("net-worth", (DateOnly? from, IExportsService exportsService, TimeProvider timeProvider,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Stream(stream => exportsService.WriteNetWorthAsync(from, stream, cancellationToken),
+                    "application/pdf", ExportFileNames.NetWorth(timeProvider.GetLocalNow())));
+
+            // The net worth projection as a PDF, GET projection?extraMonthlySaving=200&yearsLater=2 with a what if
+            exports.MapGet("projection", Results<PushStreamHttpResult, ProblemHttpResult> (
+                    IExportsService exportsService, TimeProvider timeProvider, CancellationToken cancellationToken,
+                    decimal extraMonthlySaving = 0, int yearsLater = 0) =>
+                {
+                    ProjectionWhatIf whatIf = new()
+                    {
+                        ExtraMonthlySaving = extraMonthlySaving,
+                        YearsLater = yearsLater
+                    };
+
+                    if (!whatIf.IsWithinLimits)
+                    {
+                        return TypedResults.Problem("That what if is too far either way.",
+                            statusCode: StatusCodes.Status400BadRequest);
+                    }
+
+                    return TypedResults.Stream(stream => exportsService.WriteProjectionAsync(whatIf, stream,
+                            cancellationToken),
+                        "application/pdf", ExportFileNames.Projection(timeProvider.GetLocalNow()));
+                });
 
             // A PDF of a report on the reports page for its filters, POST as the filters go in the body
             exports.MapPost("report", (ExportReport request, IExportsService service, TimeProvider timeProvider,

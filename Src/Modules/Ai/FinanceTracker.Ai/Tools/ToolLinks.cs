@@ -91,6 +91,11 @@ internal static class ToolLinks
     public const string NetWorth = "/NetWorth";
 
     /// <summary>
+    /// The net worth page's Looking ahead tab.
+    /// </summary>
+    public const string NetWorthAhead = "/NetWorth/ahead";
+
+    /// <summary>
     /// The calendar page.
     /// </summary>
     public const string Calendar = "/Calendar";
@@ -137,6 +142,6 @@ internal static class ToolLinks
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
         ReportPlaces, ReportInflation, ReportCalendar, Accounts, Budgets, Bills, Debts, Assets, SavingsGoals,
-        NetWorth, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
+        NetWorth, NetWorthAhead, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
     ];
 }

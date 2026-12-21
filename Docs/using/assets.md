@@ -25,6 +25,8 @@ On **Assets**, press **Add an asset** and fill in:
   [Tax year](tax-year.md). Use it for an ISA your bank can't connect, such as a stocks and shares ISA.
 - **Owned since.** Optional, the day you got it. Its [running costs](#running-costs) since you got it count from this
   day, or from the day you added it without one.
+- **Added each month.** Optional, money paid in without going through your bank, such as pension contributions from
+  your pay, your employer's part too. [Looking ahead](looking-ahead.md) grows the asset by it each month.
 - **Remind me to update its value.** On, every 3 months, to start with. See [Reminders](#reminders).
 
 Nothing is looked up for you. You type each value in, from a statement, a valuation or your own estimate.

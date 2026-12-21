@@ -5,7 +5,9 @@ using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.NetWorth;
+using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -16,6 +18,8 @@ using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using DomainProjectionSettings = FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings;
+using ProjectionSettings = FinanceTracker.Contracts.NetWorth.ProjectionSettings;
 
 namespace FinanceTracker.Infrastructure.NetWorth;
 
@@ -75,8 +79,10 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         NetWorthPoint latest = history[^1];
         DateOnly today = _timeProvider.Today;
 
-        List<NetWorthItem> breakdown = await BreakdownAsync(context, view, sharedDebts, leftOut, assets, latest.Date,
-            cancellationToken);
+        List<NetWorthItem> breakdown = (await LinesAsync(context, view, sharedDebts, leftOut, assets, latest.Date,
+                cancellationToken))
+            .Select(static x => x.Item)
+            .ToList();
 
         return new NetWorthHistory
         {
@@ -86,6 +92,182 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             Breakdown = breakdown.Where(static x => x.Currency is null).ToList(),
             InOtherCurrencies = breakdown.Where(static x => x.Currency is not null).ToList()
         };
+    }
+
+    /// <inheritdoc/>
+    public async Task<NetWorthProjection> GetProjectionAsync(ProjectionWhatIf whatIf,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(whatIf);
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(whatIf.ExtraMonthlySaving),
+            ProjectionWhatIf.MostExtraSaving);
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Math.Abs(whatIf.YearsLater), ProjectionWhatIf.MostYears);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        DomainProjectionSettings settings =
+            await ProjectionSettingsFor.UserAsync(context, UserId, addNew: false, cancellationToken);
+
+        return await ProjectAsync(context, settings, whatIf, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<NetWorthProjection> SaveProjectionSettingsAsync(ProjectionSettings settings,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (settings.BornIn > _timeProvider.Today)
+        {
+            throw new DomainRuleException("The month you were born can't be after today.");
+        }
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        DomainProjectionSettings saved =
+            await ProjectionSettingsFor.UserAsync(context, UserId, addNew: true, cancellationToken);
+
+        saved.ChangeAges(settings.BornIn, settings.TargetAge);
+        saved.ChangeGrowth(settings.Inflation, ProjectionMapper.ToDomain(settings.GrowthRates));
+        saved.ChangeSaving(settings.MonthlySaving, settings.AddFreedPayments);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        Logger.LogChanged(UserId, "changed", "net worth projection settings", saved.Id);
+
+        return await ProjectAsync(context, saved, ProjectionWhatIf.None, cancellationToken);
+    }
+
+    /// <summary>
+    /// The projection from the latest net worth to the target age, the what if tried on it. Nothing's projected
+    /// until the user says when they were born, nor once they're at the target age.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="settings">What it assumes.</param>
+    /// <param name="whatIf">The change to try.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<NetWorthProjection> ProjectAsync(FinanceTrackerContext context,
+        DomainProjectionSettings settings, ProjectionWhatIf whatIf, CancellationToken cancellationToken)
+    {
+        DateOnly today = _timeProvider.Today;
+        DateOnly thisMonth = new(today.Year, today.Month, 1);
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
+        WorkedOutSaving workedOut = await ProjectionSaving.WorkOutAsync(context, view, thisMonth,
+            _timeProvider.LocalTimeZone, cancellationToken);
+
+        decimal saving = (settings.MonthlySaving ?? workedOut.Monthly ?? 0) + whatIf.ExtraMonthlySaving;
+
+        int targetAge = Math.Clamp(settings.TargetAge + whatIf.YearsLater, DomainProjectionSettings.YoungestTargetAge,
+            DomainProjectionSettings.OldestTargetAge);
+
+        ProjectionSettings shown = ProjectionMapper.ToContract(settings);
+
+        if (settings.BornIn is not { } bornIn)
+        {
+            return Unprojected(shown, targetAge, saving, workedOut, needsBornIn: true);
+        }
+
+        int months = MonthsBetween(thisMonth, bornIn.AddYears(targetAge));
+
+        if (months <= 0)
+        {
+            return Unprojected(shown, targetAge, saving, workedOut, needsBornIn: false);
+        }
+
+        List<NetWorthLine> lines = await LatestLinesAsync(context, view, cancellationToken);
+        List<Debt> linkedDebts = await LinkedDebtsAsync(context, view, cancellationToken);
+        ProjectionInputs inputs = ProjectionStart.Build(lines, linkedDebts, saving);
+        ProjectionAssumptions assumptions = new(settings.Inflation, settings.GrowthRates, settings.AddFreedPayments);
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, assumptions, thisMonth, bornIn, months);
+
+        return new NetWorthProjection
+        {
+            Settings = shown,
+            TargetAge = targetAge,
+            MonthlySaving = saving,
+            WorkedOutSaving = workedOut.Monthly,
+            WorkedOutMonths = workedOut.Months,
+            BandPoints = NetWorthProjector.BandPoints,
+            Points = outcome.Years.Select(ProjectionMapper.ToContract).ToList(),
+            Payoffs = outcome.Payoffs.Select(ProjectionMapper.ToContract).ToList(),
+            HasHome = inputs.Assets.Any(static x => x.IsHome)
+        };
+    }
+
+    /// <summary>
+    /// A projection with nothing projected, as the user hasn't said when they were born or is past the target age.
+    /// </summary>
+    /// <param name="settings">What it assumes.</param>
+    /// <param name="targetAge">The age it runs to.</param>
+    /// <param name="saving">What it saves a month.</param>
+    /// <param name="workedOut">What the user saved a month from their transactions.</param>
+    /// <param name="needsBornIn">Whether it's for want of when they were born.</param>
+    private static NetWorthProjection Unprojected(ProjectionSettings settings, int targetAge, decimal saving,
+        WorkedOutSaving workedOut, bool needsBornIn) => new()
+    {
+        Settings = settings,
+        NeedsBornIn = needsBornIn,
+        IsPastTargetAge = !needsBornIn,
+        TargetAge = targetAge,
+        MonthlySaving = saving,
+        WorkedOutSaving = workedOut.Monthly,
+        WorkedOutMonths = workedOut.Months,
+        BandPoints = NetWorthProjector.BandPoints
+    };
+
+    /// <summary>
+    /// The whole months from <paramref name="from"/> to <paramref name="to"/>, negative when it's before.
+    /// </summary>
+    /// <param name="from">The first day of the month it starts.</param>
+    /// <param name="to">A day in the month it ends.</param>
+    private static int MonthsBetween(DateOnly from, DateOnly to) =>
+        (to.Year - from.Year) * 12 + to.Month - from.Month;
+
+    /// <summary>
+    /// The latest net worth's lines with what each came from, as of the latest day it was worked out, today when it
+    /// never has been.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="view">The accounts the user sees.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<NetWorthLine>> LatestLinesAsync(FinanceTrackerContext context, AccountsInView view,
+        CancellationToken cancellationToken)
+    {
+        DateOnly day = await context.NetWorthSnapshots.OwnedBy(UserId)
+            .Select(static x => (DateOnly?)x.Date)
+            .MaxAsync(cancellationToken) ?? _timeProvider.Today;
+
+        SharedDebtsOwed sharedDebts = await SharedDebtsOwed.LoadAsync(context, UserId, view,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        OwnDebtsLeftOut leftOut = await OwnDebtsLeftOut.LoadAsync(context, UserId, view,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMe,
+            _timeProvider.LocalTimeZone, cancellationToken);
+
+        return await LinesAsync(context, view, sharedDebts, leftOut, assets, day, cancellationToken);
+    }
+
+    /// <summary>
+    /// The user's own debts linked to an account, those Just me leaves out left out.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="view">The accounts the user sees.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<Debt>> LinkedDebtsAsync(FinanceTrackerContext context, AccountsInView view,
+        CancellationToken cancellationToken)
+    {
+        OwnDebtsLeftOut leftOut = await OwnDebtsLeftOut.LoadAsync(context, UserId, view,
+            _timeProvider.LocalTimeZone, cancellationToken);
+        return (await context.Debts.OwnedBy(UserId).AsNoTracking()
+                .Where(static x => x.AccountId != null)
+                .ToListAsync(cancellationToken))
+            .Where(x => !leftOut.Ids.Contains(x.Id))
+            .ToList();
     }
 
     /// <summary>
@@ -253,7 +435,8 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
 
     /// <summary>
     /// Each account and card's balance on <paramref name="day"/>, what each debt not linked to an account owed, and
-    /// what each asset was worth. An account in another currency than the app's says which, as it isn't counted.
+    /// what each asset was worth, each with what it came from. An account in another currency than the app's says
+    /// which, as it isn't counted.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="view">The accounts the user sees.</param>
@@ -262,7 +445,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     /// <param name="assets">The assets the user sees.</param>
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<List<NetWorthItem>> BreakdownAsync(FinanceTrackerContext context, AccountsInView view,
+    private async Task<List<NetWorthLine>> LinesAsync(FinanceTrackerContext context, AccountsInView view,
         SharedDebtsOwed sharedDebts, OwnDebtsLeftOut leftOut, List<ValuedAsset> assets, DateOnly day,
         CancellationToken cancellationToken)
     {
@@ -280,7 +463,8 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         balances.AddRange(shared.GroupBy(static x => x.AccountId).Select(static x => x.MaxBy(s => s.Date)!));
         JointGapBalances gaps = await JointGapBalances.LoadAsync(context, view, cancellationToken);
 
-        List<NetWorthItem> items = [];
+        List<NetWorthLine> lines = [];
+
         foreach (BalanceSnapshot balance in balances)
         {
             if (!accounts.TryGetValue(balance.AccountId, out BankAccount? account))
@@ -300,38 +484,40 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
                 currency = account.Currency.ToUpperInvariant();
             }
 
-            items.Add(new NetWorthItem
+            NetWorthItem item = new()
             {
                 Name = account.DisplayName,
                 Kind = kind,
                 Amount = gaps.BalanceOn(account.Id, day, balance.Balance.Current),
                 Currency = currency
-            });
+            };
+
+            lines.Add(new NetWorthLine(item, account.Id, null, null));
         }
 
-        items.AddRange(await DebtsAsync(context, leftOut, day, cancellationToken));
+        lines.AddRange(await DebtsAsync(context, leftOut, day, cancellationToken));
 
         // Those valued by then, an asset sold and valued at nothing left out. Another person's says whose
-        items.AddRange(assets
-            .Select(x => new NetWorthItem
+        lines.AddRange(assets
+            .Select(x => new NetWorthLine(new NetWorthItem
             {
                 Name = SharedName(x.Asset.Name, x.Visible.SharedBy),
                 Kind = NetWorthItemKind.Asset,
                 Amount = x.ValueOn(day) ?? 0
-            })
-            .Where(static x => x.Amount > 0));
+            }, null, null, x))
+            .Where(static x => x.Item.Amount > 0));
 
         // Another person's, shared with them, saying whose
-        items.AddRange(sharedDebts.Debts
-            .Select(x => new NetWorthItem
+        lines.AddRange(sharedDebts.Debts
+            .Select(x => new NetWorthLine(new NetWorthItem
             {
                 Name = $"{x.Item.Name} · {x.SharedBy}'s",
                 Kind = NetWorthItemKind.Debt,
                 Amount = -sharedDebts.OwedOn(x, day)
-            })
-            .Where(static x => x.Amount < 0));
+            }, null, x.Item, null))
+            .Where(static x => x.Item.Amount < 0));
 
-        return items.OrderByDescending(static x => Math.Abs(x.Amount)).ToList();
+        return lines.OrderByDescending(static x => Math.Abs(x.Item.Amount)).ToList();
     }
 
     /// <summary>
@@ -357,7 +543,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     /// <param name="leftOut">The user's own debts Just me leaves out.</param>
     /// <param name="day">The day.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<List<NetWorthItem>> DebtsAsync(FinanceTrackerContext context, OwnDebtsLeftOut leftOut,
+    private async Task<List<NetWorthLine>> DebtsAsync(FinanceTrackerContext context, OwnDebtsLeftOut leftOut,
         DateOnly day, CancellationToken cancellationToken)
     {
         List<Debt> debts = (await context.Debts.OwnedBy(UserId).AsNoTracking()
@@ -376,13 +562,13 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             .ToListAsync(cancellationToken);
 
         return debts
-            .Select(x => new NetWorthItem
+            .Select(x => new NetWorthLine(new NetWorthItem
             {
                 Name = x.Name,
                 Kind = NetWorthItemKind.Debt,
                 Amount = -DebtCalculator.OwedOn(x, payments, _timeProvider.LocalTimeZone, day)
-            })
-            .Where(static x => x.Amount < 0)
+            }, null, x, null))
+            .Where(static x => x.Item.Amount < 0)
             .ToList();
     }
 }

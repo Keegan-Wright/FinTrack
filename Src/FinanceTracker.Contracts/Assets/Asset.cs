@@ -127,6 +127,12 @@ public class Asset
     public DateOnly? OwnedSince { get; init; }
 
     /// <summary>
+    /// What's added to it each month without going through the user's bank, null for none.
+    /// </summary>
+    [Description("What's added to the asset each month outside the user's bank, empty for none")]
+    public decimal? AddedEachMonth { get; init; }
+
+    /// <summary>
     /// What it costs to own.
     /// </summary>
     [Description("What the asset costs to own, e.g. fuel, insurance and repairs")]

@@ -105,6 +105,12 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
     public DateOnly? OwnedSince { get; private set; }
 
     /// <summary>
+    /// What's added to it each month without going through the user's bank, such as pension contributions taken from
+    /// pay, an employer's part included. Null for none.
+    /// </summary>
+    public decimal? AddedEachMonth { get; private set; }
+
+    /// <summary>
     /// The day the user is next reminded to update its value, null with no reminder.
     /// </summary>
     public DateOnly? UpdateDueOn
@@ -214,6 +220,20 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
     /// </summary>
     /// <param name="ownedSince">The day, null for none.</param>
     public void ChangeOwnedSince(DateOnly? ownedSince) => OwnedSince = ownedSince;
+
+    /// <summary>
+    /// Changes what's added to it each month without going through the user's bank, 0 or null for none.
+    /// </summary>
+    /// <param name="amount">The amount, null for none.</param>
+    public void ChangeAddedEachMonth(decimal? amount)
+    {
+        if (amount is { } added)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(added);
+        }
+
+        AddedEachMonth = amount is 0 ? null : amount;
+    }
 
     /// <summary>
     /// Changes how often the user is reminded to update its value.

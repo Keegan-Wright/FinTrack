@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221110520_AssetRunningCosts";
+    public override string LastMigrationId => "20261221143833_NetWorthProjection";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,6 +32,10 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
+
+                b.Property<string>("AddedEachMonth")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<Guid?>("BelongsToHouseholdMemberId")
                     .HasColumnType("uuid");
@@ -1461,6 +1465,97 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("NetWorthSnapshots");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AddFreedPayments")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("BornIn")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Inflation")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("MonthlySaving")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("TargetAge")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "GrowthRates", "FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings.GrowthRates#ProjectionGrowthRates", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Cash")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Cash")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Investments")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Investments")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Other")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Other")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Pension")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Pension")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Property")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Property")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Vehicle")
+                            .HasColumnType("text")
+                            .HasColumnName("GrowthRates_Vehicle")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("ProjectionSettings");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -4323,6 +4418,15 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("FinanceTracker.Domain.NetWorth.NetWorthSnapshot", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings", b =>
             {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()

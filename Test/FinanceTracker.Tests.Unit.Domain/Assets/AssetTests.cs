@@ -244,6 +244,32 @@ public class AssetTests
         await Assert.That(() => shares.SetIsaPaidElsewhere(2026, -1m)).Throws<ArgumentOutOfRangeException>();
     }
 
+    [Test]
+    [Arguments(0)]
+    [Arguments(null)]
+    public async Task ChangeAddedEachMonth_NothingAdded_KeepsNone(int? amount)
+    {
+        // Arrange
+        Asset pension = new(UserId, "Workplace pension", AssetKind.Pension, 20_000m, Added, null);
+        pension.ChangeAddedEachMonth(300m);
+
+        // Act
+        pension.ChangeAddedEachMonth(amount);
+
+        // Assert
+        await Assert.That(pension.AddedEachMonth).IsNull();
+    }
+
+    [Test]
+    public async Task ChangeAddedEachMonth_BelowZero_Throws()
+    {
+        // Arrange
+        Asset pension = new(UserId, "Workplace pension", AssetKind.Pension, 20_000m, Added, null);
+
+        // Act & Assert
+        await Assert.That(() => pension.ChangeAddedEachMonth(-1m)).Throws<ArgumentOutOfRangeException>();
+    }
+
     private static Asset Shares() => new(UserId, "Stocks ISA", AssetKind.Investments, 10_000m, Added, null);
 
     private static Asset Home() => new(UserId, "Home", AssetKind.Property, 250_000m, Added, 3);

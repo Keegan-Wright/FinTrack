@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -80,6 +81,42 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/review/{year}/{month}",
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteNetWorthAsync(DateOnly? from, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        string address = $"{ApiRoutes.Exports}/net-worth";
+
+        if (from is { } day)
+        {
+            address += $"?from={day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        }
+
+        using HttpResponseMessage response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteProjectionAsync(ProjectionWhatIf whatIf, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(whatIf);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        string address = string.Create(CultureInfo.InvariantCulture, $"{ApiRoutes.Exports}/projection" +
+            $"?extraMonthlySaving={whatIf.ExtraMonthlySaving}&yearsLater={whatIf.YearsLater}");
+
+        using HttpResponseMessage response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }

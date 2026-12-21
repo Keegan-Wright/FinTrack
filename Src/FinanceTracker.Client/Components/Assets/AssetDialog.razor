@@ -54,6 +54,15 @@
             <MudDatePicker @bind-Date="_ownedSince" Label="Owned since" MaxDate="@TodayAsDateTime" Clearable="true"
                            HelperText="Optional, what it's cost you to own counts from this day"/>
 
+            <MudTextField T="decimal?" @bind-Value="_model.AddedEachMonth" For="@(() => _model.AddedEachMonth)"
+                          Label="Added each month" InputMode="@(InputMode.@decimal)" Clearable="true"
+                          Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                          HelperText="@AddedEachMonthHelp"/>
+            @foreach (string error in ErrorsFor(nameof(SaveAsset.AddedEachMonth)))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+            }
+
             <MudSwitch T="bool" @bind-Value="_remind" Color="Color.Primary"
                        Label="Remind me to update its value"/>
             @if (_remind)
@@ -99,6 +108,12 @@
     private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
 
     /// <summary>
+    /// What the added each month field is for.
+    /// </summary>
+    private static string AddedEachMonthHelp =>
+        "Optional, paid in without going through your bank, like pension from your pay. Your employer's part too";
+
+    /// <summary>
     /// Today, as the date picker takes it.
     /// </summary>
     private DateTime TodayAsDateTime => Today.ToDateTime(TimeOnly.MinValue);
@@ -118,8 +133,10 @@
             Kind = Asset.Kind,
             RemindEveryMonths = Asset.RemindEveryMonths,
             IsIsa = Asset.IsIsa,
-            BelongsToHouseholdMemberId = Asset.BelongsToHouseholdMemberId
+            BelongsToHouseholdMemberId = Asset.BelongsToHouseholdMemberId,
+            AddedEachMonth = Asset.AddedEachMonth
         };
+
         _remind = Asset.RemindEveryMonths is not null;
         _months = Asset.RemindEveryMonths ?? 3;
         _ownedSince = Asset.OwnedSince?.ToDateTime(TimeOnly.MinValue);
@@ -159,8 +176,10 @@
                 RemindEveryMonths = _model.RemindEveryMonths,
                 IsIsa = _model.IsIsa,
                 BelongsToHouseholdMemberId = _model.BelongsToHouseholdMemberId,
-                OwnedSince = _model.OwnedSince
+                OwnedSince = _model.OwnedSince,
+                AddedEachMonth = _model.AddedEachMonth
             };
+
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();
             if (!_form.IsValid || !saveResult.IsValid)

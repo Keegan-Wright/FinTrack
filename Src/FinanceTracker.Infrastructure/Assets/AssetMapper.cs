@@ -27,6 +27,7 @@ internal static class AssetMapper
         Guid userId, AssetRunningCosts runningCosts, bool isInView = true)
     {
         DomainAsset asset = valued.Asset;
+
         return new ContractAsset
         {
             Id = asset.Id,
@@ -42,6 +43,7 @@ internal static class AssetMapper
             BelongsToHouseholdMemberId = asset.BelongsToHouseholdMemberId,
             IsInView = isInView,
             OwnedSince = asset.OwnedSince,
+            AddedEachMonth = asset.AddedEachMonth,
             RunningCosts = runningCosts,
             IsIsa = asset.IsIsa,
             IsaPaidElsewhere = [.. asset.IsaPaidElsewhere

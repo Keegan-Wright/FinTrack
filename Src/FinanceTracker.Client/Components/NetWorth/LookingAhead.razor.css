@@ -1,0 +1,25 @@
+.ft-looking-ahead__empty {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* The two fields and their buttons share a line, wrapping under each other on a phone */
+.ft-looking-ahead__what-if {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 16px;
+}
+
+.ft-looking-ahead__what-if ::deep .ft-looking-ahead__field {
+    flex: 1 1 180px;
+    max-width: 240px;
+}
+
+.ft-looking-ahead__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
+}

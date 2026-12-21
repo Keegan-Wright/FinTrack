@@ -35,6 +35,34 @@ public sealed class NetWorthApiClient : INetWorthService
         _http.GetStreamAsync<AccountBalanceHistory>(WithFrom($"{ApiRoutes.NetWorth}/accounts", from),
             cancellationToken);
 
+    /// <inheritdoc/>
+    public async Task<NetWorthProjection> GetProjectionAsync(ProjectionWhatIf whatIf,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(whatIf);
+        string extra = whatIf.ExtraMonthlySaving.ToString(CultureInfo.InvariantCulture);
+        string years = whatIf.YearsLater.ToString(CultureInfo.InvariantCulture);
+
+        using HttpResponseMessage response = await _http.GetAsync(
+            $"{ApiRoutes.NetWorth}/projection?extraMonthlySaving={extra}&yearsLater={years}", cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<NetWorthProjection>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<NetWorthProjection> SaveProjectionSettingsAsync(ProjectionSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.NetWorth}/projection",
+            settings, ApiJson.Options, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<NetWorthProjection>(cancellationToken);
+    }
+
     /// <summary>
     /// <paramref name="path"/> with the day to start from, when there's one.
     /// </summary>
