@@ -32,6 +32,10 @@ public class SaveAssetValidator : AbstractValidator<SaveAsset>
             .When(x => x.RemindEveryMonths is not null)
             .WithMessage($"Remind you every 1 to {MaxRemindEveryMonths} months");
 
+        RuleFor(x => x.AddedEachMonth).GreaterThanOrEqualTo(0)
+            .When(static x => x.AddedEachMonth is not null)
+            .WithMessage("What's added each month can't be less than 0");
+
         RuleFor(x => x.IsIsa).Equal(false)
             .When(static x => x.Kind is not (AssetKind.Investments or AssetKind.Cash))
             .WithMessage("Only cash or investments can be an ISA");

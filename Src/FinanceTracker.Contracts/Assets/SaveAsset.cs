@@ -45,4 +45,11 @@ public class SaveAsset
     /// </summary>
     [Description("The day the user got the asset, its running costs counting from then, empty for when it was added")]
     public DateOnly? OwnedSince { get; set; }
+
+    /// <summary>
+    /// What's added to it each month without going through the user's bank, such as pension contributions from pay.
+    /// Null for none.
+    /// </summary>
+    [Description("What's added to the asset each month outside the user's bank, e.g. pension from pay, empty for none")]
+    public decimal? AddedEachMonth { get; set; }
 }

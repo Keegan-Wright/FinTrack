@@ -118,8 +118,10 @@
             Kind = Asset.Kind,
             RemindEveryMonths = Asset.RemindEveryMonths,
             IsIsa = Asset.IsIsa,
-            BelongsToHouseholdMemberId = Asset.BelongsToHouseholdMemberId
+            BelongsToHouseholdMemberId = Asset.BelongsToHouseholdMemberId,
+            AddedEachMonth = Asset.AddedEachMonth
         };
+
         _remind = Asset.RemindEveryMonths is not null;
         _months = Asset.RemindEveryMonths ?? 3;
         _ownedSince = Asset.OwnedSince?.ToDateTime(TimeOnly.MinValue);
@@ -159,8 +161,10 @@
                 RemindEveryMonths = _model.RemindEveryMonths,
                 IsIsa = _model.IsIsa,
                 BelongsToHouseholdMemberId = _model.BelongsToHouseholdMemberId,
-                OwnedSince = _model.OwnedSince
+                OwnedSince = _model.OwnedSince,
+                AddedEachMonth = _model.AddedEachMonth
             };
+
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();
             if (!_form.IsValid || !saveResult.IsValid)

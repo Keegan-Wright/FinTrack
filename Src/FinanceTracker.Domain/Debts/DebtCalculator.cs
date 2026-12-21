@@ -204,7 +204,7 @@ public static class DebtCalculator
     /// </summary>
     /// <param name="owed">What's owed.</param>
     /// <param name="interestRate">The yearly rate (APR) as a percentage.</param>
-    private static decimal MonthlyInterest(decimal owed, decimal interestRate) =>
+    internal static decimal MonthlyInterest(decimal owed, decimal interestRate) =>
         Math.Round(owed * interestRate / 100 / 12, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>

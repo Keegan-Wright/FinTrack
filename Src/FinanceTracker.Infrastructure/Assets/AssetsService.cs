@@ -84,9 +84,14 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await EnsureNameIsFreeAsync(context, UserId, asset.Name, exceptId: null, cancellationToken);
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
+
         added.ChooseIsa(asset.IsIsa);
+
         EnsureOwnedSinceNotAfterToday(asset.OwnedSince, today);
+
         added.ChangeOwnedSince(asset.OwnedSince);
+        added.ChangeAddedEachMonth(asset.AddedEachMonth);
+
         await HouseholdBelonging.BelongToAsync(context, added, UserId, asset.BelongsToHouseholdMemberId,
             cancellationToken);
         context.Assets.Add(added);
@@ -111,10 +116,14 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await EnsureNameIsFreeAsync(context, updated.UserId, asset.Name, id, cancellationToken);
         updated.Rename(asset.Name);
         updated.ChangeKind(AssetMapper.ToDomain(asset.Kind));
+
         updated.ChangeReminder(asset.RemindEveryMonths);
         updated.ChooseIsa(asset.IsIsa);
+
         EnsureOwnedSinceNotAfterToday(asset.OwnedSince, _timeProvider.Today);
+
         updated.ChangeOwnedSince(asset.OwnedSince);
+        updated.ChangeAddedEachMonth(asset.AddedEachMonth);
 
         await HouseholdBelonging.BelongToAsync(context, updated, UserId, asset.BelongsToHouseholdMemberId,
             cancellationToken);
@@ -141,6 +150,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         List<PaydayAllocation> allocations = await context.PaydayAllocations
             .Where(x => people.Contains(x.UserId))
             .ToListAsync(cancellationToken);
+
         foreach (PaydayAllocation allocation in allocations)
         {
             allocation.RemoveDeletedAsset(id);

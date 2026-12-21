@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -35,6 +36,65 @@ public class NetWorthApiTests : IntegrationTestBase
             await Assert.That(balances.Single().Points.Select(static x => x.IsDerived)).IsEquivalentTo(
                 [true, false], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
+    }
+
+    [Test]
+    public async Task Projection_Saved_IsKeptAndTakesAWhatIf()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"));
+
+        await AddBalanceAsync(user, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), 1000m,
+            BalanceSnapshotSource.Synced);
+
+        INetWorthService service = ApiFor(user).Get<INetWorthService>();
+        DateOnly bornIn = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-30);
+        ProjectionSettings settings = new()
+        {
+            BornIn = bornIn,
+            TargetAge = 40,
+            Inflation = 3,
+            GrowthRates = [new ProjectionGrowthRate { Kind = AssetKind.Pension, Rate = 6 }],
+            MonthlySaving = 200m,
+            AddFreedPayments = false
+        };
+
+        // Act
+        await service.SaveProjectionSettingsAsync(settings, CancellationToken);
+
+        NetWorthProjection projection = await service.GetProjectionAsync(
+            new ProjectionWhatIf { ExtraMonthlySaving = 100m, YearsLater = 5 }, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(projection.Settings.BornIn).IsEqualTo(new DateOnly(bornIn.Year, bornIn.Month, 1));
+            await Assert.That(projection.Settings.Inflation).IsEqualTo(3m);
+
+            await Assert.That(projection.Settings.GrowthRates.Single(static x => x.Kind == AssetKind.Pension).Rate)
+                .IsEqualTo(6m);
+
+            await Assert.That(projection.Settings.AddFreedPayments).IsFalse();
+            await Assert.That(projection.TargetAge).IsEqualTo(45);
+            await Assert.That(projection.MonthlySaving).IsEqualTo(300m);
+            await Assert.That(projection.Points[0].Middle).IsEqualTo(1000m);
+            await Assert.That(projection.Points[^1].Age).IsEqualTo(45);
+        }
+    }
+
+    [Test]
+    public async Task Projection_TargetAgeOutOfRange_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        INetWorthService service = ApiFor(user).Get<INetWorthService>();
+
+        // Act & Assert
+        await Assert.That(() => service.SaveProjectionSettingsAsync(new ProjectionSettings { TargetAge = 12 },
+            CancellationToken)).Throws<HttpRequestException>();
     }
 
     private async Task AddBalanceAsync(SignedInUser user, DateOnly day, decimal current,

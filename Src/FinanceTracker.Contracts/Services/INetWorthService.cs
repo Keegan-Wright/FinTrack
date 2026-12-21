@@ -22,4 +22,19 @@ public interface INetWorthService
     /// <param name="cancellationToken">Stops the work.</param>
     IAsyncEnumerable<AccountBalanceHistory> GetBalanceHistoriesAsync(DateOnly? from,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The user's net worth carried forward to their target age in today's money, with a what if tried on it.
+    /// </summary>
+    /// <param name="whatIf">A change to try without saving, <see cref="ProjectionWhatIf.None"/> for none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<NetWorthProjection> GetProjectionAsync(ProjectionWhatIf whatIf, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves what the user's projection assumes, and gives it as it now is.
+    /// </summary>
+    /// <param name="settings">What it assumes.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<NetWorthProjection> SaveProjectionSettingsAsync(ProjectionSettings settings,
+        CancellationToken cancellationToken);
 }
