@@ -72,6 +72,12 @@ payday.
 A bill can have the day its **free trial ends** and the day its **contract ends**. Set them in the bill's dialog. Both
 show on the calendar.
 
+## A running cost of an asset
+
+A bill can be what it costs to own one of your assets, for example a car's insurance. Choose the asset under
+**Running cost of** in the bill's dialog. Its payments then count in the asset's
+[running costs](assets.md#running-costs), and its line says so.
+
 ## Notifications
 
 As well as the bill notifications you already had, there are three new ones. Each can be turned on or off for each

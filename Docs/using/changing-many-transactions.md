@@ -19,7 +19,8 @@ Press **Change** and choose:
 - **Add tags** or **Remove tags**. Split transactions are left as they are, as their parts have the tags.
 - **It's a transfer** or **Not a transfer**
 - **Pays a bill** or **Pays off a debt**, or no bill or debt
-- **Into or out of an asset**, or no asset. Only assets you can change are offered.
+- **Into or out of an asset**, or no asset. Only assets you can change are offered. **Value** changes its value,
+  **Running cost** counts them as what it costs to own, see [Running costs](assets.md#running-costs).
 - **Expecting money back**, for each payment's whole amount within 14 days, from whoever you say. Money in is left
   as it is.
 - **Who they belong to**, someone in your household or the household as a whole. Only your own accounts'

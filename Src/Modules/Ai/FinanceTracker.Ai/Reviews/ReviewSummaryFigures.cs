@@ -5,8 +5,8 @@ using FinanceTracker.Contracts.Reviews;
 namespace FinanceTracker.Ai.Reviews;
 
 /// <summary>
-/// The figures a model is given to summarise a review. Totals and names the user gave their budgets, goals, debts
-/// and bills only. No transactions, descriptions or accounts.
+/// The figures a model is given to summarise a review. Totals and names the user gave their budgets, goals, debts,
+/// bills and assets only. No transactions, descriptions or accounts.
 /// </summary>
 public static class ReviewSummaryFigures
 {
@@ -74,7 +74,8 @@ public static class ReviewSummaryFigures
             ["netWorthByMonthEnd"] = new JsonArray([.. year.NetWorth.Select(NetWorth)]),
             ["savingsGoalsReached"] = new JsonArray([.. year.GoalsReached.Select(static x => JsonValue.Create(x))]),
             ["debtsPaidOff"] = new JsonArray([.. year.DebtsCleared.Select(static x => JsonValue.Create(x))]),
-            ["oneOffBudgetsEnded"] = new JsonArray([.. year.OneOffBudgets.Select(OneOffBudget)])
+            ["oneOffBudgetsEnded"] = new JsonArray([.. year.OneOffBudgets.Select(OneOffBudget)]),
+            ["assetRunningCosts"] = new JsonArray([.. year.AssetCosts.Select(AssetCost)])
         };
 
         if (year.Inflation?.BillsPercent is { } bills)
@@ -110,6 +111,11 @@ public static class ReviewSummaryFigures
         ["total"] = budget.Total,
         ["spentOverAllOfIt"] = budget.Spent,
         ["left"] = budget.Left
+    };
+
+    private static JsonNode AssetCost(ReviewAssetCost asset) => new JsonObject
+    {
+        ["asset"] = asset.Name, ["costToOwn"] = asset.Total
     };
 
     private static JsonNode Goal(ReviewGoal goal) => new JsonObject
