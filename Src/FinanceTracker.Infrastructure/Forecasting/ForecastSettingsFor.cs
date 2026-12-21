@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Forecasting;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.Forecasting;

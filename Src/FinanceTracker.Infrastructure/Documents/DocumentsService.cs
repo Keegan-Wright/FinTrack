@@ -1,6 +1,5 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Renewals;

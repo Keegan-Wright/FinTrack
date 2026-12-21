@@ -5,7 +5,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
-using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Api;

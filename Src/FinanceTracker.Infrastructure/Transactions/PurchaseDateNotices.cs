@@ -5,7 +5,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;

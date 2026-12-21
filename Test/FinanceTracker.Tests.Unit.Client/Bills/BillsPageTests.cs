@@ -1,6 +1,5 @@
 using BillsPage = FinanceTracker.Client.Pages.Bills;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Services;

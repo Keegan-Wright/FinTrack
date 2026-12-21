@@ -1,9 +1,7 @@
 using Bunit;
-using Bunit.TestDoubles;
 #if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
 #endif
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Services;

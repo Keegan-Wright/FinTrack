@@ -1,7 +1,6 @@
 using Bunit;
 using CalendarPage = FinanceTracker.Client.Pages.Calendar;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.SavingsGoals;

@@ -3,7 +3,6 @@ using Bunit;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.Validation;
 using FluentValidation;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Client.Pages;

@@ -1,7 +1,6 @@
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.OpenBanking.Balances;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;

@@ -18,7 +18,6 @@ using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
-using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;

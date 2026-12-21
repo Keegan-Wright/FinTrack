@@ -99,7 +99,7 @@
     private DateTime? _valuedOn;
     private DateTime? _ownedSince;
     private bool _remind = true;
-    private int _months = 3;
+    private int _months = SaveAssetValidator.DefaultRemindEveryMonths;
     private List<ValidationFailure> _errors = [];
 
     /// <summary>
@@ -138,7 +138,7 @@
         };
 
         _remind = Asset.RemindEveryMonths is not null;
-        _months = Asset.RemindEveryMonths ?? 3;
+        _months = Asset.RemindEveryMonths ?? SaveAssetValidator.DefaultRemindEveryMonths;
         _ownedSince = Asset.OwnedSince?.ToDateTime(TimeOnly.MinValue);
     }
 

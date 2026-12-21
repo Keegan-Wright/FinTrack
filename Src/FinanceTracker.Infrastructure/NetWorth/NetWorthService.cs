@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.NetWorth;

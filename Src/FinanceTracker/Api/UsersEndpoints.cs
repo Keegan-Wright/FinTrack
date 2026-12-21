@@ -3,7 +3,6 @@ using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Users;
 using FinanceTracker.Domain.Identity;
-using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;

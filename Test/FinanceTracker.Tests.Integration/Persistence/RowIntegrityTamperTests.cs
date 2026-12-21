@@ -1,7 +1,6 @@
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Infrastructure;
-using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Tests.Integration.Http;

@@ -1,5 +1,4 @@
 using FinanceTracker.Ai.Contracts;
-using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Integration.Ui;

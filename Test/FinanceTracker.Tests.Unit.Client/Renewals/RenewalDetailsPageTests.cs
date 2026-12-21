@@ -1,7 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
-using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Services;

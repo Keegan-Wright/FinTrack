@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Places;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.Places;

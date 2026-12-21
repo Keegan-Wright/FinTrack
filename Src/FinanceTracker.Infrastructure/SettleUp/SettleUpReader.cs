@@ -1,6 +1,5 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Household;
-using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;

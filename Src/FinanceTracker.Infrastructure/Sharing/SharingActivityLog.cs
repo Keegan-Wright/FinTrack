@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Domain.Common;
-using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

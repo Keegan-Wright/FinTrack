@@ -1,5 +1,4 @@
 using System.Net;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Api;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Api;

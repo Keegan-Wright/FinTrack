@@ -1,7 +1,6 @@
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;

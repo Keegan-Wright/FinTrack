@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Notifications;

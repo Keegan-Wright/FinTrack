@@ -1,6 +1,5 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.MoneyOwed;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;

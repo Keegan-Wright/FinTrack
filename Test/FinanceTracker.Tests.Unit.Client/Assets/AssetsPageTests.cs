@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Services;

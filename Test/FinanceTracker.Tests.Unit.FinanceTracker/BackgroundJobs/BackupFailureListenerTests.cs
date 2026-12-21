@@ -1,5 +1,4 @@
 using System.Collections.Specialized;
-using FinanceTracker;
 using FinanceTracker.BackgroundJobs;
 using FinanceTracker.Infrastructure.Automation;
 using FinanceTracker.Infrastructure.Backups;

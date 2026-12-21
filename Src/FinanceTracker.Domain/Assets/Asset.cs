@@ -11,11 +11,6 @@ namespace FinanceTracker.Domain.Assets;
 public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
 {
     /// <summary>
-    /// How many months between reminders to update its value, unless the user says.
-    /// </summary>
-    public const int DefaultRemindEveryMonths = 3;
-
-    /// <summary>
     /// The most months between reminders.
     /// </summary>
     public const int MaxRemindEveryMonths = 24;

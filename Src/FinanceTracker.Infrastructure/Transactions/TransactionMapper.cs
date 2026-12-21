@@ -4,7 +4,6 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Domain.Debts;
-using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Rules;

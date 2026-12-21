@@ -11,7 +11,6 @@ using FinanceTracker.Client.State;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MudBlazor.Services;
 
 namespace FinanceTracker.Client;
 

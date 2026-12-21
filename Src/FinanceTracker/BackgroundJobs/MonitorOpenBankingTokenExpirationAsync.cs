@@ -45,7 +45,7 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
             FinTrackActivitySources.App.StartActivity(nameof(MonitorOpenBankingTokenExpirationAsync));
 
         await RevokeLapsedConnectionsAsync(performingMonitoringActivity, cancellationToken);
-        await NotifyOwnersAsync(performingMonitoringActivity, cancellationToken);
+        await NotifyOwnersAsync(cancellationToken);
 
         // Consent may have lapsed since the last sync, so the states are counted again
         await using (FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
@@ -85,11 +85,10 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
 
     /// <summary>
     /// Raises each owner's consent notices as that owner. One owner failing doesn't stop the rest, it's recorded on
-    /// <paramref name="activity"/>.
+    /// that owner's own span.
     /// </summary>
-    /// <param name="activity">The job's span, where a failure is recorded.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task NotifyOwnersAsync(Activity? activity, CancellationToken cancellationToken)
+    private async Task NotifyOwnersAsync(CancellationToken cancellationToken)
     {
         List<Guid> owners;
         await using (FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))

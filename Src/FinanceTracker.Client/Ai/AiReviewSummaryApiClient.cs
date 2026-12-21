@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Client.Api;

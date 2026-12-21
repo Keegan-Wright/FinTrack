@@ -1,7 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Components.Dashboard;
 using FinanceTracker.Contracts.Health;
-using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Client.Dashboard;
 

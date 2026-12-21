@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.OpenBanking;
 

@@ -1,4 +1,3 @@
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using ContractSplit = FinanceTracker.Contracts.Classifications.TagGroupSplit;
 using DomainSplit = FinanceTracker.Domain.Classifications.TagGroupSplit;

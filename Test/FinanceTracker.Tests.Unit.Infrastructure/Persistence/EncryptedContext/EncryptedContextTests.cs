@@ -3,7 +3,6 @@ using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Persistence.EncryptedContext;
 

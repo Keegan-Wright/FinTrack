@@ -3,7 +3,6 @@ using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.EmergencyPacks;
 using FinanceTracker.Contracts.EmergencyPacks;
-using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
 using FluentValidation;

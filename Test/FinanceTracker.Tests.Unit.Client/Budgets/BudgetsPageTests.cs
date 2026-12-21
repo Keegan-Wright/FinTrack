@@ -1,6 +1,5 @@
 using BudgetsPage = FinanceTracker.Client.Pages.Budgets;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;

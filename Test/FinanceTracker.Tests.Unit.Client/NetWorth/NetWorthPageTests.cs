@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;

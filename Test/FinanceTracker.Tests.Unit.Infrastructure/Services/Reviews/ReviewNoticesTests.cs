@@ -1,5 +1,4 @@
 using System.Text;
-using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Infrastructure;
@@ -7,7 +6,6 @@ using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.Reviews;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 

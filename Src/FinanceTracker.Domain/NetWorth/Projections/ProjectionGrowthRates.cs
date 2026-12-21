@@ -16,16 +16,6 @@ public sealed record ProjectionGrowthRates(decimal? Property, decimal? Pension, 
     decimal? Vehicle, decimal? Cash, decimal? Other)
 {
     /// <summary>
-    /// The lowest yearly rate, a loss of half a year.
-    /// </summary>
-    public const decimal Lowest = -50;
-
-    /// <summary>
-    /// The highest yearly rate.
-    /// </summary>
-    public const decimal Highest = 50;
-
-    /// <summary>
     /// Every kind following inflation.
     /// </summary>
     public static ProjectionGrowthRates FollowingInflation { get; } = new(null, null, null, null, null, null);

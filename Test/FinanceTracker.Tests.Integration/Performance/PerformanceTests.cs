@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.Http.Json;
 using FinanceTracker.Client.Api;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Tests.Integration.Http;

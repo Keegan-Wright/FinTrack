@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Ai.Providers;
-using FinanceTracker.Ai.Providers.Ollama;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.AI;
 

@@ -2,7 +2,6 @@ using FinanceTracker.Client.Components.Rules;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
-using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Client.Rules;
 

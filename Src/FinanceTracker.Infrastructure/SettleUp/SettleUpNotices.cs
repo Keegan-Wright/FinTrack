@@ -1,4 +1,3 @@
-using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Generated.Attributes;

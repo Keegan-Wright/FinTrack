@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.TaxYears;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.TaxYears;

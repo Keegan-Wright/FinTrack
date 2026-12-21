@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.NetWorth.Projections;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.NetWorth;

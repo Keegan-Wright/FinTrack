@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Assets;

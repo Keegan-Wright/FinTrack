@@ -3,7 +3,6 @@ using Bunit;
 using FinanceTracker.Ai.Contracts;
 #endif
 using Bunit.TestDoubles;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Layout;
 using FinanceTracker.Contracts.OpenBanking;

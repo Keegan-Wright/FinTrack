@@ -1,8 +1,6 @@
-using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.MoneyOwed;
-using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;

@@ -1,5 +1,3 @@
-using Aspire.Hosting;
-
 namespace FinanceTracker.AppHost.Ollama;
 
 /// <summary>

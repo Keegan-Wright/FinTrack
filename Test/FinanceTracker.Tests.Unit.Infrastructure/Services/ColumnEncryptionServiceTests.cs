@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Tests.Unit.Shared;
 

@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
