@@ -38,6 +38,10 @@ In a household, each of you gets your own review, over what you can see. Both re
 month, the biggest categories and month, what went on subscriptions, net worth at the end of each month, the one-off
 budgets that ended, and the goals reached and debts paid off. It opens on the year so far.
 
+**What you pay** says how much more your bills and a visit to your usual places cost than the year before, where
+there's a year before to compare with. **See what changed** opens the [Inflation](spending-insights.md#inflation)
+report for that year.
+
 ![The year in review](../images/year-in-review-desktop.png)
 
 It covers the calendar year, or the UK tax year from 6 April. Switch between them beside the year. **Download PDF**

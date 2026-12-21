@@ -1,0 +1,94 @@
+@* The inflation view on the reports page. What the user pays for their bills, places and tags against the same dates a
+   year earlier, a headline for each, then what's behind it. *@
+@using FinanceTracker.Contracts.Reports.Inflation
+
+@if (!Report.CanCompare)
+{
+    <Section Title="Not enough history yet">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@InflationWording.NotEnoughHistory(Report)</MudText>
+    </Section>
+}
+else
+{
+    <div class="ft-stack">
+        <Section Title="What you pay against a year earlier" Caption="@InflationWording.Dates(Report)">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@InflationWording.About</MudText>
+            @if (InflationWording.Shortened(Report) is { } shortened)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@shortened</MudText>
+            }
+        </Section>
+
+        <StatStrip>
+            <InflationHeadline Label="Bills" Figure="@Report.Bills" Suffix="a year"/>
+            <InflationHeadline Label="Places" Figure="@Report.Places" Suffix="for the same visits"/>
+            <InflationHeadline Label="Tags" Figure="@Report.Tags" Suffix="spent"/>
+        </StatStrip>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" lg="4">
+                <Section Title="Bills" Caption="@InflationWording.BillsCaption" Class="h-100">
+                    @if (Report.BillPrices.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@InflationWording.NoBills</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (InflationBill bill in Report.BillPrices)
+                            {
+                                <InflationRow Name="@bill.Name" Detail="@InflationWording.Prices(bill)" Figure="@bill"/>
+                            }
+                        </div>
+                    }
+                    <InflationOtherBills Title="First paid since" Bills="@Report.NewBills"/>
+                    <InflationOtherBills Title="No longer paid" Bills="@Report.EndedBills"/>
+                </Section>
+            </MudItem>
+            <MudItem xs="12" lg="4">
+                <Section Title="Places" Caption="@InflationWording.PlacesCaption" Class="h-100">
+                    @if (Report.PlacePrices.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@InflationWording.NoPlaces</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (InflationPlace place in Report.PlacePrices)
+                            {
+                                <InflationRow Name="@place.Name" Detail="@InflationWording.Prices(place)"
+                                              Figure="@place"/>
+                            }
+                        </div>
+                    }
+                </Section>
+            </MudItem>
+            <MudItem xs="12" lg="4">
+                <Section Title="Tags" Caption="@InflationWording.TagsCaption" Class="h-100">
+                    @if (Report.TagSpending.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@InflationWording.NoTags</MudText>
+                    }
+                    else
+                    {
+                        <div class="ft-list">
+                            @foreach (InflationTag tag in Report.TagSpending)
+                            {
+                                <InflationRow Name="@tag.Tag" Detail="@InflationWording.Amounts(tag)" Figure="@tag"/>
+                            }
+                        </div>
+                    }
+                </Section>
+            </MudItem>
+        </MudGrid>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The report.
+    /// </summary>
+    [Parameter, EditorRequired] public InflationReport Report { get; set; } = null!;
+
+}

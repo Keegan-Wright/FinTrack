@@ -27,4 +27,27 @@ internal static class ReportFilters
         FromDate = from,
         ToDate = to
     };
+
+    /// <summary>
+    /// Only the accounts and banks chosen, for how far back their transactions go whatever else is filtered.
+    /// </summary>
+    /// <param name="filters">The filters chosen.</param>
+    /// <param name="to">The last moment, in UTC.</param>
+    public static FilterTransactions AccountsOnly(FilterTransactions filters, DateTime to) => new()
+    {
+        AccountIds = filters.AccountIds, ProviderIds = filters.ProviderIds, ToDate = to
+    };
+
+    /// <summary>
+    /// Whether anything but the dates, accounts and banks is chosen.
+    /// </summary>
+    /// <param name="filters">The filters chosen.</param>
+    public static bool PicksTransactions(FilterTransactions filters) =>
+        !string.IsNullOrWhiteSpace(filters.SearchTerm) ||
+        filters.Categories is { Count: > 0 } ||
+        filters.Types is { Count: > 0 } ||
+        filters.Tags is { Count: > 0 } ||
+        filters.BillIds is { Count: > 0 } ||
+        filters.DebtIds is { Count: > 0 } ||
+        filters.SavingsGoalIds is { Count: > 0 };
 }

@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -66,6 +67,11 @@ public static class ReportEndpoints
             reports.MapPost("spending-calendar", async Task<Ok<SpendingCalendar>> (FilterTransactions request,
                     IReportService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.GetSpendingCalendarAsync(request, cancellationToken)))
+                .ReadsOnly();
+
+            reports.MapPost("inflation", async Task<Ok<InflationReport>> (FilterTransactions request,
+                    IReportService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetInflationAsync(request, cancellationToken)))
                 .ReadsOnly();
 
             return api;

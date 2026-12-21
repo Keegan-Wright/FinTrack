@@ -1,0 +1,31 @@
+@* A bill, place or tag in the inflation view, its amounts under its name and how much more or less it costs. *@
+@using FinanceTracker.Contracts.Reports.Inflation
+
+<div class="ft-list__row">
+    <div class="ft-list__main">
+        <MudText Typo="Typo.body2">@Name</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Detail</MudText>
+    </div>
+    <div class="ft-list__end">
+        <InflationChange Figure="@Figure"/>
+    </div>
+</div>
+
+@code {
+
+    /// <summary>
+    /// What it's called.
+    /// </summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Its amounts in words.
+    /// </summary>
+    [Parameter, EditorRequired] public string Detail { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What it cost and costs.
+    /// </summary>
+    [Parameter, EditorRequired] public InflationFigure Figure { get; set; } = null!;
+
+}

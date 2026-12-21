@@ -184,6 +184,55 @@ public static class ScreenshotUser
     }
 
     /// <summary>
+    /// The year before the six months <see cref="SeedAsync"/> gives, for the inflation tab to compare with. The same
+    /// everyday spending a little cheaper, and the bills' payments before they were set up, at last year's prices.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="now">The user's now, in UTC.</param>
+    public static async Task LastYearAsync(TestingScenario scenario, DateTime now)
+    {
+        DateOnly start = DateOnly.FromDateTime(now).AddDays(-Days);
+        DateOnly from = start.AddYears(-1);
+
+        // Another seed, so last year isn't this year's amounts over again
+        Random random = new(23);
+        List<TransactionDetails> transactions = [];
+        for (DateOnly day = from; day < start; day = day.AddDays(1))
+        {
+            AddEverydayTransactions(day, random, transactions);
+        }
+
+        transactions = transactions
+            .Select(static x => x.Amount < 0 ? x with { Amount = Math.Round(x.Amount * 0.95m, 2) } : x)
+            .ToList();
+
+        foreach ((string name, decimal amount, int dueDay, string category) in Bills)
+        {
+            decimal lastYearsPrice = LastYearsPrice(name, amount);
+            for (DateOnly due = FirstOnDay(from, dueDay); due < start; due = due.AddMonths(1))
+            {
+                transactions.Add(Details(name, -lastYearsPrice, due, category));
+            }
+        }
+
+        await scenario.Do(s => s.TransactionScenario.WithTransactions(Current, transactions));
+    }
+
+    /// <summary>
+    /// A bill's price a year earlier. Broadband before its rise, energy and streaming a little cheaper, the gym the
+    /// same.
+    /// </summary>
+    /// <param name="name">The bill.</param>
+    /// <param name="amount">Its price now.</param>
+    private static decimal LastYearsPrice(string name, decimal amount) => name switch
+    {
+        RaisedBill => 29.50m,
+        "Energy supplier" => 81.20m,
+        "Streaming service" => 9.99m,
+        _ => amount
+    };
+
+    /// <summary>
     /// A holiday goal saved in the holiday saver, and a payday allocation sharing out £2,200 moved into the everyday
     /// account. Its lines are the bills, rent, the rainy day fund, the holiday, a pension top-up and what's left.
     /// </summary>

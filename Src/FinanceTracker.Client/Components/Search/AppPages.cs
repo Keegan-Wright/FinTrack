@@ -70,6 +70,11 @@ public static class AppPages
         new("Automation", "Automation", Icons.Material.Outlined.Schedule, NavMenu.AdminSettingsSection,
             ["jobs", "schedules", "sync"], AdminOnly: true),
         new("Users", "Users", Icons.Material.Outlined.ManageAccounts, NavMenu.AdminSettingsSection,
-            ["admin", "people", "invite"], AdminOnly: true)
+            ["admin", "people", "invite"], AdminOnly: true),
+#if DEBUG
+
+        // Debug builds only, as the menu's link is
+        new("Test data", "Debug", Icons.Material.Outlined.BugReport, NavMenu.DebugSection, ["debug", "test history"])
+#endif
     ];
 }

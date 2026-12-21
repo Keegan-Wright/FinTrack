@@ -41,6 +41,12 @@
     <PackageReference Include="Blazor-ApexCharts"/>
   </ItemGroup>
 
+  <!-- The Debug page's test data, debug builds only -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Content Remove="Pages\DebugPage.razor"/>
+    <RazorComponent Remove="Pages\DebugPage.razor"/>
+  </ItemGroup>
+
   <!-- The AI module's pages, only with FinTrackAi=true. Loaded when first needed, except with AOT, where the runtime
        fails as it starts if code it didn't compile is loaded later, see AiModuleLoader -->
   <ItemGroup Condition="'$(FinTrackAi)' == 'true'">

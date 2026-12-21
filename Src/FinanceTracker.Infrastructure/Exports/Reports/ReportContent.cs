@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 
 namespace FinanceTracker.Infrastructure.Exports.Reports;
@@ -48,6 +49,11 @@ public sealed record ReportContent
     /// Spending by day, for <see cref="ReportBreakdown.Calendar"/>.
     /// </summary>
     public SpendingCalendar? Calendar { get; init; }
+
+    /// <summary>
+    /// What the user pays against a year earlier, for <see cref="ReportBreakdown.Inflation"/>.
+    /// </summary>
+    public InflationReport? Inflation { get; init; }
 
     /// <summary>
     /// The first day it covers, null from the start.

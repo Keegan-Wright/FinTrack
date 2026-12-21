@@ -38,6 +38,7 @@ public sealed class ReportDocument : FinTrackDocument
         ReportBreakdown.NeedsAndWants => "Needs and wants",
         ReportBreakdown.Places => "Places",
         ReportBreakdown.Calendar => "Spending by day",
+        ReportBreakdown.Inflation => "What you pay against a year earlier",
         _ => "Report over time"
     };
 
@@ -118,6 +119,8 @@ public sealed class ReportDocument : FinTrackDocument
             ReportBreakdown.Places when _report.Places is { } places => new PlacesReportSection(places),
             ReportBreakdown.Calendar when _report.Calendar is { } calendar =>
                 new SpendingCalendarReportSection(calendar),
+            ReportBreakdown.Inflation when _report.Inflation is { } inflation =>
+                new InflationReportSection(inflation),
             _ => null
         };
 

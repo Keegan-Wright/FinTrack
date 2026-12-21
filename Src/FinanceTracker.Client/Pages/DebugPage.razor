@@ -1,0 +1,160 @@
+@page "/Debug"
+@* Test data for the signed in user only. The test history copies the user's own history
+ back for testing reports that compare years (IImportsService). *@
+@using FinanceTracker.Contracts.Imports
+@using Microsoft.AspNetCore.Authorization
+@using Severity = MudBlazor.Severity
+@inherits PageComponent
+@attribute [Authorize]
+@inject IImportsService ImportsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Test data</PageTitle>
+<PageHeader Title="Test data" Subtitle="For your own accounts only, in debug builds only"/>
+
+<div class="ft-stack">
+    <Section Title="Test history" Caption="Your history copied back two years, for reports that compare years">
+        <ChildContent>
+            <div class="ft-stack">
+                <MudText Typo="Typo.body2">
+                    Each of your accounts gets its own history again before its first transaction, back to two years
+                    before today. Spending is a little cheaper the further back it goes, so your prices now show as
+                    rises.
+                </MudText>
+                <MudText Typo="Typo.body2">
+                    Accounts you share with someone, or that are joint, are left alone, so no one else sees the
+                    copies. Each account's copy is an import called @TestHistory.FileName on Your data.
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@CopiesText</MudText>
+                <div class="d-flex flex-wrap gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.History" OnClick="@CopyAsync">
+                        Copy history back
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Undo" Disabled="@(Copies.Count == 0)"
+                               OnClick="@RemoveAsync">
+                        Remove the copies
+                    </MudButton>
+                </div>
+            </div>
+        </ChildContent>
+    </Section>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The user's imports, to find the test history's copies among.
+    /// </summary>
+    [PersistentState]
+    public List<PastImport>? Imports { get; set; }
+
+    /// <summary>
+    /// The test history's copies, one an account.
+    /// </summary>
+    private List<PastImport> Copies => Imports?.Where(static x => x.FileName == TestHistory.FileName).ToList() ?? [];
+
+    /// <summary>
+    /// How many transactions the copies hold, or that there are none.
+    /// </summary>
+    private string CopiesText
+    {
+        get
+        {
+            List<PastImport> copies = Copies;
+            if (copies.Count == 0)
+            {
+                return "No copies yet.";
+            }
+
+            int transactions = copies.Sum(static x => x.TransactionCount);
+            string accounts = copies.Count == 1 ? "1 account" : $"{copies.Count} accounts";
+            return $"{transactions:n0} copied transactions in {accounts}.";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Imports = await LoadOnceAsync(Imports, "Loading your imports", ImportsService.GetImportsAsync);
+    }
+
+    /// <summary>
+    /// Copies the user's history back, then shows the copies.
+    /// </summary>
+    private async Task CopyAsync()
+    {
+        SetLoadingState(true, "Copying your history back");
+
+        try
+        {
+            await ImportsService.CopyHistoryBackAsync(PageCancellation);
+            Snackbar.Add("History copied", Severity.Success);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't copy your history, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Undoes each copy once the user says so, taking everything they added with them.
+    /// </summary>
+    private async Task RemoveAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove the test history?",
+            "Every copied transaction goes, with anything you've added to them since.", yesText: "Remove",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        SetLoadingState(true, "Removing the copies");
+
+        try
+        {
+            foreach (PastImport copy in Copies)
+            {
+                await ImportsService.UndoImportAsync(copy.Id, PageCancellation);
+            }
+
+            Snackbar.Add("Test history removed", Severity.Success);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't remove all the copies, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Loads the user's imports again after copying or removing.
+    /// </summary>
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            Imports = await ImportsService.GetImportsAsync(PageCancellation);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't load your imports, reload the page to see them", Severity.Warning);
+        }
+    }
+}

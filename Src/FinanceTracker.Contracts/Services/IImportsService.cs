@@ -63,4 +63,15 @@ public interface IImportsService
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">The user has no import with <paramref name="importId"/>.</exception>
     Task UndoImportAsync(Guid importId, CancellationToken cancellationToken);
+
+#if DEBUG
+    /// <summary>
+    /// The Debug page's test history. Copies the user's own accounts' history back, step by step, to
+    /// <see cref="TestHistory.Years"/> before today, before each account's first transaction, with spending a little
+    /// cheaper the further back. One import per account named <see cref="TestHistory.FileName"/>, undone to remove it.
+    /// Accounts anyone else sees are left alone. Debug builds only.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task CopyHistoryBackAsync(CancellationToken cancellationToken);
+#endif
 }

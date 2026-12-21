@@ -1,0 +1,40 @@
+@* How much more or less something costs than a year earlier, in the money out colour for more and the money in colour
+   for less. *@
+@using FinanceTracker.Contracts.Reports.Inflation
+
+<MudText Typo="@Typo" Class="@ChangeClass">@InflationWording.Change(Figure)</MudText>
+
+@code {
+
+    /// <summary>
+    /// What it cost and costs.
+    /// </summary>
+    [Parameter, EditorRequired] public InflationFigure Figure { get; set; } = null!;
+
+    /// <summary>
+    /// The text's size.
+    /// </summary>
+    [Parameter] public Typo Typo { get; set; } = Typo.body1;
+
+    /// <summary>
+    /// The colour for more or less, none for the same.
+    /// </summary>
+    private string ChangeClass
+    {
+        get
+        {
+            if (Figure.ChangePercent > 0)
+            {
+                return "ft-money ft-money--out";
+            }
+
+            if (Figure.ChangePercent < 0)
+            {
+                return "ft-money ft-money--in";
+            }
+
+            return "ft-money";
+        }
+    }
+
+}

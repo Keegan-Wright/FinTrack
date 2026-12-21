@@ -5,6 +5,7 @@ using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Money;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -168,7 +169,27 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
             NetWorth = NetWorthByMonth(netWorth, months, last),
             GoalsReached = await GoalsReachedAsync(range, last, cancellationToken),
             DebtsCleared = await DebtsClearedAsync(range, timeZone, cancellationToken),
-            OneOffBudgets = await OneOffsEndedAsync(range.Start, range.End, cancellationToken)
+            OneOffBudgets = await OneOffsEndedAsync(range.Start, range.End, cancellationToken),
+            Inflation = await InflationAsync(inYear, cancellationToken)
+        };
+    }
+
+    /// <summary>
+    /// How what the user pays changed against the year before, null when there's no year to compare with.
+    /// </summary>
+    /// <param name="inYear">The year's dates.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ReviewInflation?> InflationAsync(FilterTransactions inYear, CancellationToken cancellationToken)
+    {
+        InflationReport inflation = await _reportService.GetInflationAsync(inYear, cancellationToken);
+        if (!inflation.CanCompare)
+        {
+            return null;
+        }
+
+        return new ReviewInflation
+        {
+            BillsPercent = inflation.Bills?.ChangePercent, PlacesPercent = inflation.Places?.ChangePercent
         };
     }
 

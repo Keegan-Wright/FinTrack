@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Infrastructure.Exports.Pdf;
 using QuestPDF.Fluent;
@@ -88,6 +89,11 @@ public sealed class YearReviewDocument : FinTrackDocument
         if (_year.Subscriptions > 0)
         {
             notes.Add($"{Money(_year.Subscriptions)} went on subscriptions.");
+        }
+
+        if (InflationWording.InReview(_year.Inflation) is { } inflation)
+        {
+            notes.Add($"{inflation}.");
         }
 
         if (_year.NetWorth.Count > 0)

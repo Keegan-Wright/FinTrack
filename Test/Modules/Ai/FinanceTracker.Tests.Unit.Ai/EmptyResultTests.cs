@@ -10,6 +10,7 @@ using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
@@ -39,6 +40,8 @@ public class EmptyResultTests : AiToolTestBase
         reports.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
         reports.GetPlacesAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>()).Returns(new PlacesReport());
+        reports.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport { From = new DateOnly(2026, 4, 1), To = new DateOnly(2026, 4, 30) });
         reports.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new SpendingCalendar());
         IBillsService bills = Substitute.For<IBillsService>();
@@ -107,6 +110,7 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_events", "{}", "no events in FinTrack")]
     [Arguments("get_rules", "{}", "no rules in FinTrack")]
     [Arguments("get_places", "{}", "No transactions matched")]
+    [Arguments("get_inflation", "{}", "nothing to compare")]
     [Arguments("get_daily_spending", "{}", "Nothing was spent")]
     [Arguments("get_health", "{}", "no finished months")]
     [Arguments("get_money_owed", "{}", "no money expected back")]

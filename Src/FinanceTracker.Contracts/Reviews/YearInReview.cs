@@ -75,4 +75,9 @@ public class YearInReview
     /// The one-off budgets that ended in the year and how each went, the first to end first.
     /// </summary>
     public List<ReviewOneOffBudget> OneOffBudgets { get; init; } = [];
+
+    /// <summary>
+    /// How what the user pays changed against the year before, null when the transactions don't go back that far.
+    /// </summary>
+    public ReviewInflation? Inflation { get; init; }
 }

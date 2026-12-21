@@ -106,6 +106,49 @@ public class BillPriceHistoryTests
     /// <summary>
     /// One payment on the 1st of each month from January 2026.
     /// </summary>
+    [Test]
+    public async Task PriceOn_SmallRise_IsTheLastAmountPaid()
+    {
+        // Act, 3% is within the tolerance but is still what it costs now
+        decimal? price = BillPriceHistory.PriceOn(Monthly(100m, 100m, 103m, 103m), new DateOnly(2026, 4, 30), 5);
+
+        // Assert
+        await Assert.That(price).IsEqualTo(103m);
+    }
+
+    [Test]
+    public async Task PriceOn_OneOffOddPayment_IsThePriceBefore()
+    {
+        // Act
+        decimal? price = BillPriceHistory.PriceOn(Monthly(10m, 10m, 25m, 10m), new DateOnly(2026, 3, 31), 5);
+
+        // Assert
+        await Assert.That(price).IsEqualTo(10m);
+    }
+
+    [Test]
+    public async Task PriceOn_BeforeTheFirstPayment_IsNone()
+    {
+        // Act
+        decimal? price = BillPriceHistory.PriceOn(Monthly(10m), new DateOnly(2025, 12, 31), 5);
+
+        // Assert
+        await Assert.That(price).IsNull();
+    }
+
+    [Test]
+    [Arguments(new[] { 80.0, 120.0, 95.0, 140.0 }, true)]
+    [Arguments(new[] { 10.0, 10.0, 12.0, 12.0 }, false)]
+    [Arguments(new[] { 300.0, 350.0 }, false)]
+    public async Task VariesWithUse_WhenMostPaymentsDiffer(double[] paid, bool expected)
+    {
+        // Act
+        bool varies = BillPriceHistory.VariesWithUse(Monthly([.. paid.Select(static x => (decimal)x)]), 5);
+
+        // Assert
+        await Assert.That(varies).IsEqualTo(expected);
+    }
+
     private static IEnumerable<(DateOnly On, decimal Paid)> Monthly(params decimal[] amounts) =>
         amounts.Select(static (amount, index) => (new DateOnly(2026, 1, 1).AddMonths(index), amount));
 }
