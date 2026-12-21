@@ -90,7 +90,7 @@ The asset's page shows its **Running costs**:
 - **Each month.** What it cost by tag, for example "Fuel £60.00 · Insurance £35.00". A payment counts under your
   tags, the bank's category without any, or **Untagged**. A payment with two tags counts under both, but once in the
   month's total. A split counts only its parts with that tag.
-- **Payments.** Each one, latest first, with the bill it pays or who linked it.
+- **Payments.** The latest 10, with the bill each pays or who linked it. **Show all** lists the rest.
 
 Money back, such as a refund, takes off the costs. Running costs count everyone's payments, for an asset shared with
 you, but you only see those on accounts you can see.

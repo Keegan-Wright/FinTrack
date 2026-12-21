@@ -226,7 +226,7 @@ else
                     {
                         <MudText Typo="Typo.subtitle2">Payments</MudText>
                         <div class="ft-list">
-                            @foreach (AssetCostItem cost in costs.Payments)
+                            @foreach (AssetCostItem cost in AssetText.CostPayments(costs, _allCostPayments))
                             {
                                 <div @key="cost.TransactionId" class="ft-list__row">
                                     <div class="ft-list__main">
@@ -241,6 +241,16 @@ else
                                 </div>
                             }
                         </div>
+
+                        @if (costs.Payments.Count > AssetText.CostPaymentsShown)
+                        {
+                            <div>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@CostPaymentsIcon" OnClick="ToggleCostPayments">
+                                    @CostPaymentsButton(costs)
+                                </MudButton>
+                            </div>
+                        }
                     }
                 </div>
             }
@@ -270,6 +280,7 @@ else
 
     private Asset? _pointsFrom;
     private IReadOnlyList<BalancePoint> _points = [];
+    private bool _allCostPayments;
 
     /// <summary>
     /// Today where the user is.
@@ -285,6 +296,13 @@ else
     /// What it is and when it was valued.
     /// </summary>
     private string Subtitle => Detail is null ? string.Empty : AssetText.Summary(Detail);
+
+    /// <summary>
+    /// Down to show the rest of the running cost payments, up to show fewer.
+    /// </summary>
+    private string CostPaymentsIcon => _allCostPayments
+        ? Icons.Material.Outlined.ExpandLess
+        : Icons.Material.Outlined.ExpandMore;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
@@ -491,4 +509,22 @@ else
         }
     }
 
+    /// <summary>
+    /// Shows every running cost payment, or only the latest again.
+    /// </summary>
+    private void ToggleCostPayments() => _allCostPayments = !_allCostPayments;
+
+    /// <summary>
+    /// What the running cost payments' button says, e.g. <c>Show all 24 payments</c> or <c>Show fewer</c>.
+    /// </summary>
+    /// <param name="costs">The asset's running costs.</param>
+    private string CostPaymentsButton(AssetRunningCosts costs)
+    {
+        if (_allCostPayments)
+        {
+            return "Show fewer";
+        }
+
+        return AssetText.ShowAllCostPayments(costs);
+    }
 }

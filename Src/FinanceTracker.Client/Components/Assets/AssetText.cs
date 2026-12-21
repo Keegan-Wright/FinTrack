@@ -343,6 +343,37 @@ public static class AssetText
     public static string Day(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 
     /// <summary>
+    /// How many running cost payments show before the rest are asked for.
+    /// </summary>
+    public const int CostPaymentsShown = 10;
+
+    /// <summary>
+    /// The running cost payments to list, the latest <see cref="CostPaymentsShown"/> unless all are asked for.
+    /// </summary>
+    /// <param name="costs">The asset's running costs.</param>
+    /// <param name="all">Whether to list every one.</param>
+    public static IEnumerable<AssetCostItem> CostPayments(AssetRunningCosts costs, bool all)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        if (all)
+        {
+            return costs.Payments;
+        }
+
+        return costs.Payments.Take(CostPaymentsShown);
+    }
+
+    /// <summary>
+    /// e.g. <c>Show all 24 payments</c>.
+    /// </summary>
+    /// <param name="costs">The asset's running costs.</param>
+    public static string ShowAllCostPayments(AssetRunningCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        return $"Show all {costs.Payments.Count} payments";
+    }
+
+    /// <summary>
     /// Whether anything's counted as a running cost of the asset, ever.
     /// </summary>
     /// <param name="asset">The asset.</param>

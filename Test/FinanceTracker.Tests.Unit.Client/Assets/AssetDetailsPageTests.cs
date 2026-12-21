@@ -307,6 +307,44 @@ public class AssetDetailsPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task ShowAllPayments_ManyRunningCosts_ListsTheRestAfterTheLatestTen()
+    {
+        // Arrange
+        List<AssetCostItem> payments = Enumerable.Range(1, 12)
+            .Select(static day => new AssetCostItem
+            {
+                TransactionId = Guid.NewGuid(), Description = $"FUEL {day}", AccountName = "Current",
+                Amount = 50m, PaidAt = new DateTime(2026, 10, 13 - day, 12, 0, 0, DateTimeKind.Utc),
+                DecidedBy = TransferDecidedBy.User
+            })
+            .ToList();
+        Asset car = new()
+        {
+            Id = _home.Id,
+            Name = "Car",
+            Kind = AssetKind.Vehicle,
+            Value = 7_000m,
+            ValuedOn = new DateOnly(2026, 6, 1),
+            Values = [new AssetValue { On = new DateOnly(2026, 6, 1), Value = 7_000m }],
+            RunningCosts = new AssetRunningCosts { Total = 600m, SinceTotal = 600m, Payments = payments }
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(car);
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+        bool hidBeforeShowing = !cut.Markup.Contains("FUEL 11") && cut.Markup.Contains("FUEL 10");
+
+        // Act
+        cut.FindAll("button").Single(x => x.TextContent.Contains("Show all 12 payments")).Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(hidBeforeShowing).IsTrue();
+            await Assert.That(cut.Markup).Contains("FUEL 12");
+            await Assert.That(cut.Markup).Contains("Show fewer");
+        }
+    }
+
+    [Test]
     public async Task Render_NoRunningCosts_SaysHowToAddThem()
     {
         // Arrange
