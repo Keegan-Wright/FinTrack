@@ -33,21 +33,19 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
     /// <param name="tags">The tags.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("draft_saved_view")]
-    [Description("Drafts a saved view, a set of transaction filters the user can open again and pin to their " +
-        "dashboard, from what they ask for, e.g. eating out over the last 3 months. Nothing is saved, the result " +
-        "links to the transactions page with the filters on for the user to check and save.")]
+    [Description("Drafts a saved view, transaction filters the user can reopen and pin to their dashboard, e.g. " +
+        "eating out over 3 months. Nothing is saved, the result links to the transactions page to save it.")]
     public async Task<object> DraftSavedViewAsync(
-        [Description("The view's name, short, e.g. Eating out.")] string name,
+        [Description("Short, e.g. Eating out.")] string name,
         [Description(ToolText.Text)] string? text = null,
-        [Description("Dates that move with today, so the view stays current: last-30-days, this-month, " +
-            "last-month, last-3-months, this-year, this-tax-year or last-tax-year. Use this rather than from and " +
-            "to unless the user wants fixed dates. Leave out for all dates.")] string? period = null,
-        [Description("A fixed first day, as yyyy-MM-dd. Leave out for no start.")] DateOnly? from = null,
-        [Description("A fixed last day, as yyyy-MM-dd. Leave out for no end.")] DateOnly? to = null,
+        [Description("Dates that move with today. last-30-days, this-month, last-month, last-3-months, " +
+            "this-year, this-tax-year or last-tax-year. Use it over from and to unless fixed dates are wanted.")]
+        string? period = null,
+        [Description("A fixed first day, yyyy-MM-dd.")] DateOnly? from = null,
+        [Description("A fixed last day, yyyy-MM-dd.")] DateOnly? to = null,
         [Description(ToolText.AccountIds)] List<Guid>? accountIds = null,
         [Description(ToolText.Banks)] List<string>? banks = null,
-        [Description("Only transactions with one of these tags, from list_tags. Leave out for all.")]
-        List<string>? tags = null,
+        [Description("Tags from list_tags, any one matching.")] List<string>? tags = null,
         CancellationToken cancellationToken = default)
     {
         string? problem = ProblemWith(name, period, from, to);

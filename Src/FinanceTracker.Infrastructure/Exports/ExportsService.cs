@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.Services;
@@ -8,6 +9,7 @@ using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Exports.Reports;
 using FinanceTracker.Infrastructure.Exports.Statements;
+using FinanceTracker.Infrastructure.NetWorth;
 using FinanceTracker.Infrastructure.Reviews;
 using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
@@ -28,6 +30,7 @@ public sealed class ExportsService : IExportsService
     private readonly IStatementPeriods _statementPeriods;
     private readonly IReportDocumentBuilder _reportDocumentBuilder;
     private readonly IReviewService _reviewService;
+    private readonly INetWorthService _netWorthService;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ExportsService> _logger;
@@ -38,13 +41,14 @@ public sealed class ExportsService : IExportsService
     /// <param name="statementPeriods">Works out the statement's months.</param>
     /// <param name="reportDocumentBuilder">Builds the report's PDF.</param>
     /// <param name="reviewService">Gives the monthly review.</param>
+    /// <param name="netWorthService">Gives the net worth projection.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="logger">Its logger.</param>
     public ExportsService(ITransactionsService transactionsService, IBackupWriter backupWriter,
         IStatementBuilder statementBuilder, IStatementPeriods statementPeriods,
-        IReportDocumentBuilder reportDocumentBuilder, IReviewService reviewService, TimeProvider timeProvider,
-        ICurrentUser currentUser, ILogger<ExportsService> logger)
+        IReportDocumentBuilder reportDocumentBuilder, IReviewService reviewService, INetWorthService netWorthService,
+        TimeProvider timeProvider, ICurrentUser currentUser, ILogger<ExportsService> logger)
     {
         _currentUser = currentUser;
         _logger = logger;
@@ -54,6 +58,7 @@ public sealed class ExportsService : IExportsService
         _statementPeriods = statementPeriods;
         _reportDocumentBuilder = reportDocumentBuilder;
         _reviewService = reviewService;
+        _netWorthService = netWorthService;
         _timeProvider = timeProvider;
     }
 
@@ -127,6 +132,20 @@ public sealed class ExportsService : IExportsService
         byte[] pdf = new ReviewDocument(review, _timeProvider.Today, _timeProvider.LocalTimeZone).GeneratePdf();
         await destination.WriteAsync(pdf, cancellationToken);
         _logger.LogExported(_currentUser.UserId, "a monthly review");
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteProjectionAsync(ProjectionWhatIf whatIf, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        NetWorthProjection projection = await _netWorthService.GetProjectionAsync(whatIf, cancellationToken);
+
+        // Made whole then written, as for the statement
+        byte[] pdf = new ProjectionDocument(projection, whatIf, _timeProvider.Today).GeneratePdf();
+        await destination.WriteAsync(pdf, cancellationToken);
+        _logger.LogExported(_currentUser.UserId, "a net worth projection");
     }
 
     /// <inheritdoc/>

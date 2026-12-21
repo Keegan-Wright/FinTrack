@@ -34,4 +34,9 @@ public class ProjectionWhatIf
     /// Whether it changes anything.
     /// </summary>
     public bool IsNone => ExtraMonthlySaving == 0 && YearsLater == 0;
+
+    /// <summary>
+    /// Whether the change is within <see cref="MostExtraSaving"/> and <see cref="MostYears"/> either way.
+    /// </summary>
+    public bool IsWithinLimits => Math.Abs(ExtraMonthlySaving) <= MostExtraSaving && Math.Abs(YearsLater) <= MostYears;
 }

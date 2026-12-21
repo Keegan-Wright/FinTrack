@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Transactions;
 
@@ -51,6 +52,15 @@ public interface IExportsService
     /// <see cref="IReviewService.GetYearAsync"/>.
     /// </summary>
     Task WriteYearReviewAsync(int year, bool taxYear, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the net worth projection, with <paramref name="whatIf"/> tried on it, to
+    /// <paramref name="destination"/> as a PDF, see <see cref="INetWorthService.GetProjectionAsync"/>.
+    /// </summary>
+    /// <param name="whatIf">The change tried without saving it, <see cref="ProjectionWhatIf.None"/> for none.</param>
+    /// <param name="destination">Where the PDF goes.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task WriteProjectionAsync(ProjectionWhatIf whatIf, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes a PDF of the report <paramref name="report"/> asks for to <paramref name="destination"/>: the

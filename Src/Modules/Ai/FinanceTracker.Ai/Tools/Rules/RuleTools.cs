@@ -84,19 +84,18 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
     /// <param name="name">The rule's name.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("draft_rule")]
-    [Description("Drafts a rule, which tags and sorts transactions automatically, from what the user asks for, " +
-        "e.g. tag anything from a shop as Groceries. Nothing is saved, the result links to the rule editor with the " +
-        "rule filled in for the user to check and save. Says how many of their transactions it would change.")]
+    [Description("Drafts a rule that tags and sorts transactions automatically, e.g. a shop as Groceries. Nothing " +
+        "is saved, the result links to the rule editor and says how many transactions it would change.")]
     public async Task<object> DraftRuleAsync(
-        [Description("What the rule looks for, at least one.")] List<DraftCondition> conditions,
-        [Description("The tags it adds, by name from list_tags. Leave out for none.")] List<string>? addTags = null,
-        [Description("True to mark what matches as transfers between the user's own accounts, false as not " +
-            "transfers. Leave out to leave that alone.")] bool? transfer = null,
-        [Description("The bill it pays, by name from get_bills. Leave out for none.")] string? payBill = null,
-        [Description("The debt it pays off, by name from get_debts. Leave out for none.")] string? payDebt = null,
-        [Description("A note it gives each transaction. Leave out for none.")] string? note = null,
-        [Description("True when any one condition is enough, rather than all of them.")] bool matchAny = false,
-        [Description("The rule's name. Leave out to name it after what it looks for.")] string? name = null,
+        [Description("At least one.")] List<DraftCondition> conditions,
+        [Description("Tag names from list_tags.")] List<string>? addTags = null,
+        [Description("True marks matches as transfers between the user's accounts, false as not.")]
+        bool? transfer = null,
+        [Description("A bill name from get_bills.")] string? payBill = null,
+        [Description("A debt name from get_debts.")] string? payDebt = null,
+        [Description("A note for each match.")] string? note = null,
+        [Description("True when any one condition is enough.")] bool matchAny = false,
+        [Description("Leave out to name it after the conditions.")] string? name = null,
         CancellationToken cancellationToken = default)
     {
         RuleNames names = await NamesAsync(cancellationToken, ownOnly: true);

@@ -1,3 +1,4 @@
+using System.Text;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
@@ -94,6 +95,35 @@ public class NetWorthApiTests : IntegrationTestBase
 
         // Act & Assert
         await Assert.That(() => service.SaveProjectionSettingsAsync(new ProjectionSettings { TargetAge = 12 },
+            CancellationToken)).Throws<HttpRequestException>();
+    }
+
+    [Test]
+    public async Task ProjectionPdf_WithAWhatIf_IsAPdf()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IExportsService exports = ApiFor(user).Get<IExportsService>();
+        using MemoryStream pdf = new();
+
+        // Act
+        await exports.WriteProjectionAsync(new ProjectionWhatIf { ExtraMonthlySaving = 100m, YearsLater = 2 }, pdf,
+            CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(pdf.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
+    [Test]
+    public async Task ProjectionPdf_WhatIfTooFar_IsRefused()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IExportsService exports = ApiFor(user).Get<IExportsService>();
+        using MemoryStream pdf = new();
+
+        // Act & Assert
+        await Assert.That(() => exports.WriteProjectionAsync(new ProjectionWhatIf { YearsLater = 31 }, pdf,
             CancellationToken)).Throws<HttpRequestException>();
     }
 

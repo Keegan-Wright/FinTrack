@@ -23,3 +23,11 @@
     gap: 8px;
     padding-top: 6px;
 }
+
+/* The section's two actions kept together at its right, wrapping on a phone */
+.ft-looking-ahead__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}

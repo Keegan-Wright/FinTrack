@@ -1,11 +1,13 @@
 using System.Text;
 using FinanceTracker.Contracts.Exports;
+using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Exports;
 using FinanceTracker.Infrastructure.Exports.Statements;
+using FinanceTracker.Tests.Unit.Infrastructure.Services.NetWorth;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,6 +19,7 @@ namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Exports;
 public class ExportsServiceTests : UnitTestBase
 {
     private readonly ITransactionsService _transactionsService = Substitute.For<ITransactionsService>();
+    private readonly INetWorthService _netWorthService = Substitute.For<INetWorthService>();
     private readonly FakeLogger<ExportsService> _logger = new();
 
     [Test]
@@ -85,13 +88,32 @@ public class ExportsServiceTests : UnitTestBase
             .IsEqualTo(TransactionCsvTests.Header + "\r\n");
     }
 
+    [Test]
+    public async Task WriteProjectionAsync_WritesAPdfOfTheProjectionWithTheWhatIfTried()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        ProjectionWhatIf whatIf = new() { ExtraMonthlySaving = 200m };
+
+        _netWorthService.GetProjectionAsync(whatIf, Arg.Any<CancellationToken>())
+            .Returns(ProjectionDocumentTests.Projection());
+
+        using MemoryStream destination = new();
+
+        // Act
+        await BuildSubject().WriteProjectionAsync(whatIf, destination, CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(destination.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
     private ExportsService BuildSubject() =>
         new(_transactionsService, BackupWriterTests.BuildWriter(transactions: _transactionsService),
             StatementBuilderTests.BuildBuilder(),
             new StatementPeriods(Substitute.For<ICurrentUser>(),
                 Substitute.For<IDbContextFactory<FinanceTrackerContext>>(), NullLogger<StatementPeriods>.Instance,
                 TimeProvider.System),
-            ReportDocumentBuilderTests.BuildBuilder(), Substitute.For<IReviewService>(),
+            ReportDocumentBuilderTests.BuildBuilder(), Substitute.For<IReviewService>(), _netWorthService,
             new FixedTimeProvider(DateTime.UtcNow), Substitute.For<ICurrentUser>(),
             _logger);
 }

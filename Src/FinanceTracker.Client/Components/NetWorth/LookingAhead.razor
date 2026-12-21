@@ -2,11 +2,16 @@
    with a band for growth a little lower and higher. What it assumes is changed in a dialog and saved. A what if, more
    or less saved a month or a later or earlier age, is tried without saving. *@
 @using System.Globalization
+@using FinanceTracker.Client.Common.Extensions
+@using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.NetWorth
 @implements IDisposable
 @inject INetWorthService NetWorthService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IExportsService ExportsService
+@inject IJSRuntime JS
+@inject TimeProvider TimeProvider
 
 @if (_projection is null)
 {
@@ -73,9 +78,14 @@ else
 
     <Section Title="Over time" Caption="@ProjectionText.ChartCaption(_projection)">
         <Actions>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSettingsAsync">What it assumes
-            </MudButton>
+            <div class="ft-looking-ahead__actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSettingsAsync">What it assumes
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="@ExportAsync">Export PDF
+                </MudButton>
+            </div>
         </Actions>
         <ChildContent>
             <ProjectionChart Points="@_projection.Points" HasHome="@_projection.HasHome"/>
@@ -221,18 +231,48 @@ else
     }
 
     /// <summary>
+    /// Saves the projection as shown, what if and all, as a PDF.
+    /// </summary>
+    private async Task ExportAsync()
+    {
+        ApplicationState.ShowLoading("Making your PDF");
+
+        try
+        {
+            using MemoryStream file = new();
+            await ExportsService.WriteProjectionAsync(_whatIf, file, CancellationToken.None);
+            file.Position = 0;
+            string fileName = ExportFileNames.Projection(TimeProvider.GetLocalNow());
+
+            if (!await JS.SaveFileAsync(fileName, "application/pdf", file, CancellationToken.None))
+            {
+                Snackbar.Add("Couldn't make your PDF, try again", Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't make your PDF, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
     /// Shows the projection with the what if entered, without saving it.
     /// </summary>
     private async Task TryWhatIfAsync()
     {
-        if (Math.Abs(_extraSaving) > ProjectionWhatIf.MostExtraSaving)
+        ProjectionWhatIf whatIf = new() { ExtraMonthlySaving = _extraSaving, YearsLater = _yearsLater };
+
+        if (!whatIf.IsWithinLimits)
         {
             Snackbar.Add("Choose an amount within a million either way", Severity.Warning);
 
             return;
         }
 
-        ProjectionWhatIf whatIf = new() { ExtraMonthlySaving = _extraSaving, YearsLater = _yearsLater };
         await ShowAsync(whatIf);
     }
 

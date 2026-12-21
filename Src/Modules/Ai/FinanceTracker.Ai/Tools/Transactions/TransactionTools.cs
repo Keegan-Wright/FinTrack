@@ -38,23 +38,19 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
     /// <returns>The transactions, or a <see cref="ToolRefusal"/> for a tag, account or bank the user doesn't
     /// have.</returns>
     [AiTool("search_transactions")]
-    [Description("Finds the user's transactions, newest first. Use it to look at single payments, such as the " +
-        "last time they paid someone. For totals use get_totals, which counts every transaction rather than a few.")]
+    [Description("Finds single transactions, newest first, such as the last payment to someone. For totals use " +
+        "get_totals.")]
     public async Task<object> SearchTransactionsAsync(
         [Description(ToolText.Text)] string? text = null,
-        [Description("The first day, as yyyy-MM-dd. Leave out for no start.")] DateOnly? from = null,
-        [Description("The last day, as yyyy-MM-dd. Leave out for up to today.")] DateOnly? to = null,
+        [Description("The first day, yyyy-MM-dd.")] DateOnly? from = null,
+        [Description("The last day, yyyy-MM-dd. Defaults to today.")] DateOnly? to = null,
         [Description(ToolText.AccountIds)] List<Guid>? accountIds = null,
         [Description(ToolText.Banks)] List<string>? banks = null,
-        [Description("Only transactions with one of these tags, from list_tags. Leave out for all.")]
-        List<string>? tags = null,
-        [Description("In or Out, for only money received or only money spent. Leave out for both.")]
-        MoneyDirection? direction = null,
-        [Description("Only amounts of this much or more, ignoring direction, such as 50. Leave out for any.")]
-        decimal? minAmount = null,
-        [Description("Only amounts of this much or less, ignoring direction, such as 100. Leave out for any.")]
-        decimal? maxAmount = null,
-        [Description("How many to return, 1 to 50. Defaults to 20.")] int limit = DefaultLimit,
+        [Description("Tags from list_tags, any one matching.")] List<string>? tags = null,
+        [Description("In for money received, Out for spent.")] MoneyDirection? direction = null,
+        [Description("The smallest amount, ignoring direction.")] decimal? minAmount = null,
+        [Description("The largest amount, ignoring direction.")] decimal? maxAmount = null,
+        [Description("1 to 50.")] int limit = DefaultLimit,
         CancellationToken cancellationToken = default)
     {
         CheckedFilters checkedFilters =

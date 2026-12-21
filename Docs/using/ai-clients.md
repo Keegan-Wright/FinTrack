@@ -43,7 +43,7 @@ when one's made work the same as for [API tokens](api-tokens.md).
 | Spending | Totals, breakdowns and comparisons between periods, for some banks, accounts, tags or a shop only. |
 | Insights | The reports page's trends, two months compared by category, needs and wants against your split, places, inflation and spending by day. Your health figures from the dashboard. |
 | Watching | Money you expect back, who from and whether it's late. What's owed between you and each person in your household, and what happened lately. Payments worth a second look over up to a year, found the same way as [unusual activity](unusual-activity.md) notifications, whether or not those are turned on. |
-| Plans | Budgets and what each covers, one-off budgets for trips and projects with what's saved up for them, bills and subscriptions, debts and their payments, savings goals, net worth, what your assets cost to own, how this payday's money is shared out. Your balance forecast day by day and what's safe to spend until payday. |
+| Plans | Budgets and what each covers, one-off budgets for trips and projects with what's saved up for them, bills and subscriptions, debts and their payments, savings goals, net worth and where it could get to, what your assets cost to own, how this payday's money is shared out. Your balance forecast day by day and what's safe to spend until payday. |
 | Days | What happened, or is due, on a day. Your calendar events. Your pay and when it's next expected. |
 | Rules | What each of your rules looks for and does. |
 | Drafts | A rule from what you asked for, with how many of your transactions it would change. A saved view from the filters you asked for. Each is a link for you to open, check and save, nothing is saved. |

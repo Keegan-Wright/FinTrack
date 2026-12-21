@@ -22,6 +22,8 @@
   them, and what each costs you to own.
 - [Mortgages](mortgages.md). When a mortgage's deal ends, its loan to value against your home, and what paying more
   or a lump sum would do.
+- [Looking ahead](looking-ahead.md). Where your net worth could get to by an age you choose, with and without your
+  home, and what saving more would do.
 - [Tax year](tax-year.md). Your ISA allowance and savings interest against your allowances, 6 April to 5 April.
 - [Monthly review](monthly-review.md). A look back at each month and year, and having it sent to you.
 - [Cash flow forecast](cash-flow-forecast.md). Your balance day by day ahead, and what's safe to spend until payday.

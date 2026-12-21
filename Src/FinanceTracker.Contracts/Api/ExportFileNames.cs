@@ -46,6 +46,12 @@ public static class ExportFileNames
     }
 
     /// <summary>
+    /// e.g. <c>fintrack-looking-ahead-2026-11-04.pdf</c>, the net worth projection.
+    /// </summary>
+    /// <param name="now">When it's made.</param>
+    public static string Projection(DateTimeOffset now) => $"fintrack-looking-ahead-{now:yyyy-MM-dd}.pdf";
+
+    /// <summary>
     /// e.g. <c>fintrack-report-by-tag-2026-11-04.pdf</c>.
     /// </summary>
     public static string Report(ReportBreakdown breakdown, DateTimeOffset now)

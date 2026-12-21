@@ -21,6 +21,7 @@ public class NetWorthPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddSingleton(_netWorthService);
+        Services.AddSingleton(Substitute.For<IExportsService>());
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
     }
 

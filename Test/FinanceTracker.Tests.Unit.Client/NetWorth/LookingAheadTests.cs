@@ -13,9 +13,14 @@ namespace FinanceTracker.Tests.Unit.Client.NetWorth;
 public class LookingAheadTests : ComponentTestBase
 {
     private readonly INetWorthService _netWorthService = Substitute.For<INetWorthService>();
+    private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
     private readonly ApplicationState _applicationState = new();
 
-    public LookingAheadTests() => Services.AddSingleton(_netWorthService);
+    public LookingAheadTests()
+    {
+        Services.AddSingleton(_netWorthService);
+        Services.AddSingleton(_exportsService);
+    }
 
     [Test]
     public async Task Render_NotSaidWhenBorn_AsksToSetItUp()
@@ -102,6 +107,32 @@ public class LookingAheadTests : ComponentTestBase
 
             await Assert.That(cut.Markup).Contains("Showing £200.00 more a month");
         }
+    }
+
+    [Test]
+    public async Task ExportPdf_WithAWhatIfShown_MakesThePdfWithIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(Projection());
+
+        IRenderedComponent<LookingAhead> cut = RenderPanel();
+
+        await cut.FindAll("input").First(static x => x.GetAttribute("inputmode") == "numeric")
+            .ChangeAsync(new ChangeEventArgs { Value = "2" });
+
+        await cut.FindAll("button").Single(static x => x.TextContent.Contains("Try it"))
+            .ClickAsync(new MouseEventArgs());
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Contains("Export PDF"))
+            .ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await _exportsService.Received(1).WriteProjectionAsync(Arg.Is<ProjectionWhatIf>(static x => x.YearsLater == 2),
+            Arg.Any<Stream>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
