@@ -14,6 +14,7 @@ using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SettleUp;
@@ -338,6 +339,7 @@ public class McpIsolationTests : McpTestBase
             new AccountBalance(amount, amount, Now.UtcDateTime), BalanceSnapshotSource.Synced, isStale: false);
         context.BalanceSnapshots.Add(snapshot);
         context.Assets.Add(new Asset(user.UserId, $"{mark} car", AssetKind.Vehicle, amount, Today.AddDays(-30), null));
+        context.Renewals.Add(new Renewal(user.UserId, $"{mark} insurance", RenewalKind.Insurance, Today.AddDays(30)));
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user.UserId, Today.AddDays(-1), [snapshot]));
 
         // A birth month, so the projection runs and names the user's debt paid off on the way
