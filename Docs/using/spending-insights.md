@@ -7,6 +7,7 @@ More ways to look at your spending, on the **Reports** page under Insights. Each
 - [Compare](#compare): two months side by side.
 - [Needs, wants and savings](#needs-wants-and-savings): your spending against the split you aim for.
 - [Places](#places): where you spend, shop by shop.
+- [Inflation](#inflation): what you pay against the same dates a year earlier.
 - [Calendar](#calendar): each day shaded by what you spent, with your paydays.
 - [Health figures](#health-figures): four figures on the dashboard, and short pointers when one crosses a line.
 
@@ -16,10 +17,12 @@ Each tab has **Export PDF**, which saves what the tab shows for your filters, as
 - **Compare.** The two months you chose, all your spending first.
 - **Needs and wants.** The latest month against your split, then every month by group.
 - **Places.** Every place, the most spent first, with its visits and what a visit costs.
+- **Inflation.** The three headlines, then the bills, places and tags behind them, with the bills first paid or no
+  longer paid since a year earlier.
 - **Calendar.** Each month shaded as on the page, with the key, your paydays and the countdown to the next.
 
-It can't be pressed while there's nothing to show, such as trends for dates in one month, or needs and wants before
-your tags are grouped.
+It can't be pressed while there's nothing to show, such as trends for dates in one month, needs and wants before
+your tags are grouped, or inflation without a year of earlier history.
 
 ## Trends
 
@@ -133,6 +136,58 @@ Your names are your own. Someone you share an account with names places their ow
 A rule can look at the place: choose **Place** in a rule's conditions, or press **Make a rule** on a place. The place
 is as you name it, so a rule for "Weekly shop" covers every place you've merged into it. When you rename or merge a
 place, your rules on places run again over your transactions, so their tags follow the new name.
+
+## Inflation
+
+**Inflation** shows how much more you pay for the same things than a year earlier, from your own bills, places and
+tags. It isn't a price index, and nothing is looked up outside FinTrack. It's what you pay, so buying more or
+switching to a dearer brand shows as a rise too.
+
+![Inflation on the Reports page](../images/inflation-desktop.png)
+
+There's a headline for each of bills, places and tags. They're never added together, as the same payment can count
+in more than one, e.g. a bill paid to a shop with a tag on it.
+
+### Bills
+
+Each bill paid in both periods is compared by the price of a payment. A bill whose amount varies with use, such as
+energy, is compared by its average payment and marked **varies with use**. The headline is what those bills cost a
+year, so a big bill counts for more than a small one.
+
+It goes by what you actually paid, so a small rise shows even when it's too small to raise a price change notice on
+the Bills page. A payment refunded in full is left out, and a one-off odd payment, where the next goes back to the
+old price, doesn't count as a new price.
+
+Bills paid in only one period aren't in the figure. They're listed underneath instead, as **First paid since** and
+**No longer paid**. Standing orders and direct debits stop when your bank says so. Subscriptions and bills
+you added yourself count as stopped after two missed payments, as one could just be late.
+
+Banks only give FinTrack a direct debit's latest payment, so older payments aren't linked to it on the Bills page.
+The report finds them by the payee, the amount and the bill's schedule, without changing anything.
+
+### Places
+
+Each place you went to at least six times in both periods is compared by the average a visit, so going more often
+isn't a rise. Buying more each time is. Payments for your bills aren't counted here, as they're already in the bills
+figure.
+
+### Tags
+
+Each tag or bank category you spent on in both periods is compared by everything you spent on it. So spending more
+often does count as a rise here. A tag you only used in one period is left out, so starting to use a new tag doesn't
+look like a rise.
+
+If you connected an account partway through the earlier period, its spending from before then is missing, so your
+tags can look like they rose more than they did.
+
+### Your dates
+
+With no dates chosen, it compares the last 12 full months with the same months a year earlier. With less history
+than that, it compares as many of the last full months as it can and says which. It needs at least 13 months of
+transactions to compare anything. Until then, it says when your transactions start.
+
+With dates chosen, it compares them with the same dates a year earlier. Dates after today are cut off at today, so a
+year that's still going is compared with the same days last year.
 
 ## Calendar
 

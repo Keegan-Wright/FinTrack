@@ -75,10 +75,11 @@ public class McpIsolationTests : McpTestBase
     };
 
     /// <summary>
-    /// The tools with nothing of the user's own in what's seeded, the date and the pay it takes months to pick up, and
-    /// a drafted view, which only holds what it was asked for.
+    /// The tools with nothing of the user's own in what's seeded, the date and the pay it takes months to pick up, a
+    /// drafted view, which only holds what it was asked for, and inflation, which needs a year more history.
     /// </summary>
-    private static readonly HashSet<string> NothingOfTheirs = ["get_today", "get_pay", "draft_saved_view"];
+    private static readonly HashSet<string> NothingOfTheirs =
+        ["get_today", "get_pay", "draft_saved_view", "get_inflation"];
 
     private SignedInUser _ann = null!;
     private SignedInUser _bob = null!;

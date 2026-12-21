@@ -69,6 +69,16 @@ public sealed class ImportsApiClient : IImportsService
         await response.EnsureFoundAsync(cancellationToken);
     }
 
+#if DEBUG
+    /// <inheritdoc/>
+    public async Task CopyHistoryBackAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Imports}/test-history", null,
+            cancellationToken);
+        await response.EnsureFoundAsync(cancellationToken);
+    }
+#endif
+
     /// <summary>
     /// A request carrying the file as its body, its name and how it reads in headers.
     /// </summary>

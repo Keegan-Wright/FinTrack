@@ -60,7 +60,7 @@ public static class ReviewSummaryFigures
     {
         ArgumentNullException.ThrowIfNull(year);
 
-        return new JsonObject
+        JsonObject figures = new()
         {
             ["period"] = year.IsTaxYear ? "UK tax year" : "Calendar year",
             ["from"] = Day(year.Start),
@@ -76,6 +76,18 @@ public static class ReviewSummaryFigures
             ["debtsPaidOff"] = new JsonArray([.. year.DebtsCleared.Select(static x => JsonValue.Create(x))]),
             ["oneOffBudgetsEnded"] = new JsonArray([.. year.OneOffBudgets.Select(OneOffBudget)])
         };
+
+        if (year.Inflation?.BillsPercent is { } bills)
+        {
+            figures["billsCostPercentMoreThanTheYearBefore"] = bills;
+        }
+
+        if (year.Inflation?.PlacesPercent is { } places)
+        {
+            figures["usualPlacesCostPercentMoreAVisitThanTheYearBefore"] = places;
+        }
+
+        return figures;
     }
 
     private static JsonNode Highlight(ReviewHighlight highlight) => new JsonObject

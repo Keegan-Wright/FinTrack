@@ -177,6 +177,17 @@
                     <ModuleSlot Name="@ModuleSlots.SettingsNavMenu"/>
                 </NavSection>
             </AuthorizeView>
+
+            @* Test data for the signed in user, debug builds only, see DebugPage *@
+            @if (HasDebugPage)
+            {
+                <NavSection Title="@DebugSection" Open="@IsOpen(DebugSection)"
+                            OpenChanged="@(open => ChangeOpenAsync(DebugSection, open))">
+                    <MudNavLink Href="Debug" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.BugReport">
+                        Test data
+                    </MudNavLink>
+                </NavSection>
+            }
         </MudNavMenu>
     </nav>
 </div>
@@ -207,6 +218,16 @@
     [Parameter] public int UnreadNotifications { get; set; }
 
     /// <summary>
+    /// Whether this build has the Debug page, debug builds only.
+    /// </summary>
+    private static bool HasDebugPage =>
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
+    /// <summary>
     /// The transfers review page.
     /// </summary>
     internal const string TransfersReviewPath = "Review";
@@ -235,6 +256,11 @@
     internal const string SettingsSection = "Settings";
     /// <inheritdoc cref="MoneySection"/>
     internal const string AdminSettingsSection = "Admin settings";
+
+    /// <summary>
+    /// The debug section's heading, debug builds only.
+    /// </summary>
+    internal const string DebugSection = "Debug";
 
     /// <summary>
     /// Whether the notifications group shows its pages, opened while on one of them.

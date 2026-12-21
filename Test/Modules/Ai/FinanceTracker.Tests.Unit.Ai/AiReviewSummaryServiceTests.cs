@@ -26,7 +26,8 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
         _reviewService.GetMonthAsync(2026, 10, Arg.Any<CancellationToken>()).Returns(October());
         _reviewService.GetYearAsync(2026, true, Arg.Any<CancellationToken>()).Returns(new YearInReview
         {
-            Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsTaxYear = true, MoneyIn = 28800m
+            Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsTaxYear = true, MoneyIn = 28800m,
+            Inflation = new ReviewInflation { BillsPercent = 4.2m }
         });
     }
 
@@ -64,7 +65,13 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
             CancellationToken);
 
         // Assert
-        await Assert.That(_scriptedChatClient.Requests.Single()[1].Text).Contains("UK tax year");
+        string figures = _scriptedChatClient.Requests.Single()[1].Text;
+        using (Assert.Multiple())
+        {
+            await Assert.That(figures).Contains("UK tax year");
+            await Assert.That(figures).Contains("\"billsCostPercentMoreThanTheYearBefore\":4.2");
+            await Assert.That(figures).DoesNotContain("usualPlaces");
+        }
     }
 
     [Test]

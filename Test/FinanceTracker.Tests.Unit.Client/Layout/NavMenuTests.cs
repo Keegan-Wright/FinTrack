@@ -11,6 +11,17 @@ public class NavMenuTests : ComponentTestBase
 {
     private readonly BunitAuthorizationContext _authorization;
 
+    /// <summary>
+    /// The menu's headings, with the test data's section last in debug builds.
+    /// </summary>
+    private static readonly string[] ExpectedHeadings =
+    [
+        "To review", "Money", "Planning", "Insights", "Settings",
+#if DEBUG
+        NavMenu.DebugSection
+#endif
+    ];
+
     public NavMenuTests()
     {
         _authorization = AddAuthorization();
@@ -27,7 +38,7 @@ public class NavMenuTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(Headings(cut)).IsEquivalentTo(["To review", "Money", "Planning", "Insights", "Settings"],
+            await Assert.That(Headings(cut)).IsEquivalentTo(ExpectedHeadings,
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(LinksUnder(cut, "Money"))
                 .IsEquivalentTo([

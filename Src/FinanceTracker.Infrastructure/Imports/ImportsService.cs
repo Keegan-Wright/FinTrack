@@ -28,7 +28,7 @@ namespace FinanceTracker.Infrastructure.Imports;
 /// <inheritdoc cref="IImportsService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IImportsService>]
-public sealed class ImportsService : ServiceBase<ImportsService>, IImportsService
+public sealed partial class ImportsService : ServiceBase<ImportsService>, IImportsService
 {
     private readonly IAccountScope _accountScope;
     private readonly TimeProvider _timeProvider;

@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -13,8 +14,8 @@ using FinanceTracker.Contracts.Transactions;
 namespace FinanceTracker.Ai.Tools.Insights;
 
 /// <summary>
-/// Tools for the insights on the reports page. Trends, two months compared, needs and wants, places and spending by
-/// day, worked out the same as the page.
+/// Tools for the insights on the reports page. Trends, two months compared, needs and wants, places, inflation and
+/// spending by day, worked out the same as the page.
 /// </summary>
 /// <param name="reportService">Works out the reports, the same as the reports page.</param>
 /// <param name="filterCheck">Checks the accounts and banks asked for.</param>
@@ -32,6 +33,15 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
     /// How many days spending by day looks back when no first day is given.
     /// </summary>
     private const int DefaultDays = 31;
+
+    /// <summary>
+    /// How the inflation figures are worked out, told with them so the tool's description stays short.
+    /// </summary>
+    private static readonly string InflationBasis =
+        "This is what the user pays, not a price index. Bills compare each payment, or the average payment when it " +
+        "varies with use, and only bills paid in both periods count. Places compare the average a visit, where " +
+        $"there were at least {InflationWording.FewestVisits} visits in each period. Tags compare all that was spent, so spending more often is a " +
+        "rise. Never add bills, places and tags together, as the same spending can be in more than one.";
 
     /// <summary>
     /// Each category's latest month against its average over the months before.
@@ -240,6 +250,68 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
     }
 
     /// <summary>
+    /// What the user pays against the same dates a year earlier, from their own bills, places and tags.
+    /// </summary>
+    /// <param name="from">The first day.</param>
+    /// <param name="to">The last day.</param>
+    /// <param name="accountIds">Only these accounts.</param>
+    /// <param name="banks">Only accounts with these banks.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The comparison, or a <see cref="ToolRefusal"/> for dates the wrong way round, or an account or bank
+    /// the user doesn't have.</returns>
+    [AiTool("get_inflation")]
+    [Description("Compares what the user pays with the same dates a year earlier, from their bills, places and " +
+        "tags as three figures never to be added. Use it for questions like which bills have gone up.")]
+    public async Task<object> GetInflationAsync(
+        [Description("The first day, as yyyy-MM-dd. Leave out for the last full months.")] DateOnly? from = null,
+        [Description("The last day, as yyyy-MM-dd. Leave out for the last full months.")] DateOnly? to = null,
+        [Description(ToolText.AccountIds)] List<Guid>? accountIds = null,
+        [Description(ToolText.Banks)] List<string>? banks = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (from is { } first && to is { } last && first > last)
+        {
+            return ToolText.DatesBackwards();
+        }
+
+        CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+        if (filters.Refusal is { } refusal)
+        {
+            return refusal;
+        }
+
+        InflationReport report = await reportService.GetInflationAsync(
+            ToolFilters.For(timeProvider, from, to, filters.AccountIds), cancellationToken);
+
+        List<BillPriceFound> bills = report.BillPrices
+            .Take(ToolText.MostRows)
+            .Select(static x => new BillPriceFound(x.Name, x.Frequency, x.Before, x.Now, x.ChangePercent,
+                x.VariesWithUse))
+            .ToList();
+        List<PlacePriceFound> places = report.PlacePrices
+            .Take(ToolText.MostRows)
+            .Select(static x => new PlacePriceFound(x.Name, x.Before, x.Now, x.ChangePercent, x.VisitsBefore,
+                x.Visits))
+            .ToList();
+        List<TagSpendingFound> tags = report.TagSpending
+            .Take(ToolText.MostRows)
+            .Select(static x => new TagSpendingFound(x.Tag, x.Before, x.Now, x.ChangePercent))
+            .ToList();
+        bool moreThanShown = report.BillPrices.Count > ToolText.MostRows ||
+                             report.PlacePrices.Count > ToolText.MostRows ||
+                             report.TagSpending.Count > ToolText.MostRows;
+        string link = pageLinks.For(ToolLinks.ReportInflation, Link(from, to, filters));
+
+        return new InflationSummary(report.From, report.To, report.EarlierFrom, report.EarlierTo,
+            Changed(report.Bills), Changed(report.Places), Changed(report.Tags), bills, OtherBills(report.NewBills),
+            OtherBills(report.EndedBills), places, tags, moreThanShown, link)
+        {
+            Note = InflationNote(report),
+            OnAccounts = filters.AccountNames
+        };
+    }
+
+    /// <summary>
     /// What the user spent each day, with their paydays.
     /// </summary>
     /// <param name="from">The first day.</param>
@@ -317,6 +389,50 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
 
         return null;
     }
+
+    /// <summary>
+    /// How the figures are worked out and, when fewer months than a year are compared, why. Says so when there's not
+    /// enough history to compare.
+    /// </summary>
+    /// <param name="report">The inflation report.</param>
+    private static string InflationNote(InflationReport report)
+    {
+        if (!report.CanCompare)
+        {
+            return InflationWording.NotEnoughHistory(report) + " So there's nothing to compare yet.";
+        }
+
+        string note = InflationBasis;
+        if (InflationWording.Shortened(report) is { } shortened)
+        {
+            note += " " + shortened;
+        }
+
+        return note;
+    }
+
+    /// <summary>
+    /// A headline as the tool gives it, null for none.
+    /// </summary>
+    /// <param name="figure">The headline, null for none.</param>
+    private static PriceChange? Changed(InflationFigure? figure)
+    {
+        if (figure is null)
+        {
+            return null;
+        }
+
+        return new PriceChange(figure.Before, figure.Now, figure.Change, figure.ChangePercent);
+    }
+
+    /// <summary>
+    /// New or ended bills as the tool gives them, at most <see cref="ToolText.MostRows"/>.
+    /// </summary>
+    /// <param name="bills">The bills.</param>
+    private static List<OtherBillFound> OtherBills(IList<InflationOtherBill> bills) =>
+        bills.Take(ToolText.MostRows)
+            .Select(static x => new OtherBillFound(x.Name, x.Frequency, x.Amount))
+            .ToList();
 
     /// <summary>
     /// Says when no tags are grouped yet, or nothing matched.

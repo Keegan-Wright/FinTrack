@@ -535,6 +535,28 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Inflation_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the spending insights docs, the seeded months against the same months a year earlier
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        await ScreenshotUser.LastYearAsync(Scenario, NowFor(user));
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Reports/inflation");
+        await page.GetByText("not a price index").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"inflation-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task SpendingCalendar_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the spending insights docs, the seeded history's last three months

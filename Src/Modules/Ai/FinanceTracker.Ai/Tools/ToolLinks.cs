@@ -46,6 +46,11 @@ internal static class ToolLinks
     public const string ReportPlaces = "/Reports/places";
 
     /// <summary>
+    /// The reports page's inflation.
+    /// </summary>
+    public const string ReportInflation = "/Reports/inflation";
+
+    /// <summary>
     /// The reports page's spending by day.
     /// </summary>
     public const string ReportCalendar = "/Reports/calendar";
@@ -126,7 +131,7 @@ internal static class ToolLinks
     public static IReadOnlyList<string> All { get; } =
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
-        ReportPlaces, ReportCalendar, Accounts, Budgets, Bills, Debts, SavingsGoals,
+        ReportPlaces, ReportInflation, ReportCalendar, Accounts, Budgets, Bills, Debts, SavingsGoals,
         NetWorth, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
     ];
 }

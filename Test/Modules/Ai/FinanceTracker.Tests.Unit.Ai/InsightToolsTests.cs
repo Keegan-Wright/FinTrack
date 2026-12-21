@@ -1,14 +1,17 @@
 using System.Text.Json;
+using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Infrastructure.Common.Accounts;
+using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using TUnit.Assertions.Enums;
@@ -257,6 +260,86 @@ public class InsightToolsTests : AiToolTestBase
         // Assert
         await _reportService.DidNotReceiveWithAnyArgs().GetSpendingCalendarAsync(null!, CancellationToken.None);
         await Assert.That(refusal.GetProperty("problem").GetString()).Contains("more than 92 days");
+    }
+
+    [Test]
+    public async Task GetInflation_GivesEachHeadlineApartWithTheRowsBehindThem()
+    {
+        // Arrange
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport
+            {
+                From = new DateOnly(2025, 6, 1),
+                To = new DateOnly(2026, 5, 31),
+                EarlierFrom = new DateOnly(2024, 6, 1),
+                EarlierTo = new DateOnly(2025, 5, 31),
+                HistoryFrom = new DateOnly(2024, 1, 3),
+                MonthsCompared = 12,
+                Bills = new InflationFigure { Before = 1200m, Now = 1260m },
+                Places = new InflationFigure { Before = 300m, Now = 297m },
+                BillPrices =
+                [
+                    new InflationBill
+                    {
+                        Name = "Streaming", Frequency = BillFrequency.Monthly, Before = 10.99m, Now = 12.99m
+                    }
+                ],
+                NewBills = [new InflationOtherBill { Name = "Gym", Frequency = BillFrequency.Monthly, Amount = 30m }]
+            });
+
+        // Act
+        JsonElement inflation = await CallAsync("get_inflation", new { });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(inflation.GetProperty("bills").GetProperty("changePercent").GetDecimal())
+                .IsEqualTo(5m);
+            await Assert.That(inflation.GetProperty("places").GetProperty("changePercent").GetDecimal())
+                .IsEqualTo(-1m);
+            await Assert.That(inflation.TryGetProperty("tags", out _)).IsFalse();
+            await Assert.That(inflation.GetProperty("billPrices")[0].GetProperty("now").GetDecimal())
+                .IsEqualTo(12.99m);
+            await Assert.That(inflation.GetProperty("newBills")[0].GetProperty("name").GetString()).IsEqualTo("Gym");
+            await Assert.That(inflation.GetProperty("note").GetString()).Contains("not a price index");
+            await Assert.That(inflation.GetProperty("link").GetString()).Contains("/Reports/inflation");
+        }
+    }
+
+    [Test]
+    public async Task GetInflation_NotAYearOfHistory_SaysThereIsNothingToCompare()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport
+            {
+                From = new DateOnly(2026, 5, 1),
+                To = new DateOnly(2026, 5, 31),
+                HistoryFrom = new DateOnly(2026, 2, 10),
+                MonthsCompared = 1
+            });
+
+        // Act
+        JsonElement inflation = await CallAsync("get_inflation", new { });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(inflation.GetProperty("note").GetString()).Contains("start on 10 Feb 2026");
+            await Assert.That(inflation.GetProperty("note").GetString()).Contains("nothing to compare");
+        }
+    }
+
+    [Test]
+    public async Task GetInflation_DatesBackwards_IsRefused()
+    {
+        // Act
+        JsonElement refusal = await CallAsync("get_inflation", new { from = "2026-06-01", to = "2026-01-01" });
+
+        // Assert
+        await _reportService.DidNotReceiveWithAnyArgs().GetInflationAsync(null!, CancellationToken.None);
+        await Assert.That(refusal.GetProperty("problem").GetString()).Contains("before the first");
     }
 
     private static ReportPeriod Period(int year, int month)
