@@ -1,0 +1,216 @@
+@* A new renewal, or one to change. What it is, who it's with and its reference, when it's due, how long it runs and
+   how far ahead the user is reminded. It can be linked to the bill that pays it and the asset it's for, and belong to
+   someone in the household. Renewing it is RenewDialog, so its history is kept. *@
+@using FinanceTracker.Client.Components.Assets
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Renewals
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<SaveRenewal> Validator
+
+<DialogBase TResponse="SaveRenewal" Title="@(Renewal is null ? "New renewal" : $"Edit {Renewal.Name}")"
+            ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-renewal-form">
+            <div class="ft-renewal-form__pair">
+                <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SaveRenewal.Name)))"
+                              HelperText="e.g. Car insurance or Passport" Immediate="true"/>
+                <MudSelect T="RenewalKind" @bind-Value="_model.Kind" Label="What it is" For="@(() => _model.Kind)"
+                           ToStringFunc="@RenewalText.KindName" HelperText="Sets its icon">
+                    @foreach (RenewalKind kind in RenewalText.Kinds)
+                    {
+                        <MudSelectItem T="RenewalKind" Value="@kind">@RenewalText.KindName(kind)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+
+            <div class="ft-renewal-form__pair">
+                <MudTextField T="string" @bind-Value="_model.Provider" Label="Who it's with"
+                              For="@(() => _model.Provider)"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SaveRenewal.Provider)))"
+                              HelperText="Optional, e.g. the insurer"/>
+                <MudTextField T="string" @bind-Value="_model.Reference" Label="Reference"
+                              For="@(() => _model.Reference)"
+                              Validation="@(Validator.ValidateValue(_model, nameof(SaveRenewal.Reference)))"
+                              HelperText="Optional, e.g. a policy number"/>
+            </div>
+
+            <MudDatePicker @bind-Date="_renewsOn" Label="Due" HelperText="The day it ends or needs renewing"/>
+            @foreach (string error in ErrorsFor(nameof(SaveRenewal.RenewsOn)))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+            }
+
+            <div class="ft-renewal-form__pair">
+                <MudNumericField T="int" @bind-Value="_model.RenewEveryMonths" Label="Runs for" Min="1"
+                                 Max="@SaveRenewalValidator.MaxRenewEveryMonths" For="@(() => _model.RenewEveryMonths)"
+                                 Adornment="Adornment.End" AdornmentText="months"
+                                 HelperText="Renewed moves the date on by this, e.g. 120 for a passport"/>
+                <MudNumericField T="int" @bind-Value="_model.RemindDaysBefore" Label="Remind me" Min="0"
+                                 Max="@SaveRenewalValidator.MaxRemindDaysBefore"
+                                 For="@(() => _model.RemindDaysBefore)" Adornment="Adornment.End"
+                                 AdornmentText="days before" HelperText="Time to shop around or apply"/>
+            </div>
+
+            <div class="ft-renewal-form__pair">
+                <MudSelect T="Guid?" Label="Paid by" @bind-Value="_model.BillId" For="@(() => _model.BillId)"
+                           ToStringFunc="@BillName"
+                           HelperText="Optional, the bill then leaves its renewal reminder to this">
+                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">None</MudSelectItem>
+                    @foreach (Bill bill in BillChoices.OrderBy(static x => x.Name))
+                    {
+                        <MudSelectItem T="Guid?" Value="@bill.Id">@bill.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="Guid?" Label="For" @bind-Value="_model.AssetId" For="@(() => _model.AssetId)"
+                           ToStringFunc="@AssetName" HelperText="Optional, it shows on the asset's page">
+                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">None</MudSelectItem>
+                    @foreach (Asset asset in AssetChoices.OrderBy(static x => x.Name))
+                    {
+                        <MudSelectItem T="Guid?" Value="@asset.Id">@AssetText.PickerLabel(asset)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+
+            <MudTextField T="string" @bind-Value="_model.Notes" Label="Notes" For="@(() => _model.Notes)" Lines="2"
+                          Sizing="InputSizing.Auto" MaxLength="@SaveRenewalValidator.MaxNotesLength"
+                          Validation="@(Validator.ValidateValue(_model, nameof(SaveRenewal.Notes)))"
+                          HelperText="Optional, e.g. who's covered or how to renew"/>
+
+            <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
+                             For="@(() => _model.BelongsToHouseholdMemberId)"
+                             Disabled="@(Renewal?.SharedBy is not null)"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The renewal to change, null for a new one.
+    /// </summary>
+    [Parameter] public Renewal? Renewal { get; set; }
+
+    /// <summary>
+    /// The asset a new one is for, e.g. when it's added from the asset's page.
+    /// </summary>
+    [Parameter] public Guid? ForAssetId { get; set; }
+
+    /// <summary>
+    /// The bills it can be linked to.
+    /// </summary>
+    [Parameter] public IReadOnlyList<Bill> BillChoices { get; set; } = [];
+
+    /// <summary>
+    /// The assets it can be linked to.
+    /// </summary>
+    [Parameter] public IReadOnlyList<Asset> AssetChoices { get; set; } = [];
+
+    private MudForm _form = null!;
+    private SaveRenewal _model = new();
+    private DateTime? _renewsOn;
+    private List<ValidationFailure> _errors = [];
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Renewal is null)
+        {
+            _model.AssetId = ForAssetId;
+
+            return;
+        }
+
+        _model = new SaveRenewal
+        {
+            Name = Renewal.Name,
+            Kind = Renewal.Kind,
+            Provider = Renewal.Provider,
+            Reference = Renewal.Reference,
+            Notes = Renewal.Notes,
+            RenewsOn = Renewal.RenewsOn,
+            RenewEveryMonths = Renewal.RenewEveryMonths,
+            RemindDaysBefore = Renewal.RemindDaysBefore,
+            BillId = Renewal.BillId,
+            AssetId = Renewal.AssetId,
+            BelongsToHouseholdMemberId = Renewal.BelongsToHouseholdMemberId
+        };
+
+        _renewsOn = Renewal.RenewsOn.ToDateTime(TimeOnly.MinValue);
+    }
+
+    /// <summary>
+    /// The validation errors for one field.
+    /// </summary>
+    /// <param name="propertyName">The field's property name.</param>
+    private IEnumerable<string> ErrorsFor(string propertyName) => _errors
+        .Where(x => x.PropertyName == propertyName)
+        .Select(static x => x.ErrorMessage);
+
+    /// <summary>
+    /// A bill's name as the picker shows it, <c>None</c> for none.
+    /// </summary>
+    /// <param name="billId">The bill, null for none.</param>
+    private string BillName(Guid? billId)
+    {
+        if (billId is null)
+        {
+            return "None";
+        }
+
+        Bill? bill = BillChoices.FirstOrDefault(x => x.Id == billId);
+
+        if (bill is not null)
+        {
+            return bill.Name;
+        }
+
+        // It could be one the user doesn't see, keep showing the name the renewal has
+        return Renewal?.BillName ?? "A bill you can't see";
+    }
+
+    /// <summary>
+    /// An asset's name as the picker shows it, <c>None</c> for none.
+    /// </summary>
+    /// <param name="assetId">The asset, null for none.</param>
+    private string AssetName(Guid? assetId)
+    {
+        if (assetId is null)
+        {
+            return "None";
+        }
+
+        Asset? asset = AssetChoices.FirstOrDefault(x => x.Id == assetId);
+
+        if (asset is not null)
+        {
+            return AssetText.PickerLabel(asset);
+        }
+
+        return Renewal?.AssetName ?? "An asset you can't see";
+    }
+
+    /// <summary>
+    /// Validates the form and gives what the dialog closes with, null to keep it open.
+    /// </summary>
+    private async Task<SaveRenewal?> BuildResponseModel()
+    {
+        _model.RenewsOn = _renewsOn is { } renewsOn ? DateOnly.FromDateTime(renewsOn) : default;
+
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        _errors = result.Errors.ToList();
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

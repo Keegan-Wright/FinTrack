@@ -29,6 +29,9 @@ public class BillsPageTests : ComponentTestBase
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
 
         Services.AddSingleton(_billsService);
+        IRenewalsService renewals = Substitute.For<IRenewalsService>();
+        renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(renewals);
         Services.AddSingleton(_payPeriodsService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 10));
         Services.AddSingleton(transactionsService);

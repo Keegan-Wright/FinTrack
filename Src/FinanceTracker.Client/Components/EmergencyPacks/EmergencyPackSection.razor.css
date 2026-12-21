@@ -1,0 +1,23 @@
+.ft-pack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Name and details each on their own line */
+.ft-pack__contact ::deep .mud-typography {
+    display: block;
+}
+
+/* A readable width for the free text, the full width on a phone. MudForm takes the class, so it's reached deep */
+.ft-pack ::deep .ft-pack__notes {
+    max-width: 720px;
+}
+
+/* The password fields at a readable width, the full width on a phone */
+.ft-pack__password {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 420px;
+}

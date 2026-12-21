@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221143833_NetWorthProjection";
+    public override string LastMigrationId => "20261221172544_EmergencyPacks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -855,6 +855,9 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
+                b.Property<Guid?>("RenewalId")
+                    .HasColumnType("uuid");
+
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -874,7 +877,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
-                b.Property<Guid>("TransactionId")
+                b.Property<Guid?>("TransactionId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime?>("Updated")
@@ -885,11 +888,79 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("RenewalId");
+
                 b.HasIndex("TransactionId");
 
                 b.HasIndex("UserId");
 
-                b.ToTable("Documents");
+                b.ToTable("Documents", t =>
+                    {
+                        t.HasCheckConstraint("CK_Documents_TransactionOrRenewal", "(\"TransactionId\" IS NULL) <> (\"RenewalId\" IS NULL)");
+                    });
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.EmergencyPacks.EmergencyPack", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("LastMadeOn")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Notes")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_contacts", "FinanceTracker.Domain.EmergencyPacks.EmergencyPack._contacts#PackContact", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Email")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Name")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Phone")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Role")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("Contacts")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("EmergencyPacks");
 
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
@@ -3115,6 +3186,107 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("FinanceTracker.RowIntegrity", true);
             });
 
+        modelBuilder.Entity("FinanceTracker.Domain.Renewals.Renewal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("AssetId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("BelongsToHouseholdMemberId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("BillId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("IntegrityTag")
+                    .HasColumnType("text");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Notes")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Provider")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("Reference")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("RemindDaysBefore")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("RenewEveryMonths")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("RenewsOn")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<DateTime?>("Updated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_history", "FinanceTracker.Domain.Renewals.Renewal._history#PastRenewal", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Due")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("RenewedOn")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("History")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("AssetId");
+
+                b.HasIndex("BelongsToHouseholdMemberId");
+
+                b.HasIndex("BillId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Renewals");
+
+                b.HasAnnotation("FinanceTracker.RowIntegrity", true);
+            });
+
         modelBuilder.Entity("FinanceTracker.Domain.Rules.Rule", b =>
             {
                 b.Property<Guid>("Id")
@@ -4339,12 +4511,25 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Documents.Document", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Renewals.Renewal", null)
+                    .WithMany()
+                    .HasForeignKey("RenewalId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
                 b.HasOne("FinanceTracker.Domain.OpenBanking.Transactions.BankTransaction", null)
                     .WithMany()
                     .HasForeignKey("TransactionId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
 
+        modelBuilder.Entity("FinanceTracker.Domain.EmergencyPacks.EmergencyPack", b =>
+            {
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
@@ -4624,6 +4809,30 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("FinanceTracker.Domain.Places.PlaceRename", b =>
             {
+                b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("FinanceTracker.Domain.Renewals.Renewal", b =>
+            {
+                b.HasOne("FinanceTracker.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("AssetId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Household.HouseholdMember", null)
+                    .WithMany()
+                    .HasForeignKey("BelongsToHouseholdMemberId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("FinanceTracker.Domain.Bills.Bill", null)
+                    .WithMany()
+                    .HasForeignKey("BillId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("FinanceTracker.Domain.Identity.FinanceTrackerUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")

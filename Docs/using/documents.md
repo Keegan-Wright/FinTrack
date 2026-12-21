@@ -61,6 +61,9 @@ is in its ⋮ menu. Deleting asks first, and the file goes for good.
 Each payment shows its dates and its documents. Tap a document, or **Documents (2)**, to open them. Payments you can
 change also have a button for their return and warranty dates.
 
+Documents kept with a [renewal](renewals.md), such as an insurance policy, are listed under **With renewals**. Press
+the renewal's name to go to it.
+
 Like **Transactions**, it has the **Including household** or **Just me** switch. **Just me** leaves out accounts
 shared with you and payments that belong to someone else in your household.
 

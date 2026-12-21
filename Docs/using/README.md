@@ -20,6 +20,8 @@
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
 - [Assets](assets.md). Your home, a pension or investments counted in your net worth, at the values you give
   them, and what each costs you to own.
+- [Renewals](renewals.md). Insurance, MOTs, services, a mortgage deal or a passport, with reminders before each is
+  due, their documents and when you last renewed them.
 - [Mortgages](mortgages.md). When a mortgage's deal ends, its loan to value against your home, and what paying more
   or a lump sum would do.
 - [Looking ahead](looking-ahead.md). Where your net worth could get to by an age you choose, with and without your
@@ -45,7 +47,8 @@
   with AI.
 - [Using FinTrack from AI clients](ai-clients.md). Asking your own AI client about your money, through MCP. Only
   where FinTrack runs with AI.
-- [Your data](your-data.md). A statement, a backup of everything, protected with a password if you like.
+- [Your data](your-data.md). A statement, a backup of everything, protected with a password if you like, and an
+  emergency pack saying where everything is for whoever would sort out your affairs.
 - [Importing transactions](importing.md). Bringing in older history from a CSV, OFX or QIF file, and undoing an
   import.
 - [Money in other currencies](other-currencies.md). Accounts in another currency, and what's left out of totals as

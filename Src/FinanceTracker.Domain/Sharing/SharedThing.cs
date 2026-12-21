@@ -58,5 +58,10 @@ public enum SharedThing
     /// <summary>
     /// An asset, e.g. given a new value.
     /// </summary>
-    Asset = 10
+    Asset = 10,
+
+    /// <summary>
+    /// A renewal, e.g. renewed or given a new date.
+    /// </summary>
+    Renewal = 11
 }

@@ -78,6 +78,12 @@ A bill can be what it costs to own one of your assets, for example a car's insur
 **Running cost of** in the bill's dialog. Its payments then count in the asset's
 [running costs](assets.md#running-costs), and its line says so.
 
+## Paying for a renewal
+
+A bill can pay for one of your [renewals](renewals.md), for example the monthly payment for your car insurance. Link
+it under **Paid by** in the renewal's dialog. The bill's line then says which renewal it pays for and when that's due,
+and the renewal's own reminder takes over from the bill's **yearly bill renewing** and **contract ending** ones.
+
 ## Notifications
 
 As well as the bill notifications you already had, there are three new ones. Each can be turned on or off for each

@@ -5,6 +5,7 @@ using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Documents;
+using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
@@ -21,6 +22,7 @@ using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.Places;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
@@ -232,6 +234,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<ProjectionSettings> ProjectionSettings { get; private set; }
 
     /// <summary>
+    /// Each user's "if something happens to me" pack, the people to contact and its free text.
+    /// </summary>
+    public DbSet<EmergencyPack> EmergencyPacks { get; private set; }
+
+    /// <summary>
     /// Each user's what ifs saved by name.
     /// </summary>
     public DbSet<ForecastScenario> ForecastScenarios { get; private set; }
@@ -250,6 +257,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// What users own that isn't synced, e.g. their home or a pension, see <see cref="Domain.Assets.Asset"/>.
     /// </summary>
     public DbSet<Asset> Assets { get; private set; }
+
+    /// <summary>
+    /// What users renew by a date, e.g. insurance or a passport, see <see cref="Domain.Renewals.Renewal"/>.
+    /// </summary>
+    public DbSet<Renewal> Renewals { get; private set; }
 
     /// <summary>
     /// Users' calendar events.

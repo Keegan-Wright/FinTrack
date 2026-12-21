@@ -1,7 +1,8 @@
 # Your data
 
 **Your data** gives you a copy of everything FinTrack holds for you, to keep or to take to another tool. It's also
-where you [import transactions](importing.md) from a file.
+where you make an [emergency pack](#if-something-happens-to-you) for whoever would sort out your affairs, and
+[import transactions](importing.md) from a file.
 
 ## Statement
 
@@ -21,10 +22,13 @@ A zip with a file for each kind of data:
 - the files you imported, in `imports.json`
 - your bills, budgets and money moved between them, debts and savings goals
 - your assets, with every value you gave them and, for an ISA, what you paid in from elsewhere each tax year
+- your renewals, with when each was due and renewed before
 - the current tax year, with your ISA allowance and Personal Savings Allowance
 - your rules, tags and their groups, your needs, wants and savings split, places you renamed, money you expect
   back, calendar events and saved views
 - your household and your pay
+- the people to contact and what you wrote for your [emergency pack](#if-something-happens-to-you), in
+  `emergency-pack.json`
 - your AI chats and choices, in the [AI](../self-hosting/ai.md) image
 
 Each file is JSON, in the same shape the [API](api-tokens.md) returns. Your transactions are also in
@@ -35,12 +39,12 @@ Press **Download backup**. Only you can make a backup of your data, signed in on
 
 ### Documents
 
-The photos and PDFs kept with your transactions are left out unless you turn on **Include documents**. They can make
+The photos and PDFs kept with your transactions and renewals are left out unless you turn on **Include documents**. They can make
 the backup much bigger. See [Documents](documents.md).
 
 With it on, the backup also has
-- `documents.json`, listing each document with the transaction it's kept with, what kind it is, its file name and
-  where its file is in the zip
+- `documents.json`, listing each document with the transaction or renewal it's kept with, what kind it is, its file
+  name and where its file is in the zip
 - a `documents` folder with each file exactly as it was added, under its own name, for example `documents/till.jpg`.
   When two have the same name, the later ones are numbered, for example `documents/till (2).jpg`
 
@@ -66,6 +70,53 @@ seen, as zips don't hide them, but not what's in them.
 Why 16 characters, when your sign in password needs 15? A protected zip turns its password into a key quickly, which
 is how the zip format works so other tools can open it. That makes guessing passwords against a copied file cheaper
 than against FinTrack itself, so a longer password matters more here.
+
+## If something happens to you
+
+If you were ill or died, someone would need to know where your money is: which banks, pensions, policies and bills.
+FinTrack already knows most of it. The emergency pack puts it in one PDF for a partner or executor.
+
+![The emergency pack on Your data, with two people to contact](../images/emergency-pack-desktop.png)
+
+### What's in it
+
+- **People to contact.** Add your solicitor, executor, employer or anyone else with **Add someone**. Each has a name,
+  and can have who they are, a phone number and an email address. Change or delete one from its ⋮ menu. Up to 20.
+- **Anything else to know.** One free text box, for example where your will is kept or who looks after the pets.
+  Press **Save** when you've written it.
+- **Accounts.** Each bank account and card, with its bank and the last 4 digits of its number.
+- **Assets.** Each asset and what it is, for example a pension, and whether it's an ISA.
+- **Renewals.** Each [renewal](renewals.md), with who it's with, its reference, its notes and when it's due.
+- **Debts.** Each debt and who it's owed to.
+- **Bills.** Each bill, who's paid and how much how often, so it can be spotted on a statement and cancelled.
+
+It covers your own things and anything joint or shared with you. Each line says whose it is: **Yours**, **Joint**, or
+the name of whoever shared it. Everyone makes their own pack.
+
+It never holds a password or a full account number, and leaves out balances and values, as they change. Whoever
+reads it can ask each bank or provider.
+
+The people to contact and what you wrote are encrypted like the rest of your data, and only you see them. They're in
+your [backup](#backup) too.
+
+### Making it
+
+Press **Download pack**. You get a zip, `fintrack-pack-` and the date, with the PDF inside.
+
+**Protect with a password** is on to start with. The password works as the backup's does, at least 16 characters,
+and the PDF is encrypted with AES-256. Give the password to whoever needs it separately from the file, for example
+in your will. It can't be recovered. Without a password, anyone who finds the file can read where all your money is.
+
+Only you can make your pack, signed in on the site. API tokens and AI can't, and it's never sent by email or
+anywhere else.
+
+### Keeping it up to date
+
+Accounts, policies and bills change, so the pack goes out of date. Six months after you last made one, you get a
+**Time to update your emergency pack** notification, if you have it turned on. It doesn't say what's in the pack.
+Make a new one and the next reminder is six months on. Until you've made your first, there's no reminder.
+
+The section says when you last made it and when you'll next be reminded.
 
 ## Transactions as a spreadsheet
 

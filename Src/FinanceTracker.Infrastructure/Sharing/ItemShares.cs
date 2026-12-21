@@ -334,6 +334,7 @@ internal static class ItemShares
         SharedItemKind.CalendarEvent => ShareItemType.CalendarEvent,
         SharedItemKind.SavedView => ShareItemType.SavedView,
         SharedItemKind.Asset => ShareItemType.Asset,
+        SharedItemKind.Renewal => ShareItemType.Renewal,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -352,12 +353,13 @@ internal static class ItemShares
         ShareItemType.CalendarEvent => SharedItemKind.CalendarEvent,
         ShareItemType.SavedView => SharedItemKind.SavedView,
         ShareItemType.Asset => SharedItemKind.Asset,
+        ShareItemType.Renewal => SharedItemKind.Renewal,
         _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, null)
     };
 
     /// <summary>
     /// What <paramref name="userId"/> can share besides accounts, each by name. That's their tags, rules, bills,
-    /// debts, budgets, goals, calendar events, saved views and assets.
+    /// debts, budgets, goals, calendar events, saved views, assets and renewals.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="userId">The user.</param>
@@ -392,6 +394,9 @@ internal static class ItemShares
         var assets = await context.Assets.OwnedBy(userId).AsNoTracking()
             .Select(static x => new { x.Id, x.Name })
             .ToListAsync(cancellationToken);
+        var renewals = await context.Renewals.OwnedBy(userId).AsNoTracking()
+            .Select(static x => new { x.Id, x.Name })
+            .ToListAsync(cancellationToken);
 
         return
         [
@@ -403,7 +408,8 @@ internal static class ItemShares
             .. ByName(ShareItemType.SavingsGoal, goals.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.CalendarEvent, events.Select(static x => (x.Id, x.Name))),
             .. ByName(ShareItemType.SavedView, views.Select(static x => (x.Id, x.Name))),
-            .. ByName(ShareItemType.Asset, assets.Select(static x => (x.Id, x.Name)))
+            .. ByName(ShareItemType.Asset, assets.Select(static x => (x.Id, x.Name))),
+            .. ByName(ShareItemType.Renewal, renewals.Select(static x => (x.Id, x.Name)))
         ];
     }
 

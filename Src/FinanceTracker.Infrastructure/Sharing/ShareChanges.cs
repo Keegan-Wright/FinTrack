@@ -110,6 +110,7 @@ internal static class ShareChanges
         ShareItemType.CalendarEvent => "calendar event",
         ShareItemType.SavedView => "saved view",
         ShareItemType.Asset => "asset",
+        ShareItemType.Renewal => "renewal",
         _ => "item"
     };
 

@@ -1,7 +1,9 @@
 @* One bill. Its name and what it costs, where it's paid from and how often, how each of its periods in the month
    stands, and when it's next due and was last paid. What it costs a year, and its price changes when asked. Someone
    else's says whose, and only has actions when the user can change it. *@
+@using FinanceTracker.Client.Components.Renewals
 @using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Renewals
 
 <div class="ft-bill">
     <div class="ft-bill__line">
@@ -56,6 +58,14 @@
 
     <MudText Typo="Typo.caption" Class="mud-text-secondary">@BillText.Dates(Bill, Today)</MudText>
 
+    @if (Renewal is not null)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Pays for <MudLink Href="@($"Renewals/{Renewal.Id}")" Typo="Typo.caption">@Renewal.Name</MudLink>,
+            @RenewalText.DueClause(Renewal, Today)
+        </MudText>
+    }
+
     @if (BillText.YearlyCost(Bill) is not null || Bill.PriceChanges.Count > 0)
     {
         <div class="ft-bill__extra">
@@ -101,6 +111,11 @@
     /// Its periods due in the month shown, null to leave them out, e.g. for an ended bill.
     /// </summary>
     [Parameter] public IReadOnlyList<BillPeriod>? Periods { get; set; }
+
+    /// <summary>
+    /// The renewal it pays for, null for none. The renewal says when it renews or ends.
+    /// </summary>
+    [Parameter] public Renewal? Renewal { get; set; }
 
     /// <summary>
     /// Today where the user is, for how dates read.

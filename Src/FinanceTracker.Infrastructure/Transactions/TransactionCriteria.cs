@@ -94,7 +94,7 @@ internal sealed record TransactionCriteria(
 
         List<KeyValuePair<Guid, string>> texts = await context.Documents.AsNoTracking()
             .Where(x => x.Text != null && transactions.Any(t => t.Id == x.TransactionId))
-            .Select(static x => new KeyValuePair<Guid, string>(x.TransactionId, x.Text!))
+            .Select(static x => new KeyValuePair<Guid, string>(x.TransactionId!.Value, x.Text!))
             .ToListAsync(cancellationToken);
 
         return this with { _documentTexts = texts.ToLookup(static x => x.Key, static x => x.Value) };

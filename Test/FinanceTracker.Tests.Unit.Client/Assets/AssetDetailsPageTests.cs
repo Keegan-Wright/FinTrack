@@ -42,6 +42,10 @@ public class AssetDetailsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddSingleton(_assetsService);
+        IRenewalsService renewals = Substitute.For<IRenewalsService>();
+        renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(renewals);
+        Services.AddSingleton(Substitute.For<IBillsService>());
         Services.AddSingleton(_debtsService);
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));

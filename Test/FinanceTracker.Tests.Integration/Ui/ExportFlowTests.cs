@@ -94,9 +94,12 @@ public class ExportFlowTests : UiTestBase
         SignedInUser user = await WithATransactionAsync();
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/YourData");
-        await page.GetByText("Protect with a password", new PageGetByTextOptions { Exact = true }).ClickAsync();
-        await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true }).FillAsync(password);
-        await page.GetByLabel("Confirm password", new PageGetByLabelOptions { Exact = true }).FillAsync(password);
+        // The backup's own, as the emergency pack further down has the same
+        await page.GetByText("Protect with a password", new PageGetByTextOptions { Exact = true }).First.ClickAsync();
+        await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true }).First.FillAsync(password);
+
+        await page.GetByLabel("Confirm password", new PageGetByLabelOptions { Exact = true }).First
+            .FillAsync(password);
 
         // Act
         IDownload backup = await DownloadAsync(page, () => Button(page, "Download backup").ClickAsync());
@@ -110,6 +113,38 @@ public class ExportFlowTests : UiTestBase
             await Assert.That(transactions.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
             await Assert.That(await reader.ReadToEndAsync(CancellationToken)).Contains("COFFEE SHOP");
             await Assert.That(() => transactions.Open()).Throws<InvalidDataException>();
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task YourData_EmergencyPack_IsSavedAndOpensOnlyWithThePassword()
+    {
+        // Arrange, the backup's password left off, so the only password fields are the pack's
+        const string password = "Placeholder pack password";
+        SignedInUser user = await WithATransactionAsync();
+        IPage page = await OpenAsync(ScreenSize.Desktop, user);
+        await GoToAsync(page, "/YourData");
+        await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true }).FillAsync(password);
+        await page.GetByLabel("Confirm password", new PageGetByLabelOptions { Exact = true }).FillAsync(password);
+
+        // Act
+        IDownload pack = await DownloadAsync(page, () => Button(page, "Download pack").ClickAsync());
+
+        // Assert, the section now says when it was made
+        await page.GetByText("Last made on").WaitForAsync();
+        using ZipArchive zip = ZipFile.OpenRead(await pack.PathAsync());
+        ZipArchiveEntry pdf = zip.Entries.Single();
+        await using Stream opened = pdf.Open(password);
+        byte[] start = new byte[5];
+        await opened.ReadExactlyAsync(start, CancellationToken);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(pack.SuggestedFilename).StartsWith("fintrack-pack-");
+            await Assert.That(pdf.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
+            await Assert.That(System.Text.Encoding.ASCII.GetString(start)).IsEqualTo("%PDF-");
+            await Assert.That(() => pdf.Open()).Throws<InvalidDataException>();
             await Assert.That(BrowserErrors).IsEmpty();
         }
     }

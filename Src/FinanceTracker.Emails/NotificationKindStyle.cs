@@ -50,6 +50,8 @@ public static class NotificationKindStyle
         NotificationKind.ReturnWindowCloses => "Purchases",
         NotificationKind.WarrantyEnds => "Purchases",
         NotificationKind.BackupFailed => "Backups",
+        NotificationKind.RenewalDue => "Renewals",
+        NotificationKind.EmergencyPackDue => "Your data",
         _ => "Notification"
     };
 
@@ -96,6 +98,8 @@ public static class NotificationKindStyle
         NotificationKind.ReturnWindowCloses => LightPalette.Warning,
         NotificationKind.WarrantyEnds => LightPalette.Primary,
         NotificationKind.BackupFailed => LightPalette.Error,
+        NotificationKind.RenewalDue => LightPalette.Warning,
+        NotificationKind.EmergencyPackDue => LightPalette.Primary,
         _ => LightPalette.Primary
     };
 }

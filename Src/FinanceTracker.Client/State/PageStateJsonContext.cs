@@ -21,6 +21,8 @@ using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Profile;
+using FinanceTracker.Contracts.EmergencyPacks;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.SavedViews;
@@ -46,6 +48,8 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(TransactionFilterOptions))]
 [JsonSerializable(typeof(DashboardCards))]
 [JsonSerializable(typeof(Asset))]
+[JsonSerializable(typeof(Renewal))]
+[JsonSerializable(typeof(EmergencyPack))]
 [JsonSerializable(typeof(BillMonthOverview))]
 [JsonSerializable(typeof(DebtDetail))]
 [JsonSerializable(typeof(CashFlowForecast))]
@@ -63,6 +67,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(LinkShares))]
 [JsonSerializable(typeof(TokensOverview))]
 [JsonSerializable(typeof(List<Asset>))]
+[JsonSerializable(typeof(List<Renewal>))]
 [JsonSerializable(typeof(List<AutomationJobSummary>))]
 [JsonSerializable(typeof(BackupStatus))]
 [JsonSerializable(typeof(SaveBackupSettings))]

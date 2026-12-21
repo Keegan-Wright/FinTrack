@@ -12,6 +12,7 @@ what each costs you to own, such as a car's fuel, insurance and repairs.
 - [Changing or deleting one](#changing-or-deleting-one)
 - [Sharing an asset](#sharing-an-asset)
 - [A mortgage on it](#a-mortgage-on-it)
+- [Renewals](#renewals)
 
 ## Adding an asset
 
@@ -144,3 +145,8 @@ A mortgage on **Debts** can say which property it's on, to see how much it owes 
 The property's page then shows its **Equity**: its value less what the mortgages on it owe, for example "After
 £180,000.00 owed on Mortgage", with a link to each. Only mortgages you can see count. Below 0 is negative equity, and
 shows as a warning.
+
+## Renewals
+
+An asset's own page lists its [renewals](renewals.md), such as a car's insurance, MOT and service, soonest first. Press
+**Add a renewal** there to add one already linked to it.

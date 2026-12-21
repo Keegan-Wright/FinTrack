@@ -7,6 +7,7 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
@@ -264,6 +265,17 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         foreach (Rule rule in rules)
         {
             rule.RemoveBill(id);
+        }
+
+        // Whoever's renewal it pays. The bill is one of its foreign keys, which its integrity tag covers, so it's
+        // unlinked here rather than left to the database to clear
+        List<Renewal> renewals = await context.Renewals
+            .Where(x => x.BillId == id)
+            .ToListAsync(cancellationToken);
+
+        foreach (Renewal renewal in renewals)
+        {
+            renewal.UnlinkBill(id);
         }
 
         context.Bills.Remove(bill);

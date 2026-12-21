@@ -20,10 +20,16 @@ public class Document
     public Guid Id { get; init; }
 
     /// <summary>
-    /// The transaction it's for.
+    /// The transaction it's for, null when it's for a renewal.
     /// </summary>
-    [Description("The id of the transaction it's for")]
-    public Guid TransactionId { get; init; }
+    [Description("The id of the transaction it's for, null when it's for a renewal")]
+    public Guid? TransactionId { get; init; }
+
+    /// <summary>
+    /// The renewal it's for, e.g. an insurance policy's schedule, null when it's for a transaction.
+    /// </summary>
+    [Description("The id of the renewal it's for, null when it's for a transaction")]
+    public Guid? RenewalId { get; init; }
 
     /// <summary>
     /// What it is, e.g. the receipt or a warranty claim.

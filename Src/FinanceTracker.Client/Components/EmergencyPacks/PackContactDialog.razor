@@ -1,0 +1,71 @@
+@* Someone to contact in the "if something happens to me" pack, new or to change. Only a name is needed. *@
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.EmergencyPacks
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<PackContact> Validator
+
+<DialogBase TResponse="PackContact" Title="@(Contact is null ? "Add someone" : $"Edit {Contact.Name}")"
+            ResponseConstructor="BuildResponseModel">
+    <Content>
+        <MudForm @ref="_form" Model="@_model" class="ft-pack-contact-form">
+            <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
+                          Validation="@(Validator.ValidateValue(_model, nameof(PackContact.Name)))"
+                          Immediate="true"/>
+            <MudTextField T="string" @bind-Value="_model.Role" Label="Who they are" For="@(() => _model.Role)"
+                          Validation="@(Validator.ValidateValue(_model, nameof(PackContact.Role)))"
+                          HelperText="e.g. Solicitor, executor or employer"/>
+            <MudTextField T="string" @bind-Value="_model.Phone" Label="Phone" For="@(() => _model.Phone)"
+                          Validation="@(Validator.ValidateValue(_model, nameof(PackContact.Phone)))"
+                          InputType="InputType.Telephone"/>
+            <MudTextField T="string" @bind-Value="_model.Email" Label="Email" For="@(() => _model.Email)"
+                          Validation="@(Validator.ValidateValue(_model, nameof(PackContact.Email)))"
+                          InputType="InputType.Email"/>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The person to change, null for someone new.
+    /// </summary>
+    [Parameter] public PackContact? Contact { get; set; }
+
+    private MudForm _form = null!;
+    private PackContact _model = new();
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        if (Contact is null)
+        {
+            return;
+        }
+
+        _model = new PackContact
+        {
+            Name = Contact.Name,
+            Role = Contact.Role,
+            Phone = Contact.Phone,
+            Email = Contact.Email
+        };
+    }
+
+    /// <summary>
+    /// Gives what the dialog closes with, null to keep it open while something's wrong.
+    /// </summary>
+    private async Task<PackContact?> BuildResponseModel()
+    {
+        await _form.ValidateAsync();
+        ValidationResult result = await Validator.ValidateAsync(_model);
+
+        if (!_form.IsValid || !result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

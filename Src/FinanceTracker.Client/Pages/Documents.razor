@@ -1,28 +1,31 @@
 @page "/Documents"
 @* Every transaction with documents kept with it, or a day to return what was bought by or its warranty's end
    (IDocumentsService). Those still returnable or under warranty first, ending soonest first, then the rest newest
-   first. Narrowed to some kinds of document and a search. Documents and dates open in the same dialogs as on the
-   transactions page. *@
+   first, then the renewals with documents. Narrowed to some kinds of document and a search. Documents and dates open
+   in the same dialogs as on the transactions and renewals pages. *@
 @using FinanceTracker.Client.Components.Documents
+@using FinanceTracker.Client.Components.Renewals
 @using FinanceTracker.Client.Components.Transactions
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Documents
+@using FinanceTracker.Contracts.Renewals
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
 
 @attribute [Authorize]
 @inject IDocumentsService DocumentsService
+@inject IRenewalsService RenewalsService
 @inject ITransactionsService TransactionsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject TimeProvider TimeProvider
 
 <PageTitle>FinTrack - Documents</PageTitle>
-<PageHeader Title="Documents" Subtitle="Receipts, warranties and support chats kept with your payments">
+<PageHeader Title="Documents" Subtitle="Receipts, warranties and policies kept with your payments and renewals">
     <Actions>
         <HouseholdViewSwitch/>
-        @if (_documented.Count > 0)
+        @if (HasAny)
         {
             <SearchField @bind-Value="_search" Placeholder="Search documents"/>
         }
@@ -33,11 +36,12 @@
     @if (!_loading)
     {
         <div class="ft-stack">
-            @if (_documented.Count == 0)
+            @if (!HasAny)
             {
                 <Section Title="Nothing kept yet">
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
                         On a payment in Transactions, choose Add a document or Add return or warranty from its menu.
+                        On a renewal's page, choose Add a document.
                     </MudText>
                 </Section>
             }
@@ -84,7 +88,36 @@
                     </Section>
                 }
 
-                @if (Shown.Count == 0)
+                @if (ShownRenewals.Count > 0)
+                {
+                    <Section Title="With renewals" Caption="Policies, certificates and the like, soonest due first">
+                        <div class="ft-list">
+                            @foreach (DocumentedRenewal documented in ShownRenewals)
+                            {
+                                Renewal renewal = documented.Renewal;
+                                <div class="ft-list__row" @key="renewal.Id">
+                                    <MudIcon Icon="@RenewalText.KindIcon(renewal.Kind)" Size="Size.Small"
+                                             Class="mud-text-secondary"/>
+                                    <div class="ft-list__main">
+                                        <MudLink Href="@($"Renewals/{renewal.Id}")" Typo="Typo.body2"
+                                                 Class="d-block text-truncate">@renewal.Name
+                                        </MudLink>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @RenewalText.Documents(renewal) · @RenewalText.Due(renewal, Today)
+                                        </MudText>
+                                    </div>
+                                    <div class="ft-list__end">
+                                        <MudIconButton Icon="@Icons.Material.Outlined.Description" Size="Size.Small"
+                                                       aria-label="@($"Documents for {renewal.Name}")"
+                                                       OnClick="@(() => ShowRenewalDocumentsAsync(renewal))"/>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </Section>
+                }
+
+                @if (Shown.Count == 0 && ShownRenewals.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing matches.</MudText>
                 }
@@ -96,6 +129,7 @@
 @code {
 
     private List<DocumentedTransaction> _documented = [];
+    private List<DocumentedRenewal> _renewals = [];
     private bool _loading = true;
     private bool _loaded;
     private string _search = string.Empty;
@@ -112,6 +146,16 @@
     /// What the kind and search leave.
     /// </summary>
     private List<DocumentedTransaction> Shown => DocumentsList.Filter(_documented, _kinds, _search);
+
+    /// <summary>
+    /// The renewals with documents the kind and search leave, in the user's view.
+    /// </summary>
+    private List<DocumentedRenewal> ShownRenewals => DocumentsList.Filter(_renewals, _kinds, _search);
+
+    /// <summary>
+    /// Whether anything is kept at all, with a transaction or a renewal.
+    /// </summary>
+    private bool HasAny => _documented.Count > 0 || _renewals.Count > 0;
 
     /// <summary>
     /// Those still returnable or under warranty.
@@ -165,13 +209,14 @@
     }
 
     /// <summary>
-    /// Reads every transaction with documents or dates.
+    /// Reads every transaction with documents or dates, and every renewal in the user's view with documents.
     /// </summary>
     private async Task LoadAsync()
     {
         try
         {
             _documented = await DocumentsService.GetDocumentedTransactionsAsync(PageCancellation);
+            _renewals = await LoadRenewalsAsync();
         }
         catch (OperationCanceledException)
         {
@@ -181,6 +226,40 @@
         {
             Snackbar.Add("Couldn't get your documents, try again", Severity.Error);
         }
+    }
+
+    /// <summary>
+    /// Reads the renewals in the user's view with documents, and their documents.
+    /// </summary>
+    private async Task<List<DocumentedRenewal>> LoadRenewalsAsync()
+    {
+        List<Renewal> renewals = await RenewalsService.GetRenewalsAsync(PageCancellation);
+        List<DocumentedRenewal> documented = [];
+
+        foreach (Renewal renewal in renewals.Where(static x => x.IsInView && x.DocumentCount > 0))
+        {
+            List<Document> documents = await DocumentsService.GetRenewalDocumentsAsync(renewal.Id, PageCancellation);
+            documented.Add(new DocumentedRenewal(renewal, documents));
+        }
+
+        return documented;
+    }
+
+    /// <summary>
+    /// Shows a renewal's documents, where they're added, changed and deleted, and reads the list again after each
+    /// change.
+    /// </summary>
+    /// <param name="renewal">The renewal.</param>
+    private async Task ShowRenewalDocumentsAsync(Renewal renewal)
+    {
+        var parameters = new DialogParameters<DocumentsDialog>
+        {
+            { x => x.Renewal, renewal },
+            { x => x.OnChanged, EventCallback.Factory.Create(this, LoadAsync) }
+        };
+
+        // The provider's defaults give it the close button
+        await DialogService.ShowAsync<DocumentsDialog>(null, parameters);
     }
 
     /// <summary>

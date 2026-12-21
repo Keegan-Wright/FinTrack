@@ -7,12 +7,14 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.Renewals;
 using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -118,6 +120,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         Dictionary<DateOnly, List<CalendarPurchaseItem>> purchaseDates = await LoadPurchaseDatesAsync(context, view,
             first, last, cancellationToken);
 
+        Dictionary<DateOnly, List<CalendarRenewalItem>> renewals = await LoadRenewalsAsync(context, view, first,
+            last, cancellationToken);
+
         for (int i = 0; i < daysInMonth; i++)
         {
             DateTime date = startDate.AddDays(i);
@@ -132,7 +137,8 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
                 Events = events.GetValueOrDefault(day, []),
                 Debts = debts.GetValueOrDefault(day, []),
                 BillEnds = billEnds.GetValueOrDefault(day, []),
-                PurchaseDates = purchaseDates.GetValueOrDefault(day, [])
+                PurchaseDates = purchaseDates.GetValueOrDefault(day, []),
+                Renewals = renewals.GetValueOrDefault(day, [])
             };
 
             yield return response;
@@ -483,6 +489,38 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
             {
                 AddTo(byDay, dealEnds,
                     new CalendarDebtItem { DebtId = debt.Id, Name = debt.Name, Kind = CalendarDebtDate.DealEnds });
+            }
+        }
+
+        return byDay;
+    }
+
+    /// <summary>
+    /// The renewals the user sees due from <paramref name="first"/> to <paramref name="last"/>, by day.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="view">The accounts the user sees, saying whether they chose Just me.</param>
+    /// <param name="first">The first day.</param>
+    /// <param name="last">The last day.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<DateOnly, List<CalendarRenewalItem>>> LoadRenewalsAsync(
+        FinanceTrackerContext context, AccountsInView view, DateOnly first, DateOnly last,
+        CancellationToken cancellationToken)
+    {
+        // Their own and, outside Just me, those shared with them. Dates are encrypted, so each is checked decrypted
+        List<VisibleItem<Renewal>> renewals = await SharedRenewals.ForAsync(context, UserId, view.IsJustMe,
+            cancellationToken);
+
+        Dictionary<DateOnly, List<CalendarRenewalItem>> byDay = [];
+
+        foreach (Renewal renewal in renewals.Select(static x => x.Item))
+        {
+            if (renewal.RenewsOn >= first && renewal.RenewsOn <= last)
+            {
+                AddTo(byDay, renewal.RenewsOn, new CalendarRenewalItem
+                {
+                    RenewalId = renewal.Id, Name = renewal.Name, Kind = RenewalMapper.ToContract(renewal.Kind)
+                });
             }
         }
 
