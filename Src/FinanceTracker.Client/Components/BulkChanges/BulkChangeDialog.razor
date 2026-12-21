@@ -1,6 +1,7 @@
 @* Asks what a bulk change needs, e.g. which tags, and confirms it in the same step. Its button says what it'll do,
    e.g. "Tag 48". *@
 @using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Classifications
 @using FinanceTracker.Contracts.MoneyOwed
 @using FinanceTracker.Contracts.Transactions
@@ -56,9 +57,14 @@
             }
             else if (Change == BulkChange.PayIntoAsset)
             {
+                <MudToggleGroup T="AssetLinkKind" @bind-Value="_assetKind" Size="Size.Small" Color="Color.Primary"
+                                aria-label="What they are to the asset">
+                    <MudToggleItem Value="AssetLinkKind.Value" Text="Value"/>
+                    <MudToggleItem Value="AssetLinkKind.Cost" Text="Running cost"/>
+                </MudToggleGroup>
                 <MudSelect T="Guid" Label="Asset" @bind-Value="_assetId"
                            ToStringFunc="@(id => NameOf(AssetChoices, id, "No asset"))"
-                           HelperText="Money out adds to its value, money in takes value off">
+                           HelperText="@AssetHelperText">
                     <MudSelectItem T="Guid" Value="@Guid.Empty">No asset</MudSelectItem>
                     @foreach (TransactionLinkFilter asset in AssetChoices)
                     {
@@ -131,6 +137,11 @@
     private Guid _billId;
     private Guid _debtId;
     private Guid _assetId;
+
+    /// <summary>
+    /// Whether each changes the asset's value or is a running cost of it.
+    /// </summary>
+    private AssetLinkKind _assetKind;
     private string? _from;
     private Guid? _householdMemberId;
 
@@ -150,11 +161,43 @@
         BulkChange.MarkNotATransfer => "They'll count as income or spending.",
         BulkChange.PayBill => "Each one counts towards the bill chosen.",
         BulkChange.PayDebt => "Each one counts towards paying off the debt chosen.",
-        BulkChange.PayIntoAsset => "Each one moves the value of the asset chosen.",
+        BulkChange.PayIntoAsset => AssetSummary,
         BulkChange.ExpectMoneyBack => "FinTrack ticks each one off when the money comes in.",
         BulkChange.BelongTo => "Just me leaves out what belongs to someone else.",
         _ => string.Empty
     };
+
+    /// <summary>
+    /// What linking each to an asset does, by whether they change its value or are running costs.
+    /// </summary>
+    private string AssetSummary
+    {
+        get
+        {
+            if (_assetKind == AssetLinkKind.Cost)
+            {
+                return "Each one counts in what the asset chosen costs to own.";
+            }
+
+            return "Each one moves the value of the asset chosen.";
+        }
+    }
+
+    /// <summary>
+    /// What the asset picker says each does to the asset.
+    /// </summary>
+    private string AssetHelperText
+    {
+        get
+        {
+            if (_assetKind == AssetLinkKind.Cost)
+            {
+                return "Its value stays as it is, money back takes off its costs";
+            }
+
+            return "Money out adds to its value, money in takes value off";
+        }
+    }
 
     /// <summary>
     /// Ticks or unticks a tag.
@@ -200,6 +243,7 @@
             BillId = IdOrNone(_billId),
             DebtId = IdOrNone(_debtId),
             AssetId = IdOrNone(_assetId),
+            AssetKind = _assetKind,
             From = _from,
             HouseholdMemberId = _householdMemberId
         };

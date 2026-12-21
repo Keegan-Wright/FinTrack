@@ -94,6 +94,7 @@ internal static class ReviewSamples
         GoalsReached = ["Holiday"],
         DebtsCleared = ["Credit card"],
         Inflation = new ReviewInflation { BillsPercent = 4.2m, PlacesPercent = -1m },
+        AssetCosts = [new ReviewAssetCost { AssetId = Guid.NewGuid(), Name = "Car", Total = 1_240m }],
         OneOffBudgets =
         [
             new ReviewOneOffBudget

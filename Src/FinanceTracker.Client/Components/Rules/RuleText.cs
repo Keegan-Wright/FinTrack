@@ -80,6 +80,13 @@ public static class RuleText
     public static string MatchModeName(RuleMatchMode matchMode) => matchMode == RuleMatchMode.Any ? "any" : "all";
 
     /// <summary>
+    /// Whether an action links an asset, paid into or a running cost of.
+    /// </summary>
+    /// <param name="type">The action's type.</param>
+    public static bool IsForAsset(RuleActionType type) =>
+        type is RuleActionType.PayIntoAsset or RuleActionType.AssetCost;
+
+    /// <summary>
     /// What an action is called.
     /// </summary>
     /// <param name="type">The action's type.</param>
@@ -95,6 +102,7 @@ public static class RuleText
         RuleActionType.SplitPart => "Split off a part",
         RuleActionType.AddNote => "Add note",
         RuleActionType.BelongTo => "Belongs to",
+        RuleActionType.AssetCost => "Running cost of asset",
         _ => type.ToString()
     };
 
@@ -239,6 +247,16 @@ public static class RuleText
             }
 
             return "Pay into a deleted asset";
+        }
+
+        if (action.Type == RuleActionType.AssetCost)
+        {
+            if (action.AssetId is { } assetId && assetNames?.TryGetValue(assetId, out string? assetName) == true)
+            {
+                return $"Running cost of {assetName}";
+            }
+
+            return "Running cost of a deleted asset";
         }
 
         if (action.Type != RuleActionType.AddTag)

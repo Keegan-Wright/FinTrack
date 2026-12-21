@@ -40,11 +40,20 @@ public static class BillText
     };
 
     /// <summary>
-    /// e.g. <c>Current · Monthly · Direct debit</c>.
+    /// e.g. <c>Current · Monthly · Direct debit</c>, with <c>· Running cost of Car</c> on a bill for an asset.
     /// </summary>
     /// <param name="bill">The bill.</param>
-    public static string Summary(Bill bill) =>
-        $"{bill.AccountName} · {FrequencyName(bill.Frequency)} · {SourceName(bill.Source)}";
+    public static string Summary(Bill bill)
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+        string summary = $"{bill.AccountName} · {FrequencyName(bill.Frequency)} · {SourceName(bill.Source)}";
+        if (bill.AssetName is { } assetName)
+        {
+            return $"{summary} · Running cost of {assetName}";
+        }
+
+        return summary;
+    }
 
     /// <summary>
     /// e.g. <c>£131.88 a year</c>, null for a yearly bill, whose amount says it already, and one that's ended.

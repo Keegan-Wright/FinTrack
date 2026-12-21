@@ -1,5 +1,5 @@
-@* Which asset a transaction paid money into, or took it out of, chosen by the user. Choosing none stops rules linking
-   it to one. *@
+@* Which asset a transaction paid money into or took it out of, or is a running cost of, chosen by the user. Choosing
+   none stops rules linking it to one. *@
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Transactions
@@ -7,7 +7,12 @@
 <DialogBase TResponse="PayIntoAsset" Title="@Title" ResponseConstructor="BuildResponseModel">
     <Content>
         <div class="ft-pay-into-asset">
-            <MudSelect T="Guid" Label="@AssetText.Direction(Transaction.Amount)" @bind-Value="_assetId"
+            <MudToggleGroup T="AssetLinkKind" @bind-Value="_kind" Size="Size.Small" Color="Color.Primary"
+                            aria-label="What it is to the asset">
+                <MudToggleItem Value="AssetLinkKind.Value" Text="@AssetText.ValueChoice(Transaction.Amount)"/>
+                <MudToggleItem Value="AssetLinkKind.Cost" Text="Running cost"/>
+            </MudToggleGroup>
+            <MudSelect T="Guid" Label="@AssetText.LinkLabel(Transaction.Amount, _kind)" @bind-Value="_assetId"
                        ToStringFunc="@AssetName" HelperText="@HelperText">
                 <MudSelectItem T="Guid" Value="@Guid.Empty">No asset</MudSelectItem>
                 @foreach (Asset asset in AssetChoices.OrderBy(static x => x.Name))
@@ -45,12 +50,22 @@
     private Guid _assetId;
 
     /// <summary>
+    /// Whether it changes the asset's value or is a running cost of it.
+    /// </summary>
+    private AssetLinkKind _kind;
+
+    /// <summary>
     /// e.g. <c>Which asset did PENSION CO go into?</c>
     /// </summary>
     private string Title
     {
         get
         {
+            if (_kind == AssetLinkKind.Cost)
+            {
+                return $"Which asset is {Transaction.Description} a running cost of?";
+            }
+
             if (Transaction.Amount > 0)
             {
                 return $"Which asset did {Transaction.Description} come out of?";
@@ -67,17 +82,26 @@
     {
         get
         {
-            if (Transaction.Amount > 0)
+            if (_kind == AssetLinkKind.Cost)
             {
-                return "It takes value off that asset, rules leave it alone";
+                return "It counts in what the asset costs to own, its value stays as it is. Rules leave it alone";
             }
 
-            return "It adds to that asset's value, rules leave it alone";
+            if (Transaction.Amount > 0)
+            {
+                return "It takes value off that asset. Rules leave it alone";
+            }
+
+            return "It adds to that asset's value. Rules leave it alone";
         }
     }
 
     /// <inheritdoc/>
-    protected override void OnInitialized() => _assetId = Transaction.Asset?.AssetId ?? Guid.Empty;
+    protected override void OnInitialized()
+    {
+        _assetId = Transaction.Asset?.AssetId ?? Guid.Empty;
+        _kind = Transaction.Asset?.Kind ?? AssetLinkKind.Value;
+    }
 
     /// <summary>
     /// An asset's name as the picker shows it, <c>No asset</c> for none.
@@ -110,7 +134,7 @@
             assetId = _assetId;
         }
 
-        return Task.FromResult<PayIntoAsset?>(new PayIntoAsset { AssetId = assetId });
+        return Task.FromResult<PayIntoAsset?>(new PayIntoAsset { AssetId = assetId, Kind = _kind });
     }
 
 }

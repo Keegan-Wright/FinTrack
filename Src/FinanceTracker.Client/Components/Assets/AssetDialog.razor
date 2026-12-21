@@ -51,6 +51,9 @@
                 </MudText>
             }
 
+            <MudDatePicker @bind-Date="_ownedSince" Label="Owned since" MaxDate="@TodayAsDateTime" Clearable="true"
+                           HelperText="Optional, what it's cost you to own counts from this day"/>
+
             <MudSwitch T="bool" @bind-Value="_remind" Color="Color.Primary"
                        Label="Remind me to update its value"/>
             @if (_remind)
@@ -85,6 +88,7 @@
     private MudForm _form = null!;
     private NewAsset _model = new();
     private DateTime? _valuedOn;
+    private DateTime? _ownedSince;
     private bool _remind = true;
     private int _months = 3;
     private List<ValidationFailure> _errors = [];
@@ -118,6 +122,7 @@
         };
         _remind = Asset.RemindEveryMonths is not null;
         _months = Asset.RemindEveryMonths ?? 3;
+        _ownedSince = Asset.OwnedSince?.ToDateTime(TimeOnly.MinValue);
     }
 
     /// <summary>
@@ -135,6 +140,7 @@
     private async Task<SaveAsset?> BuildResponseModel()
     {
         _model.RemindEveryMonths = _remind ? _months : null;
+        _model.OwnedSince = _ownedSince is { } ownedSince ? DateOnly.FromDateTime(ownedSince) : null;
 
         // A home or a pension can't be an ISA, though it was switched on before the kind changed
         if (!AssetText.CanBeIsa(_model.Kind))
@@ -152,7 +158,8 @@
                 Kind = _model.Kind,
                 RemindEveryMonths = _model.RemindEveryMonths,
                 IsIsa = _model.IsIsa,
-                BelongsToHouseholdMemberId = _model.BelongsToHouseholdMemberId
+                BelongsToHouseholdMemberId = _model.BelongsToHouseholdMemberId,
+                OwnedSince = _model.OwnedSince
             };
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();

@@ -64,6 +64,32 @@ public class BillTextTests
         await Assert.That(BillText.Summary(Bill())).IsEqualTo("Current · Monthly · Direct debit");
 
     [Test]
+    public async Task Summary_ARunningCostOfAnAsset_NamesIt()
+    {
+        // Arrange
+        Bill bill = Bill("Insurance");
+        Bill onTheCar = new()
+        {
+            Id = bill.Id,
+            Name = bill.Name,
+            Payee = bill.Payee,
+            AccountId = bill.AccountId,
+            AccountName = bill.AccountName,
+            Source = bill.Source,
+            Frequency = bill.Frequency,
+            StartsOn = bill.StartsOn,
+            AssetId = Guid.NewGuid(),
+            AssetName = "Car"
+        };
+
+        // Act
+        string summary = BillText.Summary(onTheCar);
+
+        // Assert
+        await Assert.That(summary).IsEqualTo("Current · Monthly · Direct debit · Running cost of Car");
+    }
+
+    [Test]
     public async Task Day_AnotherYear_IncludesIt()
     {
         using CultureScope culture = new();

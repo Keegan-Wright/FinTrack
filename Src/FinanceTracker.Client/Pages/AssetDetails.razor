@@ -1,7 +1,8 @@
 @page "/Assets/{Id:guid}"
 @* One asset, from IAssetsService. What it's worth, how that's moved over time, each value given it and the transactions
-   that paid money into it or took it out. When the user can change it, a value typed in by mistake can be taken out.
-   Someone else's says whose. A property with mortgages on it the user sees shows the equity left. *@
+   that paid money into it or took it out, and what it costs to own. When the user can change it, a value typed in by
+   mistake can be taken out. Someone else's says whose. A property with mortgages on it the user sees shows the equity
+   left. *@
 @using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.NetWorth
 @using FinanceTracker.Contracts
@@ -167,6 +168,78 @@ else
                             <div class="ft-list__end">
                                 <MoneyText Value="@payment.Amount" Signed="true"/>
                             </div>
+                        </div>
+                    }
+                </div>
+            }
+        </Section>
+
+        <Section Title="Running costs" Caption="What it's cost to own, from payments marked as its costs and its bills">
+            @if (!AssetText.HasRunningCosts(asset))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Nothing counted yet. Mark a transaction as a running cost from its actions,
+                    <MudLink Href="Rules/new" Typo="Typo.body2">make a rule</MudLink>
+                    to mark them as they arrive, or choose it on one of your
+                    <MudLink Href="Bills" Typo="Typo.body2">bills</MudLink>.
+                </MudText>
+            }
+            else
+            {
+                AssetRunningCosts costs = asset.RunningCosts;
+                <div class="ft-stack">
+                    <StatStrip>
+                        <Stat Label="Last 12 months" Value="@costs.Total">@AssetText.MonthlyAverage(costs)</Stat>
+                        <Stat Label="Since you got it" Value="@costs.SinceTotal">
+                            Since @AssetText.Day(costs.Since)
+                        </Stat>
+                        @if (costs.ValueChange is { } change)
+                        {
+                            <Stat Label="@AssetText.ValueChangeLabel(change)" Value="@Math.Abs(change)">
+                                Over the same 12 months
+                            </Stat>
+                        }
+                    </StatStrip>
+                    @if (AssetText.MortgageNote(asset) is { } mortgageNote)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@mortgageNote</MudText>
+                    }
+
+                    <div class="ft-list">
+                        @foreach (AssetCostMonth month in AssetText.MonthsWithCosts(costs))
+                        {
+                            <div @key="month.Month" class="ft-list__row">
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2">@AssetText.Month(month.Month)</MudText>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @AssetText.MonthTags(month)
+                                    </MudText>
+                                </div>
+                                <div class="ft-list__end">
+                                    <MoneyText Value="@month.Total"/>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    @if (costs.Payments.Count > 0)
+                    {
+                        <MudText Typo="Typo.subtitle2">Payments</MudText>
+                        <div class="ft-list">
+                            @foreach (AssetCostItem cost in costs.Payments)
+                            {
+                                <div @key="cost.TransactionId" class="ft-list__row">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2" Class="text-truncate">@cost.Description</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @AssetText.CostSummary(cost)
+                                        </MudText>
+                                    </div>
+                                    <div class="ft-list__end">
+                                        <MoneyText Value="@cost.Amount"/>
+                                    </div>
+                                </div>
+                            }
                         </div>
                     }
                 </div>

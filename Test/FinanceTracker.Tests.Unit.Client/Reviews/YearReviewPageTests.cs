@@ -12,6 +12,7 @@ namespace FinanceTracker.Tests.Unit.Client.Reviews;
 public class YearReviewPageTests : ComponentTestBase
 {
     private static readonly DateTime Now = new(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid CarId = Guid.NewGuid();
 
     private readonly IReviewService _reviewService = Substitute.For<IReviewService>();
     private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
@@ -97,6 +98,24 @@ public class YearReviewPageTests : ComponentTestBase
             Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    public async Task Render_AssetCosts_ListsEachWithALinkToIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        // Act
+        IRenderedComponent<YearReviewPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Running costs");
+            await Assert.That(cut.FindAll($"a[href='Assets/{CarId}']")).Count().IsEqualTo(1);
+            await Assert.That(cut.Markup).Contains("£1,240.00");
+        }
+    }
+
     private IRenderedComponent<YearReviewPage> RenderPage() =>
         Render<YearReviewPage>(p => p.AddCascadingValue(_applicationState));
 
@@ -119,6 +138,7 @@ public class YearReviewPageTests : ComponentTestBase
             BiggestCategories = [new ReviewCategory { Category = "Groceries", Spent = 600m }],
             BiggestMonth = new DateOnly(year, 3, 1),
             GoalsReached = ["Holiday"],
+            AssetCosts = [new ReviewAssetCost { AssetId = CarId, Name = "Car", Total = 1_240m }],
             OneOffBudgets =
         [
             new ReviewOneOffBudget

@@ -80,4 +80,9 @@ public class YearInReview
     /// How what the user pays changed against the year before, null when the transactions don't go back that far.
     /// </summary>
     public ReviewInflation? Inflation { get; init; }
+
+    /// <summary>
+    /// What each asset the user sees cost to own in the year, the most first. Only those that cost anything.
+    /// </summary>
+    public List<ReviewAssetCost> AssetCosts { get; init; } = [];
 }

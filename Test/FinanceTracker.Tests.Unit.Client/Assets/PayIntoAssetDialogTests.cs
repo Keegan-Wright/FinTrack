@@ -67,6 +67,47 @@ public class PayIntoAssetDialogTests : ComponentTestBase
         }
     }
 
+    [Test]
+    public async Task Choose_RunningCost_ReturnsItAsACost()
+    {
+        // Arrange
+        Asset car = AssetsPageTests.Asset("Car", 8_000m, AssetKind.Vehicle);
+        await OpenAsync(TransactionListTests.Transaction("FUEL CO", -60m), [car]);
+        await ChooseKindAsync("Running cost");
+        await ChooseAsync("Running cost of", "Car");
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        PayIntoAsset chosen = (PayIntoAsset)result!.Data!;
+        using (Assert.Multiple())
+        {
+            await Assert.That(chosen.AssetId).IsEqualTo(car.Id);
+            await Assert.That(chosen.Kind).IsEqualTo(AssetLinkKind.Cost);
+        }
+    }
+
+    [Test]
+    public async Task Render_ACost_SaysItsValueStaysAsItIs()
+    {
+        // Arrange
+        Asset car = AssetsPageTests.Asset("Car", 8_000m, AssetKind.Vehicle);
+        Transaction transaction = TransactionListTests.Transaction("FUEL CO", -60m,
+            asset: new TransactionAsset { AssetId = car.Id, AssetName = car.Name, Kind = AssetLinkKind.Cost });
+
+        // Act
+        await OpenAsync(transaction, [car]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_dialogs.Markup).Contains("Which asset is FUEL CO a running cost of?");
+            await Assert.That(_dialogs.Markup).Contains("its value stays as it is");
+        }
+    }
+
     private async Task OpenAsync(Transaction transaction, List<Asset> assets)
     {
         _popovers = Render<MudPopoverProvider>();
@@ -94,6 +135,9 @@ public class PayIntoAssetDialogTests : ComponentTestBase
             .Single(x => x.TextContent.Trim() == item);
         await option.ClickAsync(new MouseEventArgs());
     }
+
+    private Task ChooseKindAsync(string kind) => _dialogs.InvokeAsync(() => _dialogs.FindAll(".mud-toggle-item")
+        .Single(x => x.TextContent.Trim() == kind).Click());
 
     private IElement Button(string text) =>
         _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);

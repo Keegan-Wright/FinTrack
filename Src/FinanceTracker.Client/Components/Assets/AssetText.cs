@@ -262,6 +262,37 @@ public static class AssetText
     }
 
     /// <summary>
+    /// The choice for a link that changes an asset's value, by which way the money went, <c>Paid in</c> or
+    /// <c>Taken out</c>.
+    /// </summary>
+    /// <param name="amount">The transaction's amount, negative for money out of the account.</param>
+    public static string ValueChoice(decimal amount)
+    {
+        if (amount > 0)
+        {
+            return "Taken out";
+        }
+
+        return "Paid in";
+    }
+
+    /// <summary>
+    /// What a transaction is to its asset, <c>Running cost of</c> for a cost, otherwise its
+    /// <see cref="Direction"/>.
+    /// </summary>
+    /// <param name="amount">The transaction's amount, negative for money out of the account.</param>
+    /// <param name="kind">Whether it changes the asset's value or is a running cost of it.</param>
+    public static string LinkLabel(decimal amount, AssetLinkKind kind)
+    {
+        if (kind == AssetLinkKind.Cost)
+        {
+            return "Running cost of";
+        }
+
+        return Direction(amount);
+    }
+
+    /// <summary>
     /// The action that links a transaction to an asset, by which way the money went, e.g. <c>Pays into an asset</c>.
     /// </summary>
     /// <param name="amount">The transaction's amount, negative for money out of the account.</param>
@@ -310,4 +341,101 @@ public static class AssetText
     /// </summary>
     /// <param name="day">The day.</param>
     public static string Day(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Whether anything's counted as a running cost of the asset, ever.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static bool HasRunningCosts(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        AssetRunningCosts costs = asset.RunningCosts;
+        return costs.Payments.Count > 0 || costs.Total != 0 || costs.SinceTotal != 0;
+    }
+
+    /// <summary>
+    /// What the running costs say about a home's mortgage, null for anything else.
+    /// </summary>
+    /// <param name="asset">The asset.</param>
+    public static string? MortgageNote(Asset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.Kind != AssetKind.Property)
+        {
+            return null;
+        }
+
+        return "Mortgage payments aren't counted, they pay off the debt rather than cost you to own it.";
+    }
+
+    /// <summary>
+    /// The running costs' average month, e.g. <c>£34.17 a month</c>.
+    /// </summary>
+    /// <param name="costs">The running costs.</param>
+    public static string MonthlyAverage(AssetRunningCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        return $"{costs.MonthlyAverage.ToString("C", CultureInfo.CurrentCulture)} a month";
+    }
+
+    /// <summary>
+    /// What a value change over the running costs' months is called, <c>Value up</c> or <c>Value down</c>.
+    /// </summary>
+    /// <param name="change">The change, less than 0 for a fall.</param>
+    public static string ValueChangeLabel(decimal change)
+    {
+        if (change < 0)
+        {
+            return "Value down";
+        }
+
+        return "Value up";
+    }
+
+    /// <summary>
+    /// A month of running costs, e.g. <c>Mar 2026</c>.
+    /// </summary>
+    /// <param name="month">The month's first day.</param>
+    public static string Month(DateOnly month) => month.ToString("MMM yyyy", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// What a month cost by tag, e.g. <c>Fuel £60.00 · Insurance £35.00</c>.
+    /// </summary>
+    /// <param name="month">The month.</param>
+    public static string MonthTags(AssetCostMonth month)
+    {
+        ArgumentNullException.ThrowIfNull(month);
+        return string.Join(" · ", month.Tags.Select(static x =>
+            $"{x.Tag} {x.Amount.ToString("C", CultureInfo.CurrentCulture)}"));
+    }
+
+    /// <summary>
+    /// The months with running costs, latest first.
+    /// </summary>
+    /// <param name="costs">The running costs.</param>
+    public static IReadOnlyList<AssetCostMonth> MonthsWithCosts(AssetRunningCosts costs)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        return costs.Months
+            .Where(static x => x.Total != 0 || x.Tags.Count > 0)
+            .OrderByDescending(static x => x.Month)
+            .ToList();
+    }
+
+    /// <summary>
+    /// A running cost's day, account and why it counts, e.g. <c>1 Sep 2026 · Main · Pays Insurance</c> or
+    /// <c>1 Sep 2026 · Main · Chosen by you</c>.
+    /// </summary>
+    /// <param name="cost">The running cost.</param>
+    public static string CostSummary(AssetCostItem cost)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        DateOnly day = DateOnly.FromDateTime(cost.PaidAt.ToLocalTime());
+        if (cost.BillName is { } billName)
+        {
+            return $"{Day(day)} · {cost.AccountName} · Pays {billName}";
+        }
+
+        return $"{Day(day)} · {cost.AccountName} · {Reason(cost)}";
+    }
 }

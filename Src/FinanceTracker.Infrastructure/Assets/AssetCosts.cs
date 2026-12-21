@@ -1,5 +1,4 @@
 using FinanceTracker.Contracts.Assets;
-using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -152,6 +151,18 @@ internal static class AssetCosts
             Payments = seen
         };
     }
+
+    /// <summary>
+    /// What <paramref name="costs"/> came to from <paramref name="first"/> to <paramref name="last"/>, money back
+    /// taking off.
+    /// </summary>
+    /// <param name="costs">The costs.</param>
+    /// <param name="first">The first day.</param>
+    /// <param name="last">The last day.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    public static decimal TotalBetween(IEnumerable<AssetCostPayment> costs, DateOnly first, DateOnly last,
+        TimeZoneInfo timeZone) =>
+        Between(costs.Select(static x => x.Transaction), first, last, timeZone).Sum(Cost);
 
     /// <summary>
     /// A cost as the API sends it.

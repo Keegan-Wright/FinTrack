@@ -9,11 +9,17 @@ using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.Assets;
+using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Reviews;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Asset = FinanceTracker.Domain.Assets.Asset;
+using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Reviews;
 
@@ -405,6 +411,39 @@ public class ReviewServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetYear_AssetCosts_AreThoseInTheYear()
+    {
+        // Arrange
+        await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
+            .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
+            .Do(s => s.TransactionScenario.WithTransaction("fuel", "main", Paid(-60m, 2026, 3)))
+            .Do(s => s.TransactionScenario.WithTransaction("repair", "main", Paid(-400m, 2026, 9)))
+            .Do(s => s.TransactionScenario.WithTransaction("last-year", "main", Paid(-300m, 2025, 12)));
+        Guid carId;
+        await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            Asset car = new(Scenario.UserMappings[Username], "Car", AssetKind.Vehicle, 8_000m,
+                new DateOnly(2025, 1, 1), null);
+            context.Assets.Add(car);
+            List<BankTransaction> transactions = await context.BankTransactions.ToListAsync(CancellationToken);
+            foreach (BankTransaction transaction in transactions)
+            {
+                transaction.PayIntoAsset(car, transaction.UserId, Now, kind: AssetLinkKind.Cost);
+            }
+
+            await context.SaveChangesAsync(CancellationToken);
+            carId = car.Id;
+        }
+
+        // Act
+        YearInReview year = await Subject().GetYearAsync(2026, taxYear: false, CancellationToken);
+
+        // Assert
+        await Assert.That(year.AssetCosts.Select(static x => (x.AssetId, x.Name, x.Total)))
+            .IsEquivalentTo([(carId, "Car", 460m)]);
+    }
+
+    [Test]
     public async Task GetYear_TaxYear_RunsFrom6April()
     {
         // Act
@@ -519,6 +558,10 @@ public class ReviewServiceTests : InfrastructureTestBase
         Id = Guid.NewGuid(), Name = name, Payee = name, AccountName = "Current account", StartsOn = startsOn,
         EndedOn = endedOn, ExpectedAmount = 30m, PriceChanges = priceChanges ?? []
     };
+
+    private static TransactionDetails Paid(decimal amount, int year, int month) =>
+        new(Guid.NewGuid().ToString(), "CAR CO", TransactionType.Debit, "PURCHASE", amount, "GBP",
+            new DateTime(year, month, 10, 12, 0, 0, DateTimeKind.Utc), false, [], TransactionMetadata.None, false);
 
     private ReviewService Subject() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<ReviewService>.Instance, new FixedTimeProvider(Now),

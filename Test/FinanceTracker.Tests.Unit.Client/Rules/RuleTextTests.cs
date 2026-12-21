@@ -158,6 +158,29 @@ public class RuleTextTests
     }
 
     [Test]
+    public async Task Describe_AssetCost_NamesTheAssetOrSaysItsGone()
+    {
+        // Arrange
+        Guid assetId = Guid.NewGuid();
+        Dictionary<Guid, string> assetNames = new() { [assetId] = "Car" };
+
+        // Act
+        string known = RuleText.Describe(new RuleAction { Type = RuleActionType.AssetCost, AssetId = assetId },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+        string deleted = RuleText.Describe(
+            new RuleAction { Type = RuleActionType.AssetCost, AssetId = Guid.NewGuid() },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(known).IsEqualTo("Running cost of Car");
+            await Assert.That(deleted).IsEqualTo("Running cost of a deleted asset");
+            await Assert.That(RuleText.ActionName(RuleActionType.AssetCost)).IsEqualTo("Running cost of asset");
+        }
+    }
+
+    [Test]
     public async Task Describe_PayBill_NamesTheBillOrSaysItsGone()
     {
         // Arrange
