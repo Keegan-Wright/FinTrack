@@ -65,6 +65,9 @@ public class EmptyResultTests : AiToolTestBase
         IAssetsService assets = Substitute.For<IAssetsService>();
         assets.GetAssetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Asset>());
 
+        IRenewalsService renewals = Substitute.For<IRenewalsService>();
+        renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         Services.AddSingleton(transactions);
         Services.AddSingleton(reports);
         Services.AddSingleton(bills);
@@ -72,6 +75,7 @@ public class EmptyResultTests : AiToolTestBase
         Services.AddSingleton(budgets);
         Services.AddSingleton(debts);
         Services.AddSingleton(assets);
+        Services.AddSingleton(renewals);
         Services.AddSingleton(goals);
         Services.AddSingleton(netWorth);
         Services.AddSingleton(Substitute.For<IOpenBankingService>());
@@ -121,6 +125,7 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_unusual_activity", "{}", "Nothing worth a second look")]
     [Arguments("get_settle_up", "{}", "no one to settle up with")]
     [Arguments("get_asset_costs", "{}", "no assets in FinTrack")]
+    [Arguments("get_renewals", "{}", "no renewals in FinTrack")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

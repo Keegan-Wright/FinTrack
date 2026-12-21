@@ -1,0 +1,5 @@
+/* The name and each line under it sit on their own lines, the name cut short on a phone rather than wrapping */
+.ft-renewal-row__main ::deep .mud-link,
+.ft-renewal-row__main ::deep .mud-typography-caption {
+    display: block;
+}

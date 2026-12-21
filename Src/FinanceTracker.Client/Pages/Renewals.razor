@@ -1,0 +1,261 @@
+@page "/Renewals"
+@* Things with a date to renew by, e.g. car insurance, an MOT or a passport, their own and those shared with them
+   (IRenewalsService). Those the user is being reminded of first, then the rest, soonest first. Each is added,
+   renewed, changed and deleted here, and opens its own page for its history and documents. *@
+@using FinanceTracker.Client.Components.Renewals
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Renewals
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IRenewalsService RenewalsService
+@inject IBillsService BillsService
+@inject IAssetsService AssetsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Renewals</PageTitle>
+<PageHeader Title="Renewals" Subtitle="Insurance, MOTs, passports and anything else with a date to renew by">
+    <Actions>
+        <HouseholdViewSwitch/>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddAsync">Add a renewal
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<div class="ft-stack">
+    @if (DueSoon.Count > 0)
+    {
+        <Section Title="Due soon" Caption="Within the days you asked to be reminded, renew them and press Renewed">
+            <div class="ft-list">
+                @foreach (Renewal renewal in DueSoon)
+                {
+                    @Row(renewal)
+                }
+            </div>
+        </Section>
+    }
+
+    <Section Title="@LaterTitle" Caption="Soonest first">
+        @if (RenewalList is null or { Count: 0 })
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                None yet. Add your car insurance, MOT or passport to be reminded before each runs out.
+            </MudText>
+        }
+        else if (Later.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing else coming up.</MudText>
+        }
+        else
+        {
+            <div class="ft-list">
+                @foreach (Renewal renewal in Later)
+                {
+                    @Row(renewal)
+                }
+            </div>
+        }
+    </Section>
+</div>
+
+@code {
+
+    /// <summary>
+    /// The user's renewals and those shared with them, loaded once, see
+    /// <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<Renewal>? RenewalList { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    /// <summary>
+    /// Those in the user's view.
+    /// </summary>
+    private IEnumerable<Renewal> InView => (RenewalList ?? []).Where(static x => x.IsInView);
+
+    /// <summary>
+    /// Those the user is being reminded of, or that have passed.
+    /// </summary>
+    private List<Renewal> DueSoon => InView.Where(static x => x.IsDueSoon || x.IsOverdue).ToList();
+
+    /// <summary>
+    /// The rest.
+    /// </summary>
+    private List<Renewal> Later => InView.Where(static x => !x.IsDueSoon && !x.IsOverdue).ToList();
+
+    /// <summary>
+    /// <c>Coming up</c> under those due soon, <c>Your renewals</c> when there are none.
+    /// </summary>
+    private string LaterTitle
+    {
+        get
+        {
+            if (DueSoon.Count > 0)
+            {
+                return "Coming up";
+            }
+
+            return "Your renewals";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        RenewalList = await LoadOnceAsync(RenewalList, "Loading your renewals", RenewalsService.GetRenewalsAsync);
+    }
+
+    /// <summary>
+    /// Whether each is due soon can change by the next sync, and someone may have shared one.
+    /// </summary>
+    protected override async Task OnSyncedAsync() =>
+        RenewalList = await RenewalsService.GetRenewalsAsync(PageCancellation);
+
+    /// <summary>
+    /// One renewal's row, with its actions.
+    /// </summary>
+    /// <param name="renewal">The renewal.</param>
+    private RenderFragment Row(Renewal renewal) => __builder =>
+    {
+        <RenewalRow @key="renewal.Id" Renewal="@renewal" Today="@Today" Editable="true"
+                    OnRenew="@(() => RenewAsync(renewal))" OnEdit="@(() => EditAsync(renewal))"
+                    OnDelete="@(() => DeleteAsync(renewal))"/>
+    };
+
+    /// <summary>
+    /// Adds a renewal from the dialog.
+    /// </summary>
+    private async Task AddAsync()
+    {
+        SaveRenewal? renewal = await AskAsync(null);
+
+        if (renewal is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{renewal.Name} added", () => RenewalsService.AddRenewalAsync(renewal, PageCancellation));
+    }
+
+    /// <summary>
+    /// Marks a renewal renewed on the day the user gives.
+    /// </summary>
+    /// <param name="renewal">The renewal.</param>
+    private async Task RenewAsync(Renewal renewal)
+    {
+        RenewRenewal? renew = await RenewalDialogs.AskForRenewedAsync(DialogService, renewal, Today);
+
+        if (renew is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{renewal.Name} renewed",
+            () => RenewalsService.RenewAsync(renewal.Id, renew, PageCancellation));
+    }
+
+    /// <summary>
+    /// Changes a renewal in the dialog.
+    /// </summary>
+    /// <param name="existing">The renewal.</param>
+    private async Task EditAsync(Renewal existing)
+    {
+        SaveRenewal? renewal = await AskAsync(existing);
+
+        if (renewal is null)
+        {
+            return;
+        }
+
+        await SaveAsync($"{renewal.Name} saved",
+            () => RenewalsService.UpdateRenewalAsync(existing.Id, renewal, PageCancellation));
+    }
+
+    /// <summary>
+    /// Deletes a renewal once the user confirms.
+    /// </summary>
+    /// <param name="renewal">The renewal.</param>
+    private async Task DeleteAsync(Renewal renewal)
+    {
+        if (!await RenewalDialogs.ConfirmDeleteAsync(DialogService, renewal))
+        {
+            return;
+        }
+
+        await SaveAsync($"{renewal.Name} deleted",
+            () => RenewalsService.DeleteRenewalAsync(renewal.Id, PageCancellation));
+    }
+
+    /// <summary>
+    /// Shows the renewal dialog with the bills and assets it can be linked to.
+    /// </summary>
+    /// <param name="existing">The renewal to change, null for a new one.</param>
+    private async Task<SaveRenewal?> AskAsync(Renewal? existing)
+    {
+        List<Bill> bills;
+        List<Asset> assets;
+
+        try
+        {
+            SetLoadingState(true, "Loading");
+            bills = await BillsService.GetBillsAsync(PageCancellation).ToListAsync(PageCancellation);
+            assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't get your bills and assets, try again", Severity.Error);
+
+            return null;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        return await RenewalDialogs.AskForRenewalAsync(DialogService, existing, bills, assets);
+    }
+
+    /// <summary>
+    /// Makes a change, then reloads the renewals as saved.
+    /// </summary>
+    /// <param name="done">What's said once it's saved.</param>
+    /// <param name="change">The change.</param>
+    private async Task SaveAsync(string done, Func<Task> change)
+    {
+        try
+        {
+            SetLoadingState(true, "Saving");
+            await change();
+            RenewalList = await RenewalsService.GetRenewalsAsync(PageCancellation);
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That can't be changed any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

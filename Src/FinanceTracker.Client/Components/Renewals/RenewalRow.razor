@@ -1,0 +1,88 @@
+@* One renewal in a list. Its name opens its own page. Says when it's due, warning once the user would be reminded,
+   and whose it is when it's shared. When it can be changed, its menu marks it renewed or edits it, and deletes it
+   when it's the user's own. *@
+@using FinanceTracker.Contracts.Renewals
+
+<div class="ft-list__row">
+    <MudIcon Icon="@RenewalText.KindIcon(Renewal.Kind)" Size="Size.Small" Class="mud-text-secondary"/>
+    <div class="ft-list__main ft-renewal-row__main">
+        <MudLink Href="@($"Renewals/{Renewal.Id}")" Typo="Typo.body2" Class="text-truncate">@Renewal.Name</MudLink>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@RenewalText.Summary(Renewal)</MudText>
+        <MudText Typo="Typo.caption" Color="@DueColor">@RenewalText.Due(Renewal, Today)</MudText>
+        @if (RenewalText.Shared(Renewal) is { } shared)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@shared</MudText>
+        }
+    </div>
+    @if (Editable && Renewal.CanChange)
+    {
+        <div class="ft-list__end">
+            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                     AriaLabel="@($"Actions for {Renewal.Name}")">
+                <MenuAction Icon="@Icons.Material.Outlined.EventAvailable" OnClick="@OnRenew">Renewed</MenuAction>
+                <MenuAction Icon="@Icons.Material.Outlined.Edit" OnClick="@OnEdit">Edit</MenuAction>
+                @* Only its owner deletes it *@
+                @if (Renewal.SharedBy is null)
+                {
+                    <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="@OnDelete">Delete</MenuAction>
+                }
+            </MudMenu>
+        </div>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// The renewal.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Renewal Renewal { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    /// <summary>
+    /// Whether it can be changed from here, as on the renewals page.
+    /// </summary>
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>
+    /// Called when the user says it's been renewed.
+    /// </summary>
+    [Parameter] public EventCallback OnRenew { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to edit it.
+    /// </summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to delete it.
+    /// </summary>
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>
+    /// Red once it's passed, amber once the user would be reminded, otherwise plain.
+    /// </summary>
+    private Color DueColor
+    {
+        get
+        {
+            if (Renewal.IsOverdue)
+            {
+                return Color.Error;
+            }
+
+            if (Renewal.IsDueSoon)
+            {
+                return Color.Warning;
+            }
+
+            return Color.Default;
+        }
+    }
+
+}

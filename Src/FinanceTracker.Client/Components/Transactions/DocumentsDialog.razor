@@ -1,10 +1,12 @@
-@* The documents kept with a transaction, e.g. its receipt, a warranty claim or a support chat. Photos are shown small
-   and tapped to see them whole, PDFs and HEIC photos downloaded. Whoever can change the transaction adds them, each
-   saved as soon as it's picked, says what each is, and deletes them. *@
+@* The documents kept with a transaction, e.g. its receipt, a warranty claim or a support chat, or with a renewal,
+   e.g. a policy schedule. Photos are shown small and tapped to see them whole, PDFs and HEIC photos downloaded.
+   Whoever can change the transaction or renewal adds them, each saved as soon as it's picked, says what each is, and
+   deletes them. *@
 @implements IAsyncDisposable
 @using FinanceTracker.Client.Common.Extensions
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Documents
+@using FinanceTracker.Contracts.Renewals
 @using FinanceTracker.Contracts.Transactions
 @using Microsoft.AspNetCore.Components.Forms
 @inject IDocumentsService DocumentsService
@@ -18,9 +20,7 @@
         <LoadingFrame Loading="@(_documents is null || _working is not null)" Message="@(_working ?? "Getting them")"
                       MinHeight="120">
             <div class="ft-documents">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @Transaction.Description on @PurchaseDatesText.Day(BoughtOn)
-                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@KeptWith</MudText>
                 @if (_documents is { Count: 0 })
                 {
                     <MudText Typo="Typo.body2">No documents yet.</MudText>
@@ -118,7 +118,7 @@
             else if (IsFull)
             {
                 <MudText Typo="Typo.caption" Class="ft-documents__full mud-text-secondary">
-                    A transaction can have @Document.MaxPerTransaction documents. Delete one to add another.
+                    A @OwnerWord can have @Document.MaxPerTransaction documents. Delete one to add another.
                 </MudText>
             }
         </LoadingFrame>
@@ -142,19 +142,42 @@
     private string? _working;
 
     /// <summary>
-    /// The transaction the documents are for.
+    /// The transaction the documents are for, null when they're a renewal's.
     /// </summary>
-    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+    [Parameter] public Transaction? Transaction { get; set; }
 
     /// <summary>
-    /// Called after a document is added or deleted, so the transaction can be shown again with its count.
+    /// The renewal the documents are for, null when they're a transaction's.
+    /// </summary>
+    [Parameter] public Renewal? Renewal { get; set; }
+
+    /// <summary>
+    /// Called after a document is added or deleted, so what it's kept with can be shown again with its count.
     /// </summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
     /// <summary>
-    /// The day it was bought where the user is.
+    /// What they're kept with, e.g. <c>TECH STORE on 1 June</c> or <c>Car insurance</c>.
     /// </summary>
-    private DateOnly BoughtOn => DateOnly.FromDateTime(Transaction.TransactionTime.ToLocalTime());
+    private string KeptWith
+    {
+        get
+        {
+            if (Transaction is null)
+            {
+                return Renewal!.Name;
+            }
+
+            DateOnly boughtOn = DateOnly.FromDateTime(Transaction.TransactionTime.ToLocalTime());
+
+            return $"{Transaction.Description} on {PurchaseDatesText.Day(boughtOn)}";
+        }
+    }
+
+    /// <summary>
+    /// <c>transaction</c> or <c>renewal</c>, as messages name it.
+    /// </summary>
+    private string OwnerWord => Transaction is null ? "renewal" : "transaction";
 
     /// <summary>
     /// Whether another document can be added. The user can change it, the bank has settled it, and it has room.
@@ -167,16 +190,38 @@
     private bool IsFull => CanChange && _documents is not null && _documents.Count >= Document.MaxPerTransaction;
 
     /// <summary>
-    /// Whether the user can add documents to it at all, a settled transaction they can change.
+    /// Whether the user can add documents to it at all, a settled transaction or a renewal they can change.
     /// </summary>
-    private bool CanChange => !Transaction.IsReadOnly && !Transaction.Pending;
+    private bool CanChange
+    {
+        get
+        {
+            if (Transaction is null)
+            {
+                return Renewal!.CanChange;
+            }
+
+            return !Transaction.IsReadOnly && !Transaction.Pending;
+        }
+    }
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
     {
+        if (Transaction is null && Renewal is null)
+        {
+            throw new InvalidOperationException("DocumentsDialog needs a transaction or a renewal.");
+        }
+
+        // A renewal's are mostly its policy or certificate, not a receipt
+        if (Transaction is null)
+        {
+            _kind = DocumentKind.Other;
+        }
+
         try
         {
-            _documents = await DocumentsService.GetDocumentsAsync(Transaction.TransactionId, _cts.Token);
+            _documents = await LoadAsync();
         }
         catch (OperationCanceledException)
         {
@@ -216,9 +261,7 @@
         try
         {
             await using Stream content = file.OpenReadStream(FileUploads.MaxSize, _cts.Token);
-            Document added = await DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, file.Name,
-                content,
-                _cts.Token);
+            Document added = await KeepAsync(file.Name, content);
             _documents?.Add(added);
             await PreviewAsync(added);
             Snackbar.Add($"{DocumentText.Label(added.Kind)} added", Severity.Success);
@@ -234,7 +277,7 @@
         }
         catch (NotFoundException)
         {
-            Snackbar.Add("That transaction can't be changed any more", Severity.Error);
+            Snackbar.Add($"That {OwnerWord} can't be changed any more", Severity.Error);
         }
         catch (Exception)
         {
@@ -244,6 +287,34 @@
         {
             _working = null;
         }
+    }
+
+    /// <summary>
+    /// Reads the documents of the transaction or renewal.
+    /// </summary>
+    private Task<List<Document>> LoadAsync()
+    {
+        if (Transaction is null)
+        {
+            return DocumentsService.GetRenewalDocumentsAsync(Renewal!.Id, _cts.Token);
+        }
+
+        return DocumentsService.GetDocumentsAsync(Transaction.TransactionId, _cts.Token);
+    }
+
+    /// <summary>
+    /// Keeps a file with the transaction or renewal.
+    /// </summary>
+    /// <param name="fileName">What the file is called.</param>
+    /// <param name="content">The file's content.</param>
+    private Task<Document> KeepAsync(string fileName, Stream content)
+    {
+        if (Transaction is null)
+        {
+            return DocumentsService.AddRenewalDocumentAsync(Renewal!.Id, _kind, fileName, content, _cts.Token);
+        }
+
+        return DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, fileName, content, _cts.Token);
     }
 
     /// <summary>

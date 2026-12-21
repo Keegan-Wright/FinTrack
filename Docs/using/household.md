@@ -34,11 +34,11 @@ accounts and your half of a joint one, see [Tax year](tax-year.md).
 
 ## Who things belong to
 
-Bills, assets, debts, budgets, savings goals and transactions can each belong to someone in your household. Leave it
-as **The household** when it's shared. Only the owner can change who something belongs to.
+Bills, assets, renewals, debts, budgets, savings goals and transactions can each belong to someone in your household.
+Leave it as **The household** when it's shared. Only the owner can change who something belongs to.
 
-- **Bills, assets, debts, budgets and savings goals.** Choose **Belongs to** when you add or edit one. The choice
-  only shows once there's someone else in your household.
+- **Bills, assets, renewals, debts, budgets and savings goals.** Choose **Belongs to** when you add or edit one. The
+  choice only shows once there's someone else in your household.
 - **Transactions.** Open a transaction and choose **Who it belongs to**, or change many at once with
   [Changing many transactions](changing-many-transactions.md). Who it belongs to shows on the transaction.
 - **Rules.** A **Belongs to** action decides it for each transaction a rule matches, see

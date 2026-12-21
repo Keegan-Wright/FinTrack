@@ -20,6 +20,8 @@
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
 - [Assets](assets.md). Your home, a pension or investments counted in your net worth, at the values you give
   them, and what each costs you to own.
+- [Renewals](renewals.md). Insurance, MOTs, services, a mortgage deal or a passport, with reminders before each is
+  due, their documents and when you last renewed them.
 - [Mortgages](mortgages.md). When a mortgage's deal ends, its loan to value against your home, and what paying more
   or a lump sum would do.
 - [Looking ahead](looking-ahead.md). Where your net worth could get to by an age you choose, with and without your

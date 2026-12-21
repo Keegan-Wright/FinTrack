@@ -116,6 +116,18 @@ else
                     @ItemList(SharedItemKind.Asset, "assets", "You haven't added any assets yet.")
                 </div>
             </MudTabPanel>
+            <MudTabPanel Text="@ItemsTabText("Renewals", SharedItemKind.Renewal)">
+                <div class="ft-sharing-with__tab">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Tick the renewals @Shares.Name can see, such as your home insurance, with the documents kept
+                        with them. They're reminded before each is due too.
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        <strong>Change</strong> also lets them edit them, add documents and mark them renewed.
+                    </MudText>
+                    @ItemList(SharedItemKind.Renewal, "renewals", "You haven't added any renewals yet.")
+                </div>
+            </MudTabPanel>
             <MudTabPanel Text="@ItemsTabText("Budgets", SharedItemKind.Budget)">
                 <div class="ft-sharing-with__tab">
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">

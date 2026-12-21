@@ -1,0 +1,35 @@
+/* Each detail with its label beside it, the label above on a phone */
+.ft-renewal-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.ft-renewal-details dt {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.875rem;
+}
+
+.ft-renewal-details dd {
+    margin: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599.98px) {
+    .ft-renewal-details {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .ft-renewal-details dd {
+        margin-bottom: 8px;
+    }
+}
+
+/* Notes keep the lines the user typed */
+.ft-renewal-details__notes {
+    margin-top: 12px;
+    white-space: pre-line;
+}

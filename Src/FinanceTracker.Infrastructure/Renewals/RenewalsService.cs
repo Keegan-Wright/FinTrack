@@ -284,10 +284,12 @@ public sealed class RenewalsService : ServiceBase<RenewalsService>, IRenewalsSer
             .ToDictionaryAsync(static x => x.Id, static x => x.Count, cancellationToken);
 
         Dictionary<Guid, string> names = await LinkedNamesAsync(context, cancellationToken);
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         DateOnly today = _timeProvider.Today;
 
         return renewals
-            .Select(x => RenewalMapper.ToContract(x, today, names, documentCounts.GetValueOrDefault(x.Item.Id)))
+            .Select(x => RenewalMapper.ToContract(x, today, names, documentCounts.GetValueOrDefault(x.Item.Id),
+                HouseholdBelonging.IsInView(x.Item, view, x.IsOwn)))
             .ToList();
     }
 

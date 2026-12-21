@@ -6,6 +6,7 @@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
 @using FinanceTracker.Client.Components.Calendar
+@using FinanceTracker.Client.Components.Renewals
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Calendar
@@ -132,6 +133,12 @@
                                                  Color="Color.Warning" Class="ft-calendar__icon"
                                                  aria-label="A free trial or contract ends"/>
                                     }
+                                    @if (day.Renewals.Any())
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Outlined.Autorenew" Size="Size.Small"
+                                                 Color="Color.Warning" Class="ft-calendar__icon"
+                                                 aria-label="Something is due for renewal"/>
+                                    }
                                     @foreach (CalendarPurchaseDate kind in PurchaseKinds(day))
                                     {
                                         <MudIcon Icon="@CalendarText.PurchaseIcon(kind)" Size="Size.Small"
@@ -221,6 +228,20 @@
                                     <MudText Typo="Typo.body2" Class="text-truncate">@end.Name</MudText>
                                     <MudText Typo="Typo.caption"
                                              Class="mud-text-secondary">@CalendarText.BillEnd(end)</MudText>
+                                </div>
+                            </div>
+                        }
+                        @foreach (CalendarRenewalItem renewal in SelectedDay.Renewals)
+                        {
+                            <div class="ft-list__row">
+                                <MudIcon Icon="@RenewalText.KindIcon(renewal.Kind)" Color="Color.Warning"/>
+                                <div class="ft-list__main">
+                                    <MudLink Href="@($"Renewals/{renewal.RenewalId}")" Typo="Typo.body2"
+                                             Class="d-block text-truncate">@renewal.Name
+                                    </MudLink>
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @RenewalText.KindName(renewal.Kind) due for renewal
+                                    </MudText>
                                 </div>
                             </div>
                         }
@@ -406,7 +427,7 @@
     /// <param name="day">The day.</param>
     private static bool IsQuiet(CalendarItems day) =>
         !day.Transactions.Any() && !day.Goals.Any() && !day.Bills.Any() && !day.Events.Any() && !day.Debts.Any() &&
-        !day.BillEnds.Any() && !day.PurchaseDates.Any();
+        !day.BillEnds.Any() && !day.PurchaseDates.Any() && !day.Renewals.Any();
 
     /// <summary>
     /// The colour of the day's most pressing bill late, then a price change, then due, then paid.

@@ -104,4 +104,10 @@ public class Renewal
     /// Whether the user can change it, their own or shared with changes allowed.
     /// </summary>
     public bool CanChange { get; init; } = true;
+
+    /// <summary>
+    /// Whether it shows in the user's chosen view, false for one Just me leaves out as it belongs to someone else.
+    /// Lists still give it, so it can be picked and named.
+    /// </summary>
+    public bool IsInView { get; init; } = true;
 }

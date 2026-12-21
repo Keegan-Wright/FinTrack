@@ -19,6 +19,7 @@ public class AiToolsTests : AiToolTestBase
             "get_yearly_costs", "list_banks", "list_bills", "list_tags", "search_transactions", "get_trends",
             "compare_categories", "get_needs_and_wants", "get_places", "get_inflation", "get_daily_spending", "get_health",
             "get_money_owed", "get_unusual_activity", "get_settle_up", "get_asset_costs", "get_net_worth_projection",
+            "get_renewals",
             // Save nothing, a draft only fills in a link to the rule editor or the transactions page
             "draft_rule", "draft_saved_view"
         ]);

@@ -19,8 +19,9 @@ internal static class RenewalMapper
     /// <param name="today">Today where the user is.</param>
     /// <param name="names">The names of the bills and assets the user sees, by id.</param>
     /// <param name="documentCount">How many documents are kept with it.</param>
+    /// <param name="isInView">Whether it shows in the user's chosen view.</param>
     public static ContractRenewal ToContract(VisibleItem<DomainRenewal> visible, DateOnly today,
-        IReadOnlyDictionary<Guid, string> names, int documentCount)
+        IReadOnlyDictionary<Guid, string> names, int documentCount, bool isInView)
     {
         DomainRenewal renewal = visible.Item;
 
@@ -47,7 +48,8 @@ internal static class RenewalMapper
                 .ToList(),
             BelongsToHouseholdMemberId = renewal.BelongsToHouseholdMemberId,
             SharedBy = visible.SharedBy,
-            CanChange = visible.CanChange
+            CanChange = visible.CanChange,
+            IsInView = isInView
         };
     }
 

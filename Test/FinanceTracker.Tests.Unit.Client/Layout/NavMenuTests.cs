@@ -40,12 +40,14 @@ public class NavMenuTests : ComponentTestBase
         {
             await Assert.That(Headings(cut)).IsEquivalentTo(ExpectedHeadings,
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(LinksUnder(cut, "Money"))
                 .IsEquivalentTo([
-                        "Accounts", "Transactions", "Documents", "Budgets", "SavingsGoals", "Bills", "Debts", "Assets",
+                        "Accounts", "Transactions", "Documents", "Budgets", "SavingsGoals", "Bills", "Debts", "Assets", "Renewals",
                         "Owed", "SettleUp", "Classifications", "Rules", "Calendar"
                     ],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(LinksUnder(cut, "Planning")).IsEquivalentTo(["Forecast", "PaydayAllocation"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(LinksUnder(cut, "Insights"))

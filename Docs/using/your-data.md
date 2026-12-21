@@ -21,6 +21,7 @@ A zip with a file for each kind of data:
 - the files you imported, in `imports.json`
 - your bills, budgets and money moved between them, debts and savings goals
 - your assets, with every value you gave them and, for an ISA, what you paid in from elsewhere each tax year
+- your renewals, with when each was due and renewed before
 - the current tax year, with your ISA allowance and Personal Savings Allowance
 - your rules, tags and their groups, your needs, wants and savings split, places you renamed, money you expect
   back, calendar events and saved views
@@ -35,12 +36,12 @@ Press **Download backup**. Only you can make a backup of your data, signed in on
 
 ### Documents
 
-The photos and PDFs kept with your transactions are left out unless you turn on **Include documents**. They can make
+The photos and PDFs kept with your transactions and renewals are left out unless you turn on **Include documents**. They can make
 the backup much bigger. See [Documents](documents.md).
 
 With it on, the backup also has
-- `documents.json`, listing each document with the transaction it's kept with, what kind it is, its file name and
-  where its file is in the zip
+- `documents.json`, listing each document with the transaction or renewal it's kept with, what kind it is, its file
+  name and where its file is in the zip
 - a `documents` folder with each file exactly as it was added, under its own name, for example `documents/till.jpg`.
   When two have the same name, the later ones are numbered, for example `documents/till (2).jpg`
 

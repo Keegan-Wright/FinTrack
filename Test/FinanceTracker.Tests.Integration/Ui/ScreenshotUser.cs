@@ -12,6 +12,7 @@ using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Infrastructure;
@@ -183,6 +184,49 @@ public static class ScreenshotUser
         insuranceBill.LinkSavingsGoal(await context.SavingsGoals.SingleAsync(x => x.Id == goalId), today);
         Bill raised = await context.Bills.SingleAsync(x => x.Id == raisedId);
         raised.RebuildPriceHistory([new BillPriceChange(today.AddMonths(-4), 29.50m, 32m, FromPastPayments: true)]);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// The car, with its insurance paid by its bill and due soon, its MOT and service, and a passport and a mortgage
+    /// deal further off.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="now">The time the screenshot is for.</param>
+    /// <param name="dbContextFactory">Makes the context the renewals are saved through.</param>
+    public static async Task RenewalsAsync(TestingScenario scenario, string username, DateTime now,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        Guid carId = await CarAsync(scenario, username, now, dbContextFactory);
+        DateOnly today = DateOnly.FromDateTime(now);
+        Guid userId = scenario.UserMappings[username];
+
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        Asset car = await context.Assets.SingleAsync(x => x.Id == carId);
+        Bill cover = await context.Bills.SingleAsync(x => x.Id == scenario.BillMappings["Car cover"]);
+
+        Renewal insurance = new(userId, "Car insurance", RenewalKind.Insurance, today.AddDays(18));
+        insurance.Describe("Example Insurer", "POL-0000", "Both drivers named");
+        insurance.PaidBy(cover);
+        insurance.For(car);
+
+        Renewal mot = new(userId, "MOT", RenewalKind.Mot, today.AddMonths(5));
+        mot.Describe("Example Garage", null, null);
+        mot.For(car);
+
+        Renewal service = new(userId, "Car service", RenewalKind.Service, today.AddMonths(5).AddDays(7));
+        service.Describe("Example Garage", null, null);
+        service.For(car);
+
+        Renewal mortgage = new(userId, "Mortgage deal", RenewalKind.Mortgage, today.AddMonths(14));
+        mortgage.Describe("Example Bank", null, "Five year fix");
+        mortgage.Schedule(today.AddMonths(14), 60, 120);
+
+        Renewal passport = new(userId, "Passport", RenewalKind.Passport, today.AddYears(6));
+        passport.Schedule(today.AddYears(6), 120, 180);
+
+        context.Renewals.AddRange(insurance, mot, service, mortgage, passport);
         await context.SaveChangesAsync();
     }
 

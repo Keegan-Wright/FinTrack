@@ -607,6 +607,31 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task Renewals_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the renewals docs, car insurance due soon and the rest later
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        await ScreenshotUser.RenewalsAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Renewals");
+        await page.GetByText("Coming up").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"renewals-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task SpendingCalendar_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the spending insights docs, the seeded history's last three months

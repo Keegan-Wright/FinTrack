@@ -81,6 +81,11 @@ internal static class ToolLinks
     public const string Assets = "/Assets";
 
     /// <summary>
+    /// The renewals page.
+    /// </summary>
+    public const string Renewals = "/Renewals";
+
+    /// <summary>
     /// The savings goals page.
     /// </summary>
     public const string SavingsGoals = "/SavingsGoals";
@@ -141,7 +146,8 @@ internal static class ToolLinks
     public static IReadOnlyList<string> All { get; } =
     [
         Transactions, ReportOverTime, ReportByTag, ReportByAccount, ReportTrends, ReportCompare, ReportGroups,
-        ReportPlaces, ReportInflation, ReportCalendar, Accounts, Budgets, Bills, Debts, Assets, SavingsGoals,
-        NetWorth, NetWorthAhead, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed, SettleUp, Dashboard
+        ReportPlaces, ReportInflation, ReportCalendar, Accounts, Budgets, Bills, Debts, Assets, Renewals,
+        SavingsGoals, NetWorth, NetWorthAhead, Calendar, NewRule, Rules, PaydayAllocation, Forecast, MoneyOwed,
+        SettleUp, Dashboard
     ];
 }

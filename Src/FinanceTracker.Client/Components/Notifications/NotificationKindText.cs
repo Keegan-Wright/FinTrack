@@ -107,7 +107,7 @@ public static class NotificationKindText
         NotificationKind.ReturnWindowCloses => Icons.Material.Outlined.AssignmentReturn,
         NotificationKind.WarrantyEnds => Icons.Material.Outlined.VerifiedUser,
         NotificationKind.BackupFailed => Icons.Material.Outlined.Backup,
-        NotificationKind.RenewalDue => Icons.Material.Outlined.EventRepeat,
+        NotificationKind.RenewalDue => Icons.Material.Outlined.Autorenew,
         _ => Icons.Material.Outlined.Notifications
     };
 }

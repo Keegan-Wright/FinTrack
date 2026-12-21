@@ -6,6 +6,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Layout;
 using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ namespace FinanceTracker.Tests.Unit.Client.Debug;
 public class DebugPageTests : ComponentTestBase
 {
     private readonly IImportsService _importsService = Substitute.For<IImportsService>();
+    private readonly IRenewalsService _renewalsService = Substitute.For<IRenewalsService>();
     private readonly ApplicationState _applicationState = new();
 
     public DebugPageTests()
@@ -28,6 +30,12 @@ public class DebugPageTests : ComponentTestBase
         AddAuthorization().SetAuthorized("someone");
         Services.AddSingleton(_importsService);
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(_renewalsService);
+        _renewalsService.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+
+        Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 2, 12, 0, 0,
+            DateTimeKind.Utc)));
+
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -97,6 +105,52 @@ public class DebugPageTests : ComponentTestBase
         // Assert
         await Assert.That(menu.FindAll("a.mud-nav-link").Select(static x => x.GetAttribute("href")))
             .Contains("Debug");
+    }
+
+    [Test]
+    public async Task AddTestRenewals_AddsEachMarkedSoTheyCanBeRemoved()
+    {
+        // Arrange
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Act
+        await Button(cut, "Add test renewals").ClickAsync(new());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _renewalsService.Received(6).AddRenewalAsync(Arg.Is<SaveRenewal>(x => x.Notes == "Test renewal"),
+                Arg.Any<CancellationToken>());
+
+            await _renewalsService.Received(1).AddRenewalAsync(
+                Arg.Is<SaveRenewal>(x => x.Kind == RenewalKind.Mot && x.RenewsOn == new DateOnly(2026, 10, 30)),
+                Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task RemoveTestRenewals_DeletesOnlyTheTestOnes()
+    {
+        // Arrange
+        Renewal test = new() { Id = Guid.NewGuid(), Name = "MOT", Notes = "Test renewal" };
+        Renewal own = new() { Id = Guid.NewGuid(), Name = "Car insurance", Notes = "Both drivers" };
+        _renewalsService.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([test, own]);
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        Render<MudSnackbarProvider>();
+        IRenderedComponent<DebugPage> cut = RenderPage();
+        Task removing = Button(cut, "Remove test renewals").ClickAsync(new());
+
+        // Act
+        await RowMenu.ConfirmAsync(dialogs, "Remove");
+        await removing.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _renewalsService.Received(1).DeleteRenewalAsync(test.Id, Arg.Any<CancellationToken>());
+            await _renewalsService.DidNotReceive().DeleteRenewalAsync(own.Id, Arg.Any<CancellationToken>());
+        }
     }
 
     private static PastImport Copy(int transactions) => Import(TestHistory.FileName, transactions);

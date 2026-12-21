@@ -31,6 +31,8 @@ public static class AppPages
             ["subscriptions", "yearly costs", "direct debits"]),
         new("Debts", "Debts", Icons.Material.Outlined.CreditScore, NavMenu.MoneySection, ["loans", "cards"]),
         new("Assets", "Assets", Icons.Material.Outlined.Home, NavMenu.MoneySection, ["house", "mortgage", "car"]),
+        new("Renewals", "Renewals", Icons.Material.Outlined.Autorenew, NavMenu.MoneySection,
+            ["insurance", "mot", "passport", "policies"]),
         new("Owed to you", "Owed", Icons.Material.Outlined.CurrencyExchange, NavMenu.MoneySection,
             ["money back", "refunds"]),
         new("Settle up", "SettleUp", Icons.Material.Outlined.Balance, NavMenu.MoneySection, ["household", "split"]),

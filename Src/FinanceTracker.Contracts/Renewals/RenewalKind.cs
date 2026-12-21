@@ -38,5 +38,15 @@ public enum RenewalKind
     /// <summary>
     /// Anything else with a date to renew by.
     /// </summary>
-    Other = 6
+    Other = 6,
+
+    /// <summary>
+    /// A service due by a date, e.g. a car's or a boiler's.
+    /// </summary>
+    Service = 7,
+
+    /// <summary>
+    /// A mortgage deal ending, time to find the next before it moves onto the lender's standard rate.
+    /// </summary>
+    Mortgage = 8
 }

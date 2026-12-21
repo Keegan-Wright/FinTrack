@@ -1,12 +1,16 @@
 @page "/Debug"
 @* Test data for the signed in user only. The test history copies the user's own history
- back for testing reports that compare years (IImportsService). *@
+ back for testing reports that compare years (IImportsService). Test renewals add a few renewals due at different
+ times, for the renewals page, its reminders and the calendar (IRenewalsService). *@
 @using FinanceTracker.Contracts.Imports
+@using FinanceTracker.Contracts.Renewals
 @using Microsoft.AspNetCore.Authorization
 @using Severity = MudBlazor.Severity
 @inherits PageComponent
 @attribute [Authorize]
 @inject IImportsService ImportsService
+@inject IRenewalsService RenewalsService
+@inject TimeProvider TimeProvider
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
@@ -41,6 +45,29 @@
             </div>
         </ChildContent>
     </Section>
+
+    <Section Title="Test renewals" Caption="A few renewals due at different times, for the renewals page and reminders">
+        <ChildContent>
+            <div class="ft-stack">
+                <MudText Typo="Typo.body2">
+                    Adds car insurance due soon, an MOT that's passed, a car service, a mortgage deal, a TV licence
+                    and a passport, each with the note @TestRenewalNote so they can be removed again.
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@TestRenewalsText</MudText>
+                <div class="d-flex flex-wrap gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Autorenew" OnClick="@AddRenewalsAsync">
+                        Add test renewals
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Undo" Disabled="@(TestRenewals.Count == 0)"
+                               OnClick="@RemoveRenewalsAsync">
+                        Remove test renewals
+                    </MudButton>
+                </div>
+            </div>
+        </ChildContent>
+    </Section>
 </div>
 
 @code {
@@ -50,6 +77,46 @@
     /// </summary>
     [PersistentState]
     public List<PastImport>? Imports { get; set; }
+
+    /// <summary>
+    /// The user's renewals, to find the test ones among.
+    /// </summary>
+    [PersistentState]
+    public List<Renewal>? Renewals { get; set; }
+
+    /// <summary>
+    /// The note each test renewal has, so they're told apart from the user's own.
+    /// </summary>
+    private const string TestRenewalNote = "Test renewal";
+
+    /// <summary>
+    /// The test renewals there are now.
+    /// </summary>
+    private List<Renewal> TestRenewals =>
+        Renewals?.Where(static x => x.Notes == TestRenewalNote && x.SharedBy is null).ToList() ?? [];
+
+    /// <summary>
+    /// How many test renewals there are, or that there are none.
+    /// </summary>
+    private string TestRenewalsText
+    {
+        get
+        {
+            int count = TestRenewals.Count;
+
+            if (count == 0)
+            {
+                return "No test renewals yet.";
+            }
+
+            return count == 1 ? "1 test renewal." : $"{count} test renewals.";
+        }
+    }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
 
     /// <summary>
     /// The test history's copies, one an account.
@@ -80,6 +147,121 @@
     {
         await base.OnInitializedAsync();
         Imports = await LoadOnceAsync(Imports, "Loading your imports", ImportsService.GetImportsAsync);
+        Renewals = await LoadOnceAsync(Renewals, "Loading your renewals", RenewalsService.GetRenewalsAsync);
+    }
+
+    /// <summary>
+    /// Adds the test renewals, then shows how many there are.
+    /// </summary>
+    private async Task AddRenewalsAsync()
+    {
+        SetLoadingState(true, "Adding test renewals");
+
+        try
+        {
+            foreach (SaveRenewal renewal in SampleRenewals())
+            {
+                await RenewalsService.AddRenewalAsync(renewal, PageCancellation);
+            }
+
+            Snackbar.Add("Test renewals added", Severity.Success);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't add all the test renewals, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadRenewalsAsync();
+    }
+
+    /// <summary>
+    /// Deletes the test renewals once the user says so.
+    /// </summary>
+    private async Task RemoveRenewalsAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove the test renewals?",
+            "Each one goes, with any documents you've added to them since.", yesText: "Remove",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        SetLoadingState(true, "Removing test renewals");
+
+        try
+        {
+            foreach (Renewal renewal in TestRenewals)
+            {
+                await RenewalsService.DeleteRenewalAsync(renewal.Id, PageCancellation);
+            }
+
+            Snackbar.Add("Test renewals removed", Severity.Success);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't remove all the test renewals, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadRenewalsAsync();
+    }
+
+    /// <summary>
+    /// The test renewals, due at different times from today.
+    /// </summary>
+    private IEnumerable<SaveRenewal> SampleRenewals()
+    {
+        yield return Sample("Car insurance", RenewalKind.Insurance, Today.AddDays(20), 12, 30, "Example Insurer");
+        yield return Sample("MOT", RenewalKind.Mot, Today.AddDays(-3), 12, 30, "Example Garage");
+        yield return Sample("Car service", RenewalKind.Service, Today.AddMonths(4), 12, 30, "Example Garage");
+        yield return Sample("Mortgage deal", RenewalKind.Mortgage, Today.AddMonths(8), 60, 120, "Example Bank");
+        yield return Sample("TV licence", RenewalKind.TvLicence, Today.AddMonths(11), 12, 30, null);
+        yield return Sample("Passport", RenewalKind.Passport, Today.AddYears(5), 120, 180, null);
+    }
+
+    /// <summary>
+    /// One test renewal.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="kind">What it is.</param>
+    /// <param name="renewsOn">When it's due.</param>
+    /// <param name="months">How many months it runs.</param>
+    /// <param name="days">How many days ahead the user is reminded.</param>
+    /// <param name="provider">Who it's with, null for nobody.</param>
+    private static SaveRenewal Sample(string name, RenewalKind kind, DateOnly renewsOn, int months, int days,
+        string? provider) => new()
+    {
+        Name = name,
+        Kind = kind,
+        Provider = provider,
+        RenewsOn = renewsOn,
+        RenewEveryMonths = months,
+        RemindDaysBefore = days,
+        Notes = TestRenewalNote
+    };
+
+    /// <summary>
+    /// Loads the user's renewals again after adding or removing.
+    /// </summary>
+    private async Task ReloadRenewalsAsync()
+    {
+        try
+        {
+            Renewals = await RenewalsService.GetRenewalsAsync(PageCancellation);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't load your renewals, reload the page to see them", Severity.Warning);
+        }
     }
 
     /// <summary>

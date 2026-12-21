@@ -1,0 +1,60 @@
+@* Marks a renewal as renewed. The day it was renewed goes into its history with the date it was due, and the date
+   moves on by how long it runs. *@
+@using FinanceTracker.Contracts.Renewals
+
+<DialogBase TResponse="RenewRenewal" Title="@($"Renew {Renewal.Name}")" ResponseConstructor="BuildResponseModel">
+    <Content>
+        <div class="ft-renew-form">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                It was due @RenewalText.Day(Renewal.RenewsOn). It'll next be due
+                @RenewalText.Day(Renewal.RenewsOn.AddMonths(Renewal.RenewEveryMonths)).
+            </MudText>
+            <MudDatePicker @bind-Date="_renewedOn" Label="Renewed on" MaxDate="@TodayAsDateTime"
+                           HelperText="Kept in its history with the date it was due"/>
+            @if (_missing)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">Choose when it was renewed</MudText>
+            }
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The renewal.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Renewal Renewal { get; set; }
+
+    /// <summary>
+    /// Today where the user is, the day it was renewed unless they choose another and the latest it can be.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    private DateTime? _renewedOn;
+    private bool _missing;
+
+    /// <summary>
+    /// Today, as the date picker takes it.
+    /// </summary>
+    private DateTime TodayAsDateTime => Today.ToDateTime(TimeOnly.MinValue);
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _renewedOn = TodayAsDateTime;
+
+    /// <summary>
+    /// Gives what the dialog closes with, null to keep it open when no day is chosen.
+    /// </summary>
+    private Task<RenewRenewal?> BuildResponseModel()
+    {
+        _missing = _renewedOn is null;
+
+        if (_renewedOn is not { } renewedOn)
+        {
+            return Task.FromResult<RenewRenewal?>(null);
+        }
+
+        return Task.FromResult<RenewRenewal?>(new RenewRenewal { RenewedOn = DateOnly.FromDateTime(renewedOn) });
+    }
+
+}

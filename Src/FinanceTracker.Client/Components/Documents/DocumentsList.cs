@@ -1,5 +1,6 @@
 using System.Globalization;
 using FinanceTracker.Contracts.Documents;
+using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Transactions;
 
 namespace FinanceTracker.Client.Components.Documents;
@@ -95,6 +96,71 @@ public static class DocumentsList
     }
 
     /// <summary>
+    /// The renewals with documents of <paramref name="kinds"/>, all of them when none are chosen, whose name, who
+    /// it's with or documents mention <paramref name="search"/>.
+    /// </summary>
+    /// <param name="documented">The renewals with their documents.</param>
+    /// <param name="kinds">The kinds of document to show, none for every kind.</param>
+    /// <param name="search">What to look for, nothing for everything.</param>
+    public static List<DocumentedRenewal> Filter(IEnumerable<DocumentedRenewal> documented,
+        IReadOnlyCollection<DocumentKind> kinds, string? search)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+
+        IEnumerable<DocumentedRenewal> shown = documented;
+
+        if (kinds.Count > 0)
+        {
+            shown = shown.Where(x => x.Documents.Any(document => kinds.Contains(document.Kind)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string term = search.Trim();
+            shown = shown.Where(x => Mentions(x, term));
+        }
+
+        return shown.ToList();
+    }
+
+    /// <summary>
+    /// Whether a renewal's name, who it's with, or its documents' names or text mention <paramref name="term"/>.
+    /// </summary>
+    /// <param name="documented">The renewal with its documents.</param>
+    /// <param name="term">What to look for.</param>
+    private static bool Mentions(DocumentedRenewal documented, string term)
+    {
+        CompareInfo compare = CultureInfo.CurrentCulture.CompareInfo;
+        Renewal renewal = documented.Renewal;
+
+        if (compare.IndexOf(renewal.Name, term, CompareOptions.IgnoreCase) >= 0)
+        {
+            return true;
+        }
+
+        if (renewal.Provider is not null && compare.IndexOf(renewal.Provider, term, CompareOptions.IgnoreCase) >= 0)
+        {
+            return true;
+        }
+
+        return MentionedIn(documented.Documents, term);
+    }
+
+    /// <summary>
+    /// Whether any of <paramref name="documents"/> names or reads <paramref name="term"/>.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="term">What to look for.</param>
+    private static bool MentionedIn(IEnumerable<Document> documents, string term)
+    {
+        CompareInfo compare = CultureInfo.CurrentCulture.CompareInfo;
+
+        return documents.Any(x => compare.IndexOf(x.FileName, term, CompareOptions.IgnoreCase) >= 0
+                                  || (x.Text is not null
+                                      && compare.IndexOf(x.Text, term, CompareOptions.IgnoreCase) >= 0));
+    }
+
+    /// <summary>
     /// Whether <paramref name="term"/> is in the transaction's description, or one of its documents' names or the text
     /// read from it.
     /// </summary>
@@ -108,8 +174,6 @@ public static class DocumentsList
             return true;
         }
 
-        return documented.Documents.Any(x => compare.IndexOf(x.FileName, term, CompareOptions.IgnoreCase) >= 0
-                                             || (x.Text is not null
-                                                 && compare.IndexOf(x.Text, term, CompareOptions.IgnoreCase) >= 0));
+        return MentionedIn(documented.Documents, term);
     }
 }

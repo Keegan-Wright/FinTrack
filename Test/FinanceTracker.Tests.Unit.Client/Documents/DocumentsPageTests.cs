@@ -21,6 +21,9 @@ public class DocumentsPageTests : ComponentTestBase
     public DocumentsPageTests()
     {
         Services.AddSingleton(_documentsService);
+        IRenewalsService renewals = Substitute.For<IRenewalsService>();
+        renewals.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        Services.AddSingleton(renewals);
         Services.AddSingleton(_transactionsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
