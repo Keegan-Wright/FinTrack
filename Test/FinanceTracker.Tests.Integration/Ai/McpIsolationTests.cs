@@ -8,6 +8,7 @@ using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.NetWorth;
+using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
@@ -268,7 +269,14 @@ public class McpIsolationTests : McpTestBase
 
     private static bool IsOf(string text, string mark, decimal amount) =>
         text.Contains(mark, StringComparison.OrdinalIgnoreCase)
-        || text.Contains(Written(amount), StringComparison.Ordinal);
+        || text.Contains(Written(amount), StringComparison.Ordinal)
+        || text.Contains($"\"middle\": {Written(NetWorthToday(amount))}", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The user's net worth today in whole pounds, their balance and their car, as the projection starts from it.
+    /// </summary>
+    /// <param name="amount">The user's amount, both their balance and their car's value.</param>
+    private static decimal NetWorthToday(decimal amount) => Math.Round(amount * 2, MidpointRounding.AwayFromZero);
 
     private static string Written(decimal amount) =>
         amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -331,6 +339,11 @@ public class McpIsolationTests : McpTestBase
         context.BalanceSnapshots.Add(snapshot);
         context.Assets.Add(new Asset(user.UserId, $"{mark} car", AssetKind.Vehicle, amount, Today.AddDays(-30), null));
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user.UserId, Today.AddDays(-1), [snapshot]));
+
+        // A birth month, so the projection runs and names the user's debt paid off on the way
+        ProjectionSettings projection = new(user.UserId);
+        projection.ChangeAges(Today.AddYears(-40), ProjectionSettings.DefaultTargetAge);
+        context.ProjectionSettings.Add(projection);
 
         PaydayAllocation allocation = new(user.UserId, Scenario.AccountMappings[account], AllocationBasis.FixedAmount,
             amount);
