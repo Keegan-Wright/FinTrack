@@ -1,0 +1,12 @@
+.ft-projection-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Two growth rates a row, one on a phone */
+.ft-projection-settings__rates {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px 16px;
+}

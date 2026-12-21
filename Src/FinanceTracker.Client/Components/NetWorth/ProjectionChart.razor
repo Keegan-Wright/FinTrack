@@ -1,0 +1,152 @@
+@* Projected net worth by age, a line at the chosen growth over a shaded band from growth 2 points lower to 2 points
+   higher. With a home, a dashed line leaves it and its mortgages out. *@
+@using ApexCharts
+@using FinanceTracker.Contracts.NetWorth
+
+@* Keyed on the options, which are rebuilt for new data or a dark mode toggle, so the chart redraws with them *@
+<LoadingFrame Loading="@(!_drawn)" Message="Charting what's ahead" MinHeight="@Height">
+    <ApexChart @key="_options" TItem="ProjectionPoint" Options="@_options" Height="@Height"
+               OnRendered="@(() => _drawn = true)">
+        <ApexRangeAreaSeries TItem="ProjectionPoint" Items="@Points" Name="Range"
+                             XValue="@(static p => (decimal)p.Age)"
+                             Top="@(static p => p.High)" Bottom="@(static p => p.Low)"/>
+        <ApexPointSeries TItem="ProjectionPoint" Items="@Points" Name="Net worth" SeriesType="SeriesType.Line"
+                         XValue="@(static p => (decimal)p.Age)"
+                         YValue="@(static p => p.Middle)"/>
+        @if (HasHome)
+        {
+            <ApexPointSeries TItem="ProjectionPoint" Items="@Points" Name="Without your home"
+                             SeriesType="SeriesType.Line"
+                             XValue="@(static p => (decimal)p.Age)"
+                             YValue="@(static p => p.WithoutHome)"/>
+        }
+    </ApexChart>
+</LoadingFrame>
+
+@code {
+
+    /// <summary>
+    /// The most age labels on the axis.
+    /// </summary>
+    private const int MaxAxisLabels = 10;
+
+    /// <summary>
+    /// The most age labels on a phone's axis.
+    /// </summary>
+    private const int MaxPhoneAxisLabels = 5;
+
+    /// <summary>
+    /// How see-through the band is.
+    /// </summary>
+    private const double BandOpacity = 0.2;
+
+    /// <summary>
+    /// A JavaScript formatter writing an age as whole years, as the axis puts its ticks between points.
+    /// </summary>
+    private const string WholeYears = "function (value) { return Math.round(value); }";
+
+    /// <summary>
+    /// Whether the dark theme is on.
+    /// </summary>
+    [CascadingParameter(Name = "IsDarkMode")]
+    public bool IsDarkMode { get; set; }
+
+    /// <summary>
+    /// Today, each year after and the end, oldest first.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<ProjectionPoint> Points { get; set; }
+
+    /// <summary>
+    /// Whether a home is counted, so the line without it is drawn too.
+    /// </summary>
+    [Parameter] public bool HasHome { get; set; }
+
+    /// <summary>
+    /// The chart's height in pixels.
+    /// </summary>
+    [Parameter] public int Height { get; set; } = 320;
+
+    private ApexChartOptions<ProjectionPoint> _options = new();
+    private IReadOnlyList<ProjectionPoint>? _builtFrom;
+    private bool? _optionsDarkMode;
+    private bool? _optionsHasHome;
+    private bool _drawn;
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_builtFrom, Points) && _optionsDarkMode == IsDarkMode && _optionsHasHome == HasHome)
+        {
+            return;
+        }
+
+        _builtFrom = Points;
+        _optionsDarkMode = IsDarkMode;
+        _optionsHasHome = HasHome;
+        _options = CreateOptions();
+        _drawn = false;
+    }
+
+    /// <summary>
+    /// The chart's options. The band and its line share the neutral money colour, the line without the home is
+    /// dashed in the secondary text colour.
+    /// </summary>
+    private ApexChartOptions<ProjectionPoint> CreateOptions()
+    {
+        ApexChartOptions<ProjectionPoint> options = ChartDefaults.Create<ProjectionPoint>(IsDarkMode);
+        string colour = ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode);
+        string secondary = IsDarkMode ? DarkPalette.TextSecondary : LightPalette.TextSecondary;
+        options.Colors = [colour, colour, secondary];
+        options.Fill = new Fill { Opacity = new List<double> { BandOpacity, 1, 1 } };
+
+        options.Stroke = new Stroke
+        {
+            Width = new List<double> { 0, 2, 2 },
+            Curve = Curve.Straight,
+            DashArray = new List<double> { 0, 0, 4 }
+        };
+
+        options.Markers = new Markers { Size = 0 };
+
+        options.Legend = new Legend
+        {
+            Show = HasHome,
+            Position = LegendPosition.Top,
+            HorizontalAlign = ApexCharts.Align.Right
+        };
+
+        options.Xaxis = new XAxis
+        {
+            Type = XAxisType.Numeric,
+            TickAmount = Math.Min(Points.Count, MaxAxisLabels),
+            Title = new AxisTitle { Text = "Age" },
+            Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true, Formatter = WholeYears }
+        };
+
+        options.Responsive =
+        [
+            new Responsive<ProjectionPoint>
+            {
+                Breakpoint = ChartDefaults.PhoneBreakpoint,
+                Options = new ApexChartOptions<ProjectionPoint>
+                {
+                    Xaxis = new XAxis
+                    {
+                        Type = XAxisType.Numeric,
+                        TickAmount = Math.Min(Points.Count, MaxPhoneAxisLabels),
+                        Title = new AxisTitle { Text = "Age" },
+                        Labels = new XAxisLabels
+                        {
+                            Rotate = 0,
+                            HideOverlappingLabels = true,
+                            Formatter = WholeYears
+                        }
+                    }
+                }
+            }
+        ];
+
+        return options;
+    }
+
+}

@@ -1,0 +1,158 @@
+@* What the net worth projection assumes. When the user was born and the age it runs to, inflation, what they save,
+   and how each kind of asset grows. A growth left empty follows inflation, so it holds its value. *@
+@using System.Globalization
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.NetWorth
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@inject IValidator<ProjectionSettings> Validator
+@inject TimeProvider TimeProvider
+
+<DialogBase TResponse="ProjectionSettings" Title="What it assumes" ResponseConstructor="BuildResponse">
+    <Content>
+        <MudForm @ref="_form" Model="@_model">
+            <div class="ft-projection-settings">
+                <MudDatePicker @bind-Date="_bornIn" For="@(() => _bornIn)" Label="Month you were born"
+                               OpenTo="OpenTo.Year" FixDay="1" DateFormat="MMMM yyyy" MaxDate="@Today"
+                               HelperText="Your age comes from it, only the month is kept"/>
+                @if (_bornInError is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@_bornInError</MudText>
+                }
+
+                <MudNumericField T="int" @bind-Value="_model.TargetAge" For="@(() => _model.TargetAge)"
+                                 Label="Up to the age of" Min="@ProjectionSettingsValidator.YoungestTargetAge"
+                                 Max="@ProjectionSettingsValidator.OldestTargetAge"
+                                 HelperText="When it ends, e.g. when you'd like to stop work"
+                                 Validation="@(Validator.ValidateValue(_model, nameof(ProjectionSettings.TargetAge)))"/>
+
+                <MudTextField T="decimal?" @bind-Value="_model.MonthlySaving" For="@(() => _model.MonthlySaving)"
+                              Label="Saved a month" InputMode="@(InputMode.@decimal)" Clearable="true"
+                              Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                              HelperText="@ProjectionText.SavingHelp(Projection)"
+                              Validation="@(Validator.ValidateValue(_model,
+                                              nameof(ProjectionSettings.MonthlySaving)))"/>
+
+                <MudSwitch T="bool" @bind-Value="_model.AddFreedPayments" For="@(() => _model.AddFreedPayments)"
+                           Color="Color.Primary" Label="Save a debt's payments once it's paid off"/>
+
+                <MudTextField T="decimal" @bind-Value="_model.Inflation" For="@(() => _model.Inflation)"
+                              Label="Inflation a year" InputMode="@(InputMode.@decimal)"
+                              Adornment="Adornment.End" AdornmentText="%"
+                              HelperText="Taken off, so every figure is in today's money"
+                              Validation="@(Validator.ValidateValue(_model, nameof(ProjectionSettings.Inflation)))"/>
+
+                <div>
+                    <MudText Typo="Typo.subtitle2">Growth a year, before inflation</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Left empty, it keeps up with inflation. Something losing value, like a car, can go below 0.
+                    </MudText>
+                </div>
+                <div class="ft-projection-settings__rates">
+                    @foreach (ProjectionGrowthRate rate in _model.GrowthRates)
+                    {
+                        <MudTextField T="decimal?" @bind-Value="rate.Rate" For="@(() => rate.Rate)"
+                                      Label="@ProjectionText.RateLabel(rate.Kind)" InputMode="@(InputMode.@decimal)"
+                                      Clearable="true" Adornment="Adornment.End" AdornmentText="%"
+                                      Placeholder="Follows inflation"
+                                      Validation="@(new Func<decimal?, string?>(RateError))"/>
+                    }
+                </div>
+            </div>
+        </MudForm>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The projection now, its settings to start from.
+    /// </summary>
+    [Parameter] [EditorRequired] public required NetWorthProjection Projection { get; set; }
+
+    private ProjectionSettings _model = new();
+    private DateTime? _bornIn;
+    private string? _bornInError;
+    private MudForm _form = null!;
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Today where the user is, the latest month they can have been born.
+    /// </summary>
+    private DateTime Today => TimeProvider.GetLocalNow().Date;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        ProjectionSettings settings = Projection.Settings;
+
+        _model = new ProjectionSettings
+        {
+            BornIn = settings.BornIn,
+            TargetAge = settings.TargetAge,
+            Inflation = settings.Inflation,
+            MonthlySaving = settings.MonthlySaving,
+            AddFreedPayments = settings.AddFreedPayments,
+            GrowthRates = Enum.GetValues<AssetKind>()
+                .Select(x => new ProjectionGrowthRate
+                {
+                    Kind = x,
+                    Rate = settings.GrowthRates.FirstOrDefault(rate => rate.Kind == x)?.Rate
+                })
+                .ToList()
+        };
+
+        _bornIn = settings.BornIn?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    /// <summary>
+    /// What a growth rate's wrong with, null when it's fine.
+    /// </summary>
+    /// <param name="rate">The rate, null to follow inflation.</param>
+    private static string? RateError(decimal? rate)
+    {
+        if (rate is not { } value)
+        {
+            return null;
+        }
+
+        if (value < ProjectionSettingsValidator.LowestRate || value > ProjectionSettingsValidator.HighestRate)
+        {
+            return $"Growth goes from {ProjectionSettingsValidator.LowestRate}% to " +
+                   $"{ProjectionSettingsValidator.HighestRate}%";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The settings once they're valid, null to keep the dialog open. The month born is needed.
+    /// </summary>
+    private async Task<ProjectionSettings?> BuildResponse()
+    {
+        _bornInError = null;
+        _model.BornIn = _bornIn is { } bornIn ? DateOnly.FromDateTime(bornIn) : null;
+
+        await _form.ValidateAsync();
+
+        if (_model.BornIn is null)
+        {
+            _bornInError = "Choose the month you were born";
+
+            return null;
+        }
+
+        if (!_form.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}
