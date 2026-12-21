@@ -61,6 +61,13 @@ public static class ExportEndpoints
                         cancellationToken),
                     "application/pdf", ExportFileNames.YearReview(year, taxYear == true)));
 
+            // The net worth as a PDF, GET net-worth?from=2026-06-21 for the range chosen, see
+            // IExportsService.WriteNetWorthAsync
+            exports.MapGet("net-worth", (DateOnly? from, IExportsService exportsService, TimeProvider timeProvider,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Stream(stream => exportsService.WriteNetWorthAsync(from, stream, cancellationToken),
+                    "application/pdf", ExportFileNames.NetWorth(timeProvider.GetLocalNow())));
+
             // The net worth projection as a PDF, GET projection?extraMonthlySaving=200&yearsLater=2 with a what if
             exports.MapGet("projection", Results<PushStreamHttpResult, ProblemHttpResult> (
                     IExportsService exportsService, TimeProvider timeProvider, CancellationToken cancellationToken,

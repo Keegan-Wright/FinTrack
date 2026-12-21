@@ -6,6 +6,7 @@
    chooses. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.NetWorth
+@using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.Money
 @using FinanceTracker.Contracts.NetWorth
 @using Microsoft.AspNetCore.Authorization
@@ -16,6 +17,7 @@
 @inject TimeProvider TimeProvider
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
+@inject IExportsService ExportsService
 
 <PageTitle>FinTrack - Net worth</PageTitle>
 <PageHeader Title="Net worth" Subtitle="What you have, less what you owe">
@@ -32,6 +34,12 @@
             </MudToggleGroup>
         }
     </Actions>
+    <FileActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.PictureAsPdf"
+                   Disabled="@(!_lookingAhead && Latest is null)" OnClick="@ExportAsync">Export PDF
+        </MudButton>
+    </FileActions>
     <ChildContent>
         @* Tabs as links, each with its own address *@
         <MudTabs Elevation="0" Rounded="true" Color="Color.Transparent" SliderColor="Color.Primary"
@@ -46,7 +54,7 @@
 @if (_lookingAhead)
 {
     <div class="ft-stack">
-        <LookingAhead/>
+        <LookingAhead WhatIfChanged="@(whatIf => _whatIf = whatIf)"/>
     </div>
 }
 else
@@ -162,6 +170,7 @@ else
 
     private int _months = 6;
     private bool _lookingAhead;
+    private ProjectionWhatIf _whatIf = ProjectionWhatIf.None;
     private NetWorthHistory? _pointsFrom;
     private IReadOnlyList<BalancePoint> _points = [];
 
@@ -236,6 +245,39 @@ else
         }
 
         NavigationManager.NavigateTo(lookingAhead ? $"NetWorth/{AheadSlug}" : "NetWorth");
+    }
+
+    /// <summary>
+    /// Saves the tab as a PDF. Over time for the range chosen, Looking ahead with the what if shown.
+    /// </summary>
+    private async Task ExportAsync()
+    {
+        DateTimeOffset now = TimeProvider.GetLocalNow();
+        SetLoadingState(true, "Making your PDF");
+
+        try
+        {
+            if (_lookingAhead)
+            {
+                ProjectionWhatIf whatIf = _whatIf;
+
+                await SaveFileAsync(ExportFileNames.Projection(now), "application/pdf",
+                    (file, cancellationToken) => ExportsService.WriteProjectionAsync(whatIf, file, cancellationToken),
+                    "Couldn't make your PDF, try again");
+
+                return;
+            }
+
+            DateOnly? from = From(_months);
+
+            await SaveFileAsync(ExportFileNames.NetWorth(now), "application/pdf",
+                (file, cancellationToken) => ExportsService.WriteNetWorthAsync(from, file, cancellationToken),
+                "Couldn't make your PDF, try again");
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
     }
 
     /// <summary>

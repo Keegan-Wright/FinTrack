@@ -75,5 +75,9 @@ It's an estimate, not a prediction. It leaves out tax, pension rules and the ups
 
 ## A PDF
 
-Press **Export PDF** beside **What it assumes** for the figures, every 5 years to the age you chose, what it assumes
-and the debts paid off. A what if you're trying goes into the PDF too.
+Press **Export PDF** for a PDF of the tab you're on.
+
+- **Looking ahead.** The figures, every 5 years to the age you chose, what it assumes and the debts paid off. A what
+  if you're trying goes into the PDF too.
+- **Over time.** Today's net worth and how it's changed, its value at the end of each month over the range you chose,
+  and what makes it up.

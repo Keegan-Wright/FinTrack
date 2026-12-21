@@ -41,7 +41,7 @@ public sealed class ExportsService : IExportsService
     /// <param name="statementPeriods">Works out the statement's months.</param>
     /// <param name="reportDocumentBuilder">Builds the report's PDF.</param>
     /// <param name="reviewService">Gives the monthly review.</param>
-    /// <param name="netWorthService">Gives the net worth projection.</param>
+    /// <param name="netWorthService">Gives the net worth and its projection.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="logger">Its logger.</param>
@@ -132,6 +132,19 @@ public sealed class ExportsService : IExportsService
         byte[] pdf = new ReviewDocument(review, _timeProvider.Today, _timeProvider.LocalTimeZone).GeneratePdf();
         await destination.WriteAsync(pdf, cancellationToken);
         _logger.LogExported(_currentUser.UserId, "a monthly review");
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteNetWorthAsync(DateOnly? from, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        NetWorthHistory history = await _netWorthService.GetNetWorthAsync(from, cancellationToken);
+
+        // Made whole then written, as for the statement
+        byte[] pdf = new NetWorthDocument(history, _timeProvider.Today).GeneratePdf();
+        await destination.WriteAsync(pdf, cancellationToken);
+        _logger.LogExported(_currentUser.UserId, "a net worth");
     }
 
     /// <inheritdoc/>

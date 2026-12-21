@@ -115,6 +115,21 @@ public class NetWorthApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task NetWorthPdf_ForARange_IsAPdf()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IExportsService exports = ApiFor(user).Get<IExportsService>();
+        using MemoryStream pdf = new();
+
+        // Act
+        await exports.WriteNetWorthAsync(new DateOnly(2026, 6, 21), pdf, CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(pdf.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
+    [Test]
     public async Task ProjectionPdf_WhatIfTooFar_IsRefused()
     {
         // Arrange

@@ -86,6 +86,25 @@ public sealed class ExportsApiClient : IExportsService
     }
 
     /// <inheritdoc/>
+    public async Task WriteNetWorthAsync(DateOnly? from, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        string address = $"{ApiRoutes.Exports}/net-worth";
+
+        if (from is { } day)
+        {
+            address += $"?from={day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        }
+
+        using HttpResponseMessage response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task WriteProjectionAsync(ProjectionWhatIf whatIf, Stream destination,
         CancellationToken cancellationToken)
     {

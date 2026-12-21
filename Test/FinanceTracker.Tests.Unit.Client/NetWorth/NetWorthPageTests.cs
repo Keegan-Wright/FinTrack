@@ -4,6 +4,7 @@ using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NetWorthPage = FinanceTracker.Client.Pages.NetWorth;
@@ -15,13 +16,14 @@ public class NetWorthPageTests : ComponentTestBase
     private static readonly DateTime Now = new(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly INetWorthService _netWorthService = Substitute.For<INetWorthService>();
+    private readonly IExportsService _exportsService = Substitute.For<IExportsService>();
     private readonly ApplicationState _applicationState = new();
 
     public NetWorthPageTests()
     {
         AddBunitPersistentComponentState();
         Services.AddSingleton(_netWorthService);
-        Services.AddSingleton(Substitute.For<IExportsService>());
+        Services.AddSingleton(_exportsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
     }
 
@@ -187,6 +189,49 @@ public class NetWorthPageTests : ComponentTestBase
             await Assert.That(cut.Markup).DoesNotContain("What makes it up");
             await Assert.That(cut.Markup).DoesNotContain("3 months");
         }
+    }
+
+    [Test]
+    public async Task ExportPdf_OverTime_MakesTheNetWorthPdfForTheRange()
+    {
+        // Arrange
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(History());
+        IRenderedComponent<NetWorthPage> cut = RenderPage();
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Contains("Export PDF"))
+            .ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await _exportsService.Received(1).WriteNetWorthAsync(DateOnly.FromDateTime(Now).AddMonths(-6),
+            Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ExportPdf_LookingAheadWithAWhatIf_MakesTheProjectionPdfWithIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(History());
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(LookingAheadTests.Projection());
+
+        IRenderedComponent<NetWorthPage> cut = RenderPage("ahead");
+
+        await cut.FindAll("input").First(static x => x.GetAttribute("inputmode") == "numeric")
+            .ChangeAsync(new ChangeEventArgs { Value = "2" });
+
+        await cut.FindAll("button").Single(static x => x.TextContent.Contains("Try it"))
+            .ClickAsync(new MouseEventArgs());
+
+        // Act
+        await cut.FindAll("button").Single(static x => x.TextContent.Contains("Export PDF"))
+            .ClickAsync(new MouseEventArgs());
+
+        // Assert
+        await _exportsService.Received(1).WriteProjectionAsync(Arg.Is<ProjectionWhatIf>(static x => x.YearsLater == 2),
+            Arg.Any<Stream>(), Arg.Any<CancellationToken>());
     }
 
     private IRenderedComponent<NetWorthPage> RenderPage(string? tab = null)

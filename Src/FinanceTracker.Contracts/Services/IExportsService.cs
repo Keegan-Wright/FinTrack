@@ -54,6 +54,15 @@ public interface IExportsService
     Task WriteYearReviewAsync(int year, bool taxYear, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Writes the net worth from <paramref name="from"/> to <paramref name="destination"/> as a PDF, see
+    /// <see cref="INetWorthService.GetNetWorthAsync"/>.
+    /// </summary>
+    /// <param name="from">The first day, null for all of it.</param>
+    /// <param name="destination">Where the PDF goes.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task WriteNetWorthAsync(DateOnly? from, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Writes the net worth projection, with <paramref name="whatIf"/> tried on it, to
     /// <paramref name="destination"/> as a PDF, see <see cref="INetWorthService.GetProjectionAsync"/>.
     /// </summary>

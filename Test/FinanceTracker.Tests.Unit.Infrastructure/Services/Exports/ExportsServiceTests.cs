@@ -107,6 +107,22 @@ public class ExportsServiceTests : UnitTestBase
         await Assert.That(Encoding.ASCII.GetString(destination.ToArray(), 0, 5)).IsEqualTo("%PDF-");
     }
 
+    [Test]
+    public async Task WriteNetWorthAsync_WritesAPdfOfTheNetWorthFromTheDayGiven()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        DateOnly from = new(2026, 9, 21);
+        _netWorthService.GetNetWorthAsync(from, Arg.Any<CancellationToken>()).Returns(NetWorthDocumentTests.History());
+        using MemoryStream destination = new();
+
+        // Act
+        await BuildSubject().WriteNetWorthAsync(from, destination, CancellationToken);
+
+        // Assert
+        await Assert.That(Encoding.ASCII.GetString(destination.ToArray(), 0, 5)).IsEqualTo("%PDF-");
+    }
+
     private ExportsService BuildSubject() =>
         new(_transactionsService, BackupWriterTests.BuildWriter(transactions: _transactionsService),
             StatementBuilderTests.BuildBuilder(),

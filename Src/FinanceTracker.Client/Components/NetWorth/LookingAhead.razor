@@ -2,16 +2,11 @@
    with a band for growth a little lower and higher. What it assumes is changed in a dialog and saved. A what if, more
    or less saved a month or a later or earlier age, is tried without saving. *@
 @using System.Globalization
-@using FinanceTracker.Client.Common.Extensions
-@using FinanceTracker.Contracts.Api
 @using FinanceTracker.Contracts.NetWorth
 @implements IDisposable
 @inject INetWorthService NetWorthService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject IExportsService ExportsService
-@inject IJSRuntime JS
-@inject TimeProvider TimeProvider
 
 @if (_projection is null)
 {
@@ -78,14 +73,9 @@ else
 
     <Section Title="Over time" Caption="@ProjectionText.ChartCaption(_projection)">
         <Actions>
-            <div class="ft-looking-ahead__actions">
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSettingsAsync">What it assumes
-                </MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="@ExportAsync">Export PDF
-                </MudButton>
-            </div>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Tune" OnClick="@ChangeSettingsAsync">What it assumes
+            </MudButton>
         </Actions>
         <ChildContent>
             <ProjectionChart Points="@_projection.Points" HasHome="@_projection.HasHome"/>
@@ -148,6 +138,11 @@ else
     /// the household view has changed the figures.
     /// </summary>
     [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    /// <summary>
+    /// Told the what if shown each time it changes, so the page's PDF shows the same.
+    /// </summary>
+    [Parameter] public EventCallback<ProjectionWhatIf> WhatIfChanged { get; set; }
 
     private NetWorthProjection? _projection;
     private bool _failed;
@@ -217,41 +212,12 @@ else
         try
         {
             _projection = await NetWorthService.SaveProjectionSettingsAsync(settings, CancellationToken.None);
-            ForgetWhatIf();
+            await ForgetWhatIfAsync();
             Snackbar.Add("Saved", Severity.Success);
         }
         catch (Exception)
         {
             Snackbar.Add("Couldn't save that, try again", Severity.Error);
-        }
-        finally
-        {
-            ApplicationState.HideLoading();
-        }
-    }
-
-    /// <summary>
-    /// Saves the projection as shown, what if and all, as a PDF.
-    /// </summary>
-    private async Task ExportAsync()
-    {
-        ApplicationState.ShowLoading("Making your PDF");
-
-        try
-        {
-            using MemoryStream file = new();
-            await ExportsService.WriteProjectionAsync(_whatIf, file, CancellationToken.None);
-            file.Position = 0;
-            string fileName = ExportFileNames.Projection(TimeProvider.GetLocalNow());
-
-            if (!await JS.SaveFileAsync(fileName, "application/pdf", file, CancellationToken.None))
-            {
-                Snackbar.Add("Couldn't make your PDF, try again", Severity.Error);
-            }
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Couldn't make your PDF, try again", Severity.Error);
         }
         finally
         {
@@ -299,6 +265,7 @@ else
             _projection = await NetWorthService.GetProjectionAsync(whatIf, CancellationToken.None);
             _whatIf = whatIf;
             _shownWhatIf = ProjectionText.WhatIf(whatIf.ExtraMonthlySaving, whatIf.YearsLater);
+            await WhatIfChanged.InvokeAsync(whatIf);
         }
         catch (Exception)
         {
@@ -313,12 +280,13 @@ else
     /// <summary>
     /// Clears the what if, as the projection is shown as saved.
     /// </summary>
-    private void ForgetWhatIf()
+    private async Task ForgetWhatIfAsync()
     {
         _extraSaving = 0;
         _yearsLater = 0;
         _whatIf = ProjectionWhatIf.None;
         _shownWhatIf = null;
+        await WhatIfChanged.InvokeAsync(ProjectionWhatIf.None);
     }
 
 }
