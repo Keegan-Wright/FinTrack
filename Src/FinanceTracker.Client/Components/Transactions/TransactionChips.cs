@@ -143,7 +143,7 @@ public static class TransactionChips
         // Another person's asset may only be named here, not shared with the user, so it has no page to open
         string? href = asset.OwnerName is null ? $"Assets/{assetId}" : null;
         return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.Home, href,
-            $"{AssetText.Direction(amount)} {name}, {reason}");
+            $"{AssetText.LinkLabel(amount, asset.Kind)} {name}, {reason}");
     }
 
     /// <summary>

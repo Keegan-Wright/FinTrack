@@ -1,9 +1,10 @@
 using System.ComponentModel;
+using FinanceTracker.Contracts.Assets;
 
 namespace FinanceTracker.Contracts.Transactions;
 
 /// <summary>
-/// Which asset a transaction paid money into or took it out of, and who said so.
+/// Which asset a transaction paid money into or took it out of, or is a cost of, and who said so.
 /// </summary>
 public class TransactionAsset
 {
@@ -18,6 +19,12 @@ public class TransactionAsset
     /// </summary>
     [Description("Name of the asset")]
     public string? AssetName { get; init; }
+
+    /// <summary>
+    /// Whether it changes the asset's value or is a cost of owning it.
+    /// </summary>
+    [Description("Whether the transaction changes the asset's value or is a cost of owning it")]
+    public AssetLinkKind Kind { get; init; }
 
     /// <summary>
     /// Who decided, a rule or the user.

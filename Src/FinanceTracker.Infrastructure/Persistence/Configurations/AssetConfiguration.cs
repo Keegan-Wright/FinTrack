@@ -22,6 +22,7 @@ internal sealed class AssetConfiguration : AggregateRootConfiguration<Asset>
         builder.Ignore(x => x.Latest);
         builder.Ignore(x => x.ValuedFrom);
         builder.Ignore(x => x.UpdateDueOn);
+        builder.Property(x => x.OwnedSince).Encrypted();
 
         // Whether it's an ISA, and what was paid in from elsewhere each tax year, encrypted like its values
         builder.Property(x => x.IsaChosen).Encrypted();

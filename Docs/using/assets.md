@@ -1,11 +1,13 @@
 # Assets
 
 Your home, a pension or investments are often most of what you're worth, but a bank sync never sees them. Add them on
-**Assets**, under **Money**, and FinTrack counts them in your net worth at the values you give them.
+**Assets**, under **Money**, and FinTrack counts them in your net worth at the values you give them. It can also show
+what each costs you to own, such as a car's fuel, insurance and repairs.
 
 - [Adding an asset](#adding-an-asset)
 - [Updating its value](#updating-its-value)
 - [Linking transactions](#linking-transactions)
+- [Running costs](#running-costs)
 - [Reminders](#reminders)
 - [Changing or deleting one](#changing-or-deleting-one)
 - [Sharing an asset](#sharing-an-asset)
@@ -21,6 +23,8 @@ On **Assets**, press **Add an asset** and fill in:
   it from that day.
 - **It's an ISA.** For cash or investments only. Money paid into it counts against your ISA allowance on
   [Tax year](tax-year.md). Use it for an ISA your bank can't connect, such as a stocks and shares ISA.
+- **Owned since.** Optional, the day you got it. Its [running costs](#running-costs) since you got it count from this
+  day, or from the day you added it without one.
 - **Remind me to update its value.** On, every 3 months, to start with. See [Reminders](#reminders).
 
 Nothing is looked up for you. You type each value in, from a statement, a valuation or your own estimate.
@@ -41,8 +45,8 @@ Money you pay into an asset from your bank, such as a one-off into your pension,
 goes up without waiting for the next statement. Money out of it, such as a pension withdrawal, takes value off.
 
 - **One transaction.** Open it on **Transactions** and choose **Pays into an asset**, or **Taken out of an asset** for
-  money in. Choose **No asset** to take the link off.
-- **Many at once.** Select them and choose **Into or out of an asset**, see
+  money in. Leave it on **Paid in**, or **Taken out**, and choose the asset. Choose **No asset** to take the link off.
+- **Many at once.** Select them and choose **Into or out of an asset**, leaving it on **Value**, see
   [Changing many transactions](changing-many-transactions.md).
 - **As they arrive.** Make a rule with **Pay into asset**, see [Rules](rules.md).
 - **From your payday.** A **Somewhere else** line on your [payday allocation](payday-allocation.md) can go
@@ -63,6 +67,41 @@ and only your own payday lines.
 A linked transaction still counts as spending in your reports. If the money moved between your own accounts, mark
 it as a transfer too.
 
+## Running costs
+
+What an asset costs you to own, such as a car's fuel, insurance and repairs, or a home's maintenance. These don't
+change its value. A transaction counts as one of two things, a change to the asset's value or a running cost of it,
+never both.
+
+- **One transaction.** Choose **Pays into an asset**, switch to **Running cost** and choose the asset.
+- **Many at once.** Choose **Into or out of an asset** and switch to **Running cost**.
+- **As they arrive.** Make a rule with **Running cost of asset**, see [Rules](rules.md).
+- **A bill.** In a bill's dialog, choose the asset under **Running cost of**, for example your car insurance. Its
+  payments count as the asset's costs, unless you've linked a payment to an asset yourself. Its line on **Bills**
+  then says so, for example "Running cost of Car".
+
+The asset's page shows its **Running costs**:
+
+- **Last 12 months.** What it cost over the last 12 full months, the current month left out, and what that is a
+  month.
+- **Since you got it.** What it's cost from its **Owned since** day, or from the day you added it, to today.
+- **Value up** or **Value down.** How its value changed over the same 12 months, beside the costs but not part of
+  them. It's left out when the asset had no value at the start.
+- **Each month.** What it cost by tag, for example "Fuel £60.00 · Insurance £35.00". A payment counts under your
+  tags, the bank's category without any, or **Untagged**. A payment with two tags counts under both, but once in the
+  month's total. A split counts only its parts with that tag.
+- **Payments.** The latest 10, with the bill each pays or who linked it. **Show all** lists the rest.
+
+Money back, such as a refund, takes off the costs. Running costs count everyone's payments, for an asset shared with
+you, but you only see those on accounts you can see.
+
+A home's mortgage payments aren't counted, as they pay off the debt rather than cost you to own it. Its page says
+so.
+
+[Year in review](monthly-review.md#year-in-review) lists what each asset cost you to own that year.
+
+![A car's running costs](../images/asset-running-costs-desktop.png)
+
 ## Reminders
 
 Unless you turn it off, you're notified once an asset has gone the months you chose without a new value, for example
@@ -74,12 +113,12 @@ sync, so they need a connected bank.
 
 ## Changing or deleting one
 
-**Edit** changes its name, what it is and its reminder. Its value is changed with **Update value**, so its history
-is kept.
+**Edit** changes its name, what it is, the day you got it and its reminder. Its value is changed with
+**Update value**, so its history is kept.
 
 **Delete** takes it and its history away, and your net worth no longer counts it on any day. Its transactions are
-no longer linked to anything, it's taken out of your rules, and payday lines into it still go somewhere else but no
-longer into an asset. If you sold it, give it
+no longer linked to anything, it's taken out of your rules, bills are no longer a running cost of it, and payday
+lines into it still go somewhere else but no longer into an asset. If you sold it, give it
 a value of 0 instead to keep its history.
 
 Your own assets are in your [backup](your-data.md#backup), but not those someone shares with you.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Dashboard;
@@ -61,6 +62,8 @@ public class EmptyResultTests : AiToolTestBase
         goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<SavingsGoal>());
         INetWorthService netWorth = Substitute.For<INetWorthService>();
         netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
+        IAssetsService assets = Substitute.For<IAssetsService>();
+        assets.GetAssetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Asset>());
 
         Services.AddSingleton(transactions);
         Services.AddSingleton(reports);
@@ -68,6 +71,7 @@ public class EmptyResultTests : AiToolTestBase
         Services.AddSingleton(dashboard);
         Services.AddSingleton(budgets);
         Services.AddSingleton(debts);
+        Services.AddSingleton(assets);
         Services.AddSingleton(goals);
         Services.AddSingleton(netWorth);
         Services.AddSingleton(Substitute.For<IOpenBankingService>());
@@ -116,6 +120,7 @@ public class EmptyResultTests : AiToolTestBase
     [Arguments("get_money_owed", "{}", "no money expected back")]
     [Arguments("get_unusual_activity", "{}", "Nothing worth a second look")]
     [Arguments("get_settle_up", "{}", "no one to settle up with")]
+    [Arguments("get_asset_costs", "{}", "no assets in FinTrack")]
     public async Task NothingFound_IsSaid(string tool, string arguments, string expected)
     {
         // Act

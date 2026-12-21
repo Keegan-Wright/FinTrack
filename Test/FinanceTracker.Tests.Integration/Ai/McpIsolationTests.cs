@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
@@ -328,6 +329,7 @@ public class McpIsolationTests : McpTestBase
         BalanceSnapshot snapshot = new(user.UserId, Scenario.AccountMappings[account], Today.AddDays(-1),
             new AccountBalance(amount, amount, Now.UtcDateTime), BalanceSnapshotSource.Synced, isStale: false);
         context.BalanceSnapshots.Add(snapshot);
+        context.Assets.Add(new Asset(user.UserId, $"{mark} car", AssetKind.Vehicle, amount, Today.AddDays(-30), null));
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user.UserId, Today.AddDays(-1), [snapshot]));
 
         PaydayAllocation allocation = new(user.UserId, Scenario.AccountMappings[account], AllocationBasis.FixedAmount,

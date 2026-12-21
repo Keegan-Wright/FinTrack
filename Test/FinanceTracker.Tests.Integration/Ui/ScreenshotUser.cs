@@ -1,6 +1,7 @@
 using Bogus;
 using System.Text;
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
@@ -181,6 +182,71 @@ public static class ScreenshotUser
         Bill raised = await context.Bills.SingleAsync(x => x.Id == raisedId);
         raised.RebuildPriceHistory([new BillPriceChange(today.AddMonths(-4), 29.50m, 32m, FromPastPayments: true)]);
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// A car and what it's cost to own over the six months <see cref="SeedAsync"/> gives. Fuel twice a month, a
+    /// repair, and a monthly insurance bill that's a running cost of it. Its value fell a little since it was bought.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="now">The user's now, in UTC.</param>
+    /// <param name="dbContextFactory">Makes the context the car is added and its costs linked through.</param>
+    /// <returns>The car's id.</returns>
+    public static async Task<Guid> CarAsync(TestingScenario scenario, string username, DateTime now,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        const string insurance = "Car cover";
+        DateOnly today = DateOnly.FromDateTime(now);
+        DateOnly start = today.AddDays(-Days);
+
+        // The same every run, so the screenshots only change when the app does
+        Random random = new(31);
+        List<TransactionDetails> costs = [];
+        for (DateOnly day = start; day < today; day = day.AddDays(14))
+        {
+            costs.Add(Details("FUEL STATION", -Money(random, 52m, 68m), day, "Transport"));
+        }
+
+        costs.Add(Details("GARAGE SERVICES", -285m, start.AddDays(70), "Transport"));
+        List<string> insurancePayments = [];
+        DateOnly firstDue = new DateOnly(start.Year, start.Month, 1).AddMonths(1);
+        await scenario.Do(s => s.BillScenario.WithBill(insurance, username, Current, (userId, accountId) =>
+            new Bill(userId, accountId, insurance, "MOTOR COVER", BillFrequency.Monthly, 42m, firstDue,
+                BillSource.Manual)));
+        for (DateOnly due = firstDue; due < today; due = due.AddMonths(1))
+        {
+            string name = $"{insurance} {due:yyyy-MM}";
+            DateOnly paidOn = due;
+            insurancePayments.Add(name);
+            await scenario.Do(s => s.TransactionScenario.WithTransaction(name, Current,
+                    Details("MOTOR COVER", -42m, paidOn, "Bills")))
+                .Do(s => s.TransactionScenario.WithBillPayment(name, insurance));
+        }
+
+        await scenario.Do(s => s.TransactionScenario.WithTransactions(Current, costs));
+
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        Guid userId = scenario.UserMappings[username];
+        Asset car = new(userId, "Car", AssetKind.Vehicle, 9_500m, start.AddDays(-400), null);
+        car.SetValue(new DateOnly(today.Year, today.Month, 1).AddMonths(-2), 8_700m);
+        car.ChangeOwnedSince(start.AddDays(-400));
+        context.Assets.Add(car);
+
+        List<string> descriptions = ["FUEL STATION", "GARAGE SERVICES"];
+        List<BankTransaction> marked = await context.BankTransactions
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        foreach (BankTransaction transaction in marked.Where(x => descriptions.Contains(x.Description)))
+        {
+            transaction.PayIntoAsset(car, userId, now, kind: AssetLinkKind.Cost);
+        }
+
+        Guid billId = scenario.BillMappings[insurance];
+        Bill bill = await context.Bills.SingleAsync(x => x.Id == billId);
+        bill.CostOf(car);
+        await context.SaveChangesAsync();
+        return car.Id;
     }
 
     /// <summary>

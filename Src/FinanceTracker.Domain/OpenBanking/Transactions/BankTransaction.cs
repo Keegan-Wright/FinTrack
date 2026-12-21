@@ -722,17 +722,19 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public bool PaysIntoAsset(Guid assetId) => AssetPayment?.AssetId == assetId;
 
     /// <summary>
-    /// The user says this is money paid into <paramref name="asset"/>, or taken out of it, which rules then leave
-    /// alone.
+    /// The user says this is money paid into <paramref name="asset"/> or taken out of it, or a cost of owning it,
+    /// which rules then leave alone. Either replaces the other.
     /// </summary>
     /// <param name="asset">The asset.</param>
     /// <param name="by">Who says so, the owner or someone they let change it. Only their own assets can be used, or
     /// one shared with them.</param>
     /// <param name="decidedAt">When they said so.</param>
     /// <param name="sharedWithThem">Whether the asset is shared with <paramref name="by"/>.</param>
+    /// <param name="kind">Whether it changes the asset's value or is a cost of owning it.</param>
     /// <exception cref="DomainRuleException">The asset is neither <paramref name="by"/>'s nor shared with them.
     /// </exception>
-    public void PayIntoAsset(Asset asset, Guid by, DateTime decidedAt, bool sharedWithThem = false)
+    public void PayIntoAsset(Asset asset, Guid by, DateTime decidedAt, bool sharedWithThem = false,
+        AssetLinkKind kind = AssetLinkKind.Value)
     {
         ArgumentNullException.ThrowIfNull(asset);
         if (asset.UserId != by && !sharedWithThem)
@@ -742,7 +744,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         EnsureEitherOfTheirs(asset.UserId, by, "asset");
 
-        AssetPayment = new AssetPayment(asset.Id, DecisionSource.User, decidedAt);
+        AssetPayment = new AssetPayment(asset.Id, DecisionSource.User, decidedAt, Kind: kind);
     }
 
     /// <summary>
@@ -1286,7 +1288,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             return false;
         }
 
-        AssetPayment payment = AssetPayment.FromRule(asset.AssetId, asset.RuleId, decidedAt);
+        AssetPayment payment = AssetPayment.FromRule(asset.AssetId, asset.RuleId, decidedAt, asset.Kind);
         if (payment.IsSameAs(AssetPayment))
         {
             return false;

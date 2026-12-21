@@ -208,16 +208,16 @@ public sealed class Rule : AggregateRoot
             throw new ArgumentException("Paying off a debt needs to say which.", nameof(actions));
         }
 
-        List<RuleAction> paysAsset = replacements.Where(static x => x.Type == RuleActionType.PayIntoAsset).ToList();
+        List<RuleAction> forAsset = replacements.Where(static x => x.IsForAsset).ToList();
 
-        if (paysAsset.Count > 1)
+        if (forAsset.Count > 1)
         {
-            throw new ArgumentException("A rule can only pay into one asset.", nameof(actions));
+            throw new ArgumentException("A rule can only link one asset.", nameof(actions));
         }
 
-        if (paysAsset.Exists(static x => x.AssetId is null))
+        if (forAsset.Exists(static x => x.AssetId is null))
         {
-            throw new ArgumentException("Paying into an asset needs to say which.", nameof(actions));
+            throw new ArgumentException("Linking an asset needs to say which.", nameof(actions));
         }
 
         List<RuleAction> belongs = replacements.Where(static x => x.Type == RuleActionType.BelongTo).ToList();
@@ -411,14 +411,14 @@ public sealed class Rule : AggregateRoot
     }
 
     /// <summary>
-    /// Drops the action that pays into an asset being deleted. A rule left with nothing to do is disabled rather than
-    /// deleted, see <see cref="RemoveTag"/>.
+    /// Drops the action that links an asset being deleted, paid into or a cost of. A rule left with nothing to do is
+    /// disabled rather than deleted, see <see cref="RemoveTag"/>.
     /// </summary>
     /// <param name="assetId">The asset being deleted.</param>
-    /// <returns>Whether the rule paid into the asset.</returns>
+    /// <returns>Whether the rule linked the asset.</returns>
     public bool RemoveAsset(Guid assetId)
     {
-        int removed = _actions.RemoveAll(x => x.Type == RuleActionType.PayIntoAsset && x.AssetId == assetId);
+        int removed = _actions.RemoveAll(x => x.IsForAsset && x.AssetId == assetId);
 
         if (removed == 0)
         {

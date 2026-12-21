@@ -1,9 +1,12 @@
 @* A new bill, or an existing one to change. Its name, who it's paid to and from which account, how often and when
-   it's due, what it costs, and when a free trial or contract ends. A standing order's schedule and amount follow the
-   bank's, so they can't be changed here, and a bill from a standing order or direct debit stays on its account. *@
+   it's due, what it costs, when a free trial or contract ends, and the asset it's a running cost of. A standing
+   order's schedule and amount follow the bank's, so they can't be changed here, and a bill from a standing order or
+   direct debit stays on its account. *@
 @using System.Globalization
+@using FinanceTracker.Client.Components.Assets
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Assets
 @using FinanceTracker.Contracts.Bills
 @using FinanceTracker.Contracts.Transactions
 @using FluentValidation
@@ -78,6 +81,15 @@
                 <MudDatePicker @bind-Date="_contractEndsOn" Label="Contract ends" Clearable="true"
                                HelperText="Optional, you're notified 5 weeks before to shop around"/>
             </div>
+            <MudSelect T="Guid?" Label="Running cost of" @bind-Value="_model.AssetId" For="@(() => _model.AssetId)"
+                       ToStringFunc="@AssetName"
+                       HelperText="Optional, its payments count in what the asset costs to own, e.g. a car's insurance">
+                <MudSelectItem T="Guid?" Value="@((Guid?)null)">None</MudSelectItem>
+                @foreach (Asset asset in AssetChoices.OrderBy(static x => x.Name))
+                {
+                    <MudSelectItem T="Guid?" Value="@asset.Id">@AssetText.PickerLabel(asset)</MudSelectItem>
+                }
+            </MudSelect>
             <BelongsToSelect @bind-Value="_model.BelongsToHouseholdMemberId"
                              For="@(() => _model.BelongsToHouseholdMemberId)"
                              Disabled="@(Bill?.SharedBy is not null)"/>
@@ -96,6 +108,11 @@
     /// The user's accounts to pay from.
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyList<TransactionAccountFilter> Accounts { get; set; }
+
+    /// <summary>
+    /// The assets the user sees, for the one it's a running cost of.
+    /// </summary>
+    [Parameter] public IReadOnlyList<Asset> AssetChoices { get; set; } = [];
 
     private MudForm _form = null!;
     private SaveBill _model = new();
@@ -172,7 +189,8 @@
             TolerancePercent = Bill.TolerancePercent,
             TrialEndsOn = Bill.TrialEndsOn,
             ContractEndsOn = Bill.ContractEndsOn,
-            BelongsToHouseholdMemberId = Bill.BelongsToHouseholdMemberId
+            BelongsToHouseholdMemberId = Bill.BelongsToHouseholdMemberId,
+            AssetId = Bill.AssetId
         };
         _nextDue = _model.NextDue.ToDateTime(TimeOnly.MinValue);
         _trialEndsOn = Bill.TrialEndsOn?.ToDateTime(TimeOnly.MinValue);
@@ -227,6 +245,27 @@
         }
 
         return _model;
+    }
+
+    /// <summary>
+    /// An asset's name as the picker shows it, <c>None</c> for none.
+    /// </summary>
+    /// <param name="assetId">The asset, null for none.</param>
+    private string AssetName(Guid? assetId)
+    {
+        if (assetId is null)
+        {
+            return "None";
+        }
+
+        Asset? asset = AssetChoices.FirstOrDefault(x => x.Id == assetId);
+        if (asset is not null)
+        {
+            return AssetText.PickerLabel(asset);
+        }
+
+        // It could be one the user doesn't see, keep showing the name the bill has
+        return Bill?.AssetName ?? "An asset you can't see";
     }
 
 }

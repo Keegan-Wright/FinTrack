@@ -166,4 +166,16 @@ public class Bill
     /// </summary>
     [Description("Whether the bill shows in the user's chosen view, Just me leaving out what belongs to someone else")]
     public bool IsInView { get; init; } = true;
+
+    /// <summary>
+    /// The asset it's a running cost of, null for none.
+    /// </summary>
+    [Description("The asset the bill is a running cost of, empty for none")]
+    public Guid? AssetId { get; init; }
+
+    /// <summary>
+    /// The asset's name, null for none or one the user doesn't see.
+    /// </summary>
+    [Description("Name of the asset the bill is a running cost of")]
+    public string? AssetName { get; init; }
 }

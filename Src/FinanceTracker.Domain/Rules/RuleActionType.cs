@@ -56,5 +56,11 @@ public enum RuleActionType
     /// Says which household member it belongs to. Only the owner's own rules can, and the first matching one to say
     /// wins.
     /// </summary>
-    BelongTo = 10
+    BelongTo = 10,
+
+    /// <summary>
+    /// Decides it's a cost of owning an asset, which leaves the asset's value alone. The first matching rule to decide
+    /// an asset, this or <see cref="PayIntoAsset"/>, wins.
+    /// </summary>
+    AssetCost = 11
 }

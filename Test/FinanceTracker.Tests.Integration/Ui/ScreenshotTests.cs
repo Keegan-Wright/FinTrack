@@ -557,6 +557,29 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task AssetRunningCosts_AreCaptured(ScreenSize screen)
+    {
+        // Arrange, for the assets docs, a car with fuel, a repair and its insurance bill
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        Guid carId = await ScreenshotUser.CarAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, $"/Assets/{carId}");
+        await page.GetByText("Since you got it").First.WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"asset-running-costs-{screen.Name.ToLowerInvariant()}.png");
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task SpendingCalendar_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the spending insights docs, the seeded history's last three months

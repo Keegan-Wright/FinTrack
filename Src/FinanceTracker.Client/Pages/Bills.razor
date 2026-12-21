@@ -16,6 +16,7 @@
 @inherits PageComponent
 
 @attribute [Authorize]
+@inject IAssetsService AssetsService
 @inject IBillsService BillsService
 @inject IPayPeriodsService PayPeriodsService
 @inject ITransactionsService TransactionsService
@@ -361,7 +362,11 @@
         DialogParameters<BillDialog> parameters = new()
         {
             { x => x.Bill, bill },
-            { x => x.Accounts, Accounts ?? [] }
+            { x => x.Accounts, Accounts ?? [] },
+            {
+                x => x.AssetChoices,
+                await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation)
+            }
         };
 
         IDialogReference dialog = await DialogService.ShowAsync<BillDialog>(null, parameters);

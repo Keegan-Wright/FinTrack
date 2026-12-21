@@ -1,6 +1,7 @@
 using System.Globalization;
 using FinanceTracker.Client.Common.Components;
 using FinanceTracker.Client.Components.Transactions;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
 
@@ -80,6 +81,13 @@ public static class RuleText
     public static string MatchModeName(RuleMatchMode matchMode) => matchMode == RuleMatchMode.Any ? "any" : "all";
 
     /// <summary>
+    /// Whether an action links an asset, paid into or a running cost of.
+    /// </summary>
+    /// <param name="type">The action's type.</param>
+    public static bool IsForAsset(RuleActionType type) =>
+        type is RuleActionType.PayIntoAsset or RuleActionType.AssetCost;
+
+    /// <summary>
     /// What an action is called.
     /// </summary>
     /// <param name="type">The action's type.</param>
@@ -95,6 +103,7 @@ public static class RuleText
         RuleActionType.SplitPart => "Split off a part",
         RuleActionType.AddNote => "Add note",
         RuleActionType.BelongTo => "Belongs to",
+        RuleActionType.AssetCost => "Running cost of asset",
         _ => type.ToString()
     };
 
@@ -241,6 +250,16 @@ public static class RuleText
             return "Pay into a deleted asset";
         }
 
+        if (action.Type == RuleActionType.AssetCost)
+        {
+            if (action.AssetId is { } assetId && assetNames?.TryGetValue(assetId, out string? assetName) == true)
+            {
+                return $"Running cost of {assetName}";
+            }
+
+            return "Running cost of a deleted asset";
+        }
+
         if (action.Type != RuleActionType.AddTag)
         {
             return ActionName(action.Type);
@@ -373,9 +392,9 @@ public static class RuleText
             yield return DebtChange(change.DebtBefore, change.DebtAfter);
         }
 
-        if (change.AssetAfter != change.AssetBefore)
+        if (change.AssetAfter != change.AssetBefore || change.AssetKindAfter != change.AssetKindBefore)
         {
-            yield return AssetChange(change.AssetBefore, change.AssetAfter);
+            yield return AssetChange(change);
         }
 
         if (change.SplitChanged)
@@ -449,15 +468,25 @@ public static class RuleText
     }
 
     /// <summary>
-    /// e.g. <c>Pays into Pension</c>, or <c>Stops paying into Pension</c> when a rule takes the asset back.
+    /// e.g. <c>Pays into Pension</c> or <c>Running cost of Car</c>, or <c>Stops paying into Pension</c> when a rule
+    /// takes the asset back.
     /// </summary>
-    /// <param name="before">What it was, null for none.</param>
-    /// <param name="after">What it is now, null for none.</param>
-    private static string AssetChange(string? before, string? after)
+    /// <param name="change">The change.</param>
+    private static string AssetChange(RulePreviewChange change)
     {
-        if (after is null)
+        if (change.AssetAfter is not { } after)
         {
-            return $"Stops paying into {before}";
+            if (change.AssetKindBefore == AssetLinkKind.Cost)
+            {
+                return $"Stops being a running cost of {change.AssetBefore}";
+            }
+
+            return $"Stops paying into {change.AssetBefore}";
+        }
+
+        if (change.AssetKindAfter == AssetLinkKind.Cost)
+        {
+            return $"Running cost of {after}";
         }
 
         return $"Pays into {after}";

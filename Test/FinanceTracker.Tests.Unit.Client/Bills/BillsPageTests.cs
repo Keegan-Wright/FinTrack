@@ -39,6 +39,7 @@ public class BillsPageTests : ComponentTestBase
             .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.SavingsGoals.SavingsGoal>());
         Services.AddSingleton(goals);
         Services.AddSingleton(Substitute.For<ICalendarService>());
+        Services.AddSingleton(Substitute.For<IAssetsService>());
         Services.AddSingleton(_yearlyCostsService);
         _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>())
             .Returns(new FinanceTracker.Contracts.YearlyCosts.YearlyCosts());

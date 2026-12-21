@@ -36,7 +36,8 @@ In a household, each of you gets your own review, over what you can see. Both re
 
 **Year in review**, under Insights or from the monthly review, looks back at a whole year. Money in and out month by
 month, the biggest categories and month, what went on subscriptions, net worth at the end of each month, the one-off
-budgets that ended, and the goals reached and debts paid off. It opens on the year so far.
+budgets that ended, what each asset cost you to own, and the goals reached and debts paid off. It opens on the year
+so far.
 
 **What you pay** says how much more your bills and a visit to your usual places cost than the year before, where
 there's a year before to compare with. **See what changed** opens the [Inflation](spending-insights.md#inflation)

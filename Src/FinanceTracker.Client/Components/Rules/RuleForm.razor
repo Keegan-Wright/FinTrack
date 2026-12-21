@@ -63,7 +63,7 @@
     </Section>
 
     <Section Title="Then"
-             Caption="Every matching rule adds its tags. The first to decide a transfer, bill, debt, split or note wins">
+             Caption="Every matching rule adds its tags. For anything else, the first matching rule to decide wins">
         <div class="ft-rule-form__group">
             <div class="ft-rule-form__rows">
                 @foreach (RuleAction action in Model.Actions)
@@ -181,7 +181,7 @@
                                 }
                             </MudSelect>
                         }
-                        @if (action.Type == RuleActionType.PayIntoAsset)
+                        @if (RuleText.IsForAsset(action.Type))
                         {
                             <MudSelect T="Guid?" Label="Asset" @bind-Value="action.AssetId" ToStringFunc="@AssetName"
                                        For="@(() => action.AssetId)" Variant="Variant.Outlined"
@@ -235,12 +235,12 @@
                     with a rule.
                 </MudText>
             }
-            @if (AssetNames.Count == 0 && Model.Actions.Exists(static x => x.Type == RuleActionType.PayIntoAsset))
+            @if (AssetNames.Count == 0 && Model.Actions.Exists(static x => RuleText.IsForAsset(x.Type)))
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     You have no assets yet,
                     <MudLink Href="Assets" Typo="Typo.caption">add one</MudLink>
-                    to pay into it with a rule.
+                    to link it with a rule.
                 </MudText>
             }
             @foreach (string error in ErrorsFor(nameof(SaveRule.Actions)))
@@ -531,7 +531,7 @@
             action.DebtId = null;
         }
 
-        if (type != RuleActionType.PayIntoAsset)
+        if (!RuleText.IsForAsset(type))
         {
             action.AssetId = null;
         }

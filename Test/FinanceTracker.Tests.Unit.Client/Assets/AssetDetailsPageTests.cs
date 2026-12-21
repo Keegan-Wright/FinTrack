@@ -220,6 +220,143 @@ public class AssetDetailsPageTests : ComponentTestBase
         }
     }
 
+    [Test]
+    public async Task Render_WithRunningCosts_ShowsTheirTotalsMonthsAndPayments()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        Asset car = new()
+        {
+            Id = _home.Id,
+            Name = "Car",
+            Kind = AssetKind.Vehicle,
+            Value = 7_000m,
+            ValuedOn = new DateOnly(2026, 6, 1),
+            Values = [new AssetValue { On = new DateOnly(2026, 6, 1), Value = 7_000m }],
+            RunningCosts = new AssetRunningCosts
+            {
+                From = new DateOnly(2025, 11, 1),
+                To = new DateOnly(2026, 10, 31),
+                Total = 95m,
+                MonthlyAverage = 7.92m,
+                Since = new DateOnly(2025, 5, 1),
+                SinceTotal = 395m,
+                ValueChange = -1_000m,
+                Months =
+                [
+                    new AssetCostMonth
+                    {
+                        Month = new DateOnly(2026, 9, 1),
+                        Total = 95m,
+                        Tags =
+                        [
+                            new AssetCostTag { Tag = "Fuel", Amount = 60m },
+                            new AssetCostTag { Tag = "Insurance", Amount = 35m }
+                        ]
+                    }
+                ],
+                Payments =
+                [
+                    new AssetCostItem
+                    {
+                        TransactionId = Guid.NewGuid(), Description = "INSURE CO", AccountName = "Current",
+                        Amount = 35m, PaidAt = new DateTime(2026, 9, 5, 12, 0, 0, DateTimeKind.Utc),
+                        DecidedBy = TransferDecidedBy.User, BillName = "Insurance"
+                    }
+                ]
+            }
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(car);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("£7.92 a month");
+            await Assert.That(cut.Markup).Contains("Since 1 May 2025");
+            await Assert.That(cut.Markup).Contains("Value down");
+            await Assert.That(cut.Markup).Contains("Fuel £60.00 · Insurance £35.00");
+            await Assert.That(cut.Markup).Contains("5 Sept 2026 · Current · Pays Insurance");
+            await Assert.That(cut.Markup).DoesNotContain("Mortgage payments aren't counted");
+        }
+    }
+
+    [Test]
+    public async Task Render_HomeWithRunningCosts_SaysMortgagePaymentsArentCounted()
+    {
+        // Arrange
+        Asset home = new()
+        {
+            Id = _home.Id,
+            Name = _home.Name,
+            Kind = AssetKind.Property,
+            Value = _home.Value,
+            ValuedOn = _home.ValuedOn,
+            Values = _home.Values,
+            RunningCosts = new AssetRunningCosts { Total = 1_200m, SinceTotal = 1_200m }
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(home);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("Mortgage payments aren't counted");
+    }
+
+    [Test]
+    public async Task ShowAllPayments_ManyRunningCosts_ListsTheRestAfterTheLatestTen()
+    {
+        // Arrange
+        List<AssetCostItem> payments = Enumerable.Range(1, 12)
+            .Select(static day => new AssetCostItem
+            {
+                TransactionId = Guid.NewGuid(), Description = $"FUEL {day}", AccountName = "Current",
+                Amount = 50m, PaidAt = new DateTime(2026, 10, 13 - day, 12, 0, 0, DateTimeKind.Utc),
+                DecidedBy = TransferDecidedBy.User
+            })
+            .ToList();
+        Asset car = new()
+        {
+            Id = _home.Id,
+            Name = "Car",
+            Kind = AssetKind.Vehicle,
+            Value = 7_000m,
+            ValuedOn = new DateOnly(2026, 6, 1),
+            Values = [new AssetValue { On = new DateOnly(2026, 6, 1), Value = 7_000m }],
+            RunningCosts = new AssetRunningCosts { Total = 600m, SinceTotal = 600m, Payments = payments }
+        };
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(car);
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+        bool hidBeforeShowing = !cut.Markup.Contains("FUEL 11") && cut.Markup.Contains("FUEL 10");
+
+        // Act
+        cut.FindAll("button").Single(x => x.TextContent.Contains("Show all 12 payments")).Click();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(hidBeforeShowing).IsTrue();
+            await Assert.That(cut.Markup).Contains("FUEL 12");
+            await Assert.That(cut.Markup).Contains("Show fewer");
+        }
+    }
+
+    [Test]
+    public async Task Render_NoRunningCosts_SaysHowToAddThem()
+    {
+        // Arrange
+        _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(_home);
+
+        // Act
+        IRenderedComponent<AssetDetailsPage> cut = RenderPage();
+
+        // Assert
+        await Assert.That(cut.Markup).Contains("Mark a transaction as a running cost");
+    }
+
     private static Debt Debt(string name, decimal owed, bool isMortgage, Guid? propertyId) => new()
     {
         Id = Guid.NewGuid(),

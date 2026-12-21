@@ -192,6 +192,110 @@ public class RulePayIntoAssetTests
         await Assert.That(movement).IsEqualTo(new AssetMovement(new DateOnly(2026, 10, 30), moved));
     }
 
+    [Test]
+    public async Task Constructor_PayIntoAndCostOfAnAsset_Throws() =>
+        await Assert.That(() => Rule("Both", 0, RuleAction.PayIntoAsset(Asset()), RuleAction.AssetCost(Asset())))
+            .Throws<ArgumentException>();
+
+    [Test]
+    public async Task Constructor_AssetCostWithoutAnAsset_Throws() =>
+        await Assert.That(() => Rule("None", 0, new RuleAction(RuleActionType.AssetCost, null)))
+            .Throws<ArgumentException>();
+
+    [Test]
+    public async Task RemoveAsset_ACostOfIt_DisablesTheRule()
+    {
+        // Arrange
+        Asset asset = Asset();
+        Rule rule = Rule("Fuel", 0, RuleAction.AssetCost(asset));
+
+        // Act
+        bool removed = rule.RemoveAsset(asset.Id);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(removed).IsTrue();
+            await Assert.That(rule.Actions).IsEmpty();
+            await Assert.That(rule.IsEnabled).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Evaluate_AssetCostFirst_WinsOverALaterPayIntoAsset()
+    {
+        // Arrange
+        Asset car = Asset();
+        Rule earlier = Rule("Fuel", 0, RuleAction.AssetCost(car));
+        Rule later = Rule("Pension", 1, RuleAction.PayIntoAsset(Asset()));
+
+        // Act
+        RuleOutcome outcome = RuleEvaluator.Evaluate([later, earlier], Transaction());
+
+        // Assert
+        await Assert.That(outcome.Asset).IsEqualTo(new RuleAsset(car.Id, earlier.Id, AssetLinkKind.Cost));
+    }
+
+    [Test]
+    public async Task Apply_AssetCost_LinksItAsACost_LeavingItsValueAlone()
+    {
+        // Arrange
+        Asset car = Asset();
+        Rule rule = Rule("Fuel", 0, RuleAction.AssetCost(car));
+        BankTransaction transaction = Transaction();
+
+        // Act
+        RuleEvaluator.Apply([rule], transaction, At);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(transaction.AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
+            await Assert.That(transaction.AssetPayment.Source).IsEqualTo(DecisionSource.Rule);
+            await Assert.That(transaction.AssetPayment.ChangesValueOf(car.Id)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Apply_RuleChangesToAssetCost_ChangesTheKind()
+    {
+        // Arrange
+        Asset car = Asset();
+        Rule paysInto = Rule("Car", 0, RuleAction.PayIntoAsset(car));
+        BankTransaction transaction = Transaction();
+        RuleEvaluator.Apply([paysInto], transaction, At);
+        Rule costOf = Rule("Car", 0, RuleAction.AssetCost(car));
+
+        // Act
+        bool changed = RuleEvaluator.Apply([costOf], transaction, At);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(changed).IsTrue();
+            await Assert.That(transaction.AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
+        }
+    }
+
+    [Test]
+    public async Task PayIntoAsset_AsACost_DoesntChangeItsValue()
+    {
+        // Arrange
+        Asset car = Asset();
+        BankTransaction transaction = Transaction();
+
+        // Act
+        transaction.PayIntoAsset(car, transaction.UserId, At, kind: AssetLinkKind.Cost);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(transaction.AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
+            await Assert.That(transaction.AssetPayment.Source).IsEqualTo(DecisionSource.User);
+            await Assert.That(transaction.AssetPayment.ChangesValueOf(car.Id)).IsFalse();
+        }
+    }
+
     private static Asset Asset() =>
         new(UserId, "Pension", AssetKind.Pension, 40_000m, new DateOnly(2026, 1, 1), null);
 

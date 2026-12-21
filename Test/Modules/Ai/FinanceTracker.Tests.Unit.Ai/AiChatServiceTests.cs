@@ -168,6 +168,9 @@ public class AiChatServiceTests : AiChatTestBase
         await AskAsync(new AskAi { Question = "How much do I owe?" }, CallsDebts, ["You owe 4,200."]);
         Guid id = (await OnlyConversationAsync()).Id;
 
+        // Room for its tool results whatever the tools take, LittleRoom covers what's dropped without
+        Provider.ContextLength = 32768;
+
         // Act
         await AskAsync(new AskAi { ConversationId = id, Question = "On what?" }, ["The car loan."]);
 

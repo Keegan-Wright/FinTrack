@@ -435,31 +435,11 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         // Kept as it was, even when the user can't see it, as with the account a shared debt follows
         if (propertyId != debt.PropertyId)
         {
-            await EnsureSeenAsync(context, UserId, propertyId, cancellationToken);
-            await EnsureSeenAsync(context, debt.UserId, propertyId, cancellationToken);
+            await SharedAssets.EnsureBothSeeAsync(context, UserId, debt.UserId, propertyId, cancellationToken);
         }
 
         Asset property = await context.Assets.AsNoTracking().SingleAsync(x => x.Id == propertyId, cancellationToken);
         debt.MakeMortgage(saved.DealEndsOn, property);
-    }
-
-    /// <summary>
-    /// Makes sure <paramref name="userId"/> sees asset <paramref name="assetId"/>, their own or one shared with them.
-    /// </summary>
-    /// <param name="context">The context to work through.</param>
-    /// <param name="userId">The user.</param>
-    /// <param name="assetId">The asset.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="NotFoundException">They don't see it.</exception>
-    private static async Task EnsureSeenAsync(FinanceTrackerContext context, Guid userId, Guid assetId,
-        CancellationToken cancellationToken)
-    {
-        List<VisibleItem<Asset>> seen = await SharedAssets.ForAsync(context, userId, justMe: false,
-            cancellationToken);
-        if (!seen.Exists(x => x.Item.Id == assetId))
-        {
-            throw new NotFoundException($"No property {assetId} the user and the debt's owner both see was found.");
-        }
     }
 
     /// <summary>

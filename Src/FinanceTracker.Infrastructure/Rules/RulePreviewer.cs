@@ -4,6 +4,8 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
+using FinanceTracker.Infrastructure.Assets;
+using ContractAssetLinkKind = FinanceTracker.Contracts.Assets.AssetLinkKind;
 using DomainRule = FinanceTracker.Domain.Rules.Rule;
 
 namespace FinanceTracker.Infrastructure.Rules;
@@ -100,6 +102,8 @@ internal static class RulePreviewer
             DebtAfter = NameOf(after.DebtId, names.Debts),
             AssetBefore = NameOf(before.AssetId, names.Assets),
             AssetAfter = NameOf(after.AssetId, names.Assets),
+            AssetKindBefore = KindOf(before),
+            AssetKindAfter = KindOf(after),
             SplitChanged = !before.Splits.SequenceEqual(after.Splits),
             SplitAfter = after.Splits.Select(x => ToContract(x, names)).ToList(),
             NoteBefore = before.Note,
@@ -156,5 +160,19 @@ internal static class RulePreviewer
         }
 
         return RuleMapper.MapEnum<TransferDecision, TransferState>(value);
+    }
+
+    /// <summary>
+    /// What a snapshot's asset link is, null without an asset.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    private static ContractAssetLinkKind? KindOf(RulePreviewSnapshot snapshot)
+    {
+        if (snapshot.AssetId is null || snapshot.AssetKind is not { } kind)
+        {
+            return null;
+        }
+
+        return AssetCosts.ToContract(kind);
     }
 }

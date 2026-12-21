@@ -1,4 +1,5 @@
 using FinanceTracker.Client.Components.Rules;
+using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tests.Unit.Shared;
@@ -158,6 +159,29 @@ public class RuleTextTests
     }
 
     [Test]
+    public async Task Describe_AssetCost_NamesTheAssetOrSaysItsGone()
+    {
+        // Arrange
+        Guid assetId = Guid.NewGuid();
+        Dictionary<Guid, string> assetNames = new() { [assetId] = "Car" };
+
+        // Act
+        string known = RuleText.Describe(new RuleAction { Type = RuleActionType.AssetCost, AssetId = assetId },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+        string deleted = RuleText.Describe(
+            new RuleAction { Type = RuleActionType.AssetCost, AssetId = Guid.NewGuid() },
+            new Dictionary<Guid, string>(), assetNames: assetNames);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(known).IsEqualTo("Running cost of Car");
+            await Assert.That(deleted).IsEqualTo("Running cost of a deleted asset");
+            await Assert.That(RuleText.ActionName(RuleActionType.AssetCost)).IsEqualTo("Running cost of asset");
+        }
+    }
+
+    [Test]
     public async Task Describe_PayBill_NamesTheBillOrSaysItsGone()
     {
         // Arrange
@@ -252,6 +276,31 @@ public class RuleTextTests
             await Assert.That(RuleText.OperatorsFor(RuleField.Description)).DoesNotContain(RuleOperator.Between);
             await Assert.That(RuleText.OperatorsFor(RuleField.Account)).IsEquivalentTo([RuleOperator.Equals]);
         }
+    }
+
+    [Test]
+    [Arguments(null, AssetLinkKind.Value, "Car", AssetLinkKind.Cost, "Running cost of Car")]
+    [Arguments("Car", AssetLinkKind.Cost, null, null, "Stops being a running cost of Car")]
+    [Arguments("Car", AssetLinkKind.Value, null, null, "Stops paying into Car")]
+    [Arguments(null, null, "Pension", AssetLinkKind.Value, "Pays into Pension")]
+    public async Task Changes_AnAssetLink_SaysWhatItIsToTheAsset(string? before, AssetLinkKind? kindBefore,
+        string? after, AssetLinkKind? kindAfter, string expected)
+    {
+        // Arrange
+        RulePreviewChange change = new()
+        {
+            Description = "FUEL CO",
+            AssetBefore = before,
+            AssetKindBefore = kindBefore,
+            AssetAfter = after,
+            AssetKindAfter = kindAfter
+        };
+
+        // Act
+        List<string> changes = RuleText.Changes(change).ToList();
+
+        // Assert
+        await Assert.That(changes).IsEquivalentTo([expected]);
     }
 
     [Test]

@@ -187,7 +187,7 @@
                 }
                 @if (Shown.Asset is { } asset)
                 {
-                    <dt>@AssetText.Direction(Shown.Amount)</dt>
+                    <dt>@AssetText.LinkLabel(Shown.Amount, asset.Kind)</dt>
                     <dd>
                         <span>@AssetText.Label(asset)</span>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary">@AssetText.Reason(asset)</MudText>

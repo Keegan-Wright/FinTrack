@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
+using DomainAssetLinkKind = FinanceTracker.Domain.Assets.AssetLinkKind;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using DomainDebt = FinanceTracker.Domain.Debts.Debt;
 
@@ -98,7 +99,8 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
             TransferDecisions.MarkNotATransfer, cancellationToken),
         BulkChange.PayBill => PayBillAsync(context, ids, request.BillId, cancellationToken),
         BulkChange.PayDebt => PayDebtAsync(context, ids, request.DebtId, cancellationToken),
-        BulkChange.PayIntoAsset => PayIntoAssetAsync(context, ids, request.AssetId, cancellationToken),
+        BulkChange.PayIntoAsset => PayIntoAssetAsync(context, ids, request.AssetId,
+            AssetCosts.ToDomain(request.AssetKind), cancellationToken),
         BulkChange.ExpectMoneyBack => ExpectMoneyBackAsync(context, ids, request.From, cancellationToken),
         BulkChange.BelongTo => BelongToAsync(context, ids, request.HouseholdMemberId, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Change, null)
@@ -348,11 +350,12 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
     /// <param name="context">The context to work through.</param>
     /// <param name="ids">The transactions.</param>
     /// <param name="assetId">The asset, null for none.</param>
+    /// <param name="kind">Whether each changes the asset's value or is a cost of owning it.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>How many it changed.</returns>
     /// <exception cref="NotFoundException">The user can't change the asset.</exception>
     private async Task<int> PayIntoAssetAsync(FinanceTrackerContext context, List<Guid> ids, Guid? assetId,
-        CancellationToken cancellationToken)
+        DomainAssetLinkKind kind, CancellationToken cancellationToken)
     {
         // Linking moves its value, so only one they can change
         VisibleItem<DomainAsset>? asset = null;
@@ -367,7 +370,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         DateTime now = _timeProvider.UtcNow;
         foreach (BankTransaction transaction in transactions)
         {
-            await AssetPayments.PayAsync(context, UserId, transaction, asset, now, cancellationToken);
+            await AssetPayments.PayAsync(context, UserId, transaction, asset, now, kind, cancellationToken);
         }
 
         await SaveAsync(context, "set the asset paid into by", transactions.Count, cancellationToken);

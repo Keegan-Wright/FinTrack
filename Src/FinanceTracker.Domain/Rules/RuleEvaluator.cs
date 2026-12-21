@@ -1,3 +1,4 @@
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Places;
@@ -196,6 +197,9 @@ public static class RuleEvaluator
                     break;
                 case RuleActionType.PayIntoAsset:
                     asset ??= new RuleAsset(action.AssetId!.Value, rule.Id);
+                    break;
+                case RuleActionType.AssetCost:
+                    asset ??= new RuleAsset(action.AssetId!.Value, rule.Id, AssetLinkKind.Cost);
                     break;
                 case RuleActionType.SplitPart:
                 case RuleActionType.AddNote:

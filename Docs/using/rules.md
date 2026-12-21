@@ -22,6 +22,7 @@ and the rule only runs on new ones.
 - **Hide bank classification**, for a classification from your bank you'd rather not see
 - **Pay bill** or **Pay off debt**
 - **Pay into asset**, see [Assets](assets.md#linking-transactions)
+- **Running cost of asset**, see [Running costs](assets.md#running-costs)
 - **Split off a part**, see [Splitting](#splitting)
 - **Add note**, see [Notes](#notes)
 - **Belongs to**, see [Who it belongs to](#who-it-belongs-to)

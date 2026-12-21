@@ -38,4 +38,11 @@ public class SaveAsset
     /// </summary>
     [Description("The household member the asset belongs to, null for the household as a whole")]
     public Guid? BelongsToHouseholdMemberId { get; set; }
+
+    /// <summary>
+    /// The day the user got it, from when its running costs count in its total. Null to count from the day it was
+    /// added. Not after today.
+    /// </summary>
+    [Description("The day the user got the asset, its running costs counting from then, empty for when it was added")]
+    public DateOnly? OwnedSince { get; set; }
 }

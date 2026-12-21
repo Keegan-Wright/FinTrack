@@ -147,6 +147,23 @@
             </Section>
         </div>
 
+        @if (Review.AssetCosts.Count > 0)
+        {
+            <Section Title="Running costs" Caption="What your assets cost to own this year, less any money back">
+                <div class="ft-list">
+                    @foreach (ReviewAssetCost asset in Review.AssetCosts)
+                    {
+                        <div class="ft-list__row" @key="asset.AssetId">
+                            <MudLink Href="@($"Assets/{asset.AssetId}")" Typo="Typo.body2" Class="ft-list__main">
+                                @asset.Name
+                            </MudLink>
+                            <MoneyText Value="@asset.Total"/>
+                        </div>
+                    }
+                </div>
+            </Section>
+        }
+
         @if (Review.OneOffBudgets.Count > 0)
         {
             <Section Title="Trips and projects" Caption="Those that ended this year, over all their days">

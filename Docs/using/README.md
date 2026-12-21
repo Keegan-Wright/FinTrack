@@ -19,7 +19,7 @@
   aside for what comes round quarterly or yearly.
 - [Payday allocation](payday-allocation.md). Sharing out each payday's money, and ticking it off as it moves.
 - [Assets](assets.md). Your home, a pension or investments counted in your net worth, at the values you give
-  them.
+  them, and what each costs you to own.
 - [Mortgages](mortgages.md). When a mortgage's deal ends, its loan to value against your home, and what paying more
   or a lump sum would do.
 - [Tax year](tax-year.md). Your ISA allowance and savings interest against your allowances, 6 April to 5 April.

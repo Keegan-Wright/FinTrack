@@ -14,10 +14,13 @@ using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Reviews;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
+using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ContractLineKind = FinanceTracker.Contracts.PaydayAllocations.AllocationLineKind;
@@ -170,8 +173,45 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
             GoalsReached = await GoalsReachedAsync(range, last, cancellationToken),
             DebtsCleared = await DebtsClearedAsync(range, timeZone, cancellationToken),
             OneOffBudgets = await OneOffsEndedAsync(range.Start, range.End, cancellationToken),
-            Inflation = await InflationAsync(inYear, cancellationToken)
+            Inflation = await InflationAsync(inYear, cancellationToken),
+            AssetCosts = await AssetCostsAsync(range.Start, range.End, timeZone, cancellationToken)
         };
+    }
+
+    /// <summary>
+    /// What each asset the user sees cost to own from <paramref name="first"/> to <paramref name="last"/>, the most
+    /// first, leaving out those that cost nothing.
+    /// </summary>
+    /// <param name="first">The first day.</param>
+    /// <param name="last">The last day.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<ReviewAssetCost>> AssetCostsAsync(DateOnly first, DateOnly last, TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
+            cancellationToken);
+        List<AssetCostPayment> costs = await AssetCosts.LoadAsync(context, [.. assets.Select(static x => x.Item.Id)],
+            cancellationToken);
+        ILookup<Guid, AssetCostPayment> byAsset = costs.ToLookup(static x => x.AssetId);
+
+        List<ReviewAssetCost> found = [];
+        foreach (VisibleItem<Asset> asset in assets)
+        {
+            decimal total = AssetCosts.TotalBetween(byAsset[asset.Item.Id], first, last, timeZone);
+            if (total != 0)
+            {
+                found.Add(new ReviewAssetCost { AssetId = asset.Item.Id, Name = asset.Item.Name, Total = total });
+            }
+        }
+
+        return found
+            .OrderByDescending(static x => x.Total)
+            .ThenBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     /// <summary>

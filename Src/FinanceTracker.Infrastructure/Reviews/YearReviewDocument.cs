@@ -60,6 +60,12 @@ public sealed class YearReviewDocument : FinTrackDocument
                     ComposeOneOffBudgets));
             }
 
+            if (_year.AssetCosts.Count > 0)
+            {
+                column.Item().ShowEntire().Component(new PdfSection("Running costs", "What your assets cost to own",
+                    ComposeAssetCosts));
+            }
+
             if (_year.GoalsReached.Count > 0 || _year.DebtsCleared.Count > 0)
             {
                 // A short list, kept whole rather than split over a page
@@ -229,6 +235,30 @@ public sealed class YearReviewDocument : FinTrackDocument
         ];
         container.Component(new OneOffBudgetsTable(rows));
     }
+
+    /// <summary>
+    /// What each asset cost to own.
+    /// </summary>
+    private void ComposeAssetCosts(IContainer container) => container.Table(table =>
+    {
+        table.ColumnsDefinition(columns =>
+        {
+            columns.RelativeColumn(3);
+            columns.ConstantColumn(100);
+        });
+
+        table.Header(header =>
+        {
+            header.Cell().TableHeaderCell("Asset");
+            header.Cell().TableHeaderCell("Cost", alignRight: true);
+        });
+
+        foreach (ReviewAssetCost asset in _year.AssetCosts)
+        {
+            table.Cell().TableCell().Text(asset.Name);
+            table.Cell().TableCell().AlignRight().Text(Money(asset.Total));
+        }
+    });
 
     /// <summary>
     /// The goals reached and debts paid off.
