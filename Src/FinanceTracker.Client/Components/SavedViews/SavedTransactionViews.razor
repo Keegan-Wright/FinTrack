@@ -1,0 +1,239 @@
+@* The transactions page's saved views, the menu and the saving, renaming, pinning and deleting behind it. The page
+   loads the views and opens one, this changes them and hands them back *@
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.SavedViews
+@implements IDisposable
+@inject ISavedViewsService SavedViewsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SavedViewsMenu Views="@Views" Current="@Current" HasChanges="@HasChanges"
+                Open="@OnOpen" Save="@SaveAsync" SaveChanges="@SaveChangesAsync"
+                Rename="@RenameAsync" Pin="@PinAsync" Delete="@DeleteAsync"/>
+
+@code {
+
+    private readonly CancellationTokenSource _cancellationSource = new();
+
+    /// <summary>
+    /// The user's saved views and those shared with them.
+    /// </summary>
+    [Parameter] public IReadOnlyList<SavedView> Views { get; set; } = [];
+
+    /// <summary>
+    /// Called with the views as they are now, after one changes.
+    /// </summary>
+    [Parameter] public EventCallback<List<SavedView>> ViewsChanged { get; set; }
+
+    /// <summary>
+    /// The saved view that's open, null for none.
+    /// </summary>
+    [Parameter] public SavedView? Current { get; set; }
+
+    /// <summary>
+    /// Called with the view left open after a change, null for none.
+    /// </summary>
+    [Parameter] public EventCallback<SavedView?> CurrentChanged { get; set; }
+
+    /// <summary>
+    /// What the transactions are filtered by, saved as a view's filters.
+    /// </summary>
+    [Parameter] [EditorRequired] public required ActiveTransactionFilters Filters { get; set; }
+
+    /// <summary>
+    /// Called with the view the user opens, for the page to show its transactions.
+    /// </summary>
+    [Parameter] public EventCallback<SavedView> OnOpen { get; set; }
+
+    /// <summary>
+    /// The shared UI state, for the loading overlay.
+    /// </summary>
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    /// <summary>
+    /// Stops outstanding work once the page is left.
+    /// </summary>
+    private CancellationToken Cancellation => _cancellationSource.Token;
+
+    /// <summary>
+    /// The filters as a view keeps them.
+    /// </summary>
+    private string FiltersLink => Filters.ToLink().Write();
+
+    /// <summary>
+    /// Whether the filters differ from the open view's.
+    /// </summary>
+    private bool HasChanges => Current is not null && FiltersLink != Current.Link;
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it, starting with a name drafted for them.
+    /// </summary>
+    /// <param name="name">The drafted name.</param>
+    public Task OfferDraftAsync(string name) => SaveNamedAsync("Save this drafted view", name);
+
+    /// <summary>
+    /// Cancels outstanding work. Cancelled, not disposed, as work still running reads the token once it resumes.
+    /// </summary>
+    public void Dispose() => _cancellationSource.Cancel();
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it.
+    /// </summary>
+    private Task SaveAsync() => SaveNamedAsync("Save this view", string.Empty);
+
+    /// <summary>
+    /// Saves the filters as a new view once the user names it.
+    /// </summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name to start with.</param>
+    private async Task SaveNamedAsync(string title, string name)
+    {
+        SaveSavedView? named = await AskNameAsync(title, name, FiltersLink);
+
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeAsync($"Saved {named.Name.Trim()}",
+            async () => await SavedViewsService.AddSavedViewAsync(named, Cancellation));
+    }
+
+    /// <summary>
+    /// Saves the filters over the open view.
+    /// </summary>
+    private async Task SaveChangesAsync()
+    {
+        if (Current is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView changed = new() { Name = view.Name, Link = FiltersLink };
+
+        await ChangeAsync($"Saved changes to {view.Name}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, changed, Cancellation));
+    }
+
+    /// <summary>
+    /// Renames the open view once the user names it, keeping its filters.
+    /// </summary>
+    private async Task RenameAsync()
+    {
+        if (Current is not { } view)
+        {
+            return;
+        }
+
+        SaveSavedView? named = await AskNameAsync($"Rename {view.Name}", view.Name, view.Link);
+
+        if (named is null)
+        {
+            return;
+        }
+
+        await ChangeAsync($"Renamed to {named.Name.Trim()}",
+            async () => await SavedViewsService.UpdateSavedViewAsync(view.Id, named, Cancellation));
+    }
+
+    /// <summary>
+    /// Pins a view to the dashboard, or unpins it.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task PinAsync(SavedView view)
+    {
+        bool pin = !view.IsPinned;
+        string done = $"Unpinned {view.Name} from the dashboard";
+
+        if (pin)
+        {
+            done = $"Pinned {view.Name} to the dashboard";
+        }
+
+        await ChangeAsync(done, async () => await SavedViewsService.PinSavedViewAsync(view.Id, pin, Cancellation));
+    }
+
+    /// <summary>
+    /// Deletes the open view once the user confirms. The filters stay as they are.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        if (Current is not { } view)
+        {
+            return;
+        }
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {view.Name}?",
+            "Only the saved filters go. Anyone you shared it with loses it too.", yesText: "Delete",
+            cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync($"Deleted {view.Name}", async () =>
+        {
+            await SavedViewsService.DeleteSavedViewAsync(view.Id, Cancellation);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Asks what to call a view.
+    /// </summary>
+    /// <param name="title">The dialog's title.</param>
+    /// <param name="name">The name to start with.</param>
+    /// <param name="link">The filters the view keeps.</param>
+    /// <returns>The name and filters, null when the user cancels.</returns>
+    private async Task<SaveSavedView?> AskNameAsync(string title, string name, string link)
+    {
+        DialogParameters<SavedViewNameDialog> parameters = new()
+        {
+            { x => x.Title, title },
+            { x => x.Name, name },
+            { x => x.Link, link }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<SavedViewNameDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return result.Data as SaveSavedView;
+    }
+
+    /// <summary>
+    /// Makes a change to the views, then hands them back with the changed one open.
+    /// </summary>
+    /// <param name="done">What the user's told once it's done.</param>
+    /// <param name="change">The change, giving the view it leaves open, null for none.</param>
+    private async Task ChangeAsync(string done, Func<Task<SavedView?>> change)
+    {
+        try
+        {
+            ApplicationState.ShowLoading("Saving");
+            SavedView? changed = await change();
+            List<SavedView> views = await SavedViewsService.GetSavedViewsAsync(Cancellation);
+            await ViewsChanged.InvokeAsync(views);
+            await CurrentChanged.InvokeAsync(views.FirstOrDefault(x => x.Id == changed?.Id));
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+}

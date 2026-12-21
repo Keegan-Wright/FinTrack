@@ -115,7 +115,8 @@
             <div class="ft-page">
                 <CascadingValue Value="@ApplicationState.Loading">
                     <MudOverlay Visible="@ApplicationState.Loading" DarkBackground="@(_isDarkMode)"
-                                LightBackground="@(!_isDarkMode)" AutoClose="false">
+                                LightBackground="@(!_isDarkMode)" AutoClose="false"
+                                ZIndex="@LoadingOverlayZIndex">
                         <MudItem Class="d-flex flex-column align-center">
                             <MudProgressCircular Color="Color.Primary" Indeterminate="true"
                                                  aria-label="@(ApplicationState.LoadingMessage ?? "Loading")"/>
@@ -149,6 +150,12 @@
 </MudLayout>
 
 @code {
+
+    /// <summary>
+    /// Where the loading overlay sits, above the menu, the app bar and sticky page headers so it covers the whole
+    /// app, below dialogs so one a change started from stays usable. MudBlazor's own default sits under them all.
+    /// </summary>
+    private const int LoadingOverlayZIndex = 1350;
 
     private ErrorBoundary? _errorBoundary;
 
