@@ -93,8 +93,21 @@ public static class BillMatcher
     /// <param name="transaction">The transaction to check.</param>
     public static bool IsPaidTo(Bill bill, BankTransaction transaction)
     {
-        ArgumentNullException.ThrowIfNull(bill);
         ArgumentNullException.ThrowIfNull(transaction);
+        return IsPaidTo(bill, transaction.Description, transaction.Metadata.MerchantName,
+            transaction.Metadata.CounterPartyPreferredName);
+    }
+
+    /// <summary>
+    /// Whether one of a transaction's <paramref name="names"/> is <paramref name="bill"/>'s payee, ignoring case,
+    /// spaces and punctuation.
+    /// </summary>
+    /// <param name="bill">The bill to check.</param>
+    /// <param name="names">Its description, merchant and counterparty, null for those the bank didn't send.</param>
+    public static bool IsPaidTo(Bill bill, params IEnumerable<string?> names)
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+        ArgumentNullException.ThrowIfNull(names);
 
         string payee = Normalise(bill.Payee);
         if (payee.Length == 0)
@@ -102,7 +115,7 @@ public static class BillMatcher
             return false;
         }
 
-        foreach (string name in Names(transaction))
+        foreach (string name in names.Select(Normalise).Where(static x => x.Length > 0))
         {
             if (name.Contains(payee, StringComparison.Ordinal))
             {
@@ -209,27 +222,6 @@ public static class BillMatcher
         }
 
         return transaction.DecideBillPayment(payment);
-    }
-
-    /// <summary>
-    /// The names on the transaction, normalised. Its description, merchant and counterparty, the empty ones left out.
-    /// </summary>
-    /// <param name="transaction">The transaction.</param>
-    private static IEnumerable<string> Names(BankTransaction transaction)
-    {
-        string?[] names =
-        [
-            transaction.Description, transaction.Metadata.MerchantName, transaction.Metadata.CounterPartyPreferredName
-        ];
-
-        foreach (string? name in names)
-        {
-            string normalised = Normalise(name);
-            if (normalised.Length > 0)
-            {
-                yield return normalised;
-            }
-        }
     }
 
     /// <summary>

@@ -67,6 +67,56 @@ public static class BillPriceHistory
     }
 
     /// <summary>
+    /// Whether a bill's amount varies with use, e.g. energy. With fewer than <see cref="FewestPayments"/> it's taken as
+    /// steady.
+    /// </summary>
+    /// <param name="payments">Each period's day paid and amount paid, in any order.</param>
+    /// <param name="tolerancePercent">The bill's tolerance.</param>
+    public static bool VariesWithUse(IEnumerable<(DateOnly On, decimal Paid)> payments, decimal tolerancePercent)
+    {
+        ArgumentNullException.ThrowIfNull(payments);
+
+        List<(DateOnly On, decimal Paid)> paid = payments.OrderBy(static x => x.On).ToList();
+        return paid.Count >= FewestPayments && Varies(paid, tolerancePercent);
+    }
+
+    /// <summary>
+    /// What a steady bill cost on <paramref name="day"/>, the last amount paid by then. A one-off odd payment, where
+    /// the next goes back to the price before, gives the price before. Null when nothing was paid by then.
+    /// </summary>
+    /// <param name="payments">Each period's day paid and amount paid, in any order.</param>
+    /// <param name="day">The day.</param>
+    /// <param name="tolerancePercent">The bill's tolerance.</param>
+    public static decimal? PriceOn(IEnumerable<(DateOnly On, decimal Paid)> payments, DateOnly day,
+        decimal tolerancePercent)
+    {
+        ArgumentNullException.ThrowIfNull(payments);
+
+        List<(DateOnly On, decimal Paid)> paid = payments.OrderBy(static x => x.On).ToList();
+        int last = paid.FindLastIndex(x => x.On <= day);
+        if (last < 0)
+        {
+            return null;
+        }
+
+        decimal price = paid[last].Paid;
+        if (last == 0 || last == paid.Count - 1)
+        {
+            return price;
+        }
+
+        decimal before = paid[last - 1].Paid;
+        bool oneOff = !IsSamePrice(before, price, tolerancePercent) &&
+                      IsSamePrice(before, paid[last + 1].Paid, tolerancePercent);
+        if (oneOff)
+        {
+            return before;
+        }
+
+        return price;
+    }
+
+    /// <summary>
     /// Whether more than <see cref="MostVaryingShare"/> of payments differ from the one before.
     /// </summary>
     /// <param name="paid">The payments, oldest first.</param>

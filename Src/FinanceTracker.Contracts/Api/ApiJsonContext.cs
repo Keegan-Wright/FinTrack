@@ -31,6 +31,7 @@ using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Reviews;
@@ -123,6 +124,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(GetClassification))]
 [JsonSerializable(typeof(HealthFigures))]
 [JsonSerializable(typeof(KnownPlaces))]
+[JsonSerializable(typeof(InflationReport))]
 [JsonSerializable(typeof(PlacesReport))]
 [JsonSerializable(typeof(RenamePlace))]
 [JsonSerializable(typeof(RenamedPlace))]

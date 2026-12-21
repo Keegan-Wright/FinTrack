@@ -7,17 +7,20 @@ using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Classification;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
@@ -402,6 +405,117 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         }
 
         return SpendingCalendars.Build(request, spending, firstDay, calendar, today, timeZone);
+    }
+
+    /// <inheritdoc/>
+    public async Task<InflationReport> GetInflationAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        DateOnly today = _timeProvider.Today;
+        PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+
+        // Read from the first transaction, as the history decides what can be compared
+        DateOnly last = InflationPeriods.LastDay(request, calendar, timeZone, today);
+        DateTime end = ReviewPeriods.StartOfDayUtc(last.AddDays(1), timeZone).AddTicks(-1);
+        (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
+            await GetTransactionsForReportAsync(ReportFilters.Between(request, from: null, end), context,
+                cancellationToken);
+
+        List<ITransactionFacts> history = transactions;
+        if (ReportFilters.PicksTransactions(request))
+        {
+            (history, _) = await GetTransactionsForReportAsync(ReportFilters.AccountsOnly(request, end), context,
+                cancellationToken);
+        }
+
+        DateOnly? historyFrom = null;
+        if (history.Count > 0)
+        {
+            historyFrom = history.Min(static x => x.OccurredAt).LocalDayIn(timeZone);
+        }
+
+        InflationPeriods periods = InflationPeriods.Choose(request, last, historyFrom, calendar, timeZone);
+        if (!periods.HasHistory)
+        {
+            return new InflationReport
+            {
+                From = periods.From,
+                To = periods.To,
+                HistoryFrom = historyFrom,
+                MonthsCompared = periods.MonthsCompared
+            };
+        }
+
+        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        List<BillPaymentHistory> histories =
+            await BillHistoriesAsync(context, view, transactions, timeZone, cancellationToken);
+        InflationBills bills = InflationBills.Build(histories, periods);
+
+        // A bill's payments are in its own figure, so they aren't visits
+        HashSet<Guid> payBills = histories.SelectMany(static x => x.TransactionIds).ToHashSet();
+        PlaceNamer namer = await PlaceBooks.ForUserAsync(context, UserId, cancellationToken);
+        List<PlaceSpend> visits = Spending(transactions.Where(x => !payBills.Contains(x.Id)), request.Tags,
+            customTags, view, timeZone).ToList();
+        InflationPlaces places = InflationPlaces.Build(visits, namer, periods);
+
+        InflationTags tags = InflationTags.Build(transactions, request.Tags, customTags, periods, timeZone);
+
+        return new InflationReport
+        {
+            From = periods.From,
+            To = periods.To,
+            EarlierFrom = periods.EarlierFrom,
+            EarlierTo = periods.EarlierTo,
+            HistoryFrom = historyFrom,
+            MonthsCompared = periods.MonthsCompared,
+            Bills = bills.Headline,
+            BillPrices = bills.Compared,
+            NewBills = bills.New,
+            EndedBills = bills.Ended,
+            Places = places.Headline,
+            PlacePrices = places.Compared,
+            Tags = tags.Headline,
+            TagSpending = tags.Compared
+        };
+    }
+
+    /// <summary>
+    /// The bills in view with what was paid on each, among <paramref name="transactions"/>.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="view">The accounts in view.</param>
+    /// <param name="transactions">The transactions that match the filters.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<BillPaymentHistory>> BillHistoriesAsync(FinanceTrackerContext context,
+        AccountsInView view, List<ITransactionFacts> transactions, TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
+    {
+        List<VisibleItem<Bill>> visible = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
+        List<Bill> bills = visible
+            .Where(x => HouseholdBelonging.IsInView(x.Item, view, x.IsOwn))
+            .Select(static x => x.Item)
+            .ToList();
+        if (bills.Count == 0)
+        {
+            return [];
+        }
+
+        // Those linked to a bill, and those on the bills' accounts that might have paid one before it started
+        List<Guid> accountIds = bills.Select(static x => x.AccountId).Distinct().ToList();
+        Dictionary<Guid, BillLink> links = await context.BankTransactions.InView(view)
+            .Where(x => x.BillPayment != null || accountIds.Contains(x.AccountId))
+            .Select(static x => new BillLink(x.Id, x.BillPayment != null,
+                x.BillPayment == null ? null : x.BillPayment.BillId, x.Metadata.MerchantName,
+                x.Metadata.CounterPartyPreferredName))
+            .ToDictionaryAsync(static x => x.TransactionId, cancellationToken);
+
+        return BillPaymentHistory.Build(bills, transactions, links, timeZone);
     }
 
     /// <summary>

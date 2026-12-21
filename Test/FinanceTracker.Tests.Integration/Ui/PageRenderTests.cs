@@ -30,6 +30,7 @@ public class PageRenderTests : UiTestBase
         ("/Reports", "Reports"),
         ("/Reports/accounts", "Reports"),
         ("/Reports/tags", "Reports"),
+        ("/Reports/inflation", "Reports"),
         ("/Review", "Review transfers"),
         ("/Review/Subscriptions", "Review subscriptions"),
         ("/Classifications", "Tags"),

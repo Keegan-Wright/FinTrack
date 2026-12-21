@@ -93,6 +93,7 @@ internal static class ReviewSamples
         Subscriptions = 420m,
         GoalsReached = ["Holiday"],
         DebtsCleared = ["Credit card"],
+        Inflation = new ReviewInflation { BillsPercent = 4.2m, PlacesPercent = -1m },
         OneOffBudgets =
         [
             new ReviewOneOffBudget

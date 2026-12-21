@@ -12,6 +12,7 @@ using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -506,6 +507,72 @@ public class ReportsPageTests : ComponentTestBase
         // Assert
         await Assert.That(cut.FindAll(".ft-list__row").Select(static x => x.QuerySelector(".text-truncate")!
             .TextContent.Trim())).IsEquivalentTo(["Bean Cafe"]);
+    }
+
+    [Test]
+    public async Task Inflation_ShowsEachHeadline_AndTheBillsOnlyInOnePeriod()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport
+            {
+                From = new DateOnly(2025, 11, 1),
+                To = new DateOnly(2026, 10, 31),
+                EarlierFrom = new DateOnly(2024, 11, 1),
+                EarlierTo = new DateOnly(2025, 10, 31),
+                MonthsCompared = 12,
+                Bills = new InflationFigure { Before = 240m, Now = 264m },
+                BillPrices =
+                [
+                    new InflationBill
+                    {
+                        Name = "Phone", Frequency = BillFrequency.Monthly, Before = 20m, Now = 22m
+                    }
+                ],
+                NewBills =
+                    [new InflationOtherBill { Name = "Gym", Frequency = BillFrequency.Monthly, Amount = 30m }]
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("inflation");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Inflation");
+            await Assert.That(cut.FindAll(".ft-stat")[0].TextContent).Contains("Up 10%");
+            await Assert.That(cut.FindAll(".ft-stat")[1].TextContent).Contains("Nothing to compare");
+            await Assert.That(cut.Markup).Contains("£20.00 to £22.00 a month");
+            await Assert.That(cut.Markup).Contains("First paid since");
+            await Assert.That(cut.Markup).DoesNotContain("No longer paid");
+            await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Inflation_NotEnoughHistory_SaysFromWhen_AndHasNothingToExport()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport
+            {
+                From = new DateOnly(2026, 10, 1),
+                To = new DateOnly(2026, 10, 31),
+                HistoryFrom = new DateOnly(2026, 5, 3),
+                MonthsCompared = 1
+            });
+
+        // Act
+        IRenderedComponent<ReportsPage> cut = RenderPage("inflation");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Your transactions start on 3 May 2026");
+            await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsTrue();
+        }
     }
 
     [Test]

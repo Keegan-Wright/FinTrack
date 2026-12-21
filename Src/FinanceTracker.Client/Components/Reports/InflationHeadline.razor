@@ -1,0 +1,41 @@
+@* One headline of the inflation view in a StatStrip, how much more or less something costs, with the amounts behind it
+   under it. *@
+@using FinanceTracker.Contracts.Reports.Inflation
+
+<Stat Label="@Label">
+    <ValueContent>
+        @if (Figure is null)
+        {
+            <MudText Typo="Typo.h5" Class="mud-text-secondary">Nothing to compare</MudText>
+        }
+        else
+        {
+            <InflationChange Figure="@Figure" Typo="Typo.h5"/>
+        }
+    </ValueContent>
+    <ChildContent>
+        @if (Figure is not null)
+        {
+            <span class="ft-money">@InflationWording.Amounts(Figure) @Suffix</span>
+        }
+    </ChildContent>
+</Stat>
+
+@code {
+
+    /// <summary>
+    /// What it's about.
+    /// </summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What it cost and costs, null when there's nothing to compare.
+    /// </summary>
+    [Parameter, EditorRequired] public InflationFigure? Figure { get; set; }
+
+    /// <summary>
+    /// What the amounts are, after them, e.g. <c>a year</c>.
+    /// </summary>
+    [Parameter] public string Suffix { get; set; } = string.Empty;
+
+}

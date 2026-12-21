@@ -1,7 +1,14 @@
 @* One headline amount in a StatStrip. It shows a label, the amount, and a line of context under it. *@
 <div class="ft-stat">
     <MudText Typo="Typo.overline" Class="ft-stat__label">@Label</MudText>
-    <MoneyText Value="@Value" Typo="Typo.h5" Signed="@Signed" Color="@Color"/>
+    @if (ValueContent is not null)
+    {
+        @ValueContent
+    }
+    else
+    {
+        <MoneyText Value="@Value" Typo="Typo.h5" Signed="@Signed" Color="@Color"/>
+    }
     @if (ChildContent is not null)
     {
         <div class="ft-stat__hint">@ChildContent</div>
@@ -18,7 +25,12 @@
     /// <summary>
     /// The amount.
     /// </summary>
-    [Parameter, EditorRequired] public decimal Value { get; set; }
+    [Parameter] public decimal Value { get; set; }
+
+    /// <summary>
+    /// Shown in place of <see cref="Value"/> when the headline isn't an amount, e.g. a percentage.
+    /// </summary>
+    [Parameter] public RenderFragment? ValueContent { get; set; }
 
     /// <inheritdoc cref="MoneyText.Signed"/>
     [Parameter] public bool Signed { get; set; }

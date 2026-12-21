@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -55,6 +56,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
             ReportBreakdown.NeedsAndWants => await GroupsAsync(filters, cancellationToken),
             ReportBreakdown.Places => await PlacesAsync(filters, cancellationToken),
             ReportBreakdown.Calendar => await CalendarAsync(filters, cancellationToken),
+            ReportBreakdown.Inflation => await InflationAsync(filters, cancellationToken),
             _ => await BreakdownAsync(report.Breakdown, filters, cancellationToken)
         };
 
@@ -67,6 +69,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
             Groups = content.Groups,
             Places = content.Places,
             Calendar = content.Calendar,
+            Inflation = content.Inflation,
             From = content.From ?? Day(filters.FromDate),
             To = content.To ?? Day(filters.ToDate),
             Filters = await DescribeAsync(filters, cancellationToken),
@@ -158,6 +161,20 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     {
         SpendingCalendar calendar = await _reportService.GetSpendingCalendarAsync(filters, cancellationToken);
         return Partial(ReportBreakdown.Calendar) with { Calendar = calendar, From = calendar.From, To = calendar.To };
+    }
+
+    /// <summary>
+    /// What the user pays against a year earlier, covering the dates looked at.
+    /// </summary>
+    /// <param name="filters">The filters chosen.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<ReportContent> InflationAsync(FilterTransactions filters, CancellationToken cancellationToken)
+    {
+        InflationReport inflation = await _reportService.GetInflationAsync(filters, cancellationToken);
+        return Partial(ReportBreakdown.Inflation) with
+        {
+            Inflation = inflation, From = inflation.From, To = inflation.To
+        };
     }
 
     /// <summary>

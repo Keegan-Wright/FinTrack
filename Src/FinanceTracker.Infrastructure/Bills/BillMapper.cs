@@ -119,6 +119,9 @@ internal static class BillMapper
     public static DomainBillFrequency ToDomain(BillFrequency frequency) =>
         Map<BillFrequency, DomainBillFrequency>(frequency);
 
+    public static BillFrequency ToContract(DomainBillFrequency frequency) =>
+        Map<DomainBillFrequency, BillFrequency>(frequency);
+
     /// <summary>
     /// Nothing from the day it ends, as nothing more is committed.
     /// </summary>

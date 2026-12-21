@@ -43,5 +43,10 @@ public enum ReportBreakdown
     /// <summary>
     /// Spending by day as a calendar, darker for more.
     /// </summary>
-    Calendar
+    Calendar,
+
+    /// <summary>
+    /// What the user pays against a year earlier.
+    /// </summary>
+    Inflation
 }

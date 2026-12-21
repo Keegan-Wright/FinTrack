@@ -4,6 +4,7 @@ using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
@@ -77,4 +78,13 @@ public interface IReportService
     /// <param name="request">The filters.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     Task<SpendingCalendar> GetSpendingCalendarAsync(FilterTransactions request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the user pays in the filters' dates against the same dates a year earlier, for their bills, places and
+    /// tags. Without dates, as many of the last full months as also have the same months a year earlier, up to 12.
+    /// Nothing is compared when the transactions don't go back far enough.
+    /// </summary>
+    /// <param name="request">The filters.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<InflationReport> GetInflationAsync(FilterTransactions request, CancellationToken cancellationToken);
 }

@@ -59,6 +59,7 @@ public static class ExportFileNames
             ReportBreakdown.NeedsAndWants => "needs-and-wants",
             ReportBreakdown.Places => "places",
             ReportBreakdown.Calendar => "calendar",
+            ReportBreakdown.Inflation => "inflation",
             _ => "over-time"
         };
 

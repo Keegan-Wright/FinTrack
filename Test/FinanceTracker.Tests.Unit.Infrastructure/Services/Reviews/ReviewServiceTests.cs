@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.SavingsGoals;
@@ -50,6 +51,8 @@ public class ReviewServiceTests : InfrastructureTestBase
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(new NetWorthHistory());
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport { From = Month(1), To = Month(11) });
     }
 
     [Test]
@@ -364,6 +367,41 @@ public class ReviewServiceTests : InfrastructureTestBase
             await Assert.That(year.MoneyOut).IsEqualTo(4400m);
             await Assert.That(year.BiggestMonth).IsEqualTo(Month(3));
         }
+    }
+
+    [Test]
+    public async Task GetYear_Inflation_IsBillsAndPlacesAgainstTheYearBefore()
+    {
+        // Arrange
+        _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
+            .Returns(new InflationReport
+            {
+                From = Month(1),
+                To = Month(11),
+                EarlierFrom = Month(1).AddYears(-1),
+                EarlierTo = Month(11).AddYears(-1),
+                Bills = new InflationFigure { Before = 1000m, Now = 1042m }
+            });
+
+        // Act
+        YearInReview year = await Subject().GetYearAsync(2026, taxYear: false, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(year.Inflation!.BillsPercent).IsEqualTo(4.2m);
+            await Assert.That(year.Inflation!.PlacesPercent).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task GetYear_NoYearToCompareWith_HasNoInflation()
+    {
+        // Act
+        YearInReview year = await Subject().GetYearAsync(2026, taxYear: false, CancellationToken);
+
+        // Assert
+        await Assert.That(year.Inflation).IsNull();
     }
 
     [Test]

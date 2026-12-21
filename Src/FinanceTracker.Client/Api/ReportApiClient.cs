@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Services;
@@ -93,5 +94,15 @@ public sealed class ReportApiClient : IReportService
             request, ApiJson.Options, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.ReadRequiredJsonAsync<SpendingCalendar>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<InflationReport> GetInflationAsync(FilterTransactions request,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/inflation", request,
+            ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return await response.ReadRequiredJsonAsync<InflationReport>(cancellationToken);
     }
 }

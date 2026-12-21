@@ -5,6 +5,7 @@
 @using FinanceTracker.Client.Common.Modules
 @using FinanceTracker.Client.Components.Reviews
 @using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.Reports.Inflation
 @using FinanceTracker.Contracts.Reviews
 @using Microsoft.AspNetCore.Authorization
 @inherits PageComponent
@@ -85,6 +86,15 @@
             </Stat>
             <Stat Label="Subscriptions" Value="@Review.Subscriptions">Paid on bills by card or added by hand</Stat>
         </StatStrip>
+
+        @if (InflationWording.InReview(Review.Inflation) is { } inflation)
+        {
+            <Section Title="What you pay">
+                <MudText Typo="Typo.body2">
+                    @($"{inflation}.") <MudLink Href="@InflationLink" Typo="Typo.body2">See what changed</MudLink>
+                </MudText>
+            </Section>
+        }
 
         <div class="ft-year-review__pair">
             <Section Title="Month by month" Caption="@YearReviewText.BiggestMonth(Review.BiggestMonth)">
@@ -243,6 +253,13 @@
     /// e.g. <c>2026</c> or <c>2026 to 2027 tax year</c>.
     /// </summary>
     private string YearName => Review is null ? Year.ToString(System.Globalization.CultureInfo.CurrentCulture) : ReviewWording.YearName(Review);
+
+    /// <summary>
+    /// The inflation report for the year shown.
+    /// </summary>
+    private string InflationLink => Review is null
+        ? "Reports/inflation"
+        : $"Reports/inflation#from={Review.Start:yyyy-MM-dd}&to={Review.End:yyyy-MM-dd}";
 
     /// <summary>
     /// What a module's components in the review are given, the year shown.

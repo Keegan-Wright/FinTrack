@@ -1,10 +1,12 @@
 using System.Text;
+using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
+using FinanceTracker.Contracts.Reports.Inflation;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Infrastructure.Exports.Pdf;
 using FinanceTracker.Infrastructure.Exports.Reports;
@@ -24,6 +26,7 @@ public class OtherReportDocumentTests
     [Arguments(ReportBreakdown.NeedsAndWants)]
     [Arguments(ReportBreakdown.Places)]
     [Arguments(ReportBreakdown.Calendar)]
+    [Arguments(ReportBreakdown.Inflation)]
     public async Task GeneratePdf_EachReport_IsAPdf(ReportBreakdown breakdown)
     {
         // Arrange
@@ -56,14 +59,18 @@ public class OtherReportDocumentTests
             {
                 Groups = new TagGroupReport { Split = Split(), HasGroupedTags = false }
             },
-            Content(ReportBreakdown.Places) with { Places = new PlacesReport() }
+            Content(ReportBreakdown.Places) with { Places = new PlacesReport() },
+            Content(ReportBreakdown.Inflation) with
+            {
+                Inflation = new InflationReport { From = new DateOnly(2026, 6, 1), To = new DateOnly(2026, 11, 30) }
+            }
         ];
 
         // Act
         List<int> pages = empty.Select(static x => PageCount(new ReportDocument(x))).ToList();
 
         // Assert
-        await Assert.That(pages).IsEquivalentTo([1, 1, 1, 1]);
+        await Assert.That(pages).IsEquivalentTo([1, 1, 1, 1, 1]);
     }
 
     [Test]
@@ -103,6 +110,7 @@ public class OtherReportDocumentTests
         ReportBreakdown.Compare => Content(breakdown) with { Comparison = Comparison() },
         ReportBreakdown.NeedsAndWants => Content(breakdown) with { Groups = Groups() },
         ReportBreakdown.Places => Content(breakdown) with { Places = Places() },
+        ReportBreakdown.Inflation => Content(breakdown) with { Inflation = Inflation() },
         _ => Content(breakdown) with { Calendar = Calendar(new DateOnly(2026, 10, 1), MadeOn) }
     };
 
@@ -113,6 +121,28 @@ public class OtherReportDocumentTests
         To = new DateOnly(2026, 11, 30),
         Filters = ["Accounts: Main"],
         MadeOn = MadeOn
+    };
+
+    private static InflationReport Inflation() => new()
+    {
+        From = new DateOnly(2025, 12, 1),
+        To = new DateOnly(2026, 11, 30),
+        EarlierFrom = new DateOnly(2024, 12, 1),
+        EarlierTo = new DateOnly(2025, 11, 30),
+        MonthsCompared = 12,
+        Bills = new InflationFigure { Before = 1200m, Now = 1260m },
+        Places = new InflationFigure { Before = 480m, Now = 470m },
+        BillPrices =
+        [
+            new InflationBill { Name = "Phone", Frequency = BillFrequency.Monthly, Before = 20m, Now = 22m },
+            new InflationBill
+            {
+                Name = "Energy", Frequency = BillFrequency.Monthly, Before = 80m, Now = 83m, VariesWithUse = true
+            }
+        ],
+        NewBills = [new InflationOtherBill { Name = "Gym", Frequency = BillFrequency.Monthly, Amount = 30m }],
+        PlacePrices =
+            [new InflationPlace { Name = "Corner Shop", Visits = 48, VisitsBefore = 52, Before = 10m, Now = 9.79m }]
     };
 
     private static List<ReportPeriod> Months() =>

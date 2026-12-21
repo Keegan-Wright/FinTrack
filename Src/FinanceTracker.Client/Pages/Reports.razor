@@ -3,8 +3,8 @@
 
 @* Money in and out for the filtered transactions, over time, by account or by tag (IReportService), drilled into
    from all time down to a day. Or each category against its average, two months side by side, needs, wants and
-   savings month by month against the user's split, where the user spends, place by place, or each day shaded by
-   what was spent. *@
+   savings month by month against the user's split, where the user spends, place by place, each day shaded by
+   what was spent, or what the user pays against a year earlier. *@
 
 @using FinanceTracker.Client.Components.Reports
 @using FinanceTracker.Client.Extensions
@@ -16,6 +16,7 @@
 @using FinanceTracker.Contracts.Reports.Calendar
 @using FinanceTracker.Contracts.Reports.Compare
 @using FinanceTracker.Contracts.Reports.Groups
+@using FinanceTracker.Contracts.Reports.Inflation
 @using FinanceTracker.Contracts.Reports.Trends
 @using FinanceTracker.Contracts.Transactions
 @using FinanceTracker.Client.Components.Transactions
@@ -62,6 +63,7 @@
             <MudTabPanel Text="Needs and wants"/>
             <MudTabPanel Text="Places"/>
             <MudTabPanel Text="Calendar"/>
+            <MudTabPanel Text="Inflation"/>
         </MudTabs>
         <TransactionFilters AccountFilterItems="@Filters.Accounts"
                             CategoryFilterItems="@Filters.Categories"
@@ -108,6 +110,13 @@
             if (_spendingCalendar is not null)
             {
                 <SpendingCalendarView Calendar="@_spendingCalendar"/>
+            }
+        }
+        else if (_tab == ReportTab.Inflation)
+        {
+            if (_inflation is not null)
+            {
+                <InflationView Report="@_inflation"/>
             }
         }
         else if (_tab == ReportTab.Places)
@@ -213,7 +222,7 @@
 
     /// <summary>
     /// The view in the address, <c>accounts</c>, <c>tags</c>, <c>trends</c>, <c>compare</c>, <c>groups</c>,
-    /// <c>places</c> or <c>calendar</c>, anything else is over time.
+    /// <c>places</c>, <c>calendar</c> or <c>inflation</c>, anything else is over time.
     /// </summary>
     [Parameter] public string? BreakdownSlug { get; set; }
 
@@ -235,6 +244,7 @@
     private CategoryComparison? _comparison;
     private PlacesReport? _places;
     private SpendingCalendar? _spendingCalendar;
+    private InflationReport? _inflation;
     private DateOnly? _compareMonth;
     private DateOnly? _againstMonth;
     private int _averageMonths = new TrendCategories().AverageMonths;
@@ -257,6 +267,7 @@
         ReportTab.NeedsAndWants => "Weighing up needs and wants",
         ReportTab.Places => "Finding where you spend",
         ReportTab.Calendar => "Shading in your days",
+        ReportTab.Inflation => "Looking back a year",
         _ => "Crunching the numbers"
     };
 
@@ -272,6 +283,7 @@
         ReportTab.NeedsAndWants => ReportBreakdown.NeedsAndWants,
         ReportTab.Places => ReportBreakdown.Places,
         ReportTab.Calendar => ReportBreakdown.Calendar,
+        ReportTab.Inflation => ReportBreakdown.Inflation,
         _ => ReportBreakdown.OverTime
     };
 
@@ -320,6 +332,7 @@
             "groups" => ReportTab.NeedsAndWants,
             "places" => ReportTab.Places,
             "calendar" => ReportTab.Calendar,
+            "inflation" => ReportTab.Inflation,
             _ => ReportTab.OverTime
         };
 
@@ -348,6 +361,7 @@
             ReportTab.NeedsAndWants => "Reports/groups",
             ReportTab.Places => "Reports/places",
             ReportTab.Calendar => "Reports/calendar",
+            ReportTab.Inflation => "Reports/inflation",
             _ => "Reports"
         };
         NavigationManager.NavigateTo(slug);
@@ -389,7 +403,7 @@
         {
             var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
             if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants or ReportTab.Places
-                or ReportTab.Calendar)
+                or ReportTab.Calendar or ReportTab.Inflation)
             {
                 await LoadViewAsync(tab, request, cancellationToken);
                 _subjects = [];
@@ -454,6 +468,9 @@
                 break;
             case ReportTab.Calendar:
                 _spendingCalendar = await ReportService.GetSpendingCalendarAsync(request, cancellationToken);
+                break;
+            case ReportTab.Inflation:
+                _inflation = await ReportService.GetInflationAsync(request, cancellationToken);
                 break;
             default:
                 _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
@@ -548,6 +565,7 @@
         ReportTab.NeedsAndWants => _groups is { HasGroupedTags: true, Months.Count: > 0 },
         ReportTab.Places => _places is { Places.Count: > 0 },
         ReportTab.Calendar => _spendingCalendar is not null,
+        ReportTab.Inflation => _inflation is { CanCompare: true },
         _ => _subjects.Any(static x => x.TotalTransactions > 0)
     };
 

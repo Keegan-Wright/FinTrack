@@ -1,0 +1,36 @@
+@* The bills only paid in one of the inflation view's periods, under the ones compared. Nothing when there are none. *@
+@using FinanceTracker.Contracts.Reports.Inflation
+
+@if (Bills.Count > 0)
+{
+    <div class="inflation-other">
+        <MudText Typo="Typo.subtitle2">@Title</MudText>
+        <div class="ft-list">
+            @foreach (InflationOtherBill bill in Bills)
+            {
+                <div class="ft-list__row">
+                    <MudText Typo="Typo.body2" Class="ft-list__main text-truncate">@bill.Name</MudText>
+                    <div class="ft-list__end">
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary ft-money">
+                            @InflationWording.Price(bill)
+                        </MudText>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// Why they aren't compared.
+    /// </summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The bills.
+    /// </summary>
+    [Parameter, EditorRequired] public IList<InflationOtherBill> Bills { get; set; } = [];
+
+}

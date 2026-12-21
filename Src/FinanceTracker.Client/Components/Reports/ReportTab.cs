@@ -43,5 +43,10 @@ public enum ReportTab
     /// <summary>
     /// Each day shaded by what was spent.
     /// </summary>
-    Calendar
+    Calendar,
+
+    /// <summary>
+    /// What the user pays against a year earlier.
+    /// </summary>
+    Inflation
 }
