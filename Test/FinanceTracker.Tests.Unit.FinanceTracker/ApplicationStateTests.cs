@@ -10,7 +10,7 @@ public class ApplicationStateTests
     public async Task Loading_Changed_RaisesPropertyChanged()
     {
         // Arrange
-        var subject = new ApplicationState();
+        ApplicationState subject = new();
         List<string> changed = [];
         subject.PropertyChanged += (_, args) => changed.Add(args.PropertyName ?? string.Empty);
 
@@ -29,7 +29,7 @@ public class ApplicationStateTests
     public async Task CountConnectionsToRenew_LeavesOutPausedBanks()
     {
         // Arrange
-        var subject = new ApplicationState();
+        ApplicationState subject = new();
 
         // Act
         subject.CountConnectionsToRenew([
@@ -46,7 +46,7 @@ public class ApplicationStateTests
     public async Task LoadingMessage_Changed_RaisesPropertyChanged()
     {
         // Arrange
-        var subject = new ApplicationState();
+        ApplicationState subject = new();
         List<string> changed = [];
         subject.PropertyChanged += (_, args) => changed.Add(args.PropertyName ?? string.Empty);
 
@@ -65,7 +65,7 @@ public class ApplicationStateTests
     public async Task SettingSameValue_DoesNotRaisePropertyChanged()
     {
         // Arrange
-        var subject = new ApplicationState { Loading = true, LoadingMessage = "Syncing" };
+        ApplicationState subject = new() { Loading = true, LoadingMessage = "Syncing" };
         List<string> changed = [];
         subject.PropertyChanged += (_, args) => changed.Add(args.PropertyName ?? string.Empty);
 
@@ -80,7 +80,7 @@ public class ApplicationStateTests
     [Test]
     public async Task PropertyChanged_WithoutSubscribers_DoesNotThrow()
     {
-        var subject = new ApplicationState();
+        ApplicationState subject = new();
 
         subject.Loading = true;
         subject.LoadingMessage = null;

@@ -304,7 +304,7 @@ public class ColumnEncryptionServiceTests : UnitTestBase
     public async Task EndToEnd_DateTimeOffset_KeepsOffset()
     {
         // Arrange
-        var testDateTimeOffset = new DateTimeOffset(2026, 3, 4, 5, 6, 7, 890, TimeSpan.FromHours(2));
+        DateTimeOffset testDateTimeOffset = new(2026, 3, 4, 5, 6, 7, 890, TimeSpan.FromHours(2));
 
         // Act
         DateTimeOffset decrypted = _subject.Decrypt<DateTimeOffset>(_subject.Encrypt(testDateTimeOffset));

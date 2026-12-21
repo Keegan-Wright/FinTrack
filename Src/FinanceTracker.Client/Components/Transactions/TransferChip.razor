@@ -32,7 +32,7 @@
                     }
                 </div>
                 <MudDivider/>
-                @foreach (var action in TransferText.Actions(Transfer))
+                @foreach (TransferAction action in TransferText.Actions(Transfer))
                 {
                     <MenuAction
                         OnClick="@(() => OnAction.InvokeAsync(action))">@TransferText.ActionLabel(action)</MenuAction>

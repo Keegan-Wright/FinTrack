@@ -21,7 +21,7 @@ public class SavingsGoalTests
     [Test]
     public void SavingsGoal_Rename_EmptyString_Throws_ArgumentException()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         Assert.Throws<ArgumentException>(() =>
             goal.Rename(""));
@@ -30,7 +30,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_Rename_ValidString_DoesNotThrow()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
         string newName = "Testing Category";
 
         goal.Rename(newName);
@@ -41,7 +41,7 @@ public class SavingsGoalTests
     [Test]
     public void SavingsGoal_ChangeMonthlyContribution_Negative_Throws_ArgumentOutOfRangeException()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             goal.ChangeMonthlyContribution(-1));
@@ -51,7 +51,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_ChangeMonthlyContribution_ValidDecimal_DoesNotThrow()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
         decimal newMonthlyContribution = 200m;
 
         goal.ChangeMonthlyContribution(newMonthlyContribution);
@@ -63,7 +63,7 @@ public class SavingsGoalTests
     [Test]
     public void SavingsGoal_SetTarget_Negative_Throws_ArgumentOutOfRangeException()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             goal.SetTarget(-1, DateTime.UtcNow));
@@ -72,7 +72,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_SetTarget_ValidDecimalWithDate_DoesNotThrow()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         decimal newSavingGoalValue = 200m;
         DateTime newTargetDate = DateTime.UtcNow;
@@ -90,7 +90,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_SetTarget_ValidDecimalNoDate_DoesNotThrow()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, DateTime.UtcNow);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, DateTime.UtcNow);
 
         decimal newSavingGoalValue = 200m;
 
@@ -107,7 +107,7 @@ public class SavingsGoalTests
     [Test]
     public void SavingsGoal_AddSavings_Negative_Throws_ArgumentOutOfRangeException()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             goal.AddSavings(-1));
@@ -116,7 +116,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_AddSavings_ValidDecimalNoDate_DoesNotThrow()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, DateTime.UtcNow);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, DateTime.UtcNow);
 
         decimal newSaved = 200m;
 
@@ -129,7 +129,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_AddSavings_AddsToExistingSavings()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 50m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 50m, 0m, 0m, null);
 
         goal.AddSavings(25m);
         goal.AddSavings(0m);
@@ -140,10 +140,10 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_ValidConstruction_SetsProperties()
     {
-        var userId = Guid.NewGuid();
-        var goalDate = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Guid userId = Guid.NewGuid();
+        DateTime goalDate = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var goal = new SavingsGoal(userId, "Holiday", 100m, 25m, 1000m, goalDate);
+        SavingsGoal goal = new(userId, "Holiday", 100m, 25m, 1000m, goalDate);
 
         using (Assert.Multiple())
         {
@@ -159,7 +159,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_ZeroValues_AreValid()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         using (Assert.Multiple())
         {
@@ -174,7 +174,7 @@ public class SavingsGoalTests
     [Arguments(" ")]
     public void SavingsGoal_Rename_NullOrWhitespace_Throws_ArgumentException(string? name)
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Test", 0m, 0m, 0m, null);
 
         Assert.Throws<ArgumentException>(() =>
             goal.Rename(name!));
@@ -190,7 +190,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_TrackTags_SwitchesSourceAndKeepsTheStart()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
         Guid tagId = Guid.NewGuid();
 
         goal.TrackTags([tagId, tagId], 150m, new DateOnly(2026, 2, 1));
@@ -207,7 +207,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_TrackAccount_ThenManually_ClearsTheAccount()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
         goal.TrackAccount(Guid.NewGuid());
 
         goal.TrackManually(40m);
@@ -228,7 +228,7 @@ public class SavingsGoalTests
     [Test]
     public async Task SavingsGoal_RemoveTag_ItsLast_CoversNothing()
     {
-        var goal = new SavingsGoal(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
+        SavingsGoal goal = new(Guid.NewGuid(), "Car", 0m, 0m, 0m, null);
         Guid tagId = Guid.NewGuid();
         goal.TrackTags([tagId], 0m, new DateOnly(2026, 1, 1));
 

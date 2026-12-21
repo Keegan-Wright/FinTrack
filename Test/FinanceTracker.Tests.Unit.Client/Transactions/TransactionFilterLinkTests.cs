@@ -1,6 +1,6 @@
-using MudBlazor;
 using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Transactions;
+using MudBlazor;
 using TUnit.Assertions.Enums;
 
 namespace FinanceTracker.Tests.Unit.Client.Transactions;

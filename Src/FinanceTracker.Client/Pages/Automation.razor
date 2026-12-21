@@ -229,7 +229,7 @@
     /// <param name="job">The job's schedule.</param>
     private async Task EditCronItem(AutomationCron job)
     {
-        var dialogParameters = new DialogParameters<ModifyCronDialog>
+        DialogParameters<ModifyCronDialog> dialogParameters = new()
         {
             { x => x.Function, job.Function },
             { x => x.Description, job.Description },
@@ -239,8 +239,8 @@
             { x => x.IsEnabled, job.IsEnabled }
         };
 
-        var dialogRef = await DialogService.ShowAsync<ModifyCronDialog>(null, dialogParameters);
-        var dialogActionResult = await dialogRef.Result;
+        IDialogReference dialogRef = await DialogService.ShowAsync<ModifyCronDialog>(null, dialogParameters);
+        DialogResult? dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
 
@@ -249,7 +249,7 @@
         try
         {
             SetLoadingState(true, "Updating job");
-            var cronJobUpdateRequest = (UpdateCronJob)dialogActionResult.Data!;
+            UpdateCronJob cronJobUpdateRequest = (UpdateCronJob)dialogActionResult.Data!;
             await AutomationService.UpdateJobSettingsAsync(cronJobUpdateRequest, PageCancellation);
             Snackbar.Add("Job updated", Severity.Success);
         }

@@ -1,7 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client.Components.MoneyOwed;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Components.MoneyOwed;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;

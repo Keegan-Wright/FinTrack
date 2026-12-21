@@ -18,9 +18,9 @@ using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Asset = FinanceTracker.Contracts.Assets.Asset;
-using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 using DomainAssetLinkKind = FinanceTracker.Domain.Assets.AssetLinkKind;
+using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Infrastructure.Assets;
 

@@ -28,7 +28,7 @@ public class NetWorthSnapshotTests
     [Test]
     public async Task NetWorthSnapshot_UsesTheCurrentBalanceNotTheAvailableOne()
     {
-        var balance = new BalanceSnapshot(UserId, Guid.CreateVersion7(), Day,
+        BalanceSnapshot balance = new(UserId, Guid.CreateVersion7(), Day,
             new AccountBalance(Available: 1500m, Current: 100m, AsOf), BalanceSnapshotSource.Synced, isStale: false);
 
         NetWorthSnapshot snapshot = new(UserId, Day, [balance]);
@@ -39,7 +39,7 @@ public class NetWorthSnapshotTests
     [Test]
     public async Task NetWorthSnapshot_IsDerivedWhenAnyBalanceIs()
     {
-        var derived = new BalanceSnapshot(UserId, Guid.CreateVersion7(), Day, new AccountBalance(50m, 50m, AsOf),
+        BalanceSnapshot derived = new(UserId, Guid.CreateVersion7(), Day, new AccountBalance(50m, 50m, AsOf),
             BalanceSnapshotSource.Derived, isStale: false);
 
         NetWorthSnapshot snapshot = new(UserId, Day, [Balance(1200m), derived]);
@@ -109,7 +109,7 @@ public class NetWorthSnapshotTests
     {
         NetWorthSnapshot snapshot = new(UserId, Day, []);
 
-        var otherDay = new BalanceSnapshot(UserId, Guid.CreateVersion7(), Day.AddDays(-1),
+        BalanceSnapshot otherDay = new(UserId, Guid.CreateVersion7(), Day.AddDays(-1),
             new AccountBalance(10m, 10m, AsOf), BalanceSnapshotSource.Synced, isStale: false);
 
         await Assert.That(() => snapshot.Total([otherDay])).Throws<ArgumentException>();

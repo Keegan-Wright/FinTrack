@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using FinanceTracker.Contracts.Reports.Category;
-using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Calendar;
+using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
 

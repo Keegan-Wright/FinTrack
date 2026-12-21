@@ -106,7 +106,7 @@
     /// </summary>
     private ApexChartOptions<CashflowPoint> CreateOptions()
     {
-        var options = ChartDefaults.Create<CashflowPoint>(IsDarkMode);
+        ApexChartOptions<CashflowPoint> options = ChartDefaults.Create<CashflowPoint>(IsDarkMode);
         options.Colors = ChartDefaults.InOutAndNeutral(IsDarkMode);
 
         options.PlotOptions = new PlotOptions

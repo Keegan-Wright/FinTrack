@@ -1,5 +1,5 @@
-using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;

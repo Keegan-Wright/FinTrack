@@ -50,7 +50,7 @@
                  aria-label="@MonthStart.ToString("MMMM yyyy", CultureInfo.CurrentCulture)">
                 @* Rows for screen readers, laid out by the calendar's own grid, see .ft-calendar__row *@
                 <div class="ft-calendar__row" role="row">
-                    @foreach (var dayName in WeekdayNames)
+                    @foreach (string dayName in WeekdayNames)
                     {
                         <div class="ft-calendar__weekday" role="columnheader">@dayName</div>
                     }
@@ -66,18 +66,18 @@
                                 continue;
                             }
 
-                            var date = day.Date.Date;
-                            var net = Counted(day).Sum(static x => x.Amount);
-                            var hasTransactions = day.Transactions.Any();
-                            var selected = date == _selectedDate;
+                            DateTime date = day.Date.Date;
+                            decimal net = Counted(day).Sum(static x => x.Amount);
+                            bool hasTransactions = day.Transactions.Any();
+                            bool selected = date == _selectedDate;
                             <button type="button" role="gridcell" aria-selected="@(selected ? "true" : "false")"
                                     class="@DayClass(date, selected)" @onclick="@(() => _selectedDate = date)">
                                 <span class="ft-calendar__number">@date.Day</span>
                                 @if (hasTransactions)
                                 {
-                                    var moneyIn = Counted(day).Where(static x => x.Amount > 0)
+                                    decimal moneyIn = Counted(day).Where(static x => x.Amount > 0)
                                         .Sum(static x => x.Amount);
-                                    var moneyOut = Counted(day).Where(static x => x.Amount < 0)
+                                    decimal moneyOut = Counted(day).Where(static x => x.Amount < 0)
                                         .Sum(static x => x.Amount);
                                     <span class="ft-calendar__net">
                                         <MoneyText Value="@net" Signed="true" Typo="Typo.caption" Inline="true"/>
@@ -276,7 +276,7 @@
                                 </div>
                             </div>
                         }
-                        @foreach (var goal in SelectedDay.Goals)
+                        @foreach (CalendarGoalItem goal in SelectedDay.Goals)
                         {
                             <div class="ft-list__row">
                                 <MudIcon Icon="@Icons.Material.Filled.Flag" Color="Color.Warning"/>
@@ -286,7 +286,8 @@
                                 </div>
                             </div>
                         }
-                        @foreach (var transaction in SelectedDay.Transactions.OrderBy(static x => x.TransactionTime))
+                        @foreach (CalendarTransactionItem transaction in
+                                  SelectedDay.Transactions.OrderBy(static x => x.TransactionTime))
                         {
                             <div class="ft-list__row">
                                 <div class="ft-list__main">
@@ -492,12 +493,12 @@
                 return $"Forecast balance {CurrencyFormatter.Format(forecastDay.SpendableBalance)}, savings left out";
             }
 
-            var count = SelectedDay?.Transactions.Count() ?? 0;
+            int count = SelectedDay?.Transactions.Count() ?? 0;
             if (count == 0)
                 return string.Empty;
 
-            var moneyIn = Counted(SelectedDay!).Where(static x => x.Amount > 0).Sum(static x => x.Amount);
-            var moneyOut = Counted(SelectedDay!).Where(static x => x.Amount < 0).Sum(static x => x.Amount);
+            decimal moneyIn = Counted(SelectedDay!).Where(static x => x.Amount > 0).Sum(static x => x.Amount);
+            decimal moneyOut = Counted(SelectedDay!).Where(static x => x.Amount < 0).Sum(static x => x.Amount);
             return $"{count} {(count == 1 ? "transaction" : "transactions")} · " +
                    $"{CurrencyFormatter.Format(moneyIn)} in · {CurrencyFormatter.Format(Math.Abs(moneyOut))} out · " +
                    $"{CurrencyFormatter.Format(moneyIn + moneyOut)} net";
@@ -579,7 +580,7 @@
     /// <param name="selected">Whether it's picked.</param>
     private string DayClass(DateTime date, bool selected)
     {
-        var classes = "ft-calendar__day";
+        string classes = "ft-calendar__day";
 
         if (date == Today)
             classes += " ft-calendar__day--today";

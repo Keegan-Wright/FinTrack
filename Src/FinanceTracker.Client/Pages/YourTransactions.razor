@@ -244,7 +244,7 @@
                                         </MenuAction>
                                     }
 
-                                    @foreach (var action in TransferText.Actions(context.Item.Transfer))
+                                    @foreach (TransferAction action in TransferText.Actions(context.Item.Transfer))
                                     {
                                         <MenuAction Icon="@TransferText.ActionIcon(action)"
                                                      OnClick="@(() => DecideTransferAsync(context.Item, action))">
@@ -764,7 +764,7 @@
     /// <param name="transaction">The transaction.</param>
     private async Task ShowDetailsAsync(Transaction transaction)
     {
-        var dialogParameters = new DialogParameters<TransactionDetailsDialog>
+        DialogParameters<TransactionDetailsDialog> dialogParameters = new()
         {
             { x => x.Transaction, transaction },
             { x => x.OnAddTags, EventCallback.Factory.Create(this, () => AddClassificationsAsync(transaction)) },
@@ -821,7 +821,7 @@
         try
         {
             SetLoadingState(true, "Updating transfers");
-            var id = transaction.TransactionId;
+            Guid id = transaction.TransactionId;
 
             IReadOnlyList<Transaction> changed = action switch
             {
@@ -831,7 +831,7 @@
             };
 
             // The decision can change the other half too, swap in each that's listed
-            foreach (var updated in changed)
+            foreach (Transaction updated in changed)
             {
                 await ReplaceAsync(updated);
             }
@@ -1253,14 +1253,16 @@
             return;
         }
 
-        var dialogParameters = new DialogParameters<AddClassificationsToTransactionDialog>
+        DialogParameters<AddClassificationsToTransactionDialog> dialogParameters = new()
         {
             { x => x.TransactionId, transaction.TransactionId },
             { x => x.Classifications, classifications }
         };
 
-        var dialogRef = await DialogService.ShowAsync<AddClassificationsToTransactionDialog>(null, dialogParameters);
-        var dialogActionResult = await dialogRef.Result;
+        IDialogReference dialogRef =
+            await DialogService.ShowAsync<AddClassificationsToTransactionDialog>(null, dialogParameters);
+
+        DialogResult? dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
 
@@ -1269,12 +1271,15 @@
         try
         {
             SetLoadingState(true, "Adding tags");
-            var classificationsToAdd = (AddCustomClassificationsToTransaction)dialogActionResult.Data!;
+
+            AddCustomClassificationsToTransaction classificationsToAdd =
+                (AddCustomClassificationsToTransaction)dialogActionResult.Data!;
 
             await ClassificationsService.AddCustomClassificationsToTransactionAsync(classificationsToAdd,
                 PageCancellation);
 
-            var added = classificationsToAdd.Classifications.Select(static c => c.ClassificationId).ToHashSet();
+            HashSet<Guid> added = classificationsToAdd.Classifications.Select(static c => c.ClassificationId)
+                .ToHashSet();
 
             List<string> addedTags = classifications.Where(x => added.Contains(x.ClassificationId))
                 .Select(static x => x.Tag!)
@@ -1300,7 +1305,7 @@
     /// <param name="transaction">The transaction.</param>
     private async Task ChangePurchaseDatesAsync(Transaction transaction)
     {
-        var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, transaction } };
+        DialogParameters<PurchaseDatesDialog> parameters = new() { { x => x.Transaction, transaction } };
         IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
 
@@ -1344,7 +1349,7 @@
     /// <param name="transaction">The transaction.</param>
     private async Task ShowDocumentsAsync(Transaction transaction)
     {
-        var parameters = new DialogParameters<DocumentsDialog>
+        DialogParameters<DocumentsDialog> parameters = new()
         {
             { x => x.Transaction, transaction },
             { x => x.OnChanged, EventCallback.Factory.Create(this, () => RefreshAsync(transaction)) }
@@ -1377,7 +1382,7 @@
     /// <param name="transaction">The transaction.</param>
     private async Task EditNoteAsync(Transaction transaction)
     {
-        var parameters = new DialogParameters<TransactionNoteDialog>
+        DialogParameters<TransactionNoteDialog> parameters = new()
         {
             { x => x.Note, transaction.Note },
             { x => x.RuleName, transaction.NoteRuleName }
@@ -1421,7 +1426,7 @@
     /// <param name="transaction">The transaction.</param>
     private async Task ChangeBelongingAsync(Transaction transaction)
     {
-        var parameters = new DialogParameters<TransactionBelongingDialog>
+        DialogParameters<TransactionBelongingDialog> parameters = new()
         {
             { x => x.BelongsToHouseholdMemberId, transaction.BelongsToHouseholdMemberId }
         };
@@ -1477,7 +1482,7 @@
             return;
         }
 
-        var parameters = new DialogParameters<RemoveTagsFromTransactionDialog> { { x => x.Classifications, tags } };
+        DialogParameters<RemoveTagsFromTransactionDialog> parameters = new() { { x => x.Classifications, tags } };
         IDialogReference dialog = await DialogService.ShowAsync<RemoveTagsFromTransactionDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
 

@@ -1,12 +1,12 @@
-using Bogus;
 using System.Text;
+using Bogus;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
-using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.OpenBanking.Accounts;

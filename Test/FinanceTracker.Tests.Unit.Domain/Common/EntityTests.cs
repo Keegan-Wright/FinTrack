@@ -8,8 +8,8 @@ public class EntityTests
     [Test]
     public async Task Entity_Construction_AssignsUniqueVersion7Identity()
     {
-        var first = new TestingEntity();
-        var second = new TestingEntity();
+        TestingEntity first = new();
+        TestingEntity second = new();
 
         using (Assert.Multiple())
         {
@@ -34,9 +34,9 @@ public class EntityTests
     [Test]
     public async Task Entity_SameId_AreEqual()
     {
-        var id = Guid.NewGuid();
-        var first = new TestingEntity { Id = id };
-        var second = new TestingEntity { Id = id };
+        Guid id = Guid.NewGuid();
+        TestingEntity first = new() { Id = id };
+        TestingEntity second = new() { Id = id };
 
         using (Assert.Multiple())
         {
@@ -51,8 +51,8 @@ public class EntityTests
     [Test]
     public async Task Entity_DifferentId_AreNotEqual()
     {
-        var first = new TestingEntity();
-        var second = new TestingEntity();
+        TestingEntity first = new();
+        TestingEntity second = new();
 
         using (Assert.Multiple())
         {
@@ -65,7 +65,7 @@ public class EntityTests
     [Test]
     public async Task Entity_SameIdDifferentType_AreNotEqual()
     {
-        var id = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
         Entity first = new TestingEntity { Id = id };
         Entity second = new OtherTestingEntity { Id = id };
 
@@ -94,7 +94,7 @@ public class EntityTests
     [Test]
     public async Task Entity_SameInstance_IsEqual()
     {
-        var entity = new TestingEntity();
+        TestingEntity entity = new();
 
         await Assert.That(entity.Equals(entity)).IsTrue();
     }
@@ -102,7 +102,7 @@ public class EntityTests
     [Test]
     public async Task Entity_ComparedToNonEntity_IsNotEqual()
     {
-        var entity = new TestingEntity();
+        TestingEntity entity = new();
 
         await Assert.That(entity.Equals((object)entity.Id)).IsFalse();
     }

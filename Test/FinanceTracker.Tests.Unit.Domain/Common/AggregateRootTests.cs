@@ -15,9 +15,9 @@ public class AggregateRootTests
     [Test]
     public async Task AggregateRoot_ValidConstruction_SetsOwnerAndIdentity()
     {
-        var userId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
 
-        var aggregate = new TestingAggregateRoot(userId);
+        TestingAggregateRoot aggregate = new(userId);
 
         using (Assert.Multiple())
         {

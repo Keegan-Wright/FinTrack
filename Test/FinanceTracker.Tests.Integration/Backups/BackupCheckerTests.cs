@@ -5,9 +5,9 @@ using FinanceTracker.Infrastructure.Backups;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Tests.Unit.Shared;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Quartz;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceTracker.Tests.Integration.Backups;
 

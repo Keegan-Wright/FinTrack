@@ -1,8 +1,8 @@
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Infrastructure;
-using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;

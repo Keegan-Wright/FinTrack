@@ -18,7 +18,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         // Arrange
         HttpRequestMessage? capturedRequest = null;
 
-        var accessResponse = new ExternalOpenBankingAccessResponse
+        ExternalOpenBankingAccessResponse accessResponse = new()
         {
             AccessToken = "token",
             RefreshToken = "refresh",
@@ -89,7 +89,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     public async Task GetAvailableProvidersAsync_NullEntriesInPayload_FiltersNullValues()
     {
         // Arrange
-        var providers = new ExternalOpenBankingProvider?[]
+        ExternalOpenBankingProvider?[] providers = new ExternalOpenBankingProvider?[]
         {
             new(),
             null,
@@ -600,7 +600,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         TrueLayerApiService subject = BuildSubject(_ =>
         {
-            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            HttpResponseMessage response = new(HttpStatusCode.TooManyRequests);
             response.Headers.Add("tl-trace-id", "trace-123");
             return Task.FromResult(response);
         });
@@ -632,7 +632,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAllAccountsAsync_RefusedRequest_LogsItWithTheTraceId()
     {
-        var logger = new CapturingLogger<TrueLayerApiService>();
+        CapturingLogger<TrueLayerApiService> logger = new();
         TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
 
         await subject.GetAllAccountsAsync("token", CancellationToken);
@@ -651,7 +651,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAccountBalanceAsync_RefusedRequest_LogsItBeforeThrowing()
     {
-        var logger = new CapturingLogger<TrueLayerApiService>();
+        CapturingLogger<TrueLayerApiService> logger = new();
         TrueLayerApiService subject = BuildSubject(_ => Task.FromResult(TooManyRequests()), logger);
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -663,7 +663,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     [Test]
     public async Task GetAccountDirectDebitsAsync_AcceptedRequest_LogsNothing()
     {
-        var logger = new CapturingLogger<TrueLayerApiService>();
+        CapturingLogger<TrueLayerApiService> logger = new();
 
         TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(Json(new { results = Array.Empty<object>() })), logger);
@@ -816,7 +816,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
 
     private static HttpResponseMessage TooManyRequests()
     {
-        var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        HttpResponseMessage response = new(HttpStatusCode.TooManyRequests);
         response.Headers.Add("tl-trace-id", "trace-123");
 
         return response;
@@ -831,7 +831,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         TrueLayerOpenBankingConfiguration configuration = TestOpenBankingConfiguration.TrueLayer;
 
         HttpClient client = new(new FakeHttpMessageHandler(responseFactory));
-        var clientFactory = new FakeHttpClientFactory(client);
+        FakeHttpClientFactory clientFactory = new(client);
 
         return new TrueLayerApiService(configuration, clientFactory, TimeProvider.System,
             logger ?? NullLogger<TrueLayerApiService>.Instance);

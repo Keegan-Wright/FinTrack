@@ -7,7 +7,6 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.Tokens;
 using FinanceTracker.Contracts.Transactions;
-using CustomClassification = FinanceTracker.Domain.Classifications.CustomClassification;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
@@ -16,6 +15,7 @@ using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
+using CustomClassification = FinanceTracker.Domain.Classifications.CustomClassification;
 
 namespace FinanceTracker.Tests.Integration.Ui;
 

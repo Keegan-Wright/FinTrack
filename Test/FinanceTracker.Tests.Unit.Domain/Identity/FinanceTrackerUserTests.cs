@@ -8,7 +8,7 @@ public class FinanceTrackerUserTests
     [Test]
     public async Task FinanceTrackerUser_Construction_SetsProperties()
     {
-        var user = new FinanceTrackerUser("Jane", "Doe", "jane@test.local", "jdoe");
+        FinanceTrackerUser user = new("Jane", "Doe", "jane@test.local", "jdoe");
 
         using (Assert.Multiple())
         {
@@ -23,7 +23,7 @@ public class FinanceTrackerUserTests
     [Test]
     public async Task FinanceTrackerUser_OidcConstruction_SetsSubject()
     {
-        var user = new FinanceTrackerUser("Jane", "Doe", "jane@test.local", "jdoe", "oidc-subject");
+        FinanceTrackerUser user = new("Jane", "Doe", "jane@test.local", "jdoe", "oidc-subject");
 
         using (Assert.Multiple())
         {
@@ -35,7 +35,7 @@ public class FinanceTrackerUserTests
     [Test]
     public async Task FinanceTrackerUser_SetOidcSubject_UpdatesSubject()
     {
-        var user = new FinanceTrackerUser("Jane", "Doe", "jane@test.local", "jdoe", "old-subject");
+        FinanceTrackerUser user = new("Jane", "Doe", "jane@test.local", "jdoe", "old-subject");
 
         user.SetOidcSubject("new-subject");
 

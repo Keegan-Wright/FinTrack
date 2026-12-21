@@ -252,7 +252,7 @@
     /// <param name="renewal">The renewal.</param>
     private async Task ShowRenewalDocumentsAsync(Renewal renewal)
     {
-        var parameters = new DialogParameters<DocumentsDialog>
+        DialogParameters<DocumentsDialog> parameters = new()
         {
             { x => x.Renewal, renewal },
             { x => x.OnChanged, EventCallback.Factory.Create(this, LoadAsync) }
@@ -268,7 +268,7 @@
     /// </summary>
     private async Task ShowDocumentsAsync(DocumentedTransaction documented)
     {
-        var parameters = new DialogParameters<DocumentsDialog>
+        DialogParameters<DocumentsDialog> parameters = new()
         {
             { x => x.Transaction, documented.Transaction },
             { x => x.OnChanged, EventCallback.Factory.Create(this, LoadAsync) }
@@ -283,7 +283,7 @@
     /// </summary>
     private async Task ChangeDatesAsync(DocumentedTransaction documented)
     {
-        var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, documented.Transaction } };
+        DialogParameters<PurchaseDatesDialog> parameters = new() { { x => x.Transaction, documented.Transaction } };
         IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
 

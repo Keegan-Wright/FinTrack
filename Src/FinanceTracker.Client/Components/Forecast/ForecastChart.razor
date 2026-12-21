@@ -100,7 +100,7 @@ else
     /// </summary>
     private ApexChartOptions<ForecastChartPoint> CreateOptions()
     {
-        var options = ChartDefaults.Create<ForecastChartPoint>(IsDarkMode);
+        ApexChartOptions<ForecastChartPoint> options = ChartDefaults.Create<ForecastChartPoint>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
         options.Legend = new Legend { Show = false };
         options.Stroke = new Stroke { Width = 2, Curve = Curve.Stepline };

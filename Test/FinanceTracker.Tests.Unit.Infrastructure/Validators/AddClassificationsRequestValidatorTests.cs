@@ -13,7 +13,7 @@ public class AddClassificationsRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new AddClassifications()
+        AddClassifications testModel = new()
         {
             Tag = "Subscription"
         };
@@ -33,7 +33,7 @@ public class AddClassificationsRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsError_ValidationError()
     {
         // Arrange
-        var testModel = new AddClassifications()
+        AddClassifications testModel = new()
         {
             Tag = string.Empty
         };

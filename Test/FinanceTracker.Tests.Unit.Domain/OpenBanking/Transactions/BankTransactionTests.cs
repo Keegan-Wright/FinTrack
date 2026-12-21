@@ -15,7 +15,7 @@ public class BankTransactionTests
         BankAccount account = BuildAccount();
         TransactionDetails details = Details("tx-1");
 
-        var transaction = BankTransaction.Import(account, details);
+        BankTransaction transaction = BankTransaction.Import(account, details);
 
         using (Assert.Multiple())
         {
@@ -37,7 +37,7 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_Import_DuplicateProviderClassifications_AreStoredOnce()
     {
-        var transaction = BankTransaction.Import(BuildAccount(),
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(),
             Details("tx-1") with { ProviderClassifications = ["Food", "Food", "Bills"] });
 
         await Assert.That(transaction.ProviderClassifications).IsEquivalentTo(["Food", "Bills"]);
@@ -69,7 +69,7 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_UpdateFromSync_TheSameDetails_ReportsNoChange()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
 
         bool changed = transaction.UpdateFromSync(Details("tx-1"));
 
@@ -79,7 +79,7 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_UpdateFromSync_AnythingDifferent_ReportsAChange()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1") with { IsPending = true });
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1") with { IsPending = true });
 
         using (Assert.Multiple())
         {
@@ -98,12 +98,12 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_UpdateFromSync_ReplacesDetails()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1") with
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1") with
         {
             IsPending = true, ProviderClassifications = ["Old"]
         });
 
-        var updated = new TransactionDetails("tx-1", "Updated", TransactionType.Credit, "CREDIT", 99m, "EUR",
+        TransactionDetails updated = new("tx-1", "Updated", TransactionType.Credit, "CREDIT", 99m, "EUR",
             OccurredAt.AddDays(1), false, ["New"], TransactionMetadata.None, true);
 
         transaction.UpdateFromSync(updated);
@@ -124,7 +124,7 @@ public class BankTransactionTests
     [Test]
     public void BankTransaction_UpdateFromSync_DifferentTransaction_Throws_InvalidOperationException()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
 
         Assert.Throws<InvalidOperationException>(() =>
             transaction.UpdateFromSync(Details("tx-2")));
@@ -133,7 +133,7 @@ public class BankTransactionTests
     [Test]
     public void BankTransaction_UpdateFromSync_Null_Throws_ArgumentNullException()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
 
         Assert.Throws<ArgumentNullException>(() =>
             transaction.UpdateFromSync(null!));
@@ -143,8 +143,8 @@ public class BankTransactionTests
     public async Task BankTransaction_UpdateFromSync_KeepsCustomClassifications()
     {
         BankAccount account = BuildAccount();
-        var transaction = BankTransaction.Import(account, Details("tx-1"));
-        var classification = new CustomClassification(account.UserId, "Holiday");
+        BankTransaction transaction = BankTransaction.Import(account, Details("tx-1"));
+        CustomClassification classification = new(account.UserId, "Holiday");
         transaction.Classify(classification, transaction.UserId);
 
         transaction.UpdateFromSync(Details("tx-1"));
@@ -156,8 +156,8 @@ public class BankTransactionTests
     public async Task BankTransaction_Classify_AddsClassificationOnce()
     {
         BankAccount account = BuildAccount();
-        var transaction = BankTransaction.Import(account, Details("tx-1"));
-        var classification = new CustomClassification(account.UserId, "Holiday");
+        BankTransaction transaction = BankTransaction.Import(account, Details("tx-1"));
+        CustomClassification classification = new(account.UserId, "Holiday");
 
         transaction.Classify(classification, transaction.UserId);
         transaction.Classify(classification, transaction.UserId);
@@ -168,8 +168,8 @@ public class BankTransactionTests
     [Test]
     public void BankTransaction_Classify_AnotherUsersClassification_Throws_InvalidOperationException()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
-        var classification = new CustomClassification(Guid.NewGuid(), "Holiday");
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        CustomClassification classification = new(Guid.NewGuid(), "Holiday");
 
         Assert.Throws<InvalidOperationException>(() =>
             transaction.Classify(classification, transaction.UserId));
@@ -178,8 +178,8 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_Classify_AnotherUsersClassificationSharedWithThem_IsAdded()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
-        var classification = new CustomClassification(Guid.NewGuid(), "Holiday");
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        CustomClassification classification = new(Guid.NewGuid(), "Holiday");
 
         transaction.Classify(classification, transaction.UserId, [classification.Id]);
 
@@ -189,7 +189,7 @@ public class BankTransactionTests
     [Test]
     public void BankTransaction_Classify_Null_Throws_ArgumentNullException()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
 
         Assert.Throws<ArgumentNullException>(() =>
             transaction.Classify(null!, transaction.UserId));
@@ -199,9 +199,9 @@ public class BankTransactionTests
     public async Task BankTransaction_Unclassify_RemovesOnlyThatClassification()
     {
         BankAccount account = BuildAccount();
-        var transaction = BankTransaction.Import(account, Details("tx-1"));
-        var holiday = new CustomClassification(account.UserId, "Holiday");
-        var food = new CustomClassification(account.UserId, "Food");
+        BankTransaction transaction = BankTransaction.Import(account, Details("tx-1"));
+        CustomClassification holiday = new(account.UserId, "Holiday");
+        CustomClassification food = new(account.UserId, "Food");
         transaction.Classify(holiday, transaction.UserId);
         transaction.Classify(food, transaction.UserId);
 
@@ -213,7 +213,7 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_Unclassify_NotApplied_DoesNothing()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
 
         transaction.Unclassify(Guid.NewGuid());
 
@@ -223,7 +223,7 @@ public class BankTransactionTests
     [Test]
     public async Task BankTransaction_UpdateFromSync_ReplacesMetadata()
     {
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
+        BankTransaction transaction = BankTransaction.Import(BuildAccount(), Details("tx-1"));
         TransactionMetadata metadata = new("123456 12345678", "TFR", null, null, null);
 
         transaction.UpdateFromSync(Details("tx-1") with { Metadata = metadata });
@@ -236,7 +236,8 @@ public class BankTransactionTests
     {
         TransactionMetadata metadata = new(null, "mastercard", "Coffee Co", null, null);
 
-        var transaction = BankTransaction.Import(BuildAccount(), Details("tx-1") with { Metadata = metadata });
+        BankTransaction transaction =
+            BankTransaction.Import(BuildAccount(), Details("tx-1") with { Metadata = metadata });
 
         await Assert.That(transaction.Metadata).IsEqualTo(metadata);
     }

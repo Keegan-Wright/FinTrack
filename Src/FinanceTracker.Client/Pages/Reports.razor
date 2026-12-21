@@ -167,9 +167,9 @@
                 <MudItem xs="12" lg="4">
                     <Section Title="@(_tab == ReportTab.ByAccount ? "Accounts" : "Tags")" Class="h-100">
                         <div class="ft-list ft-list--scroll">
-                            @foreach (var subject in _subjects)
+                            @foreach (ReportNode subject in _subjects)
                             {
-                                var selected = ReferenceEquals(subject, _selected);
+                                bool selected = ReferenceEquals(subject, _selected);
                                 if (subject.TotalTransactions == 0)
                                 {
                                     <div class="ft-list__row">
@@ -349,14 +349,14 @@
     /// <param name="index">The tab's index, see <see cref="ReportTab"/>.</param>
     private void OnTabChanged(int index)
     {
-        var tab = (ReportTab)index;
+        ReportTab tab = (ReportTab)index;
 
         if (tab == _tab)
         {
             return;
         }
 
-        var slug = tab switch
+        string slug = tab switch
         {
             ReportTab.ByAccount => "Reports/accounts",
             ReportTab.ByTag => "Reports/tags",
@@ -394,8 +394,8 @@
             await _loadCts.CancelAsync();
 
         _loadCts = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
-        var cancellationToken = _loadCts.Token;
-        var tab = _tab;
+        CancellationToken cancellationToken = _loadCts.Token;
+        ReportTab tab = _tab;
 
         ReportNode? selected = _selected;
 
@@ -407,7 +407,7 @@
 
         try
         {
-            var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
+            FilterTransactions request = _filters.ToRequest(TimeProvider.LocalTimeZone);
 
             if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants or ReportTab.Places
                 or ReportTab.Calendar or ReportTab.Inflation)
@@ -421,7 +421,7 @@
                 return;
             }
 
-            var subjects = tab switch
+            List<ReportNode> subjects = tab switch
             {
                 ReportTab.ByAccount => await ReportService.GetAccountBreakdownReportAsync(request, cancellationToken)
                     .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken),

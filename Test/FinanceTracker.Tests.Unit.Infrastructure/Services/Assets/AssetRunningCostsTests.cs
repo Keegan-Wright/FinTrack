@@ -1,7 +1,6 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Bills;
-using BillSource = FinanceTracker.Domain.Bills.BillSource;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
@@ -15,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Asset = FinanceTracker.Contracts.Assets.Asset;
 using AssetLinkKind = FinanceTracker.Contracts.Assets.AssetLinkKind;
 using Bill = FinanceTracker.Contracts.Bills.Bill;
+using BillSource = FinanceTracker.Domain.Bills.BillSource;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 

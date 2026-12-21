@@ -1,8 +1,8 @@
 using System.Net;
-using FinanceTracker.Contracts.Services;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Chat;
 using FinanceTracker.Client.Ai;
+using FinanceTracker.Contracts.Services;
 using FinanceTracker.Tests.Integration.Ai;
 using FinanceTracker.Tests.Integration.Http;
 using Microsoft.Playwright;

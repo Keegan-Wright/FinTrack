@@ -378,7 +378,8 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 
-        var expected = (await context.ExpectedMoney.ToListAsync(CancellationToken))
+        List<(Guid TransactionId, decimal Amount, string? From)> expected =
+            (await context.ExpectedMoney.ToListAsync(CancellationToken))
             .Select(static x => (x.TransactionId, x.Amount, x.From))
             .ToList();
 

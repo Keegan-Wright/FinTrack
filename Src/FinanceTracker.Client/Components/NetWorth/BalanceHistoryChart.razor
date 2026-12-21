@@ -96,7 +96,7 @@ else
     /// </summary>
     private ApexChartOptions<HistoryChartPoint> CreateOptions()
     {
-        var options = ChartDefaults.Create<HistoryChartPoint>(IsDarkMode);
+        ApexChartOptions<HistoryChartPoint> options = ChartDefaults.Create<HistoryChartPoint>(IsDarkMode);
         string colour = ChartDefaults.MoneyColour(Flow, IsDarkMode);
         options.Colors = [colour, colour];
         options.Legend = new Legend { Show = false };

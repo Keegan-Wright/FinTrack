@@ -559,7 +559,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
 
-        var parameters = new DialogParameters<TransactionDetailsDialog>
+        DialogParameters<TransactionDetailsDialog> parameters = new()
         {
             { x => x.Transaction, transaction },
             { x => x.OnTransferAction, EventCallback.Factory.Create(this, onTransferAction ?? (_ => { })) },

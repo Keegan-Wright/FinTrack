@@ -26,7 +26,7 @@
 @if (identityErrors != null)
 {
     <MudAlert Severity="MudBlazor.Severity.Error" Variant="Variant.Text" Dense="true" Class="mb-4">
-        @foreach (var error in identityErrors)
+        @foreach (IdentityError error in identityErrors)
         {
             <div>@error.Description</div>
         }
@@ -121,18 +121,18 @@
     /// <param name="editContext">The form's edit context.</param>
     private async Task RegisterUser(EditContext editContext)
     {
-        var validationResult = await Validator.ValidateAsync(RegisterRequest);
+        FluentValidation.Results.ValidationResult validationResult = await Validator.ValidateAsync(RegisterRequest);
 
         if (!validationResult.IsValid)
 
             return;
 
-        var user = new FinanceTrackerUser(RegisterRequest.FirstName!, RegisterRequest.LastName!,
+        FinanceTrackerUser user = new(RegisterRequest.FirstName!, RegisterRequest.LastName!,
             RegisterRequest.Email!, RegisterRequest.Username!);
 
         await UserStore.SetUserNameAsync(user, RegisterRequest.Username, CancellationToken.None);
 
-        var result = await UserManager.CreateAsync(user, RegisterRequest.Password!);
+        IdentityResult result = await UserManager.CreateAsync(user, RegisterRequest.Password!);
 
 
         if (!result.Succeeded)

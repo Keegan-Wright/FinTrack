@@ -84,7 +84,7 @@
         else
         {
             <div class="ft-list">
-                @foreach (var transaction in Account.Transactions.OrderByDescending(static x => x.Time))
+                @foreach (AccountTransaction transaction in Account.Transactions.OrderByDescending(static x => x.Time))
                 {
                     <div class="ft-list__row">
                         <div class="ft-list__main">

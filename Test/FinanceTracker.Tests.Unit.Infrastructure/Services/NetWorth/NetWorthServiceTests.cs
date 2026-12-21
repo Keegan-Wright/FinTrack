@@ -1,7 +1,7 @@
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Domain.Assets;
-using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;

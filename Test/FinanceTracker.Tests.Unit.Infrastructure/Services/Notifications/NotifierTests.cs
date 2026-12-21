@@ -1,9 +1,9 @@
 using System.Text.Json;
+using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Emails;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Notifications;
-using FinanceTracker.Domain.Identity;
 using FinanceTracker.Infrastructure.Notifications.Email;
 using FinanceTracker.Infrastructure.Notifications.Push;
 using FinanceTracker.Infrastructure.Notifications.Webhooks;

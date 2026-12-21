@@ -12,7 +12,7 @@ public class FluentValidationExtensionsTests
     public async Task ValidateValue_InvalidProperty_ReturnsItsErrors()
     {
         // Arrange
-        var model = new AddHouseholdMember { FirstName = "", LastName = "Doe", MonthlyIncome = 0 };
+        AddHouseholdMember model = new() { FirstName = "", LastName = "Doe", MonthlyIncome = 0 };
 
         // Act
         IEnumerable<string> errors = await _validator.ValidateValue(model, nameof(AddHouseholdMember.FirstName))
@@ -26,7 +26,7 @@ public class FluentValidationExtensionsTests
     public async Task ValidateValue_ValidProperty_ReturnsNoErrors()
     {
         // Arrange
-        var model = new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 0 };
+        AddHouseholdMember model = new() { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 0 };
 
         // Act
         IEnumerable<string> errors = await _validator.ValidateValue(model, nameof(AddHouseholdMember.FirstName))
@@ -40,7 +40,7 @@ public class FluentValidationExtensionsTests
     public async Task ValidateValue_OnlyValidatesTheRequestedProperty()
     {
         // Arrange
-        var model = new AddHouseholdMember { FirstName = "Jane", LastName = "", MonthlyIncome = -1 };
+        AddHouseholdMember model = new() { FirstName = "Jane", LastName = "", MonthlyIncome = -1 };
 
         // Act
         IEnumerable<string> errors = await _validator.ValidateValue(model, nameof(AddHouseholdMember.FirstName))
@@ -54,7 +54,7 @@ public class FluentValidationExtensionsTests
     public async Task ValidateValue_ValidatesModelCapturedWhenCreated()
     {
         // Arrange
-        var model = new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = -1 };
+        AddHouseholdMember model = new() { FirstName = "Jane", LastName = "Doe", MonthlyIncome = -1 };
 
         Func<object, string, Task<IEnumerable<string>>> validate =
             _validator.ValidateValue(model, nameof(AddHouseholdMember.MonthlyIncome));

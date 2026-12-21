@@ -388,7 +388,7 @@
             return;
         }
 
-        var income = (ChooseIncome)result.Data!;
+        ChooseIncome income = (ChooseIncome)result.Data!;
 
         await ChangePayAsync("Your periods follow that pay now",
             () => PayPeriodsService.ChooseAsync(income, PageCancellation));
@@ -565,7 +565,7 @@
             return;
         }
 
-        var move = (MoveBudgetMoney)result.Data!;
+        MoveBudgetMoney move = (MoveBudgetMoney)result.Data!;
 
         await ChangeMovesAsync($"Money moved to {to.Name}",
             () => BudgetsService.MoveMoneyAsync(move, PageCancellation));

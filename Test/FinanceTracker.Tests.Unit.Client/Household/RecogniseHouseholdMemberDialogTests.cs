@@ -120,7 +120,7 @@ public class RecogniseHouseholdMemberDialogTests : ComponentTestBase
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<RecogniseHouseholdMemberDialog> { { x => x.Member, member } };
+        DialogParameters<RecogniseHouseholdMemberDialog> parameters = new() { { x => x.Member, member } };
 
         _dialog = await _provider.InvokeAsync(() =>
             dialogService.ShowAsync<RecogniseHouseholdMemberDialog>(null, parameters));

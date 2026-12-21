@@ -8,8 +8,8 @@ using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Telemetry;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Options;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker.Extensions;

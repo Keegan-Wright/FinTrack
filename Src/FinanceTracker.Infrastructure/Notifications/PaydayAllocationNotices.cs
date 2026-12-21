@@ -1,12 +1,12 @@
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Notifications;
-using PaydayAllocationMonth = FinanceTracker.Domain.PaydayAllocations.PaydayAllocationMonth;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PaydayAllocationMonth = FinanceTracker.Domain.PaydayAllocations.PaydayAllocationMonth;
 
 namespace FinanceTracker.Infrastructure.Notifications;
 

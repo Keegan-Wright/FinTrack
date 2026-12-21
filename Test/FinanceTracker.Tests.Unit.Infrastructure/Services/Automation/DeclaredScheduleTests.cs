@@ -37,7 +37,10 @@ public class DeclaredScheduleTests : UnitTestBase
             // Act
             await using ServiceProvider second = Start(database, scheduler);
             IScheduler restarted = await StartedAsync(second);
-            var schedule = (ICronTrigger?)await restarted.GetTrigger(JobSchedules.KeyFor(Function), CancellationToken);
+
+            ICronTrigger? schedule =
+                (ICronTrigger?)await restarted.GetTrigger(JobSchedules.KeyFor(Function), CancellationToken);
+
             await restarted.Shutdown(waitForJobsToComplete: true, CancellationToken);
 
             // Assert

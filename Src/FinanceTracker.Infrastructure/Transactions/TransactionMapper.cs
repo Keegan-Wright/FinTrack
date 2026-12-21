@@ -1,14 +1,14 @@
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
-using FinanceTracker.Domain.Assets;
-using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Rules;

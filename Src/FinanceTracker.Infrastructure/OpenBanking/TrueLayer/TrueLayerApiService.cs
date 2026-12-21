@@ -131,7 +131,7 @@ public class TrueLayerApiService : ITrueLayerApiService
     {
         using HttpClient httpClient = await BuildStandardHttpClient();
 
-        var request = new ExternalOpenBankingReauthenticationRequest
+        ExternalOpenBankingReauthenticationRequest request = new()
         {
             RefreshToken = refreshToken,
             RedirectUri = AuthRedirectUrl.ToString()

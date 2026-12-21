@@ -194,7 +194,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        var authState = await AuthenticationStateTask;
+        AuthenticationState authState = await AuthenticationStateTask;
 
         _userName = authState.User.Claims.FirstOrDefault(x => x.Type == CustomClaims.FirstName)?.Value
             ?? authState.User.Identity!.Name;
@@ -343,7 +343,7 @@
     /// <param name="currentPeriod">Today's period, where this month starts.</param>
     private (DateTime From, DateTime To) GetPresetRange(DashboardRangePreset preset, PayPeriod currentPeriod)
     {
-        var now = TimeProvider.GetLocalNow().DateTime;
+        DateTime now = TimeProvider.GetLocalNow().DateTime;
 
         DateTime from = preset switch
         {
@@ -553,7 +553,7 @@
     private async Task<(List<Transaction> Transactions, string? ChartNote)> LoadChartTransactionsAsync(
         DateTime fromDate, DateTime toDate, CancellationToken cancellationToken)
     {
-        var request = new FilterTransactions
+        FilterTransactions request = new()
         {
             FromDate = fromDate.ToUniversalTime(),
             ToDate = toDate.ToUniversalTime(),
@@ -564,9 +564,9 @@
             Tags = []
         };
 
-        var transactions = new List<Transaction>(512);
+        List<Transaction> transactions = new(512);
 
-        await foreach (var tx in TransactionsService.GetAllTransactionsAsync(request, cancellationToken))
+        await foreach (Transaction tx in TransactionsService.GetAllTransactionsAsync(request, cancellationToken))
         {
             // Charted as income and spending, like the server's totals
             if (!tx.CountsAsIncomeOrSpending)
@@ -607,8 +607,8 @@
 
             return "Here's what's happening across your finances";
 
-        var culture = CultureInfo.CurrentCulture;
-        var from = View.FromDate.ToString(View.FromDate.Year == View.ToDate.Year ? "d MMM" : "d MMM yyyy", culture);
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        string from = View.FromDate.ToString(View.FromDate.Year == View.ToDate.Year ? "d MMM" : "d MMM yyyy", culture);
 
         return $"{from} – {View.ToDate.ToString("d MMM yyyy", culture)}";
     }
@@ -618,7 +618,7 @@
     /// </summary>
     private string GetGreeting()
     {
-        var hour = TimeProvider.GetLocalNow().Hour;
+        int hour = TimeProvider.GetLocalNow().Hour;
 
         if (hour < 12) return $"Good morning {_userName}";
 

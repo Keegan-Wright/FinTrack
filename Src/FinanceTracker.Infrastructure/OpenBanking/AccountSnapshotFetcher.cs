@@ -2,9 +2,9 @@ using System.Diagnostics;
 using FinanceTracker.Contracts;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Telemetry;
 using Microsoft.Extensions.Logging;
 

@@ -27,7 +27,7 @@
             else
             {
                 <div class="ft-list">
-                    @foreach (var pair in _pairs)
+                    @foreach (ReviewPair pair in _pairs)
                     {
                         <div class="ft-list__row">
                             <ReviewPairRow Pair="@pair" OnDecide="@(action => DecideAsync(pair, action))"/>
@@ -112,7 +112,7 @@
             else
             {
                 // If the pair isn't a transfer neither half is, otherwise the other half would come back on its own
-                foreach (var transaction in pair.Transactions)
+                foreach (Transaction transaction in pair.Transactions)
                 {
                     changed.AddRange(
                         await TransfersService.MarkNotATransferAsync(transaction.TransactionId, PageCancellation));
@@ -142,7 +142,7 @@
     /// </summary>
     private void Apply(IEnumerable<Transaction> changed)
     {
-        foreach (var transaction in changed)
+        foreach (Transaction transaction in changed)
         {
             _toReview.RemoveAll(x => x.TransactionId == transaction.TransactionId);
 

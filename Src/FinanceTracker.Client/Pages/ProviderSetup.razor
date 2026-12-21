@@ -128,7 +128,7 @@
                 <div class="ft-list ft-list--scroll">
                     <Virtualize Items="@shown" ItemSize="BankRowHeight" OverscanCount="10" Context="provider">
                         @{
-                            var selected = _selected.Contains(provider);
+                            bool selected = _selected.Contains(provider);
                         }
                         <div
                             class="@(selected ? "ft-list__row ft-list__row--link ft-list__row--selected"
@@ -744,7 +744,7 @@
             return;
         }
 
-        var requestModel = new ProviderSetupUrl
+        ProviderSetupUrl requestModel = new()
         {
             ProviderIds = _selected.Select(x => x.ProviderId).ToList(),
             Scopes = _selected.SelectMany(x => x.Scopes).Distinct().ToList(),

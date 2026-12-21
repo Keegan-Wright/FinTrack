@@ -13,9 +13,9 @@ using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using AllocationBasis = FinanceTracker.Domain.PaydayAllocations.AllocationBasis;
 using ContractBasis = FinanceTracker.Contracts.PaydayAllocations.AllocationBasis;
 using ContractLineKind = FinanceTracker.Contracts.PaydayAllocations.AllocationLineKind;
-using AllocationBasis = FinanceTracker.Domain.PaydayAllocations.AllocationBasis;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
 
 namespace FinanceTracker.Infrastructure.PaydayAllocations;

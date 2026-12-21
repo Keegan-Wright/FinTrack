@@ -21,8 +21,8 @@
             <nav class="ft-trail" aria-label="Report period">
                 @for (var i = 0; i < _path.Count; i++)
                 {
-                    var index = i;
-                    var node = _path[i];
+                    int index = i;
+                    ReportNode node = _path[i];
                     if (index < _path.Count - 1)
                     {
                         <button type="button" class="ft-trail__link"
@@ -52,7 +52,7 @@
                     else if (_dayTransactions is not null)
                     {
                         <div class="ft-list ft-list--scroll">
-                            @foreach (var transaction in _dayTransactions)
+                            @foreach (Transaction transaction in _dayTransactions)
                             {
                                 <div class="ft-list__row">
                                     <div class="ft-list__main">
@@ -104,7 +104,7 @@
                 </LoadingFrame>
 
                 <div class="ft-list ft-list--scroll mt-4">
-                    @foreach (var child in Current.Children.Where(static x => x.TotalTransactions > 0))
+                    @foreach (ReportNode child in Current.Children.Where(static x => x.TotalTransactions > 0))
                     {
                         <div class="@($"ft-list__row {(child.CanDrillInto ? "ft-list__row--link" : string.Empty)}")"
                              role="@(child.CanDrillInto ? "button" : null)"
@@ -349,7 +349,7 @@
     /// <param name="transaction">The transaction.</param>
     private static string TransactionDetail(Transaction transaction)
     {
-        var parts = new List<string>
+        List<string> parts = new()
         {
             transaction.TransactionTime.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture),
             DisplayText.ToTitle(transaction.TransactionCategory)
@@ -408,8 +408,8 @@
     /// </summary>
     private ApexChartOptions<ReportNode> CreateOptions()
     {
-        var points = Current.Children.Count;
-        var options = ChartDefaults.Create<ReportNode>(IsDarkMode);
+        int points = Current.Children.Count;
+        ApexChartOptions<ReportNode> options = ChartDefaults.Create<ReportNode>(IsDarkMode);
         options.Colors = ChartDefaults.InOutAndNeutral(IsDarkMode);
         options.PlotOptions = new PlotOptions { Bar = new PlotOptionsBar { ColumnWidth = "70%", BorderRadius = 2 } };
         options.Stroke = new Stroke { Width = new List<double> { 0, 0, 2 }, Curve = Curve.Smooth };

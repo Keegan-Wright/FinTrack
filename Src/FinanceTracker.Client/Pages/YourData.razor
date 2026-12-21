@@ -474,7 +474,7 @@
         // Shown now, as the dialog is waited on
         StateHasChanged();
 
-        var parameters = new DialogParameters<ImportDialog>
+        DialogParameters<ImportDialog> parameters = new()
         {
             { x => x.Account, account },
             { x => x.FileName, file.Name },

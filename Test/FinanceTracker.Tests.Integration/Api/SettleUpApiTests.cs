@@ -2,8 +2,8 @@ using System.Net;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.SettleUp;
+using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Tests.Integration.Http;
 using HouseholdMember = FinanceTracker.Contracts.HouseholdMember.HouseholdMember;
 

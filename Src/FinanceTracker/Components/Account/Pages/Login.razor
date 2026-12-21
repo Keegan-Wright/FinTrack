@@ -153,7 +153,7 @@
             return;
 
         // Failures count towards account lockout (lockoutOnFailure: true)
-        var result = await SignInManager.PasswordSignInAsync(LoginRequest.Username, LoginRequest.Password,
+        SignInResult result = await SignInManager.PasswordSignInAsync(LoginRequest.Username, LoginRequest.Password,
             LoginRequest.RememberMe, true);
 
         if (result.Succeeded)

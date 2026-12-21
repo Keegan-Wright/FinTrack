@@ -78,7 +78,7 @@
     /// </summary>
     private ApexChartOptions<TagSpend> CreateOptions()
     {
-        var options = ChartDefaults.Create<TagSpend>(IsDarkMode);
+        ApexChartOptions<TagSpend> options = ChartDefaults.Create<TagSpend>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
         options.Legend = new Legend { Show = false };
 
@@ -127,14 +127,14 @@
     private void Build()
     {
         // A transaction counts towards every tag it carries
-        var totals = new Dictionary<string, decimal>();
+        Dictionary<string, decimal> totals = new();
 
-        foreach (var tx in Transactions)
+        foreach (Transaction tx in Transactions)
         {
             if (tx.Amount >= 0)
                 continue;
 
-            foreach (var tag in tx.Tags.Distinct())
+            foreach (string tag in tx.Tags.Distinct())
                 totals[tag] = totals.GetValueOrDefault(tag) + Math.Abs(tx.Amount);
         }
 

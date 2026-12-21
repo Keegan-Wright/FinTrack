@@ -34,7 +34,7 @@
     else
     {
         <div class="ft-list">
-            @foreach (var member in Ordered)
+            @foreach (HouseholdMember member in Ordered)
             {
                 <div class="ft-list__row">
                     <MudAvatar Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
@@ -283,8 +283,8 @@
     /// </summary>
     private async Task AddHouseholdMember()
     {
-        var dialogRef = await DialogService.ShowAsync<AddHouseholdMemberDialog>();
-        var dialogActionResult = await dialogRef.Result;
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddHouseholdMemberDialog>();
+        DialogResult? dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
 
@@ -294,7 +294,7 @@
         {
             SetLoadingState(true, "Making room at the table");
 
-            var householdMember = await HouseholdMemberService.AddHouseholdMemberAsync(
+            HouseholdMember householdMember = await HouseholdMemberService.AddHouseholdMemberAsync(
                 (AddHouseholdMember)dialogActionResult.Data!, PageCancellation);
 
             (Members ??= []).Add(householdMember);
@@ -435,9 +435,12 @@
     /// <param name="member">The member.</param>
     private async Task RecognisePayments(HouseholdMember member)
     {
-        var dialogParameters = new DialogParameters<RecogniseHouseholdMemberDialog> { { x => x.Member, member } };
-        var dialogRef = await DialogService.ShowAsync<RecogniseHouseholdMemberDialog>(null, dialogParameters);
-        var dialogActionResult = await dialogRef.Result;
+        DialogParameters<RecogniseHouseholdMemberDialog> dialogParameters = new() { { x => x.Member, member } };
+
+        IDialogReference dialogRef =
+            await DialogService.ShowAsync<RecogniseHouseholdMemberDialog>(null, dialogParameters);
+
+        DialogResult? dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
 

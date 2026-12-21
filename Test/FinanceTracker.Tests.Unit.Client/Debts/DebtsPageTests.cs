@@ -1,13 +1,13 @@
 using Bunit;
-using DebtsPage = FinanceTracker.Client.Pages.Debts;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
-using NSubstitute.ExceptionExtensions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using DebtsPage = FinanceTracker.Client.Pages.Debts;
 
 namespace FinanceTracker.Tests.Unit.Client.Debts;
 

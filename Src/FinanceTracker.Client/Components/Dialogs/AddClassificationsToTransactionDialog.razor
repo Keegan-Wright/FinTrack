@@ -15,7 +15,8 @@
                 </div>
             }
             <div class="ft-list ft-list--scroll">
-                @foreach (var classification in Classifications.Where(QuickFilter).OrderBy(static x => x.Tag))
+                @foreach (Classification classification in Classifications.Where(QuickFilter)
+                              .OrderBy(static x => x.Tag))
                 {
                     <MudCheckBox T="bool" Value="@_selected.Contains(classification.ClassificationId)"
                                  ValueChanged="@(checkedNow => ToggleAsync(classification, checkedNow))"

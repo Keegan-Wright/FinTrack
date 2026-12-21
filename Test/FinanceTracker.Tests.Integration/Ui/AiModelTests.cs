@@ -1,9 +1,9 @@
+using System.Net;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Client.Ai;
 using FinanceTracker.Tests.Integration.Ai;
 using FinanceTracker.Tests.Integration.Http;
 using Microsoft.Playwright;
-using System.Net;
 
 namespace FinanceTracker.Tests.Integration.Ui;
 

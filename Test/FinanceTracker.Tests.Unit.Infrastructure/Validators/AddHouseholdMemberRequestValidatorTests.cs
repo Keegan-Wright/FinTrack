@@ -13,7 +13,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new AddHouseholdMember()
+        AddHouseholdMember testModel = new()
         {
             FirstName = "Test",
             LastName = "User",
@@ -35,7 +35,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ZeroIncome_ValidationSuccess()
     {
         // Arrange
-        var testModel = new AddHouseholdMember()
+        AddHouseholdMember testModel = new()
         {
             FirstName = "Test",
             LastName = "User",
@@ -57,7 +57,7 @@ public class AddHouseholdMemberRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsError_ValidationError()
     {
         // Arrange
-        var testModel = new AddHouseholdMember()
+        AddHouseholdMember testModel = new()
         {
             FirstName = string.Empty,
             LastName = string.Empty,

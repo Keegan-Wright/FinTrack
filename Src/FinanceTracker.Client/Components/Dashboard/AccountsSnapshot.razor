@@ -14,7 +14,7 @@
         else
         {
             <div class="ft-list ft-list--scroll ft-list--short">
-                @foreach (var a in Accounts.OrderByDescending(static x => x.AccountBalance))
+                @foreach (AccountAndTransactions a in Accounts.OrderByDescending(static x => x.AccountBalance))
                 {
                     <div class="ft-list__row">
                         <AccountLogo Logo="@a.Logo"/>
@@ -59,14 +59,14 @@
     /// <param name="account">The account.</param>
     private static string GetActivityLine(AccountAndTransactions account)
     {
-        var type = DisplayText.ToTitle(account.AccountType);
-        var latest = account.Transactions?.MaxBy(static x => x.Time);
+        string type = DisplayText.ToTitle(account.AccountType);
+        AccountTransaction? latest = account.Transactions?.MaxBy(static x => x.Time);
 
         if (latest is null)
 
             return type;
 
-        var amount =
+        string amount =
             (latest.Amount > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(latest.Amount, account.Currency);
 
         return $"{type} · {amount} {latest.Description}, " +

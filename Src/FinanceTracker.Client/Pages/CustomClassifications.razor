@@ -41,14 +41,15 @@
         }
         else
         {
-            var shown = Classifications.Where(ClassificationsQuickFilter).OrderBy(static x => x.Tag).ToList();
+            List<Classification> shown = Classifications.Where(ClassificationsQuickFilter)
+                .OrderBy(static x => x.Tag).ToList();
             if (shown.Count == 0)
             {
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">No tags match that search.</MudText>
             }
 
             <div class="ft-list">
-                @foreach (var classification in shown)
+                @foreach (Classification classification in shown)
                 {
                     <div class="ft-list__row">
                         <MudIcon Icon="@Icons.Material.Outlined.Sell" Size="Size.Small" Class="mud-text-secondary"/>
@@ -70,7 +71,7 @@
                                            ToStringFunc="@TagGroupText.Name" Placeholder="None" Clearable="true"
                                            Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
                                            FullWidth="true" aria-label="@($"Group for {classification.Tag}")">
-                                    @foreach (var group in Enum.GetValues<TagGroup>())
+                                    @foreach (TagGroup group in Enum.GetValues<TagGroup>())
                                     {
                                         <MudSelectItem T="TagGroup?" Value="@group">
                                             @TagGroupText.Name(group)
@@ -149,8 +150,8 @@
     /// </summary>
     private async Task AddClassification()
     {
-        var dialogRef = await DialogService.ShowAsync<AddClassificationDialog>();
-        var dialogActionResult = await dialogRef.Result;
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddClassificationDialog>();
+        DialogResult? dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
 
@@ -160,7 +161,7 @@
         {
             SetLoadingState(true, "Printing a fresh label");
 
-            var classification = await ClassificationService.AddCustomClassificationAsync(
+            Classification classification = await ClassificationService.AddCustomClassificationAsync(
                 (AddClassifications)dialogActionResult.Data!, PageCancellation);
 
             (Classifications ??= []).Add(classification);

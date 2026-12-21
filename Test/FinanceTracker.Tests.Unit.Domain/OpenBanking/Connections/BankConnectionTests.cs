@@ -10,11 +10,11 @@ public class BankConnectionTests
     [Test]
     public async Task BankConnection_ValidConstruction_SetsProperties()
     {
-        var userId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
         byte[] logo = [1, 2, 3];
         DateTime consentGrantedAt = new(2026, 3, 1, 9, 0, 0, DateTimeKind.Utc);
 
-        var connection = new BankConnection(userId, "ob-bank", "Bank", "access-code", ["accounts", "balance"], logo,
+        BankConnection connection = new(userId, "ob-bank", "Bank", "access-code", ["accounts", "balance"], logo,
             consentGrantedAt, consentGrantedAt.AddDays(90));
 
         using (Assert.Multiple())
@@ -34,7 +34,7 @@ public class BankConnectionTests
     [Test]
     public async Task BankConnection_DuplicateScopes_AreStoredOnce()
     {
-        var connection = new BankConnection(Guid.NewGuid(), "ob-bank", "Bank", "code", ["accounts", "accounts", "info"],
+        BankConnection connection = new(Guid.NewGuid(), "ob-bank", "Bank", "code", ["accounts", "accounts", "info"],
             [], DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
 
         await Assert.That(connection.Syncing.Scopes).IsEquivalentTo(["accounts", "info"]);

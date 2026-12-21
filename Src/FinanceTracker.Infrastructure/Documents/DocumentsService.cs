@@ -14,8 +14,8 @@ using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ChangeDocumentKind = FinanceTracker.Contracts.Documents.ChangeDocumentKind;
-using DocumentedTransaction = FinanceTracker.Contracts.Documents.DocumentedTransaction;
 using DocumentContract = FinanceTracker.Contracts.Documents.Document;
+using DocumentedTransaction = FinanceTracker.Contracts.Documents.DocumentedTransaction;
 using DocumentKindContract = FinanceTracker.Contracts.Documents.DocumentKind;
 
 namespace FinanceTracker.Infrastructure.Documents;

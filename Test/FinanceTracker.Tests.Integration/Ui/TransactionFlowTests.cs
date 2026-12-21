@@ -1,9 +1,9 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using Microsoft.EntityFrameworkCore;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
 namespace FinanceTracker.Tests.Integration.Ui;

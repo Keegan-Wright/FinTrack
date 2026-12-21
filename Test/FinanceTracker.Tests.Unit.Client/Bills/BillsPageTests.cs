@@ -1,4 +1,3 @@
-using BillsPage = FinanceTracker.Client.Pages.Bills;
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Bills;
@@ -8,6 +7,7 @@ using FinanceTracker.Tests.Unit.Client.PayPeriods;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using BillsPage = FinanceTracker.Client.Pages.Bills;
 
 namespace FinanceTracker.Tests.Unit.Client.Bills;
 

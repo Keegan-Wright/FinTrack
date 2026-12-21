@@ -13,7 +13,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -38,7 +38,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_UsernameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = string.Empty,
             Password = "Placeholder-Password",
@@ -67,7 +67,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_PasswordEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = string.Empty,
@@ -96,7 +96,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_EmailEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -126,7 +126,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_EmailInvalid_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -155,7 +155,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_FirstNameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -184,7 +184,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_LastNameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -213,7 +213,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ConfirmPasswordEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -244,7 +244,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ConfirmPasswordMismatch_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -273,7 +273,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsErrors_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = string.Empty,
             Password = string.Empty,
@@ -301,7 +301,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     {
         // Arrange
         string password = new('a', length);
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = password,
@@ -329,7 +329,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     {
         // Arrange
         string password = new('a', length);
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = password,

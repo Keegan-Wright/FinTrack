@@ -1,8 +1,8 @@
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Sharing;
-using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Assets;
+using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;

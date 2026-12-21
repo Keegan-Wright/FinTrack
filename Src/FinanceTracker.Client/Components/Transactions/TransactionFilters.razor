@@ -31,7 +31,7 @@
             <MudSelect T="Guid" Label="Banks" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "bank", "banks"))"
                        @bind-SelectedValues="_selectedProviderIds">
-                @foreach (var item in ProviderFilterItems)
+                @foreach (TransactionProviderFilter item in ProviderFilterItems)
                 {
                     <MudSelectItem T="Guid" Value="@item.ProviderId">@item.ProviderName</MudSelectItem>
                 }
@@ -39,7 +39,7 @@
             <MudSelect T="Guid" Label="Accounts" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "account", "accounts"))"
                        @bind-SelectedValues="_selectedAccountIds">
-                @foreach (var item in AccountFilterItems)
+                @foreach (TransactionAccountFilter item in AccountFilterItems)
                 {
                     <MudSelectItem T="Guid" Value="@item.AccountId">@item.AccountName</MudSelectItem>
                 }
@@ -48,7 +48,7 @@
                        Margin="Margin.Dense"
                        MultiSelectionTextFunc="@(list => CountText(list, "category", "categories"))"
                        @bind-SelectedValues="_selectedCategories">
-                @foreach (var item in CategoryFilterItems)
+                @foreach (TransactionCategoryFilter item in CategoryFilterItems)
                 {
                     <MudSelectItem T="string"
                                    Value="@item.TransactionCategory">@item.TransactionCategory</MudSelectItem>
@@ -57,7 +57,7 @@
             <MudSelect T="string" Label="Types" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "type", "types"))"
                        @bind-SelectedValues="_selectedTypes">
-                @foreach (var item in TransactionTypeFilterItems)
+                @foreach (TransactionTypeFilter item in TransactionTypeFilterItems)
                 {
                     <MudSelectItem T="string" Value="@item.TransactionType">@item.TransactionType</MudSelectItem>
                 }
@@ -65,7 +65,7 @@
             <MudSelect T="string" Label="Tags" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "tag", "tags"))"
                        @bind-SelectedValues="_selectedTags">
-                @foreach (var item in TransactionTagFilterItems)
+                @foreach (TransactionTagFilter item in TransactionTagFilterItems)
                 {
                     <MudSelectItem T="string" Value="@item.Tag">@item.Tag</MudSelectItem>
                 }
@@ -73,7 +73,7 @@
             <MudSelect T="Guid" Label="Bills" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "bill", "bills"))"
                        @bind-SelectedValues="_selectedBillIds">
-                @foreach (var item in BillFilterItems)
+                @foreach (TransactionLinkFilter item in BillFilterItems)
                 {
                     <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                 }
@@ -81,7 +81,7 @@
             <MudSelect T="Guid" Label="Debts" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "debt", "debts"))"
                        @bind-SelectedValues="_selectedDebtIds">
-                @foreach (var item in DebtFilterItems)
+                @foreach (TransactionLinkFilter item in DebtFilterItems)
                 {
                     <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                 }
@@ -89,7 +89,7 @@
             <MudSelect T="Guid" Label="Savings goals" MultiSelection="true" Clearable="true" Variant="Variant.Outlined"
                        Margin="Margin.Dense" MultiSelectionTextFunc="@(list => CountText(list, "goal", "goals"))"
                        @bind-SelectedValues="_selectedSavingsGoalIds">
-                @foreach (var item in SavingsGoalFilterItems)
+                @foreach (TransactionLinkFilter item in SavingsGoalFilterItems)
                 {
                     <MudSelectItem T="Guid" Value="@item.Id">@item.Name</MudSelectItem>
                 }

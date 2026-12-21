@@ -1,5 +1,3 @@
-using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
-using FinanceTracker.Contracts.SavedViews;
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Account;
@@ -10,15 +8,17 @@ using FinanceTracker.Contracts.Health;
 using FinanceTracker.Contracts.Household;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PaydayAllocations;
+using FinanceTracker.Contracts.Reports.SpentInTimePeriod;
+using FinanceTracker.Contracts.SavedViews;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Tests.Unit.Client.PaydayAllocations;
 using FinanceTracker.Tests.Unit.Client.PayPeriods;
-using HomePage = FinanceTracker.Client.Pages.Home;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using HomePage = FinanceTracker.Client.Pages.Home;
 
 namespace FinanceTracker.Tests.Unit.Client.Home;
 
