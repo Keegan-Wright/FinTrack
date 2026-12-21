@@ -5,6 +5,7 @@ using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Documents;
+using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
@@ -231,6 +232,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     /// Each user's net worth projection settings, one each once changed.
     /// </summary>
     public DbSet<ProjectionSettings> ProjectionSettings { get; private set; }
+
+    /// <summary>
+    /// Each user's "if something happens to me" pack, the people to contact and its free text.
+    /// </summary>
+    public DbSet<EmergencyPack> EmergencyPacks { get; private set; }
 
     /// <summary>
     /// Each user's what ifs saved by name.

@@ -197,10 +197,13 @@ public class ScreenshotTests : UiTestBase
         SignedInUser user = await RegisterUserAsync(username, firstName: ScreenshotUser.FirstName);
         IPage page = await OpenAsync(screen, user, false);
         await GoToAsync(page, "/YourData");
-        await page.GetByText("Protect with a password", new PageGetByTextOptions { Exact = true }).ClickAsync();
-        await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true })
+        // The backup's own, as the emergency pack further down has the same
+        await page.GetByText("Protect with a password", new PageGetByTextOptions { Exact = true }).First.ClickAsync();
+
+        await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true }).First
             .FillAsync("Placeholder backup password");
-        await page.GetByLabel("Confirm password", new PageGetByLabelOptions { Exact = true })
+
+        await page.GetByLabel("Confirm password", new PageGetByLabelOptions { Exact = true }).First
             .FillAsync("Placeholder backup password");
 
         // Act, the backup section in view
@@ -208,6 +211,35 @@ public class ScreenshotTests : UiTestBase
         await page.WaitForTimeoutAsync(500);
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"your-data-{screen.Name.ToLowerInvariant()}.png");
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task EmergencyPack_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the Your data docs, the pack with two people to contact and where the will is
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.EmergencyPackAsync(user.UserId, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/YourData");
+
+        // Act, the whole section cut from the full page, so the sticky header isn't over it
+        await page.GetByText("Jane Doe", new PageGetByTextOptions { Exact = true }).WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+        LocatorBoundingBoxResult box = (await page.Locator(".ft-pack-section").BoundingBoxAsync())!;
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"emergency-pack-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Path = file,
+            FullPage = true,
+            Clip = new Clip { X = box.X, Y = box.Y, Width = box.Width, Height = box.Height }
+        });
 
         // Assert
         await Assert.That(File.Exists(file)).IsTrue();

@@ -62,6 +62,7 @@ public static class NotificationKindText
         NotificationKind.WarrantyEnds => "A warranty ending in a month",
         NotificationKind.BackupFailed => "Backups needing attention",
         NotificationKind.RenewalDue => "Something due for renewal",
+        NotificationKind.EmergencyPackDue => "Time to update your emergency pack",
         _ => kind.ToString()
     };
 
@@ -108,6 +109,7 @@ public static class NotificationKindText
         NotificationKind.WarrantyEnds => Icons.Material.Outlined.VerifiedUser,
         NotificationKind.BackupFailed => Icons.Material.Outlined.Backup,
         NotificationKind.RenewalDue => Icons.Material.Outlined.Autorenew,
+        NotificationKind.EmergencyPackDue => Icons.Material.Outlined.FolderShared,
         _ => Icons.Material.Outlined.Notifications
     };
 }

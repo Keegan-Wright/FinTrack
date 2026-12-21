@@ -5,6 +5,7 @@ using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.NetWorth.Projections;
@@ -184,6 +185,28 @@ public static class ScreenshotUser
         insuranceBill.LinkSavingsGoal(await context.SavingsGoals.SingleAsync(x => x.Id == goalId), today);
         Bill raised = await context.Bills.SingleAsync(x => x.Id == raisedId);
         raised.RebuildPriceHistory([new BillPriceChange(today.AddMonths(-4), 29.50m, 32m, FromPastPayments: true)]);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Two people to contact and where the will is, for the emergency pack on Your data.
+    /// </summary>
+    /// <param name="userId">The user.</param>
+    /// <param name="dbContextFactory">Makes the context the pack is saved through.</param>
+    public static async Task EmergencyPackAsync(Guid userId,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        EmergencyPack pack = new(userId);
+        pack.ChangeNotes("The will is with Example Solicitors. The spare house keys are with the neighbours.");
+
+        pack.ReplaceContacts(
+        [
+            new PackContact("Jane Doe", "Solicitor", "01234 567890", "jane@example.test"),
+            new PackContact("Sam Smith", "Executor", "07700 900000", null)
+        ]);
+
+        context.EmergencyPacks.Add(pack);
         await context.SaveChangesAsync();
     }
 

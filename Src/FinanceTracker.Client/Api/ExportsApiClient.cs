@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
@@ -142,6 +143,44 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Exports}/report", report,
             ApiJson.Options, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<EmergencyPack> GetEmergencyPackAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/pack", cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<EmergencyPack>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<EmergencyPack> SaveEmergencyPackAsync(SaveEmergencyPack pack, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Exports}/pack", pack,
+            ApiJson.Options, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<EmergencyPack>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteEmergencyPackAsync(ExportEmergencyPack pack, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        using HttpRequestMessage request = new(HttpMethod.Post, $"{ApiRoutes.Exports}/pack/download")
+        {
+            Content = JsonContent.Create(pack, options: ApiJson.Options)
+        };
+
+        using HttpResponseMessage response =
+            await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }

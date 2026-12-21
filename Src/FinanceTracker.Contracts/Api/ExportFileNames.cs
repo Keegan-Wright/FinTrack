@@ -8,6 +8,11 @@ namespace FinanceTracker.Contracts.Api;
 public static class ExportFileNames
 {
     /// <summary>
+    /// The PDF's name inside the "if something happens to me" pack's zip.
+    /// </summary>
+    public const string EmergencyPackPdf = "if-something-happens-to-me.pdf";
+
+    /// <summary>
     /// e.g. <c>fintrack-transactions-2026-11-04.csv</c>.
     /// </summary>
     public static string Transactions(DateTimeOffset now) => $"fintrack-transactions-{now:yyyy-MM-dd}.csv";
@@ -56,6 +61,12 @@ public static class ExportFileNames
     /// </summary>
     /// <param name="now">When it's made.</param>
     public static string Projection(DateTimeOffset now) => $"fintrack-looking-ahead-{now:yyyy-MM-dd}.pdf";
+
+    /// <summary>
+    /// e.g. <c>fintrack-pack-2026-12-21.zip</c>, the "if something happens to me" pack made on that day.
+    /// </summary>
+    /// <param name="now">When it was made, where the user is.</param>
+    public static string EmergencyPack(DateTimeOffset now) => $"fintrack-pack-{now:yyyy-MM-dd}.zip";
 
     /// <summary>
     /// e.g. <c>fintrack-report-by-tag-2026-11-04.pdf</c>.

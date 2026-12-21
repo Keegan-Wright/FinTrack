@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace FinanceTracker.Infrastructure.Migrations.Migrations;
 
 /// <inheritdoc />
-public partial class _20261221161210_Renewals : Migration
+public partial class _20261221172115_Renewals : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

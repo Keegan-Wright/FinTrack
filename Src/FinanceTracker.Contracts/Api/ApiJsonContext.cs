@@ -12,6 +12,7 @@ using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Diagnostics;
 using FinanceTracker.Contracts.Documents;
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Health;
@@ -66,6 +67,9 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(AdminChange))]
 [JsonSerializable(typeof(Asset))]
 [JsonSerializable(typeof(Renewal))]
+[JsonSerializable(typeof(EmergencyPack))]
+[JsonSerializable(typeof(SaveEmergencyPack))]
+[JsonSerializable(typeof(ExportEmergencyPack))]
 [JsonSerializable(typeof(List<Renewal>))]
 [JsonSerializable(typeof(SaveRenewal))]
 [JsonSerializable(typeof(RenewRenewal))]

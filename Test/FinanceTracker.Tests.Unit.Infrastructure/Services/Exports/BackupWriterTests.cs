@@ -6,6 +6,7 @@ using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Documents;
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Imports;
@@ -19,6 +20,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Infrastructure.Common.Exports;
+using FinanceTracker.Infrastructure.EmergencyPacks;
 using FinanceTracker.Infrastructure.Exports;
 using FinanceTracker.Tests.Unit.Shared;
 using NSubstitute;
@@ -61,7 +63,7 @@ public class BackupWriterTests : UnitTestBase
         "settle-up.json",
         "saved-views.json",
         "calendar-events.json", "household.json", "pay.json",
-        "payday-allocation.json", "net-worth.json", "assets.json", "renewals.json", "tax-year.json",
+        "payday-allocation.json", "net-worth.json", "assets.json", "renewals.json", "emergency-pack.json", "tax-year.json",
         "balance-history.json"
     ];
 
@@ -418,8 +420,14 @@ public class BackupWriterTests : UnitTestBase
     /// </summary>
     internal static BackupWriter BuildWriter(ITransactionsService? transactions = null,
         IAccountService? accounts = null, IDocumentsService? documents = null, IImportsService? imports = null,
-        IRenewalsService? renewals = null, params IBackupSection[] sections)
+        IRenewalsService? renewals = null, IEmergencyPackStore? pack = null, params IBackupSection[] sections)
     {
+        if (pack is null)
+        {
+            pack = Substitute.For<IEmergencyPackStore>();
+            pack.GetAsync(Arg.Any<CancellationToken>()).Returns(new EmergencyPack());
+        }
+
         if (renewals is null)
         {
             renewals = Substitute.For<IRenewalsService>();
@@ -506,8 +514,8 @@ public class BackupWriterTests : UnitTestBase
         });
 
         return new BackupWriter(accounts, transactions, bills, budgets, debts, goals, rules, tags, places,
-            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, renewals, taxYear,
-            documents, imports, new FixedTimeProvider(Now), sections);
+            owed, settleUp, savedViews, calendar, household, pay, allocation, netWorth, assets, renewals, pack,
+            taxYear, documents, imports, new FixedTimeProvider(Now), sections);
     }
 
     private async Task<ZipArchive> WriteAsync(string? password = null)

@@ -10,6 +10,7 @@ using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Infrastructure.Common.Exports;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.EmergencyPacks;
 
 namespace FinanceTracker.Infrastructure.Exports;
 
@@ -43,6 +44,7 @@ public sealed class BackupWriter : IBackupWriter
     private readonly INetWorthService _netWorthService;
     private readonly IAssetsService _assetsService;
     private readonly IRenewalsService _renewalsService;
+    private readonly IEmergencyPackStore _emergencyPackStore;
     private readonly ITaxYearService _taxYearService;
     private readonly IDocumentsService _documentsService;
     private readonly IImportsService _importsService;
@@ -68,6 +70,7 @@ public sealed class BackupWriter : IBackupWriter
     /// <param name="netWorthService">Gives net worth.</param>
     /// <param name="assetsService">Gives the assets.</param>
     /// <param name="renewalsService">Gives the renewals.</param>
+    /// <param name="emergencyPackStore">Gives what the user added to their "if something happens to me" pack.</param>
     /// <param name="taxYearService">Gives the tax year and its allowances.</param>
     /// <param name="documentsService">Gives the documents kept with transactions and their files.</param>
     /// <param name="importsService">Gives the files imported.</param>
@@ -81,9 +84,8 @@ public sealed class BackupWriter : IBackupWriter
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
         IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
-        IRenewalsService renewalsService, ITaxYearService taxYearService, IDocumentsService documentsService,
-        IImportsService importsService,
-        TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
+        IRenewalsService renewalsService, IEmergencyPackStore emergencyPackStore, ITaxYearService taxYearService,
+        IDocumentsService documentsService, IImportsService importsService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;
@@ -104,6 +106,7 @@ public sealed class BackupWriter : IBackupWriter
         _netWorthService = netWorthService;
         _assetsService = assetsService;
         _renewalsService = renewalsService;
+        _emergencyPackStore = emergencyPackStore;
         _taxYearService = taxYearService;
         _documentsService = documentsService;
         _importsService = importsService;
@@ -221,6 +224,10 @@ public sealed class BackupWriter : IBackupWriter
 
         files["renewals.json"] = await WriteListAsync(zip, "renewals.json", renewals.ToAsyncEnumerable(),
             cancellationToken);
+
+        // Who to contact and the free text, not the pack itself, which is made from the rest when it's asked for
+        files["emergency-pack.json"] = await WriteOneAsync(zip, "emergency-pack.json",
+            await _emergencyPackStore.GetAsync(cancellationToken), cancellationToken);
 
         // The current tax year with the allowances it's measured against. What was paid into ISA assets from
         // elsewhere is with each asset

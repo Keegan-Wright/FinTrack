@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
@@ -76,4 +77,26 @@ public interface IExportsService
     /// breakdown the reports page shows for its filters, with each year's months as a chart and a table.
     /// </summary>
     Task WriteReportAsync(ExportReport report, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the user has added to their "if something happens to me" pack, empty until they add something.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<EmergencyPack> GetEmergencyPackAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the people to contact and the free text section of the user's pack, replacing what was there.
+    /// </summary>
+    /// <param name="pack">What to keep.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<EmergencyPack> SaveEmergencyPackAsync(SaveEmergencyPack pack, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the user's pack to <paramref name="destination"/>, a PDF in a zip encrypted with AES-256 when
+    /// <paramref name="pack"/> has a password, and notes the day it was made so the reminder waits 6 months.
+    /// </summary>
+    /// <param name="pack">The password, if any.</param>
+    /// <param name="destination">Where the zip goes.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task WriteEmergencyPackAsync(ExportEmergencyPack pack, Stream destination, CancellationToken cancellationToken);
 }

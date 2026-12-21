@@ -3,10 +3,12 @@
    of one pay period. The backup is a zip of JSON and a transactions CSV, protected with a password when the user
    asks. History from a file is brought in at the end (IImportsService), seen before anything's imported, and each
    import listed there to undo. *@
+@using FinanceTracker.Client.Components.EmergencyPacks
 @using FinanceTracker.Client.Components.Imports
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.EmergencyPacks
 @using FinanceTracker.Contracts.Exports
 @using FinanceTracker.Contracts.Imports
 @using FinanceTracker.Contracts.PayPeriods
@@ -132,6 +134,11 @@
         </ChildContent>
     </Section>
 
+    @if (EmergencyPack is not null)
+    {
+        <EmergencyPackSection Pack="@EmergencyPack" PackChanged="@(x => EmergencyPack = x)"/>
+    }
+
     <Section Title="Transactions as a spreadsheet" Caption="Just the transactions you've filtered">
         <ChildContent>
             <div class="ft-your-data">
@@ -230,7 +237,8 @@
         "Every transaction, with its tags, splits, transfers, and the bills, debts and goals it goes towards",
         "Your bills, budgets, debts and savings goals",
         "Your rules, tags and calendar events",
-        "Your household and your pay"
+        "Your household and your pay",
+        "Who to contact and what you wrote for your pack, below"
     ];
 
     /// <summary>
@@ -257,6 +265,12 @@
     /// </summary>
     [PersistentState]
     public List<PastImport>? PastImports { get; set; }
+
+    /// <summary>
+    /// What the user has added to their "if something happens to me" pack.
+    /// </summary>
+    [PersistentState]
+    public EmergencyPack? EmergencyPack { get; set; }
 
     private DateOnly _statementMonth;
     private bool _downloadingStatement;
@@ -292,6 +306,9 @@
             ImportsService.GetImportAccountsAsync);
         _importAccountId = ImportAccounts.FirstOrDefault()?.Id;
         PastImports = await LoadOnceAsync(PastImports, "Loading your data", ImportsService.GetImportsAsync);
+
+        EmergencyPack = await LoadOnceAsync(EmergencyPack, "Loading your data",
+            ExportsService.GetEmergencyPackAsync);
     }
 
     /// <summary>

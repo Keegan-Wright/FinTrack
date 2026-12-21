@@ -47,7 +47,8 @@
   with AI.
 - [Using FinTrack from AI clients](ai-clients.md). Asking your own AI client about your money, through MCP. Only
   where FinTrack runs with AI.
-- [Your data](your-data.md). A statement, a backup of everything, protected with a password if you like.
+- [Your data](your-data.md). A statement, a backup of everything, protected with a password if you like, and an
+  emergency pack saying where everything is for whoever would sort out your affairs.
 - [Importing transactions](importing.md). Bringing in older history from a CSV, OFX or QIF file, and undoing an
   import.
 - [Money in other currencies](other-currencies.md). Accounts in another currency, and what's left out of totals as

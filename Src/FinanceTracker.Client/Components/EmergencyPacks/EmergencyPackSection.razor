@@ -1,0 +1,358 @@
+@* The "if something happens to me" pack on Your data. The people to contact, each added and changed in
+   PackContactDialog, and one free text section, each change saved straight away (IExportsService), the whole pack at
+   once. Then the pack itself, a PDF in a zip, protected with a password unless the user turns it off. *@
+@using FinanceTracker.Client.Common
+@using FinanceTracker.Client.Common.Extensions
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.EmergencyPacks
+@using FinanceTracker.Contracts.Exports
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using Severity = MudBlazor.Severity
+@inject IExportsService ExportsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IValidator<SaveEmergencyPack> Validator
+@inject IValidator<ExportEmergencyPack> DownloadValidator
+@inject IJSRuntime JsRuntime
+@inject TimeProvider TimeProvider
+
+<Section Title="If something happens to you" Caption="A pack for whoever has to sort out your affairs"
+         Class="ft-pack-section">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PersonAdd"
+                   Disabled="@(Pack.Contacts.Count >= SaveEmergencyPackValidator.MaxContacts)"
+                   OnClick="@AddContactAsync">
+            Add someone
+        </MudButton>
+    </Actions>
+    <ChildContent>
+        <div class="ft-pack">
+            <MudText Typo="Typo.body2">
+                The pack lists your accounts, assets, renewals, debts and bills, with who each is with. Never your
+                passwords or full account numbers.
+            </MudText>
+            <MudText Typo="Typo.body2">
+                Add the people to contact and anything else they should know. Only you see it.
+            </MudText>
+
+            <MudText Typo="Typo.subtitle2">People to contact</MudText>
+
+            @if (Pack.Contacts.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    No one yet. Add your solicitor, executor or employer.
+                </MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @foreach (PackContact contact in Pack.Contacts)
+                    {
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small"
+                                     Class="mud-text-secondary"/>
+                            <div class="ft-list__main ft-pack__contact">
+                                <MudText Typo="Typo.body2" Class="text-truncate">@contact.Name</MudText>
+                                @if (EmergencyPackText.Details(contact) is { } details)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@details</MudText>
+                                }
+                            </div>
+                            <div class="ft-list__end">
+                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                         AriaLabel="@($"Actions for {contact.Name}")">
+                                    <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                                OnClick="@(() => EditContactAsync(contact))">Edit</MenuAction>
+                                    <MenuAction Icon="@Icons.Material.Outlined.Delete"
+                                                OnClick="@(() => DeleteContactAsync(contact))">Delete</MenuAction>
+                                </MudMenu>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+            <MudForm @ref="_notesForm" Model="@_notes" class="ft-pack__notes">
+                <MudTextField T="string" @bind-Value="_notes.Notes" Label="Anything else they should know"
+                              For="@(() => _notes.Notes)" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Lines="5" Sizing="InputSizing.Auto" MaxLines="15"
+                              HelperText="e.g. where your will is kept, or who looks after the pets"
+                              Validation="@(Validator.ValidateValue(_notes, nameof(SaveEmergencyPack.Notes)))"/>
+            </MudForm>
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Save"
+                           Disabled="@(!NotesChanged)" OnClick="@SaveNotesAsync">
+                    Save
+                </MudButton>
+            </div>
+
+            <MudDivider/>
+
+            <MudText Typo="Typo.subtitle2">Your pack</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@MadeText</MudText>
+
+            <MudSwitch T="bool" @bind-Value="_protect" Color="Color.Primary" Label="Protect with a password"/>
+
+            @if (_protect)
+            {
+                <MudForm @ref="_downloadForm" Model="@_download">
+                    <div class="ft-pack__password">
+                        <MudTextField T="string" @bind-Value="_download.Password" Label="Password"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
+                                      For="@(() => _download.Password)" UserAttributes="@NewPassword"
+                                      Validation="@(DownloadValidator.ValidateValue(_download, nameof(ExportEmergencyPack.Password)))"/>
+                        <MudTextField T="string" @bind-Value="_download.ConfirmPassword" Label="Confirm password"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      InputType="InputType.Password" For="@(() => _download.ConfirmPassword)"
+                                      UserAttributes="@NewPassword"
+                                      Validation="@(DownloadValidator.ValidateValue(_download, nameof(ExportEmergencyPack.ConfirmPassword)))"/>
+                    </div>
+                </MudForm>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Give the password to whoever needs the pack, separately from the file, e.g. in your will.
+                    It can't be recovered.
+                </MudText>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                    Without a password anyone who finds the file can read where all your money is.
+                </MudAlert>
+            }
+
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Download" OnClick="@DownloadAsync">
+                    Download pack
+                </MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// What the user has added to their pack.
+    /// </summary>
+    [Parameter] [EditorRequired] public required EmergencyPack Pack { get; set; }
+
+    /// <summary>
+    /// Says the pack was saved, with what it is now.
+    /// </summary>
+    [Parameter] public EventCallback<EmergencyPack> PackChanged { get; set; }
+
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    /// <summary>
+    /// Tells password managers the pack's fields are a new password, not the user's sign in one.
+    /// </summary>
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
+
+    private MudForm _notesForm = null!;
+    private MudForm? _downloadForm;
+    private ExportEmergencyPack _download = new();
+    private bool _protect = true;
+    private SaveEmergencyPack _notes = new();
+    private string? _savedNotes;
+
+    /// <summary>
+    /// When the pack was last made and when the user will be reminded, or that it's not been made.
+    /// </summary>
+    private string MadeText
+    {
+        get
+        {
+            if (Pack.LastMadeOn is not { } madeOn || Pack.RemindOn is not { } remindOn)
+            {
+                return "Not made yet. Once you have, you're reminded every 6 months to make it again.";
+            }
+
+            return $"Last made on {madeOn:d MMM yyyy}. You'll be reminded to make it again on {remindOn:d MMM yyyy}.";
+        }
+    }
+
+    /// <summary>
+    /// Whether the free text differs from what's saved.
+    /// </summary>
+    private bool NotesChanged => (_notes.Notes ?? string.Empty).Trim() != (_savedNotes ?? string.Empty);
+
+    /// <inheritdoc/>
+    protected override void OnInitialized()
+    {
+        _savedNotes = Pack.Notes;
+        _notes = new SaveEmergencyPack { Notes = Pack.Notes };
+    }
+
+    /// <summary>
+    /// Asks for someone new, then saves them at the end of the list.
+    /// </summary>
+    private async Task AddContactAsync()
+    {
+        PackContact? contact = await AskForContactAsync(null);
+
+        if (contact is null)
+        {
+            return;
+        }
+
+        await SaveAsync([.. Pack.Contacts, contact], Pack.Notes, "Saving them");
+    }
+
+    /// <summary>
+    /// Asks for changes to <paramref name="contact"/>, then saves them in its place.
+    /// </summary>
+    /// <param name="contact">The person to change.</param>
+    private async Task EditContactAsync(PackContact contact)
+    {
+        PackContact? changed = await AskForContactAsync(contact);
+
+        if (changed is null)
+        {
+            return;
+        }
+
+        List<PackContact> contacts = Pack.Contacts.Select(x => ReferenceEquals(x, contact) ? changed : x).ToList();
+        await SaveAsync(contacts, Pack.Notes, "Saving them");
+    }
+
+    /// <summary>
+    /// Takes <paramref name="contact"/> off once the user says so.
+    /// </summary>
+    /// <param name="contact">The person to take off.</param>
+    private async Task DeleteContactAsync(PackContact contact)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {contact.Name}?",
+            "They're taken out of your pack.", yesText: "Delete", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        List<PackContact> contacts = Pack.Contacts.Where(x => !ReferenceEquals(x, contact)).ToList();
+        await SaveAsync(contacts, Pack.Notes, "Deleting them");
+    }
+
+    /// <summary>
+    /// Saves the free text section once it's valid.
+    /// </summary>
+    private async Task SaveNotesAsync()
+    {
+        await _notesForm.ValidateAsync();
+
+        if (!_notesForm.IsValid)
+        {
+            return;
+        }
+
+        await SaveAsync(Pack.Contacts, _notes.Notes, "Saving that");
+    }
+
+    /// <summary>
+    /// Makes the pack and saves it in the browser, then shows when it was made.
+    /// </summary>
+    private async Task DownloadAsync()
+    {
+        ExportEmergencyPack request = new();
+
+        if (_protect)
+        {
+            await _downloadForm!.ValidateAsync();
+
+            if (!_downloadForm.IsValid)
+            {
+                return;
+            }
+
+            request = new ExportEmergencyPack
+            {
+                Password = _download.Password,
+                ConfirmPassword = _download.ConfirmPassword
+            };
+        }
+
+        ApplicationState.ShowLoading("Making your pack");
+
+        try
+        {
+            using MemoryStream file = new();
+            await ExportsService.WriteEmergencyPackAsync(request, file, CancellationToken.None);
+            file.Position = 0;
+
+            if (!await JsRuntime.SaveFileAsync(ExportFileNames.EmergencyPack(TimeProvider.GetLocalNow()),
+                    "application/zip", file, CancellationToken.None))
+            {
+                Snackbar.Add("Couldn't save your pack, try again", Severity.Error);
+
+                return;
+            }
+
+            // Not kept on the page once it's done its job
+            _download = new ExportEmergencyPack();
+            await PackChanged.InvokeAsync(await ExportsService.GetEmergencyPackAsync(CancellationToken.None));
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't make your pack, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Opens the dialog for <paramref name="contact"/>, or for someone new.
+    /// </summary>
+    /// <param name="contact">The person to change, null for someone new.</param>
+    /// <returns>What the user entered, null when they cancelled.</returns>
+    private async Task<PackContact?> AskForContactAsync(PackContact? contact)
+    {
+        DialogParameters<PackContactDialog> parameters = new() { { x => x.Contact, contact } };
+        IDialogReference dialog = await DialogService.ShowAsync<PackContactDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return null;
+        }
+
+        return (PackContact)result.Data!;
+    }
+
+    /// <summary>
+    /// Saves the whole pack, blocking the page while it does.
+    /// </summary>
+    /// <param name="contacts">The people to contact.</param>
+    /// <param name="notes">The free text section.</param>
+    /// <param name="working">What the page says while it saves.</param>
+    private async Task SaveAsync(List<PackContact> contacts, string? notes, string working)
+    {
+        ApplicationState.ShowLoading(working);
+
+        try
+        {
+            EmergencyPack saved = await ExportsService.SaveEmergencyPackAsync(
+                new SaveEmergencyPack { Contacts = contacts, Notes = notes }, CancellationToken.None);
+
+            _savedNotes = saved.Notes;
+            _notes = new SaveEmergencyPack { Notes = saved.Notes };
+            await PackChanged.InvokeAsync(saved);
+            Snackbar.Add("Saved", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+}

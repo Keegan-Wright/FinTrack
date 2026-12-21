@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
@@ -96,6 +97,23 @@ public static class ExportEndpoints
                 TypedResults.Stream(stream => service.WriteReportAsync(request, stream, cancellationToken),
                     "application/pdf", ExportFileNames.Report(request.Breakdown, timeProvider.GetLocalNow())))
                 .Validated<ExportReport>();
+
+            // The people to contact and free text the user adds to their "if something happens to me" pack
+            exports.MapGet("pack", async Task<Ok<EmergencyPack>> (IExportsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetEmergencyPackAsync(cancellationToken)));
+
+            exports.MapPut("pack", async Task<Ok<EmergencyPack>> (SaveEmergencyPack request, IExportsService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.SaveEmergencyPackAsync(request, cancellationToken)))
+                .Validated<SaveEmergencyPack>();
+
+            // The pack as a zip. POST so a password goes in the body, as for the backup
+            exports.MapPost("pack/download", (ExportEmergencyPack request, IExportsService service,
+                        TimeProvider timeProvider, CancellationToken cancellationToken) =>
+                    TypedResults.Stream(stream => service.WriteEmergencyPackAsync(request, stream, cancellationToken),
+                        "application/zip", ExportFileNames.EmergencyPack(timeProvider.GetLocalNow())))
+                .Validated<ExportEmergencyPack>();
 
             return api;
         }

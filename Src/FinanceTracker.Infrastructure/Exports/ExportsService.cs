@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using FinanceTracker.Contracts.Api;
+using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.PayPeriods;
@@ -7,6 +10,7 @@ using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.EmergencyPacks;
 using FinanceTracker.Infrastructure.Exports.Reports;
 using FinanceTracker.Infrastructure.Exports.Statements;
 using FinanceTracker.Infrastructure.NetWorth;
@@ -31,6 +35,8 @@ public sealed class ExportsService : IExportsService
     private readonly IReportDocumentBuilder _reportDocumentBuilder;
     private readonly IReviewService _reviewService;
     private readonly INetWorthService _netWorthService;
+    private readonly IEmergencyPackStore _emergencyPackStore;
+    private readonly IEmergencyPackBuilder _emergencyPackBuilder;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ExportsService> _logger;
@@ -42,13 +48,16 @@ public sealed class ExportsService : IExportsService
     /// <param name="reportDocumentBuilder">Builds the report's PDF.</param>
     /// <param name="reviewService">Gives the monthly review.</param>
     /// <param name="netWorthService">Gives the net worth and its projection.</param>
+    /// <param name="emergencyPackStore">Keeps what the user adds to their "if something happens to me" pack.</param>
+    /// <param name="emergencyPackBuilder">Gathers what goes in the pack.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="logger">Its logger.</param>
     public ExportsService(ITransactionsService transactionsService, IBackupWriter backupWriter,
         IStatementBuilder statementBuilder, IStatementPeriods statementPeriods,
         IReportDocumentBuilder reportDocumentBuilder, IReviewService reviewService, INetWorthService netWorthService,
-        TimeProvider timeProvider, ICurrentUser currentUser, ILogger<ExportsService> logger)
+        IEmergencyPackStore emergencyPackStore, IEmergencyPackBuilder emergencyPackBuilder, TimeProvider timeProvider,
+        ICurrentUser currentUser, ILogger<ExportsService> logger)
     {
         _currentUser = currentUser;
         _logger = logger;
@@ -59,6 +68,8 @@ public sealed class ExportsService : IExportsService
         _reportDocumentBuilder = reportDocumentBuilder;
         _reviewService = reviewService;
         _netWorthService = netWorthService;
+        _emergencyPackStore = emergencyPackStore;
+        _emergencyPackBuilder = emergencyPackBuilder;
         _timeProvider = timeProvider;
     }
 
@@ -186,5 +197,61 @@ public sealed class ExportsService : IExportsService
         byte[] pdf = new ReportDocument(content).GeneratePdf();
         await destination.WriteAsync(pdf, cancellationToken);
         _logger.LogExported(_currentUser.UserId, "a report");
+    }
+
+    /// <inheritdoc/>
+    public Task<EmergencyPack> GetEmergencyPackAsync(CancellationToken cancellationToken) =>
+        _emergencyPackStore.GetAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<EmergencyPack> SaveEmergencyPackAsync(SaveEmergencyPack pack, CancellationToken cancellationToken) =>
+        _emergencyPackStore.SaveAsync(pack, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task WriteEmergencyPackAsync(ExportEmergencyPack pack, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        DateOnly today = _timeProvider.Today;
+        EmergencyPackContent content = await _emergencyPackBuilder.BuildAsync(today, cancellationToken);
+
+        // Made whole then written, as for the statement
+        byte[] pdf = new EmergencyPackDocument(content).GeneratePdf();
+
+        // The zip is written to memory first, as an HTTP response refuses the synchronous writes it makes on closing
+        using MemoryStream buffer = new();
+
+        await using (ZipArchive archive = new(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            BackupZip zip = new(archive, pack.Password);
+
+            await using Stream entry = await zip.OpenEntryAsync(ExportFileNames.EmergencyPackPdf,
+                CompressionLevel.Optimal, cancellationToken);
+
+            await entry.WriteAsync(pdf, cancellationToken);
+        }
+
+        buffer.Position = 0;
+        await buffer.CopyToAsync(destination, cancellationToken);
+        await _emergencyPackStore.MadeAsync(today, cancellationToken);
+
+        // Never what's in it, only that it was made
+        _logger.LogExported(_currentUser.UserId, WhichPack(pack));
+    }
+
+    /// <summary>
+    /// What the log says was made, without saying what's in it.
+    /// </summary>
+    /// <param name="pack">The request.</param>
+    private static string WhichPack(ExportEmergencyPack pack)
+    {
+        if (pack.Password is not null)
+        {
+            return "a password protected emergency pack";
+        }
+
+        return "an emergency pack";
     }
 }

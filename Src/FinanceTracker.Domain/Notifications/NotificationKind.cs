@@ -201,5 +201,11 @@ public enum NotificationKind
     /// Something with a date to renew by, e.g. car insurance or a passport, is due soon, as many days ahead as the
     /// user chose for it. Said once for each date it's due.
     /// </summary>
-    RenewalDue = 36
+    RenewalDue = 36,
+
+    /// <summary>
+    /// It's 6 months since the user made their "if something happens to me" pack, time to make it again so it's up
+    /// to date. Only once they've made one. Never says what's in it.
+    /// </summary>
+    EmergencyPackDue = 37
 }
