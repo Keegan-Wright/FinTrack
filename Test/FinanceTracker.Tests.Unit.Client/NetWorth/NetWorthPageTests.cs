@@ -53,6 +53,7 @@ public class NetWorthPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new("en-GB");
         NetWorthHistory history = History();
+
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(
             new NetWorthHistory
             {

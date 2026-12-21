@@ -30,6 +30,7 @@ public sealed class PlaceRename : AggregateRoot
         ArgumentNullException.ThrowIfNull(bankName);
 
         Key = PlaceNames.Key(bankName);
+
         if (Key.Length == 0)
         {
             throw new DomainRuleException("A place needs a name with letters or numbers in.");
@@ -59,6 +60,7 @@ public sealed class PlaceRename : AggregateRoot
         ArgumentNullException.ThrowIfNull(name);
 
         string trimmed = name.Trim();
+
         if (PlaceNames.Key(trimmed).Length == 0)
         {
             throw new DomainRuleException("A place needs a name with letters or numbers in.");

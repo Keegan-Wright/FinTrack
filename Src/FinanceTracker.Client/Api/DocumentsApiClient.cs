@@ -28,7 +28,9 @@ public sealed class DocumentsApiClient : IDocumentsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync(TransactionDocuments(transactionId), cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<Document>>(cancellationToken);
     }
 
@@ -56,6 +58,7 @@ public sealed class DocumentsApiClient : IDocumentsService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Documents, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<DocumentedTransaction>>(cancellationToken);
     }
 
@@ -65,7 +68,9 @@ public sealed class DocumentsApiClient : IDocumentsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Documents}/{documentId}/kind",
             request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Document>(cancellationToken);
     }
 
@@ -74,7 +79,9 @@ public sealed class DocumentsApiClient : IDocumentsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Documents}/{documentId}",
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Document>(cancellationToken);
     }
 
@@ -85,6 +92,7 @@ public sealed class DocumentsApiClient : IDocumentsService
 
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Documents}/{documentId}/file",
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -94,6 +102,7 @@ public sealed class DocumentsApiClient : IDocumentsService
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Documents}/{documentId}",
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 

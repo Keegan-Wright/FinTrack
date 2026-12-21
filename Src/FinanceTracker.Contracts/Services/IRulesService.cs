@@ -69,7 +69,7 @@ public interface IRulesService
     Task<int> ApplyRuleToExistingAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// A rule to start from that matches one of the user's transactions: its merchant, or description when the bank
+    /// A rule to start from that matches one of the user's transactions. Its merchant, or description when the bank
     /// sent no merchant, adding the tags the user gave it and their transfer answer.
     /// </summary>
     /// <exception cref="InvalidOperationException">The user has no transaction with

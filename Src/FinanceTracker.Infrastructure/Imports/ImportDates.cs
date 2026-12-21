@@ -79,6 +79,7 @@ internal static class ImportDates
         }
 
         day = DateOnly.FromDateTime(parsed);
+
         return true;
     }
 

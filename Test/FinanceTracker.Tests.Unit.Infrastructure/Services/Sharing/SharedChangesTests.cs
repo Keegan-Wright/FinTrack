@@ -77,8 +77,10 @@ public class SharedChangesTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Guid alexId = Scenario.UserMappings[Alex];
+
             DomainBill rent = new(alexId, Account("alex-current"), "Rent", "LANDLORD", DomainBillFrequency.Monthly,
                 40m, DateOnly.FromDateTime(Spent).AddMonths(-1), DomainBillSource.Manual);
+
             DomainDebt loan = new(alexId, "Loan", null, 1_000m, DateOnly.FromDateTime(Spent).AddMonths(-1), 0m, 40m);
             context.Bills.Add(rent);
             context.Debts.Add(loan);
@@ -105,6 +107,7 @@ public class SharedChangesTests : InfrastructureTestBase
         // Assert
         Transaction asAlex = await SeenBy(Alex, "sam-shop");
         Transaction asSam = await SeenBy(Sam, "sam-shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(asAlex.CustomTags).IsEquivalentTo(["Food"]);
@@ -124,6 +127,7 @@ public class SharedChangesTests : InfrastructureTestBase
         // Act
         List<string> filters = (await Transactions(Sam).GetTagsForTransactionFiltersAsync(CancellationToken)
             .ToListAsync(CancellationToken)).Select(static x => x.Tag).ToList();
+
         Transaction asSam = await SeenBy(Sam, "sam-shop");
 
         // Assert
@@ -177,10 +181,12 @@ public class SharedChangesTests : InfrastructureTestBase
 
         // Assert
         Transaction asSam = await SeenBy(Sam, "sam-shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(split.Splits.Select(static x => x.Tag ?? string.Empty))
                 .IsEquivalentTo(["Groceries", "Food"]);
+
             await Assert.That(asSam.Splits.Select(static x => x.Tag ?? string.Empty))
                 .IsEquivalentTo(["Groceries", "Food"]);
         }
@@ -196,6 +202,7 @@ public class SharedChangesTests : InfrastructureTestBase
         // Assert
         Bill rent = await Bills(Alex).GetBillAsync(_rentId, CancellationToken);
         Transaction asSam = await SeenBy(Sam, "sam-shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(paid.Bill!.BillName).IsEqualTo("Rent");
@@ -214,6 +221,7 @@ public class SharedChangesTests : InfrastructureTestBase
 
         // Assert
         TransactionDebt debt = (await SeenBy(Sam, "sam-shop")).Debt!;
+
         using (Assert.Multiple())
         {
             await Assert.That(debt.DebtName).IsEqualTo("Loan");
@@ -226,10 +234,12 @@ public class SharedChangesTests : InfrastructureTestBase
     {
         // Arrange, paid from Sam's private account, so not shared with Alex
         Guid samsBill;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             DomainBill bill = new(Scenario.UserMappings[Sam], Account("sam-private"), "Energy", "ENERGY",
                 DomainBillFrequency.Monthly, 40m, DateOnly.FromDateTime(Spent), DomainBillSource.Manual);
+
             context.Bills.Add(bill);
             await context.SaveChangesAsync(CancellationToken);
             samsBill = bill.Id;
@@ -254,6 +264,7 @@ public class SharedChangesTests : InfrastructureTestBase
         // Assert
         BankTransaction stored = await LoadAsync("sam-shop");
         Transaction asSam = await SeenBy(Sam, "sam-shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(stored.CustomClassificationIds).IsEquivalentTo([Tag("groceries")]);
@@ -283,17 +294,21 @@ public class SharedChangesTests : InfrastructureTestBase
 
         // Act
         List<Transaction> asAlex = await AllSeenBy(Alex);
+
         List<Transaction> found = await Transactions(Alex)
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "gift" }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<AccountAndTransactions> accounts = await new AccountService(CurrentUserFor(Alex), DbContextFactory,
                 NullLogger<AccountService>.Instance, Scope(Alex))
             .GetAccountsAndMostRecentTransactionsAsync(10, CancellationToken)
             .ToListAsync(CancellationToken);
+
         Transaction asSam = await SeenBy(Sam, "sam-to-gift");
 
         // Assert
         Transaction transfer = asAlex.Single(x => x.TransactionId == Transaction("sam-to-gift"));
+
         using (Assert.Multiple())
         {
             await Assert.That(transfer.Description).IsEqualTo(PrivateTransfers.ToPrivateAccount);
@@ -302,8 +317,10 @@ public class SharedChangesTests : InfrastructureTestBase
             await Assert.That(transfer.Transfer.PartnerAccountName).IsNull();
             await Assert.That(asAlex.Select(static x => x.Description)).DoesNotContain("For the gift fund");
             await Assert.That(found).IsEmpty();
+
             await Assert.That(accounts.SelectMany(static x => x.Transactions!).Select(static x => x.Description))
                 .DoesNotContain("For the gift fund");
+
             await Assert.That(asSam.Description).IsEqualTo("For the gift fund");
         }
     }
@@ -316,9 +333,11 @@ public class SharedChangesTests : InfrastructureTestBase
 
         // Act
         Transaction asAlex = await SeenBy(Alex, "sam-unpaired");
+
         List<Transaction> found = await Transactions(Alex)
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "savings" }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         Transaction asSam = await SeenBy(Sam, "sam-unpaired");
 
         // Assert
@@ -336,6 +355,7 @@ public class SharedChangesTests : InfrastructureTestBase
     {
         // Arrange, nothing of Sam's is hidden from Alex, so it can't have gone anywhere private
         await SeedUnpairedTransferAsync();
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts =
@@ -354,6 +374,7 @@ public class SharedChangesTests : InfrastructureTestBase
     {
         // Arrange
         await SeedTransferToGiftFundAsync();
+
         TransfersService subject = new(CurrentUserFor(Alex), DbContextFactory, NullLogger<TransfersService>.Instance,
             new TransferMatchingService(CurrentUserFor(Alex), DbContextFactory,
                 NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved),
@@ -365,6 +386,7 @@ public class SharedChangesTests : InfrastructureTestBase
 
         // Assert
         BankTransaction stored = await LoadAsync("sam-to-gift");
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Select(static x => x.TransactionId)).IsEquivalentTo([Transaction("sam-to-gift")]);
@@ -388,6 +410,7 @@ public class SharedChangesTests : InfrastructureTestBase
             .MatchAsync(CancellationToken);
 
         BankTransaction matched = await LoadAsync("sam-to-gift");
+
         if (matched.Transfer?.PartnerAccountId != Account("sam-private"))
         {
             throw new InvalidOperationException("The transfer to the gift fund wasn't matched.");
@@ -423,6 +446,7 @@ public class SharedChangesTests : InfrastructureTestBase
     private async Task<Transaction> SeenBy(string username, string transaction)
     {
         Guid id = Transaction(transaction);
+
         return (await AllSeenBy(username)).Single(x => x.TransactionId == id);
     }
 
@@ -434,6 +458,7 @@ public class SharedChangesTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

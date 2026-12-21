@@ -73,6 +73,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
         await SeedAsync();
         string externalId;
         DateTime occurredAt;
+
         await using (FinanceTrackerContext before = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankTransaction transaction = await before.BankTransactions.SingleAsync(CancellationToken);
@@ -89,6 +90,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await rotatedFactory.CreateDbContextAsync(CancellationToken);
         SavingsGoal category = await context.SavingsGoals.SingleAsync(CancellationToken);
+
         string blindIndex = await context.BankTransactions
             .Select(static x => EF.Property<string>(x,
                 EntityTypeBuilderExtensions.BlindIndexPropertyName(nameof(BankTransaction.ExternalId))))
@@ -139,6 +141,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await rotatedFactory.CreateDbContextAsync(CancellationToken);
+
         int stale = await context.Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM \"BankTransactions\" WHERE \"Amount\" NOT LIKE '2:%'")
             .SingleAsync(CancellationToken);
@@ -161,6 +164,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext reader = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await ReadRawAsync("DataProtectionKeys", "Xml")).StartsWith("1:");
@@ -183,6 +187,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext reader = await rotatedFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await ReadRawAsync("DataProtectionKeys", "Xml")).StartsWith("2:");
@@ -195,6 +200,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await ExecuteAsync("""
             UPDATE "SavingsGoals" SET "Direction" = 'MoneyOut', "Source" = 'Manual', "IntegrityTag" = NULL
             """);
@@ -206,6 +212,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         SavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(goal.Direction).IsEqualTo(SavingsDirection.MoneyOut);
@@ -220,8 +227,10 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await Scenario.Do(s => s.NotificationScenario.WithNotification("synced", Username, userId =>
             new Notification(userId, NotificationKind.ConsentEnded, "consent", "Title", "Message", null)));
+
         await ExecuteAsync("""
             UPDATE "Notifications" SET "Kind" = '2', "IntegrityTag" = NULL
             """);
@@ -241,6 +250,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await Scenario.Do(s => s.RuleScenario.WithRule("savings", Username, userId => new Rule(userId, "Savings", 0,
             RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, "INVEST")],
             [RuleAction.MarkAsTransfer()])));
@@ -249,6 +259,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
         conditions[0]!["Field"] = "Counterparty";
         conditions[0]!["Operator"] = "Equals";
         conditions[0]!["IgnoreCase"] = false;
+
         await ExecuteAsync("""
             UPDATE "Rules" SET "Conditions" = {0}, "MatchMode" = 'Any', "IsEnabled" = 'true', "IntegrityTag" = NULL
             """, conditions.ToJsonString());
@@ -262,6 +273,7 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
         Rule rule = await context.Rules.SingleAsync(CancellationToken);
         RuleCondition condition = rule.Conditions.Single();
         string raw = await ReadRawAsync("Rules", "Conditions");
+
         using (Assert.Multiple())
         {
             await Assert.That(rule.MatchMode).IsEqualTo(RuleMatchMode.Any);
@@ -279,9 +291,11 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await ExecuteAsync("""
             UPDATE "SavingsGoals" SET "Direction" = 'MoneyIn', "IntegrityTag" = NULL
             """);
+
         FinanceTrackerContextKeyRotator subject = Rotator(DbContextFactory);
         await subject.RotateAsync(CancellationToken);
 
@@ -317,9 +331,11 @@ public class ContextEncryptionKeyRotatorTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 #pragma warning disable EF1002 // Test identifiers only
+
         return await context.Database
             .SqlQueryRaw<string>($"SELECT \"{column}\" AS \"Value\" FROM \"{table}\" LIMIT 1")
             .SingleAsync(CancellationToken);
+
 #pragma warning restore EF1002
     }
 

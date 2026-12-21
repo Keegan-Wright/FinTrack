@@ -26,6 +26,7 @@ public sealed class SavingsGoalScenario : ScenarioBuilder
         SavingsGoal savingsGoal = create?.Invoke(userId) ?? new SavingsGoalFaker(userId).Generate();
 
         Scenario.SavingsGoalMappings.Add(goalName, savingsGoal.Id);
+
         return PersistAsync(context => context.SavingsGoals.Add(savingsGoal));
     }
 }

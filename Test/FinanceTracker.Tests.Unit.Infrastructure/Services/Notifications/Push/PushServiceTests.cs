@@ -28,6 +28,7 @@ public class PushServiceTests : InfrastructureTestBase
     {
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithUser(OtherUsername));
+
         _keyStore = new VapidKeyStore(DbContextFactory, new FixedTimeProvider(Now));
     }
 
@@ -78,6 +79,7 @@ public class PushServiceTests : InfrastructureTestBase
         // Act
         PushDeviceAdded added = await Subject(Username).AddDeviceAsync(Subscription("Chrome on Android"),
             CancellationToken);
+
         PushSettings others = await Subject(OtherUsername).GetSettingsAsync(CancellationToken);
 
         // Assert
@@ -117,6 +119,7 @@ public class PushServiceTests : InfrastructureTestBase
         // Act
         PushDeviceAdded added = await Subject(Username).AddDeviceAsync(Subscription("Shared laptop"),
             CancellationToken);
+
         PushSettings others = await Subject(OtherUsername).GetSettingsAsync(CancellationToken);
 
         // Assert, so their notifications don't pop up for whoever uses it now
@@ -135,9 +138,11 @@ public class PushServiceTests : InfrastructureTestBase
 
         // Assert, nothing stored as given
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> stored = await context.Database
             .SqlQueryRaw<string>("""SELECT "Endpoint" || "PublicKey" || "AuthSecret" AS "Value" FROM "PushDevices" """)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(stored.Single()).DoesNotContain(Endpoint);
@@ -174,6 +179,7 @@ public class PushServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(settings).IsNull();
+
             await Assert.That((await Subject(OtherUsername).GetSettingsAsync(CancellationToken)).Devices).Count()
                 .IsEqualTo(1);
         }
@@ -189,6 +195,7 @@ public class PushServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(settings).IsNull();
+
             await _pushSender.DidNotReceive().SendAsync(Arg.Any<DomainPushDevice>(), Arg.Any<PushMessage>(),
                 Arg.Any<CancellationToken>());
         }
@@ -199,6 +206,7 @@ public class PushServiceTests : InfrastructureTestBase
     {
         // Arrange
         await Subject(Username).AddDeviceAsync(Subscription("Chrome on Android"), CancellationToken);
+
         _pushSender.SendAsync(Arg.Any<DomainPushDevice>(), PushMessage.Test, Arg.Any<CancellationToken>())
             .Returns(PushOutcome.Delivered);
 
@@ -207,6 +215,7 @@ public class PushServiceTests : InfrastructureTestBase
 
         // Assert
         DeliveryStatus? last = settings!.Devices.Single().LastPush;
+
         using (Assert.Multiple())
         {
             await Assert.That(last!.At).IsEqualTo(Now);
@@ -219,6 +228,7 @@ public class PushServiceTests : InfrastructureTestBase
     {
         // Arrange
         await Subject(Username).AddDeviceAsync(Subscription("Chrome on Android"), CancellationToken);
+
         _pushSender.SendAsync(Arg.Any<DomainPushDevice>(), PushMessage.Test, Arg.Any<CancellationToken>())
             .Returns(PushOutcome.Gone);
 
@@ -234,6 +244,7 @@ public class PushServiceTests : InfrastructureTestBase
     {
         // Arrange
         await Subject(Username).AddDeviceAsync(Subscription("Chrome on Android"), CancellationToken);
+
         _pushSender.SendAsync(Arg.Any<DomainPushDevice>(), PushMessage.Test, Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("refused"));
 

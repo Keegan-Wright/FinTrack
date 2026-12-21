@@ -91,10 +91,12 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Arrange
         await SeedConnectionAsync();
         ExternalOpenBankingAccount external = new ExternalOpenBankingAccountFaker().Generate();
+
         external.AccountNumber = new ExternalOpenBankingAccountNumber
         {
             SortCode = "12-34-56", Number = "12345678", Iban = "GB29 NWBK 1234 5612 3456 78"
         };
+
         GivenProviderReturns(accounts: [external]);
 
         OpenBankingSyncService subject = BuildSubject();
@@ -136,6 +138,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         await SeedConnectionAsync();
         ExternalOpenBankingAccountTransaction transfer = new ExternalOpenBankingAccountTransactionFaker().Generate();
         transfer.MerchantName = "Coffee Co";
+
         transfer.Meta = new ExternalOpenBankingTransactionMetadata
         {
             ProviderReference = "123456 12345678",
@@ -143,6 +146,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             CounterPartyPreferredName = "C Example",
             DebtorAccountName = "J Example"
         };
+
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()], transactions: [transfer]);
 
         OpenBankingSyncService subject = BuildSubject();
@@ -234,8 +238,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Arrange
         await SeedConnectionAsync();
         ExternalOpenBankingAccountBalance balance = new ExternalOpenBankingAccountBalanceFaker().Generate();
+
         ExternalOpenBankingAccountStandingOrder standingOrder =
             new ExternalOpenBankingAccountStandingOrderFaker().Generate();
+
         ExternalOpenBankingDirectDebit directDebit = new ExternalOpenBankingDirectDebitFaker().Generate();
 
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()], balances: [balance],
@@ -323,8 +329,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await Assert.That(storedBooked.Amount).IsEqualTo(booked.Amount);
             await Assert.That(storedBooked.Category).IsEqualTo(booked.TransactionCategory);
             await Assert.That(storedBooked.OccurredAt).IsEqualTo(booked.Timestamp);
+
             await Assert.That(storedBooked.ProviderClassifications)
                 .IsEquivalentTo(await booked.TransactionClassification!.ToListAsync(CancellationToken));
+
             await Assert.That(storedPending.IsPending).IsTrue();
         }
     }
@@ -445,10 +453,13 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await OpenBankingApi.ReceivedWithAnyArgs(1).GetAccountBalanceAsync(default!, default!, default);
             await OpenBankingApi.DidNotReceiveWithAnyArgs().GetAccountStandingOrdersAsync(default!, default!, default);
             await OpenBankingApi.DidNotReceiveWithAnyArgs().GetAccountDirectDebitsAsync(default!, default!, default);
+
             await OpenBankingApi.DidNotReceiveWithAnyArgs()
                 .GetAccountTransactionsAsync(default!, default!, default, default);
+
             await OpenBankingApi.DidNotReceiveWithAnyArgs()
                 .GetAccountPendingTransactionsAsync(default!, default!, default, default);
+
             await Assert.That(await LoadSyncLogTypesAsync()).IsEquivalentTo([SyncType.Account, SyncType.Balance]);
         }
     }
@@ -471,8 +482,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         {
             await OpenBankingApi.ReceivedWithAnyArgs(1)
                 .GetAccountTransactionsAsync(default!, default!, default, default);
+
             await OpenBankingApi.ReceivedWithAnyArgs(1)
                 .GetAccountPendingTransactionsAsync(default!, default!, default, default);
+
             await Assert.That(await LoadSyncLogTypesAsync()).IsEquivalentTo([
                 SyncType.Account, SyncType.Transactions
             ]);
@@ -484,8 +497,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         // Arrange
         await SeedConnectionAsync();
+
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()],
             standingOrders: [new ExternalOpenBankingAccountStandingOrderFaker().Generate()]);
+
         OpenBankingApi.GetAccountBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("provider down"));
 
@@ -510,8 +525,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         // Arrange
         await SeedConnectionAsync();
+
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()],
             transactions: new ExternalOpenBankingAccountTransactionFaker().Generate(2).ToArray());
+
         CapturingLogger<OpenBankingSyncService> logger = new();
         using TestMetrics metrics = new();
         using MetricCollector<long> synced = metrics.Collect<long>(FinTrackMetrics.TransactionsSyncedName);
@@ -526,11 +543,14 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
 
         // Assert
         BankAccount account = (await LoadAccountsAsync()).Single();
+
         long added = synced.GetMeasurementSnapshot()
             .Where(static x => Equals(x.Tags[TelemetryTags.Change], "added"))
             .Sum(static x => x.Value);
+
         Activity accountSpan = spans.Named("Sync account");
         Activity transactionsSpan = spans.Named("Fetch transactions");
+
         using (Assert.Multiple())
         {
             await Assert.That(accountSpan.GetTagItem(TelemetryTags.AccountId)).IsEqualTo(account.Id.ToString());
@@ -542,10 +562,12 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await Assert.That(spans.Names).Contains("Fetch direct debits");
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.TransactionsAdded)).IsEqualTo(2);
             await Assert.That(added).IsEqualTo(2);
+
             await Assert.That(logger.Entries
                     .Single(x => x.Message.StartsWith("Synced connection", StringComparison.Ordinal)).Message)
                 .Contains(
-                    ": 1 accounts, 0 cards, 2 transactions added, 0 updated, 0 stale pending removed, 0 fetches failed");
+                    ": 1 accounts, 0 cards, 2 transactions added, 0 updated, " +
+                    "0 stale pending removed, 0 fetches failed");
         }
     }
 
@@ -554,8 +576,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         // Arrange, a first sync brings them in, and the next fetches the same ones again as its window overlaps
         await SeedConnectionAsync();
+
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()],
             transactions: new ExternalOpenBankingAccountTransactionFaker().Generate(2).ToArray());
+
         await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All, CancellationToken);
         using TestMetrics metrics = new();
         using MetricCollector<long> synced = metrics.Collect<long>(FinTrackMetrics.TransactionsSyncedName);
@@ -595,8 +619,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Arrange
         await SeedConnectionAsync();
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()]);
+
         OpenBankingApi.GetAccountBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("provider down"));
+
         CapturingLogger<OpenBankingSyncService> logger = new();
         using TestMetrics metrics = new();
         using MetricCollector<long> failed = metrics.Collect<long>(FinTrackMetrics.FetchesFailedName);
@@ -611,6 +637,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
 
         // Assert
         Activity balanceSpan = spans.Named("Fetch balance");
+
         using (Assert.Multiple())
         {
             await Assert.That(balanceSpan.Status).IsEqualTo(ActivityStatusCode.Error);
@@ -618,6 +645,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await Assert.That(spans.Named("Fetch transactions").Status).IsNotEqualTo(ActivityStatusCode.Error);
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.FetchesFailed)).IsEqualTo(1);
             await Assert.That(failed.GetMeasurementSnapshot().Sum(static x => x.Value)).IsEqualTo(1);
+
             await Assert.That(logger.Entries
                     .Single(x => x.Message.StartsWith("Synced connection", StringComparison.Ordinal)).Message)
                 .EndsWith("1 fetches failed");
@@ -652,6 +680,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         {
             await OpenBankingApi.Received(1).GetAccountTransactionsAsync(externalAccount.AccountId, Token,
                 Arg.Is<DateTime?>(x => x == expectedFrom), CancellationToken);
+
             await OpenBankingApi.Received(1).GetAccountPendingTransactionsAsync(externalAccount.AccountId, Token, null,
                 CancellationToken);
         }
@@ -662,8 +691,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         // Arrange
         ExternalOpenBankingAccount externalAccount = new ExternalOpenBankingAccountFaker().Generate();
+
         ExternalOpenBankingAccountTransaction
             stillPending = new ExternalOpenBankingAccountTransactionFaker().Generate();
+
         ExternalOpenBankingAccountTransaction settled = new ExternalOpenBankingAccountTransactionFaker().Generate();
 
         await SeedAccountAsync(externalAccount)
@@ -686,6 +717,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         using (Assert.Multiple())
         {
             await Assert.That(stored).IsEquivalentTo([stillPending.TransactionId, settled.TransactionId]);
+
             await Assert.That(logger.Entries.Any(x => x.Message.Contains("Removed 1 stale pending transactions")))
                 .IsTrue();
         }
@@ -702,6 +734,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
 
         GivenProviderReturns(accounts: [externalAccount],
             transactions: [new ExternalOpenBankingAccountTransactionFaker().Generate()]);
+
         OpenBankingApi.GetAccountPendingTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("provider down"));
 
@@ -754,6 +787,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Arrange, the sync straight after connecting or renewing
         ExternalOpenBankingAccount externalAccount = new ExternalOpenBankingAccountFaker().Generate();
         await SeedAccountAsync(externalAccount, authenticatedAgo: TimeSpan.FromMinutes(1));
+
         GivenProviderReturns(accounts: [externalAccount],
             standingOrders: [new ExternalOpenBankingAccountStandingOrderFaker().Generate()],
             directDebits: [new ExternalOpenBankingDirectDebitFaker().Generate()]);
@@ -784,8 +818,10 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             .Do(s => s.BankAccountScenario.WithDirectDebits("main", new DirectDebitDetailsFaker().Generate()));
 
         GivenProviderReturns(accounts: [externalAccount]);
+
         OpenBankingApi.GetAccountStandingOrdersAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("refused"));
+
         OpenBankingApi.GetAccountDirectDebitsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("refused"));
 
@@ -813,6 +849,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         DateTime balanceAt = new(2026, 10, 27, 18, 0, 0, DateTimeKind.Utc);
 
         GivenProviderReturns();
+
         GivenCardsReturn([externalCard],
             balances:
             [
@@ -835,6 +872,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
 
         // Assert
         BankAccount card = (await LoadAccountsAsync()).Single();
+
         Dictionary<string, decimal> amounts =
             (await LoadTransactionsAsync()).ToDictionary(x => x.ExternalId, x => x.Amount);
 
@@ -848,9 +886,11 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await Assert.That(card.Balance).IsEqualTo(new AccountBalance(2700m, -300m, balanceAt, 3000m));
             await Assert.That(amounts["purchase"]).IsEqualTo(-24.25m);
             await Assert.That(amounts["repayment"]).IsEqualTo(100m);
+
             await OpenBankingApi.DidNotReceive().GetAccountStandingOrdersAsync(externalCard.AccountId,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>());
+
             await OpenBankingApi.DidNotReceive().GetAccountDirectDebitsAsync(externalCard.AccountId, Arg.Any<string>(),
                 Arg.Any<CancellationToken>());
         }
@@ -1074,35 +1114,42 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         await SeedConnectionAsync();
         ExternalOpenBankingAccountTransaction booked = new ExternalOpenBankingAccountTransactionFaker().Generate();
         ExternalOpenBankingAccountTransaction pending = new ExternalOpenBankingAccountTransactionFaker().Generate();
+
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()],
             transactions: [booked], pendingTransactions: [pending]);
 
         HttpRequestException failure = new("provider down");
+
         switch (failingCall)
         {
             case "Balance":
                 OpenBankingApi
                     .GetAccountBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                     .ThrowsAsync(failure);
+
                 break;
             case "StandingOrders":
                 OpenBankingApi.GetAccountStandingOrdersAsync(Arg.Any<string>(), Arg.Any<string>(),
                         Arg.Any<CancellationToken>())
                     .ThrowsAsync(failure);
+
                 break;
             case "DirectDebits":
                 OpenBankingApi
                     .GetAccountDirectDebitsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                     .ThrowsAsync(failure);
+
                 break;
             case "Transactions":
                 OpenBankingApi.GetAccountTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
                     Arg.Any<CancellationToken>()).ThrowsAsync(failure);
+
                 break;
             case "PendingTransactions":
                 OpenBankingApi.GetAccountPendingTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<DateTime?>(),
                     Arg.Any<CancellationToken>()).ThrowsAsync(failure);
+
                 break;
         }
 
@@ -1115,6 +1162,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Assert
         (LogLevel Level, string Message, Exception? Exception) error =
             logger.Entries.Single(x => x.Level == Microsoft.Extensions.Logging.LogLevel.Error);
+
         List<SyncType> logged = await LoadSyncLogTypesAsync();
         List<string> imported = (await LoadTransactionsAsync()).Select(x => x.ExternalId).ToList();
 
@@ -1123,6 +1171,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
             await Assert.That(error.Message).Contains(expectedMessage);
             await Assert.That(error.Exception).IsSameReferenceAs(failure);
             await Assert.That(logged).Contains(SyncType.Account);
+
             if (skippedLog is not null)
             {
                 await Assert.That(logged).DoesNotContain(skippedLog.Value);
@@ -1139,6 +1188,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         // Arrange
         await SeedConnectionAsync();
+
         OpenBankingApi.GetAllAccountsAsync(Token, CancellationToken)
             .Returns(new ExternalOpenBankingListAllAccountsResponse());
 
@@ -1161,6 +1211,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
         // Arrange
         await SeedConnectionAsync();
         GivenProviderReturns(accounts: [new ExternalOpenBankingAccountFaker().Generate()]);
+
         OpenBankingApi.GetAccountBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ExternalOpenBankingGetAccountBalanceResponse());
 
@@ -1236,6 +1287,7 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         AccountSnapshotFetcher accountSnapshotFetcher =
             new(BankAggregators, fetcherLogger ?? NullLogger<AccountSnapshotFetcher>.Instance);
+
         AccountSnapshotWriter accountSnapshotWriter =
             new(writerLogger ?? NullLogger<AccountSnapshotWriter>.Instance);
 
@@ -1252,7 +1304,9 @@ public class OpenBankingSyncServiceTests : OpenBankingTestBase
     {
         BankConnection connection = new(userId, "ob-paused", "Paused Bank", "code", ["accounts"], [1],
             DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
+
         connection.PauseSync();
+
         return connection;
     }
 }

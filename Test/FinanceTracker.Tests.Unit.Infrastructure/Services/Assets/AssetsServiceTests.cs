@@ -87,8 +87,10 @@ public class AssetsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(read.Value).IsEqualTo(262_500m);
+
             await Assert.That(read.Values.Select(static x => x.Value)).IsEquivalentTo([250_000m, 262_500m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(read.IsUpdateDue).IsFalse();
             await Assert.That(read.UpdateDueOn).IsEqualTo(new DateOnly(2027, 2, 2));
         }
@@ -109,8 +111,10 @@ public class AssetsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(afterwards.Value).IsEqualTo(250_000m);
+
             await Assert.That(() => subject.RemoveValueAsync(added.Id, Today, CancellationToken))
                 .Throws<NotFoundException>();
+
             await Assert.That(() => subject.RemoveValueAsync(added.Id, added.ValuedOn, CancellationToken))
                 .Throws<DomainRuleException>();
         }
@@ -164,8 +168,10 @@ public class AssetsServiceTests : InfrastructureTestBase
         {
             await Assert.That(await subject.GetAssetsAsync(CancellationToken).ToListAsync(CancellationToken)).IsEmpty();
             await Assert.That(() => subject.GetAssetAsync(theirs.Id, CancellationToken)).Throws<NotFoundException>();
+
             await Assert.That(() => subject.DeleteAssetAsync(theirs.Id, CancellationToken))
                 .Throws<NotFoundException>();
+
             await Assert.That(() => subject.SetValueAsync(theirs.Id, new SetAssetValue { On = Today, Value = 1m },
                 CancellationToken)).Throws<NotFoundException>();
         }

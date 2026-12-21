@@ -32,6 +32,7 @@ public class WhatIfTextTests
             Kind = ScenarioChangeKind.NewBill, Name = "Gym", Amount = 30m, On = new DateOnly(2027, 1, 1),
             Frequency = FinanceTracker.Contracts.Bills.BillFrequency.Monthly
         };
+
         ScenarioChange loan = new()
         {
             Kind = ScenarioChangeKind.TakeLoan, Name = "Car loan", Amount = 5_000m, On = new DateOnly(2027, 1, 1),
@@ -42,6 +43,7 @@ public class WhatIfTextTests
         using (Assert.Multiple())
         {
             await Assert.That(WhatIfText.Describe(gym)).IsEqualTo("Gym, £30.00 monthly from Fri 1 Jan");
+
             await Assert.That(WhatIfText.Describe(loan))
                 .IsEqualTo("Car loan, £5,000.00 to the seller on Fri 1 Jan with £500.00 down, then £250.00 a month " +
                            "for 24 months");
@@ -56,8 +58,10 @@ public class WhatIfTextTests
         {
             await Assert.That(WhatIfText.Sooner(new DateOnly(2027, 6, 1), new DateOnly(2027, 3, 1)))
                 .IsEqualTo("3 months sooner");
+
             await Assert.That(WhatIfText.Sooner(new DateOnly(2027, 6, 1), new DateOnly(2027, 7, 1)))
                 .IsEqualTo("1 month later");
+
             await Assert.That(WhatIfText.Sooner(new DateOnly(2027, 6, 1), new DateOnly(2027, 6, 20))).IsNull();
             await Assert.That(WhatIfText.Sooner(null, new DateOnly(2027, 6, 1))).IsNull();
         }

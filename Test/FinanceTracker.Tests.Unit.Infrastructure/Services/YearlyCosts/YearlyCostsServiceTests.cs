@@ -50,6 +50,7 @@ public class YearlyCostsServiceTests : InfrastructureTestBase
         {
             await Assert.That(costs.Costs.Select(static x => x.Name))
                 .IsEquivalentTo(["TV licence", "Car insurance"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(costs.Costs.All(static x => x.CanChange)).IsTrue();
             await Assert.That(costs.SetAsidePerMonth).IsEqualTo(174.50m + 213.33m);
         }
@@ -66,6 +67,7 @@ public class YearlyCostsServiceTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         DomainSavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
         YearlyCost insurance = costs.Costs.Single(static x => x.Name == "Car insurance");
+
         using (Assert.Multiple())
         {
             await Assert.That(goal.Name).IsEqualTo("Car insurance");
@@ -82,6 +84,7 @@ public class YearlyCostsServiceTests : InfrastructureTestBase
     {
         // Arrange
         YearlyCostsService subject = BuildSubject(Username);
+
         await subject.SetBillGoalAsync(Scenario.BillMappings["insurance"],
             new SaveYearlyCostGoal { CreateSavingsGoal = true }, CancellationToken);
 
@@ -113,8 +116,10 @@ public class YearlyCostsServiceTests : InfrastructureTestBase
     private YearlyCostsService BuildSubject(string username)
     {
         FixedTimeProvider clock = new(Now);
+
         SavingsGoalsService goals = new(CurrentUserFor(username), DbContextFactory,
             NullLogger<SavingsGoalsService>.Instance, clock);
+
         return new YearlyCostsService(CurrentUserFor(username), DbContextFactory,
             NullLogger<YearlyCostsService>.Instance, clock, new AccountScope(CurrentUserFor(username)), goals);
     }

@@ -84,6 +84,7 @@ public sealed class PlaidApiService : IPlaidApiService
     public async Task RemoveItemAsync(string accessToken, CancellationToken cancellationToken)
     {
         using HttpClient httpClient = BuildHttpClient();
+
         using HttpResponseMessage response = await httpClient.PostAsJsonAsync("item/remove",
             new PlaidAccessTokenRequest { AccessToken = accessToken }, SerializerOptions, cancellationToken);
 
@@ -120,6 +121,7 @@ public sealed class PlaidApiService : IPlaidApiService
         DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         List<PlaidTransaction> transactions = [];
+
         for (int page = 0; page < MaxTransactionPages; page++)
         {
             PlaidTransactionsRequest request = new()
@@ -138,6 +140,7 @@ public sealed class PlaidApiService : IPlaidApiService
             PlaidTransactionPage transactionPage =
                 await PostAsync<PlaidTransactionsRequest, PlaidTransactionPage>("transactions/get", request,
                     "transactions", cancellationToken);
+
             transactions.AddRange(transactionPage.Transactions);
 
             if (transactionPage.Transactions.Count == 0 || transactions.Count >= transactionPage.TotalTransactions)
@@ -162,6 +165,7 @@ public sealed class PlaidApiService : IPlaidApiService
         CancellationToken cancellationToken)
     {
         using HttpClient httpClient = BuildHttpClient();
+
         using HttpResponseMessage response =
             await httpClient.PostAsJsonAsync(path, body, SerializerOptions, cancellationToken);
 
@@ -208,6 +212,7 @@ public sealed class PlaidApiService : IPlaidApiService
 
         string reason = $"{(int)response.StatusCode} {response.ReasonPhrase}";
         PlaidError? error = await ReadErrorAsync(response, cancellationToken);
+
         if (!string.IsNullOrWhiteSpace(error?.ErrorCode))
         {
             reason += $", {error.ErrorCode}";

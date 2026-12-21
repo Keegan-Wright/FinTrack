@@ -33,6 +33,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         List<VisibleItem<DomainSavedView>> views = await VisibleViewsAsync(context, cancellationToken);
         HashSet<Guid> pinned = await PinnedAsync(context, cancellationToken);
 
@@ -47,14 +48,17 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     public async Task<ContractSavedView> AddSavedViewAsync(SaveSavedView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         await EnsureNameFreeAsync(context, UserId, view.Name, null, cancellationToken);
 
         DomainSavedView added = new(UserId, view.Name.Trim(), view.Link);
         context.SavedViews.Add(added);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "added", "saved view", added.Id);
+
         return ToContract(new VisibleItem<DomainSavedView>(added, null, true), pinned: false);
     }
 
@@ -63,8 +67,10 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         VisibleItem<DomainSavedView> visible = await VisibleViewAsync(context, id, mustChange: true,
             cancellationToken);
 
@@ -78,6 +84,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
         Logger.LogChanged(UserId, "updated", "saved view", id);
 
         bool pinned = (await PinnedAsync(context, cancellationToken)).Contains(id);
+
         return ToContract(visible with { Item = updated }, pinned);
     }
 
@@ -86,8 +93,10 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DomainSavedView? view = await context.SavedViews.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         if (view is null)
         {
             return false;
@@ -97,10 +106,12 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
         List<Share> shares = await context.Shares
             .Where(x => x.UserId == UserId && x.ItemType == ShareItemType.SavedView && x.ItemId == id)
             .ToListAsync(cancellationToken);
+
         context.Shares.RemoveRange(shares);
         context.SavedViews.Remove(view);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "saved view", id);
+
         return true;
     }
 
@@ -109,8 +120,10 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         VisibleItem<DomainSavedView> visible = await VisibleViewAsync(context, id, mustChange: false,
             cancellationToken);
+
         SavedViewPin? pin = await context.SavedViewPins.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.SavedViewId == id, cancellationToken);
 
@@ -126,6 +139,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, pinned ? "pinned" : "unpinned", "saved view", id);
+
         return ToContract(visible, pinned);
     }
 
@@ -153,6 +167,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     {
         VisibleItem<DomainSavedView>? found = (await VisibleViewsAsync(context, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (found is null || (mustChange && !found.CanChange))
         {
             throw new NotFoundException($"No saved view {id} the user can see or change was found.");
@@ -171,6 +186,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
         List<Guid> pinned = await context.SavedViewPins.OwnedBy(UserId).AsNoTracking()
             .Select(static x => x.SavedViewId)
             .ToListAsync(cancellationToken);
+
         return pinned.ToHashSet();
     }
 
@@ -188,6 +204,7 @@ public class SavedViewsService : ServiceBase<SavedViewsService>, ISavedViewsServ
     {
         List<DomainSavedView> existing = await context.SavedViews.OwnedBy(ownerId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         NameCheck.EnsureFree(existing.Select(static x => (x.Id, x.Name)), name, exceptId,
             NameTakenException.SavedView);
     }

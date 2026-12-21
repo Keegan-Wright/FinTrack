@@ -19,6 +19,7 @@ public sealed record AssetMovement(DateOnly On, decimal Amount)
     public static AssetMovement Of(BankTransaction transaction, TimeZoneInfo timeZone)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return new AssetMovement(transaction.OccurredAt.LocalDayIn(timeZone), -transaction.Amount);
     }
 }

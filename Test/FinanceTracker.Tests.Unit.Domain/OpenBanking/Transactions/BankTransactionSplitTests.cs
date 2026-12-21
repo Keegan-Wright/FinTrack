@@ -21,6 +21,7 @@ public class BankTransactionSplitTests
     {
         // Arrange
         BankTransaction transaction = Build(-100m);
+
         TransactionSplit[] parts =
         [
             new(-60m, _groceries.Id, "Food"),
@@ -155,6 +156,7 @@ public class BankTransactionSplitTests
     {
         // Arrange
         BankTransaction transaction = Build(-100m);
+
         transaction.Split([new(-60m, _groceries.Id, null), new(-40m, _household.Id, null)], [_groceries, _household],
             transaction.UserId);
 
@@ -192,6 +194,7 @@ public class BankTransactionSplitTests
     {
         // Arrange
         BankTransaction transaction = Build(-100m);
+
         transaction.Split([new(-60m, _groceries.Id, "Food"), new(-40m, _household.Id, null)],
             [_groceries, _household], transaction.UserId);
 
@@ -205,6 +208,7 @@ public class BankTransactionSplitTests
                 .IsEquivalentTo([
                     new TransactionSplit(-60m, null, "Food"), new TransactionSplit(-40m, _household.Id, null)
                 ]);
+
             await Assert.That(transaction.CustomClassificationIds).IsEquivalentTo([_household.Id]);
         }
     }
@@ -260,6 +264,7 @@ public class BankTransactionSplitTests
     {
         // Arrange
         BankTransaction transaction = Build(-100m);
+
         transaction.Split([new(-60m, _groceries.Id, null), new(-30m, _household.Id, null), new(-10m, null, null)],
             [_groceries, _household], transaction.UserId);
 
@@ -315,6 +320,7 @@ public class BankTransactionSplitTests
         // Arrange
         BankTransaction transaction = Build(-100m);
         BankTransaction other = Build(-100m);
+
         other.Split([new(-60m, _groceries.Id, null), new(-40m, _household.Id, null)], [_groceries, _household],
             UserId);
 

@@ -131,7 +131,8 @@
                             var selected = _selected.Contains(provider);
                         }
                         <div
-                            class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                            class="@(selected ? "ft-list__row ft-list__row--link ft-list__row--selected"
+                                              : "ft-list__row ft-list__row--link")"
                             role="checkbox" tabindex="0" aria-checked="@(selected ? "true" : "false")"
                             @onclick="@(() => ToggleAsync(provider))"
                             @onkeyup="@(e => OnProviderKeyUp(e, provider))">
@@ -297,6 +298,7 @@
 
         Connections = await LoadOnceAsync(Connections, "Loading your banks", cancellationToken =>
             OpenBankingService.GetConnectionsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
         CountAggregators();
     }
 
@@ -349,6 +351,7 @@
         {
             ClearAddress();
             Snackbar.Add("Your bank didn't connect, try giving consent again", Severity.Warning);
+
             return;
         }
 
@@ -366,6 +369,7 @@
             _vendorAccessToken = code;
             _codeFromAddress = true;
             StateHasChanged();
+
             return;
         }
 
@@ -420,10 +424,12 @@
     private async Task StartRenewalAsync(BankConnectionSummary connection, OpenBankingAggregator aggregator)
     {
         SetLoadingState(true, $"Asking {connection.Name} for a renewal link");
+
         try
         {
             _renewalUrl = await OpenBankingService.GetRenewalUrlAsync(connection.ConnectionId, aggregator,
                 PageCancellation);
+
             _renewing = connection;
             _renewingThrough = aggregator;
         }
@@ -508,6 +514,7 @@
     private static OpenBankingAggregator SyncingAggregator(BankConnectionSummary connection)
     {
         BankAuthorisationSummary? syncing = connection.Authorisations.FirstOrDefault(static x => x.Syncing);
+
         if (syncing is null)
         {
             return OpenBankingAggregator.TrueLayer;
@@ -523,6 +530,7 @@
     internal static string ConsentText(BankConnectionSummary connection)
     {
         string date = connection.ConsentExpiresAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return connection.ConsentState switch
         {
             ConsentState.Lapsed => $"Access ended {date}, renew to sync again",
@@ -538,6 +546,7 @@
     internal static string PausedText(BankConnectionSummary connection)
     {
         bool throughPlaid = connection.Authorisations.Any(static x => x.Aggregator == OpenBankingAggregator.Plaid);
+
         if (throughPlaid)
         {
             return "Sync paused, its data stays. Plaid still bills for it until you remove it";
@@ -556,8 +565,10 @@
         try
         {
             SetLoadingState(true, paused ? $"Pausing {connection.Name}" : $"Resuming {connection.Name}");
+
             await OpenBankingService.ChangeSyncAsync(connection.ConnectionId,
                 new ChangeConnectionSync { Paused = paused }, PageCancellation);
+
             await ReloadConnectionsAsync();
 
             string done = paused ? "paused, its data stays" : "syncing again";
@@ -582,6 +593,7 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {connection.Name}?", RemovalWarning,
             yesText: "Remove", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -590,17 +602,21 @@
         try
         {
             SetLoadingState(true, $"Removing {connection.Name}");
+
             BankConnectionRemoved removed =
                 await OpenBankingService.RemoveConnectionAsync(connection.ConnectionId, PageCancellation);
+
             await ReloadConnectionsAsync();
 
             if (removed.NotStopped.Count == 0)
             {
                 Snackbar.Add($"{connection.Name} removed", Severity.Success);
+
                 return;
             }
 
             string services = string.Join(" and ", removed.NotStopped.Select(static x => x.DisplayName));
+
             Snackbar.Add($"{connection.Name} removed, but {services} couldn't be told. End it there too.",
                 Severity.Warning);
         }
@@ -622,7 +638,9 @@
     {
         string date = authorisation.ConsentExpiresAt.ToLocalTime()
             .ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         string role = authorisation.Syncing ? "syncs it" : "stands by";
+
         string access = authorisation.ConsentState switch
         {
             ConsentState.Lapsed => $"access ended {date}",
@@ -645,6 +663,7 @@
         }
 
         string date = updatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return $"Standing orders and direct debits from {date}, renew to bring in new ones";
     }
 
@@ -666,6 +685,7 @@
     private string ProviderCaption(OpenBankingProvider provider)
     {
         string country = provider.Country.ToUpperInvariant();
+
         if (!ManyAggregators)
         {
             return country;
@@ -720,6 +740,7 @@
         if (_selected.Count == 0)
         {
             _openBankingAuthUrl = string.Empty;
+
             return;
         }
 
@@ -772,6 +793,7 @@
     private async Task ConnectAsync(string accessCode, string? state)
     {
         SetLoadingState(true, "Shaking hands with your bank");
+
         try
         {
             await OpenBankingService.AddVendorViaAccessCodeAsync(new AddVendor
@@ -783,11 +805,13 @@
         catch (HttpRequestException)
         {
             Snackbar.Add("That code didn't work, try giving consent again", Severity.Error);
+
             return;
         }
         catch (InvalidOperationException ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+
             return;
         }
         finally

@@ -42,6 +42,7 @@ public static class JobSchedules
     {
         TriggerBuilder<IJob> trigger = TriggerBuilder.Create();
         Configure(trigger, function, description, expression, retries, retryIntervals);
+
         return trigger.Build();
     }
 
@@ -106,6 +107,7 @@ public static class JobSchedules
         }
 
         List<TimeSpan> delays = [];
+
         for (int retry = 0; retry < retries; retry++)
         {
             delays.Add(WaitBefore(retry, retryIntervals));

@@ -173,6 +173,7 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
         }
 
         IsaChosen = null;
+
         if (isIsa)
         {
             IsaChosen = true;
@@ -198,12 +199,14 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
     public void SetIsaPaidElsewhere(int startYear, decimal amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
+
         if (!IsIsa)
         {
             throw new DomainRuleException("Only an ISA has money paid in from elsewhere.");
         }
 
         _isaPaidElsewhere.RemoveAll(x => x.StartYear == startYear);
+
         if (amount > 0)
         {
             _isaPaidElsewhere.Add(new IsaPaidElsewhere(startYear, amount));
@@ -259,9 +262,11 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
 
         _values.RemoveAll(x => x.On == on);
         int index = _values.FindIndex(x => x.On > on);
+
         if (index < 0)
         {
             _values.Add(new AssetValue(on, value));
+
             return;
         }
 
@@ -287,6 +292,7 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
         }
 
         _values.RemoveAll(x => x.On == on);
+
         return true;
     }
 
@@ -309,12 +315,14 @@ public sealed class Asset : AggregateRoot, IBelongsToHouseholdMember
     {
         ArgumentNullException.ThrowIfNull(movements);
         AssetValue? latest = _values.LastOrDefault(x => x.On <= day);
+
         if (latest is null)
         {
             return null;
         }
 
         decimal moved = movements.Where(x => x.On > latest.On && x.On <= day).Sum(static x => x.Amount);
+
         return latest.Value + moved;
     }
 

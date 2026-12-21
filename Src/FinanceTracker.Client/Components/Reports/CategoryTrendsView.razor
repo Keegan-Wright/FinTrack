@@ -26,7 +26,8 @@
                     @foreach (CategoryTrendLine line in Report.Categories)
                     {
                         bool selected = ReferenceEquals(line, _selected);
-                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" :
+                             string.Empty)}")"
                              role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
                              @onclick="@(() => Select(line))" @onkeyup="@(e => OnKeyUp(e, line))">
                             <div class="ft-list__main">
@@ -51,7 +52,8 @@
         @if (_selected is not null)
         {
             <Section Title="@_selected.Category"
-                     Caption="@($"Spent each month, and the average of {TrendWords.MonthsBefore(Report.AverageMonths)} it")"
+                     Caption="@("Spent each month, and the average of " +
+                                TrendWords.MonthsBefore(Report.AverageMonths) + " it")"
                      Class="h-100">
                 @* Keyed on the options, rebuilt for another category or a dark mode toggle, so the chart redraws *@
                 <LoadingFrame Loading="@(!_drawn)" Message="Drawing its months" MinHeight="@ChartHeight">
@@ -130,6 +132,7 @@
             // The same category again after a refresh, otherwise the first
             CategoryTrendLine? same = Report.Categories.FirstOrDefault(x => x.Category == _selected?.Category);
             Select(same ?? Report.Categories.FirstOrDefault());
+
             return;
         }
 
@@ -147,6 +150,7 @@
     {
         _selected = line;
         _points = [];
+
         if (line is not null)
         {
             _points = Report.Months
@@ -185,19 +189,23 @@
     private ApexChartOptions<TrendPoint> CreateOptions()
     {
         ApexChartOptions<TrendPoint> options = ChartDefaults.Create<TrendPoint>(IsDarkMode);
+
         options.Colors =
         [
             ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode),
             ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)
         ];
+
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { ColumnWidth = "60%", BorderRadius = 2 }
         };
+
         options.Stroke = new Stroke
         {
             Width = new List<double> { 0, 2 }, DashArray = new List<double> { 0, 5 }, Curve = Curve.Smooth
         };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(_points.Count, MaxAxisLabels),
@@ -207,6 +215,7 @@
         // Tilted on a phone even when only a few, as bars leave month names no room side by side
         XAxis phoneAxis = ChartDefaults.PhoneXAxis(Math.Min(_points.Count, MaxPhoneAxisLabels));
         phoneAxis.Labels.RotateAlways = true;
+
         options.Responsive =
         [
             new Responsive<TrendPoint>
@@ -219,6 +228,7 @@
                 }
             }
         ];
+
         return options;
     }
 

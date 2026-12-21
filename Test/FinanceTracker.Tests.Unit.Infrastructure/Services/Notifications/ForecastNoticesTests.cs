@@ -48,6 +48,7 @@ public class ForecastNoticesTests : InfrastructureTestBase
         // Arrange
         using CultureScope culture = new();
         CashFlowForecast forecast = Below();
+
         Returns(new CashFlowForecast
         {
             FirstBelowZeroOn = forecast.FirstBelowZeroOn, GoesBelowZero = true,
@@ -110,11 +111,13 @@ public class ForecastNoticesTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await _notifier.DidNotReceive().NotifyWithAmountsAsync(Arg.Any<NotificationKind>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(await context.ForecastSettings.AnyAsync(CancellationToken)).IsFalse();
         }
     }

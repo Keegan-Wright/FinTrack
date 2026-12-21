@@ -67,6 +67,7 @@ public static class InflationWording
         }
 
         string amount = Math.Abs(percent).ToString("0.#", CultureInfo.CurrentCulture);
+
         if (percent > 0)
         {
             return $"Up {amount}%";
@@ -84,6 +85,7 @@ public static class InflationWording
         ArgumentNullException.ThrowIfNull(bill);
 
         string often = Often(bill.Frequency);
+
         if (bill.VariesWithUse)
         {
             return $"About {Money(bill.Before)} to {Money(bill.Now)} {often}, varies with use";
@@ -104,6 +106,7 @@ public static class InflationWording
     public static string Price(InflationOtherBill bill)
     {
         ArgumentNullException.ThrowIfNull(bill);
+
         return $"{Money(bill.Amount)} {Often(bill.Frequency)}";
     }
 
@@ -117,6 +120,7 @@ public static class InflationWording
 
         string visits = place.Visits.ToString("n0", CultureInfo.CurrentCulture);
         string visitsBefore = place.VisitsBefore.ToString("n0", CultureInfo.CurrentCulture);
+
         return $"{Amounts(place)} a visit, {visits} visits against {visitsBefore}";
     }
 
@@ -127,6 +131,7 @@ public static class InflationWording
     public static string Amounts(InflationFigure figure)
     {
         ArgumentNullException.ThrowIfNull(figure);
+
         return $"{Money(figure.Before)} to {Money(figure.Now)}";
     }
 
@@ -140,6 +145,7 @@ public static class InflationWording
         ArgumentNullException.ThrowIfNull(report);
 
         string dates = Range(report.From, report.To);
+
         if (report is not { EarlierFrom: { } from, EarlierTo: { } to })
         {
             return dates;
@@ -162,6 +168,7 @@ public static class InflationWording
         }
 
         string compared = months == 1 ? "last full month" : $"last {months} full months";
+
         return $"Your transactions start on {Day(first)}, so only your {compared} can be compared with a year earlier.";
     }
 
@@ -198,6 +205,7 @@ public static class InflationWording
         if (inflation?.BillsPercent is { } bills)
         {
             string line = $"Your bills cost {AgainstAYearEarlier(bills)}";
+
             if (inflation.PlacesPercent is { } alsoPlaces)
             {
                 line += $", and a visit to your usual places {MoreOrLess(alsoPlaces)}";
@@ -240,6 +248,7 @@ public static class InflationWording
         }
 
         string amount = Math.Abs(percent).ToString("0.#", CultureInfo.CurrentCulture);
+
         if (percent > 0)
         {
             return $"{amount}% more";

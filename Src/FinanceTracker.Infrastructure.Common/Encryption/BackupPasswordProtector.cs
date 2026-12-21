@@ -45,6 +45,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
 
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
         byte[] payload = new byte[passwordBytes.Length + AesGcmPayload.Overhead];
+
         try
         {
             AesGcmPayload.Seal(_passwordKeys.Current, passwordBytes, payload, AssociatedData(settingsId));
@@ -64,6 +65,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
         byte[] key = _passwordKeys.For(keyId, What);
 
         byte[] passwordBytes = AesGcmPayload.Open(key, payload, AssociatedData(settingsId), What);
+
         try
         {
             // A string can't be wiped, the zip takes the password as one
@@ -82,6 +84,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
     public string ComputeTag(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
+
         return WithKeyId(CurrentKeyId, HMACSHA256.HashData(_integrityKeys.Current, content));
     }
 
@@ -107,6 +110,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
     {
         byte[] data = new byte[sizeof(int)];
         BinaryPrimitives.WriteInt32LittleEndian(data, settingsId);
+
         return data;
     }
 
@@ -146,6 +150,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
         bytes = [];
 
         int separator = stored?.IndexOf(KeyIdSeparator, StringComparison.Ordinal) ?? -1;
+
         if (separator <= 0 ||
             !int.TryParse(stored.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out keyId))
         {
@@ -155,6 +160,7 @@ public sealed class BackupPasswordProtector : IBackupPasswordProtector
         try
         {
             bytes = Convert.FromBase64String(stored![(separator + 1)..]);
+
             return true;
         }
         catch (FormatException)

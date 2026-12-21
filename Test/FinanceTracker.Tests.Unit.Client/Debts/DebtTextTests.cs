@@ -48,6 +48,7 @@ public class DebtTextTests
         // Act
         string terms = DebtText.Terms(Debt(lender: "Car Finance Co", rate: 6.9m, accountId: Guid.NewGuid(),
             accountName: "Loan account"));
+
         string plain = DebtText.Terms(Debt());
 
         // Assert
@@ -55,6 +56,7 @@ public class DebtTextTests
         {
             await Assert.That(terms)
                 .IsEqualTo("Car Finance Co · 6.9% APR · £250.00 a month · Balance from Loan account");
+
             await Assert.That(plain).IsEqualTo("No interest · £250.00 a month");
         }
     }
@@ -115,6 +117,7 @@ public class DebtTextTests
         {
             await Assert.That(stillNever)
                 .IsEqualTo("At £50.00 a month it's never paid off, that doesn't cover the interest");
+
             await Assert.That(nowItIs).IsEqualTo("At £300.00 a month it's paid off by Mar 2030, when now it never is");
             await Assert.That(noSooner).IsEqualTo("At £250.00 a month it's paid off by Mar 2030, no sooner than now");
         }
@@ -192,6 +195,7 @@ public class DebtTextTests
         {
             await Assert.That(DebtText.Mortgage(mortgage, today))
                 .IsEqualTo("Mortgage · 76.4% loan to value · Deal ends 1 Mar 2027");
+
             await Assert.That(DebtText.Mortgage(ended, today)).IsEqualTo("Mortgage · Deal ended 1 Oct 2026");
             await Assert.That(DebtText.Mortgage(Debt(), today)).IsNull();
         }
@@ -226,8 +230,10 @@ public class DebtTextTests
         {
             await Assert.That(DebtText.LoanToValue(banded, "Home")).IsEqualTo("76.4% of Home's £250,000.00");
             await Assert.That(DebtText.LoanToValue(banded, null)).IsEqualTo("76.4% of the property's £250,000.00");
+
             await Assert.That(DebtText.NextBand(banded))
                 .IsEqualTo("Pay off £3,500.00 more to reach 75%, which can mean a better rate");
+
             await Assert.That(DebtText.NextBand(lowest))
                 .IsEqualTo("It's in the lowest band lenders usually price at");
         }

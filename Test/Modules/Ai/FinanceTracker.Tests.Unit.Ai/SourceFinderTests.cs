@@ -62,6 +62,7 @@ public class SourceFinderTests
 
         // Assert
         AiSourceTable table = source!.Data.Tables.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(source.Data.Facts).IsEquivalentTo([
@@ -70,9 +71,12 @@ public class SourceFinderTests
                 new AiSourceFact("Tags", "Eating out, Takeaways"),
                 new AiSourceFact("More than shown", "No"), new AiSourceFact("First, money in", "5.00")
             ], CollectionOrdering.Matching);
+
             await Assert.That(table.Title).IsEqualTo("Groups");
+
             await Assert.That(table.Columns)
                 .IsEquivalentTo(["Name", "Money out", "Pending"], CollectionOrdering.Matching);
+
             await Assert.That(table.Rows[0]).IsEquivalentTo(["Groceries", "300.00", ""], CollectionOrdering.Matching);
             await Assert.That(table.Rows[1]).IsEquivalentTo(["Takeaways", "4.50", "Yes"], CollectionOrdering.Matching);
         }
@@ -103,7 +107,8 @@ public class SourceFinderTests
     public async Task Find_Refusal_IsNotASource()
     {
         // Act and assert
-        await Assert.That(Find("get_totals", """{"tags":["Food"]}""", """{"problem":"No tag","tags":["Restaurants"]}"""))
+        await Assert.That(Find("get_totals", """{"tags":["Food"]}""",
+            """{"problem":"No tag","tags":["Restaurants"]}"""))
             .IsNull();
     }
 
@@ -174,8 +179,10 @@ public class SourceFinderTests
     private static AiSource? Find(string tool, string arguments, string result, SourceFinder? finder = null)
     {
         finder ??= new SourceFinder();
+
         finder.Find(new FunctionCallContent("call-1", tool,
             JsonSerializer.Deserialize<Dictionary<string, object?>>(arguments)));
+
         return finder.Find(new FunctionResultContent("call-1", JsonSerializer.Deserialize<JsonElement>(result)));
     }
 }

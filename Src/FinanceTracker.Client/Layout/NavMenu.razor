@@ -310,12 +310,14 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (!firstRender || !RendererInfo.IsInteractive)
         {
             return;
         }
 
         string[]? closed;
+
         try
         {
             closed = await JS.InvokeAsync<string[]>("ftClosedNavSections");
@@ -368,6 +370,7 @@
     {
         string current = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
         int query = current.IndexOfAny(['?', '#']);
+
         if (query >= 0)
         {
             current = current[..query];

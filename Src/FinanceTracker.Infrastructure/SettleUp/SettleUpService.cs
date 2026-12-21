@@ -45,6 +45,7 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         List<SettleUpPersonBook> people = await ReadAsync(context, cancellationToken);
+
         foreach (SettleUpPersonBook person in people.OrderBy(static x => x.Name, StringComparer.CurrentCulture))
         {
             yield return ToContract(person);
@@ -68,12 +69,14 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
             .Single(x => x.Member?.Id == member.Id);
 
         Settlement settlement;
+
         if (request.TransactionId is { } transactionId)
         {
             // Only a payment offered, so it's theirs, and for how much and which way it went
             SettlementPayment payment = person.Payments.FirstOrDefault(x => x.TransactionId == transactionId)
                                         ?? throw new NotFoundException(
                                             $"No payment {transactionId} with {member.Id} was offered.");
+
             settlement = new Settlement(UserId, member.Id, payment.Direction, payment.Amount, payment.On,
                 payment.TransactionId, Trimmed(request.Note), automatic: false);
         }
@@ -96,6 +99,7 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
         Logger.LogChanged(UserId, "recorded", "settlement", settlement.Id);
 
         List<SettleUpPersonBook> people = await ReadAsync(context, cancellationToken);
+
         return ToContract(people.Single(x => x.Member?.Id == member.Id));
     }
 
@@ -107,6 +111,7 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
 
         Settlement settlement = await context.Settlements.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == settlementId, "settlement", cancellationToken);
+
         context.Settlements.Remove(settlement);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "removed", "settlement", settlementId);
@@ -119,8 +124,10 @@ public sealed class SettleUpService : ServiceBase<SettleUpService>, ISettleUpSer
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         Guid userId = UserId;
+
         bool offered = (await ReadAsync(context, cancellationToken))
             .Any(x => x.Payments.Exists(y => y.TransactionId == transactionId));
+
         if (!offered)
         {
             throw new NotFoundException($"No payment {transactionId} was offered.");

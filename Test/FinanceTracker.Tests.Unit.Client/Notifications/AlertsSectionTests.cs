@@ -48,8 +48,10 @@ public class AlertsSectionTests : ComponentTestBase
     {
         // Arrange
         NotificationSettings saved = Settings(everydayBelow: 50m);
+
         _notificationsService.ChangeAlertsAsync(Arg.Any<ChangeAlertSettings>(), Arg.Any<CancellationToken>())
             .Returns(saved);
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<AlertsSection> cut = RenderSection(Settings(everydayBelow: 100m));
 
@@ -62,6 +64,7 @@ public class AlertsSectionTests : ComponentTestBase
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Alerts saved", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _notificationsService.Received(1).ChangeAlertsAsync(
@@ -71,6 +74,7 @@ public class AlertsSectionTests : ComponentTestBase
                                                                               Everyday
                                                                               && x.LowBalance.Single().Below == 50m),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(_changed).IsSameReferenceAs(saved);
         }
     }
@@ -81,11 +85,13 @@ public class AlertsSectionTests : ComponentTestBase
         // Arrange
         _notificationsService.ChangeAlertsAsync(Arg.Any<ChangeAlertSettings>(), Arg.Any<CancellationToken>())
             .Returns(Settings(everydayBelow: null));
+
         IRenderedComponent<AlertsSection> cut = RenderSection(Settings(everydayBelow: null));
 
         // Act
         await cut.FindAll("label").Single(x => x.TextContent.Contains("Follow the tax year"))
             .QuerySelector("input[type='checkbox']")!.ChangeAsync(new() { Value = true });
+
         await SaveButton(cut).ClickAsync(new());
 
         // Assert
@@ -105,6 +111,7 @@ public class AlertsSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Enter an amount", StringComparison.Ordinal));
+
         await _notificationsService.DidNotReceive()
             .ChangeAlertsAsync(Arg.Any<ChangeAlertSettings>(), Arg.Any<CancellationToken>());
     }
@@ -173,6 +180,7 @@ public class AlertsSectionTests : ComponentTestBase
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<AlertsSection> cut, string label)
     {
         string id = cut.FindAll("label").Single(x => x.TextContent.Trim() == label).GetAttribute("for")!;
+
         return cut.Find($"#{id}");
     }
 
@@ -182,10 +190,12 @@ public class AlertsSectionTests : ComponentTestBase
     private static NotificationSettings Settings(decimal? everydayBelow, bool withAccounts = true)
     {
         List<AccountLowBalance> accounts = [];
+
         if (withAccounts)
         {
             accounts.Add(
                 new AccountLowBalance { AccountId = Everyday, AccountName = "Everyday", Below = everydayBelow });
+
             accounts.Add(new AccountLowBalance { AccountId = Savings, AccountName = "Savings", Below = null });
         }
 

@@ -87,6 +87,7 @@ public sealed class CalendarEvent : AggregateRoot
     {
         Date = date;
         Recurrence = recurrence;
+
         if (recurrence != EventRecurrence.Yearly)
         {
             RollsGoalOn = false;
@@ -119,6 +120,7 @@ public sealed class CalendarEvent : AggregateRoot
     public void LinkSavingsGoal(SavingsGoal goal)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         if (goal.UserId != UserId)
         {
             throw new DomainRuleException("An event can only save in the user's own goals.");
@@ -157,6 +159,7 @@ public sealed class CalendarEvent : AggregateRoot
     public DateOnly OnIn(int year)
     {
         int day = Math.Min(Date.Day, DateTime.DaysInMonth(year, Date.Month));
+
         return new DateOnly(year, Date.Month, day);
     }
 
@@ -191,6 +194,7 @@ public sealed class CalendarEvent : AggregateRoot
         }
 
         DateOnly thisYear = OnIn(from.Year);
+
         return thisYear >= from ? thisYear : OnIn(from.Year + 1);
     }
 
@@ -205,6 +209,7 @@ public sealed class CalendarEvent : AggregateRoot
     public bool MoveGoalOn(SavingsGoal goal, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         if (goal.Id != SavingsGoalId)
         {
             throw new DomainRuleException("Only the event's own goal can be moved on.");
@@ -222,6 +227,7 @@ public sealed class CalendarEvent : AggregateRoot
 
         DateOnly next = NextOn(today)!.Value;
         goal.SetTarget(SavingsTarget ?? goal.Target, next.ToDateTime(TimeOnly.MinValue));
+
         return true;
     }
 
@@ -246,6 +252,7 @@ public sealed class CalendarEvent : AggregateRoot
 
         bool unchanged = !newGoal && savingsTarget == SavingsTarget && savingsGoalId == SavingsGoalId &&
                          rollsGoalOn == RollsGoalOn;
+
         if (!unchanged)
         {
             throw new DomainRuleException("Only its owner can change what's saved for a shared event.");

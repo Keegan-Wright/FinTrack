@@ -29,6 +29,7 @@ public sealed class FinanceTrackerUserManager : UserManager<FinanceTrackerUser>
     public override string GenerateNewAuthenticatorKey()
     {
         byte[] key = RandomNumberGenerator.GetBytes(AuthenticatorSettings.KeyBytes);
+
         try
         {
             return Base32.Encode(key);

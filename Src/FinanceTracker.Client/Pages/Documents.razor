@@ -286,6 +286,7 @@
         var parameters = new DialogParameters<PurchaseDatesDialog> { { x => x.Transaction, documented.Transaction } };
         IDialogReference dialog = await DialogService.ShowAsync<PurchaseDatesDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled || result.Data is not ChangePurchaseDates request)
         {
             return;
@@ -294,8 +295,10 @@
         try
         {
             SetLoadingState(true, "Saving");
+
             await TransactionsService.ChangePurchaseDatesAsync(documented.Transaction.TransactionId, request,
                 PageCancellation);
+
             await LoadAsync();
             Snackbar.Add("Return and warranty dates saved", Severity.Success);
         }

@@ -15,8 +15,8 @@ public static class TransactionEndpoints
     {
         /// <summary>
         /// <see cref="ITransactionsService"/> at <see cref="ApiRoutes.Transactions"/>. Transactions that don't exist or
-        /// aren't the user's, and bank classifications they don't have, answer 404. A split that can't be made answers 409
-        /// with the reason.
+        /// aren't the user's, and bank classifications they don't have, answer 404. A split that can't be made answers
+        /// 409 with the reason.
         /// </summary>
         public RouteGroupBuilder MapTransactionEndpoints()
         {

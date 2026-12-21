@@ -24,9 +24,11 @@ internal static class CategorySpending
         PayCalendar calendar, TimeZoneInfo timeZone)
     {
         Dictionary<PayPeriod, Dictionary<string, decimal>> byPeriod = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             PayPeriod period = calendar.Containing(transaction.OccurredAt.LocalDayIn(timeZone));
+
             if (!byPeriod.TryGetValue(period, out Dictionary<string, decimal>? spent))
             {
                 spent = [];
@@ -36,6 +38,7 @@ internal static class CategorySpending
             foreach (string category in TransactionCriteria.GetTags(transaction, customTags).Distinct())
             {
                 decimal amount = ReportService.Matching(transaction, [category], customTags).Amount;
+
                 if (decimal.IsNegative(amount))
                 {
                     spent[category] = spent.GetValueOrDefault(category) - amount;
@@ -60,9 +63,11 @@ internal static class CategorySpending
         TimeZoneInfo timeZone)
     {
         Dictionary<PayPeriod, decimal> totals = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             decimal amount = ReportService.Matching(transaction, tags, customTags).Amount;
+
             if (!decimal.IsNegative(amount))
             {
                 continue;

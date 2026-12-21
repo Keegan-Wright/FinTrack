@@ -108,6 +108,7 @@ public class NetWorthSnapshotTests
     public async Task NetWorthSnapshot_Total_RejectsABalanceForAnotherDay()
     {
         NetWorthSnapshot snapshot = new(UserId, Day, []);
+
         var otherDay = new BalanceSnapshot(UserId, Guid.CreateVersion7(), Day.AddDays(-1),
             new AccountBalance(10m, 10m, AsOf), BalanceSnapshotSource.Synced, isStale: false);
 

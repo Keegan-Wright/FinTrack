@@ -51,11 +51,13 @@ public class RuleFormTests : ComponentTestBase
     {
         // Arrange
         SaveRule rule = Complete();
+
         rule.Actions =
         [
             new RuleAction { Type = RuleActionType.MarkAsTransfer },
             new RuleAction { Type = RuleActionType.MarkNotATransfer }
         ];
+
         IRenderedComponent<RuleForm> cut = RenderForm(rule);
 
         // Act
@@ -114,6 +116,7 @@ public class RuleFormTests : ComponentTestBase
 
         // Assert
         RuleCondition condition = rule.Conditions.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(condition.Field).IsEqualTo(RuleField.Amount);
@@ -251,6 +254,7 @@ public class RuleFormTests : ComponentTestBase
     private IRenderedComponent<RuleForm> RenderForm(SaveRule rule)
     {
         _popovers = Render<MudPopoverProvider>();
+
         return Render<RuleForm>(parameters => parameters
             .Add(x => x.Model, rule)
             .Add(x => x.AccountNames, new Dictionary<Guid, string>())
@@ -266,11 +270,13 @@ public class RuleFormTests : ComponentTestBase
     {
         IElement select = cut.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label);
+
         // MudSelect opens as the button goes down, like a native select
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

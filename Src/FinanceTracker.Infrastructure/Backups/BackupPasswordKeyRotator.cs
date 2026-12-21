@@ -46,6 +46,7 @@ public sealed class BackupPasswordKeyRotator : IEncryptionKeyRotator
         if (!_backupPasswordProtector.IsTagValid(stored.Tag, stored.TagContent()))
         {
             _logger.LogBackupSettingsTampered();
+
             return 0;
         }
 
@@ -56,6 +57,7 @@ public sealed class BackupPasswordKeyRotator : IEncryptionKeyRotator
         await context.SaveChangesAsync(cancellationToken);
 
         _logger.LogBackupPasswordReencrypted(_backupPasswordProtector.CurrentKeyId);
+
         return 1;
     }
 
@@ -66,6 +68,7 @@ public sealed class BackupPasswordKeyRotator : IEncryptionKeyRotator
     private bool IsUnderCurrentKey(StoredBackupSettings stored)
     {
         int currentKeyId = _backupPasswordProtector.CurrentKeyId;
+
         return _backupPasswordProtector.KeyIdOf(stored.Password) == currentKeyId &&
                _backupPasswordProtector.KeyIdOf(stored.Tag) == currentKeyId;
     }

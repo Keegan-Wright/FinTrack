@@ -98,6 +98,7 @@ internal static class EnableBankingMappings
         public AccountBalance? ToAccountBalance(DateTime now)
         {
             EnableBankingBalance? current = Preferred(balances, CurrentBalanceTypes) ?? balances.FirstOrDefault();
+
             if (current is null)
             {
                 return null;
@@ -122,11 +123,13 @@ internal static class EnableBankingMappings
         {
             Dictionary<string, int> seen = new(StringComparer.Ordinal);
             List<TransactionDetails> details = [];
+
             foreach (EnableBankingTransaction transaction in transactions)
             {
                 string id = BaseId(transaction);
                 int count = seen.GetValueOrDefault(id) + 1;
                 seen[id] = count;
+
                 if (count > 1)
                 {
                     id = $"{id}#{count}";
@@ -151,12 +154,14 @@ internal static class EnableBankingMappings
     {
         bool isMoneyOut = IsMoneyOut(transaction);
         decimal amount = Math.Abs(transaction.TransactionAmount.Amount);
+
         if (isMoneyOut)
         {
             amount = -amount;
         }
 
         string? counterparty = Counterparty(transaction);
+
         string? description = FirstNamed(Remittance(transaction), counterparty,
             transaction.BankTransactionCode?.Description);
 
@@ -289,6 +294,7 @@ internal static class EnableBankingMappings
         {
             EnableBankingBalance? balance = balances.FirstOrDefault(x =>
                 string.Equals(x.BalanceType, type, StringComparison.OrdinalIgnoreCase));
+
             if (balance is not null)
             {
                 return balance;

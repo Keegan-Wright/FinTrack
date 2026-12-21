@@ -71,6 +71,7 @@ public class PaydayAllocationTests
         {
             await Assert.That(() => new PaydayAllocation(UserId, Current, AllocationBasis.MovedIn, null))
                 .Throws<DomainRuleException>();
+
             await Assert.That(() => new PaydayAllocation(UserId, Current, AllocationBasis.MovedIn, null, Current))
                 .Throws<DomainRuleException>();
         }
@@ -291,6 +292,7 @@ public class PaydayAllocationTests
         // Arrange
         Guid shown = Guid.NewGuid();
         PaydayAllocation allocation = Allocation();
+
         allocation.ReplaceLines([
             Line(AllocationLineKind.Bills) with
             {

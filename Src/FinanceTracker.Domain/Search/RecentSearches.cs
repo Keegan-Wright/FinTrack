@@ -45,6 +45,7 @@ public sealed class RecentSearches : AggregateRoot
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(search);
         string trimmed = search.Trim();
+
         if (trimmed.Length > MaxLength)
         {
             throw new ArgumentException($"Keep a search to {MaxLength} characters.", nameof(search));
@@ -52,6 +53,7 @@ public sealed class RecentSearches : AggregateRoot
 
         _searches.RemoveAll(x => string.Equals(x, trimmed, StringComparison.OrdinalIgnoreCase));
         _searches.Insert(0, trimmed);
+
         if (_searches.Count > MostKept)
         {
             _searches.RemoveRange(MostKept, _searches.Count - MostKept);

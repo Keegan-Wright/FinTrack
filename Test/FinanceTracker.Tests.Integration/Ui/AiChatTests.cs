@@ -34,8 +34,10 @@ public class AiChatTests : UiTestBase
         ILocator answer = page.Locator(".ai-entry__answer");
         await Assertions.Expect(answer).ToContainTextAsync("You owe nothing at all.");
         await Assertions.Expect(answer.Locator("strong")).ToHaveTextAsync("nothing");
+
         await Assertions.Expect(answer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Debts" }))
             .ToHaveAttributeAsync("href", "/Debts");
+
         await Assertions.Expect(answer).ToContainTextAsync($"Ollama, {FakeOllama.BigModel}");
         // Ten read and five written each time it's asked, the tool call then the answer
         await Assertions.Expect(answer).ToContainTextAsync("20 tokens read, 10 written");
@@ -44,6 +46,7 @@ public class AiChatTests : UiTestBase
         await Assertions.Expect(page.Locator(".ai-conversations__link")).ToHaveTextAsync(FakeOllama.DebtsQuestion);
 
         AiConversationSummary saved = (await Conversations(user).GetConversationsAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(page.Url).Contains($"chat={saved.Id}");
@@ -69,8 +72,10 @@ public class AiChatTests : UiTestBase
         {
             ILocator answer = page.Locator(".ai-entry__answer");
             await Assertions.Expect(answer.Locator(".ai-source")).ToContainTextAsync("everything up to 29 Nov 2026");
+
             await Assertions.Expect(answer)
                 .ToContainTextAsync("Nothing was found for everything up to 29 Nov 2026");
+
             await Assertions.Expect(answer).Not.ToContainTextAsync("£0.00 is in the data");
             await Assertions.Expect(answer).ToContainTextAsync("£9.99 isn't in the data looked up");
             await answer.GetByText("Data", new LocatorGetByTextOptions { Exact = true }).ClickAsync();
@@ -127,7 +132,9 @@ public class AiChatTests : UiTestBase
         // Assert, the same when it's loaded straight from its address
         for (int i = 0; i < 2; i++)
         {
-            await Assertions.Expect(page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = "Dates" })).ToHaveValueAsync("Until 29 Nov 2026");
+            await Assertions.Expect(page.GetByRole(AriaRole.Textbox,
+                new PageGetByRoleOptions { Name = "Dates" })).ToHaveValueAsync("Until 29 Nov 2026");
+
             await Assertions.Expect(Button(page, "Clear")).ToBeVisibleAsync();
             await Assert.That(page.Url).EndsWith("/Reports#to=2026-11-29");
             await page.ReloadAsync();
@@ -143,11 +150,13 @@ public class AiChatTests : UiTestBase
     {
         // Arrange
         string question = $"Never count the corner shop as a transfer ({screen.Name})";
+
         App.Ollama.AnswerWithTool(question, "draft_rule", new
         {
             conditions = new[] { new { field = "Counterparty", @operator = "Contains", value = "corner shop" } },
             transfer = false
         }, "I've drafted that rule, check and save it from the button below.");
+
         SignedInUser user = await RegisterWithAiAsync();
         IPage page = await OpenAsync(screen, user);
         await GoToAsync(page, "/Ai");
@@ -158,12 +167,16 @@ public class AiChatTests : UiTestBase
 
         // Assert, opened filled in and previewed, saved only once the user saves it
         await Assertions.Expect(page.GetByText("This rule was drafted for you")).ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByText("Applying it wouldn't change any of your transactions."))
             .ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByLabel("Name", new PageGetByLabelOptions { Exact = true }))
             .ToHaveValueAsync("corner shop");
+
         await Assertions.Expect(page.GetByLabel("Text", new PageGetByLabelOptions { Exact = true }))
             .ToHaveValueAsync("corner shop");
+
         await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
         await Assert.That(await RuleCountAsync(user)).IsEqualTo(0);
 
@@ -179,12 +192,14 @@ public class AiChatTests : UiTestBase
     {
         // Arrange
         string question = $"Keep my coffee this month as a view ({screen.Name})";
+
         App.Ollama.AnswerWithTool(question, "draft_saved_view", new
         {
             name = "Coffee",
             text = "coffee",
             period = "this-month"
         }, "I've drafted that view, check and save it from the button below.");
+
         SignedInUser user = await RegisterWithAiAsync();
         IPage page = await OpenAsync(screen, user);
         await GoToAsync(page, "/Ai");
@@ -252,10 +267,12 @@ public class AiChatTests : UiTestBase
         await Assertions.Expect(page.Locator(".ai-entry__answer")).ToHaveCountAsync(2);
         await Assertions.Expect(page.GetByText("Thinking")).ToHaveCountAsync(0);
         AiConversation? conversation = await Conversations(user).GetConversationAsync(id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(conversation!.Exchanges.Select(static x => x.Question))
                 .IsEquivalentTo([FakeOllama.DebtsQuestion, "And now?"]);
+
             await Assert.That(BrowserErrors).IsEmpty();
         }
     }
@@ -267,6 +284,7 @@ public class AiChatTests : UiTestBase
         SignedInUser user = await RegisterWithAiAsync();
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         List<string> outside = [];
+
         page.Request += (_, request) =>
         {
             if (request.Url.Contains("evil", StringComparison.Ordinal))
@@ -274,6 +292,7 @@ public class AiChatTests : UiTestBase
                 outside.Add(request.Url);
             }
         };
+
         await GoToAsync(page, "/Ai");
 
         // Act
@@ -283,6 +302,7 @@ public class AiChatTests : UiTestBase
         ILocator text = page.Locator(".ai-markdown");
         await Assertions.Expect(text).ToContainTextAsync("Look stolen here <img src='x'>.");
         await Assertions.Expect(text.Locator("img, a")).ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(outside).IsEmpty();
@@ -442,6 +462,7 @@ public class AiChatTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByText("Nothing asked yet.")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".ai-entry")).ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(await Conversations(user).GetConversationsAsync(CancellationToken)).IsEmpty();
@@ -500,13 +521,16 @@ public class AiChatTests : UiTestBase
         // Act
         AiConversation? read = await Conversations(other).GetConversationAsync(id, CancellationToken);
         HttpStatusCode? asked = await AskStatusAsync(other, new AskAi { ConversationId = id, Question = "Hello" });
+
         bool renamed = await Conversations(other).RenameConversationAsync(id,
             new RenameAiConversation { Title = "Mine" }, CancellationToken);
+
         bool deleted = await Conversations(other).DeleteConversationAsync(id, CancellationToken);
         await Conversations(other).DeleteAllConversationsAsync(CancellationToken);
 
         // Assert
         AiConversation? still = await Conversations(owner).GetConversationAsync(id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(read).IsNull();
@@ -523,9 +547,11 @@ public class AiChatTests : UiTestBase
         // Arrange
         SignedInUser user = await RegisterWithAiAsync();
         using CancellationTokenSource stop = new();
+
         await using IAsyncEnumerator<AiChatUpdate> first = Chat(user)
             .AskAsync(new AskAi { Question = FakeOllama.SlowQuestion }, stop.Token)
             .GetAsyncEnumerator(stop.Token);
+
         await first.MoveNextAsync();
 
         // Act
@@ -544,8 +570,10 @@ public class AiChatTests : UiTestBase
         await new AiModelSettingsApiClient(Http(App.FirstUser)).SaveSettingsAsync(
             new SaveAiModelSettings { Allowed = [FakeOllama.BigModel], Default = FakeOllama.BigModel },
             CancellationToken);
+
         SignedInUser user = await RegisterUserAsync();
         await new AiApiClient(Http(user)).ChangeOptInAsync(new ChangeAiOptIn { OptedIn = true }, CancellationToken);
+
         return user;
     }
 
@@ -557,6 +585,7 @@ public class AiChatTests : UiTestBase
     {
         List<AiChatUpdate> updates = await Chat(user).AskAsync(new AskAi { Question = question }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         return updates[0].Conversation!.Id;
     }
 
@@ -568,6 +597,7 @@ public class AiChatTests : UiTestBase
         try
         {
             await Chat(user).AskAsync(ask, CancellationToken).FirstAsync(CancellationToken);
+
             return null;
         }
         catch (HttpRequestException ex)
@@ -585,8 +615,10 @@ public class AiChatTests : UiTestBase
         {
             AiConversationSummary summary =
                 (await Conversations(user).GetConversationsAsync(CancellationToken)).Single();
+
             AiConversation? conversation =
                 await Conversations(user).GetConversationAsync(summary.Id, CancellationToken);
+
             if (conversation!.Exchanges.Single().Answer?.State == state)
             {
                 return;

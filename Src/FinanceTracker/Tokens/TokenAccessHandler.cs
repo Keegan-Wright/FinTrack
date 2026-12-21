@@ -19,6 +19,7 @@ public sealed class TokenAccessHandler : AuthorizationHandler<TokenAccessRequire
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(resource);
         string? scope = context.User.FindFirst(PersonalAccessTokenDefaults.ScopeClaim)?.Value;
+
         if (scope is null || Allows(scope, resource))
         {
             context.Succeed(requirement);
@@ -35,6 +36,7 @@ public sealed class TokenAccessHandler : AuthorizationHandler<TokenAccessRequire
     private static bool Allows(string scope, HttpContext request)
     {
         EndpointMetadataCollection metadata = request.GetEndpoint()?.Metadata ?? EndpointMetadataCollection.Empty;
+
         if (scope == nameof(TokenScope.Read))
         {
             return TokenReads.Allows(request.Request.Method, metadata);

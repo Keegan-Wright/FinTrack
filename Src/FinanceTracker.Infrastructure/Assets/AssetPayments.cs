@@ -32,6 +32,7 @@ internal static class AssetPayments
         else
         {
             transaction.PayIntoAsset(asset.Item, userId, now, sharedWithThem: !asset.IsOwn, kind);
+
             if (asset.IsOwn)
             {
                 await AnnotationShares.ShareWithOwnerAsync(context, userId, transaction, ShareItemType.Asset,

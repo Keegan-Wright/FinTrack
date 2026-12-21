@@ -31,6 +31,7 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
     {
         await using FinanceTrackerContext context =
             await _financeTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         FinanceTrackerUser user = await context.Users.AsNoTracking()
             .SingleAsync(x => x.Id == userId, cancellationToken);
 
@@ -42,6 +43,7 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
     {
         await using FinanceTrackerContext context =
             await _financeTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         List<FinanceTrackerUser> withoutSelf = await context.Users.AsNoTracking()
             .Where(user => !context.HouseholdMembers.Any(member => member.UserId == user.Id && member.IsSelf))
             .ToListAsync(cancellationToken);
@@ -61,6 +63,7 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
     {
         List<HouseholdMember> members = await context.HouseholdMembers.OwnedBy(user.Id)
             .ToListAsync(cancellationToken);
+
         if (members.Any(static x => x.IsSelf))
         {
             return;
@@ -68,11 +71,13 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
 
         (string firstName, string lastName) = NamesOf(user);
         string wanted = NameBlindIndex.Normalise($"{firstName} {lastName}");
+
         HouseholdMember? sameName = members.FirstOrDefault(x =>
             NameBlindIndex.Normalise($"{x.FirstName} {x.LastName}") == wanted);
 
         HouseholdMember self;
         string how;
+
         if (sameName is null)
         {
             self = HouseholdMember.ForSelf(user.Id, firstName, lastName);
@@ -88,11 +93,13 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
         else
         {
             _logger.LogSelfMemberNameTaken(user.Id);
+
             return;
         }
 
         PaySchedule? pay = await context.PaySchedules.OwnedBy(user.Id).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         if (pay is not null)
         {
             self.FollowPay(pay.Amount);
@@ -108,6 +115,7 @@ public sealed class SelfHouseholdMembers : ISelfHouseholdMembers
     private static (string FirstName, string LastName) NamesOf(FinanceTrackerUser user)
     {
         string firstName = user.FirstName;
+
         if (string.IsNullOrWhiteSpace(firstName))
         {
             firstName = user.UserName ?? user.Id.ToString();

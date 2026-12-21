@@ -56,6 +56,7 @@ internal static class TransactionTags
         foreach (CustomClassification tag in tags)
         {
             transaction.Classify(tag, userId, sharedWithThem);
+
             if (tag.UserId == userId)
             {
                 await AnnotationShares.ShareWithOwnerAsync(context, userId, transaction, ShareItemType.Classification,
@@ -79,6 +80,7 @@ internal static class TransactionTags
         IReadOnlyCollection<Guid> tagIds)
     {
         List<Guid> had = transaction.CustomClassificationIds.Where(tagIds.Contains).ToList();
+
         if (had.Count == 0)
         {
             return false;
@@ -90,6 +92,7 @@ internal static class TransactionTags
         }
 
         context.RecordSharedChange(userId, transaction, SharedThing.Transaction, SharedChange.Changed);
+
         return true;
     }
 }

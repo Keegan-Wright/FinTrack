@@ -10,7 +10,7 @@ namespace FinanceTracker.Client.Components.Transactions;
 public static class SplitText
 {
     /// <summary>
-    /// The menu and details action: <c>Split</c>, <c>Edit split</c> once it's split, or why it can't be split yet.
+    /// The menu and details action. <c>Split</c>, <c>Edit split</c> once it's split, or why it can't be split yet.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
     public static string ActionLabel(Transaction transaction)
@@ -64,6 +64,7 @@ public static class SplitText
         decimal total = Math.Abs(transaction.Amount);
         decimal theirs = Math.Round(total / 2, 2, MidpointRounding.ToZero);
         Guid tagId = Guid.Empty;
+
         if (parts.Count > 0)
         {
             tagId = parts[0].TagId;
@@ -133,6 +134,7 @@ public static class SplitText
     public static SplitTransaction Request(Transaction transaction, IEnumerable<SplitPartDraft> parts)
     {
         int sign = Math.Sign(transaction.Amount);
+
         return new SplitTransaction
         {
             Parts = parts.Select(x => new SplitTransactionPart
@@ -157,6 +159,7 @@ public static class SplitText
         ArgumentNullException.ThrowIfNull(transaction);
 
         List<Classification> choices = own.ToList();
+
         foreach (TransactionSplitPart part in transaction.Splits)
         {
             if (part is not { TagId: { } tagId, Tag: { } tag } || choices.Exists(x => x.ClassificationId == tagId))
@@ -181,6 +184,7 @@ public static class SplitText
         ArgumentNullException.ThrowIfNull(part);
 
         string text = $"{CurrencyFormatter.Format(Math.Abs(part.Amount), currency)} {part.Tag ?? "untagged"}";
+
         if (part.HouseholdMember is { } member)
         {
             return $"{text} for {member}";

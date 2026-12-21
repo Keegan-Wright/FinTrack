@@ -84,6 +84,7 @@ public class SharedRulesRunTests : InfrastructureTestBase
 
         // Assert
         Transaction asSam = (await SeenBy(Sam)).Single(x => x.TransactionId == Transaction("joint-shop"));
+
         using (Assert.Multiple())
         {
             await Assert.That(asSam.CustomTags).IsEquivalentTo(["Food"]);
@@ -148,6 +149,7 @@ public class SharedRulesRunTests : InfrastructureTestBase
 
         // Assert
         BankTransaction shop = await LoadAsync("joint-shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(shop.CustomClassificationIds).IsEmpty();
@@ -210,10 +212,12 @@ public class SharedRulesRunTests : InfrastructureTestBase
     {
         // Act
         SaveRule onJoint = TagShops("food");
+
         onJoint.Conditions.Add(new RuleCondition
         {
             Field = RuleField.Account, Operator = RuleOperator.Equals, Value = Account("sam-joint").ToString()
         });
+
         await AddRuleAsync(Alex, onJoint);
         await Rules(Alex).ApplyChangesAsync(LongAgo, CancellationToken);
 
@@ -225,6 +229,7 @@ public class SharedRulesRunTests : InfrastructureTestBase
     public async Task AConditionOnTheirPrivateAccount_IsRefused()
     {
         SaveRule onPrivate = TagShops("food");
+
         onPrivate.Conditions.Add(new RuleCondition
         {
             Field = RuleField.Account, Operator = RuleOperator.Equals, Value = Account("sam-private").ToString()
@@ -247,6 +252,7 @@ public class SharedRulesRunTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[username];
+
         return await context.Rules.Where(x => x.UserId == userId).Select(static x => x.Id)
             .SingleAsync(CancellationToken);
     }
@@ -283,6 +289,7 @@ public class SharedRulesRunTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

@@ -82,6 +82,7 @@ internal static class RuleMapper
             transaction.Metadata.CounterPartyPreferredName);
 
         RuleCondition condition = new() { Field = RuleField.Counterparty, Operator = RuleOperator.Contains };
+
         if (merchant is null)
         {
             condition.Field = RuleField.Description;
@@ -93,6 +94,7 @@ internal static class RuleMapper
         }
 
         List<RuleAction> actions = SplitAsPercentages(transaction, tagIds);
+
         if (actions.Count == 0)
         {
             actions = transaction.CustomClassificationIds
@@ -143,16 +145,19 @@ internal static class RuleMapper
 
         List<RuleAction> parts = [];
         decimal left = 100;
+
         for (int i = 0; i < transaction.Splits.Count; i++)
         {
             TransactionSplit split = transaction.Splits[i];
             decimal percent = left;
+
             if (i < transaction.Splits.Count - 1)
             {
                 percent = Math.Round(split.Amount / transaction.Amount * 100, 2, MidpointRounding.AwayFromZero);
             }
 
             left -= percent;
+
             parts.Add(new RuleAction
             {
                 Type = RuleActionType.SplitPart,
@@ -163,6 +168,7 @@ internal static class RuleMapper
         }
 
         int distinct = parts.Select(static x => (x.ClassificationId, x.HouseholdMemberId)).Distinct().Count();
+
         if (distinct != parts.Count || parts.Exists(static x => x.Percent is not (> 0 and < 100)))
         {
             return [];

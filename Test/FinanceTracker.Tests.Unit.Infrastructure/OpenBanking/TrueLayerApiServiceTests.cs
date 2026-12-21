@@ -17,6 +17,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         var accessResponse = new ExternalOpenBankingAccessResponse
         {
             AccessToken = "token",
@@ -103,6 +104,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
 
         // Act
         List<ExternalOpenBankingProvider> result = [];
+
         await foreach (ExternalOpenBankingProvider provider in subject.GetAvailableProvidersAsync(CancellationToken))
         {
             result.Add(provider);
@@ -139,6 +141,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         // Arrange
         HttpRequestMessage? capturedRequest = null;
         string? formBody = null;
+
         TrueLayerApiService subject = BuildSubject(async request =>
         {
             capturedRequest = request;
@@ -156,8 +159,10 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(result.AccessToken).IsEqualTo("new-token");
             await Assert.That(capturedRequest!.Method).IsEqualTo(HttpMethod.Post);
+
             await Assert.That(capturedRequest.RequestUri!.ToString())
                 .IsEqualTo("https://auth.example.com/connect/token");
+
             await Assert.That(formBody).Contains("grant_type=refresh_token");
             await Assert.That(formBody).Contains("refresh_token=refresh-token");
             await Assert.That(formBody).Contains("client_id=client-id");
@@ -170,6 +175,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         // Arrange
         HttpRequestMessage? capturedRequest = null;
         string? capturedBody = null;
+
         TrueLayerApiService subject = BuildSubject(async request =>
         {
             capturedRequest = request;
@@ -187,10 +193,13 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(url).IsEqualTo("https://bank.example.test/reauth");
             await Assert.That(capturedRequest!.Method).IsEqualTo(HttpMethod.Post);
+
             await Assert.That(capturedRequest.RequestUri!.ToString())
                 .IsEqualTo("https://auth.example.com/v1/reauthuri");
+
             await Assert.That(body.RootElement.GetProperty("response_type").GetString()).IsEqualTo("code");
             await Assert.That(body.RootElement.GetProperty("refresh_token").GetString()).IsEqualTo("refresh-token");
+
             await Assert.That(body.RootElement.GetProperty("redirect_uri").GetString())
                 .IsEqualTo("https://localhost/callback");
         }
@@ -222,6 +231,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         // Arrange
         byte[] logo = [137, 80, 78, 71];
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -256,6 +266,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -290,6 +301,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -330,6 +342,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -357,8 +370,10 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://data.example.com/v1/cards/card-1/balance");
+
             await Assert.That(balance.Current).IsEqualTo(300m);
             await Assert.That(balance.CreditLimit).IsEqualTo(3000m);
+
             await Assert.That(balance.UpdateTimestamp.ToUniversalTime())
                 .IsEqualTo(new DateTime(2026, 10, 27, 18, 0, 0, DateTimeKind.Utc));
         }
@@ -371,6 +386,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -396,6 +412,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -416,6 +433,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://data.example.com/v1/accounts/acc-1/balance");
+
             await Assert.That(balance.Available).IsEqualTo(10m);
             await Assert.That(balance.Current).IsEqualTo(20m);
         }
@@ -426,6 +444,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -445,6 +464,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -466,6 +486,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://data.example.com/v1/accounts/acc-1/transactions");
+
             await Assert.That(transaction.TransactionId).IsEqualTo("tx-1");
             await Assert.That(transaction.Amount).IsEqualTo(-5m);
         }
@@ -478,6 +499,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -491,6 +513,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         // Assert
         string expected = "https://data.example.com/v1/accounts/acc-1/transactions/pending" +
                           (withStartingDate ? $"?from=2026-01-05&to={DateTime.Now:yyyy-MM-dd}" : string.Empty);
+
         await Assert.That(capturedRequest!.RequestUri!.ToString()).IsEqualTo(expected);
     }
 
@@ -499,6 +522,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -521,6 +545,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://data.example.com/v1/accounts/acc-1/standing_orders");
+
             await Assert.That(standingOrder.Reference).IsEqualTo("REF-1");
             await Assert.That(standingOrder.Payee).IsEqualTo("Landlord");
         }
@@ -531,6 +556,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -551,6 +577,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://data.example.com/v1/accounts/acc-1/direct_debits");
+
             await Assert.That(directDebit.DirectDebitId).IsEqualTo("dd-1");
             await Assert.That(directDebit.Name).IsEqualTo("Energy");
         }
@@ -611,9 +638,11 @@ public class TrueLayerApiServiceTests : UnitTestBase
         await subject.GetAllAccountsAsync("token", CancellationToken);
 
         (LogLevel Level, string Message, Exception? Exception) entry = logger.Entries.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(entry.Level).IsEqualTo(LogLevel.Warning);
+
             await Assert.That(entry.Message).Contains("accounts").And.Contains("429")
                 .And.Contains("tl-trace-id trace-123");
         }
@@ -635,6 +664,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     public async Task GetAccountDirectDebitsAsync_AcceptedRequest_LogsNothing()
     {
         var logger = new CapturingLogger<TrueLayerApiService>();
+
         TrueLayerApiService subject =
             BuildSubject(_ => Task.FromResult(Json(new { results = Array.Empty<object>() })), logger);
 
@@ -689,6 +719,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -727,6 +758,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? capturedRequest = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             capturedRequest = request;
@@ -741,6 +773,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
         {
             await Assert.That(capturedRequest!.RequestUri!.ToString())
                 .IsEqualTo("https://auth.example.com/api/providers?client_id=client-id");
+
             await Assert.That(capturedRequest.Headers.Authorization).IsNull();
         }
     }
@@ -750,6 +783,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         // Arrange
         HttpRequestMessage? captured = null;
+
         TrueLayerApiService subject = BuildSubject(request =>
         {
             captured = request;
@@ -784,6 +818,7 @@ public class TrueLayerApiServiceTests : UnitTestBase
     {
         var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
         response.Headers.Add("tl-trace-id", "trace-123");
+
         return response;
     }
 

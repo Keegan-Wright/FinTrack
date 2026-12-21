@@ -35,6 +35,7 @@ public class AuditingInterceptorTests : InfrastructureTestBase
     private async Task<ISaveChangesInterceptor> GetInterceptorAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return context.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()!.Interceptors!
             .OfType<ISaveChangesInterceptor>()
             .Single(static x => x.GetType().Name == "AuditingInterceptor");

@@ -51,6 +51,7 @@ public class SaveRuleValidatorTests : UnitTestBase
     {
         // Arrange
         SaveRule rule = Valid();
+
         rule.Actions =
         [
             new RuleAction { Type = RuleActionType.MarkAsTransfer },
@@ -144,6 +145,7 @@ public class SaveRuleValidatorTests : UnitTestBase
     {
         // Arrange
         SaveRule rule = Valid();
+
         rule.Actions =
         [
             new RuleAction { Type = RuleActionType.PayBill, BillId = Guid.CreateVersion7() },
@@ -190,6 +192,7 @@ public class SaveRuleValidatorTests : UnitTestBase
     {
         // Arrange
         SaveRule rule = Valid();
+
         rule.Actions =
         [
             new RuleAction { Type = RuleActionType.PayDebt, DebtId = Guid.CreateVersion7() },
@@ -283,6 +286,7 @@ public class SaveRuleValidatorTests : UnitTestBase
     {
         // Arrange
         SaveRule rule = Valid();
+
         rule.Actions =
         [
             new RuleAction { Type = RuleActionType.AddNote, Note = " " },

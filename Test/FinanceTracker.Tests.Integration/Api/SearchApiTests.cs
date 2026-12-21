@@ -15,8 +15,10 @@ public class SearchApiTests : IntegrationTestBase
 
         // Act
         await service.RememberSearchAsync(new RememberSearch { Search = "coffee" }, CancellationToken);
+
         List<string> remembered = await service.RememberSearchAsync(new RememberSearch { Search = "rent" },
             CancellationToken);
+
         List<string> listed = await service.GetRecentSearchesAsync(CancellationToken);
         await service.ClearRecentSearchesAsync(CancellationToken);
 
@@ -25,6 +27,7 @@ public class SearchApiTests : IntegrationTestBase
         {
             await Assert.That(remembered).IsEquivalentTo(["rent", "coffee"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(listed).IsEquivalentTo(remembered, TUnit.Assertions.Enums.CollectionOrdering.Matching);
             await Assert.That(await service.GetRecentSearchesAsync(CancellationToken)).IsEmpty();
         }

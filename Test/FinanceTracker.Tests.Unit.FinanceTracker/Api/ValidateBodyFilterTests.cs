@@ -44,6 +44,7 @@ public class ValidateBodyFilterTests
     private static async Task<object?> InvokeAsync(HttpContext httpContext, SaveBudget? body)
     {
         EndpointFilterInvocationContext context = new DefaultEndpointFilterInvocationContext(httpContext, body);
+
         return await new ValidateBodyFilter<SaveBudget>(new SaveBudgetValidator())
             .InvokeAsync(context, _ => ValueTask.FromResult<object?>(NextAnswered));
     }

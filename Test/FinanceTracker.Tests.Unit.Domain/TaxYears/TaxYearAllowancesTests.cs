@@ -176,6 +176,7 @@ public class TaxYearAllowancesTests
             Paid(Saver, -60m, new DateOnly(2026, 4, 5)),
             Paid(Isa, -70m, new DateOnly(2026, 5, 3))
         ];
+
         List<AllocationMonthLine> lines = [Line(80m, new DateOnly(2027, 4, 6))];
 
         // Act

@@ -29,7 +29,8 @@ public interface INotifier
     /// <param name="kind">What it's about.</param>
     /// <param name="key">Which event it is.</param>
     /// <param name="title">Its heading.</param>
-    /// <param name="titleWithoutAmounts">Its heading without the money, e.g. <c>Groceries is nearly used up</c>.</param>
+    /// <param name="titleWithoutAmounts">Its heading without the money, e.g. <c>Groceries is nearly used
+    /// up</c>.</param>
     /// <param name="message">What it says.</param>
     /// <param name="link">Where in the app to deal with it, relative to the app, null for nowhere.</param>
     /// <param name="cancellationToken">Stops the work.</param>

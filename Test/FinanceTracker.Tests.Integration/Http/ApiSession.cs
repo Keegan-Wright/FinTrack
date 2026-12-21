@@ -19,6 +19,7 @@ public sealed class ApiSession : IAsyncDisposable
 
         services.AddSingleton(TimeProvider.System);
         Client.Program.AddFinanceTrackerServices(services);
+
         services.AddFinTrackServerConnections(client.BaseAddress, hub =>
             {
                 hub.Cookies = client.Cookies;

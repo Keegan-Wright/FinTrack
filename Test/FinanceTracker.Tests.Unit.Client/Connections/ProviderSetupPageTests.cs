@@ -19,10 +19,13 @@ public class ProviderSetupPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddSingleton(_openBankingService);
+
         _openBankingService.GetOpenBankingProvidersForClientAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<OpenBankingProvider>());
+
         _openBankingService.GetConnectionsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<BankConnectionSummary>());
+
         _openBankingService.AddVendorViaAccessCodeAsync(Arg.Any<AddVendor>(), Arg.Any<CancellationToken>())
             .Returns(true);
     }
@@ -33,6 +36,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         ConsentState state = ConsentState.Active;
+
         _openBankingService.GetConnectionsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new BankConnectionSummary
@@ -44,6 +48,7 @@ public class ProviderSetupPageTests : ComponentTestBase
                 ConsentState = state
             }
         }.ToAsyncEnumerable());
+
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
         state = ConsentState.Lapsed;
 
@@ -74,6 +79,7 @@ public class ProviderSetupPageTests : ComponentTestBase
             await _openBankingService.Received(1).AddVendorViaAccessCodeAsync(
                 Arg.Is<AddVendor>(x => x.AccessCode == "bank-code" && x.State == "sign-in-state"),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(navigation.Uri).DoesNotContain("code=");
         }
 
@@ -108,6 +114,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         // Arrange
         GivenBanks(Bank("tl-alpha", "Alpha"), Bank("tl-beta", "Beta"),
             Bank("FI:Gamma", "Gamma", OpenBankingAggregator.EnableBanking, connectsOnItsOwn: true));
+
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
         // Act
@@ -122,10 +129,12 @@ public class ProviderSetupPageTests : ComponentTestBase
                 Arg.Is<ProviderSetupUrl>(x => x.ProviderIds.SequenceEqual(new[] { "tl-alpha", "tl-beta" }) &&
                                              x.Aggregator == OpenBankingAggregator.TrueLayer),
                 Arg.Any<CancellationToken>());
+
             await _openBankingService.Received(1).BuildAuthUrlAsync(
                 Arg.Is<ProviderSetupUrl>(x => x.ProviderIds.SequenceEqual(new[] { "FI:Gamma" }) &&
                                              x.Aggregator == OpenBankingAggregator.EnableBanking),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("1 chosen");
             await Assert.That(cut.Markup).Contains("FI · Enable Banking");
         }
@@ -138,6 +147,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         BankConnectionSummary connection = Connection(
             Authorisation(OpenBankingAggregator.TrueLayer, syncing: true),
             Authorisation(OpenBankingAggregator.EnableBanking, syncing: false));
+
         GivenConnections(connection);
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
@@ -157,20 +167,25 @@ public class ProviderSetupPageTests : ComponentTestBase
         // Arrange
         BankConnectionSummary connection = Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true))
             with { CanAlsoConnectThrough = [OpenBankingAggregator.EnableBanking] };
+
         GivenConnections(connection);
+
         GivenBanks(Bank("tl-bank", "Bank"),
             Bank("FI:Bank", "Bank", OpenBankingAggregator.EnableBanking, connectsOnItsOwn: true));
+
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button")
             .Single(x => x.TextContent.Contains("Also connect through Enable Banking")).Click());
+
         await PickAsync(cut, "Bank");
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(cut.FindAll(".ft-list--scroll .ft-list__row").Count).IsEqualTo(1);
+
             await _openBankingService.Received(1).BuildAuthUrlAsync(
                 Arg.Is<ProviderSetupUrl>(x => x.ProviderIds.SequenceEqual(new[] { "FI:Bank" }) &&
                                              x.Aggregator == OpenBankingAggregator.EnableBanking &&
@@ -188,6 +203,7 @@ public class ProviderSetupPageTests : ComponentTestBase
                 with { Name = "Lloyds", CanAlsoConnectThrough = [OpenBankingAggregator.EnableBanking] },
             Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true))
                 with { Name = "Monzo", CanAlsoConnectThrough = [OpenBankingAggregator.EnableBanking] });
+
         GivenBanks(Bank("tl-lloyds", "Lloyds"), Bank("tl-monzo", "Monzo"),
             Bank("GB:Lloyds Bank", "Lloyds Bank", OpenBankingAggregator.EnableBanking, connectsOnItsOwn: true));
 
@@ -206,6 +222,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         GivenBanks(Bank("tl-alpha", "Alpha Bank"), Bank("tl-beta", "Beta Bank"),
             Bank("any", "Your bank, picked on their page", OpenBankingAggregator.Plaid, connectsOnItsOwn: true)
                 with { StandsForAnyBank = true });
+
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
         // Act
@@ -213,6 +230,7 @@ public class ProviderSetupPageTests : ComponentTestBase
 
         // Assert
         string rows = string.Join("|", cut.FindAll(".ft-list--scroll .ft-list__row").Select(x => x.TextContent));
+
         using (Assert.Multiple())
         {
             await Assert.That(rows).Contains("Your bank");
@@ -258,8 +276,10 @@ public class ProviderSetupPageTests : ComponentTestBase
         // Arrange
         BankConnectionSummary connection = Connection(Authorisation(OpenBankingAggregator.TrueLayer, syncing: true));
         GivenConnections(connection);
+
         _openBankingService.RemoveConnectionAsync(connection.ConnectionId, Arg.Any<CancellationToken>())
             .Returns(new BankConnectionRemoved());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 

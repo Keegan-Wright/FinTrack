@@ -27,8 +27,10 @@ public class DocumentsDialogTests : ComponentTestBase
     public DocumentsDialogTests()
     {
         Services.AddSingleton(_documents);
+
         _documents.WriteDocumentFileAsync(Arg.Any<Guid>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Stream>().WriteAsync(Jpeg).AsTask());
+
         JSInterop.Setup<string>("ftCreateObjectUrl", _ => true).SetResult("blob:document-photo");
     }
 
@@ -48,8 +50,10 @@ public class DocumentsDialogTests : ComponentTestBase
             await Assert.That(_dialogs.Markup).Contains("till.jpg");
             await Assert.That(_dialogs.Markup).Contains("820 KB, added 4 Oct 2026");
             await Assert.That(_dialogs.Markup).Contains("1.2 MB, added 4 Oct 2026 by Sam Taylor");
+
             await Assert.That(_dialogs.FindAll("img").Select(static x => x.GetAttribute("src") ?? string.Empty))
                 .IsEquivalentTo(["blob:document-photo"]);
+
             await Assert.That(_dialogs.Markup).Contains("A photo or PDF up to 10 MB");
         }
     }
@@ -65,6 +69,7 @@ public class DocumentsDialogTests : ComponentTestBase
 
         // Assert
         IElement read = _dialogs.Find("details.ft-document__read");
+
         using (Assert.Multiple())
         {
             await Assert.That(_dialogs.FindAll("details").Count).IsEqualTo(1);
@@ -111,9 +116,11 @@ public class DocumentsDialogTests : ComponentTestBase
     {
         // Arrange
         Documents();
+
         _documents.AddDocumentAsync(TransactionId, DocumentKind.Receipt, "till.jpg", Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>())
             .Returns(Photo("till.jpg"));
+
         await OpenAsync(Transaction());
 
         // Act
@@ -133,16 +140,20 @@ public class DocumentsDialogTests : ComponentTestBase
     {
         // Arrange
         Documents();
+
         _documents.AddDocumentAsync(TransactionId, DocumentKind.Warranty, "claim.jpg", Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>())
             .Returns(Photo("claim.jpg", kind: DocumentKind.Warranty));
+
         await OpenAsync(Transaction());
 
         // Act
         await _dialogs.Find(".mud-select .mud-input-control-input-container").MouseDownAsync(new());
+
         await _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(static x => x.TextContent.Trim() == "Warranty")
             .ClickAsync(new());
+
         Pick(InputFileContent.CreateFromBinary(Jpeg, "claim.jpg", contentType: "image/jpeg"));
 
         // Assert
@@ -150,6 +161,7 @@ public class DocumentsDialogTests : ComponentTestBase
         {
             await _documents.Received(1).AddDocumentAsync(TransactionId, DocumentKind.Warranty, "claim.jpg",
                 Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+
             await Assert.That(_dialogs.Markup).Contains("Warranty, 820 KB");
         }
     }
@@ -160,9 +172,11 @@ public class DocumentsDialogTests : ComponentTestBase
         // Arrange
         Document photo = Photo("till.jpg");
         Documents(photo);
+
         _documents.ChangeDocumentKindAsync(photo.Id,
                 Arg.Is<ChangeDocumentKind>(static x => x.Kind == DocumentKind.Support), Arg.Any<CancellationToken>())
             .Returns(Photo("till.jpg", kind: DocumentKind.Support));
+
         await OpenAsync(Transaction());
 
         // Act
@@ -205,6 +219,7 @@ public class DocumentsDialogTests : ComponentTestBase
         {
             await _documents.DidNotReceive().AddDocumentAsync(Arg.Any<Guid>(), Arg.Any<DocumentKind>(),
                 Arg.Any<string>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+
             await Assert.That(_changes).IsEqualTo(0);
         }
     }
@@ -214,9 +229,11 @@ public class DocumentsDialogTests : ComponentTestBase
     {
         // Arrange
         Documents();
+
         _documents.AddDocumentAsync(Arg.Any<Guid>(), Arg.Any<DocumentKind>(), Arg.Any<string>(), Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new RuleBrokenException("A document can be a photo (JPEG, PNG, WebP or HEIC) or a PDF."));
+
         await OpenAsync(Transaction());
 
         // Act
@@ -244,6 +261,7 @@ public class DocumentsDialogTests : ComponentTestBase
         {
             await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Choose a file"))
                 .IsFalse();
+
             await Assert.That(_dialogs.Markup).Contains("Delete one to add another.");
         }
     }
@@ -259,6 +277,7 @@ public class DocumentsDialogTests : ComponentTestBase
 
         // Assert
         AngleSharp.Dom.IElement add = _dialogs.Find("section[aria-label='Add a document']");
+
         using (Assert.Multiple())
         {
             await Assert.That(add.TextContent).Contains("What it is").And.Contains("Choose a file");
@@ -280,6 +299,7 @@ public class DocumentsDialogTests : ComponentTestBase
         {
             await Assert.That(_dialogs.FindAll("button").Any(static x => x.TextContent.Trim() == "Choose a file"))
                 .IsFalse();
+
             await Assert.That(_dialogs.FindAll("button[aria-label='Actions for till.jpg']")).IsEmpty();
             await Assert.That(_dialogs.FindAll("button[aria-label='Download till.jpg']")).IsNotEmpty();
         }
@@ -296,13 +316,16 @@ public class DocumentsDialogTests : ComponentTestBase
         // Act
         Task deleting = await RowMenu.StartAsync(_dialogs, _popovers, "till.jpg", "Delete");
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("Delete till.jpg?", StringComparison.Ordinal));
+
         // The message box's, as the documents dialog has actions of its own
         await _dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "Delete")
             .ClickAsync(new());
+
         await deleting;
 
         // Assert
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("No documents yet.", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _documents.Received(1).DeleteDocumentAsync(photo.Id, Arg.Any<CancellationToken>());
@@ -323,6 +346,7 @@ public class DocumentsDialogTests : ComponentTestBase
         // Assert
         _dialogs.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
         JSRuntimeInvocation saved = JSInterop.Invocations["ftDownloadFile"].Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Arguments[0]).IsEqualTo("order.pdf");

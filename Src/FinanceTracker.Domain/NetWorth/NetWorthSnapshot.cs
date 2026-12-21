@@ -81,6 +81,7 @@ public sealed class NetWorthSnapshot : AggregateRoot
             }
 
             decimal current = snapshot.Balance.Current;
+
             if (current >= 0)
             {
                 assets += current;

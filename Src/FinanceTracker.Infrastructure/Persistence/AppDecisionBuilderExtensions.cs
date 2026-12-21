@@ -25,6 +25,7 @@ public static class AppDecisionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             builder.HasPropertyAnnotation(AppDecisionAnnotation, true);
+
             return builder;
         }
     }
@@ -39,6 +40,7 @@ public static class AppDecisionBuilderExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             builder.HasPropertyAnnotation(AppDecisionAnnotation, true);
+
             return builder;
         }
     }

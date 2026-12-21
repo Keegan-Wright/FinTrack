@@ -187,6 +187,7 @@ public class BackupCheckerTests : UnitTestBase
     {
         // Arrange
         await WriteBackupAsync(MadeThisMorning);
+
         _postgresClient.ListAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new BackupFailedException(
                 "pg_restore couldn't read the dump, exit code 1: input file is too short"));
@@ -233,6 +234,7 @@ public class BackupCheckerTests : UnitTestBase
         {
             Keys = new Dictionary<int, byte[]> { [1] = RandomNumberGenerator.GetBytes(32) }, CurrentKeyId = 1
         };
+
         await WriteBackupAsync(MadeThisMorning,
             change: entries => entries["keys.env"] = KeysFile(another, _backupKeys));
 
@@ -301,6 +303,7 @@ public class BackupCheckerTests : UnitTestBase
         schedulerFactory.GetScheduler(Arg.Any<CancellationToken>()).Returns(_scheduler);
 
         FixedTimeProvider timeProvider = new(Now, TimeZoneInfo.Utc);
+
         return new BackupChecker(_settings, new BackupFolder(new BackupStorageSettings(_folder), timeProvider),
             _postgresClient, columnKeys ?? _columnKeys, new BackupKeyring(_backupKeys), schedulerFactory,
             timeProvider, new CapturingLogger<BackupChecker>());
@@ -333,12 +336,15 @@ public class BackupCheckerTests : UnitTestBase
 
         string name = $"fintrack-backup-{madeAt:yyyyMMdd-HHmmss}.zip";
         await using FileStream file = File.Create(Path.Combine(_folder, name));
+
         await using ZipArchive zip = await ZipArchive.CreateAsync(file, ZipArchiveMode.Create, leaveOpen: false,
             entryNameEncoding: null, CancellationToken);
+
         foreach ((string entryName, byte[] content) in entries)
         {
             ZipArchiveEntry entry = zip.CreateEntry(entryName, CompressionLevel.Optimal, password,
                 ZipEncryptionMethod.Aes256);
+
             await using Stream stream = await entry.OpenAsync(CancellationToken);
             await stream.WriteAsync(content, CancellationToken);
         }
@@ -362,6 +368,7 @@ public class BackupCheckerTests : UnitTestBase
         int header = nameAt - 30;
         int nameLength = BitConverter.ToUInt16(zip, header + 26);
         int extraLength = BitConverter.ToUInt16(zip, header + 28);
+
         return header + 30 + nameLength + extraLength;
     }
 
@@ -380,14 +387,20 @@ public class BackupCheckerTests : UnitTestBase
     {
         StringBuilder keys = new();
         keys.AppendLine("# The keys this backup's database needs");
+
         if (columnKeys is not null)
         {
             keys.AppendLine(CultureInfo.InvariantCulture, $"FINTRACK_ENCRYPTION_KEYS={columnKeys.Format()}");
-            keys.AppendLine(CultureInfo.InvariantCulture, $"FINTRACK_ENCRYPTION_CURRENT_KEY_ID={columnKeys.CurrentKeyId}");
+
+            keys.AppendLine(CultureInfo.InvariantCulture,
+                $"FINTRACK_ENCRYPTION_CURRENT_KEY_ID={columnKeys.CurrentKeyId}");
         }
 
         keys.AppendLine(CultureInfo.InvariantCulture, $"FINTRACK_BACKUP_ENCRYPTION_KEYS={backupKeys.Format()}");
-        keys.AppendLine(CultureInfo.InvariantCulture, $"FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID={backupKeys.CurrentKeyId}");
+
+        keys.AppendLine(CultureInfo.InvariantCulture,
+            $"FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID={backupKeys.CurrentKeyId}");
+
         return Encoding.UTF8.GetBytes(keys.ToString());
     }
 

@@ -53,6 +53,7 @@ public static class EvaluationSettings
     private static string? Value(string variable)
     {
         string? value = Environment.GetEnvironmentVariable(variable);
+
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }

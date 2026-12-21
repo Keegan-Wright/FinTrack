@@ -47,18 +47,22 @@ public class MoneyOwedPageTests : ComponentTestBase
         OwedMoney waiting = MoneyOwedTextTests.Owed(from: "Sam", late: true);
         MoneyInChoice sam = MoneyBackDialogTests.Choice("SAM SMITH", 30m);
         bool tickedOff = false;
+
         _moneyOwedService.GetOwedAsync(Arg.Any<CancellationToken>())
             .Returns(_ => tickedOff
                 ? new[] { Back(waiting) }.ToAsyncEnumerable()
                 : new[] { waiting }.ToAsyncEnumerable());
+
         _moneyOwedService.GetMoneyInAsync(waiting.Id, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { sam }.ToAsyncEnumerable());
+
         _moneyOwedService.TickOffAsync(waiting.Id, Arg.Any<TickOffMoneyBack>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 tickedOff = true;
                 return Task.CompletedTask;
             });
+
         Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudSnackbarProvider>();
@@ -72,10 +76,12 @@ public class MoneyOwedPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Came back", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _moneyOwedService.Received(1).TickOffAsync(waiting.Id,
                 Arg.Is<TickOffMoneyBack>(x => x.TransactionId == sam.TransactionId), Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("Nothing to come");
         }
     }
@@ -87,12 +93,16 @@ public class MoneyOwedPageTests : ComponentTestBase
         using CultureScope culture = new();
         MoneyInChoice wrong = MoneyBackDialogTests.Choice("ALEX JONES", 30m);
         MoneyInChoice sam = MoneyBackDialogTests.Choice("SAM SMITH", 30m);
+
         OwedMoney back = MoneyOwedTextTests.Owed(backOn: new DateOnly(2026, 12, 3),
             backTransactionId: wrong.TransactionId, backDescription: wrong.Description);
+
         _moneyOwedService.GetOwedAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { back }.ToAsyncEnumerable());
+
         _moneyOwedService.GetMoneyInAsync(back.Id, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { wrong, sam }.ToAsyncEnumerable());
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudSnackbarProvider>();
@@ -101,12 +111,16 @@ public class MoneyOwedPageTests : ComponentTestBase
 
         // Act
         Task changing = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Change").ClickAsync(new());
+
         IElement select = dialogs.WaitForElements(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Came back as");
+
         await select.MouseDownAsync(new MouseEventArgs());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == MoneyOwedText.Choice(sam))
             .ClickAsync(new MouseEventArgs());
+
         await RowMenu.ConfirmAsync(dialogs, "OK");
         await changing;
 
@@ -120,8 +134,10 @@ public class MoneyOwedPageTests : ComponentTestBase
     {
         // Arrange
         OwedMoney waiting = MoneyOwedTextTests.Owed();
+
         _moneyOwedService.GetOwedAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { waiting }.ToAsyncEnumerable());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudSnackbarProvider>();
         IRenderedComponent<OwedPage> cut = RenderPage();
@@ -142,8 +158,10 @@ public class MoneyOwedPageTests : ComponentTestBase
     {
         // Arrange
         OwedMoney waiting = MoneyOwedTextTests.Owed();
+
         _moneyOwedService.GetOwedAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { waiting }.ToAsyncEnumerable());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<OwedPage> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-owed").Count == 1);

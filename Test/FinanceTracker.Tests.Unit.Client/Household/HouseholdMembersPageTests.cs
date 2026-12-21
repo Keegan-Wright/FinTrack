@@ -44,8 +44,10 @@ public class HouseholdMembersPageTests : ComponentTestBase
         AddBunitPersistentComponentState();
         Services.AddScoped<IValidator<AddHouseholdMember>, AddHouseholdMemberRequestValidator>();
         Services.AddScoped<IValidator<UpdateOwnIncome>, UpdateOwnIncomeValidator>();
+
         _householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { _partner }.ToAsyncEnumerable());
+
         Services.AddSingleton(_householdMemberService);
     }
 
@@ -54,6 +56,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
     {
         // Arrange
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -78,10 +81,12 @@ public class HouseholdMembersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Alex Example", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup.IndexOf("Alex Example", StringComparison.Ordinal))
                 .IsLessThan(cut.Markup.IndexOf("Jane Smith", StringComparison.Ordinal));
+
             await Assert.That(cut.Markup).Contains("You · income from your pay");
             await Assert.That(cut.Markup).Contains("2 people · £4,400.00 a month combined");
         }
@@ -93,6 +98,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         // Arrange
         WithTheUser();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -109,13 +115,16 @@ public class HouseholdMembersPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         WithTheUser();
+
         _householdMemberService.UpdateOwnIncomeAsync(Arg.Any<UpdateOwnIncome>(), Arg.Any<CancellationToken>())
             .Returns(new HouseholdMember
             {
                 Id = _you.Id, IsYou = true, FirstName = "Alex", LastName = "Example", MonthlyIncome = 3_000m
             });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -141,9 +150,11 @@ public class HouseholdMembersPageTests : ComponentTestBase
             Id = Guid.NewGuid(), Name = "Sam Taylor", Username = "sam", State = LinkState.Linked,
             Since = new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Local)
         };
+
         ISharingService sharing = Substitute.For<ISharingService>();
         sharing.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { sam }.ToAsyncEnumerable());
         Services.AddSingleton(sharing);
+
         _householdMemberService.LinkHouseholdMemberAsync(_partner.Id, Arg.Any<LinkHouseholdMember>(),
                 Arg.Any<CancellationToken>())
             .Returns(new HouseholdMember
@@ -151,7 +162,9 @@ public class HouseholdMembersPageTests : ComponentTestBase
                 Id = _partner.Id, FirstName = "Sam", LastName = "Taylor", MonthlyIncome = 2_000m,
                 LinkedUserId = Guid.NewGuid(), LinkedUsername = "sam"
             });
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -165,6 +178,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         {
             await _householdMemberService.Received(1).LinkHouseholdMemberAsync(_partner.Id,
                 Arg.Is<LinkHouseholdMember>(x => x.LinkId == sam.Id), Arg.Any<CancellationToken>());
+
             await Assert.That(after.Select(static x => x.Text)).Contains("Not @sam any more");
         }
     }
@@ -174,12 +188,15 @@ public class HouseholdMembersPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _householdMemberService.UpdateHouseholdMemberAsync(_partner.Id, Arg.Any<UpdateHouseholdMember>(),
                 Arg.Any<CancellationToken>())
             .Returns(new HouseholdMember
                 { Id = _partner.Id, FirstName = "Jane", LastName = "Smith", MonthlyIncome = 2500m });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -197,6 +214,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
                 Arg.Is<UpdateHouseholdMember>(x => x.FirstName == "Jane" && x.LastName == "Smith" &&
                                                    x.MonthlyIncome == 2500m),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("£2,500.00");
         }
     }
@@ -213,6 +231,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Jane Smith", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("£2,000.00");
@@ -227,9 +246,11 @@ public class HouseholdMembersPageTests : ComponentTestBase
         _householdMemberService.UpdateHouseholdMemberAsync(_partner.Id, Arg.Any<UpdateHouseholdMember>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new NameTakenException(NameTakenException.Person, "Sam Smith"));
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+
         IRenderedComponent<HouseholdMembers> cut =
             Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -250,6 +271,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         _householdMemberService.DeleteHouseholdMemberAsync(_partner.Id, Arg.Any<CancellationToken>()).Returns(true);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<HouseholdMembers>
             cut = Render<HouseholdMembers>(p => p.AddCascadingValue(_applicationState));
 
@@ -263,6 +285,7 @@ public class HouseholdMembersPageTests : ComponentTestBase
         {
             await _householdMemberService.Received(1)
                 .DeleteHouseholdMemberAsync(_partner.Id, Arg.Any<CancellationToken>());
+
             await Assert.That(cut.FindAll("[aria-label='Actions for Jane Smith']")).IsEmpty();
         }
     }

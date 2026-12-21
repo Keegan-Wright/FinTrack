@@ -31,6 +31,7 @@ public sealed class MoneyOwedTools(IMoneyOwedService moneyOwedService, PageLinks
 
         // The service gives what's still to come first, so leaving out what came back keeps the order
         List<OwedMoney> shown = waiting;
+
         if (includeBack)
         {
             shown = all;

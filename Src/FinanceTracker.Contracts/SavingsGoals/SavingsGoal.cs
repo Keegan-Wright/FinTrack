@@ -117,7 +117,7 @@ public class SavingsGoal
     public string? SharedBy { get; init; }
 
     /// <summary>
-    /// Whether the user can edit its name, target and monthly amount: their own, or shared with them with changes
+    /// Whether the user can edit its name, target and monthly amount. Their own, or shared with them with changes
     /// allowed. Only its owner changes what it tracks or deletes it.
     /// </summary>
     [Description("Whether the user can edit the goal")]

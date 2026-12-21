@@ -39,6 +39,7 @@ public static class WebhookHttp
     {
         System.Net.IPAddress[] allowed =
             await WebhookAddresses.AllowedAsync(context.DnsEndPoint.Host, settings, cancellationToken);
+
         if (allowed.Length == 0)
         {
             throw new WebhookAddressRefusedException();
@@ -46,9 +47,11 @@ public static class WebhookHttp
 
         // Dual mode, so it connects to IPv4 and IPv6 addresses alike
         Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+
         try
         {
             await socket.ConnectAsync(allowed, context.DnsEndPoint.Port, cancellationToken);
+
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch

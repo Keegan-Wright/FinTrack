@@ -45,10 +45,12 @@
     internal async Task ChangeAsync(bool includeShared)
     {
         ApplicationState?.ShowLoading("Changing what's shown");
+
         try
         {
             _view = await SharingService.ChangeViewAsync(new ChangeSharingView { IncludeShared = includeShared },
                 CancellationToken.None);
+
             if (ApplicationState is not null)
             {
                 await ApplicationState.NotifyViewChangedAsync();

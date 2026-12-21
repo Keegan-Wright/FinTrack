@@ -22,15 +22,16 @@ public class ScenarioChange
     public Guid? TargetId { get; set; }
 
     /// <summary>
-    /// The new pay for <see cref="ScenarioChangeKind.ChangePay"/>, the amount more each month for a goal or debt, what's
-    /// spent for <see cref="ScenarioChangeKind.OneOffSpend"/>, each payment of a new bill, or what's borrowed for
-    /// <see cref="ScenarioChangeKind.TakeLoan"/>. Nothing for <see cref="ScenarioChangeKind.CancelBill"/>.
+    /// The new pay for <see cref="ScenarioChangeKind.ChangePay"/>, the amount more each month for a goal or debt,
+    /// what's spent for <see cref="ScenarioChangeKind.OneOffSpend"/>, each payment of a new bill, or what's borrowed
+    /// for <see cref="ScenarioChangeKind.TakeLoan"/>. Nothing for <see cref="ScenarioChangeKind.CancelBill"/>.
     /// </summary>
     [Description("The new pay, the amount more each month, a one-off spend, a new bill's payment or what's borrowed")]
     public decimal Amount { get; set; }
 
     /// <summary>
-    /// The day pay changes from, the one-off spend is, a new bill is first paid or a loan arrives, null for other kinds.
+    /// The day pay changes from, the one-off spend is, a new bill is first paid or a loan arrives, null for other
+    /// kinds.
     /// </summary>
     [Description("The day pay changes from, a one-off spend is, a new bill is first paid or a loan arrives")]
     public DateOnly? On { get; set; }

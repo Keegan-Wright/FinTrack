@@ -34,6 +34,7 @@ public class YourPayLineTests : ComponentTestBase
         {
             await Assert.That(cut.Markup)
                 .Contains("From pay to pay: ACME LTD · £2,400.00 into Main on the last working day of the month.");
+
             await Assert.That(Buttons(cut)).IsEquivalentTo(["Choose another income", "Use calendar months"]);
         }
     }
@@ -45,6 +46,7 @@ public class YourPayLineTests : ComponentTestBase
     {
         // Arrange
         bool? chosen = null;
+
         IRenderedComponent<YourPayLine> cut = Render<YourPayLine>(p => p
             .Add(x => x.Pay, YourPays.FromPayToPay(off))
             .Add(x => x.OnUsePayPeriods, (bool payPeriods) => chosen = payPeriods));

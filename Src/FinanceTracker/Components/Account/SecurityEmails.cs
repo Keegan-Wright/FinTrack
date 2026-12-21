@@ -74,6 +74,7 @@ public sealed class SecurityEmails : ISecurityEmails
         if (!_mailSender.IsAvailable)
         {
             _logger.LogAccountEmailSkipped(user.Id);
+
             return;
         }
 

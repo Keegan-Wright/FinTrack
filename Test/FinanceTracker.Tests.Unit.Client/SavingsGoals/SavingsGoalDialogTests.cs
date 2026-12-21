@@ -43,6 +43,7 @@ public class SavingsGoalDialogTests : ComponentTestBase
 
         // Assert
         SaveSavingsGoal saved = (SaveSavingsGoal)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Source).IsEqualTo(SavingsGoalSource.Account);
@@ -64,6 +65,7 @@ public class SavingsGoalDialogTests : ComponentTestBase
         // Assert
         IReadOnlyList<string> offered = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         await Assert.That(offered).IsEquivalentTo(["Rainy Day"]);
     }
 
@@ -110,6 +112,7 @@ public class SavingsGoalDialogTests : ComponentTestBase
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

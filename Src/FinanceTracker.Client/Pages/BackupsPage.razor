@@ -60,7 +60,8 @@
                                          Min="@BackupKeepRules.Minimum" Max="@BackupKeepRules.Maximum"
                                          HelperText="The oldest past this are removed after each backup"
                                          For="@(() => _settings.Keep)"
-                                         Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.Keep)))"/>
+                                         Validation="@(SettingsValidator.ValidateValue(_settings,
+                                             nameof(SaveBackupSettings.Keep)))"/>
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @NextRunText Change when they run on the <MudLink Href="Automation">Automation page</MudLink>.
@@ -73,12 +74,14 @@
                                       Variant="Variant.Outlined" Margin="Margin.Dense"
                                       InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
                                       For="@(() => _settings.Password)" UserAttributes="@NewPassword"
-                                      Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.Password)))"/>
+                                      Validation="@(SettingsValidator.ValidateValue(_settings,
+                                          nameof(SaveBackupSettings.Password)))"/>
                         <MudTextField T="string" @bind-Value="_settings.ConfirmPassword" Label="Confirm password"
                                       Variant="Variant.Outlined" Margin="Margin.Dense"
                                       InputType="InputType.Password" For="@(() => _settings.ConfirmPassword)"
                                       UserAttributes="@NewPassword"
-                                      Validation="@(SettingsValidator.ValidateValue(_settings, nameof(SaveBackupSettings.ConfirmPassword)))"/>
+                                      Validation="@(SettingsValidator.ValidateValue(_settings,
+                                          nameof(SaveBackupSettings.ConfirmPassword)))"/>
                     </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         It opens every backup, and each backup holds the keys to all the data in it. Make it long and
@@ -128,7 +131,8 @@
                 Each run and why any failed shows on the <MudLink Href="Automation">Automation page</MudLink>.
             </MudText>
         </Section>
-        <Section Title="Checks" Caption="The newest backup is opened and read through each week, to be sure it restores">
+        <Section Title="Checks"
+                 Caption="The newest backup is opened and read through each week, to be sure it restores">
             @if (Status.Problem is not null)
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
@@ -190,6 +194,7 @@
             }
 
             string when = checkedAt.ToString("d MMM yyyy HH:mm");
+
             if (Status.LastCheckPassed)
             {
                 return $"Last checked {when}. {Status.LastCheckedBackup} could be restored from.";
@@ -234,6 +239,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (!firstRender || Status is not { IsEnabled: true })
         {
             return;
@@ -252,6 +258,7 @@
         {
             IDisposable subscription = await SyncNotifications.SubscribeToJobsAsync(OnJobChangedAsync,
                 PageCancellation);
+
             PageCancellation.Register(subscription.Dispose);
         }
         catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
@@ -318,6 +325,7 @@
     private async Task SaveAsync()
     {
         bool needsPassword = Status is not { HasPassword: true } || Status.SettingsRejected;
+
         if (string.IsNullOrEmpty(_settings.Password))
         {
             // Empty rather than null makes the validator ask for one
@@ -326,6 +334,7 @@
         }
 
         await _form!.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
@@ -339,6 +348,7 @@
         };
 
         SetLoadingState(true, "Saving");
+
         try
         {
             await BackupService.SaveSettingsAsync(request, PageCancellation);
@@ -392,6 +402,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Back up now?",
             "It backs up every user's data straight away, on top of the schedule.", yesText: "Back up now",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -400,6 +411,7 @@
         try
         {
             await BackupService.BackUpNowAsync(PageCancellation);
+
             Snackbar.Add("Backup started. It shows here once it's done",
                 Severity.Success);
         }

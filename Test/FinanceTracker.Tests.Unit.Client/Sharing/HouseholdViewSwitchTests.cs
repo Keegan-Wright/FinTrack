@@ -39,14 +39,18 @@ public class HouseholdViewSwitchTests : ComponentTestBase
         // Arrange
         _sharingService.GetViewAsync(Arg.Any<CancellationToken>())
             .Returns(new SharingView { IncludesShared = true });
+
         _sharingService.ChangeViewAsync(Arg.Any<ChangeSharingView>(), Arg.Any<CancellationToken>())
             .Returns(new SharingView { IncludesShared = false });
+
         int refreshed = 0;
+
         _applicationState.Synced += () =>
         {
             refreshed++;
             return Task.CompletedTask;
         };
+
         IRenderedComponent<HouseholdViewSwitch> cut = Render();
 
         // Act
@@ -57,6 +61,7 @@ public class HouseholdViewSwitchTests : ComponentTestBase
         {
             await _sharingService.Received(1).ChangeViewAsync(Arg.Is<ChangeSharingView>(x => !x.IncludeShared),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(refreshed).IsEqualTo(1);
         }
     }

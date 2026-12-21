@@ -45,6 +45,7 @@ public class PayPeriodsServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         string accountName = (await context.BankAccounts.SingleAsync(CancellationToken)).DisplayName;
+
         using (Assert.Multiple())
         {
             await Assert.That(pay.FollowsPay).IsTrue();
@@ -67,18 +68,22 @@ public class PayPeriodsServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("gig-aug", "main", Pay("SIDE GIG", 300m, 8, 14)))
             .Do(s => s.TransactionScenario.WithTransaction("gig-sep", "main", Pay("SIDE GIG", 300m, 9, 15)))
             .Do(s => s.TransactionScenario.WithTransaction("gig-oct", "main", Pay("SIDE GIG", 300m, 10, 15)));
+
         await SyncAsync();
         PayPeriodsService subject = BuildSubject();
+
         Income gig = await subject.GetIncomesAsync(CancellationToken)
             .SingleAsync(x => x.Name == "SIDE GIG", CancellationToken);
 
         // Act
         YourPay pay = await subject.ChooseAsync(new ChooseIncome { AccountId = gig.AccountId, Key = gig.Key },
             CancellationToken);
+
         await SyncAsync();
 
         // Assert
         YourPay after = await subject.GetYourPayAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(pay.IsChosen).IsTrue();

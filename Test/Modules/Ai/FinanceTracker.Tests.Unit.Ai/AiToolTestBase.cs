@@ -69,9 +69,11 @@ public abstract class AiToolTestBase
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
 
         Dictionary<string, object?> values = [];
+
         if (arguments is not null)
         {
             JsonElement json = JsonSerializer.SerializeToElement(arguments, AiTools.SerializerOptions);
+
             foreach (JsonProperty property in json.EnumerateObject())
             {
                 values[property.Name] = property.Value;
@@ -80,6 +82,7 @@ public abstract class AiToolTestBase
 
         AIFunctionArguments functionArguments = new(values) { Services = scope.ServiceProvider };
         object? result = await Tool(name).InvokeAsync(functionArguments);
+
         return JsonSerializer.SerializeToElement(result, AiTools.SerializerOptions);
     }
 }

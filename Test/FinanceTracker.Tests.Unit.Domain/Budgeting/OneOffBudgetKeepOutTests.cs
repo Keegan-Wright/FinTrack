@@ -16,6 +16,7 @@ public class OneOffBudgetKeepOutTests
         // Arrange, a trip covering eating out while it runs
         Budget eatingOut = EatingOutBudget();
         Budget trip = Trip(keepsOutOfMonthly: true, tagIds: [EatingOut.Id]);
+
         BankTransaction[] transactions =
         [
             Tagged(-30m, StartsOn.AddDays(2), EatingOut.Id),
@@ -71,6 +72,7 @@ public class OneOffBudgetKeepOutTests
     {
         // Arrange
         Budget trip = Trip();
+
         BankTransaction[] transactions =
         [
             Tagged(-100m, StartsOn.AddDays(1), Holiday.Id),

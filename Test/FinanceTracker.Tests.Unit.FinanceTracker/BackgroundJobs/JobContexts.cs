@@ -21,6 +21,7 @@ internal static class JobContexts
     {
         IJobExecutionContext context = Substitute.For<IJobExecutionContext>();
         context.MergedJobDataMap.Returns(data);
+
         return context;
     }
 }

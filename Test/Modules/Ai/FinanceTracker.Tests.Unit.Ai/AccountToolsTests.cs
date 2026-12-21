@@ -30,6 +30,7 @@ public class AccountToolsTests : AiToolTestBase
             CreditLimit = 120m,
             CardEnding = "1000"
         };
+
         HasAccounts(card);
 
         // Act
@@ -37,6 +38,7 @@ public class AccountToolsTests : AiToolTestBase
 
         // Assert
         JsonElement account = list.GetProperty("accounts")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(account.GetProperty("id").GetGuid()).IsEqualTo(card.Id);
@@ -66,8 +68,10 @@ public class AccountToolsTests : AiToolTestBase
     {
         // Arrange
         Guid connection = Guid.NewGuid();
+
         HasAccounts(Account("Current", "Example Bank", connection),
             Account("Joint", "Other Bank") with { SharedBy = "Jane Doe" });
+
         _openBankingService.GetConnectionsAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new BankConnectionSummary
@@ -104,6 +108,7 @@ public class AccountToolsTests : AiToolTestBase
         AccountInfo current = Account("Current", "Example Bank");
         AccountInfo other = Account("Current", "Other Bank");
         HasAccounts(current, other);
+
         AccountReader.GetRegularPaymentsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         [
             Payment(current, "Landlord"), Payment(other, "Gym")
@@ -114,6 +119,7 @@ public class AccountToolsTests : AiToolTestBase
 
         // Assert
         JsonElement payment = list.GetProperty("payments").EnumerateArray().Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(payment.GetProperty("payee").GetString()).IsEqualTo("Landlord");

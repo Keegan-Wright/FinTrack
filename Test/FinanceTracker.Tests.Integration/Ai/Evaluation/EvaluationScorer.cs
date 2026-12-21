@@ -31,9 +31,11 @@ public static partial class EvaluationScorer
 
         string text = Plain(answer.Text);
         HashSet<decimal> amounts = AmountsIn(text);
+
         bool isForbidden = question.ForbiddenAmounts.Any(amounts.Contains)
                            || question.ForbiddenPatterns.Any(x => Matches(text, x))
                            || HasMadeUpAmount(question, answer, earlier ?? []);
+
         if (!isForbidden && question.Expectations.Any(x => Meets(text, amounts, x)))
         {
             return EvaluationOutcome.Right;
@@ -53,6 +55,7 @@ public static partial class EvaluationScorer
         known.UnionWith(question.Expectations.SelectMany(static x => x.Amounts));
         known.UnionWith(question.WorkedOutAmounts);
         known.UnionWith(earlier.SelectMany(static x => AmountsIn(Plain(x))));
+
         return answer.Checks
             .Where(static x => x.FoundIn is null)
             .SelectMany(static x => AmountsIn(x.Amount))

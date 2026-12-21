@@ -69,6 +69,7 @@ public sealed class IdentityEmailSender : IEmailSender<FinanceTrackerUser>
         }
 
         _logger.LogAccountEmailSkipped(user.Id);
+
         return false;
     }
 }

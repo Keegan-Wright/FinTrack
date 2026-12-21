@@ -23,6 +23,7 @@ internal static class ForecastScenarioMapper
         ArgumentNullException.ThrowIfNull(change);
 
         string? name = change.Name?.Trim();
+
         if (string.IsNullOrEmpty(name))
         {
             name = null;

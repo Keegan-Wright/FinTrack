@@ -54,7 +54,8 @@ public sealed class ReviewDocument : FinTrackDocument
 
             if (_review.OneOffBudgets.Count > 0)
             {
-                column.Item().Component(new PdfSection("Trips and projects", "Ended in this period, over all their days",
+                column.Item().Component(new PdfSection("Trips and projects",
+                    "Ended in this period, over all their days",
                     ComposeOneOffBudgets));
             }
 
@@ -86,6 +87,7 @@ public sealed class ReviewDocument : FinTrackDocument
     private List<string> SummaryNotes()
     {
         List<string> notes = [];
+
         if (_review.IsCurrent)
         {
             notes.Add($"So far, the period runs until {LongDate(_review.End)}.");
@@ -110,6 +112,7 @@ public sealed class ReviewDocument : FinTrackDocument
         if (_review.WorthALook.Count == 0)
         {
             container.EmptyNote("Nothing stood out. Your spending was close to usual.");
+
             return;
         }
 
@@ -154,6 +157,7 @@ public sealed class ReviewDocument : FinTrackDocument
             table.Cell().TableCell().AlignMiddle().Component(new ProgressBar(share, colour));
             table.Cell().TableCell().AlignRight().Text(Money(budget.Available));
             table.Cell().TableCell().AlignRight().Text(Money(budget.Spent));
+
             table.Cell().TableCell().AlignRight().Text(Money(budget.Left))
                 .FontColor(budget.Left < 0 ? MoneyOut : TextPrimary);
         }
@@ -169,6 +173,7 @@ public sealed class ReviewDocument : FinTrackDocument
             .. _review.OneOffBudgets.Select(static x =>
                 new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Left))
         ];
+
         container.Component(new OneOffBudgetsTable(rows));
     }
 
@@ -178,6 +183,7 @@ public sealed class ReviewDocument : FinTrackDocument
     private void ComposeGoalsAndDebts(IContainer container) => container.Column(column =>
     {
         column.Spacing(8);
+
         foreach (ReviewGoal goal in _review.Goals)
         {
             decimal? share = goal.Target > 0 ? goal.Saved / goal.Target : null;
@@ -214,6 +220,7 @@ public sealed class ReviewDocument : FinTrackDocument
         if (_review.Biggest.Count == 0)
         {
             container.EmptyNote("No spending in this period.");
+
             return;
         }
 

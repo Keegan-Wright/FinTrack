@@ -73,6 +73,7 @@ public static class PlaceNames
         words = WithoutTrailing(words, TrailingWords);
 
         string name = Tidy(words);
+
         if (name.Length == 0)
         {
             name = Tidy(Words(description).Select(WithoutDigits).Where(static x => x.Any(char.IsLetter)).ToList());
@@ -96,6 +97,7 @@ public static class PlaceNames
         ArgumentNullException.ThrowIfNull(name);
 
         StringBuilder builder = new(name.Length);
+
         foreach (char character in name)
         {
             if (char.IsLetterOrDigit(character))
@@ -117,6 +119,7 @@ public static class PlaceNames
     private static string AfterProcessor(string description)
     {
         int star = description.IndexOf('*', StringComparison.Ordinal);
+
         if (star < 0)
         {
             return description;
@@ -174,9 +177,11 @@ public static class PlaceNames
     {
         List<string> left = words;
         bool tookOne = true;
+
         while (tookOne)
         {
             tookOne = false;
+
             foreach (string[] phrase in phrases)
             {
                 if (left.Count > phrase.Length && StartsWith(left, phrase, 0))
@@ -201,9 +206,11 @@ public static class PlaceNames
     {
         List<string> left = words;
         bool tookOne = true;
+
         while (tookOne)
         {
             tookOne = false;
+
             foreach (string[] phrase in phrases)
             {
                 if (left.Count > phrase.Length && StartsWith(left, phrase, left.Count - phrase.Length))
@@ -245,6 +252,7 @@ public static class PlaceNames
     private static List<string> BeforeReference(List<string> words)
     {
         int reference = words.FindIndex(ReferenceWords.Contains);
+
         if (reference <= 0)
         {
             return words;
@@ -261,6 +269,7 @@ public static class PlaceNames
     private static List<string> WithoutDates(List<string> words)
     {
         bool[] inDate = new bool[words.Count];
+
         for (int index = 0; index < words.Count; index++)
         {
             if (MonthWords.Contains(words[index]) && (HasDigit(words, index - 1) || HasDigit(words, index + 1)))
@@ -270,6 +279,7 @@ public static class PlaceNames
         }
 
         List<string> left = [];
+
         for (int index = 0; index < words.Count; index++)
         {
             if (inDate[index])
@@ -278,6 +288,7 @@ public static class PlaceNames
             }
 
             bool startsADate = index + 1 < words.Count && (inDate[index + 1] || HasDigit(words, index + 1));
+
             if (string.Equals(words[index], "ON", StringComparison.OrdinalIgnoreCase) && startsADate)
             {
                 continue;
@@ -320,6 +331,7 @@ public static class PlaceNames
     private static string WithoutDigits(string word)
     {
         StringBuilder builder = new(word.Length);
+
         foreach (char character in word)
         {
             if (!char.IsDigit(character))
@@ -351,6 +363,7 @@ public static class PlaceNames
         }
 
         TextInfo text = CultureInfo.CurrentCulture.TextInfo;
+
         return text.ToTitleCase(name.ToLower(CultureInfo.CurrentCulture));
     }
 }

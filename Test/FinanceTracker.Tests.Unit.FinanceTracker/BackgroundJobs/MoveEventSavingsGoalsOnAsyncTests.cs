@@ -25,6 +25,7 @@ public class MoveEventSavingsGoalsOnAsyncTests : InfrastructureTestBase
 
         // Assert
         SavingsGoal goal = await LoadGoalAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(goal.TargetDate).IsEqualTo(new DateTime(2027, 3, 14));
@@ -59,6 +60,7 @@ public class MoveEventSavingsGoalsOnAsyncTests : InfrastructureTestBase
 
         // Assert
         SavingsGoal goal = await LoadGoalAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(goal.TargetDate).IsEqualTo(Birthday.ToDateTime(TimeOnly.MinValue));
@@ -69,6 +71,7 @@ public class MoveEventSavingsGoalsOnAsyncTests : InfrastructureTestBase
     private async Task SeedAsync(bool rollsGoalOn)
     {
         SavingsGoal? gifts = null;
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("gifts", Username, userId =>
                 gifts = new SavingsGoal(userId, "Gifts", 0m, 0m, 60m, Birthday.ToDateTime(TimeOnly.MinValue))))
@@ -85,6 +88,7 @@ public class MoveEventSavingsGoalsOnAsyncTests : InfrastructureTestBase
     private async Task<SavingsGoal> LoadGoalAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.SavingsGoals.SingleAsync(x => x.Id == Scenario.SavingsGoalMappings["gifts"],
             CancellationToken);
     }

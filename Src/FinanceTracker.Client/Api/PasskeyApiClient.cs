@@ -24,12 +24,14 @@ public sealed class PasskeyApiClient : IPasskeyService
     public async Task<IReadOnlyList<PasskeySummary>?> GetPasskeysAsync(CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Passkeys, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<List<PasskeySummary>>(cancellationToken);
     }
 
@@ -64,13 +66,16 @@ public sealed class PasskeyApiClient : IPasskeyService
     {
         using HttpRequestMessage message = new(method, uri) { Content = JsonContent.Create(request,
             options: ApiJson.Options) };
+
         using HttpResponseMessage response = await _http.SendAsync(message, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PasskeyChange>(cancellationToken);
     }
 }

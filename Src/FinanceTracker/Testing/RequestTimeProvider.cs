@@ -30,6 +30,7 @@ public sealed class RequestTimeProvider : TimeProvider
     private TimeSpan Offset()
     {
         string? cookie = _httpContextAccessor.HttpContext?.Request.Cookies[TestClock.Cookie];
+
         if (!long.TryParse(cookie, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long seconds))
         {
             return TimeSpan.Zero;

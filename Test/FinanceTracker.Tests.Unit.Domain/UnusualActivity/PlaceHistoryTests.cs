@@ -17,6 +17,7 @@ public class PlaceHistoryTests
     {
         // Arrange
         BankTransaction sofa = Payment("CARD PAYMENT TO SOFA WORLD 1234", -650m, Monday);
+
         PlaceHistory history = new([Payment("CORNER SHOP", -4m, Monday.AddDays(-30)), sofa],
             PlaceNamer.AsTheBankDoes());
 
@@ -29,6 +30,7 @@ public class PlaceHistoryTests
     {
         // Arrange
         BankTransaction sofa = Payment("CARD PAYMENT TO SOFA WORLD 1234", -650m, Monday);
+
         PlaceHistory history = new([Payment("CONTACTLESS SOFA WORLD GB", -20m, Monday.AddMonths(-6)), sofa],
             PlaceNamer.AsTheBankDoes());
 
@@ -55,10 +57,12 @@ public class PlaceHistoryTests
     {
         // Arrange, the user named both "Furniture"
         BankTransaction sofa = Payment("SOFA WORLD", -650m, Monday);
+
         PlaceNamer places = new([
             new PlaceRename(UserId, "Sofa World", "Furniture"),
             new PlaceRename(UserId, "Chair Barn", "Furniture")
         ]);
+
         PlaceHistory history = new([Payment("CHAIR BARN", -80m, Monday.AddMonths(-2)), sofa], places);
 
         // Act & Assert

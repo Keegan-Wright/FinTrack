@@ -16,6 +16,7 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
     public async Task<AiStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         return await StatusAsync(context, cancellationToken);
     }
 
@@ -23,8 +24,10 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
     public async Task<AiStatus> ChangeOptInAsync(ChangeAiOptIn change, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         AiUserSetting? setting = await context.UserSettings
             .SingleOrDefaultAsync(x => x.UserId == currentUser.UserId, cancellationToken);
+
         if (setting is null)
         {
             setting = new AiUserSetting { UserId = currentUser.UserId };
@@ -33,6 +36,7 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
 
         setting.OptedIn = change.OptedIn;
         await context.SaveChangesAsync(cancellationToken);
+
         return await StatusAsync(context, cancellationToken);
     }
 
@@ -45,6 +49,7 @@ public sealed class AiService(ICurrentUser currentUser, IDbContextFactory<Financ
     {
         bool optedIn = await context.UserSettings
             .AnyAsync(x => x.UserId == currentUser.UserId && x.OptedIn, cancellationToken);
+
         return new AiStatus
         {
             AiEnabled = aiSettings.AiEnabled,

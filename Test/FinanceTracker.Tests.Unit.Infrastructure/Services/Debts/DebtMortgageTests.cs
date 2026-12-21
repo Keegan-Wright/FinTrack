@@ -33,6 +33,7 @@ public class DebtMortgageTests : InfrastructureTestBase
     {
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithUser(OtherUsername));
+
         Asset home = await Assets(Username).AddAssetAsync(Home(), CancellationToken);
         _homeId = home.Id;
     }
@@ -116,6 +117,7 @@ public class DebtMortgageTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         DomainDebt stored = await context.Debts.SingleAsync(x => x.Id == added.Id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(detail.Debt.IsMortgage).IsTrue();

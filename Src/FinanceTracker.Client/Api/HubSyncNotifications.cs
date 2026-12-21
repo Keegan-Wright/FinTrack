@@ -104,6 +104,7 @@ public sealed class HubSyncNotifications : ISyncNotifications, IDisposable
     {
         // Subscribers can arrive together, only one of them may start the connection
         await _starting.WaitAsync(cancellationToken);
+
         try
         {
             if (_connection.State == HubConnectionState.Disconnected)
@@ -138,6 +139,7 @@ public sealed class HubSyncNotifications : ISyncNotifications, IDisposable
     private void KeepTryingToStart()
     {
         SetPaused(true);
+
         lock (_tryingLock)
         {
             if (_tryingToStart is { IsCompleted: false })
@@ -161,9 +163,11 @@ public sealed class HubSyncNotifications : ISyncNotifications, IDisposable
             for (long failedTries = 1;; failedTries++)
             {
                 await Task.Delay(KeepTryingRetryPolicy.WaitBefore(failedTries), _timeProvider, cancellationToken);
+
                 if (await TryToStartAsync(cancellationToken))
                 {
                     SetPaused(false);
+
                     return;
                 }
             }
@@ -184,6 +188,7 @@ public sealed class HubSyncNotifications : ISyncNotifications, IDisposable
         try
         {
             await EnsureStartedAsync(cancellationToken);
+
             return true;
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
@@ -199,6 +204,7 @@ public sealed class HubSyncNotifications : ISyncNotifications, IDisposable
     private Task PausedUntilReconnected(bool paused)
     {
         SetPaused(paused);
+
         return Task.CompletedTask;
     }
 

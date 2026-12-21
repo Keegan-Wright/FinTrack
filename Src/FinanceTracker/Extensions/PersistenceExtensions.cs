@@ -38,6 +38,7 @@ public static class PersistenceExtensions
                 builder.Configuration.GetValue<int>(FinTrackEnvironment.EncryptionCurrentKeyId));
 
             builder.Services.AddSingleton(encryptionConfig);
+
             builder.Services.AddSingleton(DocumentStorageSettings.From(
                 builder.Configuration.GetValue<string>(FinTrackEnvironment.DocumentsPath)));
 
@@ -55,6 +56,7 @@ public static class PersistenceExtensions
             await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
 
             await using (FinanceTrackerContext db = await scope.ServiceProvider
+
                              .GetRequiredService<IDbContextFactory<FinanceTrackerContext>>()
                              .CreateDbContextAsync())
             {
@@ -70,6 +72,7 @@ public static class PersistenceExtensions
         public async Task EnsureSelfHouseholdMembersAsync()
         {
             await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+
             await scope.ServiceProvider.GetRequiredService<ISelfHouseholdMembers>()
                 .EnsureForEveryoneAsync(CancellationToken.None);
         }
@@ -82,6 +85,7 @@ public static class PersistenceExtensions
         public async Task RotateEncryptionKeysAsync()
         {
             await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+
             foreach (IEncryptionKeyRotator rotator in scope.ServiceProvider.GetServices<IEncryptionKeyRotator>())
             {
                 await rotator.RotateAsync(CancellationToken.None);

@@ -82,6 +82,7 @@ public class ReportBenchmarks
     private static FilterTransactions ThisYear()
     {
         DateTime now = DateTime.UtcNow;
+
         return new FilterTransactions
         {
             FromDate = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc), ToDate = now

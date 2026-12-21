@@ -234,6 +234,7 @@ else
             }
 
             string since = Shares.Since.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
             return $"@{Shares.Username} · linked since {since}";
         }
     }
@@ -241,7 +242,8 @@ else
     /// <summary>
     /// The other person's first name.
     /// </summary>
-    private string FirstName => Shares?.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "them";
+    private string FirstName => Shares?.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+        ?? "them";
 
     /// <summary>
     /// The user's accounts to choose from, by bank.
@@ -258,6 +260,7 @@ else
         get
         {
             int toMerge = Shares!.JointSuggestions.Count;
+
             if (toMerge > 0)
             {
                 return $"Joint accounts · {toMerge} to merge";
@@ -271,6 +274,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         if (Shares is null)
         {
             await LoadAsync();
@@ -286,6 +290,7 @@ else
     private async Task LoadAsync()
     {
         SetLoadingState(true, "Loading what you share");
+
         try
         {
             Shares = await SharingService.GetSharesAsync(LinkId, PageCancellation);
@@ -303,6 +308,7 @@ else
     {
         _accounts.Clear();
         _items.Clear();
+
         if (Shares is null)
         {
             return;
@@ -313,7 +319,8 @@ else
             _accounts[account.AccountId] = account.Mode!.Value;
         }
 
-        foreach (ShareableItem item in Shares.YourItems.Where(static x => x.Mode is not null && x.FollowsAccount is null))
+        foreach (ShareableItem item in Shares.YourItems.Where(static x =>
+            x.Mode is not null && x.FollowsAccount is null))
         {
             ChosenOf(item.Kind)[item.ItemId] = item.Mode!.Value;
         }
@@ -378,6 +385,7 @@ else
     {
         List<ShareableItem> items = Shares!.YourItems.Where(x => x.Kind == kind).ToList();
         int following = items.Count(static x => x.FollowsAccount is not null);
+
         return TabText(name, ChosenOf(kind).Count + following, items.Count);
     }
 
@@ -396,6 +404,7 @@ else
             Dictionary<Guid, ShareMode> accountsBefore = Shares.YourAccounts
                 .Where(static x => x.Mode is not null)
                 .ToDictionary(static x => x.AccountId, static x => x.Mode!.Value);
+
             int changes = Differences(accountsBefore, _accounts);
 
             foreach (SharedItemKind kind in Enum.GetValues<SharedItemKind>())
@@ -403,6 +412,7 @@ else
                 Dictionary<Guid, ShareMode> before = Shares.YourItems
                     .Where(x => x.Kind == kind && x.Mode is not null && x.FollowsAccount is null)
                     .ToDictionary(static x => x.ItemId, static x => x.Mode!.Value);
+
                 changes += Differences(before, ChosenOf(kind));
             }
 
@@ -421,6 +431,7 @@ else
     private static int Differences(Dictionary<Guid, ShareMode> before, Dictionary<Guid, ShareMode> now)
     {
         int changed = before.Count(x => !now.TryGetValue(x.Key, out ShareMode mode) || mode != x.Value);
+
         return changed + now.Keys.Count(x => !before.ContainsKey(x));
     }
 
@@ -435,9 +446,11 @@ else
     internal async Task SaveAsync()
     {
         LinkShares before = Shares!;
+
         Dictionary<Guid, ShareMode> accountsBefore = before.YourAccounts
             .Where(static x => x.Mode is not null)
             .ToDictionary(static x => x.AccountId, static x => x.Mode!.Value);
+
         bool accountsChanged = Differences(accountsBefore, _accounts) > 0;
         bool itemsChanged = ChangeCount > Differences(accountsBefore, _accounts);
 
@@ -445,6 +458,7 @@ else
         {
             SetLoadingState(true, $"Saving what you share with {before.Name}");
             LinkShares saved = before;
+
             if (accountsChanged)
             {
                 saved = await SharingService.ChangeAccountSharesAsync(LinkId, new ChangeAccountShares
@@ -502,7 +516,8 @@ else
     /// </summary>
     /// <param name="joint">The merged account.</param>
     private async Task SplitAsync(MergedJointAccount joint) =>
-        await ChangeJointAsync(() => SharingService.SplitJointAccountAsync(LinkId, joint.JointAccountId, PageCancellation),
+        await ChangeJointAsync(() =>
+            SharingService.SplitJointAccountAsync(LinkId, joint.JointAccountId, PageCancellation),
             $"Split {joint.Name}, you each see your own copy again");
 
     /// <summary>
@@ -511,6 +526,7 @@ else
     private async Task ChangeJointAsync(Func<Task<LinkShares>> change, string done)
     {
         SetLoadingState(true, "Saving");
+
         try
         {
             Shares = await change();
@@ -533,9 +549,11 @@ else
     internal async Task EndAsync()
     {
         string name = Shares!.Name;
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"End your link with {name}?",
             "Anything you share stops being shared, both ways. You can invite each other again later.",
             yesText: "End link", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -574,6 +592,7 @@ else
         bool? leave = await DialogService.ShowMessageBoxAsync("Leave without saving?",
             $"What you changed about sharing with {Shares!.Name} isn't saved.", yesText: "Leave",
             cancelText: "Stay");
+
         if (leave != true)
         {
             context.PreventNavigation();

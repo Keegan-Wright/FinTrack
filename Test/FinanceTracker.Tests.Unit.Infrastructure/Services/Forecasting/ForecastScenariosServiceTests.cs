@@ -23,11 +23,13 @@ public class ForecastScenariosServiceTests : InfrastructureTestBase
         // Act
         ForecastScenario added = await BuildSubject(Username).AddScenarioAsync(Save("  Drop subscriptions  "),
             CancellationToken);
+
         List<ForecastScenario> listed = await BuildSubject(Username).GetScenariosAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
         // Assert
         ScenarioChange change = listed.Single().Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Name).IsEqualTo("Drop subscriptions");

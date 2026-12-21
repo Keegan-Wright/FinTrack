@@ -29,6 +29,7 @@ public sealed class BillScenario : ScenarioBuilder
         Bill bill = build is null ? new BillFaker(userId, accountId).Generate() : build(userId, accountId);
 
         Scenario.BillMappings.Add(billName, bill.Id);
+
         return PersistAsync(context => context.Bills.Add(bill));
     }
 
@@ -47,12 +48,15 @@ public sealed class BillScenario : ScenarioBuilder
         string name, decimal amount, DateOnly firstPaidOn, DateOnly lastPaidOn, params string[] paymentNames)
     {
         Guid userId = Scenario.UserMappings[username];
+
         DetectedSubscription detected = new(Scenario.AccountMappings[accountName],
             new string(name.Where(char.IsLetter).Select(char.ToUpperInvariant).ToArray()), name, BillFrequency.Monthly,
             amount, firstPaidOn, lastPaidOn, paymentNames.Select(x => Scenario.TransactionMappings[x]).ToList());
+
         BillSuggestion suggestion = new(userId, detected);
 
         Scenario.BillSuggestionMappings.Add(suggestionName, suggestion.Id);
+
         return PersistAsync(context => context.BillSuggestions.Add(suggestion));
     }
 }

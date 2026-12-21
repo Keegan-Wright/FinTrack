@@ -29,9 +29,11 @@ public class QuartzTelemetryTests : UnitTestBase
             Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
             ActivityStopped = activity => spans.Add(activity.OperationName)
         };
+
         ActivitySource.AddActivityListener(activities);
 
         using MeterListener meters = new();
+
         meters.InstrumentPublished = (instrument, listener) =>
         {
             if (instrument.Meter.Name == QuartzInstrumentationName)
@@ -39,14 +41,17 @@ public class QuartzTelemetryTests : UnitTestBase
                 listener.EnableMeasurementEvents(instrument);
             }
         };
+
         meters.SetMeasurementEventCallback<double>((instrument, _, _, _) => instruments.Add(instrument.Name));
         meters.Start();
 
         ServiceCollection services = new();
         services.AddLogging();
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = $"telemetry-{Guid.NewGuid()}" };
+
         services.AddQuartz(properties, static quartz =>
             quartz.AddJob<RecordingJob>(static job => job.WithIdentity("telemetry").StoreDurably()));
+
         await using ServiceProvider provider = services.BuildServiceProvider();
         IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(CancellationToken);
         await scheduler.Start(CancellationToken);
@@ -57,6 +62,7 @@ public class QuartzTelemetryTests : UnitTestBase
         // Assert
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Wait);
+
         while (!spans.Contains("Quartz.Job.Execute") || !instruments.Contains("quartz.job.execution.duration"))
         {
             meters.RecordObservableInstruments();

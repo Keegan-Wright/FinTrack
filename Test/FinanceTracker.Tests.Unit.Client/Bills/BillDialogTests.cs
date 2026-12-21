@@ -37,6 +37,7 @@ public class BillDialogTests : ComponentTestBase
 
         // Assert
         SaveBill saved = (SaveBill)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Name).IsEqualTo("Gym");

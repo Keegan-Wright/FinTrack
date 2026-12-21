@@ -76,6 +76,7 @@ public class DashboardLayoutServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         List<DashboardLayout> layouts = await context.DashboardLayouts.ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(layouts).HasSingleItem();
@@ -104,6 +105,7 @@ public class DashboardLayoutServiceTests : InfrastructureTestBase
         {
             await Assert.That(read.Order).IsEquivalentTo([DashboardCard.Budgets, DashboardCard.Summary],
                 CollectionOrdering.Matching);
+
             await Assert.That(read.Hidden).IsEmpty();
         }
     }
@@ -123,6 +125,7 @@ public class DashboardLayoutServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That((await Layouts(Sam).GetLayoutAsync(CancellationToken)).Order).IsEmpty();
+
             await Assert.That((await Layouts(Alex).GetLayoutAsync(CancellationToken)).Order)
                 .IsEquivalentTo([DashboardCard.Budgets]);
         }

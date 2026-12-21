@@ -27,8 +27,10 @@ public class ApiJsonBenchmarks
     public async Task LoadTransactionsAsync()
     {
         BenchmarkServices services = BenchmarkServices.FromEnvironment();
+
         _transactions = await services.Transactions
             .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken.None).ToListAsync();
+
         _json = JsonSerializer.SerializeToUtf8Bytes(_transactions, ApiJson.Options);
     }
 

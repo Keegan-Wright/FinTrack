@@ -40,6 +40,7 @@ public class ReceiptReaderTests : AiChatTestBase
 
         // Assert
         List<ChatMessage> sent = _scriptedChatClient.Requests.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(read).IsEqualTo(1);
@@ -183,6 +184,7 @@ public class ReceiptReaderTests : AiChatTestBase
         // Arrange
         await Ai().ChangeOptInAsync(new FinanceTracker.Ai.Contracts.ChangeAiOptIn { OptedIn = false },
             CancellationToken);
+
         Guid pdf = _store.Add("application/pdf", PdfSaying("ONLINE ORDER"));
 
         // Act
@@ -216,6 +218,7 @@ public class ReceiptReaderTests : AiChatTestBase
         // Act and assert
         await Assert.That(async () => await Subject().ReadUnreadAsync(CancellationToken))
             .Throws<AiProviderUnavailableException>();
+
         await Assert.That(_store.Saved.ContainsKey(photo)).IsFalse();
     }
 
@@ -225,15 +228,18 @@ public class ReceiptReaderTests : AiChatTestBase
         // Arrange
         Provider.Install(Model, vision: true);
         IChatClient failing = Substitute.For<IChatClient>();
+
         failing.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("Connection refused"));
+
         Provider.Client = failing;
         Guid photo = _store.Add("image/jpeg", Jpeg);
 
         // Act and assert
         await Assert.That(async () => await Subject().ReadUnreadAsync(CancellationToken))
             .Throws<AiProviderUnavailableException>();
+
         await Assert.That(_store.Saved.ContainsKey(photo)).IsFalse();
     }
 
@@ -243,9 +249,11 @@ public class ReceiptReaderTests : AiChatTestBase
         // Arrange
         Provider.Install(Model, vision: true);
         IChatClient failing = Substitute.For<IChatClient>();
+
         failing.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("The image couldn't be decoded"));
+
         Provider.Client = failing;
         Guid photo = _store.Add("image/jpeg", Jpeg);
 
@@ -273,6 +281,7 @@ public class ReceiptReaderTests : AiChatTestBase
         PdfDocumentBuilder.AddedFont font = builder.AddStandard14Font(Standard14Font.Helvetica);
         PdfPageBuilder page = builder.AddPage(PageSize.A4);
         double top = 700;
+
         foreach (string line in lines)
         {
             page.AddText(line, 12, new UglyToad.PdfPig.Core.PdfPoint(50, top), font);

@@ -61,10 +61,14 @@
     {
         var type = DisplayText.ToTitle(account.AccountType);
         var latest = account.Transactions?.MaxBy(static x => x.Time);
+
         if (latest is null)
+
             return type;
 
-        var amount = (latest.Amount > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(latest.Amount, account.Currency);
+        var amount =
+            (latest.Amount > 0 ? "+" : string.Empty) + CurrencyFormatter.Format(latest.Amount, account.Currency);
+
         return $"{type} · {amount} {latest.Description}, " +
                latest.Time.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
     }

@@ -33,6 +33,7 @@ public sealed class TransferPairing
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
+
         return CanReach(first.UserId, first.AccountId, second.UserId, second.AccountId);
     }
 
@@ -45,6 +46,7 @@ public sealed class TransferPairing
     {
         ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(account);
+
         return CanReach(transaction.UserId, transaction.AccountId, account.UserId, account.Id);
     }
 

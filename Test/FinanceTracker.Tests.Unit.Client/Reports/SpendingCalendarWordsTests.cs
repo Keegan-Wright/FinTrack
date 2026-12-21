@@ -40,6 +40,7 @@ public class SpendingCalendarWordsTests
         // Arrange
         DateOnly date = new(2026, 10, 3);
         SpendingDay? day = null;
+
         if (payments > 0)
         {
             day = new SpendingDay { Date = date, Spent = spent, Payments = payments };
@@ -90,6 +91,7 @@ public class SpendingCalendarWordsTests
     {
         CultureInfo before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = new CultureInfo("en-GB");
+
         try
         {
             return act();

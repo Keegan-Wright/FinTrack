@@ -63,6 +63,7 @@ public static class BillMatcher
             .ToList();
 
         Dictionary<Guid, Guid> billFor = [];
+
         foreach (BillCandidate candidate in candidates)
         {
             if (billFor.ContainsKey(candidate.Transaction.Id) || !paid.Add((candidate.Bill.Id, candidate.Due)))
@@ -74,6 +75,7 @@ public static class BillMatcher
         }
 
         int changed = 0;
+
         foreach (BankTransaction transaction in open)
         {
             if (Record(transaction, billFor.GetValueOrDefault(transaction.Id), decidedAt))
@@ -94,6 +96,7 @@ public static class BillMatcher
     public static bool IsPaidTo(Bill bill, BankTransaction transaction)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return IsPaidTo(bill, transaction.Description, transaction.Metadata.MerchantName,
             transaction.Metadata.CounterPartyPreferredName);
     }
@@ -110,6 +113,7 @@ public static class BillMatcher
         ArgumentNullException.ThrowIfNull(names);
 
         string payee = Normalise(bill.Payee);
+
         if (payee.Length == 0)
         {
             return false;
@@ -149,9 +153,11 @@ public static class BillMatcher
         Dictionary<Guid, Bill> bills, TimeZoneInfo timeZone)
     {
         HashSet<(Guid BillId, DateOnly Due)> paid = [];
+
         foreach (BankTransaction transaction in transactions)
         {
             BillPayment? payment = transaction.BillPayment;
+
             if (payment is not { BillId: { } billId } || payment.Source == DecisionSource.Matcher)
             {
                 continue;
@@ -187,6 +193,7 @@ public static class BillMatcher
 
             DateOnly due = bill.NearestDue(day);
             int dayGap = Math.Abs(day.DayNumber - due.DayNumber);
+
             // A due date before the bill started isn't one of its periods
             if (dayGap > WindowDays || due < bill.StartsOn || bill.EndedOn < due)
             {
@@ -195,6 +202,7 @@ public static class BillMatcher
 
             decimal expected = bill.ExpectedOn(due);
             decimal amountGap = Math.Abs(amount - expected) / expected;
+
             if (amountGap * 100 > AmountBandPercent)
             {
                 continue;
@@ -216,6 +224,7 @@ public static class BillMatcher
         }
 
         BillPayment payment = BillPayment.Matched(billId, decidedAt);
+
         if (payment.IsSameAs(transaction.BillPayment))
         {
             return false;
@@ -236,6 +245,7 @@ public static class BillMatcher
         }
 
         StringBuilder builder = new(text.Length);
+
         foreach (char character in text)
         {
             if (char.IsLetterOrDigit(character))

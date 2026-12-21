@@ -21,9 +21,11 @@ internal static class PlaceSums
         // The same shop comes up again and again, so each description is named once
         Dictionary<string, string> bankNames = new(StringComparer.Ordinal);
         List<PlacedSpend> placed = [];
+
         foreach (PlaceSpend spend in spending)
         {
             int month = MonthOf(months, spend.Day);
+
             if (month < 0)
             {
                 continue;
@@ -60,6 +62,7 @@ internal static class PlaceSums
     private static PlaceSummary Summary(List<PlacedSpend> spends, int monthCount)
     {
         decimal[] monthly = new decimal[monthCount];
+
         foreach (PlacedSpend spend in spends)
         {
             monthly[spend.Month] += spend.Spend.Spent;

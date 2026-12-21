@@ -55,11 +55,13 @@ public class InsightToolsTests : AiToolTestBase
 
         // Assert
         JsonElement line = trends.GetProperty("categories")[0];
+
         using (Assert.Multiple())
         {
             await _reportService.Received(1).GetCategoryTrendsAsync(
                 Arg.Is<TrendCategories>(x => x.AverageMonths == 6 && x.Filters.AccountIds!.Single() == Current.Id),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(trends.GetProperty("month").GetString()).IsEqualTo("2026-05");
             await Assert.That(line.GetProperty("spent").GetDecimal()).IsEqualTo(180m);
             await Assert.That(line.GetProperty("average").GetDecimal()).IsEqualTo(130m);
@@ -120,9 +122,11 @@ public class InsightToolsTests : AiToolTestBase
                     x.Month == new DateOnly(2026, 5, 10) && x.AgainstMonth == new DateOnly(2026, 3, 2) &&
                     x.Filters.ToDate!.Value.Date == new DateTime(2026, 5, 31)),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(comparison.GetProperty("month").GetString()).IsEqualTo("2026-05");
             await Assert.That(comparison.GetProperty("against").GetString()).IsEqualTo("2026-03");
             await Assert.That(comparison.GetProperty("total").GetProperty("change").GetDecimal()).IsEqualTo(100m);
+
             await Assert.That(comparison.GetProperty("categories")[0].GetProperty("changePercent").GetInt32())
                 .IsEqualTo(33);
         }
@@ -156,12 +160,14 @@ public class InsightToolsTests : AiToolTestBase
 
         // Assert
         JsonElement latest = groups.GetProperty("months")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(groups.GetProperty("needsAim").GetInt32()).IsEqualTo(50);
             await Assert.That(latest.GetProperty("month").GetString()).IsEqualTo("2026-05");
             await Assert.That(latest.GetProperty("needs").GetDecimal()).IsEqualTo(1100m);
             await Assert.That(latest.GetProperty("needsShare").GetInt32()).IsEqualTo(55);
+
             await Assert.That(groups.TryGetProperty("note", out JsonElement note) &&
                               note.ValueKind != JsonValueKind.Null).IsFalse();
         }
@@ -208,6 +214,7 @@ public class InsightToolsTests : AiToolTestBase
             await Assert.That(places.GetProperty("places").EnumerateArray()
                     .Select(static x => x.GetProperty("name").GetString()!))
                 .IsEquivalentTo(["Corner Shop"]);
+
             await Assert.That(places.GetProperty("places")[0].GetProperty("aVisit").GetDecimal()).IsEqualTo(4m);
         }
     }
@@ -241,10 +248,13 @@ public class InsightToolsTests : AiToolTestBase
                 Arg.Is<FilterTransactions>(static x =>
                     x.FromDate == new DateTime(2026, 5, 16, 0, 0, 0, DateTimeKind.Utc)),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(spending.GetProperty("days").EnumerateArray()
                     .Select(static x => x.GetProperty("date").GetString()!))
                 .IsEquivalentTo(["2026-05-20", "2026-06-01"], CollectionOrdering.Matching);
+
             await Assert.That(spending.GetProperty("spent").GetDecimal()).IsEqualTo(25m);
+
             await Assert.That(spending.GetProperty("paydays").EnumerateArray()
                     .Select(static x => x.GetString()!))
                 .IsEquivalentTo(["2026-05-25"]);
@@ -295,11 +305,15 @@ public class InsightToolsTests : AiToolTestBase
         {
             await Assert.That(inflation.GetProperty("bills").GetProperty("changePercent").GetDecimal())
                 .IsEqualTo(5m);
+
             await Assert.That(inflation.GetProperty("places").GetProperty("changePercent").GetDecimal())
                 .IsEqualTo(-1m);
+
             await Assert.That(inflation.TryGetProperty("tags", out _)).IsFalse();
+
             await Assert.That(inflation.GetProperty("billPrices")[0].GetProperty("now").GetDecimal())
                 .IsEqualTo(12.99m);
+
             await Assert.That(inflation.GetProperty("newBills")[0].GetProperty("name").GetString()).IsEqualTo("Gym");
             await Assert.That(inflation.GetProperty("note").GetString()).Contains("not a price index");
             await Assert.That(inflation.GetProperty("link").GetString()).Contains("/Reports/inflation");
@@ -311,6 +325,7 @@ public class InsightToolsTests : AiToolTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new InflationReport
             {
@@ -345,6 +360,7 @@ public class InsightToolsTests : AiToolTestBase
     private static ReportPeriod Period(int year, int month)
     {
         DateOnly start = new(year, month, 1);
+
         return new ReportPeriod
         {
             Year = year, MonthNumber = month, Start = start, End = start.AddMonths(1).AddDays(-1)
@@ -354,6 +370,7 @@ public class InsightToolsTests : AiToolTestBase
     private static TagGroupReportMonth GroupMonth(int year, int month, decimal needs)
     {
         DateOnly start = new(year, month, 1);
+
         return new TagGroupReportMonth
         {
             Year = year, MonthNumber = month, Start = start, End = start.AddMonths(1).AddDays(-1), MoneyIn = 2000m,

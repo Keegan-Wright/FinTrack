@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FinanceTracker.Infrastructure.OpenBanking.Transfers;
 
 /// <summary>
-/// The people whose transactions are matched together: a user, and everyone joined to them through accepted links
+/// The people whose transactions are matched together. A user, and everyone joined to them through accepted links
 /// that share accounts, and theirs in turn. The same group whoever in it is matched, so every run comes to the same
 /// decisions about a pair that spans two of them.
 /// </summary>
@@ -28,6 +28,7 @@ internal sealed record TransferGroup(
     {
         ArgumentNullException.ThrowIfNull(context);
         IReadOnlyList<Guid> hidden = HiddenAccountIds;
+
         return context.BankTransactions.OwnedByAny(UserIds)
             .Where(x => !hidden.Contains(x.AccountId) || x.FillsJointGap);
     }
@@ -40,6 +41,7 @@ internal sealed record TransferGroup(
     {
         ArgumentNullException.ThrowIfNull(context);
         IReadOnlyList<Guid> hidden = HiddenAccountIds;
+
         return context.BankAccounts.OwnedByAny(UserIds).Where(x => !hidden.Contains(x.Id));
     }
 
@@ -80,8 +82,10 @@ internal sealed record TransferGroup(
                 })
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         shares.AddRange(joints.Select(static x => new
             { AccountId = x.ShownId, SharedBy = x.ShownOwner, x.UserId, x.InviteeId }));
+
         shares.AddRange(joints.Select(static x => new
             { AccountId = x.HiddenId, SharedBy = x.HiddenOwner, x.UserId, x.InviteeId }));
 
@@ -91,11 +95,13 @@ internal sealed record TransferGroup(
 
         HashSet<Guid> group = [userId];
         Queue<Guid> toVisit = new([userId]);
+
         while (toVisit.TryDequeue(out Guid member))
         {
             foreach (var share in shares.Where(x => x.UserId == member || x.InviteeId == member))
             {
                 Guid other = share.UserId == member ? share.InviteeId : share.UserId;
+
                 if (group.Add(other))
                 {
                     toVisit.Enqueue(other);

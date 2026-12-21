@@ -38,12 +38,14 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
     {
         YourPaydayAllocation allocation = await paydayAllocationService.GetAllocationAsync(cancellationToken);
         string link = pageLinks.For(ToolLinks.PaydayAllocation);
+
         if (!allocation.IsSetUp || allocation.Payday is not { } payday)
         {
             return new PaydayAllocationSummary(false, [], NotSetUp, link);
         }
 
         List<PaydayLineFound> lines = [];
+
         for (int i = 0; i < payday.Lines.Count; i++)
         {
             lines.Add(ToFound(i + 1, payday.Lines[i], allocation.AccountName));

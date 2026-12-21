@@ -127,6 +127,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<CalendarEventDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -145,6 +146,7 @@
         if (cost.Source == YearlyCostSource.Bill)
         {
             await ChooseBillGoalAsync(cost);
+
             return;
         }
 
@@ -165,12 +167,14 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<YearlyCostGoalDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         SaveYearlyCostGoal goal = (SaveYearlyCostGoal)result.Data!;
+
         await SaveAsync($"{cost.Name} saved",
             () => YearlyCostsService.SetBillGoalAsync(cost.SourceId, goal, CancellationToken.None));
     }
@@ -182,6 +186,7 @@
     private async Task EditEventAsync(YearlyCost cost)
     {
         CalendarEvent? existing;
+
         try
         {
             existing = await CalendarService.GetEventsAsync(CancellationToken.None)
@@ -190,12 +195,14 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't open that, try again", Severity.Error);
+
             return;
         }
 
         if (existing is null)
         {
             Snackbar.Add("That yearly cost has gone, reload to see what's left", Severity.Warning);
+
             return;
         }
 
@@ -208,12 +215,14 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<CalendarEventDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         SaveCalendarEvent changed = (SaveCalendarEvent)result.Data!;
+
         await SaveAsync($"{changed.Title} saved",
             () => CalendarService.UpdateEventAsync(existing.Id, changed, CancellationToken.None));
     }
@@ -226,6 +235,7 @@
     private async Task SaveAsync(string done, Func<Task> change)
     {
         ApplicationState.ShowLoading("Saving");
+
         try
         {
             await change();

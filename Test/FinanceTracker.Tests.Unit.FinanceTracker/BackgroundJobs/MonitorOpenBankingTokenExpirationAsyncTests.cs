@@ -146,6 +146,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("ok", Username))
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("ok", now.AddDays(60)))
@@ -173,7 +174,9 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
         // Assert
         Dictionary<string, long> byState = connections.GetMeasurementSnapshot()
             .ToDictionary(static x => x.Tags[TelemetryTags.ConnectionState]!.ToString()!, static x => x.Value);
+
         oldestAge.RecordObservableInstruments();
+
         using (Assert.Multiple())
         {
             await Assert.That(byState).IsEquivalentTo(new Dictionary<string, long>
@@ -192,6 +195,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.ConnectionMappings[connectionName];
+
         return await context.BankConnections.Include(x => x.Authorisations).ThenInclude(x => x.AccessTokens)
             .SingleAsync(x => x.Id == id, CancellationToken);
     }
@@ -206,6 +210,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("bank", DateTime.UtcNow.AddDays(3)))
             .Do(s => s.BankConnectionScenario.WithConnection("other", OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("other", DateTime.UtcNow.AddDays(30)));
+
         List<Guid> notified = [];
         MonitorOpenBankingTokenExpirationAsync subject = BuildSubject(notified);
 
@@ -224,6 +229,7 @@ public class MonitorOpenBankingTokenExpirationAsyncTests : InfrastructureTestBas
     {
         ServiceCollection services = new();
         services.AddCurrentUser();
+
         services.AddScoped<IConsentNotices>(provider =>
         {
             IConsentNotices notices = Substitute.For<IConsentNotices>();

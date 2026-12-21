@@ -53,6 +53,7 @@ public sealed class ConsentNotices : ServiceBase<ConsentNotices>, IConsentNotice
         DateTime endedSince = EndedSince(now);
 
         List<(Guid Id, string Name, DateTime EndsAt)> connections;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -107,6 +108,7 @@ public sealed class ConsentNotices : ServiceBase<ConsentNotices>, IConsentNotice
         }
 
         string endDate = LocalDate(endsAt);
+
         if (endsAt - now <= DayOut)
         {
             return _notifier.NotifyAsync(NotificationKind.ConsentEndingSoon, $"consent-ending-day:{consent}",
@@ -115,6 +117,7 @@ public sealed class ConsentNotices : ServiceBase<ConsentNotices>, IConsentNotice
         }
 
         int days = (int)Math.Ceiling((endsAt - now).TotalDays);
+
         return _notifier.NotifyAsync(NotificationKind.ConsentEndingSoon, $"consent-ending-week:{consent}",
             $"{name} access ends in {days} days",
             $"Renew access before {endDate} to keep {name} syncing.", RenewLink, cancellationToken);

@@ -47,6 +47,7 @@ public sealed class PerformanceImage : IAsyncDisposable
     {
         int port = FreePort();
         string containerName = $"fintrack-perf-{Guid.NewGuid():N}"[..24];
+
         List<string> arguments =
         [
             "run", "-d", "--rm", "--name", containerName, "--network", "host",
@@ -66,9 +67,11 @@ public sealed class PerformanceImage : IAsyncDisposable
             "-e", $"ConnectionStrings__{FinTrackResources.Database}={app.DatabaseConnectionString}",
             image
         ];
+
         await DockerAsync(arguments, cancellationToken);
 
         PerformanceImage started = new(containerName, new Uri($"http://localhost:{port}/"));
+
         try
         {
             await started.WaitUntilAnsweringAsync(cancellationToken);
@@ -98,16 +101,22 @@ public sealed class PerformanceImage : IAsyncDisposable
                 return new NetworkStream(socket, ownsSocket: true);
             }
         });
+
         using JsonDocument stats = JsonDocument.Parse(await docker.GetStringAsync(
             $"http://docker/containers/{_containerName}/stats?stream=false&one-shot=true", cancellationToken));
+
         JsonElement root = stats.RootElement;
+
         long cpuNanoseconds = root.GetProperty("cpu_stats").GetProperty("cpu_usage").GetProperty("total_usage")
             .GetInt64();
+
         JsonElement memory = root.GetProperty("memory_stats");
+
         long inactiveFile = memory.TryGetProperty("stats", out JsonElement detail) &&
                             detail.TryGetProperty("inactive_file", out JsonElement inactive)
             ? inactive.GetInt64()
             : 0;
+
         return new ServerUsage(TimeSpan.FromMicroseconds(cpuNanoseconds / 1000.0),
             memory.GetProperty("usage").GetInt64() - inactiveFile);
     }
@@ -122,11 +131,13 @@ public sealed class PerformanceImage : IAsyncDisposable
     {
         using HttpClient http = new() { BaseAddress = Address, Timeout = TimeSpan.FromSeconds(5) };
         Stopwatch waited = Stopwatch.StartNew();
+
         while (waited.Elapsed < StartTimeout)
         {
             try
             {
                 using HttpResponseMessage response = await http.GetAsync("Account/Login", cancellationToken);
+
                 if (response.IsSuccessStatusCode)
                 {
                     return;
@@ -150,6 +161,7 @@ public sealed class PerformanceImage : IAsyncDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+
         foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
@@ -159,6 +171,7 @@ public sealed class PerformanceImage : IAsyncDisposable
         Task<string> error = docker.StandardError.ReadToEndAsync(cancellationToken);
         await docker.StandardOutput.ReadToEndAsync(cancellationToken);
         await docker.WaitForExitAsync(cancellationToken);
+
         if (docker.ExitCode != 0)
         {
             throw new InvalidOperationException($"docker {arguments[0]} failed: {await error}");
@@ -169,6 +182,7 @@ public sealed class PerformanceImage : IAsyncDisposable
     {
         using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
+
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 }

@@ -25,12 +25,14 @@ public sealed class AiConversationApiClient : IAiConversationService
     public async Task<AiConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.GetAsync(Path(id), cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.Content.ReadFromJsonAsync<AiConversation>(AiJson.Options, cancellationToken);
     }
 
@@ -40,12 +42,14 @@ public sealed class AiConversationApiClient : IAiConversationService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(Path(id), rename, AiJson.Options,
             cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }
 
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 

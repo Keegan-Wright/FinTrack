@@ -35,7 +35,8 @@ public static class DayBlindIndex
         $"day:{DateOnly.FromDateTime(ToUtc(value)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
 
     /// <summary>
-    /// <see cref="Value"/> for every day from <paramref name="from"/> to <paramref name="to"/>, a day added either side.
+    /// <see cref="Value"/> for every day from <paramref name="from"/> to <paramref name="to"/>, a day added either
+    /// side.
     /// Null when that's more than <see cref="MaxDays"/>, or the range is backwards.
     /// </summary>
     /// <param name="from">The first day.</param>

@@ -37,6 +37,7 @@ public class ChangePasswordSectionTests : ComponentTestBase
         // Arrange
         _profileService.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns(new ProfileChangeMade());
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<ChangePasswordSection> cut = Render<ChangePasswordSection>();
 
@@ -46,11 +47,14 @@ public class ChangePasswordSectionTests : ComponentTestBase
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Password changed", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _profileService.Received(1).ChangePasswordAsync(
-                Arg.Is<ChangePassword>(x => x.CurrentPassword == "old-password" && x.NewPassword == "new-placeholder-password"),
+                Arg.Is<ChangePassword>(x =>
+                    x.CurrentPassword == "old-password" && x.NewPassword == "new-placeholder-password"),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.FindAll("input").Select(static x => x.GetAttribute("value") ?? string.Empty))
                 .All().Satisfy(static x => x.IsEmpty());
         }
@@ -62,6 +66,7 @@ public class ChangePasswordSectionTests : ComponentTestBase
         // Arrange
         _profileService.ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>())
             .Returns(new ProfileChangeRefused(["Your current password isn't right"]));
+
         IRenderedComponent<ChangePasswordSection> cut = Render<ChangePasswordSection>();
 
         // Act
@@ -85,6 +90,7 @@ public class ChangePasswordSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("The passwords don't match", StringComparison.Ordinal));
+
         await _profileService.DidNotReceive()
             .ChangePasswordAsync(Arg.Any<ChangePassword>(), Arg.Any<CancellationToken>());
     }
@@ -103,6 +109,7 @@ public class ChangePasswordSectionTests : ComponentTestBase
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<ChangePasswordSection> cut, string label)
     {
         string id = cut.FindAll("label").Single(x => x.TextContent.Trim() == label).GetAttribute("for")!;
+
         return cut.Find($"#{id}");
     }
 

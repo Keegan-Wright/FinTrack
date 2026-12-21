@@ -45,7 +45,9 @@ public static class ApiHttpClientExtensions
         {
             using HttpResponseMessage response = await http.PostAsJsonAsync(path, body, ApiJson.Options,
                 cancellationToken);
+
             response.EnsureSuccessStatusCode();
+
             return await response.ReadRequiredJsonAsync<T>(cancellationToken);
         }
 
@@ -58,12 +60,14 @@ public static class ApiHttpClientExtensions
         public async Task<bool> DeleteIfFoundAsync(string path, CancellationToken cancellationToken)
         {
             using HttpResponseMessage response = await http.DeleteAsync(path, cancellationToken);
+
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 return false;
             }
 
             response.EnsureSuccessStatusCode();
+
             return true;
         }
 

@@ -54,6 +54,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
             ValuedOn = new DateOnly(2025, 1, 1),
             RemindEveryMonths = null
         }, CancellationToken);
+
         _carId = car.Id;
     }
 
@@ -93,6 +94,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
         // Assert
         AssetCostMonth march = costs.Months.Single(static x => x.Month == new DateOnly(2026, 3, 1));
         AssetCostMonth september = costs.Months.Single(static x => x.Month == new DateOnly(2026, 9, 1));
+
         using (Assert.Multiple())
         {
             await Assert.That(costs.From).IsEqualTo(new DateOnly(2025, 11, 1));
@@ -100,8 +102,10 @@ public class AssetRunningCostsTests : InfrastructureTestBase
             await Assert.That(costs.Months).Count().IsEqualTo(12);
             await Assert.That(costs.Total).IsEqualTo(410m);
             await Assert.That(march.Total).IsEqualTo(350m);
+
             await Assert.That(march.Tags.Select(static x => (x.Tag, x.Amount)))
                 .IsEquivalentTo([(AssetCosts.Untagged, 350m)]);
+
             await Assert.That(september.Tags.Select(static x => (x.Tag, x.Amount)))
                 .IsEquivalentTo([("Transport", 60m)]);
         }
@@ -113,6 +117,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
         // Arrange
         await Scenario.Do(s => s.ClassificationScenario.WithClassification("fuel-tag", Username, "Fuel"))
             .Do(s => s.TransactionScenario.WithCustomClassification("fuel", "fuel-tag"));
+
         await LinkAsync("fuel", AssetLinkKind.Cost);
 
         // Act
@@ -180,6 +185,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
         // Arrange
         await Subject().SetValueAsync(_carId, new SetAssetValue { On = new DateOnly(2026, 6, 1), Value = 7_000m },
             CancellationToken);
+
         await LinkAsync("deposit", AssetLinkKind.Value);
 
         // Act
@@ -216,6 +222,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
         await Scenario.Do(s => s.BillScenario.WithBill("insure", Username, "main", Insurance))
             .Do(s => s.TransactionScenario.WithBillPayment("insurance", "insure"))
             .Do(s => s.TransactionScenario.WithBillPayment("fuel", "insure"));
+
         await LinkAsync("fuel", AssetLinkKind.Value);
         await SaveBillAsync(_carId);
 
@@ -224,6 +231,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
 
         // Assert
         AssetCostItem payment = car.RunningCosts.Payments.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(car.RunningCosts.Total).IsEqualTo(35m);
@@ -298,6 +306,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
     {
         Guid billId = Scenario.BillMappings["insure"];
         Bill bill = await BillsSubject().GetBillAsync(billId, CancellationToken);
+
         return await BillsSubject().UpdateBillAsync(billId, new SaveBill
         {
             AccountId = bill.AccountId,
@@ -337,6 +346,7 @@ public class AssetRunningCostsTests : InfrastructureTestBase
     private BillsService BillsSubject()
     {
         FixedTimeProvider time = new(Now);
+
         return new BillsService(CurrentUserFor(Username), DbContextFactory, NullLogger<BillsService>.Instance,
             new BillSyncService(CurrentUserFor(Username), DbContextFactory, NullLogger<BillSyncService>.Instance,
                 time, TestMetrics.Unobserved), time, new AccountScope(CurrentUserFor(Username)));

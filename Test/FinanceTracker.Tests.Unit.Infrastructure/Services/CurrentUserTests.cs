@@ -25,6 +25,7 @@ public class CurrentUserTests : UnitTestBase
     {
         // Arrange
         CurrentUser subject = new();
+
         ClaimsPrincipal principal =
             new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, _userId.ToString())], "test"));
 

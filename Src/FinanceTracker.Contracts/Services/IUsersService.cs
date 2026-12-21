@@ -17,7 +17,8 @@ public interface IUsersService
     /// <summary>
     /// A one-time link for <paramref name="userId"/> to choose a new password with.
     /// </summary>
-    /// <returns>The link, null when they have no password here to reset, signing in through the identity provider.</returns>
+    /// <returns>The link, null when they have no password here to reset, signing in through the identity
+    /// provider.</returns>
     /// <exception cref="NotFoundException">There's no such user.</exception>
     Task<ResetLink?> CreateResetLinkAsync(Guid userId, CancellationToken cancellationToken);
 

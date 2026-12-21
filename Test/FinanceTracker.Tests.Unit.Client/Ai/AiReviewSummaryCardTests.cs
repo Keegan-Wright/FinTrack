@@ -32,6 +32,7 @@ public class AiReviewSummaryCardTests : ComponentTestBase
         // Arrange
         _summaryService.WriteAsync(Arg.Any<WriteReviewSummary>(), Arg.Any<CancellationToken>())
             .Returns(new AiReviewSummary { Text = "October went well.", Model = "sample-model" });
+
         IRenderedComponent<AiReviewSummaryCard> cut = RenderCard(CanChat());
 
         // Act
@@ -39,9 +40,11 @@ public class AiReviewSummaryCardTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("October went well.", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Written by sample-model");
+
             await _summaryService.Received(1).WriteAsync(
                 Arg.Is<WriteReviewSummary>(x => x.Year == 2026 && x.Month == 10 && !x.TaxYear),
                 Arg.Any<CancellationToken>());
@@ -54,6 +57,7 @@ public class AiReviewSummaryCardTests : ComponentTestBase
         // Arrange
         _summaryService.WriteAsync(Arg.Any<WriteReviewSummary>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("Busy", null, HttpStatusCode.Conflict));
+
         IRenderedComponent<AiReviewSummaryCard> cut = RenderCard(CanChat());
 
         // Act
@@ -69,6 +73,7 @@ public class AiReviewSummaryCardTests : ComponentTestBase
         // Arrange
         _summaryService.WriteAsync(Arg.Any<WriteReviewSummary>(), Arg.Any<CancellationToken>())
             .Returns(new AiReviewSummary { Text = "October went well.", Model = "sample-model" });
+
         IRenderedComponent<AiReviewSummaryCard> cut = RenderCard(CanChat());
         await cut.InvokeAsync(() => WriteButton(cut).Click());
         cut.WaitForState(() => cut.Markup.Contains("October went well.", StringComparison.Ordinal));
@@ -88,6 +93,8 @@ public class AiReviewSummaryCardTests : ComponentTestBase
     private IRenderedComponent<AiReviewSummaryCard> RenderCard(AiStatus status)
     {
         Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>()).Returns(status);
-        return Render<AiReviewSummaryCard>(p => p.Add(x => x.Year, 2026).Add(x => x.Month, 10).Add(x => x.TaxYear, false));
+
+        return Render<AiReviewSummaryCard>(p =>
+            p.Add(x => x.Year, 2026).Add(x => x.Month, 10).Add(x => x.TaxYear, false));
     }
 }

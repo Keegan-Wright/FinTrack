@@ -72,6 +72,7 @@ public class AutomationApiTests : IntegrationTestBase
 
         // Assert, the app's own jobs, other tests add theirs alongside
         List<string> scheduled = summaries.Where(x => x.Schedule is not null).Select(x => x.Function).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(scheduled).Contains("SyncAllOpenBankingDetailsAsync")
@@ -97,15 +98,19 @@ public class AutomationApiTests : IntegrationTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         bool tickerQLeft = await context.Database.SqlQueryRaw<bool>(
                 "SELECT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'ticker') AS \"Value\"")
             .SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(jobs.Single(x => x.Function == "SyncAllOpenBankingDetailsAsync").Expression)
                 .IsEqualTo("0 0 */4 * * ?");
+
             await Assert.That(jobs.Single(x => x.Function == MoveGoalsFunction).RetryIntervals)
                 .IsEquivalentTo([10], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(tickerQLeft).IsFalse();
         }
     }
@@ -153,11 +158,13 @@ public class AutomationApiTests : IntegrationTestBase
         SignedInUser admin = await RegisterAdminAsync();
         ApiSession api = ApiFor(admin);
         IAutomationService service = api.Get<IAutomationService>();
+
         AutomationCron job = (await service.GetJobsAsync(CancellationToken).ToListAsync(CancellationToken))
             .Single(x => x.Function == MoveGoalsFunction);
 
         int changes = 0;
         TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using IDisposable subscription = await api.Get<ISyncNotifications>().SubscribeToJobsAsync(function =>
         {
             if (function == MoveGoalsFunction && Interlocked.Increment(ref changes) == 2)
@@ -199,9 +206,11 @@ public class AutomationApiTests : IntegrationTestBase
 
         // Act
         DateTime? beforeSync = await service.GetLastSyncTimeAsync(CancellationToken);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.BankAccountScenario.WithSyncLog("main", SyncType.Balance, syncedAt));
+
         DateTime? afterSync = await service.GetLastSyncTimeAsync(CancellationToken);
 
         // Assert
@@ -219,6 +228,7 @@ public class AutomationApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         TaskCompletionSource synced = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using IDisposable subscription = await api.Get<ISyncNotifications>().SubscribeAsync(() =>
         {
             synced.TrySetResult();
@@ -245,6 +255,7 @@ public class AutomationApiTests : IntegrationTestBase
         ISyncNotifications notifications = api.Get<ISyncNotifications>();
         List<string> heard = [];
         TaskCompletionSource synced = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using IDisposable started = await notifications.SubscribeToSyncStartsAsync(() =>
         {
             lock (heard)
@@ -254,6 +265,7 @@ public class AutomationApiTests : IntegrationTestBase
 
             return Task.CompletedTask;
         }, CancellationToken);
+
         using IDisposable finished = await notifications.SubscribeAsync(() =>
         {
             lock (heard)
@@ -270,6 +282,7 @@ public class AutomationApiTests : IntegrationTestBase
 
         // Assert
         await synced.Task.WaitAsync(TestTimeouts.Job, CancellationToken);
+
         await Assert.That(heard).IsEquivalentTo(["started", "finished"],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
@@ -283,8 +296,10 @@ public class AutomationApiTests : IntegrationTestBase
         while (true)
         {
             AutomationRunPage page = await service.GetRunsAsync(function, page: 0, pageSize: 25, timeout.Token);
+
             AutomationRun? run =
                 page.Runs.FirstOrDefault(x => x is { IsManual: true, Status: AutomationRunStatus.Done });
+
             if (run is not null)
             {
                 return run;

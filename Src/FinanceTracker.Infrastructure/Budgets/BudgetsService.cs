@@ -63,6 +63,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     {
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+
         return BudgetCalculator.MonthOf(today, calendar);
     }
 
@@ -124,6 +125,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         PayPeriod period = calendar.Named(target.Year, target.Month);
         bool isCurrent = target == BudgetCalculator.MonthOf(today, calendar);
+
         List<DomainBudgetMove> movesThisMonth = moves
             .Where(x => x.Month == target)
             .OrderByDescending(static x => x.Created)
@@ -157,6 +159,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+
         List<VisibleItem<DomainBudget>> oneOffs = (await VisibleAsync(context, cancellationToken))
             .Where(static x => x.Item.IsOneOff)
             .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x.Item, justMe, x.IsOwn))
@@ -165,14 +168,17 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, oneOffs, cancellationToken);
+
         Dictionary<Guid, BudgetSpending> spending =
             await SpendingAsync(context, oneOffs, sharing, budgets => DaysCounted(budgets, today), cancellationToken);
 
         Dictionary<Guid, ContractSavingsGoal> goals = await GoalsForAsync(oneOffs, cancellationToken);
         List<OneOffBudgetStatus> statuses = [];
+
         foreach (VisibleItem<DomainBudget> oneOff in oneOffs)
         {
             BudgetSpending spent = spending[oneOff.Item.Id];
+
             OneOffBudgetResult result = BudgetCalculator.ForOneOff(oneOff.Item, spent.Transactions, timeZone, today,
                 spent.ShownCopies);
 
@@ -205,6 +211,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<VisibleItem<DomainBudget>> budgets = (await VisibleAsync(context, cancellationToken))
             .Where(x => x.Item.IsOneOff == oneOff)
             .ToList();
+
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         Dictionary<Guid, BudgetSharing> sharing = await SharingAsync(context, budgets, cancellationToken);
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
@@ -255,6 +262,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
 
         Dictionary<Guid, string> accounts = await AccountLabelsAsync(context, UserId, cancellationToken);
+
         if (budget.AccountIds.Exists(x => !accounts.ContainsKey(x)))
         {
             throw new DomainRuleException("A budget can only cover accounts the user sees.");
@@ -264,6 +272,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         DomainBudget newBudget = NewBudget(budget, currentMonth);
         newBudget.CountTransfersOut(budget.CountsTransfersOut && budget.AccountIds.Count > 0);
+
         await HouseholdBelonging.BelongToAsync(context, newBudget, UserId, budget.BelongsToHouseholdMemberId,
             cancellationToken);
 
@@ -274,6 +283,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Logger.LogChanged(UserId, "created", "budget", newBudget.Id);
 
         BudgetSharing sharing = new(null, true, false, [], [], NamesOf(newBudget.AccountIds, accounts), []);
+
         return BudgetMapper.ToContract(newBudget, currentMonth, sharing);
     }
 
@@ -325,6 +335,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         Dictionary<Guid, BudgetSharing> sharing =
             await SharingAsync(context, [visible with { Item = updated }], cancellationToken);
+
         return BudgetMapper.ToContract(updated, currentMonth, sharing[id]);
     }
 
@@ -360,13 +371,16 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         {
             updated.ChangeRolloverMode(BudgetMapper.ToDomain(budget.RolloverMode));
             updated.ChangeLimit(budget.MonthlyLimit, currentMonth);
+
             return;
         }
 
         OneOffBudgetDetails details = BudgetMapper.ToDomain(budget.OneOff);
+
         if (hasEnded)
         {
             OneOffBudgetDetails ended = updated.OneOff!;
+
             details = new OneOffBudgetDetails(ended.StartsOn, ended.EndsOn, ended.CountsFrom, details.Total,
                 ended.KeepsOutOfMonthly);
         }
@@ -393,18 +407,21 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         }
 
         DateOnly today = _timeProvider.Today;
+
         if (save.CreateSavingsGoal)
         {
             await SavingsGoalNames.EnsureFreeAsync(context, UserId, budget.Name, null, cancellationToken);
             DomainSavingsGoal created = NewGoalFor(budget, budget.OneOff, today);
             context.SavingsGoals.Add(created);
             budget.LinkSavingsGoal(created, today);
+
             return;
         }
 
         if (save.SavingsGoalId is not { } goalId)
         {
             budget.UnlinkSavingsGoal();
+
             return;
         }
 
@@ -415,6 +432,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<DomainBudget> savedForInIt = await context.Budgets.OwnedBy(UserId).AsNoTracking()
             .Where(x => x.SavingsGoalId == goalId && x.Id != budget.Id)
             .ToListAsync(cancellationToken);
+
         if (today < budget.OneOff.StartsOn && savedForInIt.Exists(x => today < x.OneOff!.StartsOn))
         {
             throw new DomainRuleException("This goal already saves for another one-off budget.");
@@ -433,6 +451,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     private DomainSavingsGoal NewGoalFor(DomainBudget budget, OneOffBudgetDetails oneOff, DateOnly today)
     {
         decimal monthly = 0;
+
         if (today < oneOff.StartsOn)
         {
             monthly = YearlyCostCalculator.SetAside(oneOff.Total, 0, today, oneOff.StartsOn);
@@ -458,6 +477,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         DomainSavingsGoal goal = await context.SavingsGoals.OwnedBy(budget.UserId)
             .SingleAsync(x => x.Id == goalId, cancellationToken);
+
         budget.LinkSavingsGoal(goal, _timeProvider.Today);
     }
 
@@ -475,6 +495,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         {
             await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, save.Name,
                 cancellationToken);
+
             return;
         }
 
@@ -556,6 +577,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         // Only this month, the months before stay as they were
         BudgetMonth currentMonth = await CurrentMonthAsync(context, cancellationToken);
+
         if (from.Item.FirstMonth > currentMonth || to.Item.FirstMonth > currentMonth)
         {
             throw new DomainRuleException("Money can only be moved between budgets that have started.");
@@ -604,6 +626,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         DomainBudget budget = await context.Budgets.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "budget", cancellationToken);
+
         context.Budgets.Remove(budget);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "budget", id);
@@ -634,7 +657,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     /// <param name="moves">The moves.</param>
     /// <param name="visible">Every budget the user sees.</param>
     /// <param name="currentMonth">The current month, the only one whose moves can be undone.</param>
-    /// <param name="isCurrent">Whether the moves can be from the current month, false for an earlier or later one's.</param>
+    /// <param name="isCurrent">Whether the moves can be from the current month, false for an earlier or later
+    /// one's.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<List<BudgetMove>> MovesToContractAsync(FinanceTrackerContext context,
         List<DomainBudgetMove> moves, List<VisibleItem<DomainBudget>> visible, BudgetMonth currentMonth,
@@ -643,6 +667,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, VisibleItem<DomainBudget>> byId = visible.ToDictionary(static x => x.Item.Id);
         List<Guid> others = moves.Select(static x => x.UserId).Where(x => x != UserId).Distinct().ToList();
         Dictionary<Guid, string> names = [];
+
         if (others.Count > 0)
         {
             names = (await context.Users.AsNoTracking()
@@ -720,6 +745,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     private static VisibleItem<DomainBudget> ChangeableIn(List<VisibleItem<DomainBudget>> visible, Guid budgetId)
     {
         VisibleItem<DomainBudget>? budget = visible.SingleOrDefault(x => x.Item.Id == budgetId);
+
         if (budget is null || !budget.CanChange)
         {
             throw new NotFoundException($"No budget {budgetId} the user can see or change was found.");
@@ -741,6 +767,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     {
         // The days either side can be in two ranges, so each transaction is kept once
         Dictionary<Guid, BankTransaction> transactions = [];
+
         foreach (DaysToLoad range in days)
         {
             DateTime from = range.Start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
@@ -788,6 +815,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     private static List<DaysToLoad> DaysCounted(List<DomainBudget> oneOffs, DateOnly today)
     {
         List<DaysToLoad> days = [];
+
         foreach (OneOffBudgetDetails oneOff in oneOffs.Select(static x => x.OneOff!).OrderBy(static x => x.CountsFrom))
         {
             if (oneOff.CountsFrom > today)
@@ -796,6 +824,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             }
 
             DateOnly end = oneOff.EndsOn < today ? oneOff.EndsOn : today;
+
             if (days.Count == 0 || oneOff.CountsFrom > days[^1].End)
             {
                 days.Add(new DaysToLoad(oneOff.CountsFrom, end));
@@ -821,6 +850,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     private static BudgetMonth FirstMonthNeeded(List<DomainBudget> running, BudgetMonth target)
     {
         BudgetMonth first = target;
+
         foreach (DomainBudget budget in running)
         {
             if (budget.RolloverMode != DomainRolloverMode.None && budget.FirstMonth < first)
@@ -859,10 +889,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .Where(x => CountsOwnSpendingOnly(x.Item, sharing[x.Item.Id]))
             .Select(static x => x.Item)
             .ToList();
+
         if (ownOnly.Count > 0)
         {
             List<BankTransaction> own = await LoadTransactionsAsync(context, OwnTransactions(context),
                 daysFor(ownOnly), cancellationToken);
+
             foreach (DomainBudget budget in ownOnly)
             {
                 spending[budget.Id] = new BudgetSpending(own, new Dictionary<Guid, Guid>());
@@ -870,14 +902,18 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         }
 
         foreach (IGrouping<Guid, DomainBudget> owner in running
+
                      .Where(x => !CountsOwnSpendingOnly(x.Item, sharing[x.Item.Id]))
                      .Select(static x => x.Item)
                      .GroupBy(static x => x.UserId))
         {
             AccountsInView ownersView = await AccountScope.ResolveAllForAsync(context, owner.Key, cancellationToken);
+
             List<DomainBudget> budgets = owner.ToList();
+
             List<BankTransaction> inView = await LoadTransactionsAsync(context,
                 context.BankTransactions.InView(ownersView), daysFor(budgets), cancellationToken);
+
             foreach (DomainBudget budget in budgets)
             {
                 spending[budget.Id] = new BudgetSpending(inView, ownersView.FillingAccounts);
@@ -918,6 +954,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     {
         VisibleItem<DomainBudget>? budget = (await VisibleAsync(context, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (budget is null || (mustChange && !budget.CanChange))
         {
             throw new NotFoundException($"No budget {id} the user can see or change was found.");
@@ -938,6 +975,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     {
         Dictionary<Guid, Dictionary<Guid, string>> labelsByOwner = [];
         Dictionary<Guid, BudgetSharing> sharing = [];
+
         foreach (VisibleItem<DomainBudget> budget in budgets)
         {
             Dictionary<Guid, string> accountNames =
@@ -947,16 +985,20 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             {
                 bool shared = await SharedChosenItems.IsSharedAsync(context, UserId, ShareItemType.Budget,
                     budget.Item.Id, cancellationToken);
+
                 sharing[budget.Item.Id] = new BudgetSharing(null, true, shared, [], [], accountNames, []);
                 continue;
             }
 
             List<Guid> tagIds = budget.Item.TagIds.ToList();
+
             Dictionary<Guid, string> tagNames = await context.CustomClassifications.AsNoTracking()
                 .Where(x => tagIds.Contains(x.Id))
                 .ToDictionaryAsync(static x => x.Id, static x => x.Tag, cancellationToken);
+
             Dictionary<Guid, string> choices = [];
             Dictionary<Guid, string> accountChoices = [];
+
             if (budget.CanChange)
             {
                 choices = await TagChoicesAsync(context, budget.Item, cancellationToken);
@@ -989,9 +1031,11 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         Dictionary<Guid, string> owners =
             await LabelsOfAsync(context, budget.UserId, labelsByOwner, cancellationToken);
+
         Dictionary<Guid, string> users = await LabelsOfAsync(context, UserId, labelsByOwner, cancellationToken);
 
         Dictionary<Guid, string> names = [];
+
         foreach (Guid accountId in budget.AccountIds.Where(owners.ContainsKey))
         {
             names[accountId] = users.GetValueOrDefault(accountId, SharedRules.PrivateAccountName);
@@ -1013,6 +1057,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         CancellationToken cancellationToken)
     {
         Dictionary<Guid, string> users = await LabelsOfAsync(context, UserId, labelsByOwner, cancellationToken);
+
         Dictionary<Guid, string> owners =
             await LabelsOfAsync(context, budget.UserId, labelsByOwner, cancellationToken);
 
@@ -1040,13 +1085,16 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         VisibleItem<DomainBudget> visible, CancellationToken cancellationToken)
     {
         HashSet<Guid> choices = [.. visible.Item.AccountIds];
+
         if (visible.IsOwn)
         {
             choices.UnionWith((await AccountLabelsAsync(context, UserId, cancellationToken)).Keys);
+
             return choices;
         }
 
         choices.UnionWith((await AccountChoicesAsync(context, visible.Item, [], cancellationToken)).Keys);
+
         return choices;
     }
 
@@ -1080,6 +1128,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Guid userId, CancellationToken cancellationToken)
     {
         AccountsInView view = await AccountScope.ResolveAllForAsync(context, userId, cancellationToken);
+
         return await view.LabelsAsync(context, cancellationToken);
     }
 
@@ -1103,6 +1152,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     {
         Guid ownerId = budget.UserId;
         List<Guid> onIt = budget.TagIds.ToList();
+
         IQueryable<Guid> shared = context.ChosenSharesWith(UserId, ShareItemType.Classification)
             .Select(static x => x.ItemId);
 
@@ -1125,10 +1175,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         {
             List<Guid> own = await context.CustomClassifications.OwnedBy(UserId).Select(static x => x.Id)
                 .ToListAsync(cancellationToken);
+
             return own.ToHashSet();
         }
 
         Dictionary<Guid, string> shared = await TagChoicesAsync(context, visible.Item, cancellationToken);
+
         return shared.Keys.ToHashSet();
     }
 

@@ -51,6 +51,7 @@ public class ReviewPairRowTests : ComponentTestBase
     {
         // Arrange
         TransferAction? chosen = null;
+
         IRenderedComponent<ReviewPairRow> cut = Render<ReviewPairRow>(p => p
             .Add(x => x.Pair, new ReviewPair(Transaction("To savings", "Current", -20m), null))
             .Add(x => x.OnDecide, (TransferAction action) => chosen = action));

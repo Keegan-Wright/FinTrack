@@ -24,7 +24,9 @@ public sealed class AiApiClient : IAiService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(AiRoutes.OptIn, change, AiJson.Options,
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return (await response.Content.ReadFromJsonAsync<AiStatus>(AiJson.Options, cancellationToken))!;
     }
 }

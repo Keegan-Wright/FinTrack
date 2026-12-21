@@ -77,6 +77,7 @@ internal static class PlaidMappings
         public AccountBalance? ToBalance(DateTime now)
         {
             PlaidBalances balances = account.Balances;
+
             if (balances.Current is null && balances.Available is null)
             {
                 return null;
@@ -119,9 +120,11 @@ internal static class PlaidMappings
         PlaidPersonalFinanceCategory? category = transaction.PersonalFinanceCategory;
 
         List<string> classifications = [];
+
         if (category is not null)
         {
             classifications.Add(category.Primary);
+
             if (!string.IsNullOrWhiteSpace(category.Detailed))
             {
                 classifications.Add(category.Detailed);

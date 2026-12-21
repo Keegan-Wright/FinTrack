@@ -29,6 +29,7 @@ public sealed partial class BackupFolder : IBackupFolder
     {
         _folder = storageSettings.Folder
                   ?? throw new InvalidOperationException("Scheduled backups are off, there's no backup folder.");
+
         _timeProvider = timeProvider;
     }
 
@@ -41,6 +42,7 @@ public sealed partial class BackupFolder : IBackupFolder
         }
 
         List<BackupFile> backups = [];
+
         foreach (FileInfo file in new DirectoryInfo(_folder).EnumerateFiles($"{Prefix}*{Extension}"))
         {
             if (TryMadeAt(file.Name, out DateTime madeAt))
@@ -61,6 +63,7 @@ public sealed partial class BackupFolder : IBackupFolder
         }
 
         FolderBackup? newest = null;
+
         foreach (FileInfo file in new DirectoryInfo(_folder).EnumerateFiles($"{Prefix}*{Extension}"))
         {
             if (!TryMadeAt(file.Name, out DateTime madeAt))
@@ -82,7 +85,9 @@ public sealed partial class BackupFolder : IBackupFolder
     {
         string name = string.Create(CultureInfo.InvariantCulture, $"{Prefix}{madeAt.ToString(TimeFormat,
             CultureInfo.InvariantCulture)}{Extension}");
+
         string finished = Path.Combine(_folder, name);
+
         return new BackupPaths(finished + UnfinishedExtension, finished);
     }
 
@@ -95,6 +100,7 @@ public sealed partial class BackupFolder : IBackupFolder
         }
 
         int removed = 0;
+
         foreach (string file in Directory.EnumerateFiles(_folder, $"{Prefix}*{Extension}{UnfinishedExtension}"))
         {
             File.Delete(file);
@@ -110,6 +116,7 @@ public sealed partial class BackupFolder : IBackupFolder
         ArgumentOutOfRangeException.ThrowIfLessThan(keep, 1);
 
         int removed = 0;
+
         foreach (BackupFile backup in List().Skip(keep))
         {
             File.Delete(Path.Combine(_folder, backup.Name));
@@ -128,6 +135,7 @@ public sealed partial class BackupFolder : IBackupFolder
     {
         madeAt = default;
         Match match = BackupName().Match(name);
+
         return match.Success && DateTime.TryParseExact(match.Groups["time"].Value, TimeFormat,
             CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
             out madeAt);

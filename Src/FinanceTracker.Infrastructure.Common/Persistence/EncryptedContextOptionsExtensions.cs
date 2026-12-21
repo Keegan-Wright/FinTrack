@@ -27,6 +27,7 @@ public static class EncryptedContextOptionsExtensions
 #pragma warning disable EF1001 // See RowIntegrityQueryCompiler
             optionsBuilder.ReplaceService<IQueryCompiler, RowIntegrityQueryCompiler>();
 #pragma warning restore EF1001
+
             return optionsBuilder;
         }
     }

@@ -74,6 +74,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
         {
             await Assert.That((await LoadAsync("alex-out")).Transfer!.PartnerTransactionId).IsNull();
             await Assert.That((await LoadAsync("joint-in")).Transfer!.PartnerTransactionId).IsNull();
+
             await Assert.That((await LoadAsync("joint-in")).Transfer!.Reason)
                 .IsEqualTo(TransferReason.BankTransferLabel);
         }
@@ -91,6 +92,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
         // Assert
         BankTransaction outgoing = await LoadAsync("alex-out");
         BankTransaction incoming = await LoadAsync("joint-in");
+
         using (Assert.Multiple())
         {
             await Assert.That(outgoing.Transfer!.Decision).IsEqualTo(TransferDecision.Transfer);
@@ -115,6 +117,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
         // Assert
         Transaction alexsOwn = asAlex.Single(x => x.TransactionId == Id("alex-out"));
         Transaction intoJoint = asAlex.Single(x => x.TransactionId == Id("joint-in"));
+
         using (Assert.Multiple())
         {
             await Assert.That(alexsOwn.Transfer!.PartnerAccountName).IsEqualTo("Joint");
@@ -156,6 +159,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
         // Arrange
         await SeedPaymentAsync(labelled: false);
         await ShareJointAsync();
+
         List<Transaction> samToReview = await Transfers(Sam).GetTransfersToReviewAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -167,6 +171,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
         {
             await Assert.That(samToReview.Select(static x => x.Transfer!.PartnerOwnerName ?? string.Empty))
                 .IsEquivalentTo(["Alex Smith"]);
+
             await Assert.That((await LoadAsync("joint-in")).Transfer!.Decision).IsEqualTo(TransferDecision.Transfer);
             await Assert.That(await Transfers(Sam).GetReviewCountAsync(CancellationToken)).IsEqualTo(0);
         }
@@ -248,6 +253,7 @@ public class CrossLinkTransfersTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Id(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

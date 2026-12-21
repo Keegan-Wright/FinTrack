@@ -37,14 +37,18 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     {
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new Budget { Id = FoodId, Name = "Food" } }.ToAsyncEnumerable());
+
         _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview
             {
                 Budgets = [new BudgetStatus { BudgetId = FoodId, Name = "Food", Limit = 350m, CarriedIn = 50m }]
             });
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
@@ -64,6 +68,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             await Assert.That(allocation.IsSetUp).IsFalse();
             await Assert.That(allocation.AccountId).IsEqualTo(Guid.Empty);
             await Assert.That(allocation.Payday).IsNull();
+
             await Assert.That(allocation.Lines.Select(static x => (x.Kind, x.TargetId))).IsEquivalentTo(
                 [(AllocationLineKind.Budget, (Guid?)FoodId), (AllocationLineKind.Remainder, null)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -82,16 +87,20 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
 
         // Assert, food 350 less the 50 carried in, the rest left
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(allocation.IsSetUp).IsFalse();
             await Assert.That(allocation.AccountId).IsEqualTo(Scenario.AccountMappings["main"]);
             await Assert.That(allocation.Basis).IsEqualTo(AllocationBasis.Pay);
             await Assert.That(allocation.Payday!.Amount).IsEqualTo(2_400m);
+
             await Assert.That(allocation.Payday.Lines.Select(static x => x.Given))
                 .IsEquivalentTo([300m, 2_100m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(allocation.Payday.Lines.Select(static x => x.LineId))
                 .IsEquivalentTo(allocation.Lines.Select(static x => x.Id));
+
             await Assert.That(await context.PaydayAllocations.AnyAsync(CancellationToken)).IsFalse();
         }
     }
@@ -108,6 +117,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         await SyncPayAsync();
         DateOnly startsOn = new(2026, 10, 1);
         Guid fundId = Guid.NewGuid();
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new SavingsGoal
@@ -116,6 +126,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
                 TargetDate = startsOn.AddYears(stillAimedAtIt ? 0 : 1).ToDateTime(TimeOnly.MinValue)
             }
         }.ToAsyncEnumerable());
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new OneOffBudgetStatus
@@ -140,6 +151,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         await SeedAsync().Do(s => s.BankAccountScenario.WithAccount("saver", "bank"));
         Guid saverId = Scenario.AccountMappings["saver"];
         Guid holidayId = Guid.NewGuid();
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new SavingsGoal { Id = holidayId, Name = "Holiday", AccountId = saverId }
@@ -153,6 +165,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         {
             await Assert.That(choices.Accounts.Select(static x => x.Id))
                 .IsEquivalentTo([Scenario.AccountMappings["main"], saverId]);
+
             await Assert.That(choices.Budgets.Select(static x => x.Name)).IsEquivalentTo(["Food"]);
             await Assert.That(choices.SavingsGoals.Single().AccountId).IsEqualTo(saverId);
             await Assert.That(choices.Debts).IsEmpty();
@@ -178,14 +191,17 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
 
         // Assert, bills 500, food 350 less the 50 carried in, the rest left over
         AllocatedPayday payday = allocation.Payday!;
+
         using (Assert.Multiple())
         {
             await Assert.That(allocation.IsSetUp).IsTrue();
             await Assert.That(allocation.Lines.All(static x => x.Id != Guid.Empty)).IsTrue();
             await Assert.That(payday.Amount).IsEqualTo(2_400m);
             await Assert.That(payday.IsExpected).IsFalse();
+
             await Assert.That(payday.Lines.Select(static x => x.Given))
                 .IsEquivalentTo([500m, 300m, 1_600m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(payday.Lines[1].Name).IsEqualTo("Food");
             await Assert.That(payday.Left).IsEqualTo(0m);
             await Assert.That(payday.PayDay).IsEqualTo(new DateOnly(2026, 11, 1));
@@ -200,11 +216,13 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         await SeedAsync();
         Guid accountId = Scenario.AccountMappings["main"];
         PaydayAllocationService subject = BuildSubject();
+
         YourPaydayAllocation first = await subject.SaveAllocationAsync(new SavePaydayAllocation
         {
             AccountId = accountId, Basis = AllocationBasis.FixedAmount, FixedAmount = 1_000m,
             Lines = [BudgetLine(FoodId)]
         }, CancellationToken);
+
         Guid foodLineId = first.Lines[0].Id;
 
         // Act
@@ -216,6 +234,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.PaydayAllocations.CountAsync(CancellationToken)).IsEqualTo(1);
@@ -232,6 +251,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         await SeedAsync();
         PaydayAllocationLine full = BudgetLine(FoodId);
         full.FullLimit = true;
+
         await BuildSubject().SaveAllocationAsync(new SavePaydayAllocation
         {
             AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.FixedAmount, FixedAmount = 1_000m,
@@ -285,16 +305,20 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         // Arrange, two budget lines saved, then both budgets gone
         await SeedAsync();
         Guid birthdaysId = Guid.NewGuid();
+
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new Budget { Id = FoodId, Name = "Food" }, new Budget { Id = birthdaysId, Name = "Birthdays" }
         }.ToAsyncEnumerable());
+
         PaydayAllocationService subject = BuildSubject();
+
         YourPaydayAllocation first = await subject.SaveAllocationAsync(new SavePaydayAllocation
         {
             AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay,
             Lines = [BudgetLine(FoodId), BudgetLine(birthdaysId)]
         }, CancellationToken);
+
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Budget>());
 
@@ -315,6 +339,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync();
         PaydayAllocationService subject = BuildSubject();
+
         await subject.SaveAllocationAsync(new SavePaydayAllocation
         {
             AccountId = Scenario.AccountMappings["main"], Basis = AllocationBasis.Pay, Lines = [BudgetLine(FoodId)]
@@ -372,6 +397,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         // Arrange, 2,400 pay and 100 more on payday, 30 October
         await SeedWithPayAsync()
             .Do(s => s.TransactionScenario.WithTransaction("gift", "main", Pay("A FRIEND", 100m, 10, 30)));
+
         await SyncPayAsync();
         await SaveAsync(AllocationBasis.AllMoneyIn);
 
@@ -393,6 +419,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         await SeedMovedInAsync()
             .Do(s => s.TransactionScenario.WithTransaction("this-month", "main", Pay("FROM JOINT", 1_800m, 11, 2)))
             .Do(s => s.TransactionScenario.WithTransaction("refund", "main", Pay("SHOP REFUND", 50m, 11, 3)));
+
         await MovedInFromJointAsync("this-month");
         await SaveMovedInAsync();
 
@@ -415,6 +442,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         // Arrange
         await SeedMovedInAsync()
             .Do(s => s.TransactionScenario.WithTransaction("last-month", "main", Pay("FROM JOINT", 1_700m, 10, 3)));
+
         await MovedInFromJointAsync("last-month");
         await SaveMovedInAsync();
 
@@ -460,6 +488,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(deleted).IsTrue();
@@ -491,10 +520,13 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings[transaction];
+
         BankTransaction movedIn = await context.BankTransactions.SingleAsync(x => x.Id == transactionId,
             CancellationToken);
+
         movedIn.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, partnerTransactionId: null,
             Scenario.AccountMappings["joint"], Now));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -506,7 +538,8 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
                 [
                     new BillStatus
                     {
-                        Bill = new Bill { Name = "Rent", Payee = "LANDLORD", AccountId = accountId, AccountName = "Main" },
+                        Bill = new Bill { Name = "Rent", Payee = "LANDLORD", AccountId = accountId,
+                            AccountName = "Main" },
                         Periods = [new BillPeriod { Due = due, Expected = expected }]
                     }
                 ]

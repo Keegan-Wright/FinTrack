@@ -71,7 +71,7 @@ public class FilterTransactions
     public IReadOnlyList<Guid>? DebtIds { get; init; } = [];
 
     /// <summary>
-    /// Only transactions counting towards one of these savings goals: those on its account, or with one of its tags
+    /// Only transactions counting towards one of these savings goals. Those on its account, or with one of its tags
     /// from the day it tracks from.
     /// </summary>
     [Description("Only transactions counting towards one of these savings goals")]

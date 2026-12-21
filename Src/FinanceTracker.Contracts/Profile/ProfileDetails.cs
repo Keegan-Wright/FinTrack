@@ -39,7 +39,7 @@ public sealed class ProfileDetails
     public required bool MailAvailable { get; init; }
 
     /// <summary>
-    /// Whether the user should be asked to confirm their email: there's one to confirm and a way to send the link.
+    /// Whether the user should be asked to confirm their email. There's one to confirm and a way to send the link.
     /// </summary>
     public bool NeedsConfirming => MailAvailable && Email is not null && !EmailConfirmed;
 }

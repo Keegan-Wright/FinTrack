@@ -61,6 +61,7 @@
     {
         FluentValidation.Results.ValidationResult result =
             Validator.Validate(new RenamePlace { Place = Place.Name, Name = name ?? string.Empty });
+
         return result.Errors.FirstOrDefault()?.ErrorMessage;
     }
 
@@ -70,6 +71,7 @@
     private async Task<string?> BuildResponse()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid || _name is null)
         {
             return null;

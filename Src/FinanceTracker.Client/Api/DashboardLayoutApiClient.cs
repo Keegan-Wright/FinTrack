@@ -29,7 +29,9 @@ public sealed class DashboardLayoutApiClient : IDashboardLayoutService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(ApiRoutes.DashboardLayout, layout,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<DashboardCards>(cancellationToken);
     }
 

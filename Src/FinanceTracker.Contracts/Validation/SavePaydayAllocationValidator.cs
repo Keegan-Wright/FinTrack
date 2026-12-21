@@ -36,6 +36,7 @@ public class SavePaydayAllocationValidator : AbstractValidator<SavePaydayAllocat
             .NotNull().WithMessage("Choose another account the money is moved in from")
             .NotEqual(x => x.AccountId).WithMessage("Choose another account the money is moved in from")
             .When(static x => x.Basis == AllocationBasis.MovedIn);
+
         RuleFor(x => x.Lines)
             .Must(static x => x.Count <= MaximumLines)
             .WithMessage($"An allocation can have at most {MaximumLines} lines");

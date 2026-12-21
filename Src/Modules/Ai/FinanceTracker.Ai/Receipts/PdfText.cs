@@ -27,12 +27,14 @@ internal static class PdfText
         {
             using PdfDocument document = PdfDocument.Open(content);
             StringBuilder text = new();
+
             foreach (Page page in document.GetPages().Take(MaxPages))
             {
                 text.AppendLine(ContentOrderTextExtractor.GetText(page));
             }
 
             string read = text.ToString().Trim();
+
             return read.Length == 0 ? null : read;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

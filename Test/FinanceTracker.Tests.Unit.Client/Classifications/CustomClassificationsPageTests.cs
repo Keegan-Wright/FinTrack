@@ -38,8 +38,10 @@ public class CustomClassificationsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         Services.AddScoped<IValidator<AddClassifications>, AddClassificationsRequestValidator>();
+
         _classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { _holiday, _kids, _trips, _gifts }.ToAsyncEnumerable());
+
         Services.AddSingleton(_classificationService);
     }
 
@@ -48,6 +50,7 @@ public class CustomClassificationsPageTests : ComponentTestBase
     {
         // Arrange
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
@@ -73,17 +76,22 @@ public class CustomClassificationsPageTests : ComponentTestBase
             {
                 ClassificationId = _holiday.ClassificationId, Tag = "Holiday", Group = TagGroup.Want
             });
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
         // Act
         await GroupSelect(cut, "Holiday").MouseDownAsync(new MouseEventArgs());
+
         IReadOnlyList<string> offered = popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         await popovers.FindAll(".mud-popover-open .mud-list-item").Single(static x => x.TextContent.Trim() == "Want")
             .ClickAsync(new MouseEventArgs());
+
         snackbars.WaitForState(() => snackbars.Markup.Contains("is a want now"));
 
         // Assert
@@ -91,8 +99,10 @@ public class CustomClassificationsPageTests : ComponentTestBase
         {
             await Assert.That(offered).IsEquivalentTo(["Need", "Want", "Savings"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await _classificationService.Received(1).ChangeTagGroupAsync(_holiday.ClassificationId,
                 Arg.Is<ChangeTagGroup>(static x => x.Group == TagGroup.Want), Arg.Any<CancellationToken>());
+
             await Assert.That(snackbars.Markup).Contains("\"Holiday\" is a want now");
         }
     }
@@ -104,13 +114,16 @@ public class CustomClassificationsPageTests : ComponentTestBase
         _classificationService.ChangeTagGroupAsync(_holiday.ClassificationId, Arg.Any<ChangeTagGroup>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
         // Act
         await GroupSelect(cut, "Holiday").MouseDownAsync(new MouseEventArgs());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(static x => x.TextContent.Trim() == "Need").ClickAsync(new MouseEventArgs());
 
@@ -127,6 +140,7 @@ public class CustomClassificationsPageTests : ComponentTestBase
 
         // Assert
         IElement gifts = Row(cut, "Gifts");
+
         using (Assert.Multiple())
         {
             await Assert.That(gifts.QuerySelector(".mud-select")).IsNull();
@@ -142,8 +156,10 @@ public class CustomClassificationsPageTests : ComponentTestBase
         _classificationService.RenameCustomClassificationAsync(_holiday.ClassificationId,
                 Arg.Any<RenameClassification>(), Arg.Any<CancellationToken>())
             .Returns(new Classification { ClassificationId = _holiday.ClassificationId, Tag = "Travel" });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
@@ -160,8 +176,10 @@ public class CustomClassificationsPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(shown).IsEqualTo("Holiday");
+
             await _classificationService.Received(1).RenameCustomClassificationAsync(_holiday.ClassificationId,
                 Arg.Is<RenameClassification>(x => x.Tag == "Travel"), Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("Travel");
         }
     }
@@ -173,9 +191,11 @@ public class CustomClassificationsPageTests : ComponentTestBase
         _classificationService.RenameCustomClassificationAsync(_holiday.ClassificationId,
                 Arg.Any<RenameClassification>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new NameTakenException(NameTakenException.Tag, "Kids"));
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
@@ -199,6 +219,7 @@ public class CustomClassificationsPageTests : ComponentTestBase
         // Arrange
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 
@@ -212,6 +233,7 @@ public class CustomClassificationsPageTests : ComponentTestBase
         {
             await _classificationService.Received(1)
                 .RemoveCustomClassificationAsync(_kids.ClassificationId, Arg.Any<CancellationToken>());
+
             await Assert.That(cut.FindAll("[aria-label='Actions for Kids']")).IsEmpty();
         }
     }
@@ -222,6 +244,7 @@ public class CustomClassificationsPageTests : ComponentTestBase
         // Arrange
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<CustomClassifications> cut =
             Render<CustomClassifications>(p => p.AddCascadingValue(_applicationState));
 

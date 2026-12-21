@@ -11,6 +11,7 @@ public class WebhookSignatureTests
     {
         // Arrange
         byte[] body = """{"id":"1"}"""u8.ToArray();
+
         string expected = Convert.ToHexStringLower(
             HMACSHA256.HashData("secret"u8.ToArray(), Encoding.UTF8.GetBytes("""1762506000.{"id":"1"}""")));
 

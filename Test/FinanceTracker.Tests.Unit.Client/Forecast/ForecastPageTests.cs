@@ -29,12 +29,16 @@ public class ForecastPageTests : ComponentTestBase
         Services.AddSingleton(_scenariosService);
         Services.AddSingleton(_savingsGoalsService);
         Services.AddSingleton(_debtsService);
+
         _scenariosService.GetScenariosAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<ForecastScenario>());
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.SavingsGoals.SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.Debts.Debt>());
+
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(Forecasts.Spring());
     }
 
@@ -53,8 +57,10 @@ public class ForecastPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("£12.50");
             await Assert.That(cut.Markup).Contains("A day until payday on Wed 18 Mar");
             await Assert.That(cut.Markup).Contains("On Mon 16 Mar, savings left out");
+
             await Assert.That(DayHeadings(cut)).IsEquivalentTo(["Sun 15 Mar", "Mon 16 Mar"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.Markup).DoesNotContain("below £0.00");
         }
     }
@@ -81,6 +87,7 @@ public class ForecastPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         CashFlowForecast forecast = Forecasts.Spring();
+
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
         {
             Accounts = forecast.Accounts, Days = forecast.Days, NextPayday = forecast.NextPayday,
@@ -92,7 +99,8 @@ public class ForecastPageTests : ComponentTestBase
 
         // Assert
         await Assert.That(cut.Find(".mud-alert").TextContent)
-            .Contains("Your spending accounts are forecast to go below £0.00 on Mon 16 Mar, before payday on Wed 18 Mar.");
+            .Contains("Your spending accounts are forecast to go below £0.00 on Mon 16 Mar, " +
+                      "before payday on Wed 18 Mar.");
     }
 
     [Test]
@@ -113,18 +121,23 @@ public class ForecastPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _forecastService.ChangeKeepAtLeastAsync(Arg.Any<ChangeKeepAtLeast>(), Arg.Any<CancellationToken>())
             .Returns(Forecasts.Spring());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ForecastPage> cut = RenderPage();
 
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Change")
             .Click());
+
         dialogs.WaitForElements(".mud-dialog input").Single().Input("150");
+
         // Found and pressed in one go, as the dialog renders again after the input
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .Click());
+
         cut.WaitForState(() => _forecastService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(IForecastService.ChangeKeepAtLeastAsync)));
 
@@ -142,6 +155,7 @@ public class ForecastPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Add a change to see what it does to your forecast"),
             TestTimeouts.Wait);
+
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Add a change")).IsTrue();
     }
 

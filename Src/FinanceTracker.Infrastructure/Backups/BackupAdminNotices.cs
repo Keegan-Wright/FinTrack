@@ -50,6 +50,7 @@ public sealed class BackupAdminNotices : IBackupAdminNotices
             try
             {
                 await using AsyncServiceScope scope = _userScopeFactory.CreateUserScope(adminId);
+
                 await scope.ServiceProvider.GetRequiredService<INotifier>().NotifyAsync(NotificationKind.BackupFailed,
                     key, "Backups need attention", message, BackupsLink, cancellationToken);
             }

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Primitives;
 namespace FinanceTracker.Tests.Integration.Auth;
 
 /// <summary>
-/// Signing in through the OIDC provider end to end: the app's challenge, the provider's answer posted back to the
+/// Signing in through the OIDC provider end to end. The app's challenge, the provider's answer posted back to the
 /// handler, its token and user info fetched from <see cref="FakeOidcProvider"/>, and the local user signed in.
 /// </summary>
 public class OidcSignInTests : IntegrationTestBase
@@ -28,6 +28,7 @@ public class OidcSignInTests : IntegrationTestBase
 
         // Assert
         FinanceTrackerUser created = await UserWithEmailAsync(person.Email);
+
         using (Assert.Multiple())
         {
             await Assert.That(response.Headers.Location?.ToString()).IsEqualTo(ReturnUrl);
@@ -51,6 +52,7 @@ public class OidcSignInTests : IntegrationTestBase
 
         // Assert
         FinanceTrackerUser linked = await UserWithEmailAsync(person.Email);
+
         using (Assert.Multiple())
         {
             await Assert.That(response.Headers.Location?.ToString()).IsEqualTo(ReturnUrl);
@@ -65,6 +67,7 @@ public class OidcSignInTests : IntegrationTestBase
     {
         // Arrange
         FakeOidcUser person = NewPerson(emailVerified: true);
+
         using (FinTrackClient first = CreateClient())
         {
             await SignInAtProviderAsync(first, person);
@@ -149,6 +152,7 @@ public class OidcSignInTests : IntegrationTestBase
     {
         // Arrange, an admin through the group at their first sign in
         FakeOidcUser person = NewPerson(emailVerified: true) with { Groups = ["admins"] };
+
         using (FinTrackClient first = CreateClient())
         {
             await SignInAtProviderAsync(first, person);
@@ -185,11 +189,12 @@ public class OidcSignInTests : IntegrationTestBase
     private static FakeOidcUser NewPerson(bool emailVerified)
     {
         string username = UniqueName("sso");
+
         return new FakeOidcUser(Guid.NewGuid().ToString(), $"{username}@sso.fintrack.test", emailVerified, username);
     }
 
     /// <summary>
-    /// What the browser does: follows the sign in page's single sign on link, signs in and agrees at the provider,
+    /// What the browser does. Follows the sign in page's single sign on link, signs in and agrees at the provider,
     /// which posts back to the app, then follows the app on to finish signing in.
     /// </summary>
     /// <returns>Where the app sends them once it's done, <see cref="ReturnUrl"/> or the sign in page.</returns>
@@ -223,14 +228,17 @@ public class OidcSignInTests : IntegrationTestBase
     private async Task<FinanceTrackerUser> UserWithEmailAsync(string email)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Users.AsNoTracking().SingleAsync(x => x.Email == email, CancellationToken);
     }
 
     private async Task<bool> IsAdminAsync(string email)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Guid userId = await context.Users.Where(x => x.Email == email).Select(static x => x.Id)
             .SingleAsync(CancellationToken);
+
         return await context.UserRoles
             .Where(x => x.UserId == userId)
             .Join(context.Roles, static x => x.RoleId, static x => x.Id, static (_, role) => role.Name)
@@ -240,6 +248,7 @@ public class OidcSignInTests : IntegrationTestBase
     private async Task<int> UsersWithEmailCountAsync(string email)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Users.CountAsync(x => x.Email == email, CancellationToken);
     }
 }

@@ -24,6 +24,7 @@ public class SearchFlowTests : UiTestBase
         // Act
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Search" })
             .Locator("visible=true").ClickAsync();
+
         await Assertions.Expect(SearchBox(page)).ToBeFocusedAsync();
         await SearchBox(page).FillAsync(SeededUser.Budget);
         await Result(page, SeededUser.Budget).ClickAsync();
@@ -51,6 +52,7 @@ public class SearchFlowTests : UiTestBase
         await Assertions.Expect(SearchBox(page)).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("corner");
         await Result(page, "Search transactions for \"corner\"").Or(SeeAll(page)).WaitForAsync();
+
         while (!await SeeAllChosenAsync(page))
         {
             await page.Keyboard.PressAsync("ArrowDown");
@@ -116,6 +118,7 @@ public class SearchFlowTests : UiTestBase
         {
             await Assertions.Expect(page.GetByLabel("Name", new PageGetByLabelOptions { Exact = true }))
                 .ToHaveValueAsync(SeededUser.Rule);
+
             await Assert.That(BrowserErrors).IsEmpty();
         }
     }
@@ -125,8 +128,10 @@ public class SearchFlowTests : UiTestBase
     {
         // Arrange, on Transactions already, with a view of the corner shop
         SignedInUser user = await RegisterSeededUserAsync();
+
         await ApiFor(user).Get<ISavedViewsService>().AddSavedViewAsync(
             new SaveSavedView { Name = "Shop runs", Link = "#text=corner" }, CancellationToken);
+
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
@@ -160,6 +165,7 @@ public class SearchFlowTests : UiTestBase
         // Act
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Search" })
             .Locator("visible=true").ClickAsync();
+
         await SearchBox(page).FillAsync("shop");
         await page.GetByRole(AriaRole.Option).Filter(new LocatorFilterOptions { HasText = "\"shop\"" }).WaitForAsync();
 
@@ -186,6 +192,7 @@ public class SearchFlowTests : UiTestBase
     {
         ILocator chosen = page.Locator("[role=option][aria-selected=true]");
         string text = await chosen.InnerTextAsync();
+
         return text.Contains("\"corner\"", StringComparison.Ordinal);
     }
 }

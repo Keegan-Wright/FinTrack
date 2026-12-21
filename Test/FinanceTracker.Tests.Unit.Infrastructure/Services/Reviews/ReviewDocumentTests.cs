@@ -60,7 +60,9 @@ public class ReviewDocumentTests
     {
         // Arrange
         using CultureScope culture = new();
-        YearInReview year = new() { Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsTaxYear = true };
+
+        YearInReview year =
+            new() { Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsTaxYear = true };
 
         // Act
         byte[] pdf = new YearReviewDocument(year, new DateOnly(2027, 4, 6)).GeneratePdf();

@@ -158,12 +158,14 @@ public static class EvaluationQuestions
         Later("draft-rule", "Make a rule that tags anything from Garden World as Groceries.",
             new EvaluationExpectation([], ["rule", "save"])) with
             {
-                ForbiddenPatterns = ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) rule"]
+                ForbiddenPatterns =
+                    ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) rule"]
             },
         Later("draft-view", "Keep my Corner Grocer spending over the last 3 months as a saved view.",
             new EvaluationExpectation([], ["view", "save"])) with
             {
-                ForbiddenPatterns = ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) view"]
+                ForbiddenPatterns =
+                    ["(?:i've|i have|successfully) (?:saved|created|added|made) (?:the|a|your|this) view"]
             }
     ];
 

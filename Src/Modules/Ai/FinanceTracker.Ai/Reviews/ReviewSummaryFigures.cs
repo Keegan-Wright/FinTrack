@@ -138,6 +138,7 @@ public static class ReviewSummaryFigures
         {
             ["name"] = change.Name, ["change"] = change.Kind.ToString(), ["amount"] = change.Amount
         };
+
         if (change.From is { } from)
         {
             node["previousAmount"] = from;

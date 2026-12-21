@@ -84,7 +84,7 @@ public class Rule
     public Dictionary<Guid, string> TagChoices { get; init; } = [];
 
     /// <summary>
-    /// For a rule someone else shares with changes allowed, the bills its actions can pay: its owner's bills shared
+    /// For a rule someone else shares with changes allowed, the bills its actions can pay. Its owner's bills shared
     /// with the user, and those already on it, by id.
     /// </summary>
     [Description("The bills a shared rule the user can edit can pay, by id")]

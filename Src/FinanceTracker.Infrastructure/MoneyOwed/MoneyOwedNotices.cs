@@ -46,6 +46,7 @@ public sealed class MoneyOwedNotices : ServiceBase<MoneyOwedNotices>, ISyncNotic
         DateOnly today = _timeProvider.Today;
         IReadOnlyList<MoneyBack> cameBack;
         List<ExpectedMoney> late;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {

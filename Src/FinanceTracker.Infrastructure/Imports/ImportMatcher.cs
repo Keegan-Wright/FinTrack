@@ -99,6 +99,7 @@ internal static class ImportMatcher
         }
 
         int moneyIn = rows.Count(static x => x.Amount > 0);
+
         return moneyIn * 3 > rows.Count * 2;
     }
 

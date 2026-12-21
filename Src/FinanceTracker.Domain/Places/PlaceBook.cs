@@ -11,6 +11,7 @@ public sealed class PlaceBook
     public PlaceBook(IEnumerable<PlaceRename> renames)
     {
         ArgumentNullException.ThrowIfNull(renames);
+
         _byPerson = renames.GroupBy(static x => x.UserId)
             .ToDictionary(static x => x.Key, static x => new PlaceNamer(x));
     }
@@ -34,6 +35,7 @@ public sealed class PlaceBook
 
         namer = PlaceNamer.AsTheBankDoes();
         _byPerson[userId] = namer;
+
         return namer;
     }
 }

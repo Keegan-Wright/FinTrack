@@ -109,6 +109,7 @@ public class RulePayIntoAssetTests
         Asset usersAsset = Asset();
         Rule rule = Rule("Pension", 0, RuleAction.PayIntoAsset(Asset()));
         BankTransaction transaction = Transaction();
+
         if (paysIntoAnAsset)
         {
             transaction.PayIntoAsset(usersAsset, transaction.UserId, At);

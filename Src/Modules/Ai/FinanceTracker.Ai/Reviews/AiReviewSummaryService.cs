@@ -45,6 +45,7 @@ public sealed class AiReviewSummaryService(ICurrentUser currentUser, IAiService 
         ArgumentOutOfRangeException.ThrowIfGreaterThan(write.Month, 12);
 
         AiStatus status = await aiService.GetStatusAsync(cancellationToken);
+
         if (status is not { ChatEnabled: true, OptedIn: true })
         {
             throw new AiTurnedOffException();
@@ -62,12 +63,14 @@ public sealed class AiReviewSummaryService(ICurrentUser currentUser, IAiService 
 
         // Thinking is turned off where it can be, a summary doesn't need it and it would only slow it down
         bool? think = model.CanThink ? false : null;
+
         using IChatClient chatClient = new ChatClientBuilder(aiProvider.CreateChatClient(model.Name, think))
             .UseOpenTelemetry(NullLoggerFactory.Instance, AiTelemetry.SourceName,
                 static openTelemetryChatClient => openTelemetryChatClient.EnableSensitiveData = false)
             .Build();
 
         ChatResponse response = await chatClient.GetResponseAsync(messages, new ChatOptions(), cancellationToken);
+
         return new AiReviewSummary { Text = response.Text.Trim(), Model = model.Name };
     }
 
@@ -79,10 +82,12 @@ public sealed class AiReviewSummaryService(ICurrentUser currentUser, IAiService 
         if (write.Month == 0)
         {
             YearInReview year = await reviewService.GetYearAsync(write.Year, write.TaxYear, cancellationToken);
+
             return ReviewSummaryFigures.Of(year);
         }
 
         MonthlyReview review = await reviewService.GetMonthAsync(write.Year, write.Month, cancellationToken);
+
         return ReviewSummaryFigures.Of(review);
     }
 
@@ -94,6 +99,7 @@ public sealed class AiReviewSummaryService(ICurrentUser currentUser, IAiService 
     private async Task<AiModel> ChooseModelAsync(CancellationToken cancellationToken)
     {
         AiModels models = await aiModelService.GetModelsAsync(cancellationToken);
+
         if (!models.Reachable)
         {
             throw new AiProviderUnavailableException($"{aiProvider.Kind} couldn't be reached.");

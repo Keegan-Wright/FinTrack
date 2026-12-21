@@ -43,6 +43,7 @@ public class RuleSplitTests
         // Arrange
         Rule rule = Rule("Thirds", 0, RuleAction.SplitPart(33.33m, Groceries.Id),
             RuleAction.SplitPart(33.33m, Household.Id), RuleAction.SplitPart(33.34m));
+
         BankTransaction transaction = Transaction(-10m);
 
         // Act
@@ -52,8 +53,10 @@ public class RuleSplitTests
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsTrue();
+
             await Assert.That(transaction.Splits.Select(static x => x.Amount)).IsEquivalentTo([-3.33m, -3.33m, -3.34m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(transaction.CustomClassificationIds).IsEquivalentTo([Groceries.Id, Household.Id]);
             await Assert.That(transaction.SplitRuleId).IsEqualTo(rule.Id);
             await Assert.That(transaction.TagsSetByUser).IsFalse();
@@ -104,6 +107,7 @@ public class RuleSplitTests
         // Arrange
         Rule rule = Rule("Split", 0, RuleAction.SplitPart(50, Groceries.Id), RuleAction.SplitPart(50));
         BankTransaction transaction = Transaction(-40m);
+
         transaction.Split([new TransactionSplit(-30m, Household.Id, null), new TransactionSplit(-10m, null, null)],
             [Household], UserId);
 
@@ -183,6 +187,7 @@ public class RuleSplitTests
         // Arrange
         Rule withSam = Rule("Sam", 0, RuleAction.SplitPart(50, Groceries.Id),
             RuleAction.SplitPart(50, householdMemberId: MemberId));
+
         Rule plain = Rule("Plain", 1, RuleAction.SplitPart(50, Groceries.Id), RuleAction.SplitPart(50));
 
         // Act
@@ -212,13 +217,15 @@ public class RuleSplitTests
         // Arrange
         Rule rule = Rule("Sam", 0, RuleAction.SplitPart(50, Groceries.Id),
             RuleAction.SplitPart(50, householdMemberId: MemberId));
+
         BankTransaction transaction = Transaction(-40m);
 
         // Act
         RuleEvaluator.Apply([rule], transaction, At);
 
         // Assert
-        await Assert.That(transaction.MembersParts().Single()).IsEqualTo(new TransactionSplit(-20m, null, null, MemberId));
+        await Assert.That(transaction.MembersParts().Single()).IsEqualTo(new TransactionSplit(-20m, null, null,
+            MemberId));
     }
 
     [Test]
@@ -234,7 +241,10 @@ public class RuleSplitTests
         using (Assert.Multiple())
         {
             await Assert.That(removed).IsTrue();
-            await Assert.That(rule.SplitShares()!.Select(static x => x.TagId)).IsEquivalentTo(new Guid?[] { null, Household.Id });
+
+            await Assert.That(rule.SplitShares()!.Select(static x => x.TagId)).IsEquivalentTo(new Guid?[] { null,
+                Household.Id });
+
             await Assert.That(rule.IsEnabled).IsTrue();
         }
     }

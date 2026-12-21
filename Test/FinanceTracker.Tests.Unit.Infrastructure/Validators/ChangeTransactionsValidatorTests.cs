@@ -67,6 +67,7 @@ public class ChangeTransactionsValidatorTests : UnitTestBase
     private async Task<List<string>> ErrorsAsync(ChangeTransactions request)
     {
         ValidationResult result = await _subject.ValidateAsync(request, CancellationToken);
+
         return result.Errors.Select(static x => x.PropertyName).Distinct().ToList();
     }
 }

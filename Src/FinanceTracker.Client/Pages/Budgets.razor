@@ -1,8 +1,8 @@
 @page "/Budgets"
-@* Monthly limits on what the user's tags, accounts or both cover, month by month (IBudgetsService). A month runs from pay to pay once
-   the user's pay is picked up (IPayPeriodsService), otherwise it's the calendar month. The current month shows the
-   pace and can be changed, earlier months are as they were. One-off budgets, for a trip or a project, have their own
-   section as they don't follow the month. *@
+@* Monthly limits on what the user's tags, accounts or both cover, month by month (IBudgetsService). A month runs from
+   pay to pay once the user's pay is picked up (IPayPeriodsService), otherwise it's the calendar month. The current
+   month shows the pace and can be changed, earlier months are as they were. One-off budgets, for a trip or a project,
+   have their own section as they don't follow the month. *@
 @using FinanceTracker.Client.Components.Budgets
 @using FinanceTracker.Contracts
 @using FinanceTracker.Client.Components.PaydayAllocations
@@ -199,6 +199,7 @@
             }
 
             DateTime now = TimeProvider.GetLocalNow().DateTime;
+
             return new DateOnly(now.Year, now.Month, 1);
         }
     }
@@ -268,6 +269,7 @@
             }
 
             string none = OneOffs is { Count: > 0 } ? "No monthly budgets yet." : "No budgets yet.";
+
             return $"{none} Make one for anything you want to keep to a limit, like £400 a month on groceries.";
         }
     }
@@ -360,6 +362,7 @@
     private async Task ChooseIncomeAsync()
     {
         List<Income> incomes;
+
         try
         {
             incomes = await PayPeriodsService.GetIncomesAsync(PageCancellation).ToListAsync(PageCancellation);
@@ -367,6 +370,7 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't load your incomes, try again", Severity.Error);
+
             return;
         }
 
@@ -378,12 +382,14 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ChooseIncomeDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         var income = (ChooseIncome)result.Data!;
+
         await ChangePayAsync("Your periods follow that pay now",
             () => PayPeriodsService.ChooseAsync(income, PageCancellation));
     }
@@ -438,6 +444,7 @@
     private async Task AddAsync()
     {
         SaveBudget? budget = await ShowDialogAsync(null);
+
         if (budget is null)
         {
             return;
@@ -476,6 +483,7 @@
         }
 
         SaveBudget? budget = await ShowDialogAsync(existing, hasEnded);
+
         if (budget is null)
         {
             return;
@@ -493,6 +501,7 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {status.Name}?",
             "Its transactions keep their tags, only the limit goes.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -510,6 +519,7 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {status.Name}?",
             "Its transactions keep their tags, only the budget goes.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -549,12 +559,14 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<MoveMoneyDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         var move = (MoveBudgetMoney)result.Data!;
+
         await ChangeMovesAsync($"Money moved to {to.Name}",
             () => BudgetsService.MoveMoneyAsync(move, PageCancellation));
     }
@@ -568,6 +580,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Undo this move?",
             $"{CurrencyFormatter.Format(move.Amount)} goes back from {move.ToBudgetName} to {move.FromBudgetName}.",
             yesText: "Undo", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -623,6 +636,7 @@
         // Someone else's covers their tags and accounts, those shared with the user
         IReadOnlyDictionary<Guid, string> tagNames = TagNames;
         IReadOnlyDictionary<Guid, string> accountNames = AccountNames;
+
         if (budget?.SharedBy is not null)
         {
             tagNames = budget.TagChoices;
@@ -630,6 +644,7 @@
         }
 
         List<SavingsGoal>? goals = await GoalsAsync();
+
         if (goals is null)
         {
             return null;
@@ -671,6 +686,7 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't load your savings goals, try again", Severity.Error);
+
             return null;
         }
     }
@@ -688,8 +704,10 @@
             Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
             BudgetList = await BudgetsService.GetBudgetsAsync(PageCancellation).ToListAsync(PageCancellation);
             OneOffs = await BudgetsService.GetOneOffStatusesAsync(PageCancellation);
+
             OneOffBudgetList = await BudgetsService.GetOneOffBudgetsAsync(PageCancellation)
                 .ToListAsync(PageCancellation);
+
             // A budget's limit is what its payday allocation line asks for
             PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
             Snackbar.Add(done, Severity.Success);

@@ -67,6 +67,7 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -74,6 +75,7 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
 
         DateOnly last = to ?? DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         DateOnly first = from ?? last.AddMonths(-DefaultMonths);
+
         if (first > last)
         {
             return ToolText.DatesBackwards();
@@ -81,6 +83,7 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
 
         bool everyDay = last.DayNumber - first.DayNumber < MostDays;
         Dictionary<Guid, List<BalancePoint>> histories = [];
+
         // All of it, as the balance on the first day can be from any day before
         await foreach (AccountBalanceHistory history in netWorthService.GetBalanceHistoriesAsync(null,
             cancellationToken))
@@ -89,9 +92,11 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
         }
 
         List<BalanceFound> found = [];
+
         foreach (AccountInfo account in filters.Accounts ?? await accountReader.GetAccountsAsync(cancellationToken))
         {
             List<BalancePoint> points = Between(histories.GetValueOrDefault(account.Id, []), first, last);
+
             foreach (BalancePoint point in everyDay ? points : LastOfEachMonth(points))
             {
                 found.Add(new BalanceFound(account.Name, account.Bank, point.Date, point.Amount, account.Currency,
@@ -101,6 +106,7 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
 
         // Newest first, so it's the oldest that are left out
         List<BalanceFound> newestFirst = found.OrderByDescending(static x => x.Date).ToList();
+
         return new BalanceHistory(newestFirst.Take(ToolText.MostRows).ToList(), found.Count > ToolText.MostRows,
             NoteFor(found, everyDay), pageLinks.For(ToolLinks.Accounts))
         {
@@ -135,6 +141,7 @@ public sealed class BalanceTools(INetWorthService netWorthService, IAccountReade
         List<BalancePoint> between = points.FindAll(x => x.Date >= first && x.Date <= last);
         bool startsOnFirst = between.Count > 0 && between[0].Date == first;
         BalancePoint? before = points.FindLast(x => x.Date < first);
+
         if (!startsOnFirst && before is not null)
         {
             between.Insert(0, before);

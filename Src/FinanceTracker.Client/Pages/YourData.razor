@@ -99,12 +99,14 @@
                                           InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
                                           For="@(() => _backup.Password)"
                                           UserAttributes="@NewPassword"
-                                          Validation="@(BackupValidator.ValidateValue(_backup, nameof(ExportBackup.Password)))"/>
+                                          Validation="@(BackupValidator.ValidateValue(_backup,
+                                                                                      nameof(ExportBackup.Password)))"/>
                             <MudTextField T="string" @bind-Value="_backup.ConfirmPassword" Label="Confirm password"
                                           Variant="Variant.Outlined" Margin="Margin.Dense"
                                           InputType="InputType.Password" For="@(() => _backup.ConfirmPassword)"
                                           UserAttributes="@NewPassword"
-                                          Validation="@(BackupValidator.ValidateValue(_backup, nameof(ExportBackup.ConfirmPassword)))"/>
+                                          Validation="@(BackupValidator.ValidateValue(_backup,
+                                              nameof(ExportBackup.ConfirmPassword)))"/>
                         </div>
                     </MudForm>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
@@ -302,8 +304,10 @@
         Pay = await LoadOnceAsync(Pay, "Loading your data", PayPeriodsService.GetYourPayAsync);
         Periods = await LoadOnceAsync(Periods, "Loading your data", ExportsService.GetStatementPeriodsAsync);
         _statementMonth = FirstChoice(Periods);
+
         ImportAccounts = await LoadOnceAsync(ImportAccounts, "Loading your data",
             ImportsService.GetImportAccountsAsync);
+
         _importAccountId = ImportAccounts.FirstOrDefault()?.Id;
         PastImports = await LoadOnceAsync(PastImports, "Loading your data", ImportsService.GetImportsAsync);
 
@@ -330,6 +334,7 @@
     private string? PeriodDates(DateOnly month)
     {
         PayPeriod? period = Periods?.FirstOrDefault(x => x.Month == month);
+
         if (period is null)
         {
             return null;
@@ -344,6 +349,7 @@
     private string PeriodName(DateOnly month)
     {
         string name = month.ToString("MMMM yyyy");
+
         if (Pay is not null && month == Pay.CurrentPeriod.Month)
         {
             return $"{name}, so far";
@@ -359,6 +365,7 @@
     {
         DateOnly month = _statementMonth;
         _downloadingStatement = true;
+
         try
         {
             await SaveFileAsync(ExportFileNames.Statement(month.Year, month.Month), "application/pdf",
@@ -378,9 +385,11 @@
     private async Task DownloadBackupAsync()
     {
         ExportBackup request = new() { IncludeDocuments = _includeDocuments };
+
         if (_protectBackup)
         {
             await _backupForm!.ValidateAsync();
+
             if (!_backupForm.IsValid)
             {
                 return;
@@ -395,11 +404,13 @@
         }
 
         _downloadingBackup = true;
+
         try
         {
             bool saved = await SaveFileAsync(ExportFileNames.Backup(TimeProvider.GetLocalNow()), "application/zip",
                 (stream, cancellationToken) => ExportsService.WriteBackupAsync(request, stream, cancellationToken),
                 "Couldn't make your backup, try again");
+
             if (saved && _protectBackup)
             {
                 // Not kept on the page once it's done its job
@@ -429,6 +440,7 @@
         if (file.Size > FileUploads.MaxSize)
         {
             Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+
             return;
         }
 
@@ -449,6 +461,7 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't read the file, try again", Severity.Error);
+
             return;
         }
         finally
@@ -467,6 +480,7 @@
             { x => x.FileName, file.Name },
             { x => x.Content, content }
         };
+
         DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
 
         IDialogReference dialog = await DialogService.ShowAsync<ImportDialog>(null, parameters, options);

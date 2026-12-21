@@ -38,6 +38,7 @@ public class YearReviewTextTests
     {
         // Arrange
         using CultureScope culture = new();
+
         List<ReviewNetWorthPoint> points =
         [
             new() { Date = new DateOnly(2026, 1, 31), NetWorth = 10000m },
@@ -53,7 +54,9 @@ public class YearReviewTextTests
     {
         // Arrange
         using CultureScope culture = new();
-        YearInReview year = new() { Start = new DateOnly(2025, 4, 6), End = new DateOnly(2026, 4, 5), IsTaxYear = true };
+
+        YearInReview year =
+            new() { Start = new DateOnly(2025, 4, 6), End = new DateOnly(2026, 4, 5), IsTaxYear = true };
 
         // Act, Assert
         await Assert.That(YearReviewText.Dates(year)).IsEqualTo("6 Apr 2025 – 5 Apr 2026");

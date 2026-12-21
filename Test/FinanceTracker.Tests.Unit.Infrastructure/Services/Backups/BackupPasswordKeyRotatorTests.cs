@@ -37,11 +37,13 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
 
         // Assert
         StoredBackupSettings stored = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(rotated).IsEqualTo(1);
             await Assert.That(_underKey2.KeyIdOf(stored.Password)).IsEqualTo(2);
             await Assert.That(_underKey2.KeyIdOf(stored.Tag)).IsEqualTo(2);
+
             await Assert.That((await CreateSettingsService(_underKey2).GetAsync(CancellationToken))!.Password)
                 .IsEqualTo(Password);
         }
@@ -59,6 +61,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
 
         // Assert
         StoredBackupSettings after = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(rotated).IsEqualTo(0);
@@ -71,6 +74,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     {
         // Arrange, the password swapped outside the app while it was under the old key
         await CreateSettingsService(_underKey1).SaveAsync(Password, 7, CancellationToken);
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             StoredBackupSettings stored = await context.BackupSettings.SingleAsync(CancellationToken);
@@ -86,6 +90,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
         {
             await Assert.That(rotated).IsEqualTo(0);
             await Assert.That(_underKey2.KeyIdOf((await LoadAsync()).Tag)).IsEqualTo(1);
+
             await Assert.That(() => CreateSettingsService(_underKey2).GetAsync(CancellationToken))
                 .Throws<BackupSettingsTamperedException>();
         }
@@ -100,6 +105,7 @@ public class BackupPasswordKeyRotatorTests : InfrastructureTestBase
     private async Task<StoredBackupSettings> LoadAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BackupSettings.AsNoTracking().SingleAsync(CancellationToken);
     }
 }

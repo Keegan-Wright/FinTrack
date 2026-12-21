@@ -14,6 +14,7 @@ internal static class LocalDay
     {
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
             timeProvider.LocalTimeZone);
+
         return DateOnly.FromDateTime(local);
     }
 

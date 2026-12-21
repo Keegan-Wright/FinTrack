@@ -14,6 +14,7 @@ public class BackupFolderTests : UnitTestBase
     {
         _folder = Path.Combine(Path.GetTempPath(), $"fintrack-backup-tests-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_folder);
+
         _subject = new BackupFolder(new BackupStorageSettings(_folder), new FixedTimeProvider(DateTime.UtcNow,
             TimeZoneInfo.Utc));
     }
@@ -52,6 +53,7 @@ public class BackupFolderTests : UnitTestBase
         {
             await Assert.That(backups.Select(static x => x.Name)).IsEquivalentTo(
                 ["fintrack-backup-20261211-030000.zip", "fintrack-backup-20261210-030000.zip"]);
+
             await Assert.That(backups[0].Created).IsEqualTo(new DateTime(2026, 12, 11, 3, 0, 0));
             await Assert.That(backups[0].Size).IsEqualTo(20);
         }
@@ -103,6 +105,7 @@ public class BackupFolderTests : UnitTestBase
         using (Assert.Multiple())
         {
             await Assert.That(removed).IsEqualTo(1);
+
             await Assert.That(Directory.GetFiles(_folder).Select(static x => Path.GetFileName(x)!))
                 .IsEquivalentTo(["fintrack-backup-20261211-030000.zip"]);
         }

@@ -32,6 +32,7 @@ public class AiModuleTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("AI");
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Ai");
@@ -66,8 +67,10 @@ public class AiModuleTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/YourProfile");
         await WaitUntilInteractiveAsync(page);
+
         ILocator aiInMenu = page.Locator("#nav-drawer")
             .GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "AI", Exact = true });
+
         await Assertions.Expect(aiInMenu).ToHaveCountAsync(0);
 
         // Act
@@ -75,6 +78,7 @@ public class AiModuleTests : UiTestBase
 
         // Assert
         await Assertions.Expect(aiInMenu).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That((await Ai(user).GetStatusAsync(CancellationToken)).OptedIn).IsTrue();
@@ -98,6 +102,7 @@ public class AiModuleTests : UiTestBase
         // Assert, the settings scroll on their own rather than widening the page
         string address = new Uri(App.WebBaseAddress, "/mcp").ToString();
         await Assertions.Expect(page.Locator(".ai-mcp-setup__snippet")).ToContainTextAsync(address);
+
         using (Assert.Multiple())
         {
             await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
@@ -152,6 +157,7 @@ public class AiModuleTests : UiTestBase
     {
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> tables = await context.Database
             .SqlQueryRaw<string>(
                 "SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'ai'")

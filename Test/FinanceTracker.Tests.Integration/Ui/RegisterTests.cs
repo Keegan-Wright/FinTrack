@@ -46,6 +46,7 @@ public class RegisterTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.GetByText("Passwords do not match")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Account/Register");
@@ -68,6 +69,7 @@ public class RegisterTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.GetByText(PasswordRules.TooShort)).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(hintShown).IsTrue();

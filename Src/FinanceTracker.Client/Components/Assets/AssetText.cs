@@ -59,6 +59,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(asset);
         string kind = KindName(asset.Kind);
+
         if (asset.IsIsa)
         {
             kind = $"{kind} ISA";
@@ -84,6 +85,7 @@ public static class AssetText
         }
 
         string every = months == 1 ? "every month" : $"every {months} months";
+
         return $"Reminded {every}, next on {Day(asset.UpdateDueOn!.Value)}";
     }
 
@@ -101,6 +103,7 @@ public static class AssetText
 
         decimal change = values[index].Value - values[index - 1].Value;
         string sign = change > 0 ? "+" : "";
+
         return $"{sign}{change.ToString("C", CultureInfo.CurrentCulture)} since {Day(values[index - 1].On)}";
     }
 
@@ -132,6 +135,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(asset);
         string valued = $"Valued {Day(asset.ValuedOn)}";
+
         if (asset.Value == ValueGiven(asset))
         {
             return valued;
@@ -155,6 +159,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(mortgages);
+
         return asset.Value - mortgages.Sum(static x => x.Owed);
     }
 
@@ -167,6 +172,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(mortgages);
         string owed = CurrencyFormatter.Format(mortgages.Sum(static x => x.Owed));
+
         if (mortgages.Count == 1)
         {
             return $"After {owed} owed on {mortgages.First().Name}";
@@ -183,6 +189,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(payment);
         DateOnly day = DateOnly.FromDateTime(payment.PaidAt.ToLocalTime());
+
         return $"{Day(day)} · {payment.AccountName} · {Reason(payment)}";
     }
 
@@ -193,6 +200,7 @@ public static class AssetText
     public static string PaydaySummary(AssetPaydayItem payment)
     {
         ArgumentNullException.ThrowIfNull(payment);
+
         return $"{Day(payment.On)} · From your payday";
     }
 
@@ -203,6 +211,7 @@ public static class AssetText
     public static bool HasPayments(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         return asset.Payments.Count > 0 || asset.PaydayPayments.Count > 0;
     }
 
@@ -228,6 +237,7 @@ public static class AssetText
     public static string PickerLabel(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         if (asset.SharedBy is { } sharedBy)
         {
             return $"{asset.Name} · {sharedBy}'s";
@@ -243,6 +253,7 @@ public static class AssetText
     public static string Label(TransactionAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         return asset.AssetName ?? "No asset";
     }
 
@@ -313,6 +324,7 @@ public static class AssetText
     public static string Reason(TransactionAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         if (asset.DecidedBy == TransferDecidedBy.Rule)
         {
             return $"By {BillText.Whose(asset.OwnerName)} rule {asset.RuleName}";
@@ -328,6 +340,7 @@ public static class AssetText
     public static string Reason(AssetPaymentItem payment)
     {
         ArgumentNullException.ThrowIfNull(payment);
+
         if (payment.DecidedBy == TransferDecidedBy.Rule)
         {
             return $"By rule {payment.RuleName}";
@@ -355,6 +368,7 @@ public static class AssetText
     public static IEnumerable<AssetCostItem> CostPayments(AssetRunningCosts costs, bool all)
     {
         ArgumentNullException.ThrowIfNull(costs);
+
         if (all)
         {
             return costs.Payments;
@@ -370,6 +384,7 @@ public static class AssetText
     public static string ShowAllCostPayments(AssetRunningCosts costs)
     {
         ArgumentNullException.ThrowIfNull(costs);
+
         return $"Show all {costs.Payments.Count} payments";
     }
 
@@ -381,6 +396,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(asset);
         AssetRunningCosts costs = asset.RunningCosts;
+
         return costs.Payments.Count > 0 || costs.Total != 0 || costs.SinceTotal != 0;
     }
 
@@ -391,6 +407,7 @@ public static class AssetText
     public static string? MortgageNote(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         if (asset.Kind != AssetKind.Property)
         {
             return null;
@@ -406,6 +423,7 @@ public static class AssetText
     public static string MonthlyAverage(AssetRunningCosts costs)
     {
         ArgumentNullException.ThrowIfNull(costs);
+
         return $"{costs.MonthlyAverage.ToString("C", CultureInfo.CurrentCulture)} a month";
     }
 
@@ -436,6 +454,7 @@ public static class AssetText
     public static string MonthTags(AssetCostMonth month)
     {
         ArgumentNullException.ThrowIfNull(month);
+
         return string.Join(" · ", month.Tags.Select(static x =>
             $"{x.Tag} {x.Amount.ToString("C", CultureInfo.CurrentCulture)}"));
     }
@@ -447,6 +466,7 @@ public static class AssetText
     public static IReadOnlyList<AssetCostMonth> MonthsWithCosts(AssetRunningCosts costs)
     {
         ArgumentNullException.ThrowIfNull(costs);
+
         return costs.Months
             .Where(static x => x.Total != 0 || x.Tags.Count > 0)
             .OrderByDescending(static x => x.Month)
@@ -462,6 +482,7 @@ public static class AssetText
     {
         ArgumentNullException.ThrowIfNull(cost);
         DateOnly day = DateOnly.FromDateTime(cost.PaidAt.ToLocalTime());
+
         if (cost.BillName is { } billName)
         {
             return $"{Day(day)} · {cost.AccountName} · Pays {billName}";

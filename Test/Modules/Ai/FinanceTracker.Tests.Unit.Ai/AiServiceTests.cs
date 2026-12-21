@@ -47,6 +47,7 @@ public class AiServiceTests : AiServiceTestBase
         // Assert
         CurrentUser.UserId = other;
         AiStatus otherStatus = await Service().GetStatusAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(status.OptedIn).IsTrue();

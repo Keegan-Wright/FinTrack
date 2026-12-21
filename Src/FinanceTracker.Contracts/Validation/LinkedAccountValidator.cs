@@ -27,6 +27,7 @@ public class LinkedAccountValidator : AbstractValidator<LinkedAccount>
     private static bool IsDigits(string? value, int length)
     {
         string compact = string.Concat((value ?? string.Empty).Where(static x => x is not (' ' or '-')));
+
         return compact.Length == length && compact.All(char.IsAsciiDigit);
     }
 }

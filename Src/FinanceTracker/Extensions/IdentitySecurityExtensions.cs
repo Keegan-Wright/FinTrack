@@ -37,6 +37,7 @@ public static class IdentitySecurityExtensions
         public IdentityBuilder AddFinTrackSecurity(PublicAddress publicAddress)
         {
             ArgumentNullException.ThrowIfNull(publicAddress);
+
             identity.Services.Configure<IdentityOptions>(static options =>
             {
                 options.Stores.SchemaVersion = FinanceTrackerContext.IdentitySchemaVersion;
@@ -46,8 +47,10 @@ public static class IdentitySecurityExtensions
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
             });
+
             identity.Services.Configure<PasswordHasherOptions>(static options =>
                 options.IterationCount = PasswordHashIterations);
+
             identity.Services.Configure<IdentityPasskeyOptions>(options =>
             {
                 options.ServerDomain = publicAddress.Url?.Host;

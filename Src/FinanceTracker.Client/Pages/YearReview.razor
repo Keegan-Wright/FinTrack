@@ -79,8 +79,10 @@
         <ModuleSlot Name="@ModuleSlots.Review" Parameters="@SlotParameters"/>
 
         <StatStrip>
-            <Stat Label="Money in" Value="@Review.MoneyIn">@YearReviewText.PerMonth(Review.MoneyIn, Review.Months.Count)</Stat>
-            <Stat Label="Money out" Value="@Review.MoneyOut">@YearReviewText.PerMonth(Review.MoneyOut, Review.Months.Count)</Stat>
+            <Stat Label="Money in" Value="@Review.MoneyIn">@YearReviewText.PerMonth(Review.MoneyIn,
+                  Review.Months.Count)</Stat>
+            <Stat Label="Money out" Value="@Review.MoneyOut">@YearReviewText.PerMonth(Review.MoneyOut,
+                  Review.Months.Count)</Stat>
             <Stat Label="Left over" Value="@(Review.MoneyIn - Review.MoneyOut)" Signed="true">
                 Money in less money out
             </Stat>
@@ -109,7 +111,8 @@
                             @foreach (ReviewMonthTotal month in Review.Months)
                             {
                                 <div class="ft-list__row" @key="month.Month">
-                                    <MudText Typo="Typo.body2" Class="ft-list__main">@YearReviewText.MonthName(month.Month)</MudText>
+                                    <MudText Typo="Typo.body2"
+                                             Class="ft-list__main">@YearReviewText.MonthName(month.Month)</MudText>
                                     <div class="ft-list__end">
                                         <MudText Typo="Typo.body2">
                                             <MoneyText Value="@month.MoneyIn" Inline="true" Class="ft-money--in"/>
@@ -176,7 +179,8 @@
                 <ChildContent>
                     @if (Review.NetWorth.Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No net worth history for this year.</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No net worth history for this
+                                 year.</MudText>
                     }
                     else
                     {
@@ -184,7 +188,8 @@
                             @foreach (ReviewNetWorthPoint point in Review.NetWorth)
                             {
                                 <div class="ft-list__row" @key="point.Date">
-                                    <MudText Typo="Typo.body2" Class="ft-list__main">@YearReviewText.MonthName(point.Date)</MudText>
+                                    <MudText Typo="Typo.body2"
+                                             Class="ft-list__main">@YearReviewText.MonthName(point.Date)</MudText>
                                     <MoneyText Value="@point.NetWorth"/>
                                 </div>
                             }
@@ -197,7 +202,8 @@
                 <ChildContent>
                     @if (Review.GoalsReached.Count == 0 && Review.DebtsCleared.Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No goals reached or debts paid off this year.</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">No goals reached or debts paid off this
+                                 year.</MudText>
                     }
                     else
                     {
@@ -205,14 +211,16 @@
                             @foreach (string goal in Review.GoalsReached)
                             {
                                 <div class="ft-list__row">
-                                    <MudIcon Icon="@Icons.Material.Outlined.Savings" Size="Size.Small" aria-hidden="true"/>
+                                    <MudIcon Icon="@Icons.Material.Outlined.Savings" Size="Size.Small"
+                                             aria-hidden="true"/>
                                     <MudText Typo="Typo.body2">@goal reached</MudText>
                                 </div>
                             }
                             @foreach (string debt in Review.DebtsCleared)
                             {
                                 <div class="ft-list__row">
-                                    <MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Size="Size.Small" aria-hidden="true"/>
+                                    <MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Size="Size.Small"
+                                             aria-hidden="true"/>
                                     <MudText Typo="Typo.body2">@debt paid off</MudText>
                                 </div>
                             }
@@ -269,7 +277,9 @@
     /// <summary>
     /// e.g. <c>2026</c> or <c>2026 to 2027 tax year</c>.
     /// </summary>
-    private string YearName => Review is null ? Year.ToString(System.Globalization.CultureInfo.CurrentCulture) : ReviewWording.YearName(Review);
+    private string YearName =>
+        Review is null ? Year.ToString(System.Globalization.CultureInfo.CurrentCulture)
+            : ReviewWording.YearName(Review);
 
     /// <summary>
     /// The inflation report for the year shown.
@@ -295,6 +305,7 @@
         bool taxYear = TaxYearInAddress == true;
         int latest = YearReviewText.YearContaining(Today, taxYear);
         int year = Math.Min(YearInAddress ?? latest, latest);
+
         Review = await LoadOnceAsync(Review, "Loading your year", cancellationToken =>
             ReviewService.GetYearAsync(year, taxYear, cancellationToken));
     }
@@ -352,6 +363,7 @@
         int year = Year;
         bool taxYear = TaxYear;
         _downloading = true;
+
         try
         {
             await SaveFileAsync(ExportFileNames.YearReview(year, taxYear), "application/pdf",

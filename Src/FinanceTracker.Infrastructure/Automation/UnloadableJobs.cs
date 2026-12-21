@@ -22,9 +22,11 @@ public static class UnloadableJobs
         ArgumentNullException.ThrowIfNull(scheduler);
 
         List<JobKey> removed = [];
+
         foreach (JobKey job in await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup(), cancellationToken))
         {
             IJobDetail? detail = await scheduler.GetJobDetail(job, cancellationToken);
+
             if (detail is null || CanLoad(detail.JobType))
             {
                 continue;
@@ -48,6 +50,7 @@ public static class UnloadableJobs
         try
         {
             _ = jobType.Type;
+
             return true;
         }
         catch (InvalidOperationException)

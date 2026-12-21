@@ -59,6 +59,7 @@ public static class SubscriptionDetector
             .Where(static x => x.Key.Payee.Length >= MinimumKeyLength);
 
         List<DetectedSubscription> detected = [];
+
         foreach (IGrouping<(Guid AccountId, string Payee), BankTransaction> payments in byPayee)
         {
             List<BankTransaction> ordered = payments.OrderBy(static x => x.OccurredAt).ToList();
@@ -70,6 +71,7 @@ public static class SubscriptionDetector
             }
 
             DetectedSubscription? subscription = Repeating(ordered, timeZone, today);
+
             if (subscription is not null)
             {
                 detected.Add(subscription);
@@ -98,6 +100,7 @@ public static class SubscriptionDetector
         foreach (DetectedSubscription subscription in detected)
         {
             BillSuggestion? existing = suggestions.FirstOrDefault(x => x.IsFor(subscription));
+
             if (existing is null)
             {
                 added.Add(new BillSuggestion(userId, subscription));
@@ -105,6 +108,7 @@ public static class SubscriptionDetector
             }
 
             stillDetected.Add(existing);
+
             if (!existing.IsDismissed)
             {
                 existing.Refresh(subscription);
@@ -165,6 +169,7 @@ public static class SubscriptionDetector
         foreach (BillFrequency frequency in Frequencies)
         {
             List<BankTransaction> run = RunEndingWithLatest(ordered, frequency, timeZone);
+
             if (run.Count < RequiredPayments)
             {
                 continue;
@@ -176,6 +181,7 @@ public static class SubscriptionDetector
             }
 
             string name = PayeeNames.Name(latest);
+
             return new DetectedSubscription(latest.AccountId, PayeeNames.Key(name), name, frequency, -latest.Amount,
                 run[0].OccurredAt.LocalDayIn(timeZone), lastPaidOn,
                 run.Select(static x => x.Id).ToList());
@@ -206,6 +212,7 @@ public static class SubscriptionDetector
             DateOnly laterDay = run[0].OccurredAt.LocalDayIn(timeZone);
 
             int offBy = Math.Abs(laterDay.DayNumber - Step(earlierDay, frequency).DayNumber);
+
             if (offBy > Slack(frequency) || !IsSimilar(-earlier.Amount, latestAmount))
             {
                 break;

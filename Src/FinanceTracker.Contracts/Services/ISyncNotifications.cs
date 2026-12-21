@@ -1,8 +1,8 @@
 namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
-/// Tells the signed in user's page when a background sync of their connections starts and finishes, whether they asked for it
-/// with <see cref="IAutomationService.RequestSyncAsync"/> or it ran on schedule, and an admin's page when a
+/// Tells the signed in user's page when a background sync of their connections starts and finishes, whether they asked
+/// for it with <see cref="IAutomationService.RequestSyncAsync"/> or it ran on schedule, and an admin's page when a
 /// background job starts or finishes.
 /// </summary>
 public interface ISyncNotifications

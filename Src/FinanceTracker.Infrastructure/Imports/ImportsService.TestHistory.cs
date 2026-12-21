@@ -41,6 +41,7 @@ public sealed partial class ImportsService
             try
             {
                 using MemoryStream content = new(Encoding.UTF8.GetBytes(file));
+
                 await ImportAsync(account.Id, TestHistory.FileName, content, options, includePossible: false,
                     cancellationToken);
             }
@@ -65,6 +66,7 @@ public sealed partial class ImportsService
             .Where(static x => x.ItemType == ShareItemType.BankAccount)
             .Select(static x => x.ItemId)
             .ToListAsync(cancellationToken);
+
         List<JointAccount> joint = await context.JointAccounts.AsNoTracking().ToListAsync(cancellationToken);
 
         return

@@ -51,11 +51,13 @@ public sealed class BalanceNotices : ServiceBase<BalanceNotices>, ISyncNotices
     {
         List<(BankAccount Account, decimal Watched, LowBalanceAlert Alert)> wentLow = [];
         Dictionary<Guid, string> labels;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             NotificationSettings? settings = await context.NotificationSettings.OwnedBy(UserId)
                 .SingleOrDefaultAsync(cancellationToken);
+
             if (settings is null || settings.LowBalanceAlerts.Count == 0)
             {
                 return;
@@ -80,6 +82,7 @@ public sealed class BalanceNotices : ServiceBase<BalanceNotices>, ISyncNotices
         foreach ((BankAccount account, decimal watched, LowBalanceAlert alert) in wentLow)
         {
             string name = labels.GetValueOrDefault(account.Id, account.DisplayName);
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.LowBalance,
                 $"low-balance:{account.Id:N}:{alert.LowSince:yyyyMMddHHmmss}",
                 $"{name} is below {NoticeText.Money(alert.Below, account.Currency)}", $"{name} is running low",

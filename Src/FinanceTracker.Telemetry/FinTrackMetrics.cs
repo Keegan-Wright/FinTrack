@@ -232,57 +232,80 @@ public sealed class FinTrackMetrics
         _connectionSyncDuration = meter.CreateHistogram(ConnectionSyncDurationName, "s",
             "How long each bank connection took to sync, by whether it succeeded",
             advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = SyncDurationBuckets });
+
         _transactionsSynced = meter.CreateCounter<long>(TransactionsSyncedName, "{transaction}",
             "Transactions a sync brought in, added for the first time or updated");
+
         _fetchesFailed = meter.CreateCounter<long>(FetchesFailedName, "{fetch}",
             "Fetches from the bank that failed, the rest of the sync carrying on without that data");
+
         _notificationsRaised = meter.CreateCounter<long>(NotificationsRaisedName, "{notification}",
             "Notifications raised, by kind");
+
         _notificationsDelivered = meter.CreateCounter<long>(NotificationsDeliveredName, "{notification}",
             "Notifications sent on by email, webhook or push, by whether they got there");
+
         _rowIntegrityFailed = meter.CreateCounter<long>(RowIntegrityFailedName, "{row}",
             "Rows that failed their integrity check when loaded, by table. Any at all means the database was changed "
             + "outside FinTrack");
+
         _pushDevicesRemoved = meter.CreateCounter<long>(PushDevicesRemovedName, "{device}",
             "Push devices removed because the push service said their browser had unsubscribed");
+
         _emailsSent = meter.CreateCounter<long>(EmailsSentName, "{email}",
             "Emails sent through the mail server, notifications and account emails alike, by whether it took them");
+
         _connections = meter.CreateGauge<long>(ConnectionsName, "{connection}",
             "Bank connections by state: ok, renewal due, consent lapsed, or failing to sync");
+
         meter.CreateObservableGauge(OldestSyncAgeName, ObserveOldestSyncAge, "s",
             "How long ago the connection that's waited longest last synced, climbing while nothing syncs");
+
         _trueLayerThrottleWait = meter.CreateHistogram(TrueLayerThrottleWaitName, "s",
             "How long calls to TrueLayer's data API queued for FinTrack's own rate limit before going",
             advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = ThrottleWaitBuckets });
+
         _singleSignOnFailures = meter.CreateCounter<long>(SingleSignOnFailuresName, "{sign_in}",
             "Single sign-on attempts that didn't sign anyone in, by why. Identity's own metrics only see the sign "
             + "ins that work");
+
         _authenticatorCodesReused = meter.CreateCounter<long>(AuthenticatorCodesReusedName, "{code}",
             "Authenticator codes refused for having been used already, or being older than one that was. Someone may "
             + "have watched it typed or passed it on. Identity's own metrics count them as failures");
+
         _tokenAuthentications = meter.CreateCounter<long>(TokenAuthenticationsName, "{request}",
             "Requests with a personal access token, signed in or refused and why: malformed, unknown, expired or "
             + "revoked, its user locked, or its address rate limited after too many refusals");
+
         _rulesChanged = meter.CreateCounter<long>(RulesChangedName, "{transaction}",
             "Transactions the user's rules changed, categorising, hiding or marking them");
+
         _transferDecisions = meter.CreateCounter<long>(TransferDecisionsName, "{transaction}",
             "Transactions newly decided to be transfers, put up for review, or cleared of an earlier decision");
+
         _billChanges = meter.CreateCounter<long>(BillChangesName, "{bill}",
             "Bills added from new standing orders and direct debits, ended, or following a price change");
+
         _billTransactionsMatched = meter.CreateCounter<long>(BillTransactionsMatchedName, "{transaction}",
             "Transactions whose bill changed, newly paying one or no longer");
+
         _subscriptionsSuggested = meter.CreateCounter<long>(SubscriptionsSuggestedName, "{subscription}",
             "New subscriptions suggested from repeating payments");
+
         _snapshotsRefreshed = meter.CreateCounter<long>(SnapshotsRefreshedName, "{snapshot}",
             "Account balance snapshots refreshed for the day, the history the net worth chart draws");
+
         _backupDuration = meter.CreateHistogram(BackupDurationName, "s",
             "How long each scheduled backup took, each attempt counted, by whether it was made",
             advice: new InstrumentAdvice<double> { HistogramBucketBoundaries = BackupDurationBuckets });
+
         meter.CreateObservableGauge(BackupNewestAgeName, ObserveNewestBackupAge, "s",
             "How long ago the newest backup was made, climbing while none are. Nothing while backups are off or "
             + "before the first");
+
         _backupNewestSize = meter.CreateGauge<long>(BackupNewestSizeName, "By",
             "The newest backup's size, documents and all");
+
         _backupFailing = meter.CreateGauge<long>(BackupFailingName, null,
             "1 while backups need attention, from a failed backup or a check the newest couldn't pass, 0 once a "
             + "check passes. Admins are notified in FinTrack too");
@@ -357,7 +380,7 @@ public sealed class FinTrackMetrics
     public void EmailSent(bool succeeded) => _emailsSent.Add(1, OutcomeTag(succeeded));
 
     /// <summary>
-    /// How many bank connections are in each state, every connection counted once in the first that fits: lapsed,
+    /// How many bank connections are in each state, every connection counted once in the first that fits. Lapsed,
     /// failing, renewal due, ok.
     /// </summary>
     /// <param name="ok">Connections that are fine.</param>
@@ -541,6 +564,7 @@ public sealed class FinTrackMetrics
         if (failing)
         {
             _backupFailing.Record(1);
+
             return;
         }
 

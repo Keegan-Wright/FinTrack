@@ -13,6 +13,7 @@ public class SettleUpToolsTests : AiToolTestBase
     public SettleUpToolsTests()
     {
         Services.AddSingleton(_settleUpService);
+
         _settleUpService.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new SettleUpPerson
@@ -49,14 +50,17 @@ public class SettleUpToolsTests : AiToolTestBase
 
         // Assert
         JsonElement partner = settleUp.GetProperty("people")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(partner.GetProperty("name").GetString()).IsEqualTo("A partner");
             await Assert.That(partner.GetProperty("theyOweYou").GetDecimal()).IsEqualTo(-12.5m);
             await Assert.That(partner.GetProperty("isLinked").GetBoolean()).IsTrue();
             await Assert.That(partner.GetProperty("paymentsToCheck").GetInt32()).IsEqualTo(1);
+
             await Assert.That(partner.GetProperty("recent")[0].GetProperty("payment").GetString())
                 .IsEqualTo("TAKEAWAY");
+
             await Assert.That(settleUp.GetProperty("link").GetString()).IsEqualTo("/SettleUp");
         }
     }

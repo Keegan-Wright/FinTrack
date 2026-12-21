@@ -295,6 +295,7 @@
         }
 
         change(_options);
+
         return ReadAsync(_options);
     }
 
@@ -511,6 +512,7 @@
         try
         {
             using MemoryStream content = new(Content, writable: false);
+
             ImportResult result = await ImportsService.ImportAsync(Account.Id, FileName, content, _options,
                 _includePossible, _cts.Token);
 

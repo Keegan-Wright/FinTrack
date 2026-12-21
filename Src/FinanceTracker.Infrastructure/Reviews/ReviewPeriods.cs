@@ -18,6 +18,7 @@ internal static class ReviewPeriods
     {
         List<PayPeriod> earlier = [];
         DateOnly month = new(period.Year, period.Month, 1);
+
         for (int back = 1; back <= count; back++)
         {
             DateOnly named = month.AddMonths(-back);

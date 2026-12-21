@@ -59,6 +59,7 @@ internal static class AssetCosts
         List<Bill> bills = await context.Bills.AsNoTracking()
             .Where(x => x.AssetId != null && assetIds.Contains(x.AssetId.Value))
             .ToListAsync(cancellationToken);
+
         if (bills.Count == 0)
         {
             return costs;
@@ -98,6 +99,7 @@ internal static class AssetCosts
             .SelectMany(static x => CustomTagIds(x.Transaction))
             .Distinct()
             .ToList();
+
         if (ids.Count == 0)
         {
             return [];
@@ -127,6 +129,7 @@ internal static class AssetCosts
         List<BankTransaction> transactions = costs.Select(static x => x.Transaction).ToList();
 
         List<AssetCostMonth> months = [];
+
         for (int month = 0; month < Months; month++)
         {
             DateOnly first = from.AddMonths(month);
@@ -210,6 +213,7 @@ internal static class AssetCosts
         IReadOnlyDictionary<Guid, string> tagNames)
     {
         Dictionary<string, decimal> byTag = new(StringComparer.CurrentCultureIgnoreCase);
+
         foreach (BankTransaction transaction in transactions)
         {
             foreach (string tag in TagsOf(transaction, tagNames))
@@ -244,12 +248,14 @@ internal static class AssetCosts
             .OfType<string>()
             .Distinct()
             .ToList();
+
         if (custom.Count > 0)
         {
             return custom;
         }
 
         List<string> bank = transaction.VisibleProviderClassifications.Distinct().ToList();
+
         if (bank.Count > 0)
         {
             return bank;

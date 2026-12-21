@@ -23,6 +23,7 @@ internal sealed class RecordingNotifier : INotifier
         CancellationToken cancellationToken)
     {
         _raised.Add((_currentUser.UserId, kind, title));
+
         return Task.FromResult(true);
     }
 

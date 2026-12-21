@@ -46,6 +46,7 @@
         if (_selected.Count == 0)
         {
             _showRequired = true;
+
             return Task.FromResult<List<Guid>?>(null);
         }
 
@@ -63,6 +64,7 @@
         {
             _selected.Add(classification.ClassificationId);
             _showRequired = false;
+
             return;
         }
 

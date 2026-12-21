@@ -24,12 +24,15 @@ public sealed class ClassificationScenario : ScenarioBuilder
         TagGroup? group = null)
     {
         Guid userId = Scenario.UserMappings[username];
+
         CustomClassification classification = tag is null
             ? new CustomClassificationFaker(userId).Generate()
             : new CustomClassification(userId, tag);
+
         classification.ChangeGroup(group);
 
         Scenario.ClassificationMappings.Add(classificationName, classification.Id);
+
         return PersistAsync(context => context.CustomClassifications.Add(classification));
     }
 }

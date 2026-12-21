@@ -46,6 +46,7 @@ public class CronJobUpdateRequestValidator : AbstractValidator<UpdateCronJob>
         }
 
         string[] parts = expression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
         if (parts.Length is not (6 or 7))
         {
             return false;
@@ -53,6 +54,7 @@ public class CronJobUpdateRequestValidator : AbstractValidator<UpdateCronJob>
 
         bool dayOfMonthUnset = parts[3] == "?";
         bool dayOfWeekUnset = parts[5] == "?";
+
         return dayOfMonthUnset != dayOfWeekUnset;
     }
 }

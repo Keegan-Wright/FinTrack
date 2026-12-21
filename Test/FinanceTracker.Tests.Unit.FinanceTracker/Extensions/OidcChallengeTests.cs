@@ -53,6 +53,7 @@ public sealed class OidcChallengeTests : IDisposable
     {
         // Arrange
         using MetricCollector<long> failures = _metrics.Collect<long>(FinTrackMetrics.SingleSignOnFailuresName);
+
         _authenticationService.ChallengeAsync(Arg.Any<HttpContext>(), Arg.Any<string?>(),
             Arg.Any<AuthenticationProperties?>()).ThrowsAsync(new HttpRequestException("Connection refused"));
 
@@ -87,6 +88,7 @@ public sealed class OidcChallengeTests : IDisposable
         await _authenticationService.Received(1).ChallengeAsync(Arg.Any<HttpContext>(), "OpenIdConnect",
             Arg.Is<AuthenticationProperties?>(x =>
                 x!.RedirectUri == $"/auth/oidc/complete?returnUrl={Uri.EscapeDataString("/Bills")}"));
+
         await Assert.That(result).IsNotTypeOf<RedirectHttpResult>();
     }
 
@@ -99,6 +101,7 @@ public sealed class OidcChallengeTests : IDisposable
         DefaultHttpContext context = new() { RequestServices = services.BuildServiceProvider() };
         context.Request.Scheme = "https";
         context.Request.Host = new HostString("fintrack.example.test");
+
         return context;
     }
 

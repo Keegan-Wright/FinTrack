@@ -123,6 +123,7 @@ public class PruneReadNotificationsAsyncTests : InfrastructureTestBase
     private async Task<List<string>> RemainingAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Notifications.Select(static x => x.Key).ToListAsync(CancellationToken);
     }
 }

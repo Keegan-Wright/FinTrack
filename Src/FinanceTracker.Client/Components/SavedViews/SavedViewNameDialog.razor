@@ -54,6 +54,7 @@
     private async Task<SaveSavedView?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

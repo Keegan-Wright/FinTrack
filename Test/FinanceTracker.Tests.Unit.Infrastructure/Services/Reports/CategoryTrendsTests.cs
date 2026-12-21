@@ -39,6 +39,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
             await Assert.That(report.Months.Select(static x => (x.Year, x.MonthNumber)))
                 .IsEquivalentTo([(2025, 3), (2025, 4), (2025, 5), (2025, 6)],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(report.Categories.Single().Spent).IsEquivalentTo([10m, 0m, 0m, 20m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -53,6 +54,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("january", "main", Spend(-30m, 2025, 1, "Fun")))
             .Do(s => s.TransactionScenario.WithTransaction("february", "main", Spend(-60m, 2025, 2, "Fun")))
             .Do(s => s.TransactionScenario.WithTransaction("april", "main", Spend(-500m, 2025, 4, "Fun")));
+
         TrendCategories januaryToMarch = new()
         {
             Filters = new FilterTransactions
@@ -68,12 +70,15 @@ public class CategoryTrendsTests : InfrastructureTestBase
 
         // Assert, March against January and February, 45 on average
         CategoryTrendLine fun = report.Categories.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(report.Months.Select(static x => x.MonthNumber)).IsEquivalentTo([1, 2, 3],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(fun.Average).IsEquivalentTo(new decimal?[] { null, 30m, 45m },
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(fun.Change).IsEqualTo(-45m);
             await Assert.That(fun.ChangePercent).IsEqualTo(-100);
         }
@@ -84,6 +89,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
     {
         // Arrange, 60 a month from January to April, 30 in May, 120 in June
         TestingScenario scenario = await SeedAccountAsync();
+
         for (int month = 1; month <= 4; month++)
         {
             await scenario.TransactionScenario.WithTransaction($"shop-{month}", "main",
@@ -99,6 +105,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
 
         // Assert, June against April and May
         CategoryTrendLine groceries = report.Categories.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(report.AverageMonths).IsEqualTo(2);
@@ -128,6 +135,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
             await Assert.That(report.Categories.Select(static x => (x.Category, x.Change))).IsEquivalentTo(
                 [("Groceries", 60m), ("Fun", -50m), ("Gifts", 25m)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(report.Categories.Single(static x => x.Category == "Gifts").ChangePercent).IsNull();
         }
     }
@@ -138,6 +146,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
         // Arrange
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("june", "main", Spend(-20m, 2025, 6, "Groceries")));
+
         TrendCategories june = new()
         {
             Filters = new FilterTransactions { FromDate = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc) }
@@ -203,10 +212,12 @@ public class CategoryTrendsTests : InfrastructureTestBase
 
         // Assert
         CategoryComparisonRow groceries = comparison.Categories.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(comparison.Months.Select(static x => x.MonthNumber)).IsEquivalentTo([6, 5, 4],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That((comparison.Month.Year, comparison.Month.MonthNumber)).IsEqualTo((2025, 6));
             await Assert.That(comparison.Against?.MonthNumber).IsEqualTo(5);
             await Assert.That((groceries.Spent, groceries.AgainstSpent)).IsEqualTo((50m, 40m));
@@ -236,6 +247,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
             await Assert.That(comparison.Categories.Select(static x => (x.Category, x.Spent, x.AgainstSpent)))
                 .IsEquivalentTo([("Eating out", 20m, 80m), ("Gifts", 15m, 0m)],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(comparison.Categories[0].ChangePercent).IsEqualTo(-75);
             await Assert.That(comparison.Categories[1].ChangePercent).IsNull();
         }
@@ -248,6 +260,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("last-june", "main", Spend(-80m, 2024, 6, "Fun")))
             .Do(s => s.TransactionScenario.WithTransaction("march", "main", Spend(-20m, 2025, 3, "Fun")));
+
         CompareCategories request = new()
         {
             Filters = new FilterTransactions
@@ -276,6 +289,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
         // Arrange
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("june", "main", Spend(-20m, 2025, 6, "Fun")));
+
         CompareCategories request = new()
         {
             Filters = new FilterTransactions { FromDate = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc) }
@@ -310,6 +324,7 @@ public class CategoryTrendsTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(comparison.Total.Spent).IsEqualTo(30m);
+
             await Assert.That(comparison.Categories.Select(static x => x.Category))
                 .IsEquivalentTo(["Groceries", "Household"]);
         }

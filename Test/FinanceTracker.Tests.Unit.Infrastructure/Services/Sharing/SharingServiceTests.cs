@@ -50,6 +50,7 @@ public class SharingServiceTests : InfrastructureTestBase
             await Assert.That(outcome.Refusal).IsNull();
             await Assert.That(outcome.Link!.State).IsEqualTo(LinkState.Invited);
             await Assert.That(outcome.Link.Username).IsEqualTo(Sam);
+
             await Assert.That(_raised.Select(static x => (x.UserId, x.Kind)))
                 .IsEquivalentTo([(Scenario.UserMappings[Sam], NotificationKind.SharingInvite)]);
         }
@@ -97,6 +98,7 @@ public class SharingServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(outcomes.Count(static x => x.Link is not null)).IsEqualTo(1);
@@ -138,13 +140,16 @@ public class SharingServiceTests : InfrastructureTestBase
 
         // Assert, Alex answers this time, and is told of it again
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(again.Link!.Id).IsEqualTo(first.Link.Id);
             await Assert.That(alexs.Select(static x => x.State)).IsEquivalentTo([LinkState.InvitedYou]);
             await Assert.That(await context.UserLinks.CountAsync(CancellationToken)).IsEqualTo(1);
+
             await Assert.That(_raised.Select(static x => (x.UserId, x.Kind)))
                 .IsEquivalentTo([(Scenario.UserMappings[Alex], NotificationKind.SharingInvite)]);
+
             await Assert.That(await Subject(Alex).AcceptAsync(first.Link.Id, CancellationToken)).IsTrue();
         }
     }
@@ -166,6 +171,7 @@ public class SharingServiceTests : InfrastructureTestBase
         {
             await Assert.That(people.Select(static x => (x.Username, x.State)))
                 .IsEquivalentTo([(Sam, LinkState.Linked)]);
+
             await Assert.That(shares.Username).IsEqualTo(Sam);
             await Assert.That(shares.Since).IsEqualTo(people.Single().Since);
         }
@@ -255,8 +261,10 @@ public class SharingServiceTests : InfrastructureTestBase
         {
             await Assert.That(alexSees.Select(static x => (x.Username, x.State)))
                 .IsEquivalentTo([(Sam, LinkState.Invited)]);
+
             await Assert.That(samSees.Select(static x => (x.Username, x.State)))
                 .IsEquivalentTo([(Alex, LinkState.InvitedYou)]);
+
             await Assert.That(joSees).IsEmpty();
         }
     }
@@ -278,6 +286,7 @@ public class SharingServiceTests : InfrastructureTestBase
             await Assert.That(accepted).IsTrue();
             await Assert.That((await LinksOfAsync(Alex)).Single().State).IsEqualTo(LinkState.Linked);
             await Assert.That((await LinksOfAsync(Sam)).Single().State).IsEqualTo(LinkState.Linked);
+
             await Assert.That(_raised.Select(static x => (x.UserId, x.Kind)))
                 .IsEquivalentTo([(Scenario.UserMappings[Alex], NotificationKind.SharingAccepted)]);
         }
@@ -413,6 +422,7 @@ public class SharingServiceTests : InfrastructureTestBase
     {
         InviteOutcome sent = await Subject(inviter).InviteAsync(new InviteToShare { Who = invitee }, CancellationToken);
         await Subject(invitee).AcceptAsync(sent.Link!.Id, CancellationToken);
+
         return sent.Link.Id;
     }
 
@@ -422,6 +432,7 @@ public class SharingServiceTests : InfrastructureTestBase
     private async Task<int> CountLinksAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.UserLinks.CountAsync(CancellationToken);
     }
 
@@ -429,6 +440,7 @@ public class SharingServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         DomainLink link = await context.UserLinks.SingleAsync(x => x.Id == id, CancellationToken);
+
         return link.Status;
     }
 

@@ -70,13 +70,18 @@
                             <MudTextField T="string" @bind-Value="_enable.Code" Label="Code" Variant="Variant.Outlined"
                                           Margin="Margin.Dense" For="@(() => _enable.Code)"
                                           InputMode="InputMode.numeric"
-                                          UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code" })"
-                                          Validation="@(Validator.ValidateValue(_enable, nameof(EnableAuthenticator.Code)))"/>
+                                          UserAttributes="@(new Dictionary<string, object?>
+                                              { ["autocomplete"] = "one-time-code" })"
+                                          Validation="@(Validator.ValidateValue(_enable,
+                                                                                nameof(EnableAuthenticator.Code)))"/>
                             <MudTextField T="string" @bind-Value="_enable.Password" Label="Your password"
-                                          Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Password"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          InputType="InputType.Password"
                                           For="@(() => _enable.Password)"
-                                          UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })"
-                                          Validation="@(Validator.ValidateValue(_enable, nameof(EnableAuthenticator.Password)))"/>
+                                          UserAttributes="@(new Dictionary<string, object?>
+                                              { ["autocomplete"] = "current-password" })"
+                                          Validation="@(Validator.ValidateValue(_enable,
+                                              nameof(EnableAuthenticator.Password)))"/>
                         </div>
                     </MudForm>
                     @if (_errors.Count > 0)
@@ -186,6 +191,7 @@
         _errors = [];
         _enable = new EnableAuthenticator();
         _setup = await ProfileService.GetAuthenticatorSetupAsync(_cts.Token);
+
         if (_setup is null)
         {
             await ReloadAsync();
@@ -199,6 +205,7 @@
     {
         _errors = [];
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
@@ -242,6 +249,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Make new recovery codes",
             "Your old recovery codes stop working.");
+
         if (password is null)
         {
             return;
@@ -267,6 +275,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Reset authenticator",
             "Two-factor sign in turns off and your app's codes stop working. Set it up again with the new key.");
+
         if (password is null)
         {
             return;
@@ -292,6 +301,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Turn off two-factor sign in",
             "Signing in will only ask for your password.");
+
         if (password is null)
         {
             return;
@@ -344,6 +354,7 @@
     {
         string text = $"FinTrack recovery codes. Each one signs you in once.\n\n{string.Join('\n', _recoveryCodes)}\n";
         using MemoryStream content = new(Encoding.UTF8.GetBytes(text));
+
         if (!await JsRuntime.SaveFileAsync("fintrack-recovery-codes.txt", "text/plain", content, _cts.Token))
         {
             Snackbar.Add("Couldn't download them, copy the codes instead", Severity.Warning);
@@ -371,6 +382,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ConfirmPasswordDialog>(title, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -390,12 +402,14 @@
         {
             Snackbar.Add("Your account has no password here, you sign in through your identity provider",
                 Severity.Warning);
+
             return true;
         }
 
         if (change is TwoFactorChangeRefused refused)
         {
             Snackbar.Add(refused.Errors[0], Severity.Error);
+
             return true;
         }
 
@@ -430,6 +444,7 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();

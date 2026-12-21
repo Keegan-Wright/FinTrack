@@ -108,6 +108,7 @@
     private string DayClass(DateOnly day, SpendingDay? spent, bool isPayday)
     {
         List<string> classes = ["heatmap__day", $"heatmap__day--{_scale.LevelOf(spent?.Spent ?? 0m)}"];
+
         if (isPayday)
         {
             classes.Add("heatmap__day--payday");

@@ -44,13 +44,16 @@ public class VapidAuthorizationTests
         // Assert
         using JsonDocument header = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[0]));
         using JsonDocument claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1]));
+
         using (Assert.Multiple())
         {
             await Assert.That(header.RootElement.GetProperty("alg").GetString()).IsEqualTo("ES256");
             await Assert.That(header.RootElement.GetProperty("typ").GetString()).IsEqualTo("JWT");
             await Assert.That(claims.RootElement.GetProperty("aud").GetString()).IsEqualTo("https://push.example.test");
+
             await Assert.That(claims.RootElement.GetProperty("exp").GetInt64())
                 .IsEqualTo(Now.AddHours(12).ToUnixTimeSeconds());
+
             await Assert.That(claims.RootElement.GetProperty("sub").GetString())
                 .IsEqualTo("https://fintrack.example.test/");
         }
@@ -84,6 +87,7 @@ public class VapidAuthorizationTests
         int lastDot = token.LastIndexOf('.');
         byte[] signed = Encoding.ASCII.GetBytes(token[..lastDot]);
         byte[] signature = Base64Url.DecodeFromChars(token.AsSpan(lastDot + 1));
+
         using (Assert.Multiple())
         {
             await Assert.That(signature.Length).IsEqualTo(64);
@@ -103,6 +107,7 @@ public class VapidAuthorizationTests
         {
             await Assert.That(() => new VapidKeys(keys.PublicKey[..64], keys.PrivateKey))
                 .Throws<ArgumentException>();
+
             await Assert.That(() => new VapidKeys(keys.PublicKey, keys.PrivateKey[..31]))
                 .Throws<ArgumentException>();
         }
@@ -115,6 +120,7 @@ public class VapidAuthorizationTests
             Curve = ECCurve.NamedCurves.nistP256,
             Q = new ECPoint { X = keys.PublicKey[1..33], Y = keys.PublicKey[33..] }
         });
+
         return publicOnly.VerifyData(signed, signature, HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
     }

@@ -65,6 +65,7 @@ internal static class ImportAmounts
         }
 
         amount = negative ? -parsed : parsed;
+
         return true;
     }
 

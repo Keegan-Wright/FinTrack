@@ -125,6 +125,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Classifications = await LoadOnceAsync(Classifications, "Loading classifications", cancellationToken =>
             ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
@@ -137,6 +138,7 @@
     private Func<Classification, bool> ClassificationsQuickFilter => x =>
     {
         if (string.IsNullOrWhiteSpace(_classificationsSearchTerm))
+
             return true;
 
         return x.Tag != null && x.Tag.Contains(_classificationsSearchTerm, StringComparison.OrdinalIgnoreCase);
@@ -151,13 +153,16 @@
         var dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
+
             return;
 
         try
         {
             SetLoadingState(true, "Printing a fresh label");
+
             var classification = await ClassificationService.AddCustomClassificationAsync(
                 (AddClassifications)dialogActionResult.Data!, PageCancellation);
+
             (Classifications ??= []).Add(classification);
             Snackbar.Add($"Tag \"{classification.Tag}\" added", Severity.Success);
         }
@@ -184,6 +189,7 @@
         DialogParameters<AddClassificationDialog> parameters = new() { { x => x.Tag, classification.Tag } };
         IDialogReference dialogRef = await DialogService.ShowAsync<AddClassificationDialog>(null, parameters);
         DialogResult? result = await dialogRef.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -193,6 +199,7 @@
         {
             SetLoadingState(true, "Relabelling");
             RenameClassification rename = new() { Tag = ((AddClassifications)result.Data!).Tag };
+
             Classification renamed = await ClassificationService.RenameCustomClassificationAsync(
                 classification.ClassificationId, rename, PageCancellation);
 
@@ -205,6 +212,7 @@
                 CanChange = classification.CanChange,
                 Group = renamed.Group
             };
+
             Snackbar.Add($"Renamed to \"{renamed.Tag}\"", Severity.Success);
         }
         catch (NameTakenException ex)
@@ -231,6 +239,7 @@
         try
         {
             SetLoadingState(true, "Sorting it into its group");
+
             Classification changed = await ClassificationService.ChangeTagGroupAsync(classification.ClassificationId,
                 new ChangeTagGroup { Group = group }, PageCancellation);
 
@@ -243,6 +252,7 @@
                 CanChange = classification.CanChange,
                 Group = changed.Group
             };
+
             Snackbar.Add(GroupChangedMessage(changed), Severity.Success);
         }
         catch (Exception)
@@ -276,9 +286,10 @@
     internal async Task DeleteAsync(Classification classification)
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {classification.Tag}?",
-            "It comes off every transaction, and out of the rules, budgets and savings goals that use it. A rule left " +
-            "with nothing to do is turned off.",
+            "It comes off every transaction, and out of the rules, budgets and savings goals that use it. A rule " +
+            "left with nothing to do is turned off.",
             yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -287,7 +298,10 @@
         try
         {
             SetLoadingState(true, $"Deleting {classification.Tag}");
-            await ClassificationService.RemoveCustomClassificationAsync(classification.ClassificationId, PageCancellation);
+
+            await ClassificationService.RemoveCustomClassificationAsync(classification.ClassificationId,
+                PageCancellation);
+
             Classifications!.Remove(classification);
             Snackbar.Add($"Tag \"{classification.Tag}\" deleted", Severity.Success);
         }

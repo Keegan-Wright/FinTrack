@@ -46,8 +46,10 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
             await Assert.That(outgoing.Transfer.Source).IsEqualTo(DecisionSource.Matcher);
             await Assert.That(outgoing.Transfer.Reason).IsEqualTo(TransferReason.OwnAccountReference);
             await Assert.That(outgoing.Transfer.PartnerTransactionId).IsEqualTo(incoming.Id);
+
             await Assert.That(outgoing.Transfer.PartnerAccountId)
                 .IsEqualTo(Scenario.AccountMappings["mine-savings"]);
+
             await Assert.That(incoming.Transfer!.PartnerTransactionId).IsEqualTo(outgoing.Id);
         }
     }
@@ -57,6 +59,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username, "mine");
+
         await SeedAccountsAsync(OtherUsername, "theirs")
             .Do(s => s.TransactionScenario.WithTransaction("out", "theirs-current",
                 Details(-50m, labelled: true)))
@@ -97,6 +100,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
         {
             await Assert.That(stored[Scenario.TransactionMappings["out"]].Transfer!.Decision)
                 .IsEqualTo(TransferDecision.NotATransfer);
+
             await Assert.That(stored[Scenario.TransactionMappings["in"]].Transfer).IsNull();
         }
     }
@@ -132,10 +136,13 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(summary).IsEqualTo(new TransferMatchSummary(2, 0, 0));
+
             await Assert.That(stored[Scenario.TransactionMappings["by-name"]].Transfer!.PartnerHouseholdMemberId)
                 .IsEqualTo(partnerId);
+
             await Assert.That(stored[Scenario.TransactionMappings["by-account"]].Transfer!.PartnerHouseholdMemberId)
                 .IsEqualTo(partnerId);
+
             await Assert.That(stored[Scenario.TransactionMappings["shopping"]].Transfer).IsNull();
         }
     }
@@ -174,6 +181,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
 
         // Act
         TransferMatchSummary? summary;
+
         using (spans.StartRoot())
         {
             summary = await subject.MatchChangesAsync(CancellationToken);
@@ -218,6 +226,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
 
         TransferMatchingService subject = BuildSubject(Username);
         await subject.MatchChangesAsync(CancellationToken);
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings",
             Details(50m, occurredAt: DaysAgo(1))));
 
@@ -231,6 +240,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
         {
             await Assert.That(stored[Scenario.TransactionMappings["out"]].Transfer!.PartnerTransactionId)
                 .IsEqualTo(Scenario.TransactionMappings["in"]);
+
             await Assert.That(stored[Scenario.TransactionMappings["in"]].Transfer!.Decision)
                 .IsEqualTo(TransferDecision.Transfer);
         }
@@ -249,6 +259,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
 
         // Cleared behind the matcher's back, without touching Updated, so a run that looked at it would decide again
         await ClearTransfersWithoutUpdatingAsync();
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("new", "mine-current",
             Details(-10m, labelled: true, occurredAt: DaysAgo(1))));
 
@@ -261,6 +272,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(stored[Scenario.TransactionMappings["old"]].Transfer).IsNull();
+
             await Assert.That(stored[Scenario.TransactionMappings["new"]].Transfer!.Decision)
                 .IsEqualTo(TransferDecision.NeedsReview);
         }
@@ -275,10 +287,12 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
                 Details(50m, occurredAt: DaysAgo(100))))
             .Do(s => s.TransactionScenario.WithTransaction("recent", "mine-current",
                 Details(-50m, occurredAt: DaysAgo(1))));
+
         await ConfirmPairAsync("old", "recent");
 
         TransferMatchingService subject = BuildSubject(Username);
         await subject.MatchChangesAsync(CancellationToken);
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("new", "mine-current",
             Details(-10m, occurredAt: DaysAgo(1))));
 
@@ -288,6 +302,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
         // Assert
         BankTransaction recent =
             (await LoadTransactionsAsync()).Single(x => x.Id == Scenario.TransactionMappings["recent"]);
+
         await Assert.That(recent.Transfer!.PartnerTransactionId).IsEqualTo(Scenario.TransactionMappings["old"]);
     }
 
@@ -307,6 +322,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
                 Details(-50m, labelled: true, occurredAt: DaysAgo(100))))
             .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings",
                 Details(50m, occurredAt: DaysAgo(100))));
+
         await subject.MatchAroundAsync([Scenario.TransactionMappings["decided"]], CancellationToken);
 
         // Act
@@ -387,21 +403,26 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
     private async Task ConfirmPairAsync(string userConfirmed, string partner)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Dictionary<Guid, BankTransaction> transactions =
             await context.BankTransactions.ToDictionaryAsync(x => x.Id, CancellationToken);
+
         BankTransaction confirmed = transactions[Scenario.TransactionMappings[userConfirmed]];
         BankTransaction other = transactions[Scenario.TransactionMappings[partner]];
 
         confirmed.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, other.Id, other.AccountId, Monday));
         confirmed.MarkAsTransfer(Monday);
+
         other.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, confirmed.Id, confirmed.AccountId,
             Monday));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
     private async Task ClearTransfersWithoutUpdatingAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await context.Database.ExecuteSqlRawAsync(
             "UPDATE \"BankTransactions\" SET \"Transfer_Decision\" = NULL, \"Transfer_Source\" = NULL, " +
             "\"Transfer_Reason\" = NULL, \"Transfer_PartnerTransactionId\" = NULL, " +
@@ -412,8 +433,10 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
     private async Task MarkNotATransferAsync(Guid transactionId)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction transaction =
             await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
+
         transaction.MarkNotATransfer(Monday);
         await context.SaveChangesAsync(CancellationToken);
     }
@@ -421,6 +444,7 @@ public class TransferMatchingServiceTests : InfrastructureTestBase
     private async Task<List<BankTransaction>> LoadTransactionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.ToListAsync(CancellationToken);
     }
 

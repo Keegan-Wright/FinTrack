@@ -216,7 +216,8 @@ else
                 return "It runs on the accounts its owner can change. Saving checks again what it already reached";
             }
 
-            return "Saving checks again the transactions this rule already reached, taking back what it no longer gives";
+            return "Saving checks again the transactions this rule already reached, taking back " +
+                   "what it no longer gives";
         }
     }
 
@@ -230,6 +231,7 @@ else
         {
             Dictionary<Guid, string> names =
                 (Accounts ?? []).ToDictionary(static x => x.AccountId, static x => x.AccountName);
+
             foreach (RuleCondition condition in Shared?.Conditions ?? [])
             {
                 if (condition.Field == RuleField.Account && Guid.TryParse(condition.Value, out Guid accountId) &&
@@ -350,30 +352,37 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Accounts = await LoadOnceAsync(Accounts, "Loading the rule", cancellationToken =>
             TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
+
         Tags = await LoadOnceAsync(Tags, "Loading the rule", cancellationToken =>
             // Only their own, tags shared with them are for their transactions, not rules, budgets or goals yet
             ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+
         BillList = await LoadOnceAsync(BillList, "Loading the rule", cancellationToken =>
             // Only their own, as with tags
             BillsService.GetBillsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+
         DebtList = await LoadOnceAsync(DebtList, "Loading the rule", cancellationToken =>
             // Only their own, as with tags and bills
             DebtsService.GetDebtsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+
         AssetList = await LoadOnceAsync(AssetList, "Loading the rule", cancellationToken =>
             // Only their own, as with tags, bills and debts
             AssetsService.GetAssetsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
+
         Places = await LoadOnceAsync(Places, "Loading the rule", PlacesService.GetKnownPlacesAsync);
+
         Members = await LoadOnceAsync(Members, "Loading the rule", cancellationToken =>
             HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
 
@@ -391,6 +400,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (_draftPreviewed || !IsDrafted || _form is null)
         {
             return;
@@ -408,6 +418,7 @@ else
     {
         Accounts = await TransactionsService.GetAccountsForTransactionFiltersAsync(PageCancellation)
             .ToListAsync(PageCancellation);
+
         BillList = await BillsService.GetBillsAsync(PageCancellation)
             .Where(static x => x.SharedBy is null)
             .ToListAsync(PageCancellation);
@@ -427,6 +438,7 @@ else
         {
             SetLoadingState(true, "Loading the rule");
             Rule rule = await RulesService.GetRuleAsync(id, PageCancellation);
+
             if (rule.SharedBy is not null)
             {
                 Shared = rule;
@@ -467,6 +479,7 @@ else
         try
         {
             SetLoadingState(true, "Loading the transaction");
+
             return await RulesService.GetDraftFromTransactionAsync(transactionId, PageCancellation);
         }
         catch (InvalidOperationException)
@@ -485,12 +498,14 @@ else
     internal async Task SaveAsync()
     {
         bool valid = await ValidateAsync();
+
         if (!valid)
         {
             return;
         }
 
         Rule? saved = await SaveDraftAsync();
+
         if (saved is null)
         {
             return;
@@ -506,6 +521,7 @@ else
     internal async Task PreviewAsync()
     {
         bool valid = await ValidateAsync();
+
         if (!valid)
         {
             return;
@@ -536,6 +552,7 @@ else
     internal async Task SaveAndApplyAsync()
     {
         bool valid = await ValidateAsync();
+
         if (!valid)
         {
             return;
@@ -543,12 +560,14 @@ else
 
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Save and apply {Draft!.Name}?", ApplyWarning(),
             yesText: "Save and apply", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
         Rule? saved = await SaveDraftAsync();
+
         if (saved is null)
         {
             return;
@@ -596,6 +615,7 @@ else
         try
         {
             SetLoadingState(true, "Saving the rule");
+
             if (Id is { } id)
             {
                 return await RulesService.UpdateRuleAsync(id, Draft!, PageCancellation);
@@ -606,11 +626,13 @@ else
         catch (InvalidOperationException)
         {
             Snackbar.Add("A tag or account in this rule isn't yours any more, choose another", Severity.Error);
+
             return null;
         }
         catch (Exception)
         {
             Snackbar.Add("Couldn't save the rule, try again", Severity.Error);
+
             return null;
         }
         finally
@@ -658,6 +680,7 @@ else
 
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {Draft.Name}?",
             "The tags and transfer answers it gave are taken back.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;

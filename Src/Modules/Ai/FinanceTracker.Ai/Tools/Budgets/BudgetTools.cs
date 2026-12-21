@@ -32,8 +32,8 @@ public sealed class BudgetTools(IBudgetsService budgetsService,
     /// <param name="cancellationToken">Stops the work.</param>
     [AiTool("get_budgets")]
     [Description("Shows how each of the user's monthly budgets is doing in a month: what's available, spent and " +
-        "left, whether spending is on pace, and the tags and accounts it covers. Budgets for a trip or a project aren't " +
-        "in it, use get_one_off_budgets for those.")]
+        "left, whether spending is on pace, and the tags and accounts it covers. Budgets for a trip or a project " +
+        "aren't in it, use get_one_off_budgets for those.")]
     public async Task<BudgetMonth> GetBudgetsAsync(
         [Description("The year, such as 2026.")] int year,
         [Description("The month, 1 to 12.")] int month,
@@ -41,14 +41,17 @@ public sealed class BudgetTools(IBudgetsService budgetsService,
     {
         BudgetMonthOverview overview = await budgetsService.GetMonthAsync(year, month, cancellationToken);
         Dictionary<Guid, Budget> setUp = [];
+
         await foreach (Budget budget in budgetsService.GetBudgetsAsync(cancellationToken))
         {
             setUp[budget.Id] = budget;
         }
 
         Dictionary<Guid, string> tags = await TagNames.ReadAsync(classificationService, cancellationToken);
+
         List<BudgetSummary> budgets =
             overview.Budgets.ConvertAll(x => ToSummary(x, setUp.GetValueOrDefault(x.BudgetId), tags));
+
         return new BudgetMonth(overview.Start, overview.End, budgets, overview.Unbudgeted,
             pageLinks.For($"{ToolLinks.Budgets}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"))
         {
@@ -68,12 +71,15 @@ public sealed class BudgetTools(IBudgetsService budgetsService,
     public async Task<OneOffBudgetsFound> GetOneOffBudgetsAsync(CancellationToken cancellationToken = default)
     {
         List<OneOffBudgetStatus> statuses = await budgetsService.GetOneOffStatusesAsync(cancellationToken);
+
         Dictionary<Guid, Budget> setUp = await budgetsService.GetOneOffBudgetsAsync(cancellationToken)
             .ToDictionaryAsync(static x => x.Id, cancellationToken: cancellationToken);
+
         Dictionary<Guid, string> tags = await TagNames.ReadAsync(classificationService, cancellationToken);
 
         List<OneOffBudgetSummary> budgets =
             statuses.ConvertAll(x => ToSummary(x, setUp.GetValueOrDefault(x.BudgetId), tags));
+
         return new OneOffBudgetsFound(budgets, pageLinks.For(ToolLinks.Budgets))
         {
             Note = budgets.Count == 0 ? NoOneOffBudgets : null
@@ -144,6 +150,7 @@ public sealed class BudgetTools(IBudgetsService budgetsService,
     private static List<string> TagsOf(Budget budget, IReadOnlyDictionary<Guid, string> tags)
     {
         List<string> names = [];
+
         foreach (Guid id in budget.TagIds)
         {
             // Another person's budget brings its own names

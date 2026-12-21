@@ -60,9 +60,11 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
     public async Task<AccountList> ListAccountsAsync(CancellationToken cancellationToken = default)
     {
         List<AccountInfo> accounts = await accountReader.GetAccountsAsync(cancellationToken);
+
         List<AccountSummary> summaries = accounts.ConvertAll(x => new AccountSummary(x.Id, x.Name, x.Bank, x.Type,
             x.Currency, x.Balance, x.Available, LocalDay.OrNull(timeProvider, x.BalanceAsOf), x.CreditLimit,
             x.CardEnding, x.SharedBy, x.JointWith));
+
         return new AccountList(summaries, accounts.Count == 0 ? ToolText.NoneKept("accounts") : HowBalancesRead,
             pageLinks.For(ToolLinks.Accounts));
     }
@@ -79,10 +81,12 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
         List<AccountInfo> accounts = await accountReader.GetAccountsAsync(cancellationToken);
         List<BankSummary> banks = [];
         HashSet<Guid> own = [];
+
         await foreach (BankConnectionSummary connection in openBankingService.GetConnectionsAsync(cancellationToken))
         {
             own.Add(connection.ConnectionId);
             List<AccountInfo> withIt = accounts.FindAll(x => x.ConnectionId == connection.ConnectionId);
+
             banks.Add(new BankSummary(connection.Name, NamesOf(withIt), connection.ConsentState,
                 LocalDay.Of(timeProvider, connection.ConsentExpiresAt),
                 LocalDay.OrNull(timeProvider, connection.RecurringPaymentsUpdatedAt)));
@@ -90,6 +94,7 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
 
         // Another person's, so only its name
         foreach (IGrouping<Guid, AccountInfo> shared in accounts
+
             .Where(x => !own.Contains(x.ConnectionId))
             .GroupBy(static x => x.ConnectionId))
         {
@@ -116,6 +121,7 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -123,7 +129,9 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
 
         Dictionary<Guid, AccountInfo> accounts = (await accountReader.GetAccountsAsync(cancellationToken))
             .ToDictionary(static x => x.Id);
+
         List<RegularPaymentFound> found = [];
+
         foreach (RegularPayment payment in await accountReader.GetRegularPaymentsAsync(cancellationToken))
         {
             if (filters.AccountIds?.Contains(payment.AccountId) != false
@@ -158,6 +166,7 @@ public sealed class AccountTools(IAccountReader accountReader, IOpenBankingServi
     private static List<string> NamesOf(IEnumerable<AccountInfo> accounts)
     {
         List<string> names = [];
+
         foreach (AccountInfo account in accounts)
         {
             names.Add(account.SharedBy is { Length: > 0 } sharedBy

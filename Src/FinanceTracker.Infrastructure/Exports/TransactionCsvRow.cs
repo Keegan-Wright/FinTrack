@@ -193,6 +193,7 @@ public sealed partial record TransactionCsvRow
     {
         string tag = string.IsNullOrWhiteSpace(part.Tag) ? "Untagged" : part.Tag;
         string text = $"{tag} {ToPence(part.Amount).ToString(CultureInfo.InvariantCulture)}";
+
         if (string.IsNullOrWhiteSpace(part.Note))
         {
             return text;

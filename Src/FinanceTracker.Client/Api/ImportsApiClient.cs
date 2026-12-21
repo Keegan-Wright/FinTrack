@@ -28,6 +28,7 @@ public sealed class ImportsApiClient : IImportsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Imports}/accounts", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<ImportAccount>>(cancellationToken);
     }
 
@@ -39,6 +40,7 @@ public sealed class ImportsApiClient : IImportsService
             content, options);
 
         using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<ImportPreview>(cancellationToken);
     }
 
@@ -50,6 +52,7 @@ public sealed class ImportsApiClient : IImportsService
         using HttpRequestMessage request = FileRequest(uri, fileName, content, options);
 
         using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<ImportResult>(cancellationToken);
     }
 
@@ -58,6 +61,7 @@ public sealed class ImportsApiClient : IImportsService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Imports, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<PastImport>>(cancellationToken);
     }
 
@@ -66,6 +70,7 @@ public sealed class ImportsApiClient : IImportsService
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Imports}/{importId}",
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -75,6 +80,7 @@ public sealed class ImportsApiClient : IImportsService
     {
         using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Imports}/test-history", null,
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 #endif
@@ -129,6 +135,7 @@ public sealed class ImportsApiClient : IImportsService
         }
 
         await response.EnsureFoundAsync(cancellationToken);
+
         return response;
     }
 }

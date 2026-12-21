@@ -28,19 +28,24 @@ public class ReviewTransfersPageTests : ComponentTestBase
         Transaction waiting = ReviewPairRowTests.Transaction("To savings", "Current", -50m);
         Transaction added = ReviewPairRowTests.Transaction("From a friend", "Current", 30m);
         List<Transaction> toReview = [answered, waiting];
+
         _transfersService.GetTransfersToReviewAsync(Arg.Any<CancellationToken>())
             .Returns(_ => toReview.ToAsyncEnumerable());
+
         _transfersService.MarkNotATransferAsync(answered.TransactionId, Arg.Any<CancellationToken>())
             .Returns([
                 ReviewPairRowTests.Transaction("Paid someone", "Current", -20m, TransferState.NotATransfer,
                     answered.TransactionId)
             ]);
+
         Render<MudBlazor.MudSnackbarProvider>();
         IRenderedComponent<ReviewTransfers> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-review").Count == 2);
+
         await cut.InvokeAsync(() => cut.FindAll(".ft-review")
             .Single(x => x.TextContent.Contains("Paid someone"))
             .QuerySelectorAll("button").Single(x => x.TextContent.Trim() == "Not a transfer").Click());
+
         cut.WaitForState(() => cut.FindAll(".ft-review").Count == 1);
 
         // A refresh that started before the answer was saved still has it

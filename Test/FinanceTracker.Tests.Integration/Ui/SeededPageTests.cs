@@ -74,6 +74,7 @@ public class SeededPageTests : UiTestBase
 
         // Assert
         await page.Locator(".ft-page-header__title").WaitForAsync();
+
         if (shows is not null)
         {
             await Assertions.Expect(page.GetByText(shows).First).ToBeVisibleAsync();

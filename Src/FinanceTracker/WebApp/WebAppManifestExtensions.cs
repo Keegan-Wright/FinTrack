@@ -63,6 +63,7 @@ public static class WebAppManifestExtensions
                 })
                 .AllowAnonymous()
                 .ExcludeFromDescription();
+
             return endpoints;
         }
     }

@@ -50,6 +50,7 @@ public sealed class TotpAuthenticatorTokenProvider : IUserTwoFactorTokenProvider
     {
         ArgumentNullException.ThrowIfNull(manager);
         string? key = await manager.GetAuthenticatorKeyAsync(user);
+
         if (string.IsNullOrEmpty(key))
         {
             return false;
@@ -57,21 +58,25 @@ public sealed class TotpAuthenticatorTokenProvider : IUserTwoFactorTokenProvider
 
         long currentStep = Totp.StepAt(_timeProvider.GetUtcNow());
         long? matchedStep = MatchingStep(key, token, currentStep);
+
         if (matchedStep is null)
         {
             return false;
         }
 
         long? lastStep = await LastStepAsync(manager, user);
+
         if (lastStep is not null && matchedStep <= lastStep)
         {
             // The right code, but used already or older than one that was. Worth knowing about
             _metrics.AuthenticatorCodeReused();
+
             return false;
         }
 
         IdentityResult saved = await manager.SetAuthenticationTokenAsync(user, LoginProvider, LastStepName,
             matchedStep.Value.ToString(CultureInfo.InvariantCulture));
+
         return saved.Succeeded;
     }
 
@@ -82,6 +87,7 @@ public sealed class TotpAuthenticatorTokenProvider : IUserTwoFactorTokenProvider
         FinanceTrackerUser user)
     {
         ArgumentNullException.ThrowIfNull(manager);
+
         return !string.IsNullOrEmpty(await manager.GetAuthenticatorKeyAsync(user));
     }
 
@@ -94,6 +100,7 @@ public sealed class TotpAuthenticatorTokenProvider : IUserTwoFactorTokenProvider
     private static long? MatchingStep(string key, string code, long currentStep)
     {
         byte[] keyBytes = Base32.Decode(key);
+
         try
         {
             return Totp.MatchingStep(keyBytes, code, currentStep);
@@ -110,6 +117,7 @@ public sealed class TotpAuthenticatorTokenProvider : IUserTwoFactorTokenProvider
     private static async Task<long?> LastStepAsync(UserManager<FinanceTrackerUser> manager, FinanceTrackerUser user)
     {
         string? stored = await manager.GetAuthenticationTokenAsync(user, LoginProvider, LastStepName);
+
         if (long.TryParse(stored, NumberStyles.None, CultureInfo.InvariantCulture, out long step))
         {
             return step;

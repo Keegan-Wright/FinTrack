@@ -31,6 +31,7 @@ public class NotificationSettingsTests
         {
             await Assert.That(settings.Emailed)
                 .IsEquivalentTo([NotificationKind.ConsentEnded, NotificationKind.SyncFailed]);
+
             await Assert.That(settings.IsEmailed(NotificationKind.ConsentEndingSoon)).IsFalse();
         }
     }
@@ -374,7 +375,9 @@ public class NotificationSettingsTests
         {
             await Assert.That(settings.LowBalanceAlerts.Select(static x => x.AccountId))
                 .IsEquivalentTo([changed, unchanged]);
+
             await Assert.That(settings.LowBalanceAlerts.Single(x => x.AccountId == changed).LowSince).IsNull();
+
             await Assert.That(settings.LowBalanceAlerts.Single(x => x.AccountId == unchanged).LowSince)
                 .IsEqualTo(Now);
         }

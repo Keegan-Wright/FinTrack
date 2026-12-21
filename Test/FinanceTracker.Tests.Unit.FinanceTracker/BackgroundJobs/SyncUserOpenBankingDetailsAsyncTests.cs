@@ -33,6 +33,7 @@ public class SyncUserOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
                 (userId, Scenario.ConnectionMappings["first"]),
                 (userId, Scenario.ConnectionMappings["second"])
             ]);
+
             await OpenBankingSyncService.Received(2)
                 .SyncConnectionAsync(Arg.Any<Guid>(), SyncTypes.All, CancellationToken);
         }
@@ -86,6 +87,7 @@ public class SyncUserOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
         {
             await OpenBankingSyncService.Received(3)
                 .SyncConnectionAsync(Arg.Any<Guid>(), SyncTypes.All, CancellationToken);
+
             await SyncNotifier.Received(1).NotifyAsync(userId);
         }
     }

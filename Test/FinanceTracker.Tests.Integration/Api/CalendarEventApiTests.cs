@@ -26,19 +26,24 @@ public class CalendarEventApiTests : IntegrationTestBase
 
         // Act
         CalendarEvent added = await service.AddEventAsync(birthday, CancellationToken);
+
         List<CalendarItems> march = await service.GetMonthItemsAsync(3, 2030, CancellationToken)
             .ToListAsync(CancellationToken);
+
         SaveCalendarEvent renamed = Birthday();
         renamed.Title = "Mum's birthday";
         CalendarEvent updated = await service.UpdateEventAsync(added.Id, renamed, CancellationToken);
         await service.DeleteEventAsync(added.Id, CancellationToken);
+
         List<CalendarEvent> afterDelete = await service.GetEventsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<SavingsGoal> goals = await ApiFor(user).Get<ISavingsGoalsService>()
             .GetSavingsGoalsAsync(CancellationToken).ToListAsync(CancellationToken);
 
         // Assert
         CalendarEventItem onTheDay = march.Single(x => x.Date.Day == 14).Events.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(added.SavingsGoalName).IsEqualTo("Birthday");
@@ -94,12 +99,15 @@ public class CalendarEventApiTests : IntegrationTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string storedTitle = await context.Database
             .SqlQueryRaw<string>("SELECT \"Title\" AS \"Value\" FROM \"CalendarEvents\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedNotes = await context.Database
             .SqlQueryRaw<string>("SELECT \"Notes\" AS \"Value\" FROM \"CalendarEvents\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         DomainCalendarEvent loaded = await context.CalendarEvents.SingleAsync(x => x.Id == added.Id, CancellationToken);
 
         // Assert
@@ -119,8 +127,10 @@ public class CalendarEventApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
+
         await api.Get<ISavingsGoalsService>()
             .AddSavingsGoalAsync(new SaveSavingsGoal { Name = "Birthday", Target = 50m }, CancellationToken);
+
         SaveCalendarEvent birthday = Birthday();
         birthday.SavingsTarget = 100m;
         birthday.CreateSavingsGoal = true;

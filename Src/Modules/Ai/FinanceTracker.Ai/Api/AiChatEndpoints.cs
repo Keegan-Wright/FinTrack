@@ -98,8 +98,10 @@ public static class AiChatEndpoints
     {
         IAsyncEnumerator<AiChatUpdate> updates =
             service.AskAsync(ask, cancellationToken).GetAsyncEnumerator(cancellationToken);
+
         // However the request ends, so what had arrived is saved
         response.RegisterForDisposeAsync(updates);
+
         try
         {
             // The first update comes once the question has been accepted
@@ -123,6 +125,7 @@ public static class AiChatEndpoints
         }
 
         response.Headers[BufferingHeader] = "no";
+
         return TypedResults.ServerSentEvents(FromCurrentAsync(updates, cancellationToken));
     }
 
@@ -150,6 +153,7 @@ public static class AiChatEndpoints
         [FromServices] IAiConversationService service, CancellationToken cancellationToken)
     {
         AiConversation? conversation = await service.GetConversationAsync(id, cancellationToken);
+
         if (conversation is null)
         {
             return TypedResults.NotFound();

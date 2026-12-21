@@ -4,7 +4,7 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 namespace FinanceTracker.Infrastructure.OpenBanking;
 
 /// <summary>
-/// Puts what was fetched for an account or card into the database: its balance, standing orders, direct debits and
+/// Puts what was fetched for an account or card into the database. Its balance, standing orders, direct debits and
 /// transactions, with the sync log entries that say what was refreshed.
 /// </summary>
 public interface IAccountSnapshotWriter

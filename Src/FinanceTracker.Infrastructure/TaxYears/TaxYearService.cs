@@ -101,6 +101,7 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
     private TaxYear Year(int? startYear)
     {
         TaxYear current = TaxYear.Containing(_timeProvider.Today);
+
         if (startYear is not { } start)
         {
             return current;
@@ -108,6 +109,7 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
 
         ArgumentOutOfRangeException.ThrowIfLessThan(start, 1, nameof(startYear));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(start, current.StartYear, nameof(startYear));
+
         return new TaxYear(start);
     }
 
@@ -134,22 +136,29 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
             .Where(x => ownIds.Contains(x.ShownAccountId) || hiddenIds.Contains(x.HiddenAccountId))
             .Select(static x => x.ShownAccountId)
             .ToListAsync(cancellationToken)];
+
         List<Guid> countedIds = [.. ownIds.Union(jointIds)];
 
         List<BankAccount> accounts = await context.BankAccounts.AsNoTracking()
             .Where(x => countedIds.Contains(x.Id))
             .ToListAsync(cancellationToken);
+
         Dictionary<Guid, string> names = accounts.ToDictionary(static x => x.Id, static x => x.DisplayName);
+
         HashSet<Guid> isaIds = [.. accounts.Where(x => x.IsIsa && view.OwnAccountIds.Contains(x.Id))
             .Select(static x => x.Id)];
 
         List<BankTransaction> transactions = await TransactionsAsync(context, year, countedIds, hiddenIds,
             cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         Dictionary<Guid, decimal> paidIn =
             TaxYearAllowances.IsaPaidIn(transactions, isaIds, x => view.ShownAs(x.AccountId), year, timeZone);
+
         Dictionary<Guid, decimal> interest = TaxYearAllowances.InterestEarned(transactions, isaIds, jointIds,
             x => view.ShownAs(x.AccountId), year, timeZone);
+
         List<TaxYearIsaAsset> isaAssets = await IsaAssetsAsync(context, year, cancellationToken);
 
         return new TaxYearSummary
@@ -185,6 +194,7 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
         // Whether it's an ISA is encrypted, so it's picked out once read
         List<Asset> owned = await context.Assets.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
         List<Asset> isas = [.. owned.Where(static x => x.IsIsa)];
+
         if (isas.Count == 0)
         {
             return [];
@@ -198,11 +208,13 @@ public class TaxYearService : ServiceBase<TaxYearService>, ITaxYearService
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
 
         List<TaxYearIsaAsset> assets = [];
+
         foreach (Asset asset in isas.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             IEnumerable<BankTransaction> its = linked.Where(x => x.AssetPayment!.AssetId == asset.Id);
             IEnumerable<AllocationMonthLine> lines = paydays.SelectMany(x => x.LinesInto(asset.Id, linkedIds));
             decimal elsewhere = asset.IsaPaidElsewhereIn(year.StartYear);
+
             assets.Add(new TaxYearIsaAsset
             {
                 AssetId = asset.Id,

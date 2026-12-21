@@ -75,6 +75,7 @@
             int count = AssetList?.Count ?? 0;
             string across = count == 1 ? "Across 1 asset" : $"Across {count} assets";
             int due = (AssetList ?? []).Count(static x => x.IsUpdateDue && x.CanChange);
+
             if (due == 0)
             {
                 return across;
@@ -88,6 +89,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         AssetList = await LoadOnceAsync(AssetList, "Loading your assets", cancellationToken =>
             AssetsService.GetAssetsAsync(cancellationToken).Where(static x => x.IsInView)
                 .ToListAsync(cancellationToken).AsTask());
@@ -120,6 +122,7 @@
     private async Task UpdateValueAsync(Asset asset)
     {
         SetAssetValue? value = await AssetDialogs.AskForValueAsync(DialogService, asset, Today);
+
         if (value is null)
         {
             return;
@@ -136,6 +139,7 @@
     private async Task EditAsync(Asset existing)
     {
         SaveAsset? asset = await AssetDialogs.AskForAssetAsync(DialogService, existing, Today);
+
         if (asset is null)
         {
             return;
@@ -170,8 +174,10 @@
         {
             SetLoadingState(true, "Saving");
             await change();
+
             AssetList = await AssetsService.GetAssetsAsync(PageCancellation)
                 .Where(static x => x.IsInView).ToListAsync(PageCancellation);
+
             Snackbar.Add(done, Severity.Success);
         }
         catch (NameTakenException ex)

@@ -19,6 +19,7 @@ public class TaxYearApiTests : IntegrationTestBase
     {
         // Arrange, 3,000 into an ISA, 12 of interest the bank calls interest and 5 the user says is
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("isa", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "isa-1", "SAVINGS", "Cash ISA", "GBP")))
@@ -28,9 +29,12 @@ public class TaxYearApiTests : IntegrationTestBase
             .Do(s => s.TransactionScenario.WithTransaction("interest", "main",
                 MoneyIn("GROSS INTEREST", "INTEREST", 12m)))
             .Do(s => s.TransactionScenario.WithTransaction("bonus", "main", MoneyIn("BONUS RATE", "CREDIT", 5m)));
+
         ApiSession api = ApiFor(user);
+
         await api.Get<IAccountService>().ChangeIsaAsync(Scenario.AccountMappings["isa"],
             new ChangeAccountIsa { IsIsa = true }, CancellationToken);
+
         Transaction bonus = await api.Get<ITransactionsService>().ChangeInterestAsync(
             Scenario.TransactionMappings["bonus"], new ChangeTransactionInterest { IsInterest = true },
             CancellationToken);
@@ -62,14 +66,17 @@ public class TaxYearApiTests : IntegrationTestBase
         TaxYearSummary changed = await service.ChangeAllowancesAsync(
             new ChangeTaxYearAllowances { IsaAllowance = 20_000m, SavingsAllowance = 500m }, null,
             CancellationToken);
+
         int future = changed.StartYear + 1;
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(changed.SavingsAllowance).IsEqualTo(500m);
+
             await Assert.That((await service.GetTaxYearAsync(null, CancellationToken)).SavingsAllowance)
                 .IsEqualTo(500m);
+
             await Assert.That(() => service.GetTaxYearAsync(future, CancellationToken))
                 .Throws<ArgumentOutOfRangeException>();
         }
@@ -98,6 +105,7 @@ public class TaxYearApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
+
         Asset shares = await api.Get<IAssetsService>().AddAssetAsync(new NewAsset
         {
             Name = "Stocks ISA", Kind = AssetKind.Investments, Value = 12_000m,
@@ -114,6 +122,7 @@ public class TaxYearApiTests : IntegrationTestBase
             await Assert.That(shares.IsIsa).IsTrue();
             await Assert.That(year.IsaPaidIn).IsEqualTo(4_000m);
             await Assert.That(year.IsaAssets.Single().PaidElsewhere).IsEqualTo(4_000m);
+
             await Assert.That(() => ApiFor(other).Get<ITaxYearService>().ChangeIsaPaidElsewhereAsync(shares.Id,
                 new ChangeIsaPaidElsewhere { Amount = 1m }, null, CancellationToken)).Throws<NotFoundException>();
         }

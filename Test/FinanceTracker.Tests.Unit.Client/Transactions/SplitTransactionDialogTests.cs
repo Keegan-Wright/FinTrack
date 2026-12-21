@@ -89,11 +89,13 @@ public class SplitTransactionDialogTests : ComponentTestBase
     {
         // Arrange
         Guid groceries = Guid.NewGuid();
+
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m, splits:
         [
             new TransactionSplitPart { Amount = -60m, TagId = groceries, Tag = "Groceries" },
             new TransactionSplitPart { Amount = -40m }
         ]);
+
         IDialogReference dialog = await OpenAsync(transaction,
             [new Classification { ClassificationId = groceries, Tag = "Groceries" }]);
 
@@ -103,6 +105,7 @@ public class SplitTransactionDialogTests : ComponentTestBase
 
         // Assert
         SplitTransaction request = (SplitTransaction)result!.Data!;
+
         await Assert.That(request.Parts.Select(static x => (x.Amount, x.TagId)))
             .IsEquivalentTo([(-60m, (Guid?)groceries), (-40m, null)]);
     }
@@ -113,6 +116,7 @@ public class SplitTransactionDialogTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         HouseholdMember sam = new() { Id = Guid.NewGuid(), FirstName = "Sam", LastName = "Smith" };
+
         IDialogReference dialog = await OpenAsync(TransactionListTests.Transaction("Supermarket", -25.01m),
             members: [sam]);
 
@@ -124,6 +128,7 @@ public class SplitTransactionDialogTests : ComponentTestBase
 
         // Assert
         SplitTransaction request = (SplitTransaction)result!.Data!;
+
         await Assert.That(request.Parts.Select(static x => (x.Amount, x.HouseholdMemberId))).IsEquivalentTo(
         [
             (-12.51m, (Guid?)null),

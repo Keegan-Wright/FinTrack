@@ -1,5 +1,5 @@
 ﻿@page "/Notifications/Settings"
-@* What the user is notified about and where: each kind's channels, when alerts are raised, email, their webhook
+@* What the user is notified about and where. Each kind's channels, when alerts are raised, email, their webhook
    and push notifications, a tab each. *@
 @using FinanceTracker.Client.Components.Notifications
 @using FinanceTracker.Contracts.Notifications
@@ -58,6 +58,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Settings = await LoadOnceAsync(Settings, "Loading your notification settings",
             cancellationToken => NotificationsService.GetSettingsAsync(cancellationToken));
     }

@@ -30,6 +30,7 @@ internal static class CategoryTrendLines
         }
 
         List<Dictionary<string, CategoryTrend>> trendsByMonth = [];
+
         for (int index = 0; index < months.Count; index++)
         {
             trendsByMonth.Add(CategoryTrends.From(SpentIn(spending, months[index]),
@@ -39,9 +40,11 @@ internal static class CategoryTrendLines
 
         IEnumerable<string> categories = months.SelectMany(x => SpentIn(spending, x).Keys).Distinct();
         List<CategoryTrendLine> lines = [];
+
         foreach (string category in categories)
         {
             CategoryTrend latest = Trend(trendsByMonth[^1], category, SpentIn(spending, months[^1]));
+
             lines.Add(new CategoryTrendLine
             {
                 Category = category,

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 namespace FinanceTracker.Infrastructure.Notifications;
 
 /// <summary>
-/// Tells the current user about their bills: one gone unpaid past its due date, one paid a different amount than
+/// Tells the current user about their bills. One gone unpaid past its due date, one paid a different amount than
 /// expected, one coming up within the days they asked to be reminded, a yearly one renewing soon, and a free trial or
 /// contract ending. Those shared with them too, see
 /// <see cref="SharedBills"/>, by their own settings, whichever view they chose.
@@ -84,8 +84,10 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             AccountsInView all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
             bills = await SharedBills.ForAsync(context, UserId, all, cancellationToken);
             payments = await SharedBills.PaymentsAsync(context, bills, cancellationToken);
+
             accounts = await context.BankAccounts.InView(all).AsNoTracking()
                 .ToDictionaryAsync(static x => x.Id, cancellationToken);
+
             reminderDays = await ReminderDaysAsync(context, cancellationToken);
 
             // A renewal linked to a bill reminds instead, so the user hears once
@@ -123,6 +125,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             IsWithin(renews, today, RenewsDays))
         {
             string title = $"{name} renews {NoticeText.DueIn(renews, today)}";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.YearlyBillRenews, Key("bill-renews", bill, renews),
                 title, title,
                 $"It was {NoticeText.Money(bill.ExpectedOn(renews))} last time. Check the price or shop around first.",
@@ -137,6 +140,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
         if (bill.TrialEndsOn is { } trialEnds && IsWithin(trialEnds, today, TrialDays))
         {
             string title = $"{name}'s free trial ends {NoticeText.DueIn(trialEnds, today)}";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.TrialEnds, Key("bill-trial", bill, trialEnds),
                 title, title,
                 $"Then it costs {NoticeText.Money(bill.ExpectedAmount)}. Cancel before then if you don't want it.",
@@ -147,6 +151,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
         {
             // The title says no amount, nor does the message
             string title = $"{name}'s contract ends on {NoticeText.Day(contractEnds)}";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.ContractEnds,
                 Key("bill-contract", bill, contractEnds), title, title,
                 "Shop around before it rolls onto a new rate.", BillsLink, cancellationToken);
@@ -179,6 +184,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
         string name = NoticeText.Named(bill.Name, visible.SharedBy);
         DateOnly from = today.AddDays(-LookBackDays);
         DateOnly added = bill.Created.LocalDayIn(timeZone);
+
         if (added > from)
         {
             from = added;
@@ -190,9 +196,11 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             {
                 // The title says no amount, the message does
                 string title = $"{name} hasn't been paid";
+
                 await _notifier.NotifyWithAmountsAsync(NotificationKind.BillLate, Key("bill-late", bill, period.Due),
                     title, title,
-                    $"{NoticeText.Money(period.Expected)} was due {FromAccount(account)}on {NoticeText.Day(period.Due)}.",
+                    $"{NoticeText.Money(period.Expected)} was due {FromAccount(account)}on " +
+                    $"{NoticeText.Day(period.Due)}.",
                     BillsLink, cancellationToken);
             }
 
@@ -223,6 +231,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
     {
         Bill bill = visible.Item;
         DateOnly to = today.AddDays(reminderDays);
+
         foreach (BillPeriod period in BillCalculator.Periods(bill, payments, today, to, timeZone, today))
         {
             if (period.State != BillState.Upcoming)
@@ -236,6 +245,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
             // The title says no amount, the message does
             string title =
                 $"{NoticeText.Named(bill.Name, visible.SharedBy)} is due {NoticeText.DueIn(period.Due, today)}";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BillDueSoon, Key("bill-due", bill, period.Due),
                 title, title, message, BillsLink, cancellationToken);
         }
@@ -287,6 +297,7 @@ public sealed class BillNotices : ServiceBase<BillNotices>, ISyncNotices
     {
         NotificationSettings? settings = await context.NotificationSettings.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return settings?.BillReminderDays ?? NotificationSettings.DefaultBillReminderDays;
     }
 }

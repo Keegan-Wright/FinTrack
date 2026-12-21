@@ -15,6 +15,7 @@ public static class CurrentActivity
     public static void Tag(params ReadOnlySpan<(string Key, object? Value)> tags)
     {
         Activity? current = Activity.Current;
+
         if (current is null)
         {
             return;
@@ -33,6 +34,7 @@ public static class CurrentActivity
     public static void Increment(string key)
     {
         Activity? current = Activity.Current;
+
         if (current is null)
         {
             return;

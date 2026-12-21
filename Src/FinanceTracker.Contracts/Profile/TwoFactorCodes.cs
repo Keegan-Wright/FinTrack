@@ -25,6 +25,7 @@ public static class TwoFactorCodes
     public static bool IsCode(string? code)
     {
         string cleaned = CleanInput(code);
+
         return cleaned.Length == Length && cleaned.All(char.IsAsciiDigit);
     }
 }

@@ -79,8 +79,10 @@ public class TaxYearTextTests
         {
             await Assert.That(TaxYearText.InterestLeft(TaxYearSummaries.Current()))
                 .IsEqualTo("£600.00 more can be earned before tax may be due.");
+
             await Assert.That(TaxYearText.InterestLeft(TaxYearSummaries.Before()))
                 .IsEqualTo("£200.00 over your allowance, so tax may be due on it.");
+
             await Assert.That(TaxYearText.InterestOver(TaxYearSummaries.Before())).IsTrue();
         }
     }
@@ -96,6 +98,7 @@ public class TaxYearTextTests
         {
             await Assert.That(TaxYearText.AccountCaption(year.InterestAccounts[1]))
                 .IsEqualTo("Joint account, your half");
+
             await Assert.That(TaxYearText.AccountCaption(year.InterestAccounts[0])).IsNull();
         }
     }
@@ -111,6 +114,7 @@ public class TaxYearTextTests
         using (Assert.Multiple())
         {
             await Assert.That(TaxYearText.IsaAssetCaption(none)).IsEqualTo("On Assets");
+
             await Assert.That(TaxYearText.IsaAssetCaption(new TaxYearIsaAsset
                     { AssetId = none.AssetId, Name = none.Name, Amount = 2_000m, PaidElsewhere = 1_500m }))
                 .IsEqualTo("On Assets, £1,500.00 paid in elsewhere");

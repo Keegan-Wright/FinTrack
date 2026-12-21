@@ -47,27 +47,38 @@ public class SearchServiceTests : InfrastructureTestBase
 
         _budgetsService.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new BudgetAccount { AccountId = Guid.NewGuid(), Name = "Joint" }));
+
         _classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Contracts.Classifications.Classification { ClassificationId = Guid.NewGuid(), Tag = "Holiday" },
             new Contracts.Classifications.Classification { ClassificationId = Guid.NewGuid(), Tag = " " }));
+
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Budget { Id = Guid.NewGuid(), Name = "Groceries" }));
+
         _budgetsService.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Budget { Id = Guid.NewGuid(), Name = "Spain" }));
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new SavingsGoal { Id = Guid.NewGuid(), Name = "New car" }));
+
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Bill { Id = Guid.NewGuid(), Name = "Council tax", Payee = "Council", AccountName = "Joint" }));
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Debt { Id = Guid.NewGuid(), Name = "Car loan", Forecast = new DebtForecast() }));
+
         _householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new HouseholdMember { Id = Guid.NewGuid(), FirstName = "Jo", LastName = "Taylor" }));
+
         _rulesService.GetRulesAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Rule { Id = Guid.NewGuid(), Name = "Coffee is eating out" }));
+
         _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns(
             [new SavedView { Id = Guid.NewGuid(), Name = "Joint bills", Link = "#tag=Bills" }]);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>()).Returns(Each(
             new Asset { Id = Guid.NewGuid(), Name = "Pension" }));
+
         _documentsService.GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new DocumentedTransaction
@@ -114,7 +125,9 @@ public class SearchServiceTests : InfrastructureTestBase
         {
             await Assert.That(names.Single(static x => x.Kind == SearchNameKind.SavedView).Link)
                 .IsEqualTo("#tag=Bills");
-            await Assert.That(names.Where(static x => x.Kind == SearchNameKind.Document).Select(static x => x.Detail ?? string.Empty))
+
+            await Assert.That(names.Where(static x => x.Kind == SearchNameKind.Document).Select(static x => x.Detail
+                ?? string.Empty))
                 .IsEquivalentTo(["Corner shop", "Corner shop"]);
         }
     }
@@ -137,6 +150,7 @@ public class SearchServiceTests : InfrastructureTestBase
         {
             await Assert.That(returned).IsEquivalentTo(["rent", "coffee"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(await Search(Sam).GetRecentSearchesAsync(CancellationToken))
                 .IsEquivalentTo(["rent", "coffee"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -160,9 +174,11 @@ public class SearchServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"Searches\" AS \"Value\" FROM \"RecentSearches\"")
             .SingleAsync(CancellationToken);
+
         await Assert.That(stored).DoesNotContain("pharmacy");
     }
 
@@ -180,6 +196,7 @@ public class SearchServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(await Search(Sam).GetRecentSearchesAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await Search(Alex).GetRecentSearchesAsync(CancellationToken))
                 .IsEquivalentTo(["rent"]);
         }

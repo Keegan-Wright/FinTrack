@@ -41,10 +41,12 @@ public class ExportsServiceTests : UnitTestBase
 
         // Assert, neither the message nor any of its values
         IReadOnlyList<FakeLogRecord> logged = _logger.Collector.GetSnapshot();
+
         using (Assert.Multiple())
         {
             await Assert.That(logged.Select(static x => x.Message)).Contains(static x =>
                 x.Contains("a password protected backup", StringComparison.Ordinal));
+
             await Assert.That(logged.SelectMany(static x => x.StructuredState ?? [])
                     .Select(static x => x.Value ?? string.Empty)
                     .Concat(logged.Select(static x => x.Message)))
@@ -57,11 +59,13 @@ public class ExportsServiceTests : UnitTestBase
     {
         // Arrange
         FilterTransactions filter = new() { SearchTerm = "shop" };
+
         _transactionsService.GetAllTransactionsAsync(filter, Arg.Any<CancellationToken>()).Returns(new[]
         {
             TransactionCsvTests.Transaction("SHOP ONE", -1m),
             TransactionCsvTests.Transaction("SHOP TWO", -2m)
         }.ToAsyncEnumerable());
+
         using MemoryStream destination = new();
 
         // Act
@@ -69,6 +73,7 @@ public class ExportsServiceTests : UnitTestBase
 
         // Assert
         string[] lines = TransactionCsvTests.Lines(destination.ToArray());
+
         using (Assert.Multiple())
         {
             await Assert.That(lines.Length).IsEqualTo(3);
@@ -84,6 +89,7 @@ public class ExportsServiceTests : UnitTestBase
         // Arrange
         _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Transaction>());
+
         using MemoryStream destination = new();
 
         // Act

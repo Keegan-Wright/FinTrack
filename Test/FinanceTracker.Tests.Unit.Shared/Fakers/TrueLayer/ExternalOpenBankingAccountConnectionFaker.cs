@@ -14,6 +14,7 @@ public sealed class ExternalOpenBankingAccountConnectionFaker : Faker<ExternalOp
         RuleFor(x => x.ConsentStatusUpdatedAt, _ => DateTime.UtcNow);
         RuleFor(x => x.ConsentExpiresAt, _ => DateTime.UtcNow.AddDays(90));
         RuleFor(x => x.Scopes, _ => BankConnectionFaker.Scopes.ToAsyncEnumerable());
+
         RuleFor(x => x.Provider, f => new ExternalOpenBankingAccountConnectionProvider
         {
             ProviderId = providerId ?? $"ob-{f.UniqueIndex}-{f.Random.AlphaNumeric(6)}",

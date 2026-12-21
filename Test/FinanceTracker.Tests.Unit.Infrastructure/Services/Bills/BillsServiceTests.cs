@@ -32,6 +32,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("STREAMCO 1", -9.99m, 9, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("STREAMCO 2", -9.99m, 10, 12)));
+
         BillsService subject = BuildSubject(Username);
 
         // Act
@@ -40,6 +41,7 @@ public class BillsServiceTests : InfrastructureTestBase
 
         // Assert
         BillStatus status = october.Bills.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Source).IsEqualTo(BillSource.Manual);
@@ -53,6 +55,7 @@ public class BillsServiceTests : InfrastructureTestBase
             await Assert.That(october.Due).IsEqualTo(9.99m);
             await Assert.That(october.Paid).IsEqualTo(9.99m);
             await Assert.That(status.Periods.Single().State).IsEqualTo(BillState.Paid);
+
             await Assert.That(status.Periods.Single().PaymentIds)
                 .IsEquivalentTo([Scenario.TransactionMappings["october"]]);
         }
@@ -78,9 +81,11 @@ public class BillsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"));
+
         SaveBill bill = Streaming(new DateOnly(2026, 11, 12));
         bill.AccountId = Scenario.AccountMappings["theirs"];
 
@@ -118,6 +123,7 @@ public class BillsServiceTests : InfrastructureTestBase
 
         // Assert
         DomainBill stored = await LoadBillAsync(added.Id);
+
         using (Assert.Multiple())
         {
             await Assert.That(updated.Name).IsEqualTo("Films");
@@ -134,6 +140,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.BankAccountScenario.WithAccount("savings", "bank"))
             .Do(s => s.BillScenario.WithBill("rent", Username, "main", FromStandingOrder));
+
         Guid billId = Scenario.BillMappings["rent"];
         SaveBill changed = Streaming(new DateOnly(2026, 9, 15));
         changed.AccountId = Scenario.AccountMappings["savings"];
@@ -157,6 +164,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync().Do(s => s.BillScenario.WithBill("streaming", Username, "main", static (userId, accountId) =>
             new DomainBill(userId, accountId, "Streaming", "Streamco", DomainBillFrequency.Monthly, 9.99m,
                 new DateOnly(2026, 9, 12), DomainBillSource.Manual)));
+
         Guid billId = Scenario.BillMappings["streaming"];
         BillsService subject = BuildSubject(Username);
 
@@ -183,6 +191,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync().Do(s => s.BillScenario.WithBill("streaming", Username, "main", static (userId, accountId) =>
             new DomainBill(userId, accountId, "Streaming", "Streamco", DomainBillFrequency.Monthly, 9.99m,
                 new DateOnly(2026, 9, 12), DomainBillSource.Manual)));
+
         BillsService subject = BuildSubject(Username);
         await subject.EndBillAsync(Scenario.BillMappings["streaming"], CancellationToken);
 
@@ -206,6 +215,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync().Do(s => s.BillScenario.WithBill("streaming", Username, "main", static (userId, accountId) =>
             new DomainBill(userId, accountId, "Streaming", "Streamco", DomainBillFrequency.Monthly, 9.99m,
                 new DateOnly(2026, 10, 31), DomainBillSource.Manual)));
+
         BillsService subject = BuildSubject(Username);
         await subject.EndBillAsync(Scenario.BillMappings["streaming"], CancellationToken);
 
@@ -227,6 +237,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync().Do(s => s.BillScenario.WithBill("insurance", Username, "main", static (userId, accountId) =>
             new DomainBill(userId, accountId, "Insurance", "Insurer", DomainBillFrequency.Quarterly, 90m,
                 new DateOnly(2026, 9, 12), DomainBillSource.Manual)));
+
         BillsService subject = BuildSubject(Username);
 
         // Act
@@ -255,6 +266,7 @@ public class BillsServiceTests : InfrastructureTestBase
             bill.End(new DateOnly(2026, 10, 12));
             return bill;
         }));
+
         BillsService subject = BuildSubject(Username);
 
         // Act
@@ -275,8 +287,10 @@ public class BillsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("STREAMCO", -9.99m, 10, 12)));
+
         BillsService subject = BuildSubject(Username);
         Bill added = await subject.AddBillAsync(Streaming(new DateOnly(2026, 9, 12)), CancellationToken);
+
         await Scenario.Do(s => s.RuleScenario.WithRule("pays", Username, userId => new Rule(userId, "Streaming", 0,
             RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, "STREAMCO")],
             [new RuleAction(RuleActionType.PayBill, null, null, added.Id)])));
@@ -288,6 +302,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BankTransaction payment = await context.BankTransactions.SingleAsync(CancellationToken);
         Rule rule = await context.Rules.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.Bills.AnyAsync(CancellationToken)).IsFalse();
@@ -316,6 +331,7 @@ public class BillsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.BillScenario.WithBill("streaming", Username, "main"))
             .Do(s => s.TransactionScenario.WithTransaction("gift", "main", Paid("GIFT CARD", -9.99m, 10, 12)));
+
         Guid transactionId = Scenario.TransactionMappings["gift"];
         Guid billId = Scenario.BillMappings["streaming"];
         BillsService subject = BuildSubject(Username);
@@ -327,6 +343,7 @@ public class BillsServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction transaction = await LoadTransactionAsync(transactionId);
+
         using (Assert.Multiple())
         {
             await Assert.That(paidTheBill).IsTrue();
@@ -341,6 +358,7 @@ public class BillsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("gift", "main", Paid("GIFT CARD", -9.99m, 10, 12)));
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"))
@@ -362,16 +380,19 @@ public class BillsServiceTests : InfrastructureTestBase
         // Act
         List<BillSuggestion> suggestions =
             await subject.GetSuggestionsAsync(CancellationToken).ToListAsync(CancellationToken);
+
         int count = await subject.GetSuggestionCountAsync(CancellationToken);
 
         // Assert
         BillSuggestion suggestion = suggestions.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(count).IsEqualTo(1);
             await Assert.That(suggestion.Name).IsEqualTo("Streamco");
             await Assert.That(suggestion.Frequency).IsEqualTo(BillFrequency.Monthly);
             await Assert.That(suggestion.NextDue).IsEqualTo(new DateOnly(2026, 11, 12));
+
             await Assert.That(suggestion.Payments.Select(static x => x.Description))
                 .IsEquivalentTo(["STREAMCO 1", "STREAMCO 2", "STREAMCO 3"]);
         }
@@ -390,8 +411,10 @@ public class BillsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         int paying = await context.BankTransactions.CountAsync(x => x.BillPayment!.BillId == bill.Id,
             CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.Source).IsEqualTo(BillSource.Detected);
@@ -417,6 +440,7 @@ public class BillsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(exception!.Message).IsEqualTo("Your bill Streaming already covers these payments");
@@ -457,6 +481,7 @@ public class BillsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(await subject.GetSuggestionCountAsync(CancellationToken)).IsEqualTo(0);
+
             await Assert.That(async () => await subject.ConfirmSuggestionAsync(id, CancellationToken))
                 .Throws<InvalidOperationException>();
         }
@@ -465,10 +490,11 @@ public class BillsServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetMonthAsync_PaidOnTheLastWorkingDay_CoversFromPayToPay()
     {
-        // Arrange: paid Friday 30 Oct, so November runs to the day before the next pay on Monday 30 Nov
+        // Arrange, paid Friday 30 Oct, so November runs to the day before the next pay on Monday 30 Nov
         await SeedAsync()
             .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "main", new DateOnly(2026, 8, 28),
                 new DateOnly(2026, 9, 30), new DateOnly(2026, 10, 30)));
+
         BillsService subject = BuildSubject(Username);
         await subject.AddBillAsync(Streaming(new DateOnly(2026, 11, 12)), CancellationToken);
 
@@ -524,18 +550,21 @@ public class BillsServiceTests : InfrastructureTestBase
     private async Task<DomainBill> LoadBillAsync(Guid id)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Bills.SingleAsync(x => x.Id == id, CancellationToken);
     }
 
     private async Task<BankTransaction> LoadTransactionAsync(Guid id)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
     }
 
     private BillsService BuildSubject(string username)
     {
         FixedTimeProvider time = new(Now);
+
         return new BillsService(CurrentUserFor(username), DbContextFactory, NullLogger<BillsService>.Instance,
             new BillSyncService(CurrentUserFor(username), DbContextFactory, NullLogger<BillSyncService>.Instance,
                 time, TestMetrics.Unobserved), time, new AccountScope(CurrentUserFor(username)));

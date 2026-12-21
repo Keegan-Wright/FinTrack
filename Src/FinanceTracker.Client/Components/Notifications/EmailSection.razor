@@ -80,17 +80,21 @@
     internal async Task SendTestAsync()
     {
         _sendingTest = true;
+
         try
         {
             NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(_cts.Token);
+
             if (settings is null)
             {
                 // Email stopped being possible since the page loaded, the settings again say why
                 await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(_cts.Token));
+
                 return;
             }
 
             await ChangeSettingsAsync(settings);
+
             if (settings.LastEmail is { Sent: true })
             {
                 Snackbar.Add($"Test email sent to {settings.EmailAddress}", Severity.Success);
@@ -116,11 +120,13 @@
     internal async Task SendConfirmationAsync()
     {
         _sendingConfirmation = true;
+
         try
         {
             if (await ProfileService.SendEmailConfirmationAsync(_cts.Token))
             {
                 _confirmationSent = true;
+
                 return;
             }
 

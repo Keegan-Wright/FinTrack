@@ -54,6 +54,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
     {
         BudgetMonth month;
         int warningPercent;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -62,12 +63,14 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
         }
 
         BudgetMonthOverview overview = await _budgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
+
         foreach (BudgetStatus budget in overview.Budgets)
         {
             await NotifyForAsync(budget, month, warningPercent, cancellationToken);
         }
 
         List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+
         foreach (OneOffBudgetStatus oneOff in oneOffs.Where(static x => x.State == OneOffBudgetState.Running))
         {
             await NotifyForAsync(oneOff, warningPercent, cancellationToken);
@@ -93,6 +96,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetOverLimit, Key("budget-over", budget, month),
                 $"{name} is {NoticeText.Money(budget.Spent - budget.Available)} over", $"{name} is over budget",
                 spent, BudgetsLink, cancellationToken);
+
             return;
         }
 
@@ -101,12 +105,14 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Key("budget-near", budget, month),
                 $"{name} has {NoticeText.Money(budget.Remaining)} left", $"{name} is nearly used up", spent,
                 BudgetsLink, cancellationToken);
+
             return;
         }
 
         if (budget.GoingOver)
         {
             string over = NoticeText.Money(budget.OnPaceFor - budget.Available);
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, Key("budget-pace", budget, month),
                 $"{name} is on pace for {NoticeText.Money(budget.OnPaceFor)}", $"{name} is on pace to go over",
                 $"{spent} At this pace it'll be {over} over by the end of the month.", BudgetsLink,
@@ -131,6 +137,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetOverLimit, Key("budget-over", oneOff),
                 $"{name} is {NoticeText.Money(-oneOff.Remaining)} over", $"{name} is over budget", spent, BudgetsLink,
                 cancellationToken);
+
             return;
         }
 
@@ -139,12 +146,14 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Key("budget-near", oneOff),
                 $"{name} has {NoticeText.Money(oneOff.Remaining)} left", $"{name} is nearly used up", spent,
                 BudgetsLink, cancellationToken);
+
             return;
         }
 
         if (oneOff.GoingOver)
         {
             string over = NoticeText.Money(oneOff.OnPaceFor - oneOff.Total);
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.BudgetGoingOver, Key("budget-pace", oneOff),
                 $"{name} is on pace for {NoticeText.Money(oneOff.OnPaceFor)}", $"{name} is on pace to go over",
                 $"{spent} At this pace it'll be {over} over by its last day.", BudgetsLink, cancellationToken);
@@ -177,6 +186,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
     {
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+
         return BudgetCalculator.MonthOf(today, calendar);
     }
 
@@ -189,6 +199,7 @@ public sealed class BudgetNotices : ServiceBase<BudgetNotices>, ISyncNotices
     {
         NotificationSettings? settings = await context.NotificationSettings.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return settings?.BudgetWarningPercent ?? NotificationSettings.DefaultBudgetWarningPercent;
     }
 }

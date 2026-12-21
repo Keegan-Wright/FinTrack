@@ -37,6 +37,7 @@ public sealed class AccountUrls : IAccountUrls
 
         HttpRequest request = _httpContextAccessor.HttpContext?.Request
                               ?? throw new InvalidOperationException("There's no request to link from");
+
         return new Uri($"{request.Scheme}://{request.Host}{request.PathBase}/");
     }
 }

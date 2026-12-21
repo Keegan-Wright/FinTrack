@@ -92,6 +92,7 @@ public class BankTransactionTransferTests
         BankTransaction transaction = Build();
         Guid partnerId = Guid.NewGuid();
         Guid partnerAccountId = Guid.NewGuid();
+
         transaction.DecideTransfer(
             TransferInfo.ToReview(TransferReason.MirrorPair, partnerId, partnerAccountId, At.AddDays(-1)));
 
@@ -105,6 +106,7 @@ public class BankTransactionTransferTests
     public async Task BankTransaction_MarkNotATransfer_DropsThePartner()
     {
         BankTransaction transaction = Build();
+
         transaction.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, Guid.NewGuid(), Guid.NewGuid(),
             At.AddDays(-1)));
 
@@ -114,6 +116,7 @@ public class BankTransactionTransferTests
         {
             await Assert.That(transaction.Transfer).IsEqualTo(new TransferInfo(TransferDecision.NotATransfer,
                 DecisionSource.User, null, null, null, null, At));
+
             await Assert.That(transaction.CountsAsIncomeOrSpending).IsTrue();
         }
     }

@@ -96,6 +96,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         }
 
         List<PushDevice> devices = await DevicesIfPushedAsync(context, settings, kind, cancellationToken);
+
         return devices.Count > 0;
     }
 
@@ -137,6 +138,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
 
         Notification notification = new(UserId, kind, key, title, message, link, inApp);
         context.Notifications.Add(notification);
+
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -150,6 +152,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         Logger.LogNotified(UserId, kind, notification.Id, inApp, address is not null, webhooked, devices.Count > 0);
         CurrentActivity.Increment(TelemetryTags.NotificationsRaised);
         _metrics.NotificationRaised(kind.ToString());
+
         Activity.Current?.AddEvent(new ActivityEvent("Notified", tags: new ActivityTagsCollection
         {
             [TelemetryTags.NotificationKind] = kind.ToString(),
@@ -162,9 +165,11 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         }
 
         await SendOnAsync(context, settings, notification, address, webhooked, extras, cancellationToken);
+
         if (devices.Count > 0)
         {
             bool showAmounts = settings?.ShowAmountsOnLockScreen == true;
+
             await PushAsync(context, devices, notification,
                 PushMessage.For(notification, titleWithoutAmounts, showAmounts), cancellationToken);
         }
@@ -176,7 +181,8 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     /// The user's devices to push <paramref name="kind"/> to. None when they don't want it pushed, have no devices,
     /// or are locked, so a phone they no longer should have stops showing their money.
     /// </summary>
-    /// <param name="context">The context to read through, which tracks the devices to record how each push went.</param>
+    /// <param name="context">The context to read through, which tracks the devices to record how each push
+    /// went.</param>
     /// <param name="settings">The user's settings, null when they've never changed them.</param>
     /// <param name="kind">What it's about.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -190,6 +196,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
 
         bool locked = await context.Users.AnyAsync(
             x => x.Id == UserId && x.LockoutEnd == FinanceTrackerUser.LockedByAdminUntil, cancellationToken);
+
         if (locked)
         {
             return [];
@@ -240,11 +247,13 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         try
         {
             PushOutcome outcome = await _pushSender.SendAsync(device, message, cancellationToken);
+
             if (outcome == PushOutcome.Gone)
             {
                 context.PushDevices.Remove(device);
                 _metrics.PushDeviceRemoved();
                 Logger.LogPushDeviceGone(UserId, device.Id);
+
                 return;
             }
 
@@ -308,7 +317,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     }
 
     /// <summary>
-    /// Where to email <paramref name="kind"/>: the user's address when they have that kind emailed, have a confirmed
+    /// Where to email <paramref name="kind"/>. The user's address when they have that kind emailed, have a confirmed
     /// address, and a mail server is set up. Null when it isn't emailed.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -327,6 +336,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         string? address = await context.Users.Where(x => x.Id == UserId && x.EmailConfirmed)
             .Select(static x => x.Email)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (string.IsNullOrWhiteSpace(address))
         {
             return null;
@@ -345,12 +355,15 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     {
         try
         {
-            await _mailSender.SendAsync(await _notificationEmails.ForAsync(notification, address, extras), cancellationToken);
+            await _mailSender.SendAsync(await _notificationEmails.ForAsync(notification, address, extras),
+                cancellationToken);
+
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Logger.LogNotificationEmailFailed(exception, notification.Id, UserId);
+
             return MailFailure.Describe(exception);
         }
     }
@@ -367,11 +380,13 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
         {
             await _webhookSender.SendAsync(settings.WebhookUrl!, settings.WebhookSecret!,
                 WebhookPayload.For(notification, _publicAddress) with { Data = extras?.Data }, cancellationToken);
+
             return null;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             Logger.LogNotificationWebhookFailed(exception, notification.Id, UserId);
+
             return WebhookFailure.Describe(exception);
         }
     }
@@ -384,6 +399,7 @@ public sealed class Notifier : ServiceBase<Notifier>, INotifier
     {
         NotificationSettings settings = new(UserId);
         context.NotificationSettings.Add(settings);
+
         return settings;
     }
 }

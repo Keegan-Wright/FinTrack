@@ -83,9 +83,11 @@ public sealed class BackupWriter : IBackupWriter
         IMoneyOwedService moneyOwedService, ISettleUpService settleUpService,
         ISavedViewsService savedViewsService, ICalendarService calendarService,
         IHouseholdMemberService householdMemberService, IPayPeriodsService payPeriodsService,
-        IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService, IAssetsService assetsService,
+        IPaydayAllocationService paydayAllocationService, INetWorthService netWorthService,
+            IAssetsService assetsService,
         IRenewalsService renewalsService, IEmergencyPackStore emergencyPackStore, ITaxYearService taxYearService,
-        IDocumentsService documentsService, IImportsService importsService, TimeProvider timeProvider, IEnumerable<IBackupSection> sections)
+        IDocumentsService documentsService, IImportsService importsService, TimeProvider timeProvider,
+            IEnumerable<IBackupSection> sections)
     {
         _accountService = accountService;
         _transactionsService = transactionsService;

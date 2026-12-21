@@ -28,8 +28,10 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
         _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInAccountReport>());
+
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInCategoryReport>());
     }
@@ -39,6 +41,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         // Arrange in German, so placing the month can't lean on its English name
         using CultureScope culture = new("de-DE");
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new[]
             {
@@ -54,6 +57,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
 
         // Assert
         ReportRow year = report.Subjects.Single().Periods.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(year.Periods[2].TotalIn).IsEqualTo(100m);
@@ -64,9 +68,10 @@ public class ReportDocumentBuilderTests : UnitTestBase
     [Test]
     public async Task BuildAsync_OverTime_HasEveryYearOldestFirstWithAllTwelveMonths()
     {
-        // Arrange: in the app's culture, the month's short name differing between ICU versions, e.g. Sep or Sept
+        // Arrange, in the app's culture, the month's short name differing between ICU versions, e.g. Sep or Sept
         using CultureScope culture = new();
         string septemberThe30th = new DateOnly(2026, 9, 30).ToString("d MMM", CultureInfo.CurrentCulture);
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new[]
             {
@@ -87,11 +92,14 @@ public class ReportDocumentBuilderTests : UnitTestBase
         // Assert
         ReportRow everything = report.Subjects.Single();
         ReportRow october = everything.Periods[1].Periods[9];
+
         using (Assert.Multiple())
         {
             await Assert.That(everything.Title).IsEqualTo("All accounts");
+
             await Assert.That(everything.Periods.Select(static x => x.Title))
                 .IsEquivalentTo(["2025", "2026"], CollectionOrdering.Matching);
+
             await Assert.That(everything.Periods[1].Periods.Count).IsEqualTo(12);
             await Assert.That(october.Title).IsEqualTo("October 2026");
             await Assert.That(october.Label).IsEqualTo("Oct");
@@ -144,11 +152,13 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         // Arrange
         Guid main = Guid.NewGuid();
+
         _transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new TransactionAccountFilter { AccountId = main, AccountName = "Main" },
             new TransactionAccountFilter { AccountId = Guid.NewGuid(), AccountName = "Savings" }
         }.ToAsyncEnumerable());
+
         FilterTransactions filters = new()
         {
             AccountIds = [main],
@@ -167,6 +177,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
             await Assert.That(report.Filters).IsEquivalentTo(
                 ["Accounts: Main", "Tags: Groceries, Household", "Description contains “shop”"],
                 CollectionOrdering.Matching);
+
             await Assert.That(report.From).IsEqualTo(new DateOnly(2026, 1, 1));
             await Assert.That(report.To).IsEqualTo(new DateOnly(2026, 6, 30));
         }
@@ -192,6 +203,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         // Arrange
         CategoryTrendsReport trends = OtherReportDocumentTests.Sample(ReportBreakdown.Trends).Trends!;
+
         _reportService.GetCategoryTrendsAsync(Arg.Any<TrendCategories>(), Arg.Any<CancellationToken>())
             .Returns(trends);
 
@@ -204,6 +216,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
         {
             await _reportService.Received(1).GetCategoryTrendsAsync(
                 Arg.Is<TrendCategories>(static x => x.AverageMonths == 6), Arg.Any<CancellationToken>());
+
             await Assert.That(report.Trends).IsSameReferenceAs(trends);
             await Assert.That(report.From).IsEqualTo(new DateOnly(2026, 6, 1));
             await Assert.That(report.To).IsEqualTo(new DateOnly(2026, 11, 30));
@@ -215,8 +228,10 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         // Arrange
         CategoryComparison comparison = OtherReportDocumentTests.Sample(ReportBreakdown.Compare).Comparison!;
+
         _reportService.GetCategoryComparisonAsync(Arg.Any<CompareCategories>(), Arg.Any<CancellationToken>())
             .Returns(comparison);
+
         DateOnly month = new(2026, 11, 1);
         DateOnly against = new(2026, 8, 1);
 
@@ -231,6 +246,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
             await _reportService.Received(1).GetCategoryComparisonAsync(
                 Arg.Is<CompareCategories>(x => x.Month == month && x.AgainstMonth == against),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(report.Comparison).IsSameReferenceAs(comparison);
         }
     }
@@ -240,6 +256,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
     {
         // Arrange
         SpendingCalendar calendar = OtherReportDocumentTests.Sample(ReportBreakdown.Calendar).Calendar!;
+
         _reportService.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(calendar);
 
@@ -286,6 +303,7 @@ public class ReportDocumentBuilderTests : UnitTestBase
         IDebtsService debtsService = Substitute.For<IDebtsService>();
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+
         savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 

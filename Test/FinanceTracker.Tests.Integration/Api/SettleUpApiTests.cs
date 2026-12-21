@@ -27,8 +27,10 @@ public class SettleUpApiTests : IntegrationTestBase
             On = new DateOnly(2026, 12, 1),
             Note = "Cash"
         }, CancellationToken);
+
         Guid settlementId = settled.Entries.Single().SettlementId!.Value;
         await service.RemoveSettlementAsync(settlementId, CancellationToken);
+
         SettleUpPerson afterRemoving =
             await service.GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
 

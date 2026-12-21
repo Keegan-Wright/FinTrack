@@ -51,9 +51,10 @@ public sealed class SecurityHeadersMiddleware
     /// Scripts are the app's own files and its inline scripts carrying <paramref name="nonce"/>, with the runtime
     /// compiling WebAssembly. Eval is allowed as Blazor-ApexCharts turns the charts' label formatters, sent as text,
     /// back into functions with it, see ChartDefaults.MoneyFormatter. An injected inline script still can't run
-    /// without the nonce, so it only ever runs what the app sends. Styles allow inline ones, as MudBlazor and the charts set them on elements. Fonts are the
-    /// app's own, see css/fonts.css. Bank logos come from the banks' own sites. No form action rule, as signing in with OIDC or connecting a
-    /// bank posts a form that then goes to the provider.
+    /// without the nonce, so it only ever runs what the app sends. Styles allow inline ones, as MudBlazor and the
+    /// charts set them on elements. Fonts are the app's own, see css/fonts.css. Bank logos come from the banks' own
+    /// sites. No form action rule, as signing in with OIDC or connecting a bank posts a form that then goes to the
+    /// provider.
     /// </summary>
     /// <param name="nonce">The response's nonce.</param>
     private string ContentSecurityPolicy(string nonce)

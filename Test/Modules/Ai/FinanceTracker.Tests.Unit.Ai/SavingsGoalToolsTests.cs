@@ -19,6 +19,7 @@ public class SavingsGoalToolsTests : AiToolTestBase
     public SavingsGoalToolsTests()
     {
         Services.AddSingleton(_savingsGoalsService);
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { Holiday }.ToAsyncEnumerable());
     }
@@ -38,6 +39,7 @@ public class SavingsGoalToolsTests : AiToolTestBase
         {
             await Assert.That(string.Join(",", goals.GetProperty("history").EnumerateArray()
                 .Select(static x => x.GetProperty("date").GetString()))).IsEqualTo("2026-04-30,2026-05-02");
+
             await Assert.That(goals.GetProperty("goals")[0].GetProperty("trackedBy").GetString()).IsEqualTo("Account");
             await Assert.That(goals.GetProperty("goals")[0].GetProperty("account").GetString()).IsEqualTo("Savings");
         }

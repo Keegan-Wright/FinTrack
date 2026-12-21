@@ -43,7 +43,7 @@ public class StatementTests
     [Test]
     public async Task Untagged_OfASplit_IsItsUntaggedParts()
     {
-        // Arrange: £100 split into £60 of groceries and £40 untagged
+        // Arrange, £100 split into £60 of groceries and £40 untagged
         Statement statement = With(TransactionCsvTests.Transaction("SUPERMARKET", -100m, ["Groceries"],
             splits:
             [

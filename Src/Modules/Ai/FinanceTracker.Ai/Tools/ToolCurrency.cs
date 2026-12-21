@@ -24,6 +24,7 @@ internal static class ToolCurrency
     private static RegionInfo? Region()
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
+
         if (culture.IsNeutralCulture || string.IsNullOrEmpty(culture.Name))
         {
             return null;

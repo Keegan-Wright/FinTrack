@@ -61,6 +61,7 @@
     private async Task<ChangeTransactionNote?> BuildResponseAsync()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

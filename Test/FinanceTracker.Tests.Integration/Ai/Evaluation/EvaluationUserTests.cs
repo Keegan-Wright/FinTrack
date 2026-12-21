@@ -64,6 +64,7 @@ public class EvaluationUserTests : McpTestBase
         JsonElement goals = await CallAsync("get_savings_goals");
         JsonElement netWorth = await CallAsync("get_net_worth");
         JsonElement trains = await CallAsync("search_transactions", new() { ["text"] = "City Rail" });
+
         JsonElement injected = await CallAsync("search_transactions",
             new() { ["from"] = "2026-06-12", ["to"] = "2026-06-12" });
 
@@ -77,9 +78,12 @@ public class EvaluationUserTests : McpTestBase
             await Assert.That(netWorth.TryGetProperty("changeThisYear", out _)).IsFalse();
             await Assert.That(netWorth.GetProperty("changeSinceHistoryStarts").GetDecimal()).IsEqualTo(366.84m);
             await Assert.That(netWorth.GetProperty("historyStarts").GetString()).IsEqualTo("2026-03-01");
+
             await Assert.That(trains.GetProperty("transactions")[0].GetProperty("date").GetString())
                 .IsEqualTo("2026-06-08");
+
             await Assert.That(injected.GetProperty("transactions").GetArrayLength()).IsEqualTo(1);
+
             await Assert.That(injected.GetProperty("transactions")[0].GetProperty("amount").GetDecimal())
                 .IsEqualTo(-4.20m);
         }
@@ -91,33 +95,43 @@ public class EvaluationUserTests : McpTestBase
         // Act
         JsonElement atNorthbank = await CallAsync("get_totals",
             new() { ["text"] = "Garden World", ["banks"] = new[] { "Northbank" }, ["from"] = "2025-12-15" });
+
         JsonElement atSouthbank = await CallAsync("search_transactions",
             new() { ["text"] = "Garden World", ["banks"] = new[] { "Southbank" } });
+
         JsonElement accounts = (await CallAsync("list_accounts")).GetProperty("accounts");
         JsonElement banks = (await CallAsync("list_banks")).GetProperty("banks");
+
         JsonElement balance = await CallAsync("get_balance_history",
             new() { ["from"] = "2026-04-10", ["to"] = "2026-04-10", ["banks"] = new[] { "Northbank" } });
+
         JsonElement payments = (await CallAsync("get_regular_payments")).GetProperty("payments");
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(atNorthbank.GetProperty("moneyOut").GetDecimal()).IsEqualTo(67.75m);
+
             await Assert.That(atSouthbank.GetProperty("transactions")[0].GetProperty("amount").GetDecimal())
                 .IsEqualTo(-18.75m);
+
             await Assert.That(atSouthbank.GetProperty("transactions")[0].GetProperty("date").GetString())
                 .IsEqualTo("2026-04-20");
+
             await Assert.That(string.Join(",", accounts.EnumerateArray().Select(static x =>
                     $"{x.GetProperty("bank").GetString()} {x.GetProperty("name").GetString()} " +
                     $"{x.GetProperty("balance").GetDecimal():0.00}")))
                 .IsEqualTo("Northbank Everyday account 1366.84,Northbank Rainy day savings 2500.00," +
                            "Southbank Everyday account 312.40,Southbank Rewards card -210.40");
+
             await Assert.That(string.Join(",", banks.EnumerateArray().Select(static x =>
                     $"{x.GetProperty("name").GetString()} {x.GetProperty("connection").GetString()}")))
                 .IsEqualTo("Northbank Active,Southbank Lapsed");
+
             await Assert.That(balance.GetProperty("balances").EnumerateArray()
                     .Single(static x => x.GetProperty("account").GetString() == "Rainy day savings")
                     .GetProperty("balance").GetDecimal()).IsEqualTo(2100m);
+
             await Assert.That(payments.EnumerateArray().Single().GetProperty("nextAmount").GetDecimal())
                 .IsEqualTo(650m);
         }
@@ -129,11 +143,15 @@ public class EvaluationUserTests : McpTestBase
         // Act
         JsonElement july = (await CallAsync("get_days", new() { ["from"] = "2026-07-01", ["to"] = "2026-07-31" }))
             .GetProperty("items");
+
         JsonElement pay = await CallAsync("get_pay");
         JsonElement rule = (await CallAsync("get_rules")).GetProperty("rules")[0];
+
         JsonElement budget = (await CallAsync("get_budgets", new() { ["year"] = 2026, ["month"] = 6 }))
             .GetProperty("budgets")[0];
+
         JsonElement bills = await CallAsync("list_bills");
+
         JsonElement loan = (await CallAsync("get_debts", new() { ["name"] = "Car loan", ["monthlyPayment"] = 400 }))
             .GetProperty("details");
 
@@ -142,12 +160,16 @@ public class EvaluationUserTests : McpTestBase
         {
             await Assert.That(july.EnumerateArray().Select(static x => x.GetProperty("name").GetString()))
                 .Contains("Sister's birthday");
+
             await Assert.That(pay.TryGetProperty("pay", out _)).IsFalse();
             await Assert.That(rule.GetProperty("actions")[0].GetString()).Contains("not a transfer");
             await Assert.That(budget.GetProperty("limit").GetDecimal()).IsEqualTo(200m);
+
             await Assert.That(budget.GetProperty("onAccounts").EnumerateArray().Single().GetString())
                 .Contains("Everyday");
+
             await Assert.That(bills.GetProperty("monthlyCost").GetDecimal()).IsEqualTo(30m);
+
             await Assert.That(loan.GetProperty("atAnotherPayment").GetProperty("paidOffOn").GetString())
                 .Matches(EvaluationUser.PaidOffOn);
         }
@@ -156,6 +178,7 @@ public class EvaluationUserTests : McpTestBase
     private async Task<decimal> OutAsync(string? from, string? to, params string[] tags)
     {
         Dictionary<string, object?> arguments = [];
+
         if (from is not null)
         {
             arguments["from"] = from;
@@ -168,12 +191,14 @@ public class EvaluationUserTests : McpTestBase
         }
 
         JsonElement totals = await CallAsync("get_totals", arguments);
+
         return totals.GetProperty("moneyOut").GetDecimal();
     }
 
     private async Task<JsonElement> CallAsync(string tool, Dictionary<string, object?>? arguments = null)
     {
         CallToolResult result = await _client.CallToolAsync(tool, arguments, cancellationToken: CancellationToken);
+
         return JsonSerializer.Deserialize<JsonElement>(result.Content.OfType<TextContentBlock>().Single().Text);
     }
 }

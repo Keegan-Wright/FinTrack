@@ -47,8 +47,10 @@ public class BudgetNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, $"budget-near:{BudgetId:N}:202611",
-            "Groceries has £15.00 left", "Groceries is nearly used up", "£85.00 of £100.00 spent this month.", BudgetNotices.BudgetsLink,
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit,
+            $"budget-near:{BudgetId:N}:202611",
+            "Groceries has £15.00 left", "Groceries is nearly used up", "£85.00 of £100.00 spent this month.",
+                BudgetNotices.BudgetsLink,
             Arg.Any<CancellationToken>());
     }
 
@@ -66,10 +68,13 @@ public class BudgetNoticesTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BudgetOverLimit,
-                $"budget-over:{BudgetId:N}:202611", "Groceries is £20.00 over", "Groceries is over budget", "£120.00 of £100.00 spent this month.",
+                $"budget-over:{BudgetId:N}:202611", "Groceries is £20.00 over", "Groceries is over budget",
+                    "£120.00 of £100.00 spent this month.",
                 BudgetNotices.BudgetsLink, Arg.Any<CancellationToken>());
+
             await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BudgetNearLimit, Arg.Any<string>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                    Arg.Any<CancellationToken>());
         }
     }
 
@@ -83,7 +88,8 @@ public class BudgetNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 
@@ -92,6 +98,7 @@ public class BudgetNoticesTests : InfrastructureTestBase
     {
         // Arrange, 85% spent but they're warned at 90%
         await SpendAsync(85m);
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             NotificationSettings settings = new(Scenario.UserMappings[Username]);
@@ -212,6 +219,7 @@ public class BudgetNoticesTests : InfrastructureTestBase
     private async Task SpendAsync(decimal amount)
     {
         string name = $"shop-{_spent++}";
+
         TransactionDetails shop = new TransactionDetailsFaker().Generate() with
         {
             Type = TransactionType.Debit,
@@ -228,6 +236,7 @@ public class BudgetNoticesTests : InfrastructureTestBase
     private Task NotifyAsync()
     {
         FixedTimeProvider clock = new(Now, TimeZoneInfo.Utc);
+
         BudgetsService budgets = new(CurrentUserFor(Username), DbContextFactory,
             NullLogger<BudgetsService>.Instance, clock, Substitute.For<ISavingsGoalsService>());
 

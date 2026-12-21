@@ -5,7 +5,7 @@ using MudBlazor;
 namespace FinanceTracker.Client.Components.Transactions;
 
 /// <summary>
-/// How a transaction's transfer is described to the user: the chip's label, who the money moved with and why.
+/// How a transaction's transfer is described to the user. The chip's label, who the money moved with and why.
 /// </summary>
 public static class TransferText
 {
@@ -82,6 +82,7 @@ public static class TransferText
         }
 
         string? account = PartnerAccount(transfer);
+
         if (account is null)
         {
             return null;

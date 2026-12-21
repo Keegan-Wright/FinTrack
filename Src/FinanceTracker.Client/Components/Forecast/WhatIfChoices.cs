@@ -31,6 +31,7 @@ public sealed record WhatIfChoices(
         ArgumentNullException.ThrowIfNull(forecast);
 
         List<ForecastDayItem> items = [.. forecast.Days.SelectMany(static x => x.Items)];
+
         List<WhatIfChoice> bills = [.. items
             .Where(static x => x.SourceId is not null)
             .DistinctBy(static x => x.SourceId)

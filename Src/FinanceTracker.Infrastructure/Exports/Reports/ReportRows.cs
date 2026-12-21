@@ -15,15 +15,18 @@ internal static class ReportRows
 {
     public static ReportRow From(SpentInTimePeriodReport report) =>
         Subject("All accounts", report, report.YearlyBreakdown.Select(static year => Year(year.Year, year,
-            year.MonthlyBreakdown.Select(month => Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
+            year.MonthlyBreakdown.Select(month =>
+                Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
 
     public static ReportRow From(SpentInAccountReport report) =>
         Subject(report.AccountName, report, report.YearlyBreakdown.Select(static year => Year(year.Year, year,
-            year.MonthlyBreakdown.Select(month => Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
+            year.MonthlyBreakdown.Select(month =>
+                Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
 
     public static ReportRow From(SpentInCategoryReport report) =>
         Subject(report.Category, report, report.YearlyBreakdown.Select(static year => Year(year.Year, year,
-            year.MonthlyBreakdown.Select(month => Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
+            year.MonthlyBreakdown.Select(month =>
+                Month(year.Year, month.MonthNumber, month.Start, month.End, month)))));
 
     /// <summary>
     /// The line for everything, an account or a tag.
@@ -50,12 +53,14 @@ internal static class ReportRows
     private static ReportRow Year(int year, IReport totals, IEnumerable<(int Number, ReportRow Row)> months)
     {
         Dictionary<int, ReportRow> byNumber = [];
+
         foreach ((int number, ReportRow row) in months)
         {
             byNumber.TryAdd(number, row);
         }
 
         string name = year.ToString(CultureInfo.InvariantCulture);
+
         return new ReportRow
         {
             Title = name,
@@ -78,6 +83,7 @@ internal static class ReportRows
         IReport totals)
     {
         DateOnly named = new(year, number, 1);
+
         return (number, new ReportRow
         {
             Title = named.ToString("MMMM yyyy", PdfFormat.Culture),
@@ -97,6 +103,7 @@ internal static class ReportRows
     private static ReportRow EmptyMonth(int year, int number)
     {
         DateOnly named = new(year, number, 1);
+
         return new ReportRow
         {
             Title = named.ToString("MMMM yyyy", PdfFormat.Culture),

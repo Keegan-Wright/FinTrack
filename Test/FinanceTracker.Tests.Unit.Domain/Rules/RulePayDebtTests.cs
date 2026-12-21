@@ -64,6 +64,7 @@ public class RulePayDebtTests
         // Arrange
         Bill bill = new(UserId, Account.Id, "Car finance", "Car Finance Co", BillFrequency.Monthly, 199m,
             new DateOnly(2026, 1, 1), BillSource.Manual);
+
         Debt debt = Debt();
         Rule rule = Rule("Car finance", 0, RuleAction.PayBill(bill), RuleAction.PayDebt(debt));
         BankTransaction transaction = Transaction();
@@ -111,6 +112,7 @@ public class RulePayDebtTests
         Debt usersDebt = Debt();
         Rule rule = Rule("Car finance", 0, RuleAction.PayDebt(Debt()));
         BankTransaction transaction = Transaction();
+
         if (paysADebt)
         {
             transaction.PayDebt(usersDebt, transaction.UserId, At);
@@ -151,6 +153,7 @@ public class RulePayDebtTests
     public async Task PayDebt_AnotherUsersDebt_Throws()
     {
         BankTransaction transaction = Transaction();
+
         await Assert.That(() => transaction.PayDebt(
                 new Debt(Guid.NewGuid(), "Loan", null, 1000m, new DateOnly(2026, 1, 1), 0m, 100m), transaction.UserId,
                 At))

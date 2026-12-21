@@ -26,7 +26,9 @@ public sealed class DashboardApiClient : IDashboardService
     {
         using HttpResponseMessage response = await _http.GetAsync(
             $"{ApiRoutes.Dashboard}/spent?from={QueryTime(fromDate)}&to={QueryTime(toDate)}", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<SpentInTimePeriod>(cancellationToken);
     }
 

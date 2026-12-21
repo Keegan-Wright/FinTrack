@@ -21,6 +21,7 @@ public sealed class HeatmapScale
 
         List<decimal> sorted = spent.Where(static x => x > 0).Order().ToList();
         _tops = new decimal[Levels];
+
         if (sorted.Count == 0)
         {
             return;
@@ -50,6 +51,7 @@ public sealed class HeatmapScale
         }
 
         int found = Levels;
+
         for (int level = 1; level < Levels; level++)
         {
             if (spent <= _tops[level - 1])

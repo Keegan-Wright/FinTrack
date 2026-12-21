@@ -15,6 +15,7 @@ public class BillRowTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         List<BillPeriod> periods =
         [
             new() { Due = new DateOnly(2026, 10, 5), State = BillState.Paid, PaidOn = new DateOnly(2026, 10, 5) },
@@ -37,6 +38,7 @@ public class BillRowTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll(".mud-chip").Select(static x => x.TextContent.Trim())).IsEquivalentTo(
                 ["Paid 5 Oct", "Late, due 12 Oct", "Paid 19 Oct, price changed"]);
+
             await Assert.That(cut.Markup).Contains("Paid £6.00, expected £5.00");
             await Assert.That(cut.Markup).Contains("Current · Monthly · Direct debit");
         }
@@ -60,6 +62,7 @@ public class BillRowTests : ComponentTestBase
     {
         // Arrange
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<BillRow> cut = Render<BillRow>(p => p
             .Add(x => x.Bill, BillTextTests.Bill())
             .Add(x => x.Today, Today)
@@ -71,6 +74,7 @@ public class BillRowTests : ComponentTestBase
         // Assert
         IReadOnlyList<string> items = popovers.WaitForElements(".mud-popover-open .mud-menu-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         await Assert.That(items).IsEquivalentTo(["Edit", "End"]);
     }
 
@@ -80,11 +84,13 @@ public class BillRowTests : ComponentTestBase
         // Arrange
         bool reopened = false;
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<BillRow> cut = Render<BillRow>(p => p
             .Add(x => x.Bill, BillTextTests.Bill("Gym", endedOn: Today, source: BillSource.Manual))
             .Add(x => x.Today, Today)
             .Add(x => x.Editable, true)
             .Add(x => x.OnReopen, () => reopened = true));
+
         await cut.Find("button[aria-label='Actions for Gym']").ClickAsync(new());
         IReadOnlyList<IElement> items = popovers.WaitForElements(".mud-popover-open .mud-menu-item");
         List<string> labels = items.Select(static x => x.TextContent.Trim()).ToList();
@@ -148,11 +154,14 @@ public class BillRowTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Bill bill = BillTextTests.Bill("Streaming");
+
         bill.PriceChanges.Add(new BillPriceChange
         {
             On = new DateOnly(2025, 3, 8), From = 8.99m, To = 10.99m, FromPastPayments = true
         });
+
         bill.PriceChanges.Add(new BillPriceChange { On = new DateOnly(2026, 3, 8), From = 10.99m, To = 12.99m });
+
         IRenderedComponent<BillRow> cut = Render<BillRow>(p => p
             .Add(x => x.Bill, bill)
             .Add(x => x.Today, Today));
@@ -162,6 +171,7 @@ public class BillRowTests : ComponentTestBase
 
         // Assert
         List<string> shown = [.. cut.FindAll(".ft-bill__history li").Select(static x => x.TextContent.Trim())];
+
         using (Assert.Multiple())
         {
             await Assert.That(shown[0]).StartsWith("£10.99 → £12.99, March 2026");

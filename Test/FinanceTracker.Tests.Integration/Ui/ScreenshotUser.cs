@@ -119,9 +119,11 @@ public static class ScreenshotUser
         Random random = new(17);
         List<TransactionDetails> currentSpending = [];
         List<TransactionDetails> savingsIncome = [];
+
         for (DateOnly day = start; day < today; day = day.AddDays(1))
         {
             AddEverydayTransactions(day, random, currentSpending);
+
             if (day.Day == 1)
             {
                 savingsIncome.Add(Details("Interest", Money(random, 6m, 9m), day, "Income"));
@@ -162,6 +164,7 @@ public static class ScreenshotUser
         const string lastYear = "Car insurance last year";
         DateOnly today = DateOnly.FromDateTime(now);
         DateOnly paidOn = today.AddDays(110).AddYears(-1);
+
         await scenario.Do(s => s.BillScenario.WithBill(insurance, username, Current, (userId, accountId) =>
                 new Bill(userId, accountId, insurance, "MOTOR INSURER", BillFrequency.Yearly, 640m, paidOn,
                     BillSource.Manual)))
@@ -272,6 +275,7 @@ public static class ScreenshotUser
         // The same every run, so the screenshots only change when the app does
         Random random = new(31);
         List<TransactionDetails> costs = [];
+
         for (DateOnly day = start; day < today; day = day.AddDays(14))
         {
             costs.Add(Details("FUEL STATION", -Money(random, 52m, 68m), day, "Transport"));
@@ -280,14 +284,17 @@ public static class ScreenshotUser
         costs.Add(Details("GARAGE SERVICES", -285m, start.AddDays(70), "Transport"));
         List<string> insurancePayments = [];
         DateOnly firstDue = new DateOnly(start.Year, start.Month, 1).AddMonths(1);
+
         await scenario.Do(s => s.BillScenario.WithBill(insurance, username, Current, (userId, accountId) =>
             new Bill(userId, accountId, insurance, "MOTOR COVER", BillFrequency.Monthly, 42m, firstDue,
                 BillSource.Manual)));
+
         for (DateOnly due = firstDue; due < today; due = due.AddMonths(1))
         {
             string name = $"{insurance} {due:yyyy-MM}";
             DateOnly paidOn = due;
             insurancePayments.Add(name);
+
             await scenario.Do(s => s.TransactionScenario.WithTransaction(name, Current,
                     Details("MOTOR COVER", -42m, paidOn, "Bills")))
                 .Do(s => s.TransactionScenario.WithBillPayment(name, insurance));
@@ -303,9 +310,11 @@ public static class ScreenshotUser
         context.Assets.Add(car);
 
         List<string> descriptions = ["FUEL STATION", "GARAGE SERVICES"];
+
         List<BankTransaction> marked = await context.BankTransactions
             .Where(x => x.UserId == userId)
             .ToListAsync();
+
         foreach (BankTransaction transaction in marked.Where(x => descriptions.Contains(x.Description)))
         {
             transaction.PayIntoAsset(car, userId, now, kind: AssetLinkKind.Cost);
@@ -315,6 +324,7 @@ public static class ScreenshotUser
         Bill bill = await context.Bills.SingleAsync(x => x.Id == billId);
         bill.CostOf(car);
         await context.SaveChangesAsync();
+
         return car.Id;
     }
 
@@ -364,6 +374,7 @@ public static class ScreenshotUser
         // Another seed, so last year isn't this year's amounts over again
         Random random = new(23);
         List<TransactionDetails> transactions = [];
+
         for (DateOnly day = from; day < start; day = day.AddDays(1))
         {
             AddEverydayTransactions(day, random, transactions);
@@ -376,6 +387,7 @@ public static class ScreenshotUser
         foreach ((string name, decimal amount, int dueDay, string category) in Bills)
         {
             decimal lastYearsPrice = LastYearsPrice(name, amount);
+
             for (DateOnly due = FirstOnDay(from, dueDay); due < start; due = due.AddMonths(1))
             {
                 transactions.Add(Details(name, -lastYearsPrice, due, category));
@@ -409,6 +421,7 @@ public static class ScreenshotUser
     public static async Task<SavePaydayAllocation> PaydayAllocationAsync(TestingScenario scenario, string username)
     {
         const string holiday = "Holiday";
+
         await scenario.Do(s => s.SavingsGoalScenario.WithSavingsGoal(holiday, username, userId =>
             new SavingsGoal(userId, holiday, HolidaySaverBalance, 150m, 2500m, null)));
 
@@ -458,6 +471,7 @@ public static class ScreenshotUser
                         <text x="20" y="27" font-family="sans-serif" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle">{initial}</text>
                       </svg>
                       """;
+
         return new BankConnection(userId, $"ob-{Guid.NewGuid():N}", name, $"code-{Guid.NewGuid():N}",
             ["info", "accounts", "balance", "transactions", "offline_access"], Encoding.UTF8.GetBytes(svg),
             now.AddDays(-10), now.AddDays(80));
@@ -472,6 +486,7 @@ public static class ScreenshotUser
         IDbContextFactory<FinanceTrackerContext> dbContextFactory)
     {
         CustomClassification coffee = new(scenario.UserMappings[username], "Coffee");
+
         await using (FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync())
         {
             context.CustomClassifications.Add(coffee);
@@ -537,9 +552,11 @@ public static class ScreenshotUser
         DateOnly start, DateOnly today)
     {
         List<TransactionDetails> payments = [];
+
         foreach ((string name, decimal amount, int dueDay, string category) in Bills)
         {
             DateOnly firstDue = FirstOnDay(start, dueDay);
+
             await scenario.Do(s => s.BillScenario.WithBill(name, username, Current, (userId, accountId) =>
                 new Bill(userId, accountId, name, name, BillFrequency.Monthly, amount, firstDue, BillSource.Manual)));
 
@@ -548,6 +565,7 @@ public static class ScreenshotUser
                 string payment = $"{name} {due:yyyy-MM}";
                 TransactionDetails details = Details(name, -amount, due, category);
                 payments.Add(details);
+
                 await scenario.Do(s => s.TransactionScenario.WithTransaction(payment, Current, details))
                     .Do(s => s.TransactionScenario.WithBillPayment(payment, name));
             }
@@ -564,19 +582,23 @@ public static class ScreenshotUser
         DateOnly start, DateOnly today)
     {
         List<TransactionDetails> moves = [];
+
         for (DateOnly day = FirstOnDay(start, 2); day < today; day = day.AddMonths(1))
         {
             string outName = $"{ToSavings} {day:yyyy-MM}";
             string inName = $"{FromCurrent} {day:yyyy-MM}";
+
             // Labelled a transfer by the bank, as the matcher needs to be sure when sharing makes it run again
             TransactionDetails moveOut = Details(ToSavings, -ToSavingsEachMonth, day, "Transfer") with
             {
                 LabelledAsTransfer = true
             };
+
             TransactionDetails moveIn = Details(FromCurrent, ToSavingsEachMonth, day, "Transfer") with
             {
                 LabelledAsTransfer = true
             };
+
             moves.Add(moveOut);
             moves.Add(moveIn);
 
@@ -607,10 +629,12 @@ public static class ScreenshotUser
         };
 
         await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+
         for (DateOnly day = today; day >= start; day = day.AddDays(-1))
         {
             DateTime asOf = day == today ? now : day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
             List<BalanceSnapshot> snapshots = [];
+
             foreach ((string account, decimal balance) in balances)
             {
                 snapshots.Add(new BalanceSnapshot(userId, scenario.AccountMappings[account], day,
@@ -638,6 +662,7 @@ public static class ScreenshotUser
     private static DateOnly FirstOnDay(DateOnly from, int dayOfMonth)
     {
         DateOnly candidate = new(from.Year, from.Month, dayOfMonth);
+
         if (candidate < from)
         {
             return candidate.AddMonths(1);
@@ -659,6 +684,7 @@ public static class ScreenshotUser
     {
         TransactionType type = amount < 0 ? TransactionType.Debit : TransactionType.Credit;
         string providerCategory = amount < 0 ? "PURCHASE" : "CREDIT";
+
         return new TransactionDetails($"tx-{Guid.NewGuid():N}", description, type, providerCategory, amount, "GBP",
             day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc), false, [category], TransactionMetadata.None,
             false);

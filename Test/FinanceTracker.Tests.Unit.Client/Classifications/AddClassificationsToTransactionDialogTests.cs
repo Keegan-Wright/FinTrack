@@ -36,9 +36,11 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
 
         // Assert
         AddCustomClassificationsToTransaction added = (AddCustomClassificationsToTransaction)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(added.TransactionId).IsEqualTo(TransactionId);
+
             await Assert.That(added.Classifications.Select(static x => x.ClassificationId))
                 .IsEquivalentTo([tags[0].ClassificationId, tags[2].ClassificationId]);
         }
@@ -128,6 +130,7 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
         IElement box = _dialogs.FindAll(".mud-checkbox")
             .Single(x => x.TextContent.Trim() == tag)
             .QuerySelector("input[type=checkbox]")!;
+
         bool ticked = box.HasAttribute("checked");
         await box.ChangeAsync(new ChangeEventArgs { Value = !ticked });
     }

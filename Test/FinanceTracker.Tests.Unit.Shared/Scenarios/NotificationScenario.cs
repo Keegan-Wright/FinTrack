@@ -24,6 +24,7 @@ public sealed class NotificationScenario : ScenarioBuilder
         Notification notification = create(userId);
 
         Scenario.NotificationMappings.Add(name, notification.Id);
+
         return PersistAsync(context => context.Notifications.Add(notification));
     }
 }

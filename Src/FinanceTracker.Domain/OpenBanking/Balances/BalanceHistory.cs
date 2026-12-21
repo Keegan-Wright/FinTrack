@@ -42,6 +42,7 @@ public static class BalanceHistory
 
         Dictionary<DateOnly, decimal> movedOn = MovedOn(account, transactions, timeZone);
         Dictionary<DateOnly, BalanceSnapshot> byDay = snapshots.ToDictionary(static x => x.Date);
+
         BalanceSnapshot? latest = snapshots
             .Where(IsWorkedBackFrom)
             .MaxBy(static x => x.Date);
@@ -64,6 +65,7 @@ public static class BalanceHistory
             {
                 derived.Add(new BalanceSnapshot(account.UserId, account.Id, day, closing,
                     BalanceSnapshotSource.Derived, isStale: false));
+
                 continue;
             }
 
@@ -94,6 +96,7 @@ public static class BalanceHistory
         TimeZoneInfo timeZone)
     {
         Dictionary<DateOnly, decimal> movedOn = [];
+
         foreach (BankTransaction transaction in transactions)
         {
             if (transaction.AccountId != account.Id)

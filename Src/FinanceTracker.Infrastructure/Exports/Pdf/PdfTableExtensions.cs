@@ -25,6 +25,7 @@ internal static class PdfTableExtensions
         public void TableHeaderCell(string text, bool alignRight = false)
         {
             IContainer cell = container.BorderBottom(1).BorderColor(Divider).PaddingBottom(4).PaddingRight(6);
+
             if (alignRight)
             {
                 cell = cell.AlignRight();

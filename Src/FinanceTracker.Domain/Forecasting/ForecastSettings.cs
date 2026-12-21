@@ -50,6 +50,7 @@ public sealed class ForecastSettings : AggregateRoot
         if (!goesBelowZero)
         {
             BelowZeroSince = null;
+
             return false;
         }
 
@@ -59,6 +60,7 @@ public sealed class ForecastSettings : AggregateRoot
         }
 
         BelowZeroSince = now;
+
         return true;
     }
 }

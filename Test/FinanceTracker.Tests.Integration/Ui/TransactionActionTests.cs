@@ -27,10 +27,12 @@ public partial class TransactionActionTests : UiTestBase
         // Assert
         ILocator dialog = Dialog(page);
         await Assertions.Expect(dialog).ToContainTextAsync(SeededUser.Groceries);
+
         using (Assert.Multiple())
         {
             await Assert.That(await dialog.GetByRole(AriaRole.Button).AllInnerTextsAsync())
                 .Contains("Pays a bill").And.Contains("Pays off a debt").And.Contains("Create rule from this");
+
             await Assert.That(await FitsOnScreenAsync(page, dialog)).IsTrue();
             await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();
@@ -62,19 +64,23 @@ public partial class TransactionActionTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
+
         await page.Locator(".ft-transaction").Filter(new LocatorFilterOptions { HasText = SeededUser.Groceries })
             .ClickAsync();
 
         // Act, split
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Split", Exact = true })
             .ClickAsync();
+
         ILocator split = page.Locator(".mud-dialog").Filter(new LocatorFilterOptions
             { Has = page.Locator(".ft-split__remaining") });
+
         ILocator amounts = split.GetByLabel("Amount", new LocatorGetByLabelOptions { Exact = true });
         await amounts.Nth(0).FillAsync("30");
         await amounts.Nth(1).FillAsync("12.18");
         bool fits = await FitsOnScreenAsync(page, split);
         List<string> problems = await AccessibilityProblemsAsync(page);
+
         await split.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save", Exact = true })
             .ClickAsync();
 
@@ -84,10 +90,12 @@ public partial class TransactionActionTests : UiTestBase
         // Act, remove the split from its details
         await page.Locator(".ft-transaction").Filter(new LocatorFilterOptions { HasText = SeededUser.Groceries })
             .ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions
         {
             Name = "Remove split", Exact = true
         }).ClickAsync();
+
         await page.Locator(".mud-dialog").Last.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions
         {
             Name = "Remove split", Exact = true
@@ -95,6 +103,7 @@ public partial class TransactionActionTests : UiTestBase
 
         // Assert, one again
         await Assertions.Expect(page.GetByText("Split removed")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -126,6 +135,7 @@ public partial class TransactionActionTests : UiTestBase
         await Assertions.Expect(page.GetByText(said)).ToBeVisibleAsync();
         ILocator row = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = SeededUser.Groceries });
         await Assertions.Expect(row).ToContainTextAsync(option);
+
         using (Assert.Multiple())
         {
             await Assert.That(problems).IsEmpty();
@@ -141,11 +151,13 @@ public partial class TransactionActionTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
+
         ILocator chip = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = SeededUser.ToSavings })
             .Locator(".ft-transfer-chip");
 
         // Act
         await chip.ClickAsync();
+
         await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Not a transfer", Exact = true })
             .ClickAsync();
 
@@ -165,6 +177,7 @@ public partial class TransactionActionTests : UiTestBase
         await WaitUntilLoadedAsync(page);
         ILocator row = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = SeededUser.ToSavings });
         ILocator chip = row.Locator(".ft-transfer-chip");
+
         await chip.Locator(".mud-chip-content").EvaluateAsync(
             "x => x.lastChild.textContent = 'Transfer · Alex Example and Sam Example Household'");
 
@@ -184,6 +197,7 @@ public partial class TransactionActionTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
+
         ILocator activator = page.GetByRole(AriaRole.Row)
             .Filter(new LocatorFilterOptions { HasText = SeededUser.ToSavings })
             .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Transfer", Exact = true });
@@ -215,11 +229,13 @@ public partial class TransactionActionTests : UiTestBase
         await Button(page, "More filters").ClickAsync();
         await TickOptionAsync(page, page.Locator(".ft-filters"), filter, option);
         await page.Keyboard.PressAsync("Escape");
+
         // Applied only once the select counts the choice, e.g. "1 tag", Apply reads what the filters hold
         await Assertions.Expect(page.Locator(".ft-filters").GetByRole(AriaRole.Combobox, new LocatorGetByRoleOptions
         {
             Name = filter
         })).ToHaveValueAsync(OneChosen());
+
         await Button(page, "Apply").ClickAsync();
 
         // Assert
@@ -237,6 +253,7 @@ public partial class TransactionActionTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Transactions");
         await ShowAnyTimeAsync(page);
+
         await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Pay }))
             .ToBeVisibleAsync();
 
@@ -244,13 +261,16 @@ public partial class TransactionActionTests : UiTestBase
         await page.RunAndWaitForResponseAsync(
             () => page.EvaluateAsync("() => window.scrollTo(0, document.documentElement.scrollHeight)"),
             IsSecondPage);
+
         await page.EvaluateAsync("() => window.scrollTo(0, document.documentElement.scrollHeight)");
 
         // Assert, the oldest drawn and the newest let go of
         await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Phone }).Last)
             .ToBeVisibleAsync();
+
         await Assertions.Expect(page.Locator(".ft-transaction").Filter(new() { HasText = SeededUser.Pay }))
             .ToHaveCountAsync(0);
+
         await Assert.That(BrowserErrors).IsEmpty();
     }
 
@@ -268,6 +288,7 @@ public partial class TransactionActionTests : UiTestBase
         // Act
         await page.RunAndWaitForResponseAsync(() => grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)"),
             IsSecondPage);
+
         await grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)");
 
         // Assert, the oldest drawn and the newest let go of
@@ -292,7 +313,10 @@ public partial class TransactionActionTests : UiTestBase
     {
         await WaitUntilLoadedAsync(page);
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Choose dates" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Button,
+            new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+
         await Button(page, "Apply").ClickAsync();
         await WaitUntilLoadedAsync(page);
     }

@@ -24,6 +24,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
 
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         List<AiAllowedModel> allowed = await context.AllowedModels.AsNoTracking().ToListAsync(cancellationToken);
+
         return await SettingsAsync(allowed, cancellationToken);
     }
 
@@ -39,9 +40,11 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
         HashSet<string> names = settings.Allowed.ToHashSet(StringComparer.Ordinal);
 
         List<string> added = names.Except(before.Select(static x => x.Name), StringComparer.Ordinal).ToList();
+
         foreach (string name in added)
         {
             AiModelAbilities abilities = await provider.GetAbilitiesAsync(name, cancellationToken);
+
             if (!abilities.Tools)
             {
                 throw new NotFoundException($"No model {name} that can call tools is installed.");
@@ -50,6 +53,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
 
         context.AllowedModels.RemoveRange(before.Where(x => !names.Contains(x.Name)));
         List<AiAllowedModel> allowed = before.Where(x => names.Contains(x.Name)).ToList();
+
         foreach (string name in added)
         {
             AiAllowedModel model = new() { Name = name };
@@ -63,6 +67,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
         }
 
         await context.SaveChangesAsync(cancellationToken);
+
         return await SettingsAsync(allowed, cancellationToken);
     }
 
@@ -76,6 +81,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
     {
         List<AiModelSetting>? installed = await InstalledAsync(allowed, cancellationToken);
         List<AiModelSetting> models = installed ?? [];
+
         models.AddRange(allowed
             .Where(x => models.All(model => model.Name != x.Name))
             .Select(static x => new AiModelSetting { Name = x.Name, Allowed = true, IsDefault = x.IsDefault })
@@ -100,8 +106,10 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
         try
         {
             IReadOnlyList<AiProviderModel> installed = await provider.GetModelsAsync(cancellationToken);
+
             AiModelSetting[] settings = await Task.WhenAll(installed.Select(x =>
                 SettingAsync(x, allowed.Find(model => model.Name == x.Name), cancellationToken)));
+
             return settings.ToList();
         }
         catch (AiProviderUnavailableException)
@@ -120,6 +128,7 @@ public sealed class AiModelSettingsService(IDbContextFactory<FinanceTrackerAiCon
         CancellationToken cancellationToken)
     {
         AiModelAbilities abilities = await provider.GetAbilitiesAsync(model.Name, cancellationToken);
+
         return new AiModelSetting
         {
             Name = model.Name,

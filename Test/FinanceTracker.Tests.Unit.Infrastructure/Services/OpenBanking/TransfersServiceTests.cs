@@ -46,8 +46,10 @@ public class TransfersServiceTests : InfrastructureTestBase
             await Assert.That(outgoing.Transfer!.State).IsEqualTo(TransferState.NeedsReview);
             await Assert.That(outgoing.Transfer.Reason).IsEqualTo(TransferMatchReason.MirrorPair);
             await Assert.That(outgoing.Transfer.DecidedBy).IsEqualTo(TransferDecidedBy.FinTrack);
+
             await Assert.That(outgoing.Transfer.PartnerTransactionId)
                 .IsEqualTo(Scenario.TransactionMappings["mine-in"]);
+
             await Assert.That(outgoing.Transfer.PartnerDescription).IsEqualTo("Into savings");
             await Assert.That(outgoing.Transfer.PartnerAccountName).IsEqualTo("Savings");
             await Assert.That(outgoing.AccountName).IsEqualTo("Current");
@@ -90,9 +92,12 @@ public class TransfersServiceTests : InfrastructureTestBase
         {
             await Assert.That(changed.Select(static x => x.Transfer!.DecidedBy))
                 .IsEquivalentTo([TransferDecidedBy.User, TransferDecidedBy.User]);
+
             await Assert.That(changed.All(static x => !x.CountsAsIncomeOrSpending)).IsTrue();
+
             await Assert.That(stored.Values.All(static x => x.Transfer!.Decision == TransferDecision.Transfer))
                 .IsTrue();
+
             await Assert.That(await subject.GetReviewCountAsync(CancellationToken)).IsEqualTo(0);
         }
     }
@@ -142,6 +147,7 @@ public class TransfersServiceTests : InfrastructureTestBase
         {
             await Assert.That(changed.Select(static x => x.Transfer!.DecidedBy))
                 .IsEquivalentTo([TransferDecidedBy.FinTrack, TransferDecidedBy.FinTrack]);
+
             await Assert.That(changed.Select(static x => x.Transfer!.State))
                 .IsEquivalentTo([TransferState.NeedsReview, TransferState.NeedsReview]);
         }
@@ -177,6 +183,7 @@ public class TransfersServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithAccount("savings", "bank", Account("Savings")))
             .Do(s => s.TransactionScenario.WithTransaction("out", "current", Details(-20m, "To savings")))
             .Do(s => s.TransactionScenario.WithTransaction("in", "savings", Details(20m, "Into savings")));
+
         await MatchAsync(Username);
         List<Guid> expected = Scenario.TransactionMappings.Values.OrderDescending().ToList();
 
@@ -226,6 +233,7 @@ public class TransfersServiceTests : InfrastructureTestBase
     private async Task<Dictionary<Guid, BankTransaction>> LoadTransactionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.ToDictionaryAsync(static x => x.Id, CancellationToken);
     }
 

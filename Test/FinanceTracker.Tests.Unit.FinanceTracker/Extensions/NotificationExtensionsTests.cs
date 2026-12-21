@@ -30,6 +30,7 @@ public class NotificationExtensionsTests
         // Act, Assert
         InvalidOperationException? exception =
             await Assert.ThrowsAsync<InvalidOperationException>(() => Task.FromResult(configuration.GetMailSettings()));
+
         await Assert.That(exception!.Message).Contains(FinTrackEnvironment.SmtpFrom);
     }
 
@@ -119,11 +120,13 @@ public class NotificationExtensionsTests
         // Arrange, the app's clients as it registers them, a webhook that always fails
         StubTrueLayerHandler webhook = new(_ =>
             Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError)));
+
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.AddServiceDefaults();
         builder.AddFinTrackNotifications();
         builder.Services.AddHttpClient(WebhookSender.ClientName).ConfigurePrimaryHttpMessageHandler(() => webhook);
         await using ServiceProvider services = builder.Services.BuildServiceProvider();
+
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>()
             .CreateClient(WebhookSender.ClientName);
 

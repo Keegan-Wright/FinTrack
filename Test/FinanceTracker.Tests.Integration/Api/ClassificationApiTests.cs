@@ -14,6 +14,7 @@ public class ClassificationApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main"));
@@ -25,16 +26,21 @@ public class ClassificationApiTests : IntegrationTestBase
         // Act
         Classification added = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Treats" },
             CancellationToken);
+
         GetClassification read = await service.GetClassificationAsync(added.ClassificationId, CancellationToken);
+
         await service.AddCustomClassificationsToTransactionAsync(new AddCustomClassificationsToTransaction
         {
             TransactionId = transactionId,
             Classifications = [new SelectedCustomClassification { ClassificationId = added.ClassificationId }]
         }, CancellationToken);
+
         List<Transaction> tagged = await api.Get<ITransactionsService>()
             .GetAllTransactionsAsync(new FilterTransactions { Tags = ["Treats"] }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         await service.RemoveCustomClassificationAsync(added.ClassificationId, CancellationToken);
+
         List<Classification> afterRemove = await service.GetAllCustomClassificationsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -53,12 +59,14 @@ public class ClassificationApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IClassificationService service = ApiFor(user).Get<IClassificationService>();
+
         Classification added = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" },
             CancellationToken);
 
         // Act
         Classification renamed = await service.RenameCustomClassificationAsync(added.ClassificationId,
             new RenameClassification { Tag = "Travel" }, CancellationToken);
+
         List<Classification> listed = await service.GetAllCustomClassificationsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -76,12 +84,14 @@ public class ClassificationApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IClassificationService service = ApiFor(user).Get<IClassificationService>();
+
         Classification added = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Rent" },
             CancellationToken);
 
         // Act
         Classification changed = await service.ChangeTagGroupAsync(added.ClassificationId,
             new ChangeTagGroup { Group = TagGroup.Need }, CancellationToken);
+
         List<Classification> listed = await service.GetAllCustomClassificationsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -102,8 +112,10 @@ public class ClassificationApiTests : IntegrationTestBase
 
         // Act
         TagGroupSplit before = await service.GetTagGroupSplitAsync(CancellationToken);
+
         await service.ChangeTagGroupSplitAsync(new TagGroupSplit { Needs = 40, Wants = 40, Savings = 20 },
             CancellationToken);
+
         TagGroupSplit after = await service.GetTagGroupSplitAsync(CancellationToken);
 
         // Assert
@@ -124,6 +136,7 @@ public class ClassificationApiTests : IntegrationTestBase
         // Act and assert
         await Assert.ThrowsAsync<HttpRequestException>(() => service.ChangeTagGroupSplitAsync(
             new TagGroupSplit { Needs = 50, Wants = 50, Savings = 50 }, CancellationToken));
+
         await Assert.That((await service.GetTagGroupSplitAsync(CancellationToken)).Needs).IsEqualTo(50);
     }
 
@@ -149,8 +162,10 @@ public class ClassificationApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IClassificationService service = ApiFor(user).Get<IClassificationService>();
+
         Classification holiday = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" },
             CancellationToken);
+
         await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Travel" }, CancellationToken);
 
         // Act & Assert
@@ -164,6 +179,7 @@ public class ClassificationApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         Classification theirs = await ApiFor(owner).Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
 
@@ -191,11 +207,13 @@ public class ClassificationApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", owner.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("theirs", "main"));
 
         IClassificationService service = ApiFor(other).Get<IClassificationService>();
+
         Classification mine = await service.AddCustomClassificationAsync(new AddClassifications { Tag = "Mine" },
             CancellationToken);
 

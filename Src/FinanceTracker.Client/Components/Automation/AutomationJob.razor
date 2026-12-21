@@ -145,6 +145,7 @@
         get
         {
             AutomationCron schedule = Job.Schedule!;
+
             if (schedule.Retries == 0)
             {
                 return "None";

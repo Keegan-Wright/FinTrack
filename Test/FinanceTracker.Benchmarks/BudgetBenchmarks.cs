@@ -24,6 +24,7 @@ public class BudgetBenchmarks
     public Task<BudgetMonthOverview> ThisMonth()
     {
         DateTime today = DateTime.Today;
+
         return _services.Budgets.GetMonthAsync(today.Year, today.Month, CancellationToken.None);
     }
 }

@@ -22,6 +22,7 @@ public class ApiJsonContextTests
             .SelectMany(SentOrReturned)
             .Distinct()
             .ToList();
+
         List<string> missing = sent
             .Where(static x => ApiJsonContext.Default.GetTypeInfo(x) is null)
             .Select(static x => x.FullName!)
@@ -56,12 +57,14 @@ public class ApiJsonContextTests
     private static IEnumerable<Type> SentOrReturned(MethodInfo method)
     {
         IEnumerable<Type> parameters = method.GetParameters().Select(static x => x.ParameterType);
+
         return parameters.Append(method.ReturnType).Select(Unwrap).Where(IsBody);
     }
 
     private static Type Unwrap(Type type)
     {
         Type current = Nullable.GetUnderlyingType(type) ?? type;
+
         while (current.IsGenericType && current.GetGenericArguments().Length == 1)
         {
             current = current.GetGenericArguments()[0];

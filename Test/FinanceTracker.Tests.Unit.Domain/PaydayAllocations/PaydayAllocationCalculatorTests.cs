@@ -32,6 +32,7 @@ public class PaydayAllocationCalculatorTests
         {
             await Assert.That(result.Lines.Select(static x => x.Given))
                 .IsEquivalentTo([812.40m, 350m, 150m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(result.Left).IsEqualTo(1_087.60m);
             await Assert.That(result.ShortBy).IsEqualTo(0m);
         }
@@ -51,6 +52,7 @@ public class PaydayAllocationCalculatorTests
         {
             await Assert.That(result.Lines.Select(static x => x.Given))
                 .IsEquivalentTo([350m, 50m, 0m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(result.Lines[1].ShortBy).IsEqualTo(100m);
             await Assert.That(result.ShortBy).IsEqualTo(912.40m);
             await Assert.That(result.Left).IsEqualTo(0m);
@@ -112,6 +114,7 @@ public class PaydayAllocationCalculatorTests
     {
         // Arrange
         AllocationBudget flush = new(Guid.NewGuid(), "Gifts", 50m, 80m);
+
         AllocationTargets targets = Targets with
         {
             Budgets = new Dictionary<Guid, AllocationBudget> { [flush.Id] = flush }
@@ -194,6 +197,7 @@ public class PaydayAllocationCalculatorTests
     {
         // Arrange
         AllocationGoal fund = new(Guid.NewGuid(), "Trip fund", 50m, IsReached: false, setAside);
+
         AllocationTargets targets = Targets with
         {
             Goals = new Dictionary<Guid, AllocationGoal> { [fund.Id] = fund }

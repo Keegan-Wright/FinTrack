@@ -16,6 +16,7 @@ internal sealed class RecordingWebhookHandler(HttpStatusCode status = HttpStatus
     {
         Request = request;
         Body = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+
         return new HttpResponseMessage(status);
     }
 }

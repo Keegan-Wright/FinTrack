@@ -34,8 +34,10 @@ public class MoneyOwedTextTests
             await Assert.That(MoneyOwedText.State(Owed())).IsEqualTo("Due back by 15 December");
             await Assert.That(MoneyOwedText.State(Owed(late: true))).IsEqualTo("Was due back by 15 December");
             await Assert.That(MoneyOwedText.State(Owed(backOn: backOn))).IsEqualTo("Came in on 6 December");
+
             await Assert.That(MoneyOwedText.State(Owed(backOn: backOn, backDescription: "SAM SMITH")))
                 .IsEqualTo("Came in on 6 December as SAM SMITH");
+
             await Assert.That(MoneyOwedText.State(Owed(backOn: backOn, tickedOff: true)))
                 .IsEqualTo("Ticked off on 6 December");
         }

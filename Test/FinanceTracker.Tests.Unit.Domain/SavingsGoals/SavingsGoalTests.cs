@@ -244,6 +244,7 @@ public class SavingsGoalTests
 
         await Assert.That(() => goal.EnsureTrackingIsUnchangedFor(Guid.NewGuid(), SavingsGoalSource.Account, account,
             [], null, SavingsDirection.MoneyIn)).ThrowsNothing();
+
         await Assert.That(goal.UserId).IsEqualTo(owner);
     }
 
@@ -256,6 +257,7 @@ public class SavingsGoalTests
         {
             await Assert.That(() => goal.EnsureTrackingIsUnchangedFor(Guid.NewGuid(), SavingsGoalSource.Account,
                 Guid.NewGuid(), [], null, SavingsDirection.MoneyIn)).Throws<DomainRuleException>();
+
             await Assert.That(() => goal.EnsureTrackingIsUnchangedFor(Guid.NewGuid(), SavingsGoalSource.Manual, null,
                 [], null, SavingsDirection.MoneyIn)).Throws<DomainRuleException>();
         }
@@ -276,6 +278,7 @@ public class SavingsGoalTests
         account = Guid.NewGuid();
         SavingsGoal goal = new(owner, "Holiday", 0m, 0m, 1_000m, null);
         goal.TrackAccount(account);
+
         return goal;
     }
 }

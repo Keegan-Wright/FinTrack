@@ -54,6 +54,7 @@ public class AskAiSearchActionTests
     {
         IAiService ai = Substitute.For<IAiService>();
         ai.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(status);
+
         return new AiStatusState(ai);
     }
 }

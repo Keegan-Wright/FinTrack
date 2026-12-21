@@ -58,6 +58,7 @@ public sealed class ProfileService : IProfileService
     {
         FinanceTrackerUser user = await UserAsync();
         string? email = string.IsNullOrWhiteSpace(user.Email) ? null : user.Email;
+
         return new ProfileDetails
         {
             Username = user.UserName ?? string.Empty,
@@ -78,6 +79,7 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(change);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -85,6 +87,7 @@ public sealed class ProfileService : IProfileService
 
         IdentityResult result = await _userManager.ChangePasswordAsync(user, change.CurrentPassword,
             change.NewPassword);
+
         if (result.Succeeded)
         {
             // Changing it signs out everywhere else, this browser signs in again to stay signed in
@@ -100,12 +103,14 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(change);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
         }
 
         ProfileChange result = await _emailChange.RequestAsync(user, change.NewEmail, cancellationToken);
+
         if (result is ProfileChangeMade)
         {
             // Changed straight away, which signs out everywhere else as a password change does
@@ -119,6 +124,7 @@ public sealed class ProfileService : IProfileService
     public async Task<TwoFactorStatus?> GetTwoFactorAsync(CancellationToken cancellationToken)
     {
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -136,12 +142,14 @@ public sealed class ProfileService : IProfileService
     public async Task<AuthenticatorSetup?> GetAuthenticatorSetupAsync(CancellationToken cancellationToken)
     {
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user) || await _userManager.GetTwoFactorEnabledAsync(user))
         {
             return null;
         }
 
         string? key = await _userManager.GetAuthenticatorKeyAsync(user);
+
         if (string.IsNullOrEmpty(key))
         {
             // A new key changes the security stamp, this browser signs in again to stay signed in
@@ -163,6 +171,7 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -180,6 +189,7 @@ public sealed class ProfileService : IProfileService
 
         bool rightCode = await _userManager.VerifyTwoFactorTokenAsync(user,
             _userManager.Options.Tokens.AuthenticatorTokenProvider, TwoFactorCodes.CleanInput(request.Code));
+
         if (!rightCode)
         {
             return Refused("That code isn't right, try the one your app shows now");
@@ -190,6 +200,7 @@ public sealed class ProfileService : IProfileService
         await _signInManager.RefreshSignInAsync(user);
         _logger.LogTwoFactorEnabled(user.Id);
         await _securityEmails.TwoFactorOnAsync(user);
+
         return CodesMade(codes);
     }
 
@@ -199,6 +210,7 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -217,6 +229,7 @@ public sealed class ProfileService : IProfileService
         IEnumerable<string>? codes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
         _logger.LogRecoveryCodesMade(user.Id);
         await _securityEmails.RecoveryCodesMadeAsync(user);
+
         return CodesMade(codes);
     }
 
@@ -226,6 +239,7 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -242,6 +256,7 @@ public sealed class ProfileService : IProfileService
         await _userManager.ResetAuthenticatorKeyAsync(user);
         await _signInManager.RefreshSignInAsync(user);
         _logger.LogAuthenticatorReset(user.Id);
+
         if (wasOn)
         {
             await _securityEmails.TwoFactorOffAsync(user, TwoFactorOffCause.AuthenticatorReset);
@@ -256,6 +271,7 @@ public sealed class ProfileService : IProfileService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasswordAsync(user))
         {
             return null;
@@ -270,6 +286,7 @@ public sealed class ProfileService : IProfileService
         await _userManager.SetTwoFactorEnabledAsync(user, false);
         await _signInManager.RefreshSignInAsync(user);
         _logger.LogTwoFactorDisabled(user.Id);
+
         if (wasOn)
         {
             await _securityEmails.TwoFactorOffAsync(user, TwoFactorOffCause.TurnedOff);
@@ -311,6 +328,7 @@ public sealed class ProfileService : IProfileService
     private static TwoFactorChange CodesMade(IEnumerable<string>? codes)
     {
         List<string> made = codes?.ToList() ?? [];
+
         if (made.Count == 0)
         {
             return new TwoFactorChangeMade();

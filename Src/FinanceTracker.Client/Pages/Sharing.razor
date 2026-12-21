@@ -160,6 +160,7 @@
         get
         {
             int linked = (Links ?? []).Count(static x => x.State == LinkState.Linked);
+
             if (linked == 1)
             {
                 return "Linked with 1 person";
@@ -175,6 +176,7 @@
     internal static string StateText(UserLink link)
     {
         string date = link.Since.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return link.State switch
         {
             LinkState.Linked => $"@{link.Username} · linked since {date} · {SharedSummary(link)}{JointSummary(link)}",
@@ -195,6 +197,7 @@
         }
 
         string yours = $"you share {AccountsText(link.AccountsYouShare)}{MoreText(link.ItemsYouShare)}";
+
         return $"{yours}, they share {link.AccountsTheyShare}{MoreText(link.ItemsTheyShare)}";
     }
 
@@ -255,7 +258,7 @@
     }
 
     /// <summary>
-    /// What ending it means from their side: withdrawing an invite they sent, or ending a link.
+    /// What ending it means from their side. Withdrawing an invite they sent, or ending a link.
     /// </summary>
     internal static string EndText(UserLink link)
     {
@@ -342,13 +345,16 @@
     {
         string who = (_who ?? string.Empty).Trim();
         _inviteError = null;
+
         try
         {
             SetLoadingState(true, $"Inviting {who}");
             InviteOutcome outcome = await SharingService.InviteAsync(new InviteToShare { Who = who }, PageCancellation);
+
             if (outcome.Refusal is { } refusal)
             {
                 _inviteError = RefusalText(refusal, who);
+
                 return;
             }
 
@@ -394,6 +400,7 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync(ConfirmTitle(link), ConfirmMessage(link),
             yesText: EndText(link), cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -455,6 +462,7 @@
             SetLoadingState(true, $"Updating your link with {link.Name}");
             bool found = await action(link.Id, PageCancellation);
             Links = await LoadLinksAsync(PageCancellation);
+
             if (found)
             {
                 Snackbar.Add(done, Severity.Success);

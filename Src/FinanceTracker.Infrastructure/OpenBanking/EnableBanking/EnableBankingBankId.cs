@@ -23,6 +23,7 @@ public sealed record EnableBankingBankId(string Country, string Name)
         ArgumentNullException.ThrowIfNull(providerId);
 
         int separatorAt = providerId.IndexOf(Separator, StringComparison.Ordinal);
+
         if (separatorAt <= 0 || separatorAt == providerId.Length - 1)
         {
             throw new ArgumentException($"'{providerId}' doesn't name an Enable Banking bank.", nameof(providerId));

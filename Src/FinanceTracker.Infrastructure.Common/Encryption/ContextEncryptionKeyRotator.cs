@@ -42,9 +42,11 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
         string currentKeyPrefix = $"{context.EncryptionService.CurrentKeyId}:";
 
         int total = 0;
+
         foreach (IEntityType entityType in context.Model.GetEntityTypes())
         {
             Dictionary<string, List<string>> staleWhere = StaleConditions(entityType);
+
             if (staleWhere.Count == 0 ||
                 !await HasStaleValuesAsync(context, staleWhere, currentKeyPrefix, cancellationToken))
             {
@@ -54,12 +56,14 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
             // A column marked encrypted after it held values still has them in plain text, which EF can't load
             int plainRows = await PlainValueEncryptor.EncryptAsync(context, context.EncryptionService, entityType,
                 cancellationToken);
+
             if (plainRows > 0)
             {
                 _logger.LogEncryptedPlainValues(plainRows, entityType.DisplayName());
             }
 
             List<string> keyNames = entityType.FindPrimaryKey()!.Properties.Select(static x => x.Name).ToList();
+
             int reencrypted = await (Task<int>)ReencryptMethod.MakeGenericMethod(entityType.ClrType)
                 .Invoke(this, [keyNames, cancellationToken])!;
 
@@ -81,6 +85,7 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
     {
         StoreObjectIdentifier table = StoreObjectIdentifier.Table(entityType.GetTableName()!, entityType.GetSchema());
         List<string> conditions = [];
+
         foreach (IProperty property in entityType.GetDeclaredProperties().Where(RowIntegrity.IsEncrypted))
         {
             string column = Column(property, table);
@@ -117,6 +122,7 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
         foreach (IComplexProperty complexProperty in RowIntegrity.CoveredComplex(type))
         {
             IComplexType complexType = complexProperty.ComplexType;
+
             if (!complexType.IsMappedToJson())
             {
                 foreach (IProperty property in complexType.GetProperties().Where(RowIntegrity.IsEncrypted))
@@ -130,10 +136,12 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
             }
 
             string json = $"CAST(\"{complexType.GetContainerColumnName()}\" AS TEXT)";
+
             foreach (string name in EncryptedJsonNames(complexType))
             {
                 conditions.Add($"({Occurrences(json, $"'\"{name}\":'")}" +
-                               $" - {Occurrences(json, $"'\"{name}\":null'")} - {Occurrences(json, $"'\"{name}\": null'")}" +
+                               $" - {Occurrences(json, $"'\"{name}\":null'")}" +
+                               $" - {Occurrences(json, $"'\"{name}\": null'")}" +
                                $" <> {Occurrences(json, $"'\"{name}\":\"' || {{2}}")}" +
                                $" + {Occurrences(json, $"'\"{name}\": \"' || {{2}}")})");
             }
@@ -188,14 +196,17 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
     {
         string exists = string.Join(" OR ", staleWhere.Select(static x =>
             $"EXISTS (SELECT 1 FROM {x.Key} WHERE {string.Join(" OR ", x.Value)})"));
+
         string sql = $"SELECT CASE WHEN {exists} THEN 1 ELSE 0 END AS \"Value\"";
         string currentTagPrefix = RowIntegrity.TagPrefix(context.EncryptionService.CurrentKeyId);
 
         // Identifiers come from the model, the key prefixes are parameters
 #pragma warning disable EF1002
+
         return await context.Database.SqlQueryRaw<int>(sql, currentKeyPrefix + "%", currentTagPrefix + "%",
                 currentKeyPrefix)
             .SingleAsync(cancellationToken) == 1;
+
 #pragma warning restore EF1002
     }
 
@@ -208,6 +219,7 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
         where TEntity : class
     {
         IOrderedQueryable<TEntity> ordered = rows.OrderBy(x => EF.Property<object>(x, keyNames[0]));
+
         foreach (string keyName in keyNames.Skip(1))
         {
             ordered = ordered.ThenBy(x => EF.Property<object>(x, keyName));
@@ -239,7 +251,8 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
                 continue;
             }
 
-            foreach (PropertyEntry property in complexProperty.Properties.Where(x => RowIntegrity.IsEncrypted(x.Metadata)))
+            foreach (PropertyEntry property in complexProperty.Properties.Where(x =>
+                RowIntegrity.IsEncrypted(x.Metadata)))
             {
                 property.IsModified = true;
             }
@@ -250,7 +263,9 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
         foreach (ComplexCollectionEntry complexCollection in complexCollections)
         {
             if (complexCollection.CurrentValue is not null &&
-                RowIntegrity.CoveredComplex(complexCollection.Metadata.DeclaringType).Contains(complexCollection.Metadata))
+
+                RowIntegrity.CoveredComplex(complexCollection.Metadata.DeclaringType)
+                    .Contains(complexCollection.Metadata))
             {
                 complexCollection.IsModified = true;
             }
@@ -267,6 +282,7 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
         where TEntity : class
     {
         int total = 0;
+
         while (true)
         {
             await using TContext context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -290,6 +306,7 @@ public abstract class ContextEncryptionKeyRotator<TContext> : IEncryptionKeyRota
                 foreach (PropertyEntry property in entry.Properties)
                 {
                     bool isTag = property.Metadata.Name == RowIntegrity.TagProperty;
+
                     if (isTag || RowIntegrity.IsEncrypted(property.Metadata))
                     {
                         property.IsModified = true;

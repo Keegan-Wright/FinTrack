@@ -8,8 +8,8 @@ using FinanceTracker.Generated.Enums;
 namespace FinanceTracker.Client.Api;
 
 /// <summary>
-/// <see cref="IAutomationService"/> over <see cref="ApiRoutes.AutomationJobs"/>, <see cref="ApiRoutes.AutomationRuns"/> and
-/// <see cref="ApiRoutes.Sync"/>.
+/// <see cref="IAutomationService"/> over <see cref="ApiRoutes.AutomationJobs"/>, <see cref="ApiRoutes.AutomationRuns"/>
+/// and <see cref="ApiRoutes.Sync"/>.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Client)]
 [Scoped<IAutomationService>]
@@ -34,10 +34,12 @@ public sealed class AutomationApiClient : IAutomationService
         CancellationToken cancellationToken)
     {
         string query = $"function={Uri.EscapeDataString(function)}&page={page}&pageSize={pageSize}";
+
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.AutomationRuns}?{query}",
             cancellationToken);
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<AutomationRunPage>(cancellationToken);
     }
 
@@ -46,6 +48,7 @@ public sealed class AutomationApiClient : IAutomationService
     {
         using HttpResponseMessage response = await _http.PostAsync(
             $"{ApiRoutes.AutomationJobs}/{Uri.EscapeDataString(function)}/run", content: null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new JobAlreadyRunningException(function);
@@ -62,6 +65,7 @@ public sealed class AutomationApiClient : IAutomationService
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.AutomationJobs}/{Uri.EscapeDataString(request.Function)}", request, ApiJson.Options,
                 cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             throw new ArgumentException($"The schedule for {request.Function} can't be saved as it is",
@@ -69,6 +73,7 @@ public sealed class AutomationApiClient : IAutomationService
         }
 
         await response.EnsureFoundAsync(cancellationToken);
+
         return true;
     }
 

@@ -59,6 +59,7 @@ public class AssetSharingTests : InfrastructureTestBase
             ValuedOn = Today.AddMonths(-4),
             RemindEveryMonths = 3
         }, CancellationToken);
+
         _homeId = home.Id;
     }
 
@@ -73,6 +74,7 @@ public class AssetSharingTests : InfrastructureTestBase
         {
             await Assert.That(await Assets(Alex).GetAssetsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.That(() => Assets(Alex).GetAssetAsync(_homeId, CancellationToken))
                 .Throws<NotFoundException>();
         }
@@ -92,11 +94,14 @@ public class AssetSharingTests : InfrastructureTestBase
         {
             await Assert.That((seen.Name, seen.SharedBy, seen.CanChange))
                 .IsEqualTo(("Home", (string?)"Sam Taylor", false));
+
             await Assert.That(() => Assets(Alex).SetValueAsync(_homeId,
                     new SetAssetValue { On = Today, Value = 260_000m }, CancellationToken))
                 .Throws<NotFoundException>();
+
             await Assert.That(() => Assets(Alex).UpdateAssetAsync(_homeId, Save("Our home"), CancellationToken))
                 .Throws<NotFoundException>();
+
             await Assert.That(() => Assets(Alex).DeleteAssetAsync(_homeId, CancellationToken))
                 .Throws<NotFoundException>();
         }
@@ -115,11 +120,14 @@ public class AssetSharingTests : InfrastructureTestBase
         // Assert
         List<SharingActivityLine> activity = await Sharing(Sam).GetActivityAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That((await Assets(Sam).GetAssetAsync(_homeId, CancellationToken)).Value)
                 .IsEqualTo(260_000m);
+
             await Assert.That(activity.Select(static x => x.What)).IsEquivalentTo(["changed the Home asset"]);
+
             await Assert.That(() => Assets(Alex).DeleteAssetAsync(_homeId, CancellationToken))
                 .Throws<NotFoundException>();
         }
@@ -133,6 +141,7 @@ public class AssetSharingTests : InfrastructureTestBase
         {
             Name = "Pension", Kind = AssetKind.Pension, Value = 40_000m, ValuedOn = Today
         }, CancellationToken);
+
         await ShareAsync(ShareMode.AllowChanges);
 
         // Act and assert
@@ -151,6 +160,7 @@ public class AssetSharingTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await Assert.That(await context.Shares.CountAsync(
             static x => x.ItemType == Domain.Sharing.ShareItemType.Asset, CancellationToken)).IsEqualTo(0);
     }
@@ -200,6 +210,7 @@ public class AssetSharingTests : InfrastructureTestBase
         // Assert
         int calls = _notifier.ReceivedCalls().Count();
         await Assert.That(calls).IsEqualTo(reminded ? 1 : 0);
+
         if (reminded)
         {
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.AssetValueDue, Arg.Any<string>(),
@@ -216,11 +227,13 @@ public class AssetSharingTests : InfrastructureTestBase
     {
         // Arrange
         await ShareAsync(mode);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("alex-bank", Alex))
             .Do(s => s.BankAccountScenario.WithAccount("alex-current", "alex-bank"))
             .Do(s => s.TransactionScenario.WithTransaction("overpayment", "alex-current",
                 new TransactionDetails(Guid.NewGuid().ToString(), "HOME IMPROVEMENTS", TransactionType.Debit,
                     "PURCHASE", -5_000m, "GBP", DateTime.UtcNow, false, [], TransactionMetadata.None, false)));
+
         PayIntoAsset link = new() { AssetId = _homeId };
 
         // Act
@@ -232,6 +245,7 @@ public class AssetSharingTests : InfrastructureTestBase
         {
             await paying();
             Asset home = await Assets(Sam).GetAssetAsync(_homeId, CancellationToken);
+
             using (Assert.Multiple())
             {
                 await Assert.That(home.Value).IsEqualTo(255_000m);

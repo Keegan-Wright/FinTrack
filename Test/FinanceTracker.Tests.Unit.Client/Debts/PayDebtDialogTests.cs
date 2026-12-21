@@ -37,8 +37,10 @@ public class PayDebtDialogTests : ComponentTestBase
     {
         // Arrange
         Debt carLoan = DebtTextTests.Debt();
+
         Transaction transaction = TransactionListTests.Transaction("CAR FINANCE", -250m,
             debt: new TransactionDebt { DebtId = carLoan.Id, DebtName = carLoan.Name });
+
         await OpenAsync(transaction, [carLoan]);
         await ChooseAsync("No debt");
 
@@ -81,10 +83,12 @@ public class PayDebtDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Pays off");
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

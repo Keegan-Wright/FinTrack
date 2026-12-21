@@ -85,8 +85,10 @@ public class BankTransactionTests
         {
             await Assert.That(transaction.UpdateFromSync(Details("tx-1"))).IsTrue();
             await Assert.That(transaction.UpdateFromSync(Details("tx-1") with { Description = "Renamed" })).IsTrue();
+
             await Assert.That(transaction.UpdateFromSync(Details("tx-1") with { ProviderClassifications = ["Drink"] }))
                 .IsTrue();
+
             await Assert.That(transaction.UpdateFromSync(
                     Details("tx-1") with { Metadata = TransactionMetadata.None with { MerchantName = "Cafe" } }))
                 .IsTrue();
@@ -100,6 +102,7 @@ public class BankTransactionTests
         {
             IsPending = true, ProviderClassifications = ["Old"]
         });
+
         var updated = new TransactionDetails("tx-1", "Updated", TransactionType.Credit, "CREDIT", 99m, "EUR",
             OccurredAt.AddDays(1), false, ["New"], TransactionMetadata.None, true);
 

@@ -33,6 +33,7 @@ public class UsersFlowTests : UiTestBase
         ILocator localRow = Row(page, local);
         ILocator providerRow = Row(page, provider);
         await Assertions.Expect(localRow).ToContainTextAsync("Signs in with a password");
+
         using (Assert.Multiple())
         {
             await Assertions.Expect(localRow).ToContainTextAsync($"{local.Username}@fintrack.test · Confirmed");
@@ -70,6 +71,7 @@ public class UsersFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(userPage.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("Password reset");
+
         using FinTrackClient client = CreateClient();
         HttpResponseMessage signIn = await client.LoginAsync(user.Username, NewPassword, CancellationToken);
         await Assert.That(signIn.StatusCode).IsEqualTo(System.Net.HttpStatusCode.Redirect);
@@ -90,6 +92,7 @@ public class UsersFlowTests : UiTestBase
         using (Assert.Multiple())
         {
             await Assert.That(forProvider).IsNull();
+
             await Assert.That(() => users.CreateResetLinkAsync(Guid.NewGuid(), CancellationToken))
                 .Throws<InvalidOperationException>();
         }
@@ -106,16 +109,20 @@ public class UsersFlowTests : UiTestBase
 
         // Act, the admin locks them
         await Button(adminPage, $"Lock {user.Username}").ClickAsync();
+
         await Dialog(adminPage).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Lock", Exact = true })
             .ClickAsync();
+
         await Assertions.Expect(Row(adminPage, user)).ToContainTextAsync("Locked");
 
         // Assert, they're turned away and told why
         IPage userPage = await OpenAsync(ScreenSize.Phone);
         await userPage.GotoAsync("/Account/Login");
         await userPage.GetByLabel("Username").FillAsync(user.Username);
+
         await userPage.GetByLabel("Password", new PageGetByLabelOptions { Exact = true })
             .FillAsync(SignedInUser.DefaultPassword);
+
         await Button(userPage, "Sign in").ClickAsync();
         await Assertions.Expect(userPage.GetByText("An admin has locked this account")).ToBeVisibleAsync();
 
@@ -123,8 +130,10 @@ public class UsersFlowTests : UiTestBase
         await Button(adminPage, $"Unlock {user.Username}").ClickAsync();
         await Assertions.Expect(Row(adminPage, user)).Not.ToContainTextAsync("Locked");
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage signIn =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         await Assert.That(signIn.Headers.Location?.OriginalString).DoesNotContain("Lockout");
     }
 
@@ -161,8 +170,10 @@ public class UsersFlowTests : UiTestBase
         using (Assert.Multiple())
         {
             await Assert.That(lockedYourself).IsFalse();
+
             await Assert.That(() => users.LockAsync(Guid.NewGuid(), CancellationToken))
                 .Throws<InvalidOperationException>();
+
             await Assert.That(() => users.UnlockAsync(Guid.NewGuid(), CancellationToken))
                 .Throws<InvalidOperationException>();
         }
@@ -179,14 +190,17 @@ public class UsersFlowTests : UiTestBase
 
         // Act
         await RowButton(Row(adminPage, user), "Add admin access for").ClickAsync();
+
         await Dialog(adminPage)
             .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add admin access", Exact = true })
             .ClickAsync();
 
         // Assert
         await Assertions.Expect(Row(adminPage, user)).ToContainTextAsync("Admin");
+
         await Assertions.Expect(Row(adminPage, user).GetByRole(AriaRole.Button,
             new LocatorGetByRoleOptions { Name = $"Lock {user.Username}" })).ToHaveCountAsync(0);
+
         IPage userPage = await OpenAsync(ScreenSize.Desktop, await SignInAgainAsync(user));
         await GoToAsync(userPage, "/Users");
         await Assertions.Expect(Row(userPage, admin)).ToBeVisibleAsync();
@@ -203,6 +217,7 @@ public class UsersFlowTests : UiTestBase
 
         // Act
         await RowButton(Row(page, admin), "Remove admin access for").ClickAsync();
+
         await Dialog(page)
             .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Remove my access", Exact = true })
             .ClickAsync();
@@ -244,6 +259,7 @@ public class UsersFlowTests : UiTestBase
         using (Assert.Multiple())
         {
             await Assert.That(change).IsEqualTo(AdminChange.Changed);
+
             await Assert.That(async () => await users.GetUsersAsync(CancellationToken).ToListAsync(CancellationToken))
                 .Throws<HttpRequestException>();
         }
@@ -264,15 +280,19 @@ public class UsersFlowTests : UiTestBase
     private async Task<SignedInUser> SignInAgainAsync(SignedInUser user)
     {
         FinTrackClient client = CreateClient();
+
         HttpResponseMessage response =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         await Assert.That(response.StatusCode).IsEqualTo(System.Net.HttpStatusCode.Redirect);
+
         return user with { Client = client };
     }
 
     private async Task<string?> SecurityStampAsync(SignedInUser user)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Users.Where(x => x.Id == user.UserId).Select(static x => x.SecurityStamp)
             .SingleAsync(CancellationToken);
     }
@@ -283,6 +303,7 @@ public class UsersFlowTests : UiTestBase
     private async Task RemovePasswordAsync(SignedInUser user)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await context.Users.Where(x => x.Id == user.UserId)
             .ExecuteUpdateAsync(x => x.SetProperty(u => u.PasswordHash, (string?)null), CancellationToken);
     }

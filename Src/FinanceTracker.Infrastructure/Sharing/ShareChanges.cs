@@ -20,9 +20,11 @@ internal static class ShareChanges
         FinanceTrackerContext context, Guid linkId, Guid userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         List<Share> shares = await context.Shares.AsNoTracking()
             .Where(x => x.LinkId == linkId && x.UserId == userId && x.Reason == ShareReason.Chosen)
             .ToListAsync(cancellationToken);
+
         return shares.ToDictionary(static x => (x.ItemType, x.ItemId), static x => x.Mode);
     }
 
@@ -39,10 +41,13 @@ internal static class ShareChanges
         ArgumentNullException.ThrowIfNull(after);
 
         List<ShareItemType> added = after.Keys.Where(x => !before.ContainsKey(x)).Select(static x => x.Kind).ToList();
+
         List<ShareItemType> removed =
             before.Keys.Where(x => !after.ContainsKey(x)).Select(static x => x.Kind).ToList();
+
         List<ShareItemType> canChangeNow = [];
         List<ShareItemType> seeOnlyNow = [];
+
         foreach (((ShareItemType Kind, Guid ItemId) key, ShareMode mode) in after)
         {
             if (!before.TryGetValue(key, out ShareMode was) || was == mode)
@@ -65,6 +70,7 @@ internal static class ShareChanges
         AddSentence(sentences, removed, "They stopped sharing {0}.");
         AddSentence(sentences, canChangeNow, "You can change {0} now.");
         AddSentence(sentences, seeOnlyNow, "You can only see {0} now.");
+
         if (sentences.Count == 0)
         {
             return null;
@@ -91,6 +97,7 @@ internal static class ShareChanges
             .OrderBy(static x => x.Key)
             .Select(static x => CountText(x.Count(), KindText(x.Key)))
             .ToList();
+
         sentences.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, sentence, ListText(counts)));
     }
 

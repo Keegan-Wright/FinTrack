@@ -3,7 +3,8 @@
 @using ApexCharts
 @using FinanceTracker.Contracts.Transactions
 <Section Title="Cash flow"
-         Caption="@(_byMonth ? "Money in and out per month, and the running net" : "Money in and out per day, and the running net")"
+         Caption="@(_byMonth ? "Money in and out per month, and the running net"
+                             : "Money in and out per day, and the running net")"
          Class="h-100">
     @if (_points.Count == 0)
     {
@@ -107,11 +108,14 @@
     {
         var options = ChartDefaults.Create<CashflowPoint>(IsDarkMode);
         options.Colors = ChartDefaults.InOutAndNeutral(IsDarkMode);
+
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { ColumnWidth = "70%", BorderRadius = 2 }
         };
+
         options.Stroke = new Stroke { Width = new List<double> { 0, 0, 2 }, Curve = Curve.Smooth };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(_points.Count, MaxAxisLabels),
@@ -131,6 +135,7 @@
                 }
             }
         ];
+
         return options;
     }
 

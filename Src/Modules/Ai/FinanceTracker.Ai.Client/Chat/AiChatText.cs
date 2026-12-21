@@ -67,6 +67,7 @@ internal static class AiChatText
     {
         yield return Time(stats.EndedAt);
         yield return $"Took {Duration(stats.Duration)}";
+
         if (stats is { TokensRead: { } read, TokensWritten: { } written })
         {
             yield return string.Create(CultureInfo.CurrentCulture, $"{read:N0} tokens read, {written:N0} written");

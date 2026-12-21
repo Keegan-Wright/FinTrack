@@ -47,6 +47,7 @@ public sealed class BudgetMove : AggregateRoot
         }
 
         string? trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
         if (trimmed?.Length > MostNoteLength)
         {
             throw new DomainRuleException($"A note can be at most {MostNoteLength} characters.");
@@ -90,8 +91,8 @@ public sealed class BudgetMove : AggregateRoot
     public string? Note { get; private set; }
 
     /// <summary>
-    /// What it does to <paramref name="budgetId"/>'s month. The amount for the budget given it, less it for the one it's
-    /// taken from, nothing for any other.
+    /// What it does to <paramref name="budgetId"/>'s month. The amount for the budget given it, less it for the one
+    /// it's taken from, nothing for any other.
     /// </summary>
     /// <param name="budgetId">The budget.</param>
     public decimal ChangeTo(Guid budgetId)

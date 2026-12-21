@@ -19,8 +19,10 @@ public static class IdentitySchemaOptionsExtensions
         {
             ArgumentNullException.ThrowIfNull(builder);
             ServiceCollection services = new();
+
             services.Configure<IdentityOptions>(static options =>
                 options.Stores.SchemaVersion = FinanceTrackerContext.IdentitySchemaVersion);
+
             return builder.UseApplicationServiceProvider(services.BuildServiceProvider());
         }
     }

@@ -33,6 +33,7 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
         {
             // Not scored, it takes the time to load the model
             await AskAsync(model, "What can you help with?", conversation: null);
+
             for (int i = 0; i < repeats; i++)
             {
                 foreach (EvaluationQuestion question in questions)
@@ -53,10 +54,12 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
     {
         Guid? conversation = null;
         List<string> earlier = [];
+
         foreach (EvaluationQuestion asked in (EvaluationQuestion[])[question, .. question.FollowUps])
         {
             bool ledTo = earlier.Count == 0 || conversation is not null;
             AiAnswer answer = Failed(model);
+
             if (ledTo)
             {
                 (answer, conversation) = await AskAsync(model, asked.Text, conversation);
@@ -76,10 +79,12 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
         Guid? conversation)
     {
         using CancellationTokenSource timeout = new(AnswerTimeout);
+
         try
         {
             await WaitForEarlierAnswerAsync(timeout.Token);
             AskAi ask = new() { ConversationId = conversation, Question = question, Model = model, Think = think };
+
             await foreach (AiChatUpdate update in chat.AskAsync(ask, timeout.Token))
             {
                 conversation ??= update.Conversation?.Id;
@@ -89,6 +94,7 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
         {
             // Its follow ups would lean on an answer that never came
             _timedOut = true;
+
             return (Failed(model), null);
         }
 
@@ -98,6 +104,7 @@ public sealed class EvaluationRunner(IAiChatService chat, IAiConversationService
         }
 
         AiConversation? saved = await conversations.GetConversationAsync(id, CancellationToken.None);
+
         return (saved?.Exchanges[^1].Answer ?? Failed(model), conversation);
     }
 

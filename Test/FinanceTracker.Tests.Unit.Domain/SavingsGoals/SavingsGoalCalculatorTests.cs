@@ -50,6 +50,7 @@ public class SavingsGoalCalculatorTests
         // Arrange
         SavingsGoal goal = Goal();
         goal.TrackTags([CarFund], 100m, new DateOnly(2026, 2, 1));
+
         BankTransaction[] transactions =
         [
             Tagged(Savings, 200m, new DateTime(2026, 2, 5), CarFund),
@@ -170,6 +171,7 @@ public class SavingsGoalCalculatorTests
         // Arrange, £200 a month paid into a pot FinTrack can't see, and £50 taken back out of it
         SavingsGoal goal = Goal();
         goal.TrackTags([CarFund], 100m, new DateOnly(2026, 1, 1), SavingsDirection.MoneyOut);
+
         BankTransaction[] transactions =
         [
             Tagged(Current, -200m, new DateTime(2026, 1, 28), CarFund),
@@ -240,6 +242,7 @@ public class SavingsGoalCalculatorTests
         // Arrange
         SavingsGoal goal = Goal();
         goal.TrackTags([CarFund], 100m, new DateOnly(2026, 3, 12));
+
         BankTransaction[] transactions =
         [
             Tagged(Savings, 50m, new DateTime(2026, 3, 13), CarFund),
@@ -273,6 +276,7 @@ public class SavingsGoalCalculatorTests
         SavingsGoal goal = Goal();
         goal.TrackTags([carFund.Id], 0m, new DateOnly(2026, 3, 1));
         BankTransaction paidIn = Tagged(Savings, 100m, new DateTime(2026, 3, 2));
+
         paidIn.Split([new TransactionSplit(70m, carFund.Id, null), new TransactionSplit(30m, holiday.Id, null)],
             [carFund, holiday], paidIn.UserId);
 
@@ -305,6 +309,7 @@ public class SavingsGoalCalculatorTests
 
         // Tagged as a rule would, which takes the tag ids as they are
         Guid ruleId = Guid.NewGuid();
+
         transaction.ApplyRules(new RuleOutcome(tagIds.Select(x => new RuleTag(x, ruleId)).ToList(), null),
             DateTime.UtcNow);
 

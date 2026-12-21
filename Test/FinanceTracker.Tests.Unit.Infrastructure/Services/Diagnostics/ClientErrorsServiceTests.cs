@@ -30,9 +30,11 @@ public class ClientErrorsServiceTests : InfrastructureTestBase
 
         // Assert
         (LogLevel Level, string Message, Exception? Exception) entry = logger.Entries.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(entry.Level).IsEqualTo(LogLevel.Error);
+
             await Assert.That(entry.Message)
                 .StartsWith($"The browser hit an error for user {Scenario.UserMappings[Username]} on /Budgets")
                 .And.Contains("System.InvalidOperationException: Budget not found")

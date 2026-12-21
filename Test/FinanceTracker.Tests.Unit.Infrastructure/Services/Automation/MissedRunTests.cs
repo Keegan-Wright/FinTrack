@@ -24,7 +24,7 @@ public class MissedRunTests : UnitTestBase
     [Test]
     public async Task Start_AfterThreeDaysOff_RunsOnceThenKeepsToTheCron()
     {
-        // Arrange: stored three days ago, so 18 four-hourly runs were missed
+        // Arrange, stored three days ago, so 18 four-hourly runs were missed
         await using QuartzOnFile quartz = new();
         await quartz.StoreAsync(DateTime.UtcNow.AddDays(-3), CancellationToken);
         IScheduler scheduler = await quartz.RestartAsync(CancellationToken);
@@ -36,6 +36,7 @@ public class MissedRunTests : UnitTestBase
 
         // Assert
         ITrigger? schedule = await scheduler.GetTrigger(JobSchedules.KeyFor(Function), CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(CountingJob.Runs(quartz.Name)).IsEqualTo(1);
@@ -47,6 +48,7 @@ public class MissedRunTests : UnitTestBase
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Wait);
+
         while (CountingJob.Runs(scheduler) == 0)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
@@ -98,6 +100,7 @@ public class MissedRunTests : UnitTestBase
         public Task<IScheduler> RestartAsync(CancellationToken cancellationToken)
         {
             _running = Build(TimeProvider.System);
+
             return SchedulerOf(_running, cancellationToken);
         }
 
@@ -122,6 +125,7 @@ public class MissedRunTests : UnitTestBase
             services.AddLogging();
             services.AddSingleton(clock);
             NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = Name };
+
             services.AddQuartz(properties, quartz =>
             {
                 quartz.UsePersistentStore(store =>
@@ -133,7 +137,9 @@ public class MissedRunTests : UnitTestBase
                 quartz.AddTrigger(static trigger => JobSchedules.Configure(trigger, Function, "Starting",
                     EveryFourHours, 0, []));
             });
+
             services.Configure<QuartzOptions>(static options => options.Scheduling.IgnoreDuplicates = true);
+
             return services.BuildServiceProvider();
         }
     }

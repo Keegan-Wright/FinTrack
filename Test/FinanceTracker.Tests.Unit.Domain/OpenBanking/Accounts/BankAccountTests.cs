@@ -125,6 +125,7 @@ public class BankAccountTests
     {
         var card = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
             BankAccountKind.Card);
+
         var details = new CardDetails("VISA", "CREDIT", "1234", "A N Other", Now.AddYears(3));
 
         card.UpdateCard(details);

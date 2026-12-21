@@ -6,7 +6,7 @@ using FluentValidation;
 namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
-/// Requires a name, amounts of 0 or more, and what its source needs: an account, or tags and a day to count from.
+/// Requires a name, amounts of 0 or more, and what its source needs. An account, or tags and a day to count from.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SaveSavingsGoal>>]

@@ -26,6 +26,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         List<OwedMoney> owed = await BuildSubject().GetOwedAsync(CancellationToken).ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.Select(static x => x.Id)).IsEquivalentTo([saved.Id]);
@@ -55,6 +56,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         OwedMoney owed = await BuildSubject().GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.Id).IsEqualTo(saved.Id);
@@ -72,6 +74,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
         await WithTransactionAsync("tickets", "CONCERT TICKETS", -60m, Paid);
         await WithTransactionAsync("wrong", "ALEX JONES", 30m, Paid.AddHours(2));
         await WithTransactionAsync("sam", "SAM SMITH", 30m, Paid.AddHours(6), Saver);
+
         OwedMoney saved = await BuildSubject().ExpectAsync(new ExpectMoneyBack
         {
             TransactionId = Scenario.TransactionMappings["tickets"],
@@ -84,6 +87,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         OwedMoney owed = await BuildSubject().GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.BackDescription).IsEqualTo("ALEX JONES");
@@ -107,6 +111,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         OwedMoney owed = await BuildSubject().GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.Amount).IsEqualTo(20m);
@@ -133,6 +138,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("other-bank", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("other", "other-bank"));
+
         await WithTransactionAsync("theirs", "CONCERT TICKETS", -60m, Paid, "other");
 
         // Act & Assert
@@ -146,6 +152,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
     {
         // Arrange
         await WithTransactionAsync("tickets", "CONCERT TICKETS", -60m, Paid);
+
         OwedMoney saved = await BuildSubject().ExpectAsync(
             new ExpectMoneyBack { TransactionId = Scenario.TransactionMappings["tickets"] }, CancellationToken);
 
@@ -154,6 +161,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         OwedMoney owed = await BuildSubject().GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.BackOn).IsEqualTo(DateOnly.FromDateTime(DateTime.UtcNow));
@@ -169,6 +177,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
         await WithTransactionAsync("before", "SAM SMITH", 30m, Paid.AddDays(-2));
         await WithTransactionAsync("pay", "EMPLOYER", 2000m, Paid.AddHours(2));
         await WithTransactionAsync("sam", "SAM SMITH", 20m, Paid.AddHours(6), Saver);
+
         OwedMoney saved = await BuildSubject().ExpectAsync(new ExpectMoneyBack
         {
             TransactionId = Scenario.TransactionMappings["tickets"],
@@ -186,6 +195,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
             await Assert.That(choices.Select(static x => x.TransactionId)).IsEquivalentTo(
                 [Scenario.TransactionMappings["sam"], Scenario.TransactionMappings["pay"]],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(choices[0].Amount).IsEqualTo(20m);
             await Assert.That(choices[0].On).IsEqualTo(PaidOn);
         }
@@ -196,11 +206,13 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
     {
         // Arrange
         await WithTransactionAsync("tickets", "CONCERT TICKETS", -60m, Paid);
+
         OwedMoney saved = await BuildSubject().ExpectAsync(new ExpectMoneyBack
         {
             TransactionId = Scenario.TransactionMappings["tickets"],
             Amount = 30m
         }, CancellationToken);
+
         await WithTransactionAsync("cash", "CASH DEPOSIT", 20m, Paid.AddHours(6));
 
         // Act
@@ -209,6 +221,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
 
         // Assert
         OwedMoney owed = await BuildSubject().GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.BackOn).IsEqualTo(PaidOn);
@@ -222,6 +235,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
         // Arrange
         await WithTransactionAsync("tickets", "CONCERT TICKETS", -60m, Paid);
         await WithTransactionAsync("shop", "CORNER SHOP", -5m, Paid.AddHours(6));
+
         OwedMoney saved = await BuildSubject().ExpectAsync(
             new ExpectMoneyBack { TransactionId = Scenario.TransactionMappings["tickets"] }, CancellationToken);
 
@@ -236,6 +250,7 @@ public class MoneyOwedServiceTests : MoneyOwedTestBase
     {
         // Arrange
         await WithTransactionAsync("tickets", "CONCERT TICKETS", -60m, Paid);
+
         OwedMoney saved = await BuildSubject().ExpectAsync(
             new ExpectMoneyBack { TransactionId = Scenario.TransactionMappings["tickets"] }, CancellationToken);
 

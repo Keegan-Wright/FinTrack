@@ -25,6 +25,7 @@ public sealed class DebtScenario : ScenarioBuilder
         Debt debt = create?.Invoke(userId) ?? new DebtFaker(userId).Generate();
 
         Scenario.DebtMappings.Add(debtName, debt.Id);
+
         return PersistAsync(context => context.Debts.Add(debt));
     }
 }

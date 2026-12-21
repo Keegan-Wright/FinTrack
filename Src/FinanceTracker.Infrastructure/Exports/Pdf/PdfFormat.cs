@@ -46,6 +46,7 @@ internal static class PdfFormat
     public static string DateRange(DateOnly start, DateOnly end)
     {
         string format = start.Year == end.Year ? "d MMM" : "d MMM yyyy";
+
         return $"{start.ToString(format, Culture)} to {end.ToString("d MMM yyyy", Culture)}";
     }
 

@@ -25,6 +25,7 @@ public static class SpendingCalendarWords
 
         string day = payday.ToString("dddd d MMMM", CultureInfo.CurrentCulture);
         int days = payday.DayNumber - calendar.Today.DayNumber;
+
         if (days == 1)
         {
             return $"Payday is tomorrow, {day}";
@@ -42,6 +43,7 @@ public static class SpendingCalendarWords
     public static string DayLabel(DateOnly date, SpendingDay? spent, bool isPayday)
     {
         string label = date.ToString("d MMMM", CultureInfo.CurrentCulture);
+
         if (spent is null)
         {
             label += ", nothing spent";
@@ -75,6 +77,7 @@ public static class SpendingCalendarWords
         List<DateOnly> months = [];
         DateOnly month = new(calendar.To.Year, calendar.To.Month, 1);
         DateOnly first = new(calendar.From.Year, calendar.From.Month, 1);
+
         while (month >= first)
         {
             months.Add(month);

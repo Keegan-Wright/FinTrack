@@ -34,6 +34,7 @@ public class NetWorthToolsTests : AiToolTestBase
         List<decimal> months = netWorth.GetProperty("months").EnumerateArray()
             .Select(x => x.GetProperty("netWorth").GetDecimal())
             .ToList();
+
         await Assert.That(months).IsEquivalentTo([1000m, 1200m, 1300m], CollectionOrdering.Matching);
         await Assert.That(netWorth.GetProperty("now").GetProperty("netWorth").GetDecimal()).IsEqualTo(1300m);
     }
@@ -60,6 +61,7 @@ public class NetWorthToolsTests : AiToolTestBase
 
         // Assert
         JsonElement notCounted = netWorth.GetProperty("notCounted").EnumerateArray().Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(notCounted.GetProperty("name").GetString()).IsEqualTo("Euros");

@@ -22,10 +22,12 @@ public class TokenExpiryNoticeTests : IntegrationTestBase
         // Arrange, a token that expires in 3 days
         SignedInUser user = await RegisterUserAsync();
         IssuedToken issued = PersonalAccessTokenFormat.Issue();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             context.PersonalAccessTokens.Add(new PersonalAccessToken(user.UserId, "Placeholder script",
                 issued.LookupId, issued.SecretHash, DateTime.UtcNow.AddDays(3)));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -36,8 +38,10 @@ public class TokenExpiryNoticeTests : IntegrationTestBase
 
         // Assert, under the bell and by email
         Notification notification = await WaitForNotificationAsync(user);
+
         IReadOnlyList<CaughtMail> mail = await App.Mail.WaitForAsync($"{user.Username}@fintrack.test",
             notification.Title, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(notification.Kind).IsEqualTo(NotificationKind.ApiTokenExpiring);
@@ -52,10 +56,12 @@ public class TokenExpiryNoticeTests : IntegrationTestBase
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
         INotificationsService notifications = ApiFor(user).Get<INotificationsService>();
+
         while (true)
         {
             List<Notification> raised = await notifications.GetNotificationsAsync(50, timeout.Token)
                 .ToListAsync(timeout.Token);
+
             if (raised.Count > 0)
             {
                 return raised.Single();

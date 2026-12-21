@@ -25,6 +25,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     {
         // Arrange
         DateTime goalDate = new(2027, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("budget", Username, userId =>
                 new SavingsGoal(userId, "Encrypted Budget", 77.25m, 3, 500, goalDate)));
@@ -53,6 +54,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"SavingsGoals\"")
             .SingleAsync(CancellationToken);
@@ -154,9 +156,11 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"SyncPaused\" AS \"Value\" FROM \"BankConnections\"")
             .SingleAsync(CancellationToken);
+
         BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
 
         // Assert
@@ -174,15 +178,18 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Arrange
         OneOffBudgetDetails details = new(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14),
             new DateOnly(2026, 2, 1), 1500m, true);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId =>
                 new Budget(userId, "Trip", [], [Guid.NewGuid()], details)));
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"OneOff_Total\" AS \"Value\" FROM \"Budgets\"")
             .SingleAsync(CancellationToken);
+
         Budget trip = await context.Budgets.SingleAsync(CancellationToken);
 
         // Assert
@@ -222,9 +229,11 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         HouseholdMember member = await context.HouseholdMembers.SingleAsync(CancellationToken);
+
         string storedLinkedAccounts = await context.Database
             .SqlQueryRaw<string>("SELECT \"LinkedAccounts\" AS \"Value\" FROM \"HouseholdMembers\"")
             .SingleAsync(CancellationToken);
+
         string storedPayeeNames = await context.Database
             .SqlQueryRaw<string>("SELECT \"PayeeNames\" AS \"Value\" FROM \"HouseholdMembers\"")
             .SingleAsync(CancellationToken);
@@ -233,10 +242,12 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(member.PayeeNames).IsEquivalentTo(["J Smith"]);
+
             await Assert.That(member.LinkedAccounts).IsEquivalentTo([
                 AccountIdentifier.Create("112233", "12345678", null)!,
                 AccountIdentifier.Create("220040", "20589674", null)!
             ]);
+
             await Assert.That(storedLinkedAccounts).Contains("\"Number\":\"1:");
             await Assert.That(storedLinkedAccounts).DoesNotContain("12345678");
             await Assert.That(storedPayeeNames).DoesNotContain("Smith");
@@ -279,10 +290,12 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection connection = await context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)
             .SingleAsync(CancellationToken);
+
         string storedToken = await context.Database
             .SqlQueryRaw<string>("SELECT \"Token\" AS \"Value\" FROM \"AccessTokens\"")
             .SingleAsync(CancellationToken);
@@ -301,6 +314,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     {
         // Arrange
         DateTime paidAt = new(2026, 2, 10, 9, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -318,6 +332,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
             }));
 
         Guid billId = Scenario.BillMappings["streaming"];
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankTransaction transaction = await context.BankTransactions.SingleAsync(CancellationToken);
@@ -328,9 +343,12 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Act
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Bill loaded = await verificationContext.Bills.SingleAsync(CancellationToken);
+
         BankTransaction paid = await verificationContext.BankTransactions
             .SingleAsync(x => x.BillPayment!.BillId == billId, CancellationToken);
+
         string storedName = await verificationContext.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"Bills\"")
             .SingleAsync(CancellationToken);
@@ -356,6 +374,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     {
         // Arrange
         DateTime beforeAdd = DateTime.UtcNow;
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.DebtScenario.WithDebt("loan", Username));
 
@@ -363,12 +382,14 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         Debt added;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             added = await context.Debts.SingleAsync(x => x.Id == debtId, CancellationToken);
         }
 
         DateTime beforeUpdate = DateTime.UtcNow;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Debt debt = await context.Debts.SingleAsync(x => x.Id == debtId, CancellationToken);
@@ -378,6 +399,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Debt updated = await verificationContext.Debts.SingleAsync(x => x.Id == debtId, CancellationToken);
 
         // Assert
@@ -403,10 +425,12 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         {
             BankTransaction transaction =
                 await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
+
             transaction.UpdateFromSync(details with
             {
                 Metadata = TransactionMetadata.None with { MerchantName = "Placeholder Cafe" }
             });
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -422,12 +446,15 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         bool decided;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankTransaction transaction =
                 await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
+
             decided = transaction.DecideTransfer(
                 TransferInfo.FromRule(TransferDecision.Transfer, Guid.NewGuid(), DateTime.UtcNow));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -449,6 +476,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         Guid debtId;
+
         using (FinanceTrackerContext context = DbContextFactory.CreateDbContext())
         {
             Debt debt = new(userId, "Loan", null, 1000m, new DateOnly(2026, 1, 1), 0m, 10m);
@@ -463,6 +491,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Debt loaded = await verificationContext.Debts.SingleAsync(x => x.Id == debtId, CancellationToken);
 
         using (Assert.Multiple())
@@ -477,6 +506,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     {
         // Arrange
         DateTime occurredAt = new(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -506,6 +536,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<Guid> owned = await context.Debts.OwnedBy(Scenario.UserMappings[Username])
             .Select(x => x.Id)
             .ToListAsync(CancellationToken);
@@ -550,10 +581,13 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
             await Assert.That(await verificationContext.Set<AccessToken>().CountAsync(CancellationToken)).IsEqualTo(0);
             await Assert.That(await verificationContext.BankAccounts.CountAsync(CancellationToken)).IsEqualTo(0);
             await Assert.That(await verificationContext.BankTransactions.CountAsync(CancellationToken)).IsEqualTo(0);
+
             await Assert.That(await verificationContext.CustomClassifications.CountAsync(CancellationToken))
                 .IsEqualTo(0);
+
             await Assert.That(await verificationContext.SavingsGoals.CountAsync(CancellationToken)).IsEqualTo(0);
             await Assert.That(await verificationContext.HouseholdMembers.CountAsync(CancellationToken)).IsEqualTo(0);
+
             await Assert.That(await verificationContext.Debts.Select(x => x.Id).ToListAsync(CancellationToken))
                 .IsEquivalentTo([Scenario.DebtMappings["their-loan"]]);
         }
@@ -584,6 +618,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
     {
         // Arrange
         TransactionDetails details = new Shared.Fakers.TransactionDetailsFaker().Generate();
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -607,14 +642,17 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankConnection connection = await context.BankConnections.SingleAsync(CancellationToken);
+
             connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "code", ["accounts", "transactions"],
                 DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
         // Assert
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection loaded = await verificationContext.BankConnections.SingleAsync(CancellationToken);
         await Assert.That(loaded.Syncing.Scopes).IsEquivalentTo(["accounts", "transactions"]);
     }
@@ -661,6 +699,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         {
             BankTransaction transaction =
                 await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
+
             transaction.Unclassify(Scenario.ClassificationMappings["tag"]);
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -668,6 +707,7 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction loaded = await verificationContext.BankTransactions.SingleAsync(x => x.Id == transactionId,
             CancellationToken);
 
@@ -684,12 +724,14 @@ public class FinanceTrackerContextTests : InfrastructureTestBase
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main", details));
+
         return Scenario.TransactionMappings["payment"];
     }
 
     private async Task<BankTransaction> LoadTransactionAsync(Guid transactionId)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
     }
 }

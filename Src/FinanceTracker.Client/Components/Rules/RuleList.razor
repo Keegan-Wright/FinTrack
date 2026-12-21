@@ -155,6 +155,7 @@
     {
         int fromIndex = IndexOf(rule);
         int clamped = Math.Clamp(toIndex, 0, Rules.Count - 1);
+
         if (fromIndex < 0 || fromIndex == clamped)
         {
             return;

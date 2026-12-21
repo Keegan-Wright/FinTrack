@@ -32,8 +32,10 @@ public class DashboardLayoutService : ServiceBase<DashboardLayoutService>, IDash
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DashboardLayout? layout = await context.DashboardLayouts.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == UserId, cancellationToken);
+
         if (layout is null)
         {
             return new DashboardCards();
@@ -46,10 +48,13 @@ public class DashboardLayoutService : ServiceBase<DashboardLayoutService>, IDash
     public async Task<DashboardCards> SaveLayoutAsync(DashboardCards layout, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(layout);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DashboardLayout? saved = await context.DashboardLayouts
             .SingleOrDefaultAsync(x => x.UserId == UserId, cancellationToken);
+
         if (saved is null)
         {
             saved = new DashboardLayout(UserId);
@@ -58,6 +63,7 @@ public class DashboardLayoutService : ServiceBase<DashboardLayoutService>, IDash
 
         saved.Arrange(Names(layout.Order), Names(layout.Hidden));
         await context.SaveChangesAsync(cancellationToken);
+
         return ToCards(saved);
     }
 
@@ -66,6 +72,7 @@ public class DashboardLayoutService : ServiceBase<DashboardLayoutService>, IDash
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         await context.DashboardLayouts
             .Where(x => x.UserId == UserId)
             .ExecuteDeleteAsync(cancellationToken);
@@ -95,6 +102,7 @@ public class DashboardLayoutService : ServiceBase<DashboardLayoutService>, IDash
     private static List<DashboardCard> Known(IEnumerable<string> names)
     {
         List<DashboardCard> cards = [];
+
         foreach (string name in names)
         {
             if (Enum.TryParse(name, ignoreCase: false, out DashboardCard card) && Enum.IsDefined(card))

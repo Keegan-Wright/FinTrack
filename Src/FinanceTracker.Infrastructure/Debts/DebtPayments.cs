@@ -30,6 +30,7 @@ internal static class DebtPayments
         else
         {
             transaction.PayDebt(debt.Item, userId, now, sharedWithThem: !debt.IsOwn);
+
             if (debt.IsOwn)
             {
                 await AnnotationShares.ShareWithOwnerAsync(context, userId, transaction, ShareItemType.Debt,

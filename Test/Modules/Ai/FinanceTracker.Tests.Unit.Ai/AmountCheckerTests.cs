@@ -18,7 +18,8 @@ public class AmountCheckerTests
     public async Task Check_AmountInTheData_SaysWhere(string answer, string amount)
     {
         // Act
-        List<AiAmountCheck> checks = Check(answer, new { moneyOut = -58.82m, groups = new[] { new { total = 1546.71m } } });
+        List<AiAmountCheck> checks =
+            Check(answer, new { moneyOut = -58.82m, groups = new[] { new { total = 1546.71m } } });
 
         // Assert
         await Assert.That(checks).IsEquivalentTo([new AiAmountCheck(amount, "Totals")]);
@@ -113,6 +114,7 @@ public class AmountCheckerTests
     private static List<AiAmountCheck> Check(string answer, object result)
     {
         using CultureScope culture = new("en-GB");
+
         return AmountChecker.Check(answer, Looked(result));
     }
 

@@ -59,6 +59,7 @@ internal static class PdfTheme
         int red = Convert.ToInt32(colour[1..3], 16);
         int green = Convert.ToInt32(colour[3..5], 16);
         int blue = Convert.ToInt32(colour[5..7], 16);
+
         return $"#{Mixed(red, strength):X2}{Mixed(green, strength):X2}{Mixed(blue, strength):X2}";
     }
 

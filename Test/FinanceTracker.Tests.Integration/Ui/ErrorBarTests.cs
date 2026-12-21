@@ -31,6 +31,7 @@ public class ErrorBarTests : UiTestBase
         {
             HasText = "Something went wrong"
         });
+
         await Assertions.Expect(bar).ToBeVisibleAsync();
         List<string> problems = await AccessibilityProblemsAsync(page);
         await Assert.That(problems).IsEmpty();

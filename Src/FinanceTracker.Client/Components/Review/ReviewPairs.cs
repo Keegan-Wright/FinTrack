@@ -23,6 +23,7 @@ public static class ReviewPairs
             }
 
             Transaction? partner = WaitingPartner(transaction, byId, shown);
+
             if (partner is null)
             {
                 pairs.Add(new ReviewPair(transaction, null));
@@ -30,6 +31,7 @@ public static class ReviewPairs
             }
 
             shown.Add(partner.TransactionId);
+
             pairs.Add(transaction.Amount < 0
                 ? new ReviewPair(transaction, partner)
                 : new ReviewPair(partner, transaction));

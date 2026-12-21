@@ -56,10 +56,12 @@ public class ForecastScenariosService : ServiceBase<ForecastScenariosService>, I
 
         DomainScenario added = new(UserId, scenario.Name,
             scenario.Changes.Select(ForecastScenarioMapper.ToDomain));
+
         context.ForecastScenarios.Add(added);
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "created", "what if", added.Id);
+
         return ForecastScenarioMapper.ToContract(added);
     }
 
@@ -74,10 +76,12 @@ public class ForecastScenariosService : ServiceBase<ForecastScenariosService>, I
 
         DomainScenario saved = await context.ForecastScenarios.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "what if", cancellationToken);
+
         saved.Change(scenario.Name, scenario.Changes.Select(ForecastScenarioMapper.ToDomain));
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "updated", "what if", id);
+
         return ForecastScenarioMapper.ToContract(saved);
     }
 
@@ -89,6 +93,7 @@ public class ForecastScenariosService : ServiceBase<ForecastScenariosService>, I
 
         DomainScenario saved = await context.ForecastScenarios.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "what if", cancellationToken);
+
         context.ForecastScenarios.Remove(saved);
         await context.SaveChangesAsync(cancellationToken);
 

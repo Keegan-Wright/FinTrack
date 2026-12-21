@@ -24,8 +24,10 @@ internal static class SharedGoals
         Guid userId, AccountsInView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         List<VisibleItem<DomainSavingsGoal>> chosen = await SharedChosenItems.ForAsync(context, context.SavingsGoals,
             userId, ShareItemType.SavingsGoal, view.IsJustMe, cancellationToken);
+
         // Tracking an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;
 

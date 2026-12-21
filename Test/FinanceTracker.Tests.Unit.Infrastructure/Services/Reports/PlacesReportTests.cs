@@ -36,6 +36,7 @@ public class PlacesReportTests : InfrastructureTestBase
 
         // Assert
         PlaceSummary shop = report.Places.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(shop.Name).IsEqualTo("Corner Shop");
@@ -43,8 +44,10 @@ public class PlacesReportTests : InfrastructureTestBase
             await Assert.That(shop.Spent).IsEqualTo(12m);
             await Assert.That(shop.Average).IsEqualTo(4m);
             await Assert.That(shop.LastVisit).IsEqualTo(new DateOnly(2025, 6, 20));
+
             await Assert.That(shop.Monthly).IsEquivalentTo([6m, 6m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(shop.IsRenamed).IsFalse();
         }
     }
@@ -82,6 +85,7 @@ public class PlacesReportTests : InfrastructureTestBase
 
         // Assert
         PlaceSummary shop = report.Places.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(shop.Name).IsEqualTo("Corner Shop");
@@ -98,6 +102,7 @@ public class PlacesReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("march", "main", Spend("CORNER SHOP", -1m, 2025, 3, 5)))
             .Do(s => s.TransactionScenario.WithTransaction("may", "main", Spend("CORNER SHOP", -2m, 2025, 5, 5)))
             .Do(s => s.TransactionScenario.WithTransaction("july", "main", Spend("CORNER SHOP", -9m, 2025, 7, 5)));
+
         FilterTransactions fromApril = new() { FromDate = new DateTime(2025, 4, 1, 0, 0, 0, DateTimeKind.Utc) };
 
         // Act
@@ -108,6 +113,7 @@ public class PlacesReportTests : InfrastructureTestBase
         {
             await Assert.That(report.Months.Select(static x => x.MonthNumber)).IsEquivalentTo([4, 5, 6],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(report.Places.Single().Spent).IsEqualTo(2m);
         }
     }

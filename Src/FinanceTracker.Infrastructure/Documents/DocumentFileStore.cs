@@ -36,6 +36,7 @@ public sealed class DocumentFileStore : IDocumentFileStore
 
         string path = PathOf(documentId);
         string writing = path + TemporaryExtension;
+
         try
         {
             await File.WriteAllBytesAsync(writing, stored, cancellationToken);
@@ -60,6 +61,7 @@ public sealed class DocumentFileStore : IDocumentFileStore
         }
 
         List<Guid> documentIds = [];
+
         foreach (string path in Directory.EnumerateFiles(_folder, "*" + Extension))
         {
             if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out Guid documentId))

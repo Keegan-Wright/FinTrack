@@ -20,6 +20,7 @@ public class CreateTokenValidator : AbstractValidator<CreateToken>
         RuleFor(x => x.Name).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Give it a name")
             .MaximumLength(TokenNames.MaximumLength).WithMessage("Use no more than 64 characters");
+
         RuleFor(x => x.Expiry).IsInEnum().WithMessage("Choose how long it lasts");
     }
 }

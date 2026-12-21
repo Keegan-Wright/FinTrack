@@ -133,7 +133,8 @@ public class BillTests
     [Arguments(2026, 1, 5, 2026, 1, 10)]
     [Arguments(2025, 12, 12, 2025, 12, 10)]
     [Arguments(2025, 11, 10, 2025, 11, 10)]
-    public async Task NearestDue_IsTheClosestDueDate_TheFirstForAPaymentJustBeforeIt(int year, int month, int day, int dueYear,
+    public async Task NearestDue_IsTheClosestDueDate_TheFirstForAPaymentJustBeforeIt(int year, int month, int day,
+        int dueYear,
         int dueMonth, int dueDay) =>
         await Assert.That(Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10))
                 .NearestDue(new DateOnly(year, month, day)))
@@ -230,6 +231,7 @@ public class BillTests
     {
         // Arrange
         Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
         BillPeriod changed = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
             new DateOnly(2026, 3, 8), [Guid.NewGuid()]);
 
@@ -250,6 +252,7 @@ public class BillTests
     {
         // Arrange
         Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
         BillPeriod paid = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Paid, 10.99m, new DateOnly(2026, 3, 10),
             [Guid.NewGuid()]);
 
@@ -262,6 +265,7 @@ public class BillTests
     {
         // Arrange
         Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
         BillPeriod changed = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
             new DateOnly(2026, 3, 8), [Guid.NewGuid()]);
 
@@ -289,6 +293,7 @@ public class BillTests
         using (Assert.Multiple())
         {
             await Assert.That(bill.ExpectedOn(new DateOnly(2026, 4, 10))).IsEqualTo(525m);
+
             await Assert.That(bill.PriceChanges).IsEquivalentTo([
                 new BillPriceChange(new DateOnly(2026, 4, 10), 500m, 525m, FromPastPayments: false)
             ]);
@@ -323,8 +328,10 @@ public class BillTests
     {
         // Arrange
         Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
         BillPeriod changed = new(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
             new DateOnly(2026, 3, 8), [Guid.NewGuid()]);
+
         bill.FollowPrice(changed);
 
         // Act
@@ -375,8 +382,10 @@ public class BillTests
     {
         // Arrange, the sync kept March's change before the rebuild ran
         Bill bill = Build(BillFrequency.Monthly, new DateOnly(2026, 1, 10), amount: 10.99m);
+
         bill.FollowPrice(new BillPeriod(new DateOnly(2026, 3, 10), 10.99m, BillState.Changed, 12.99m,
             new DateOnly(2026, 3, 8), [Guid.NewGuid()]));
+
         BillPriceChange earlier = new(new DateOnly(2025, 6, 8), 8.99m, 10.99m, FromPastPayments: true);
         BillPriceChange same = new(new DateOnly(2026, 3, 8), 10.99m, 12.99m, FromPastPayments: true);
 
@@ -390,6 +399,7 @@ public class BillTests
             await Assert.That(first).IsTrue();
             await Assert.That(second).IsFalse();
             await Assert.That(bill.PriceHistoryRebuilt).IsTrue();
+
             await Assert.That(bill.PriceChanges.Select(static x => x.On))
                 .IsEquivalentTo([new DateOnly(2025, 6, 8), new DateOnly(2026, 3, 8)],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);

@@ -1,4 +1,4 @@
-@* The filter bar shared by the transactions and reports pages: search and dates always showing, the rest folded
+@* The filter bar shared by the transactions and reports pages. Search and dates always showing, the rest folded
    away under "More filters", raising the active filters on apply. *@
 @using FinanceTracker.Contracts.Transactions
 <div class="ft-filters">
@@ -248,6 +248,7 @@
         }
 
         string word = list.Count == 1 ? one : many;
+
         return $"{list.Count} {word}";
     }
 
@@ -285,6 +286,7 @@
         _selectedSavingsGoalIds = [];
         _selectedCurrencies = [];
         _dateRange = null;
+
         return ApplyAsync();
     }
 

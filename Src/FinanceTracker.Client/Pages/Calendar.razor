@@ -292,12 +292,14 @@
                                 <div class="ft-list__main">
                                     <MudText Typo="Typo.body2" Class="text-truncate">@transaction.Description</MudText>
                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        @transaction.TransactionTime.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture)
+                                        @(transaction.TransactionTime.ToLocalTime()
+                                          .ToString("HH:mm", CultureInfo.CurrentCulture))
                                         · @DisplayText.ToTitle(transaction.TransactionType)
                                     </MudText>
                                 </div>
                                 <div class="ft-list__end">
-                                    <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency" Signed="true"/>
+                                    <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency"
+                                               Signed="true"/>
                                 </div>
                             </div>
                         }
@@ -355,7 +357,8 @@
     /// <summary>
     /// The grid's weekday headings, in the culture's order.
     /// </summary>
-    private static IReadOnlyList<string> WeekdayNames => CalendarGrid.WeekdayNames(CultureInfo.CurrentCulture.DateTimeFormat);
+    private static IReadOnlyList<string> WeekdayNames =>
+        CalendarGrid.WeekdayNames(CultureInfo.CurrentCulture.DateTimeFormat);
 
     /// <summary>
     /// The month's days a week at a time, starting on the culture's first day of the week, null for the days before
@@ -397,6 +400,7 @@
         }
 
         DateOnly day = DateOnly.FromDateTime(date);
+
         return Forecast.Days.Find(x => x.Date == day);
     }
 
@@ -435,6 +439,7 @@
     private static Color BillColor(IEnumerable<CalendarBillItem> bills)
     {
         List<BillState> states = bills.Select(static x => x.State).ToList();
+
         foreach (BillState state in new[] { BillState.Late, BillState.Changed, BillState.Upcoming })
         {
             if (states.Contains(state))
@@ -452,6 +457,7 @@
     private static string BillsLabel(IEnumerable<CalendarBillItem> bills)
     {
         int count = bills.Count();
+
         return count == 1 ? "1 bill due" : $"{count} bills due";
     }
 
@@ -574,10 +580,13 @@
     private string DayClass(DateTime date, bool selected)
     {
         var classes = "ft-calendar__day";
+
         if (date == Today)
             classes += " ft-calendar__day--today";
+
         if (selected)
             classes += " ft-calendar__day--selected";
+
         return classes;
     }
 
@@ -587,6 +596,7 @@
     private async Task AddEventAsync()
     {
         SaveCalendarEvent? calendarEvent = await ShowEventDialogAsync(null);
+
         if (calendarEvent is null)
         {
             return;
@@ -603,20 +613,24 @@
     private async Task EditEventAsync(CalendarEventItem item)
     {
         CalendarEvent? existing = await FindEventAsync(item.EventId);
+
         if (existing is null)
         {
             Snackbar.Add($"{item.Title} isn't there any more", Severity.Error);
             await ReloadAsync();
+
             return;
         }
 
         if (!existing.CanChange)
         {
             Snackbar.Add($"Only {existing.SharedBy} can change {existing.Title}", Severity.Info);
+
             return;
         }
 
         SaveCalendarEvent? calendarEvent = await ShowEventDialogAsync(existing);
+
         if (calendarEvent is null)
         {
             return;
@@ -635,14 +649,17 @@
         string message = item.IsYearly
             ? "It goes from every year. Its savings goal stays."
             : "Its savings goal stays.";
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {item.Title}?", message,
             yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
-        await SaveEventAsync($"{item.Title} deleted", () => CalendarService.DeleteEventAsync(item.EventId, PageCancellation));
+        await SaveEventAsync($"{item.Title} deleted",
+            () => CalendarService.DeleteEventAsync(item.EventId, PageCancellation));
     }
 
     /// <summary>
@@ -650,14 +667,18 @@
     /// </summary>
     private async Task<CalendarEvent?> FindEventAsync(Guid id)
     {
-        List<CalendarEvent> calendarEvents = await CalendarService.GetEventsAsync(PageCancellation).ToListAsync(PageCancellation);
+        List<CalendarEvent> calendarEvents =
+            await CalendarService.GetEventsAsync(PageCancellation).ToListAsync(PageCancellation);
+
         return calendarEvents.FirstOrDefault(x => x.Id == id);
     }
 
     /// <returns>What the user entered, null when they cancelled.</returns>
     private async Task<SaveCalendarEvent?> ShowEventDialogAsync(CalendarEvent? calendarEvent)
     {
-        List<SavingsGoal> goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation).ToListAsync(PageCancellation);
+        List<SavingsGoal> goals =
+            await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation).ToListAsync(PageCancellation);
+
         DialogParameters<CalendarEventDialog> parameters = new()
         {
             { x => x.Event, calendarEvent },
@@ -682,6 +703,7 @@
     private async Task SaveEventAsync(string done, Func<Task> change)
     {
         DateTime selected = _selectedDate;
+
         try
         {
             SetLoadingState(true, "Saving");
@@ -715,6 +737,7 @@
     private Task<List<CalendarItems>> LoadMonthAsync(CancellationToken cancellationToken)
     {
         DateTime month = Month!.Value;
+
         return CalendarService.GetMonthItemsAsync(month.Month, month.Year, cancellationToken)
             .ToListAsync(cancellationToken).AsTask();
     }

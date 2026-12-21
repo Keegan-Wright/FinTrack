@@ -22,6 +22,7 @@ public class CalendarPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+
         savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SavingsGoal>());
 
@@ -38,6 +39,7 @@ public class CalendarPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Month(new CalendarItems
         {
             Date = new DateTime(2026, 3, 14),
@@ -70,6 +72,7 @@ public class CalendarPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Month(new CalendarItems
         {
             Date = new DateTime(2026, 3, 14),
@@ -120,11 +123,14 @@ public class CalendarPageTests : ComponentTestBase
         using CultureScope culture = new();
         Month();
         List<CalendarItems> april = [];
+
         _calendarService.GetMonthItemsAsync(4, 2026, Arg.Any<CancellationToken>())
             .Returns(_ => april.ToAsyncEnumerable());
+
         IRenderedComponent<CalendarPage> cut = RenderPage();
         await cut.InvokeAsync(() => cut.Find("button[aria-label='Next month']").Click());
         cut.WaitForState(() => cut.FindAll("[role='grid'][aria-label='April 2026']").Count == 1);
+
         april.Add(new CalendarItems
         {
             Date = new DateTime(2026, 4, 1),
@@ -149,6 +155,7 @@ public class CalendarPageTests : ComponentTestBase
         // Arrange, today the 14th and the two days after, the 16th below nothing
         using CultureScope culture = new();
         Month();
+
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
         {
             Days =
@@ -164,10 +171,12 @@ public class CalendarPageTests : ComponentTestBase
 
         // Assert
         List<string> shown = [.. cut.FindAll(".ft-calendar__forecast").Select(static x => x.TextContent.Trim())];
+
         using (Assert.Multiple())
         {
             await Assert.That(shown).IsEquivalentTo(["£812.50", "-£20.00"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.FindAll(".ft-calendar__forecast.ft-money--out")).Count().IsEqualTo(1);
         }
     }
@@ -178,10 +187,12 @@ public class CalendarPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Month();
+
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
         {
             Days = [ForecastDay(14, 900m), ForecastDay(15, 812.5m)]
         });
+
         IRenderedComponent<CalendarPage> cut = RenderPage();
 
         // Act
@@ -210,6 +221,7 @@ public class CalendarPageTests : ComponentTestBase
             .Select(day => days.FirstOrDefault(x => x.Date.Day == day) ??
                            new CalendarItems { Date = new DateTime(2026, 3, day) })
             .ToList();
+
         _calendarService.GetMonthItemsAsync(3, 2026, Arg.Any<CancellationToken>())
             .Returns(_ => month.ToAsyncEnumerable());
     }

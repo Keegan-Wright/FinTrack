@@ -76,6 +76,7 @@ public static class TransactionChips
         }
 
         chips.AddRange(transaction.CustomTags.Select(tag => Tag(transaction, tag)));
+
         chips.AddRange(transaction.BankClassifications.Select(static x =>
             new TransactionChip(x, TransactionChipKind.Bank, null, null, "From your bank")));
 
@@ -97,6 +98,7 @@ public static class TransactionChips
 
         // Another person's bill isn't on the user's Bills page, so it's only named
         string? href = bill.OwnerName is null ? "Bills" : null;
+
         if (bill.IsSubscription)
         {
             return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.Autorenew, href,
@@ -122,6 +124,7 @@ public static class TransactionChips
 
         // Another person's debt has no page of the user's to open
         string? href = debt.OwnerName is null ? $"Debts/{debtId}" : null;
+
         return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.CreditScore, href,
             $"Pays off {name}, {reason}");
     }
@@ -142,6 +145,7 @@ public static class TransactionChips
 
         // Another person's asset may only be named here, not shared with the user, so it has no page to open
         string? href = asset.OwnerName is null ? $"Assets/{assetId}" : null;
+
         return new TransactionChip(name, TransactionChipKind.Link, Icons.Material.Outlined.Home, href,
             $"{AssetText.LinkLabel(amount, asset.Kind)} {name}, {reason}");
     }

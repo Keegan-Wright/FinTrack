@@ -73,6 +73,7 @@
         {
             Dictionary<Guid, string> names =
                 (Tags ?? []).ToDictionary(static x => x.ClassificationId, static x => x.Tag ?? string.Empty);
+
             foreach ((Guid id, string name) in (Goals ?? []).SelectMany(static x => x.TagNames))
             {
                 names.TryAdd(id, name);
@@ -91,11 +92,14 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Goals = await LoadOnceAsync(Goals, "Loading your goals", cancellationToken =>
             SavingsGoalsService.GetSavingsGoalsAsync(cancellationToken).Where(static x => x.IsInView)
                 .ToListAsync(cancellationToken).AsTask());
+
         Accounts = await LoadOnceAsync(Accounts, "Loading your goals", cancellationToken =>
             SavingsGoalsService.GetSavingsAccountsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
         Tags = await LoadOnceAsync(Tags, "Loading your goals", cancellationToken =>
             // Only their own, tags shared with them are for their transactions, not rules, budgets or goals yet
             ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
@@ -110,6 +114,7 @@
     {
         Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation)
             .Where(static x => x.IsInView).ToListAsync(PageCancellation);
+
         Accounts = await SavingsGoalsService.GetSavingsAccountsAsync(PageCancellation).ToListAsync(PageCancellation);
     }
 
@@ -119,6 +124,7 @@
     private async Task AddAsync()
     {
         SaveSavingsGoal? goal = await ShowDialogAsync(null);
+
         if (goal is null)
         {
             return;
@@ -134,6 +140,7 @@
     private async Task EditAsync(SavingsGoal existing)
     {
         SaveSavingsGoal? goal = await ShowDialogAsync(existing);
+
         if (goal is null)
         {
             return;
@@ -152,12 +159,14 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {goal.Name}?",
             "Only the goal goes, your accounts and transactions stay as they are.", yesText: "Delete",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
-        await SaveAsync($"{goal.Name} deleted", () => SavingsGoalsService.DeleteSavingsGoalAsync(goal.Id, PageCancellation));
+        await SaveAsync($"{goal.Name} deleted",
+            () => SavingsGoalsService.DeleteSavingsGoalAsync(goal.Id, PageCancellation));
     }
 
     /// <returns>What the user entered, null when they cancelled.</returns>
@@ -190,9 +199,13 @@
         {
             SetLoadingState(true, "Saving");
             await change();
+
             Goals = await SavingsGoalsService.GetSavingsGoalsAsync(PageCancellation)
                 .Where(static x => x.IsInView).ToListAsync(PageCancellation);
-            Accounts = await SavingsGoalsService.GetSavingsAccountsAsync(PageCancellation).ToListAsync(PageCancellation);
+
+            Accounts =
+                await SavingsGoalsService.GetSavingsAccountsAsync(PageCancellation).ToListAsync(PageCancellation);
+
             Snackbar.Add(done, Severity.Success);
         }
         catch (NameTakenException ex)

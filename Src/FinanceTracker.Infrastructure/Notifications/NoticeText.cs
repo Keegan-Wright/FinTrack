@@ -51,6 +51,7 @@ public static class NoticeText
     public static string DueIn(DateOnly due, DateOnly today)
     {
         int days = due.DayNumber - today.DayNumber;
+
         if (days <= 0)
         {
             return "today";

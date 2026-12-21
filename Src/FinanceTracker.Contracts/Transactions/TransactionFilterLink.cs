@@ -104,6 +104,7 @@ public sealed record TransactionFilterLink
     public static TransactionFilterLink Read(string address)
     {
         int start = address.IndexOf('#', StringComparison.Ordinal);
+
         if (start < 0)
         {
             return new TransactionFilterLink();
@@ -114,6 +115,7 @@ public sealed record TransactionFilterLink
             .Select(static x => x.Split('=', 2))
             .Where(static x => x.Length == 2)
             .ToLookup(static x => x[0], static x => Uri.UnescapeDataString(x[1]));
+
         return new TransactionFilterLink
         {
             From = Day(values[FromName]),
@@ -138,6 +140,7 @@ public sealed record TransactionFilterLink
     public string Write()
     {
         List<string> parts = [];
+
         if (!string.IsNullOrWhiteSpace(Period))
         {
             parts.Add($"{PeriodName}={Uri.EscapeDataString(Period)}");
@@ -157,6 +160,7 @@ public sealed record TransactionFilterLink
         AddAll(parts, DebtName, DebtIds.Select(static x => x.ToString()));
         AddAll(parts, GoalName, SavingsGoalIds.Select(static x => x.ToString()));
         AddAll(parts, CurrencyName, Currencies);
+
         if (!string.IsNullOrWhiteSpace(Text))
         {
             parts.Add($"{TextName}={Uri.EscapeDataString(Text)}");
@@ -200,6 +204,7 @@ public sealed record TransactionFilterLink
     private static List<Guid> Ids(IEnumerable<string> values)
     {
         List<Guid> ids = [];
+
         foreach (string value in values)
         {
             if (Guid.TryParse(value, out Guid id))

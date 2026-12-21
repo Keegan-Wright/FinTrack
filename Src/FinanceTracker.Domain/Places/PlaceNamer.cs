@@ -37,6 +37,7 @@ public sealed class PlaceNamer
 
         string name = Renamed(PlaceNames.Name(description));
         _named[description] = name;
+
         return name;
     }
 
@@ -47,6 +48,7 @@ public sealed class PlaceNamer
     public string Renamed(string bankName)
     {
         ArgumentNullException.ThrowIfNull(bankName);
+
         return _renames.GetValueOrDefault(PlaceNames.Key(bankName)) ?? bankName;
     }
 }

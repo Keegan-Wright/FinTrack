@@ -48,6 +48,7 @@
             List<AccountAndTransactions> accounts = await AccountService
                 .GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken.None)
                 .ToListAsync();
+
             _currencies = OtherCurrencies.Of(accounts.Select(static x => x.Currency), CultureInfo.CurrentCulture);
         }
         catch (Exception)

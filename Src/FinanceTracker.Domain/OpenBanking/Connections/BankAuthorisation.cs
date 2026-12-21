@@ -108,6 +108,7 @@ public sealed class BankAuthorisation : Entity
     public string RefreshTokenForRenewal()
     {
         AccessToken? latest = _accessTokens.MaxBy(static x => x.IssuedAt);
+
         if (latest is null)
         {
             throw new InvalidOperationException($"Authorisation {Id} has no token to renew with.");
@@ -152,6 +153,7 @@ public sealed class BankAuthorisation : Entity
 
         AccessToken token = new(accessToken, refreshToken, issuedAt, expiresInSeconds);
         _accessTokens.Add(token);
+
         return token;
     }
 

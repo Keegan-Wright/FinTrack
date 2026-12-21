@@ -22,7 +22,7 @@ public interface IAccountScope
     Task<AccountsInView> ResolveAllAsync(FinanceTrackerContext context, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The accounts whose transactions they can change: their own, and those shared with them with changes allowed,
+    /// The accounts whose transactions they can change. Their own, and those shared with them with changes allowed,
     /// whichever view they chose.
     /// </summary>
     /// <param name="context">The context to work through.</param>

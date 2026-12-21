@@ -20,12 +20,14 @@ internal sealed record InflationPlaces(InflationFigure? Headline, List<Inflation
         InflationPeriods periods)
     {
         List<PlaceSummary> now = VisitedOften(spending, namer, periods.From, periods.To);
+
         Dictionary<string, PlaceSummary> earlier = VisitedOften(spending, namer, periods.EarlierFrom, periods.EarlierTo)
             .ToDictionary(static x => PlaceNames.Key(x.Name));
 
         List<InflationPlace> compared = [];
         decimal visitsBefore = 0m;
         decimal visitsNow = 0m;
+
         foreach (PlaceSummary place in now)
         {
             if (!earlier.TryGetValue(PlaceNames.Key(place.Name), out PlaceSummary? before))
@@ -41,6 +43,7 @@ internal sealed record InflationPlaces(InflationFigure? Headline, List<Inflation
                 Before = before.Average,
                 Now = place.Average
             });
+
             visitsBefore += before.Spent / before.Visits * place.Visits;
             visitsNow += place.Spent;
         }
@@ -54,6 +57,7 @@ internal sealed record InflationPlaces(InflationFigure? Headline, List<Inflation
         {
             Before = Math.Round(visitsBefore, 2, MidpointRounding.AwayFromZero), Now = visitsNow
         };
+
         return new InflationPlaces(headline, compared);
     }
 
@@ -69,6 +73,7 @@ internal sealed record InflationPlaces(InflationFigure? Headline, List<Inflation
         DateOnly to)
     {
         PayPeriod period = new(from, to, to.Year, to.Month);
+
         return PlaceSums.Build([period], spending, namer).Places
             .Where(static x => x.Visits >= InflationWording.FewestVisits)
             .ToList();

@@ -33,17 +33,21 @@ public sealed class DocumentFileKeyRotator : IEncryptionKeyRotator
     {
         int currentKeyId = _fileEncryptionService.CurrentKeyId;
         int reencrypted = 0;
+
         foreach (Guid documentId in _documentFileStore.List())
         {
             byte[] stored = await _documentFileStore.ReadAsync(documentId, cancellationToken);
+
             if (_fileEncryptionService.KeyIdOf(stored) == currentKeyId)
             {
                 continue;
             }
 
             byte[] content = _fileEncryptionService.Decrypt(stored, documentId);
+
             await _documentFileStore.WriteAsync(documentId, _fileEncryptionService.Encrypt(content, documentId),
                 cancellationToken);
+
             reencrypted++;
         }
 

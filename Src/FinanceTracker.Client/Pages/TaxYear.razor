@@ -117,6 +117,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Data = await LoadOnceAsync(Data, "Adding up your tax year",
             cancellationToken => TaxYearService.GetTaxYearAsync(null, cancellationToken));
     }
@@ -163,17 +164,21 @@
         };
         IDialogReference dialog = await DialogService.ShowAsync<IsaPaidElsewhereDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         ChangeIsaPaidElsewhere change = (ChangeIsaPaidElsewhere)result.Data!;
+
         try
         {
             SetLoadingState(true, "Saving");
+
             Data = await TaxYearService.ChangeIsaPaidElsewhereAsync(asset.AssetId, change, Data!.StartYear,
                 PageCancellation);
+
             Snackbar.Add($"Saved what you paid into {asset.Name} elsewhere", Severity.Success);
         }
         catch (Exception)
@@ -194,12 +199,14 @@
         DialogParameters<TaxYearAllowancesDialog> parameters = new() { { x => x.Year, Data! } };
         IDialogReference dialog = await DialogService.ShowAsync<TaxYearAllowancesDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         ChangeTaxYearAllowances change = (ChangeTaxYearAllowances)result.Data!;
+
         try
         {
             SetLoadingState(true, "Saving");

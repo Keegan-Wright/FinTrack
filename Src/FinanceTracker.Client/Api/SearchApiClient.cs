@@ -34,7 +34,9 @@ public sealed class SearchApiClient : ISearchService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Search}/recent", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<List<string>>(cancellationToken);
     }
 

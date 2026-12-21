@@ -67,6 +67,7 @@ public static class OpenBankingExtensions
             RateLimiter? dataRateLimiter = CreateDataRateLimiter(throttling);
 
             AddAggregatorClient(builder.Services, TrueLayerApiService.StandardHttpClientName);
+
             IHttpStandardResiliencePipelineBuilder dataClient =
                 AddAggregatorClient(builder.Services, TrueLayerApiService.DataHttpClientName);
 
@@ -136,7 +137,7 @@ public static class OpenBankingExtensions
     }
 
     /// <summary>
-    /// How long to wait before retrying a refused (429) TrueLayer request: 15 seconds, then 30, then 45. Null for any
+    /// How long to wait before retrying a refused (429) TrueLayer request, 15 seconds, then 30, then 45. Null for any
     /// other failure, which keeps the standard delay.
     /// </summary>
     /// <param name="statusCode">The failed request's status, null when it got no answer.</param>
@@ -177,6 +178,7 @@ public static class OpenBankingExtensions
 
         string? privateKeyPath = configuration.GetValue<string>(FinTrackEnvironment.EnableBankingPrivateKeyPath);
         string? privateKeyPem = null;
+
         if (!string.IsNullOrWhiteSpace(privateKeyPath))
         {
             try
@@ -238,6 +240,7 @@ public static class OpenBankingExtensions
     private static Uri? RedirectUrl(IConfiguration configuration, string setting)
     {
         Uri? configured = configuration.GetValue<Uri>(setting);
+
         if (configured is not null)
         {
             return configured;
@@ -303,6 +306,7 @@ public static class OpenBankingExtensions
         long startedAt = Stopwatch.GetTimestamp();
         RateLimitLease lease = await rateLimiter.AcquireAsync(1, cancellationToken);
         metrics.TrueLayerThrottled(Stopwatch.GetElapsedTime(startedAt));
+
         return lease;
     }
 }

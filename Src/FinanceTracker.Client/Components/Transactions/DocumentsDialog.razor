@@ -231,6 +231,7 @@
         {
             _documents = [];
             Snackbar.Add("Couldn't get the documents, try again", Severity.Error);
+
             return;
         }
 
@@ -254,10 +255,12 @@
         if (file.Size > FileUploads.MaxSize)
         {
             Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+
             return;
         }
 
         _working = "Adding it";
+
         try
         {
             await using Stream content = file.OpenReadStream(FileUploads.MaxSize, _cts.Token);
@@ -325,11 +328,14 @@
     private async Task ChangeKindAsync(Document document, DocumentKind kind)
     {
         _working = "Saving";
+
         try
         {
             Document changed = await DocumentsService.ChangeDocumentKindAsync(document.Id,
                 new ChangeDocumentKind { Kind = kind }, _cts.Token);
+
             int index = _documents?.IndexOf(document) ?? -1;
+
             if (index >= 0)
             {
                 _documents![index] = changed;
@@ -363,12 +369,14 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {document.FileName}?",
             "The file is deleted for good.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
         _working = "Deleting it";
+
         try
         {
             await DocumentsService.DeleteDocumentAsync(document.Id, _cts.Token);
@@ -402,11 +410,13 @@
     private async Task DownloadAsync(Document document)
     {
         _working = "Getting it";
+
         try
         {
             using MemoryStream content = new();
             await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
             content.Position = 0;
+
             if (!await JsRuntime.SaveFileAsync(document.FileName, document.ContentType, content, _cts.Token))
             {
                 Snackbar.Add("Your browser didn't save the file", Severity.Warning);
@@ -435,6 +445,7 @@
         if (_expanded == document.Id)
         {
             _expanded = null;
+
             return;
         }
 
@@ -457,6 +468,7 @@
             using MemoryStream content = new();
             await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
             content.Position = 0;
+
             if (await JsRuntime.CreateObjectUrlAsync(document.ContentType, content, _cts.Token) is { } url)
             {
                 _previews[document.Id] = url;
@@ -485,6 +497,7 @@
     {
         await _cts.CancelAsync();
         _cts.Dispose();
+
         foreach (string url in _previews.Values)
         {
             await JsRuntime.RevokeObjectUrlAsync(url);

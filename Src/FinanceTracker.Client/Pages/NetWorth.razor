@@ -197,6 +197,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         History = await LoadOnceAsync(History, "Totting up your net worth",
             cancellationToken => NetWorthService.GetNetWorthAsync(From(_months), cancellationToken));
     }
@@ -292,6 +293,7 @@ else
         }
 
         _months = months;
+
         try
         {
             SetLoadingState(true, "Totting up your net worth");

@@ -25,6 +25,7 @@ public class HealthApiTests : IntegrationTestBase
 
         // Assert
         HealthMonth last = figures.Months[^1];
+
         using (Assert.Multiple())
         {
             await Assert.That(last.MoneyIn).IsEqualTo(2000m);
@@ -48,6 +49,7 @@ public class HealthApiTests : IntegrationTestBase
         // Assert
         AccountAndTransactions current = await accounts.GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
             .SingleAsync(x => x.AccountId == currentId, CancellationToken);
+
         await Assert.That(current.IsSavings).IsTrue();
     }
 
@@ -70,11 +72,13 @@ public class HealthApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "current-1", "TRANSACTION", "Current", "GBP")))
             .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Details(2000m)))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "current", Details(-500m)));
+
         return user;
     }
 
@@ -83,6 +87,7 @@ public class HealthApiTests : IntegrationTestBase
         DateTime now = DateTime.UtcNow;
         DateTime lastMonth = new DateTime(now.Year, now.Month, 10, 12, 0, 0, DateTimeKind.Utc).AddMonths(-1);
         TransactionType type = TransactionType.Debit;
+
         if (amount > 0)
         {
             type = TransactionType.Credit;

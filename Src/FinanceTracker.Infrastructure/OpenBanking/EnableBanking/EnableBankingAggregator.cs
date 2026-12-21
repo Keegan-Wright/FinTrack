@@ -114,6 +114,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         List<string?> countries = [.. _enableBankingConfiguration.Countries];
+
         if (countries.Count == 0)
         {
             countries.Add(null);
@@ -122,6 +123,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         foreach (string? country in countries)
         {
             List<EnableBankingBank> banks = await _enableBankingApiService.GetBanksAsync(country, cancellationToken);
+
             foreach (EnableBankingBank bank in banks)
             {
                 yield return bank.ToProvider(GrantedScopes);
@@ -135,6 +137,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         string state, CancellationToken cancellationToken)
     {
         List<string> banks = [.. providerIds];
+
         if (banks.Count != 1)
         {
             throw new ArgumentException("Enable Banking connects one bank at a time.", nameof(providerIds));
@@ -165,6 +168,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
     {
         EnableBankingSessionStatus session = await _enableBankingApiService.GetSessionAsync(refreshToken,
             cancellationToken);
+
         if (session.Status != AuthorisedStatus)
         {
             throw new InvalidOperationException(
@@ -197,6 +201,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
     {
         EnableBankingSessionStatus session = await _enableBankingApiService.GetSessionAsync(accessToken,
             cancellationToken);
+
         RememberAccounts(accessToken, session.AccountsData);
 
         EnableBankingBankId bankId = new(session.Aspsp.Country, session.Aspsp.Name);
@@ -229,10 +234,12 @@ public sealed class EnableBankingAggregator : IBankAggregator
         Dictionary<string, string> accountUids = await AccountUidsAsync(accessToken, cancellationToken);
 
         List<AggregatorAccount> accounts = [];
+
         foreach (string accountUid in accountUids.Values)
         {
             EnableBankingAccount account =
                 await _enableBankingApiService.GetAccountDetailsAsync(accountUid, cancellationToken);
+
             if (account.IsCard)
             {
                 continue;
@@ -255,10 +262,12 @@ public sealed class EnableBankingAggregator : IBankAggregator
         CancellationToken cancellationToken)
     {
         string accountUid = await AccountUidAsync(account, accessToken, cancellationToken);
+
         List<EnableBankingBalance> balances =
             await _enableBankingApiService.GetBalancesAsync(accountUid, cancellationToken);
 
         AccountBalance? balance = balances.ToAccountBalance(_timeProvider.UtcNow);
+
         if (balance is null)
         {
             return [];
@@ -274,6 +283,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         string accountUid = await AccountUidAsync(account, accessToken, cancellationToken);
 
         DateOnly? fromDay = null;
+
         if (from is not null)
         {
             fromDay = DateOnly.FromDateTime(from.Value);
@@ -297,8 +307,10 @@ public sealed class EnableBankingAggregator : IBankAggregator
         if (!_pendingByAccountUid.Remove(accountUid, out List<EnableBankingTransaction>? pending))
         {
             DateOnly from = DateOnly.FromDateTime(_timeProvider.UtcNow - PendingLookBack);
+
             List<EnableBankingTransaction> transactions =
                 await _enableBankingApiService.GetTransactionsAsync(accountUid, from, cancellationToken);
+
             pending = [.. transactions.Where(IsPending)];
         }
 
@@ -330,6 +342,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         EnableBankingBank? bank = await FindBankAsync(bankId, cancellationToken);
 
         TimeSpan consentLength = DefaultConsentLength;
+
         if (bank is { MaximumConsentValidity: > 0 })
         {
             consentLength = TimeSpan.FromSeconds(bank.MaximumConsentValidity) - ConsentLengthMargin;
@@ -385,6 +398,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
                                         $"Account {account.Id} has no id with {Kind}.");
 
         Dictionary<string, string> accountUids = await AccountUidsAsync(sessionId, cancellationToken);
+
         if (accountUids.TryGetValue(identificationHash, out string? accountUid))
         {
             return accountUid;
@@ -421,6 +435,7 @@ public sealed class EnableBankingAggregator : IBankAggregator
         IEnumerable<EnableBankingSessionAccount> accounts)
     {
         Dictionary<string, string> accountUids = new(StringComparer.Ordinal);
+
         foreach (EnableBankingSessionAccount account in accounts)
         {
             if (account.Uid is not null)

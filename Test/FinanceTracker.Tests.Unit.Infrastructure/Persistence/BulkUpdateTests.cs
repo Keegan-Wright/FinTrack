@@ -18,6 +18,7 @@ public class BulkUpdateTests
             .Where(static x => !x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
                 StringComparison.Ordinal))
             .ToList();
+
         List<string> offenders = files
             .Where(static x => File.ReadAllText(x).Contains("ExecuteUpdate", StringComparison.Ordinal))
             .Select(x => Path.GetRelativePath(src, x))
@@ -35,6 +36,7 @@ public class BulkUpdateTests
     private static string RepositoryRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
+
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FinanceTracker.slnx")))
         {
             directory = directory.Parent;

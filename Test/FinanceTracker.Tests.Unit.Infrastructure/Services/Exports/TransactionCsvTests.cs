@@ -37,7 +37,8 @@ public class TransactionCsvTests : UnitTestBase
 
         // Assert
         await Assert.That(row)
-            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats,No,Not a transfer,,,,,,,,,");
+            .IsEqualTo("04/10/2026,Main,COFFEE SHOP,-3.50,GBP,DEBIT,PURCHASE,Coffee; Treats," +
+                       "No,Not a transfer,,,,,,,,,");
     }
 
     [Test]
@@ -57,7 +58,7 @@ public class TransactionCsvTests : UnitTestBase
     [Test]
     public async Task Row_JustBeforeMidnightUtcInSummerTime_IsTheNextDayWhereTheUserIs()
     {
-        // Arrange: 23:30 UTC on 4 Oct is 00:30 on 5 Oct in London
+        // Arrange, 23:30 UTC on 4 Oct is 00:30 on 5 Oct in London
         TimeZoneInfo london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
         Transaction transaction = Transaction("LATE", -1m, at: new DateTime(2026, 10, 4, 23, 30, 0, DateTimeKind.Utc));
 
@@ -77,7 +78,7 @@ public class TransactionCsvTests : UnitTestBase
         // Act
         string[] lines = Lines(await WriteAsync(TimeZoneInfo.Utc, "en-US", transaction));
 
-        // Assert: the amount stays invariant
+        // Assert, the amount stays invariant
         await Assert.That(lines[1]).StartsWith("10/4/2026,Main,COFFEE SHOP,-3.50,");
     }
 
@@ -206,6 +207,7 @@ public class TransactionCsvTests : UnitTestBase
         using (Assert.Multiple())
         {
             await Assert.That(Column(row, "Amount")).IsEqualTo("-100.00");
+
             await Assert.That(Column(row, "Split"))
                 .IsEqualTo("Groceries -60.00; Household -30.00 (light bulbs); Untagged -10.00");
         }
@@ -249,6 +251,7 @@ public class TransactionCsvTests : UnitTestBase
         using CultureScope scope = new(culture);
         using MemoryStream destination = new();
         await TransactionCsv.WriteAsync(transactions.ToAsyncEnumerable(), destination, timeZone, CancellationToken);
+
         return destination.ToArray();
     }
 
@@ -259,6 +262,7 @@ public class TransactionCsvTests : UnitTestBase
     {
         string[] lines = Lines(await WriteAsync(timeZone, transaction));
         await Assert.That(lines[0]).IsEqualTo(Header);
+
         return lines[1];
     }
 

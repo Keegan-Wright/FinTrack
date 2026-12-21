@@ -46,6 +46,7 @@ public sealed class AssetNotices : ServiceBase<AssetNotices>, ISyncNotices
     {
         DateOnly today = _timeProvider.Today;
         List<VisibleItem<Asset>> assets;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -57,6 +58,7 @@ public sealed class AssetNotices : ServiceBase<AssetNotices>, ISyncNotices
             // The title says no amount, the message does
             Asset asset = visible.Item;
             string title = $"{NoticeText.Named(asset.Name, visible.SharedBy)} is due a new value";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.AssetValueDue,
                 $"asset-value:{asset.Id:N}:{asset.Latest.On:yyyyMMdd}", title, title,
                 $"It was last valued at {NoticeText.Money(asset.Latest.Value)} on " +

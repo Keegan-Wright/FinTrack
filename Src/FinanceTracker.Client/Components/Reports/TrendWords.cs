@@ -76,12 +76,14 @@ public static class TrendWords
 
         string amount = CurrencyFormatter.Format(Math.Abs(row.Change));
         string direction = row.Change > 0 ? "more" : "less";
+
         if (row.ChangePercent is not { } percent)
         {
             return $"{amount} {direction}, nothing before";
         }
 
         string upOrDown = percent > 0 ? "up" : "down";
+
         return $"{amount} {direction}, {upOrDown} {Math.Abs(percent)}%";
     }
 

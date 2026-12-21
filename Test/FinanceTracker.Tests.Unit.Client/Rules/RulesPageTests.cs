@@ -28,9 +28,12 @@ public class RulesPageTests : ComponentTestBase
     public RulesPageTests()
     {
         AddBunitPersistentComponentState();
+
         _transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
+
         IClassificationService classificationService = Substitute.For<IClassificationService>();
+
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Classification>());
 
@@ -43,12 +46,16 @@ public class RulesPageTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => _assets.ToAsyncEnumerable());
+
         Services.AddSingleton(_assetsService);
         IHouseholdMemberService householdMemberService = Substitute.For<IHouseholdMemberService>();
+
         householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<HouseholdMember>());
+
         Services.AddSingleton(householdMemberService);
 
         _rulesService.GetRulesAsync(Arg.Any<CancellationToken>()).Returns(_ => _rules.ToAsyncEnumerable());
@@ -73,12 +80,14 @@ public class RulesPageTests : ComponentTestBase
         {
             await Assert.That(Names(cut)).IsEquivalentTo(["Second", "First"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.Markup).Contains("Shared with you");
             await Assert.That(cut.Markup).Contains("Sam Taylor's · you can change it");
             await Assert.That(cut.Markup).Contains("Sam Taylor's · you can see it");
             await Assert.That(cut.Markup).Contains("Groceries");
             await Assert.That(cut.FindAll($"a[href='Rules/{canChange.Id}']")).IsNotEmpty();
             await Assert.That(cut.FindAll($"a[href='Rules/{canSee.Id}']")).IsEmpty();
+
             await _rulesService.Received(1).ReorderRulesAsync(
                 Arg.Is<ReorderRules>(x => x.RuleIds.SequenceEqual(new[] { _rules[1].Id, _rules[0].Id })),
                 Arg.Any<CancellationToken>());
@@ -101,6 +110,7 @@ public class RulesPageTests : ComponentTestBase
             await _rulesService.Received(1).ReorderRulesAsync(
                 Arg.Is<ReorderRules>(x => x.RuleIds.SequenceEqual(new[] { _rules[1].Id, _rules[0].Id })),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(Names(cut)).IsEquivalentTo(["Second", "First"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -112,6 +122,7 @@ public class RulesPageTests : ComponentTestBase
         // Arrange
         _rulesService.ReorderRulesAsync(Arg.Any<ReorderRules>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("offline"));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<RulesPage> cut = RenderPage();
 
@@ -178,6 +189,7 @@ public class RulesPageTests : ComponentTestBase
             await _rulesService.Received(1).UpdateRuleAsync(_rules[0].Id,
                 Arg.Is<SaveRule>(x => !x.IsEnabled && x.Name == "First" && x.Conditions.Count == 1),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.FindAll("input[type=checkbox]")[0].HasAttribute("checked")).IsFalse();
         }
     }
@@ -209,6 +221,7 @@ public class RulesPageTests : ComponentTestBase
         {
             _transactionsService.Received(2).GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>());
             _rulesService.Received(1).GetRulesAsync(Arg.Any<CancellationToken>());
+
             await Assert.That(Names(cut)).IsEquivalentTo(["First", "Second"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }

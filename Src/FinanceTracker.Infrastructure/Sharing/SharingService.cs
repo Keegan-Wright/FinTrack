@@ -7,7 +7,7 @@ using ContractLink = FinanceTracker.Contracts.Sharing.UserLink;
 namespace FinanceTracker.Infrastructure.Sharing;
 
 /// <summary>
-/// Sharing between linked users, one service to the app over the parts that do the work: the links themselves
+/// Sharing between linked users, one service to the app over the parts that do the work. The links themselves
 /// (<see cref="SharingLinks"/>), what each shares (<see cref="SharingChoices"/>), their joint accounts
 /// (<see cref="SharingJointAccounts"/>), the Including household or Just me view (<see cref="SharingViews"/>), and
 /// what follows a change (<see cref="SharingEffects"/>).

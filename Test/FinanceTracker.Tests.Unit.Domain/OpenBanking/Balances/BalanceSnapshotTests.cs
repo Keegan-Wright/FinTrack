@@ -128,7 +128,9 @@ public class BalanceSnapshotTests
     {
         BankAccount account = new(UserId, Guid.CreateVersion7(), $"acc-{Guid.NewGuid():N}", "TRANSACTION", "Current",
             "GBP");
+
         account.UpdateBalance(current, current, asOf);
+
         return account;
     }
 }

@@ -20,6 +20,7 @@ public class RuleToolsTests : AiToolTestBase
     public RuleToolsTests()
     {
         IClassificationService tags = Substitute.For<IClassificationService>();
+
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[]
                 {
@@ -27,6 +28,7 @@ public class RuleToolsTests : AiToolTestBase
                     new Classification { ClassificationId = Guid.NewGuid(), Tag = "Holiday", SharedBy = "Jane Doe" }
                 }
                 .ToAsyncEnumerable());
+
         IBillsService bills = Substitute.For<IBillsService>();
         bills.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Bill>());
         IDebtsService debts = Substitute.For<IDebtsService>();
@@ -66,6 +68,7 @@ public class RuleToolsTests : AiToolTestBase
 
         // Assert
         JsonElement conditions = rule.GetProperty("conditions");
+
         using (Assert.Multiple())
         {
             await Assert.That(rule.GetProperty("position").GetInt32()).IsEqualTo(1);
@@ -76,6 +79,7 @@ public class RuleToolsTests : AiToolTestBase
             await Assert.That(conditions[1].GetProperty("upToAmount").GetDecimal()).IsEqualTo(50.5m);
             await Assert.That(conditions[2].GetProperty("value").GetString()).IsEqualTo("money out");
             await Assert.That(conditions[3].GetProperty("value").GetString()).IsEqualTo("Current (Example Bank)");
+
             await Assert.That(string.Join(",", rule.GetProperty("actions").EnumerateArray()
                     .Select(static x => x.GetString())))
                 .IsEqualTo("Adds the tag Groceries,Marks it as not a transfer");
@@ -101,6 +105,7 @@ public class RuleToolsTests : AiToolTestBase
         {
             await Assert.That(rule.GetProperty("conditions")[0].GetProperty("value").GetString())
                 .IsEqualTo("a removed account");
+
             await Assert.That(rule.GetProperty("actions")[0].GetString()).IsEqualTo("Pays the bill that was deleted");
         }
     }
@@ -110,6 +115,7 @@ public class RuleToolsTests : AiToolTestBase
     {
         // Arrange
         Guid tag = Guid.NewGuid();
+
         Has(new Rule
         {
             Name = "Theirs",
@@ -166,6 +172,7 @@ public class RuleToolsTests : AiToolTestBase
         // Assert
         string link = drafted.GetProperty("link").GetString()!;
         SaveRule? inLink = RuleDraftLink.Read(link[(link.IndexOf('=') + 1)..]);
+
         using (Assert.Multiple())
         {
             await Assert.That(link).StartsWith("/Rules/new?draft=");
@@ -173,12 +180,16 @@ public class RuleToolsTests : AiToolTestBase
             await Assert.That(inLink.Conditions.Single().Value).IsEqualTo("corner shop");
             await Assert.That(inLink.Actions.Single().ClassificationId).IsEqualTo(Groceries);
             await Assert.That(drafted.GetProperty("wouldChange").GetInt32()).IsEqualTo(3);
+
             await Assert.That(drafted.GetProperty("examples")[0].GetProperty("description").GetString())
                 .IsEqualTo("CORNER SHOP 123");
+
             await Assert.That(drafted.GetProperty("rule").GetProperty("actions")[0].GetString())
                 .IsEqualTo("Adds the tag Groceries");
+
             await Assert.That(drafted.GetProperty("openLabel").GetString()).IsEqualTo("Check and save the rule");
             await Assert.That(drafted.GetProperty("note").GetString()).StartsWith("Nothing is saved");
+
             await Assert.That(_rulesService.ReceivedCalls().Select(static x => x.GetMethodInfo().Name))
                 .IsEquivalentTo(["PreviewRuleAsync"]);
         }
@@ -205,6 +216,7 @@ public class RuleToolsTests : AiToolTestBase
         // Assert
         string link = drafted.GetProperty("link").GetString()!;
         SaveRule inLink = RuleDraftLink.Read(link[(link.IndexOf('=') + 1)..])!;
+
         using (Assert.Multiple())
         {
             await Assert.That(inLink.Name).IsEqualTo("Out of current");
@@ -233,8 +245,11 @@ public class RuleToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(refused.GetProperty("problem").GetString()).Contains(tag);
-            await Assert.That(refused.GetProperty("names").EnumerateArray().Select(static x => x.GetString() ?? string.Empty))
+
+            await Assert.That(refused.GetProperty("names").EnumerateArray().Select(static x => x.GetString()
+                ?? string.Empty))
                 .IsEquivalentTo(["Groceries"]);
+
             await _rulesService.DidNotReceive()
                 .PreviewRuleAsync(Arg.Any<Guid?>(), Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
         }
@@ -254,6 +269,7 @@ public class RuleToolsTests : AiToolTestBase
 
         // Assert
         string problem = refused.GetProperty("problem").GetString()!;
+
         using (Assert.Multiple())
         {
             await Assert.That(problem).Contains("Add at least one action");

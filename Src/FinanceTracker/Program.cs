@@ -41,6 +41,7 @@ public partial class Program
             .AddInteractiveWebAssemblyComponents()
             .AddAuthenticationStateSerialization(options =>
                 options.SerializationCallback = BrowserAuthenticationState.SerializeAsync);
+
         builder.Services.AddPageStateJson();
 
         builder.Services.AddSignalR();
@@ -118,6 +119,7 @@ public partial class Program
         app.UseAntiforgery();
         app.MapStaticAssets();
         app.MapWebAppManifest();
+
         app.MapRazorComponents<App>()
             .AddInteractiveWebAssemblyRenderMode()
             .AddAdditionalAssemblies(RoutedAssemblies.All);

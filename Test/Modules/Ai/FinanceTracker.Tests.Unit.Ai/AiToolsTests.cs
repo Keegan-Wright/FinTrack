@@ -13,11 +13,14 @@ public class AiToolsTests : AiToolTestBase
 
         // Assert
         await Assert.That(names).IsEquivalentTo([
-            "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_one_off_budgets", "get_cash_flow_forecast", "get_days",
-            "get_debts", "get_events", "get_net_worth", "get_pay", "get_payday_allocation", "get_regular_payments", "get_rules", "get_savings_goals",
+            "compare_periods", "get_balance_history", "get_bills", "get_budgets", "get_one_off_budgets",
+                "get_cash_flow_forecast", "get_days",
+            "get_debts", "get_events", "get_net_worth", "get_pay", "get_payday_allocation", "get_regular_payments",
+                "get_rules", "get_savings_goals",
             "get_spending_breakdown", "get_today", "get_totals", "get_upcoming_payments", "list_accounts",
             "get_yearly_costs", "list_banks", "list_bills", "list_tags", "search_transactions", "get_trends",
-            "compare_categories", "get_needs_and_wants", "get_places", "get_inflation", "get_daily_spending", "get_health",
+            "compare_categories", "get_needs_and_wants", "get_places", "get_inflation", "get_daily_spending",
+                "get_health",
             "get_money_owed", "get_unusual_activity", "get_settle_up", "get_asset_costs", "get_net_worth_projection",
             "get_renewals",
             // Save nothing, a draft only fills in a link to the rule editor or the transactions page
@@ -34,6 +37,7 @@ public class AiToolsTests : AiToolTestBase
         // Act
         JsonElement condition = draftRule.JsonSchema.GetProperty("properties").GetProperty("conditions")
             .GetProperty("items").GetProperty("properties");
+
         List<string> undescribed = condition.EnumerateObject()
             .Where(static x => !x.Value.TryGetProperty("description", out _))
             .Select(static x => x.Name)
@@ -44,6 +48,7 @@ public class AiToolsTests : AiToolTestBase
         {
             await Assert.That(condition.EnumerateObject().Select(static x => x.Name))
                 .IsEquivalentTo(["field", "operator", "value", "upTo"]);
+
             await Assert.That(undescribed).IsEmpty();
         }
     }

@@ -24,8 +24,8 @@ public static class BudgetCalculator
     /// <param name="shownCopies">The hidden copies of merged joint accounts in the transactions, by hidden copy, each
     /// with its shown copy. A hidden copy's transactions there fill gaps in the shown one, so count as its. None when
     /// there are none.</param>
-    /// <param name="moves">Money moved to and from the budget, see <see cref="BudgetMove"/>. Each month's is added to or
-    /// taken from what it has, and rolls over with the rest. None when there are none.</param>
+    /// <param name="moves">Money moved to and from the budget, see <see cref="BudgetMove"/>. Each month's is added to
+    /// or taken from what it has, and rolls over with the rest. None when there are none.</param>
     /// <param name="keepOut">What one-off budgets keep out of monthly ones, see <see cref="OneOffBudgetKeepOut"/>. None
     /// when not given.</param>
     /// <returns>Null before the budget's first month.</returns>
@@ -52,6 +52,7 @@ public static class BudgetCalculator
 
         IReadOnlyDictionary<Guid, Guid> shownAs = shownCopies ?? new Dictionary<Guid, Guid>();
         OneOffBudgetKeepOut keptOut = keepOut ?? OneOffBudgetKeepOut.None;
+
         Func<BankTransaction, decimal> amountOf = x =>
             keptOut.AmountFor(budget, x, CountsOn(x, shownAs), x.OccurredAt.LocalDayIn(timeZone));
 
@@ -66,10 +67,12 @@ public static class BudgetCalculator
             .ToDictionary(static x => x.Key, x => x.Sum(move => move.ChangeTo(budget.Id)));
 
         decimal carriedIn = 0;
+
         for (BudgetMonth current = budget.FirstMonth; current < month; current = current.Next)
         {
             decimal remaining = budget.LimitFor(current)!.Value + carriedIn + movedByMonth.GetValueOrDefault(current) -
                                 Spent(amountOf, byMonth, current);
+
             carriedIn = CarryOver(budget.RolloverMode, remaining);
         }
 
@@ -117,9 +120,11 @@ public static class BudgetCalculator
         decimal all = 0;
         decimal before = 0;
         decimal pending = 0;
+
         foreach (BankTransaction transaction in transactions)
         {
             DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+
             if (!oneOff.Counts(day))
             {
                 continue;
@@ -127,6 +132,7 @@ public static class BudgetCalculator
 
             decimal amount = budget.AmountOf(transaction, CountsOn(transaction, shownAs));
             all += amount;
+
             if (day < oneOff.StartsOn)
             {
                 before += amount;
@@ -170,6 +176,7 @@ public static class BudgetCalculator
             .ToList();
 
         decimal net = 0;
+
         foreach (BankTransaction transaction in transactions)
         {
             if (!transaction.CountsAsIncomeOrSpending || (transaction.Amount >= 0 && !transaction.IsRefund))
@@ -178,6 +185,7 @@ public static class BudgetCalculator
             }
 
             DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+
             if (MonthOf(day, calendar) != month)
             {
                 continue;
@@ -190,7 +198,7 @@ public static class BudgetCalculator
     }
 
     /// <summary>
-    /// How much of <paramref name="transaction"/> any of <paramref name="budgets"/> cover: all of it when one covers
+    /// How much of <paramref name="transaction"/> any of <paramref name="budgets"/> cover. All of it when one covers
     /// its account without tags, otherwise what's under the tags of those covering its account. A one-off budget
     /// only covers it on a day it counts.
     /// </summary>
@@ -210,13 +218,14 @@ public static class BudgetCalculator
         }
 
         HashSet<Guid> tags = onItsAccount.SelectMany(static x => x.TagIds).ToHashSet();
+
         return transaction.AmountUnder(tags);
     }
 
     /// <summary>
     /// Money out less refunds, so a purchase refunded in full leaves the budget as it was. What counts of each
-    /// transaction is <see cref="Budget.AmountOf(BankTransaction, Guid)"/>. Never below nothing. Money in can cancel spending but not add to
-    /// what the budget allows, e.g. income that happens to carry the tag.
+    /// transaction is <see cref="Budget.AmountOf(BankTransaction, Guid)"/>. Never below nothing. Money in can cancel
+    /// spending but not add to what the budget allows, e.g. income that happens to carry the tag.
     /// </summary>
     /// <param name="amountOf">How much of a transaction counts towards the budget.</param>
     /// <param name="byMonth">The user's transactions grouped by the month they count in.</param>
@@ -226,7 +235,7 @@ public static class BudgetCalculator
         Math.Max(0, -byMonth.GetValueOrDefault(month, []).Sum(amountOf));
 
     /// <summary>
-    /// The account <paramref name="transaction"/> counts as being on: the shown copy for a merged joint account's
+    /// The account <paramref name="transaction"/> counts as being on. The shown copy for a merged joint account's
     /// hidden copy, otherwise its own.
     /// </summary>
     /// <param name="transaction">The transaction.</param>
@@ -256,6 +265,7 @@ public static class BudgetCalculator
         ArgumentNullException.ThrowIfNull(calendar);
 
         PayPeriod period = calendar.Containing(day);
+
         return new BudgetMonth(period.Year, period.Month);
     }
 
@@ -268,6 +278,7 @@ public static class BudgetCalculator
     private static int DaysIn(PayPeriod period, DateOnly today)
     {
         int daysIn = today.DayNumber - period.Start.DayNumber + 1;
+
         return Math.Clamp(daysIn, 0, period.Days);
     }
 }

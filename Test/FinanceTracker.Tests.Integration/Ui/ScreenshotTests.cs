@@ -65,6 +65,7 @@ public class ScreenshotTests : UiTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
         await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+
         if (path.Contains(LinkId, StringComparison.Ordinal))
         {
             Guid linkId = await ShareWithAPartnerAsync(user, screen);
@@ -73,6 +74,7 @@ public class ScreenshotTests : UiTestBase
 
         path = path.Replace(RuleId, Scenario.RuleMappings[ScreenshotUser.RuleName].ToString(),
             StringComparison.Ordinal);
+
         IPage page = await OpenAsync(screen, user, false);
 
         // Act
@@ -86,7 +88,9 @@ public class ScreenshotTests : UiTestBase
         // Toasts from work the setup set off, e.g. sharing refreshing the accounts, aren't part of the page
         await page.EvaluateAsync("() => document.querySelectorAll('.mud-snackbar').forEach(x => x.remove())");
 
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
+
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
@@ -118,8 +122,10 @@ public class ScreenshotTests : UiTestBase
 
         // The tab's underline slides across
         await page.WaitForTimeoutAsync(1000);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"two-factor-setup-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -140,6 +146,7 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/Notifications/Settings");
         await WaitUntilLoadedAsync(page);
         await ChooseTabAsync(page, "Push");
+
         await page.EvaluateAsync("subscription => { window.ftPushSubscribe = async () => subscription; }", new
         {
             endpoint = pushService.Url.ToString(),
@@ -147,6 +154,7 @@ public class ScreenshotTests : UiTestBase
             authSecret = browser.AuthSecretText,
             name = "Chrome on Android"
         });
+
         await Button(page, "Turn on for this device").ClickAsync();
         await Assertions.Expect(Button(page, "Turn off for this device")).ToBeVisibleAsync();
         await page.EvaluateAsync("() => document.querySelectorAll('.mud-snackbar').forEach(x => x.remove())");
@@ -181,7 +189,10 @@ public class ScreenshotTests : UiTestBase
         // Act, the passkeys section in view
         await page.Locator(".ft-passkeys__row").ScrollIntoViewIfNeededAsync();
         await page.WaitForTimeoutAsync(1000);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"passkeys-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"passkeys-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -209,7 +220,10 @@ public class ScreenshotTests : UiTestBase
         // Act, the backup section in view
         await Button(page, "Download backup").ScrollIntoViewIfNeededAsync();
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"your-data-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"your-data-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -253,21 +267,27 @@ public class ScreenshotTests : UiTestBase
         string username = $"{ScreenshotUser.FirstName}.tokens.{screen.Name}".ToLowerInvariant();
         SignedInUser user = await RegisterUserAsync(username, firstName: ScreenshotUser.FirstName);
         ITokensService tokens = ApiFor(user).Get<ITokensService>();
+
         await tokens.CreateAsync(new CreateToken
         {
             Name = "Balance dashboard", Expiry = TokenExpiry.OneYear, Password = SignedInUser.DefaultPassword
         }, CancellationToken);
+
         await tokens.CreateAsync(new CreateToken
         {
             Name = "Spending script", Expiry = TokenExpiry.Never, Password = SignedInUser.DefaultPassword
         }, CancellationToken);
+
         IPage page = await OpenAsync(screen, user, false);
 
         // Act
         await GoToAsync(page, "/ApiTokens");
         await Assertions.Expect(page.Locator(".ft-tokens__row")).ToHaveCountAsync(2);
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"api-tokens-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"api-tokens-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -282,8 +302,10 @@ public class ScreenshotTests : UiTestBase
         SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
         await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
         IPaydayAllocationService paydayAllocations = ApiFor(user).Get<IPaydayAllocationService>();
+
         YourPaydayAllocation saved = await paydayAllocations.SaveAllocationAsync(
             await ScreenshotUser.PaydayAllocationAsync(Scenario, user.Username), CancellationToken);
+
         Guid rainyDay = saved.Lines.Single(static x => x.Name == ScreenshotUser.RainyDayLine).Id;
         await paydayAllocations.TickLineAsync(rainyDay, new TickPaydayLine { IsDone = true }, CancellationToken);
         IPage page = await OpenAsync(screen, user, false);
@@ -292,8 +314,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/PaydayAllocation");
         await page.GetByText(ScreenshotUser.RainyDayLine, new PageGetByTextOptions { Exact = true }).WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"payday-allocation-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -313,7 +337,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/Forecast");
         await page.Locator(".apexcharts-canvas").WaitForAsync();
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"forecast-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"forecast-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -336,8 +363,10 @@ public class ScreenshotTests : UiTestBase
         await page.Locator(".ft-bill__history").WaitForAsync();
         await page.Locator(".ft-yearly__list").WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"yearly-costs-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -352,34 +381,44 @@ public class ScreenshotTests : UiTestBase
         SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
         await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
         ApiSession api = ApiFor(user);
+
         await api.Get<IRulesService>().ApplyRuleToExistingAsync(Scenario.RuleMappings[ScreenshotUser.RuleName],
             CancellationToken);
+
         Classification coffeeTag = await api.Get<IClassificationService>()
             .GetAllCustomClassificationsAsync(CancellationToken)
             .SingleAsync(static x => x.Tag == "Coffee", CancellationToken);
+
         Classification treatsTag = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Treats" }, CancellationToken);
+
         IBudgetsService budgets = api.Get<IBudgetsService>();
+
         Budget coffee = await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "Coffee", TagIds = [coffeeTag.ClassificationId], MonthlyLimit = 30m
         }, CancellationToken);
+
         Budget treats = await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "Treats", TagIds = [treatsTag.ClassificationId], MonthlyLimit = 60m
         }, CancellationToken);
+
         await budgets.MoveMoneyAsync(new MoveBudgetMoney
         {
             FromBudgetId = treats.Id, ToBudgetId = coffee.Id, Amount = 20m, Note = "More coffee than planned"
         }, CancellationToken);
+
         IPage page = await OpenAsync(screen, user, false);
 
         // Act
         await GoToAsync(page, "/Budgets");
         await page.GetByText("Treats to Coffee").WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"budget-moves-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -399,8 +438,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/Budgets");
         await page.GetByText("Trip to Spain").WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"one-off-budgets-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -421,6 +462,7 @@ public class ScreenshotTests : UiTestBase
             ["Treats"] = await AddGroupedTagAsync(tags, "Treats", TagGroup.Want),
             ["Saving"] = await AddGroupedTagAsync(tags, "Saving", TagGroup.Savings)
         };
+
         await TagByDescriptionAsync(user, new Dictionary<string, Guid>
         {
             ["Home rent"] = groups["Essentials"].ClassificationId,
@@ -435,6 +477,7 @@ public class ScreenshotTests : UiTestBase
             ["Streaming service"] = groups["Treats"].ClassificationId,
             ["Move to saver"] = groups["Saving"].ClassificationId
         });
+
         IPage page = await OpenAsync(screen, user, false);
 
         // Act
@@ -443,15 +486,19 @@ public class ScreenshotTests : UiTestBase
         await page.Locator(".apexcharts-svg").First.WaitForAsync();
         // Long enough for the stacked columns to finish growing in
         await page.WaitForTimeoutAsync(2000);
+
         string reportFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"needs-and-wants-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = reportFile, FullPage = true });
 
         await GoToAsync(page, "/Classifications");
         await page.GetByText("Essentials").WaitForAsync();
         await page.WaitForTimeoutAsync(300);
+
         string tagsFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"tag-groups-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = tagsFile, FullPage = true });
 
         // Assert
@@ -469,16 +516,20 @@ public class ScreenshotTests : UiTestBase
         // Arrange, for the household docs, the made up user with someone they live with and their income
         SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
         await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+
         await Scenario.Do(s => s.HouseholdMemberScenario.WithHouseholdMember("partner", user.Username,
             static userId => new HouseholdMember(userId, "Sam", "Example", 2100m)));
+
         IPage page = await OpenAsync(screen, user, false);
 
         // Act
         await GoToAsync(page, "/HouseholdMembers");
         await WaitUntilLoadedAsync(page);
         await page.GetByText("Sam Example").WaitForAsync();
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"household-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -500,8 +551,10 @@ public class ScreenshotTests : UiTestBase
         await tiles.WaitForAsync();
         // Long enough for the lines to draw
         await page.WaitForTimeoutAsync(1500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"health-tiles-{screen.Name.ToLowerInvariant()}.png");
+
         await tiles.ScreenshotAsync(new LocatorScreenshotOptions { Path = file });
 
         // Assert
@@ -523,15 +576,19 @@ public class ScreenshotTests : UiTestBase
         await page.Locator(".apexcharts-svg").First.WaitForAsync();
         // Long enough for the bars to finish growing in
         await page.WaitForTimeoutAsync(2000);
+
         string trendsFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"spending-trends-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = trendsFile, FullPage = true });
 
         await GoToAsync(page, "/Reports/compare");
         await page.GetByText("Total").First.WaitForAsync();
         await page.WaitForTimeoutAsync(300);
+
         string compareFile = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"spending-compare-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = compareFile, FullPage = true });
 
         // Assert
@@ -557,8 +614,10 @@ public class ScreenshotTests : UiTestBase
         await page.Locator(".apexcharts-svg").First.WaitForAsync();
         // Long enough for the bars to finish growing in
         await page.WaitForTimeoutAsync(2000);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"places-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -579,8 +638,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/Reports/inflation");
         await page.GetByText("not a price index").First.WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"inflation-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -629,8 +690,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, $"/Assets/{carId}");
         await page.GetByText("Since you got it").First.WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"asset-running-costs-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -676,8 +739,10 @@ public class ScreenshotTests : UiTestBase
         // Act
         await GoToAsync(page, $"/Reports/calendar#from={from:yyyy-MM-dd}");
         await page.Locator(".heatmap__month").First.WaitForAsync();
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"spending-calendar-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -719,8 +784,10 @@ public class ScreenshotTests : UiTestBase
 
         await page.GetByText("Import into", new PageGetByTextOptions { Exact = false }).WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"import-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -749,10 +816,12 @@ public class ScreenshotTests : UiTestBase
 
         await transactions.ChangePurchaseDatesAsync(shops[0].Id,
             new ChangePurchaseDates { ReturnBy = today.AddDays(12) }, CancellationToken);
+
         await AddPdfAsync(documents, shops[0].Id, DocumentKind.Receipt, "order confirmation.pdf");
 
         await transactions.ChangePurchaseDatesAsync(shops[1].Id,
             new ChangePurchaseDates { WarrantyUntil = today.AddYears(2) }, CancellationToken);
+
         await AddPdfAsync(documents, shops[1].Id, DocumentKind.Receipt, "receipt.pdf");
         await AddPdfAsync(documents, shops[1].Id, DocumentKind.Warranty, "warranty card.pdf");
 
@@ -763,8 +832,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/Documents");
         await page.GetByText("Still covered", new PageGetByTextOptions { Exact = true }).WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"documents-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -784,8 +855,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/MonthlyReview");
         await page.Locator(".ft-review__pair").First.WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"monthly-review-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
 
         // Assert
@@ -805,8 +878,10 @@ public class ScreenshotTests : UiTestBase
         await GoToAsync(page, "/YearInReview");
         await page.Locator(".ft-year-review__pair").First.WaitForAsync();
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"year-in-review-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -826,6 +901,7 @@ public class ScreenshotTests : UiTestBase
     {
         Classification tag = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = name },
             CancellationToken);
+
         return await tags.ChangeTagGroupAsync(tag.ClassificationId, new ChangeTagGroup { Group = group },
             CancellationToken);
     }
@@ -841,9 +917,11 @@ public class ScreenshotTests : UiTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[user.Username];
+
         // Descriptions are encrypted, so they're matched once read
         List<BankTransaction> transactions = await context.BankTransactions.Where(x => x.UserId == userId)
             .ToListAsync(CancellationToken);
+
         return transactions.Where(x => x.Description == description)
             .OrderByDescending(static x => x.OccurredAt)
             .Take(count)
@@ -865,15 +943,21 @@ public class ScreenshotTests : UiTestBase
         // Act
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Search" })
             .Locator("visible=true").ClickAsync();
+
         await page.GetByRole(AriaRole.Combobox, new PageGetByRoleOptions { Name = "Search" }).FillAsync("gym");
+
         await page.GetByRole(AriaRole.Option).Filter(new LocatorFilterOptions { HasText = "matching \"gym\"" })
             .Or(page.GetByRole(AriaRole.Option).Filter(new LocatorFilterOptions
             {
                 HasText = "Search transactions for \"gym\""
             }))
             .WaitForAsync();
+
         await page.WaitForTimeoutAsync(500);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"search-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"search-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -896,8 +980,10 @@ public class ScreenshotTests : UiTestBase
         await page.GetByLabel("Show Net worth", new PageGetByLabelOptions { Exact = true }).UncheckAsync();
         await page.Locator(".mud-dialog-content").EvaluateAsync("element => element.scrollTop = 0");
         await page.WaitForTimeoutAsync(500);
+
         string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
             $"dashboard-editor-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
 
         // Assert
@@ -916,12 +1002,16 @@ public class ScreenshotTests : UiTestBase
 
         ApiSession api = ApiFor(user);
         IClassificationService tags = api.Get<IClassificationService>();
+
         Classification food = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Food shop" },
             CancellationToken);
+
         Classification trips = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Trips" },
             CancellationToken);
+
         Classification home = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Home" },
             CancellationToken);
+
         await TagByDescriptionAsync(user, new Dictionary<string, Guid>
         {
             ["Supermarket"] = food.ClassificationId,
@@ -930,10 +1020,12 @@ public class ScreenshotTests : UiTestBase
         });
 
         IBudgetsService budgets = api.Get<IBudgetsService>();
+
         await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "Groceries", TagIds = [food.ClassificationId], MonthlyLimit = 320m
         }, CancellationToken);
+
         await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "Trip to Spain",
@@ -944,6 +1036,7 @@ public class ScreenshotTests : UiTestBase
                 KeepsOutOfMonthly = true
             }
         }, CancellationToken);
+
         await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "New kitchen",
@@ -956,6 +1049,7 @@ public class ScreenshotTests : UiTestBase
         }, CancellationToken);
 
         DateOnly lastMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+
         await budgets.AddBudgetAsync(new SaveBudget
         {
             Name = "Weekend away",
@@ -978,14 +1072,18 @@ public class ScreenshotTests : UiTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[user.Username];
+
         List<CustomClassification> tags = await context.CustomClassifications.Where(x => x.UserId == userId)
             .ToListAsync(CancellationToken);
+
         List<BankTransaction> transactions = await context.BankTransactions.Where(x => x.UserId == userId)
             .ToListAsync(CancellationToken);
+
         foreach (BankTransaction transaction in transactions)
         {
             string? match = tagIds.Keys.FirstOrDefault(x =>
                 transaction.Description.StartsWith(x, StringComparison.Ordinal));
+
             if (match is not null)
             {
                 transaction.Classify(tags.Single(x => x.Id == tagIds[match]), userId);
@@ -999,6 +1097,7 @@ public class ScreenshotTests : UiTestBase
     {
         Bogus.Person person = ScreenshotUser.Partner;
         string username = $"{person.FirstName}.{person.LastName}".ToLowerInvariant();
+
         if (screen != ScreenSize.Desktop)
         {
             username = $"{username}.{screen.Name}".ToLowerInvariant();
@@ -1006,10 +1105,12 @@ public class ScreenshotTests : UiTestBase
 
         SignedInUser partner = await RegisterUserAsync(username, firstName: person.FirstName,
             lastName: person.LastName);
+
         ISharingService sharing = ApiFor(user).Get<ISharingService>();
 
         InviteOutcome invite = await sharing.InviteAsync(new InviteToShare { Who = partner.Username },
             CancellationToken);
+
         Guid linkId = invite.Link!.Id;
         await ApiFor(partner).Get<ISharingService>().AcceptAsync(linkId, CancellationToken);
 
@@ -1018,8 +1119,10 @@ public class ScreenshotTests : UiTestBase
             AccountId = Scenario.AccountMappings[ScreenshotUser.BillsAccount],
             Mode = ShareMode.AllowChanges
         };
+
         await sharing.ChangeAccountSharesAsync(linkId, new ChangeAccountShares { Accounts = [billsAccount] },
             CancellationToken);
+
         return linkId;
     }
 }

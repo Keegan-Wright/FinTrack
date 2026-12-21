@@ -47,8 +47,10 @@ public class AutomationPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         AutomationRun lastRun = AutomationTextTests.Run(AutomationRunStatus.Done, Due, startedAt: Due,
             duration: TimeSpan.FromSeconds(4.5));
+
         Jobs(
             AutomationTextTests.Job(nextRunAt: Due.AddMinutes(15), lastRun: lastRun, successRate: 95, recentRuns: 20),
             AutomationTextTests.Job(AutomationTextTests.UserSyncFunction, scheduled: false));
@@ -120,6 +122,7 @@ public class AutomationPageTests : ComponentTestBase
         {
             await _automationService.Received(1).RunNowAsync(job.Function, Arg.Any<CancellationToken>());
             await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Hide runs")).IsTrue();
+
             await _automationService.Received().GetRunsAsync(AutomationTextTests.SyncFunction, 0, 25,
                 Arg.Any<CancellationToken>());
         }
@@ -147,12 +150,15 @@ public class AutomationPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         AutomationJobSummary before = AutomationTextTests.Job();
+
         AutomationJobSummary after = before with
         {
             LastRun = AutomationTextTests.Run(AutomationRunStatus.Running, Due, startedAt: Due)
         };
+
         _automationService.GetJobSummariesAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { before }.ToAsyncEnumerable(), new[] { after }.ToAsyncEnumerable());
+
         IRenderedComponent<AutomationPage> cut = RenderPage();
 
         // Act
@@ -169,9 +175,12 @@ public class AutomationPageTests : ComponentTestBase
         // Arrange
         AutomationJobSummary running = AutomationTextTests.Job(
             lastRun: AutomationTextTests.Run(AutomationRunStatus.Running, Due));
+
         AutomationJobSummary done = running with { LastRun = AutomationTextTests.Run(AutomationRunStatus.Done, Due) };
+
         _automationService.GetJobSummariesAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { running }.ToAsyncEnumerable(), new[] { done }.ToAsyncEnumerable());
+
         IRenderedComponent<AutomationPage> cut = RenderPage();
 
         // Act, a check while it runs and one after it's done
@@ -190,9 +199,12 @@ public class AutomationPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Jobs(AutomationTextTests.Job());
+
         AutomationRun failed = AutomationTextTests.Run(AutomationRunStatus.Failed, Due, isManual: true,
             startedAt: Due, duration: TimeSpan.FromSeconds(2), retryCount: 1, error: "The bank timed out");
+
         AutomationRun done = AutomationTextTests.Run(AutomationRunStatus.Done, Due.AddMinutes(-15));
+
         _automationService.GetRunsAsync(AutomationTextTests.SyncFunction, 0, 25, Arg.Any<CancellationToken>())
             .Returns(new AutomationRunPage([failed, done], 2));
 
@@ -221,12 +233,16 @@ public class AutomationPageTests : ComponentTestBase
     {
         // Arrange
         Jobs(AutomationTextTests.Job());
+
         List<AutomationRun> firstPage = Enumerable.Range(0, 25)
             .Select(x => AutomationTextTests.Run(AutomationRunStatus.Done, Due.AddMinutes(-15 * x)))
             .ToList();
+
         AutomationRun oldest = AutomationTextTests.Run(AutomationRunStatus.Failed, Due.AddDays(-1));
+
         _automationService.GetRunsAsync(AutomationTextTests.SyncFunction, 0, 25, Arg.Any<CancellationToken>())
             .Returns(new AutomationRunPage(firstPage, 26));
+
         _automationService.GetRunsAsync(AutomationTextTests.SyncFunction, 1, 25, Arg.Any<CancellationToken>())
             .Returns(new AutomationRunPage([oldest], 26));
 
@@ -266,6 +282,7 @@ public class AutomationPageTests : ComponentTestBase
     {
         _popovers = Render<MudPopoverProvider>();
         _dialogs = Render<MudDialogProvider>();
+
         return Render<AutomationPage>(p => p.AddCascadingValue(_applicationState));
     }
 }

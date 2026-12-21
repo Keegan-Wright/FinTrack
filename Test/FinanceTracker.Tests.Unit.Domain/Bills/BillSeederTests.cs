@@ -14,6 +14,7 @@ public class BillSeederTests
     {
         // Arrange
         BankAccount account = Account();
+
         account.SyncStandingOrders([
             StandingOrder("IntrvlMnthDay:01:15", next: new DateTime(2026, 11, 15),
                 amount: -650m, first: new DateTime(2025, 3, 15))
@@ -24,6 +25,7 @@ public class BillSeederTests
 
         // Assert
         Bill bill = summary.Added.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.Source).IsEqualTo(BillSource.StandingOrder);
@@ -76,6 +78,7 @@ public class BillSeederTests
     {
         // Arrange
         BankAccount account = Account();
+
         account.SyncStandingOrders([
             StandingOrder(next: new DateTime(year, month, day), amount: (decimal)amount,
                 status: status)
@@ -187,6 +190,7 @@ public class BillSeederTests
 
         // Assert
         Bill bill = summary.Added.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.Source).IsEqualTo(BillSource.DirectDebit);
@@ -233,6 +237,7 @@ public class BillSeederTests
     {
         // Arrange
         BankAccount account = Account();
+
         Bill manual = new(UserId, account.Id, "Gym", "Gymco", BillFrequency.Monthly, 30m, new DateOnly(2026, 1, 1),
             BillSource.Manual);
 

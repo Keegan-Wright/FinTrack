@@ -15,6 +15,7 @@ internal sealed class MessageEntityConfiguration : IEntityTypeConfiguration<Mess
         builder.ToTable("Messages");
 
         builder.HasKey(x => new { x.UserId, x.ConversationId, x.Position });
+
         builder.HasOne<ConversationEntity>()
             .WithMany()
             .HasForeignKey(x => new { x.UserId, x.ConversationId })

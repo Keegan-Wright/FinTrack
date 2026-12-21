@@ -67,6 +67,7 @@ public static class ImportEndpoints
             });
 
 #if DEBUG
+
             // The Debug page's test history, debug builds only
             imports.MapPost("test-history", async Task<NoContent> (IImportsService service,
                 CancellationToken cancellationToken) =>
@@ -76,6 +77,7 @@ public static class ImportEndpoints
             });
 
 #endif
+
             return api;
         }
     }

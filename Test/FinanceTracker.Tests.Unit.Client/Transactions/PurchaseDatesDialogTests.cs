@@ -36,8 +36,10 @@ public class PurchaseDatesDialogTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m,
             returnBy: new DateOnly(2026, 11, 3), warrantyUntil: new DateOnly(2028, 10, 4)));
+
         bool titledEdit = _dialogs.Markup.Contains("Edit return or warranty", StringComparison.Ordinal);
 
         // Act
@@ -46,6 +48,7 @@ public class PurchaseDatesDialogTests : ComponentTestBase
 
         // Assert
         ChangePurchaseDates saved = (ChangePurchaseDates)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(titledEdit).IsTrue();
@@ -67,6 +70,7 @@ public class PurchaseDatesDialogTests : ComponentTestBase
 
         // Assert
         ChangePurchaseDates saved = (ChangePurchaseDates)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.ReturnBy).IsNull();

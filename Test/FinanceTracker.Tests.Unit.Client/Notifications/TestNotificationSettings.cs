@@ -29,6 +29,7 @@ internal static class TestNotificationSettings
         bool emailConfirmed = true, IReadOnlyList<NotificationKind>? pushed = null, bool hasPushDevices = false)
     {
         string? secret = null;
+
         if (webhookUrl is not null)
         {
             secret = "secret";

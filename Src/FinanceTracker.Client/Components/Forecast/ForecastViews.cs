@@ -28,7 +28,8 @@ public static class ForecastViews
     /// The day's balance in the view.
     /// </summary>
     /// <param name="day">The day.</param>
-    /// <param name="view">The view, see <see cref="Spending"/>, <see cref="Everything"/> and <see cref="Account"/>.</param>
+    /// <param name="view">The view, see <see cref="Spending"/>, <see cref="Everything"/> and
+    /// <see cref="Account"/>.</param>
     public static decimal BalanceOn(ForecastDay day, string view)
     {
         if (view == Spending)
@@ -42,6 +43,7 @@ public static class ForecastViews
         }
 
         ForecastAccountBalance? account = day.Accounts.Find(x => Account(x.AccountId) == view);
+
         return account?.Balance ?? 0;
     }
 
@@ -55,9 +57,11 @@ public static class ForecastViews
     public static IReadOnlyList<ForecastDayRow> Rows(CashFlowForecast forecast, string view, DateOnly until)
     {
         List<ForecastDayRow> rows = [];
+
         foreach (ForecastDay day in forecast.Days.Where(x => x.Date <= until))
         {
             List<ForecastLine> lines = Lines(forecast, day, view);
+
             if (lines.Count > 0)
             {
                 rows.Add(new ForecastDayRow(day.Date, BalanceOn(day, view), lines));
@@ -76,6 +80,7 @@ public static class ForecastViews
     private static List<ForecastLine> Lines(CashFlowForecast forecast, ForecastDay day, string view)
     {
         List<ForecastLine> lines = [];
+
         foreach (ForecastDayItem item in day.Items.Where(static x => x.Kind != ForecastItemKind.Budget))
         {
             if (LineFor(forecast, item, view) is { } line)
@@ -97,6 +102,7 @@ public static class ForecastViews
     {
         string from = AccountName(forecast, item.AccountId);
         string? to = null;
+
         if (item.MovedToAccountId is { } movedTo)
         {
             to = AccountName(forecast, movedTo);

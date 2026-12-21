@@ -19,8 +19,8 @@ public sealed class BankConnection : AggregateRoot
     public static readonly TimeSpan RenewalWindow = TimeSpan.FromDays(14);
 
     /// <summary>
-    /// How long after the user authenticates with their bank it still releases what it only gives out then:
-    /// standing orders, direct debits and transactions older than 90 days. After that it refuses them with a 403.
+    /// How long after the user authenticates with their bank it still releases what it only gives out then.
+    /// Standing orders, direct debits and transactions older than 90 days. After that it refuses them with a 403.
     /// Most banks allow about 45 minutes, a few only 5. The longer one is used, as the sync after connecting is queued
     /// behind the user's other connections and can start minutes later. Missing that sync would leave the connection
     /// without them until it's renewed, a refused fetch in the minutes between only costs a warning.
@@ -140,15 +140,19 @@ public sealed class BankConnection : AggregateRoot
         IEnumerable<string> scopes, DateTime consentGrantedAt, DateTime consentExpiresAt)
     {
         BankAuthorisation? existing = AuthorisationThrough(aggregator);
+
         if (existing is not null)
         {
             existing.Reauthenticate(accessCode, scopes, consentGrantedAt, consentExpiresAt);
+
             return existing;
         }
 
         BankAuthorisation authorisation = new(aggregator, externalProviderId, accessCode, scopes, consentGrantedAt,
             consentExpiresAt);
+
         _authorisations.Add(authorisation);
+
         return authorisation;
     }
 
@@ -170,12 +174,14 @@ public sealed class BankConnection : AggregateRoot
         BankAuthorisation? standIn = _authorisations
             .Where(x => CanSync(x, now))
             .MaxBy(static x => x.ConsentExpiresAt);
+
         if (standIn is null)
         {
             return false;
         }
 
         SyncsThrough = standIn.Aggregator;
+
         return true;
     }
 
@@ -195,7 +201,8 @@ public sealed class BankConnection : AggregateRoot
     /// A sync failed.
     /// </summary>
     /// <param name="failedAt">When it failed.</param>
-    /// <returns>Whether it has just started failing, so the user is told once rather than on every failed run.</returns>
+    /// <returns>Whether it has just started failing, so the user is told once rather than on every failed
+    /// run.</returns>
     public bool RecordSyncFailed(DateTime failedAt)
     {
         if (SyncFailingSince is not null)
@@ -204,6 +211,7 @@ public sealed class BankConnection : AggregateRoot
         }
 
         SyncFailingSince = failedAt;
+
         return true;
     }
 

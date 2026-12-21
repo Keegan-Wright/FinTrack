@@ -70,6 +70,7 @@ public abstract class InfrastructureTestBase : UnitTestBase, IAsyncDisposable
     {
         CurrentUser currentUser = new();
         currentUser.Set(userId);
+
         return currentUser;
     }
 

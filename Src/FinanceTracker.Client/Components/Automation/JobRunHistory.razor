@@ -34,9 +34,11 @@
                         @if (!string.IsNullOrWhiteSpace(run.Error))
                         {
                             <MudIconButton Size="Size.Small" Class="ft-run__toggle"
-                                           Icon="@(open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                                           Icon="@(open ? Icons.Material.Filled.ExpandLess
+                                                        : Icons.Material.Filled.ExpandMore)"
                                            aria-expanded="@(open ? "true" : "false")"
-                                           aria-label="@($"{(open ? "Hide" : "Show")} the error from {AutomationText.When(run.StartedAt ?? run.DueAt)}")"
+                                           aria-label="@($"{(open ? "Hide" : "Show")} the error from " +
+                                                         AutomationText.When(run.StartedAt ?? run.DueAt))"
                                            OnClick="@(() => Toggle(run.Id))"/>
                         }
                     </div>
@@ -98,6 +100,7 @@
     protected override Task OnInitializedAsync()
     {
         _loadedFor = Refresh;
+
         return LoadAsync(0);
     }
 
@@ -136,6 +139,7 @@
             _page = await AutomationService.GetRunsAsync(Function, pageIndex, PageSize, _cts.Token);
             _pageIndex = pageIndex;
             _failed = false;
+
             if (!refreshing)
             {
                 _open.Clear();
@@ -169,7 +173,7 @@
         }
     }
 
-    // Cancelled, not disposed, see PageComponent.Dispose: a page of runs still loading reads the token once it resumes
+    // Cancelled, not disposed, see PageComponent.Dispose. A page of runs still loading reads the token once it resumes
     /// <inheritdoc/>
     public void Dispose() => _cts.Cancel();
 

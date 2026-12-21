@@ -45,15 +45,18 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
         // Act
         BudgetMove move = await subject.MoveMoneyAsync(Move("fun", "food", 30m, "Food shop ran over"),
             CancellationToken);
+
         BudgetMonthOverview overview = await subject.GetMonthAsync(2026, 3, CancellationToken);
 
         // Assert
         BudgetStatus fun = overview.Budgets.Single(static x => x.Name == "Fun");
         BudgetStatus food = overview.Budgets.Single(static x => x.Name == "Food");
+
         using (Assert.Multiple())
         {
             await Assert.That((move.FromBudgetName, move.ToBudgetName, move.Amount, move.Month))
                 .IsEqualTo(("Fun", "Food", 30m, March.FirstDay));
+
             await Assert.That((move.MovedBy, move.CanUndo)).IsEqualTo(((string?)null, true));
             await Assert.That((fun.Limit, fun.Moved, fun.Available)).IsEqualTo((100m, -30m, 170m));
             await Assert.That((food.Limit, food.Moved, food.Available)).IsEqualTo((100m, 30m, 230m));
@@ -66,6 +69,7 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync();
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BudgetScenario.WithBudget("theirs", OtherUsername));
 
@@ -101,6 +105,7 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
 
         // Assert
         BudgetMonthOverview overview = await subject.GetMonthAsync(2026, 3, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(overview.Moves).IsEmpty();
@@ -132,6 +137,7 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
 
         // Assert
         BudgetMove move = overview.Moves.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(move.CanUndo).IsFalse();
@@ -172,6 +178,7 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
         // Assert
         BudgetMonthOverview overview = await subject.GetMonthAsync(2026, 3, CancellationToken);
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(overview.Moves).IsEmpty();
@@ -220,9 +227,11 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
     {
         DomainBudgetMove move = new(Scenario.UserMappings[Username], month, Scenario.BudgetMappings[from],
             Scenario.BudgetMappings[to], amount, null);
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         context.BudgetMoves.Add(move);
         await context.SaveChangesAsync(CancellationToken);
+
         return move.Id;
     }
 

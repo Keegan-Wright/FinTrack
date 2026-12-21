@@ -14,9 +14,11 @@ public partial class ApiTokensPage
     private static string? UseOf(TokenSummary token)
     {
 #if FINTRACK_AI
+
         return token.ForAiClients ? "For AI clients" : null;
 #else
         ArgumentNullException.ThrowIfNull(token);
+
         return null;
 #endif
     }

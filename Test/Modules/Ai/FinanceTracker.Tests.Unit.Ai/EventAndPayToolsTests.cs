@@ -20,6 +20,7 @@ public class EventAndPayToolsTests : AiToolTestBase
         Services.AddSingleton(_payPeriodsService);
         Services.AddSingleton(_householdMemberService);
         _householdMemberService.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
+
         _calendarService.GetEventsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new CalendarEvent { Title = "Old trip", Date = new DateOnly(2025, 1, 1) },
@@ -64,12 +65,14 @@ public class EventAndPayToolsTests : AiToolTestBase
             Kind = PayDayKind.LastWorkingDay,
             LastPaidOn = new DateOnly(2026, 5, 29)
         };
+
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(new YourPay
         {
             Pay = income,
             FollowsPay = true,
             CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 5, 29), End = new DateOnly(2026, 6, 29) }
         });
+
         _payPeriodsService.GetIncomesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { income }.ToAsyncEnumerable());
 
@@ -94,6 +97,7 @@ public class EventAndPayToolsTests : AiToolTestBase
         {
             CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 6, 1), End = new DateOnly(2026, 6, 30) }
         });
+
         _payPeriodsService.GetIncomesAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Income>());
 
         // Act

@@ -40,7 +40,8 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
     private static readonly string InflationBasis =
         "This is what the user pays, not a price index. Bills compare each payment, or the average payment when it " +
         "varies with use, and only bills paid in both periods count. Places compare the average a visit, where " +
-        $"there were at least {InflationWording.FewestVisits} visits in each period. Tags compare all that was spent, so spending more often is a " +
+        $"there were at least {InflationWording.FewestVisits} visits in each period. Tags compare all that was " +
+        "spent, so spending more often is a " +
         "rise. Never add bills, places and tags together, as the same spending can be in more than one.";
 
     /// <summary>
@@ -74,6 +75,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -87,6 +89,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
 
         string link = pageLinks.For(ToolLinks.ReportTrends, Link(from, to, filters));
         string? month = trends.Months.Count == 0 ? null : MonthOf(trends.Months[^1]);
+
         List<CategoryTrend> categories = trends.Categories
             .Take(ToolText.MostRows)
             .Select(static x => new CategoryTrend(x.Category, x.Spent[^1], x.Average[^1], x.Change, x.ChangePercent))
@@ -131,6 +134,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -147,6 +151,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
             .Take(ToolText.MostRows)
             .Select(Compared)
             .ToList();
+
         string? against = comparison.Against is { } againstPeriod ? MonthOf(againstPeriod) : null;
         string link = pageLinks.For(ToolLinks.ReportCompare, Link(null, null, filters));
 
@@ -179,6 +184,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -192,6 +198,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
             .Take(ToolText.MostRows)
             .Select(GroupMonthOf)
             .ToList();
+
         string link = pageLinks.For(ToolLinks.ReportGroups, Link(from, to, filters));
 
         return new NeedsAndWantsSummary(groups.Split.Needs, groups.Split.Wants, groups.Split.Savings, months, link)
@@ -227,6 +234,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -236,10 +244,12 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
             ToolFilters.For(timeProvider, from, to, filters.AccountIds), cancellationToken);
 
         List<PlaceSummary> matching = report.Places.Where(x => Matches(x, name)).ToList();
+
         List<PlaceFound> places = matching
             .Take(ToolText.MostRows)
             .Select(static x => new PlaceFound(x.Name, x.Visits, x.Spent, x.Average, x.LastVisit))
             .ToList();
+
         string link = pageLinks.For(ToolLinks.ReportPlaces, Link(from, to, filters));
 
         return new PlacesSummary(from, to, places, matching.Count > ToolText.MostRows, link)
@@ -275,6 +285,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -288,18 +299,22 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
             .Select(static x => new BillPriceFound(x.Name, x.Frequency, x.Before, x.Now, x.ChangePercent,
                 x.VariesWithUse))
             .ToList();
+
         List<PlacePriceFound> places = report.PlacePrices
             .Take(ToolText.MostRows)
             .Select(static x => new PlacePriceFound(x.Name, x.Before, x.Now, x.ChangePercent, x.VisitsBefore,
                 x.Visits))
             .ToList();
+
         List<TagSpendingFound> tags = report.TagSpending
             .Take(ToolText.MostRows)
             .Select(static x => new TagSpendingFound(x.Tag, x.Before, x.Now, x.ChangePercent))
             .ToList();
+
         bool moreThanShown = report.BillPrices.Count > ToolText.MostRows ||
                              report.PlacePrices.Count > ToolText.MostRows ||
                              report.TagSpending.Count > ToolText.MostRows;
+
         string link = pageLinks.For(ToolLinks.ReportInflation, Link(from, to, filters));
 
         return new InflationSummary(report.From, report.To, report.EarlierFrom, report.EarlierTo,
@@ -334,6 +349,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
     {
         DateOnly last = to ?? DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         DateOnly first = from ?? last.AddDays(1 - DefaultDays);
+
         if (first > last)
         {
             return ToolText.DatesBackwards();
@@ -346,6 +362,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -359,6 +376,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
             .OrderBy(static x => x.Date)
             .Select(static x => new DaySpent(x.Date, x.Spent, x.Payments))
             .ToList();
+
         List<DateOnly> paydays = calendar.Paydays.Where(x => x >= first && x <= last).Order().ToList();
         string link = pageLinks.For(ToolLinks.ReportCalendar, Link(first, last, filters));
 
@@ -403,6 +421,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         string note = InflationBasis;
+
         if (InflationWording.Shortened(report) is { } shortened)
         {
             note += " " + shortened;
@@ -463,6 +482,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
     private static DateOnly? LastDayOfLater(DateOnly? month, DateOnly? againstMonth)
     {
         DateOnly? later = month;
+
         if (againstMonth is { } against && (later is null || against > later))
         {
             later = against;
@@ -492,6 +512,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         decimal needs = TagGroupFigures.Amount(month, TagGroup.Need);
         decimal wants = TagGroupFigures.Amount(month, TagGroup.Want);
         decimal savings = TagGroupFigures.Amount(month, TagGroup.Savings);
+
         return new GroupMonth(MonthOf(month.Year, month.MonthNumber), month.MoneyIn, needs, wants, savings,
             month.Other, TagGroupFigures.ShareOfMoneyIn(month, needs), TagGroupFigures.ShareOfMoneyIn(month, wants),
             TagGroupFigures.ShareOfMoneyIn(month, savings));
@@ -510,6 +531,7 @@ public sealed class InsightTools(IReportService reportService, IFilterCheck filt
         }
 
         string trimmed = name.Trim();
+
         return place.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ||
                place.BankNames.Any(x => x.Contains(trimmed, StringComparison.OrdinalIgnoreCase));
     }

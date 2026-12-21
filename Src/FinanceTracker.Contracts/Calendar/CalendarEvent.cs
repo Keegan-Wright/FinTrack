@@ -74,7 +74,7 @@ public class CalendarEvent
     public string? SharedBy { get; init; }
 
     /// <summary>
-    /// Whether the user can change its title, date, repeat and notes: their own, or shared with them with changes
+    /// Whether the user can change its title, date, repeat and notes. Their own, or shared with them with changes
     /// allowed. Only its owner changes what it saves towards or deletes it.
     /// </summary>
     [Description("Whether the user can edit the event")]

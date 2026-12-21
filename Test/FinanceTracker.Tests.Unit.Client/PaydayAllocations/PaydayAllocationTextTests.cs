@@ -109,6 +109,7 @@ public class PaydayAllocationTextTests
     {
         // Arrange
         using CultureScope culture = new();
+
         decimal? value = amount switch
         {
             AllocationAmount.Fixed => 120m,
@@ -117,7 +118,8 @@ public class PaydayAllocationTextTests
         };
 
         // Act & Assert
-        await Assert.That(PaydayAllocationText.AmountSetting(new PaydayAllocationLine { Amount = amount, Value = value }))
+        await Assert.That(PaydayAllocationText.AmountSetting(new PaydayAllocationLine { Amount = amount,
+            Value = value }))
             .IsEqualTo(expected);
     }
 

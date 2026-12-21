@@ -53,12 +53,14 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.SharingLinks}/{linkId}/shares", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
 
@@ -68,7 +70,9 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.SharingLinks}/{linkId}/shares/accounts", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
 
@@ -78,7 +82,9 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.SharingLinks}/{linkId}/shares/items", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
 
@@ -88,7 +94,9 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
             $"{ApiRoutes.SharingLinks}/{linkId}/joint-accounts", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
 
@@ -98,7 +106,9 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response = await _http.DeleteAsync(
             $"{ApiRoutes.SharingLinks}/{linkId}/joint-accounts/{jointAccountId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<LinkShares>(cancellationToken);
     }
 
@@ -107,6 +117,7 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.SharingView, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<SharingView>(cancellationToken);
     }
 
@@ -115,7 +126,9 @@ public sealed class SharingApiClient : ISharingService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync(ApiRoutes.SharingView, request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<SharingView>(cancellationToken);
     }
 
@@ -128,12 +141,14 @@ public sealed class SharingApiClient : ISharingService
     private async Task<bool> PostIfFoundAsync(string path, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsync(path, null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }
 
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 }

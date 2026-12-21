@@ -29,13 +29,16 @@ public sealed class CurrentUserMiddleware
     public async Task InvokeAsync(HttpContext context, CurrentUser currentUser)
     {
         currentUser.Set(context.User);
+
         if (currentUser.UserIdIfSet is not { } userId)
         {
             await _next(context);
+
             return;
         }
 
         Activity.Current?.SetTag(TelemetryTags.UserId, userId.ToString());
+
         using (_logger.BeginUserScope(userId))
         {
             await _next(context);

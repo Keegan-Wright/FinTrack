@@ -16,6 +16,7 @@ public static class AuthenticatorUri
     public static string For(string account, string key)
     {
         string issuer = Uri.EscapeDataString(AuthenticatorSettings.Issuer);
+
         return string.Create(CultureInfo.InvariantCulture,
             $"otpauth://totp/{issuer}:{Uri.EscapeDataString(account)}?secret={key}&issuer={issuer}" +
             $"&algorithm={AuthenticatorSettings.Algorithm}&digits={AuthenticatorSettings.Digits}" +

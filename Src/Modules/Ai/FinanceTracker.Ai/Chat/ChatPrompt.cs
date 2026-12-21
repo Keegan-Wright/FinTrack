@@ -36,10 +36,12 @@ internal static class ChatPrompt
         int room = contextLength - TokensForAnswering - tools.Sum(Tokens) - Tokens(instructions) - Tokens(question);
 
         List<List<ChatMessage>> fitting = [];
+
         for (int i = earlier.Count - 1; i >= 0; i--)
         {
             List<ChatMessage> messages = Fit(earlier[i], isLatest: i == earlier.Count - 1, room);
             int tokens = messages.Sum(Tokens);
+
             if (tokens > room)
             {
                 break;
@@ -50,6 +52,7 @@ internal static class ChatPrompt
         }
 
         fitting.Reverse();
+
         return [instructions, .. fitting.SelectMany(static x => x), question];
     }
 
@@ -66,6 +69,7 @@ internal static class ChatPrompt
         if (isLatest && turn.State == AiAnswerState.Complete)
         {
             List<ChatMessage> whole = [turn.Question, .. turn.AnswerMessages];
+
             if (whole.Sum(Tokens) <= room)
             {
                 return whole;
@@ -87,6 +91,7 @@ internal static class ChatPrompt
     private static string Instructions(DateOnly today)
     {
         string date = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         return $"""
             You answer questions about the user's own money in FinTrack, using the tools. Today is {today.DayOfWeek} {date}. Amounts are in {ToolCurrency.Code ?? ToolCurrency.Symbol}.
 

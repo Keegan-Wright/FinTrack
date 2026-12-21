@@ -84,6 +84,7 @@ public sealed class FakeOllama : IDisposable
         // The first that matches by priority, then any other question
         AnswerChat(1, Chat().WithBody(new RegexMatcher(Regex.Escape(SlowQuestion))), AnswerLine("Too late"))
             .WithDelay(TimeSpan.FromSeconds(30));
+
         _server.Given(Chat().WithBody(new RegexMatcher(Regex.Escape(ThinkingQuestion))))
             .AtPriority(1)
             .RespondWith(Response.Create()
@@ -99,19 +100,28 @@ public sealed class FakeOllama : IDisposable
 
                     // Never closed, every request is given the same one
                 }));
+
         _server.Given(Chat().WithBody(new RegexMatcher(Regex.Escape(BrokenQuestion))))
             .AtPriority(1)
             .RespondWith(Response.Create().WithStatusCode(500).WithBody("{\"error\":\"broken\"}"));
+
         AnswerChat(1, Chat().WithBody(new RegexMatcher($"{Regex.Escape(TotalsQuestion)}.*\"role\":\"tool\"")),
             AnswerLine(TotalsAnswer));
+
         AnswerChat(2, Chat().WithBody(new RegexMatcher(Regex.Escape(TotalsQuestion))),
             ToolCallLine("get_totals", new { to = "2026-11-29" }));
+
         AnswerChat(1, Chat().WithBody(new RegexMatcher($"{Regex.Escape(MadeUpTagQuestion)}.*\"role\":\"tool\"")),
             AnswerLine(MadeUpTagAnswer));
+
         AnswerChat(2, Chat().WithBody(new RegexMatcher(Regex.Escape(MadeUpTagQuestion))),
             ToolCallLine("get_totals", new { tags = new[] { "Made Up" } }));
+
         AnswerChat(2, Chat().WithBody(new RegexMatcher("\"role\":\"tool\"")), AnswerLine(DebtsAnswer));
-        AnswerChat(3, Chat().WithBody(new RegexMatcher(Regex.Escape(DebtsQuestion))), ToolCallLine("get_debts", new { }));
+
+        AnswerChat(3, Chat().WithBody(new RegexMatcher(Regex.Escape(DebtsQuestion))),
+            ToolCallLine("get_debts", new { }));
+
         AnswerChat(4, Chat(), AnswerLine(OtherAnswer));
     }
 
@@ -131,6 +141,7 @@ public sealed class FakeOllama : IDisposable
     {
         AnswerChat(1, Chat().WithBody(new RegexMatcher($"{Regex.Escape(question)}.*\"role\":\"tool\"")),
             AnswerLine(answer));
+
         AnswerChat(2, Chat().WithBody(new RegexMatcher(Regex.Escape(question))), ToolCallLine(tool, arguments));
     }
 
@@ -152,7 +163,9 @@ public sealed class FakeOllama : IDisposable
             .WithStatusCode(200)
             .WithHeader("Content-Type", "application/x-ndjson")
             .WithBody($"{line}\n");
+
         _server.Given(request).AtPriority(priority).RespondWith(response);
+
         return response;
     }
 

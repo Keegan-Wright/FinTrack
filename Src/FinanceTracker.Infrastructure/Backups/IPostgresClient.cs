@@ -26,7 +26,8 @@ public interface IPostgresClient
     Task DumpAsync(string connectionString, string snapshot, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Has <c>pg_restore</c> list what a dump in pg_dump's custom format holds, which it can only do for one it can read.
+    /// Has <c>pg_restore</c> list what a dump in pg_dump's custom format holds, which it can only do for one it can
+    /// read.
     /// </summary>
     /// <param name="dump">The dump, read from where it is.</param>
     /// <param name="cancellationToken">Stops the work, ending pg_restore.</param>

@@ -14,12 +14,14 @@
                     @foreach (PlaceSummary place in Shown)
                     {
                         bool selected = ReferenceEquals(place, _selected);
-                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" :
+                             string.Empty)}")"
                              role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
                              @onclick="@(() => Select(place))" @onkeyup="@(e => OnKeyUp(e, place))">
                             <div class="ft-list__main">
                                 <MudText Typo="Typo.body2" Class="text-truncate">@place.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@PlaceWords.Visits(place)</MudText>
+                                <MudText Typo="Typo.caption"
+                                         Class="mud-text-secondary">@PlaceWords.Visits(place)</MudText>
                             </div>
                             <div class="ft-list__end">
                                 <MoneyText Value="@place.Spent" Typo="Typo.body1"/>
@@ -85,7 +87,8 @@
                                     <MudText Typo="Typo.body2" Class="places__name-text">@bankName</MudText>
                                     @if (!string.Equals(bankName, _selected.Name, StringComparison.Ordinal))
                                     {
-                                        <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary" Size="MudBlazor.Size.Small"
+                                        <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary"
+                                                   Size="MudBlazor.Size.Small"
                                                    StartIcon="@Icons.Material.Outlined.Undo"
                                                    OnClick="@(() => OnReset.InvokeAsync(bankName))">
                                             @PlaceWords.ResetLabel(_selected)
@@ -162,6 +165,7 @@
             // The same place again after a refresh or rename, otherwise the first
             PlaceSummary? same = PlaceWords.SameAs(Report.Places, _selected);
             Select(same ?? Report.Places.FirstOrDefault());
+
             return;
         }
 
@@ -179,6 +183,7 @@
     {
         _selected = place;
         _points = [];
+
         if (place is not null)
         {
             _points = Report.Months
@@ -217,10 +222,12 @@
     {
         ApexChartOptions<TrendPoint> options = ChartDefaults.Create<TrendPoint>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode)];
+
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { ColumnWidth = "60%", BorderRadius = 2 }
         };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(_points.Count, MaxAxisLabels),
@@ -230,6 +237,7 @@
         // Tilted on a phone even when only a few, as bars leave month names no room side by side
         XAxis phoneAxis = ChartDefaults.PhoneXAxis(Math.Min(_points.Count, MaxPhoneAxisLabels));
         phoneAxis.Labels.RotateAlways = true;
+
         options.Responsive =
         [
             new Responsive<TrendPoint>
@@ -238,6 +246,7 @@
                 Options = new ApexChartOptions<TrendPoint> { Xaxis = phoneAxis }
             }
         ];
+
         return options;
     }
 

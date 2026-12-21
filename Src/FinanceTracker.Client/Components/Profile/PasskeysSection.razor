@@ -141,6 +141,7 @@
     private static string DetailsText(PasskeySummary passkey)
     {
         string added = $"Added {passkey.AddedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}";
+
         if (passkey.Synced)
         {
             return $"{added} · Synced to your other devices";
@@ -156,12 +157,14 @@
     {
         IDialogReference dialog = await DialogService.ShowAsync<AddPasskeyDialog>("Add a passkey");
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         NewPasskey details = (NewPasskey)result.Data!;
+
         await RunAsync("Adding your passkey", "Couldn't add the passkey, try again", async () =>
         {
             PasskeyChange? started = await PasskeyService.StartAddingAsync(
@@ -211,6 +214,7 @@
         DialogParameters<RenamePasskeyDialog> parameters = new() { { x => x.Name, passkey.Name } };
         IDialogReference dialog = await DialogService.ShowAsync<RenamePasskeyDialog>("Rename passkey", parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -242,6 +246,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ConfirmPasswordDialog>(title, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -272,12 +277,14 @@
         {
             Snackbar.Add("Your account has no password here, you sign in through your identity provider",
                 Severity.Warning);
+
             return true;
         }
 
         if (change is PasskeyChangeRefused refused)
         {
             Snackbar.Add(refused.Errors[0], Severity.Error);
+
             return true;
         }
 
@@ -298,6 +305,7 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();

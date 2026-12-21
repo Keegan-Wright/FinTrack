@@ -63,6 +63,7 @@ internal static class InjectableTypeCollector
 
                     break;
                 }
+
                 case INamespaceSymbol nestedNamespace:
                     Collect(nestedNamespace, types);
                     break;
@@ -125,6 +126,7 @@ internal static class InjectableTypeCollector
 
         // Skip invalid configurations.
         if (attribute is not { ConstructorArguments.Length: 2 } ||
+
             GetEnumMemberName(attribute.ConstructorArguments[0]) is not { } category ||
             GetEnumFlagNames(attribute.ConstructorArguments[1]) is not { Count: > 0 } destinations)
         {

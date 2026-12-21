@@ -36,6 +36,7 @@ internal static class CategoryComparisons
         }
 
         int index = months.ToList().IndexOf(month);
+
         if (index > 0)
         {
             return months[index - 1];
@@ -56,6 +57,7 @@ internal static class CategoryComparisons
         Dictionary<string, decimal> spent = spending.GetValueOrDefault(month) ?? [];
         Dictionary<string, decimal> againstSpent = [];
         decimal againstTotal = 0m;
+
         if (against is { } other)
         {
             againstSpent = spending.GetValueOrDefault(other) ?? [];

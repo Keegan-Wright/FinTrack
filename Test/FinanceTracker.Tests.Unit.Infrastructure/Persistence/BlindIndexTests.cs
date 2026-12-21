@@ -27,6 +27,7 @@ public class BlindIndexTests : InfrastructureTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string blindIndex = await context.CustomClassifications
             .Select(static x => EF.Property<string>(x, NameBlindIndex.PropertyName))
             .SingleAsync(CancellationToken);
@@ -55,6 +56,7 @@ public class BlindIndexTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext
             assertContext = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string blindIndex = await assertContext.BankTransactions
             .Select(static x => EF.Property<string>(x,
                 EntityTypeBuilderExtensions.BlindIndexPropertyName(nameof(BankTransaction.ExternalId))))
@@ -73,6 +75,7 @@ public class BlindIndexTests : InfrastructureTestBase
                 DateTime.UtcNow.AddDays(90)));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string providerId = (await context.BankConnections.SingleAsync(CancellationToken))
             .AuthorisationThrough(BankAggregator.TrueLayer)!.ExternalProviderId;
 
@@ -81,10 +84,12 @@ public class BlindIndexTests : InfrastructureTestBase
             .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context,
                 x => x.Aggregator == BankAggregator.TrueLayer)
             .CountAsync(CancellationToken);
+
         int throughEnableBanking = await context.BankConnections
             .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context,
                 x => x.Aggregator == BankAggregator.EnableBanking)
             .CountAsync(CancellationToken);
+
         int anyAggregator = await context.BankConnections
             .WhereAnyEncryptedEquals(x => x.Authorisations, x => x.ExternalProviderId, providerId, context)
             .CountAsync(CancellationToken);

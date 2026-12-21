@@ -44,6 +44,7 @@ public class ApiSecurityTests : IntegrationTestBase
     {
         // Arrange, answered, rejected, and not found
         SignedInUser user = await RegisterUserAsync();
+
         using HttpRequestMessage request = withRequestHeader
             ? ApiRequest(HttpMethod.Get, path)
             : new HttpRequestMessage(HttpMethod.Get, path);
@@ -70,6 +71,7 @@ public class ApiSecurityTests : IntegrationTestBase
 
         // Assert
         string body = await response.Content.ReadAsStringAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
@@ -113,6 +115,7 @@ public class ApiSecurityTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         using HttpRequestMessage request =
             ApiRequest(HttpMethod.Post, $"{ApiRoutes.AutomationJobs}/{Guid.NewGuid()}/run");
 
@@ -128,6 +131,7 @@ public class ApiSecurityTests : IntegrationTestBase
     {
         HttpRequestMessage request = new(method, path);
         request.Headers.Add(ApiHeaders.Request, "1");
+
         return request;
     }
 }

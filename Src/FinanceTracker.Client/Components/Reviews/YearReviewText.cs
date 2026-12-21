@@ -45,6 +45,7 @@ public static class YearReviewText
         }
 
         decimal average = Math.Round(total / months, 2, MidpointRounding.AwayFromZero);
+
         return $"{ReviewWording.Money(average)} a month on average";
     }
 
@@ -80,12 +81,14 @@ public static class YearReviewText
         }
 
         decimal change = points[^1].NetWorth - points[0].NetWorth;
+
         if (change == 0)
         {
             return $"No change since {MonthName(points[0].Date)}";
         }
 
         string direction = change > 0 ? "Up" : "Down";
+
         return $"{direction} {ReviewWording.Money(Math.Abs(change))} since {MonthName(points[0].Date)}";
     }
 }

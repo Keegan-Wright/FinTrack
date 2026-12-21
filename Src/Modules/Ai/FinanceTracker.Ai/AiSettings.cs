@@ -37,6 +37,7 @@ public sealed record AiSettings(bool AiEnabled, bool McpEnabled, bool ChatEnable
         bool aiEnabled = IsOn(configuration, AiEnabledVariable);
         bool mcpEnabled = IsOn(configuration, McpEnabledVariable);
         bool chatEnabled = IsOn(configuration, ChatEnabledVariable);
+
         if (!aiEnabled)
         {
             return new AiSettings(false, false, false);
@@ -60,6 +61,7 @@ public sealed record AiSettings(bool AiEnabled, bool McpEnabled, bool ChatEnable
     private static bool IsOn(IConfiguration configuration, string variable)
     {
         string? value = configuration[variable];
+
         if (string.IsNullOrWhiteSpace(value))
         {
             return false;

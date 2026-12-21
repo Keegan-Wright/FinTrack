@@ -62,6 +62,7 @@ public class FileEncryptionServiceTests : UnitTestBase
         byte[] associated = [.. header, .. FileId.ToByteArray()];
         byte[] decrypted = new byte[Content.Length];
         using AesGcm aes = new(key, 16);
+
         aes.Decrypt(stored.AsSpan(8, 12), stored.AsSpan(20, Content.Length), stored.AsSpan(20 + Content.Length),
             decrypted, associated);
 
@@ -157,6 +158,7 @@ public class FileEncryptionServiceTests : UnitTestBase
         // Arrange, the column encryption's key derived from the same key
         byte[] columnKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, TestEncryptionKeys.Key(1), 32, [],
             "FinTrack column encryption v1"u8.ToArray());
+
         byte[] stored = _subject.Encrypt(Content, FileId);
         byte[] associated = [.. stored[..8], .. FileId.ToByteArray()];
         byte[] decrypted = new byte[Content.Length];

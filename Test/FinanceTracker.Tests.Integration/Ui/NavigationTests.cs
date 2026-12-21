@@ -34,6 +34,7 @@ public class NavigationTests : UiTestBase
         // Assert
         ILocator header = page.Locator(".ft-page-header__title");
         await Expect(header).ToHaveTextAsync("Transactions");
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Transactions");

@@ -180,6 +180,7 @@ internal static partial class CsvColumnGuess
             if (fillsTheGaps)
             {
                 used.Add(other);
+
                 return other;
             }
         }
@@ -270,6 +271,7 @@ internal static partial class CsvColumnGuess
             if (values.Count > 0 && values.TrueForAll(x => test(x)))
             {
                 used.Add(column);
+
                 return column;
             }
         }

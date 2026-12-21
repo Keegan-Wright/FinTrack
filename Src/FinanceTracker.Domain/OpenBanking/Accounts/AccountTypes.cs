@@ -13,7 +13,8 @@ public static class AccountTypes
         accountType is not null && accountType.Contains("SAVINGS", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Whether <paramref name="accountType"/> is a card's, e.g. <c>CREDIT_CARD</c>, as a card is shown by its card type.
+    /// Whether <paramref name="accountType"/> is a card's, e.g. <c>CREDIT_CARD</c>, as a card is shown by its card
+    /// type.
     /// </summary>
     /// <param name="accountType">The type the bank gave, see <see cref="BankAccount.AccountType"/>.</param>
     public static bool IsCard(string? accountType) =>

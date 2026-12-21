@@ -24,6 +24,7 @@ public sealed class AskAiSearchAction : ISearchAction
         try
         {
             AiStatus status = await _aiStatusState.GetAsync();
+
             return status is { ChatEnabled: true, OptedIn: true };
         }
         catch (HttpRequestException)

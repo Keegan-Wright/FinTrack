@@ -16,6 +16,7 @@ public sealed class CountingJob : IJob
     public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         RunsByScheduler.AddOrUpdate(context.Scheduler.SchedulerName, 1, static (_, runs) => runs + 1);
+
         return ValueTask.CompletedTask;
     }
 }

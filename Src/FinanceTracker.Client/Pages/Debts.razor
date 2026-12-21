@@ -135,6 +135,7 @@
             }
 
             DateOnly last = Owing.Max(static x => x.Forecast.PaidOffOn!.Value);
+
             return $"Debt free by {DebtText.Month(last)}";
         }
     }
@@ -143,9 +144,11 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         DebtList = await LoadOnceAsync(DebtList, "Loading your debts", cancellationToken =>
             DebtsService.GetDebtsAsync(cancellationToken).Where(static x => x.IsInView)
                 .ToListAsync(cancellationToken).AsTask());
+
         Accounts = await LoadOnceAsync(Accounts, "Loading your debts", cancellationToken =>
             TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
@@ -158,6 +161,7 @@
     {
         DebtList = await DebtsService.GetDebtsAsync(PageCancellation)
             .Where(static x => x.IsInView).ToListAsync(PageCancellation);
+
         Accounts = await TransactionsService.GetAccountsForTransactionFiltersAsync(PageCancellation)
             .ToListAsync(PageCancellation);
     }
@@ -168,6 +172,7 @@
     private async Task AddAsync()
     {
         SaveDebt? debt = await ShowDialogAsync(null);
+
         if (debt is null)
         {
             return;
@@ -183,6 +188,7 @@
     private async Task EditAsync(Debt existing)
     {
         SaveDebt? debt = await ShowDialogAsync(existing);
+
         if (debt is null)
         {
             return;
@@ -200,6 +206,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {debt.Name}?",
             "Its payments stay, they just won't pay off a debt. Rules that paid it off stop doing so.",
             yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -239,8 +246,10 @@
         {
             SetLoadingState(true, "Saving");
             await change();
+
             DebtList = await DebtsService.GetDebtsAsync(PageCancellation)
                 .Where(static x => x.IsInView).ToListAsync(PageCancellation);
+
             Snackbar.Add(done, Severity.Success);
         }
         catch (NameTakenException ex)
@@ -267,6 +276,7 @@
     private async Task<List<Asset>> PropertiesAsync()
     {
         List<Asset> assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+
         return assets.Where(static x => x.Kind == AssetKind.Property).ToList();
     }
 

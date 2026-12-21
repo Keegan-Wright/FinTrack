@@ -20,9 +20,11 @@ public static class Forecasts
         List<ForecastDay> days = [];
         decimal current = 1_000m;
         decimal saver = 5_000m;
+
         for (int day = 14; day <= 20; day++)
         {
             List<ForecastDayItem> items = [Item("Food", -10m, ForecastItemKind.Budget, CurrentId)];
+
             if (day == 15)
             {
                 items.Add(Item("Rent", -800m, ForecastItemKind.Bill, CurrentId, sourceId: RentId));
@@ -46,6 +48,7 @@ public static class Forecasts
             }
 
             current += items.Where(static x => x.AccountId == CurrentId).Sum(static x => x.Amount);
+
             days.Add(new ForecastDay
             {
                 Date = new DateOnly(2026, 3, day),

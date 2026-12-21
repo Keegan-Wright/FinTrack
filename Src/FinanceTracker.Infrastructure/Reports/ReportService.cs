@@ -62,8 +62,10 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken);
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
@@ -130,8 +132,10 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken);
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
@@ -203,12 +207,15 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         (List<ITransactionFacts> openBankingTransactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(request, context, cancellationToken, includeTransfers: true);
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(view)
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
 
@@ -231,6 +238,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
             IReadOnlyList<ReportYear> years =
                 ReportPeriods.Group(accountGrouping, calendar, _timeProvider.LocalTimeZone);
+
             foreach (ReportYear year in years)
             {
                 SpentInAccountReportYearlyBreakdown yearGrp = new()
@@ -307,14 +315,18 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
         PayPeriod last = ReportRange.Last(request.Filters, calendar, timeZone, _timeProvider.Today);
+
         (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(ReportRange.ToRead(request.Filters, last, timeZone), context,
                 cancellationToken);
+
         List<PayPeriod> months = ReportRange.Months(request.Filters, last, transactions, calendar, timeZone);
 
         return CategoryTrendLines.Build(months,
@@ -327,14 +339,18 @@ public class ReportService : ServiceBase<ReportService>, IReportService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
         PayPeriod last = ReportRange.Last(request.Filters, calendar, timeZone, _timeProvider.Today);
+
         (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(ReportRange.ToRead(request.Filters, last, timeZone), context,
                 cancellationToken);
+
         List<PayPeriod> months = ReportRange.Months(request.Filters, last, transactions, calendar, timeZone);
 
         PayPeriod month = CategoryComparisons.Month(months, request.Month);
@@ -357,14 +373,18 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
         PayPeriod last = ReportRange.Last(request, calendar, timeZone, _timeProvider.Today);
+
         (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(ReportRange.ToRead(request, last, timeZone), context,
                 cancellationToken);
+
         List<PayPeriod> months = ReportRange.Months(request, last, transactions, calendar, timeZone);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
@@ -381,6 +401,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
@@ -389,15 +410,18 @@ public class ReportService : ServiceBase<ReportService>, IReportService
             await GetTransactionsForReportAsync(request, context, cancellationToken);
 
         DateOnly? firstDay = null;
+
         if (transactions.Count > 0)
         {
             firstDay = transactions.Min(static x => x.OccurredAt).LocalDayIn(timeZone);
         }
 
         List<(DateOnly Day, decimal Spent)> spending = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             decimal amount = Matching(transaction, request.Tags, customTags).Amount;
+
             if (decimal.IsNegative(amount))
             {
                 spending.Add((transaction.OccurredAt.LocalDayIn(timeZone), -amount));
@@ -415,6 +439,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
@@ -422,11 +447,13 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         // Read from the first transaction, as the history decides what can be compared
         DateOnly last = InflationPeriods.LastDay(request, calendar, timeZone, today);
         DateTime end = ReviewPeriods.StartOfDayUtc(last.AddDays(1), timeZone).AddTicks(-1);
+
         (List<ITransactionFacts> transactions, Dictionary<Guid, string> customTags) =
             await GetTransactionsForReportAsync(ReportFilters.Between(request, from: null, end), context,
                 cancellationToken);
 
         List<ITransactionFacts> history = transactions;
+
         if (ReportFilters.PicksTransactions(request))
         {
             (history, _) = await GetTransactionsForReportAsync(ReportFilters.AccountsOnly(request, end), context,
@@ -434,12 +461,14 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         }
 
         DateOnly? historyFrom = null;
+
         if (history.Count > 0)
         {
             historyFrom = history.Min(static x => x.OccurredAt).LocalDayIn(timeZone);
         }
 
         InflationPeriods periods = InflationPeriods.Choose(request, last, historyFrom, calendar, timeZone);
+
         if (!periods.HasHistory)
         {
             return new InflationReport
@@ -452,15 +481,19 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         }
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<BillPaymentHistory> histories =
             await BillHistoriesAsync(context, view, transactions, timeZone, cancellationToken);
+
         InflationBills bills = InflationBills.Build(histories, periods);
 
         // A bill's payments are in its own figure, so they aren't visits
         HashSet<Guid> payBills = histories.SelectMany(static x => x.TransactionIds).ToHashSet();
         PlaceNamer namer = await PlaceBooks.ForUserAsync(context, UserId, cancellationToken);
+
         List<PlaceSpend> visits = Spending(transactions.Where(x => !payBills.Contains(x.Id)), request.Tags,
             customTags, view, timeZone).ToList();
+
         InflationPlaces places = InflationPlaces.Build(visits, namer, periods);
 
         InflationTags tags = InflationTags.Build(transactions, request.Tags, customTags, periods, timeZone);
@@ -497,10 +530,12 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         CancellationToken cancellationToken)
     {
         List<VisibleItem<Bill>> visible = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
+
         List<Bill> bills = visible
             .Where(x => HouseholdBelonging.IsInView(x.Item, view, x.IsOwn))
             .Select(static x => x.Item)
             .ToList();
+
         if (bills.Count == 0)
         {
             return [];
@@ -508,6 +543,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
 
         // Those linked to a bill, and those on the bills' accounts that might have paid one before it started
         List<Guid> accountIds = bills.Select(static x => x.AccountId).Distinct().ToList();
+
         Dictionary<Guid, BillLink> links = await context.BankTransactions.InView(view)
             .Where(x => x.BillPayment != null || accountIds.Contains(x.AccountId))
             .Select(static x => new BillLink(x.Id, x.BillPayment != null,
@@ -539,6 +575,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
             }
 
             decimal amount = Matching(transaction, tags, customTags).Amount;
+
             if (!decimal.IsNegative(amount))
             {
                 continue;
@@ -567,6 +604,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
         IReadOnlyDictionary<Guid, string> customTags)
     {
         ReportAmount whole = new(transaction.AccountId, transaction.OccurredAt, transaction.Amount);
+
         if (tags is not { Count: > 0 } || !transaction.IsSplit ||
             transaction.VisibleProviderClassifications.Any(tags.Contains))
         {
@@ -605,6 +643,7 @@ public class ReportService : ServiceBase<ReportService>, IReportService
             CancellationToken cancellationToken, bool includeTransfers = false)
     {
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         TransactionCriteria criteria = await TransactionCriteria.From(request)
             .WithSavingsGoalsAsync(context, UserId, _timeProvider.LocalTimeZone, cancellationToken);
 

@@ -42,12 +42,14 @@ public sealed class PasskeyService : IPasskeyService
     public async Task<IReadOnlyList<PasskeySummary>?> GetPasskeysAsync(CancellationToken cancellationToken)
     {
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasskeysAsync(user))
         {
             return null;
         }
 
         IList<UserPasskeyInfo> passkeys = await _userManager.GetPasskeysAsync(user);
+
         return passkeys
             .OrderByDescending(static x => x.CreatedAt)
             .Select(static x => new PasskeySummary
@@ -65,6 +67,7 @@ public sealed class PasskeyService : IPasskeyService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasskeysAsync(user))
         {
             return null;
@@ -81,7 +84,9 @@ public sealed class PasskeyService : IPasskeyService
             Name = user.UserName ?? string.Empty,
             DisplayName = DisplayNameOf(user)
         };
+
         string options = await _signInManager.MakePasskeyCreationOptionsAsync(entity);
+
         return new PasskeyAddingStarted(options);
     }
 
@@ -90,12 +95,14 @@ public sealed class PasskeyService : IPasskeyService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasskeysAsync(user))
         {
             return null;
         }
 
         PasskeyAttestationResult result;
+
         try
         {
             result = await _signInManager.PerformPasskeyAttestationAsync(request.CredentialJson);
@@ -109,6 +116,7 @@ public sealed class PasskeyService : IPasskeyService
         if (!result.Succeeded)
         {
             _logger.LogPasskeyNotAdded(user.Id, result.Failure.Message);
+
             return Refused("That passkey couldn't be added, try again");
         }
 
@@ -116,11 +124,13 @@ public sealed class PasskeyService : IPasskeyService
         if (result.UserEntity.Id != user.Id.ToString())
         {
             _logger.LogPasskeyNotAdded(user.Id, "it was started for another user");
+
             return Refused("That passkey couldn't be added, try again");
         }
 
         result.Passkey.Name = request.Name.Trim();
         IdentityResult saved = await _userManager.AddOrUpdatePasskeyAsync(user, result.Passkey);
+
         if (!saved.Succeeded)
         {
             return Refused("That passkey couldn't be saved, try again");
@@ -128,6 +138,7 @@ public sealed class PasskeyService : IPasskeyService
 
         _logger.LogPasskeyAdded(user.Id);
         await _securityEmails.PasskeyAddedAsync(user, result.Passkey.Name);
+
         return new PasskeyChangeMade();
     }
 
@@ -136,12 +147,14 @@ public sealed class PasskeyService : IPasskeyService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasskeysAsync(user))
         {
             return null;
         }
 
         UserPasskeyInfo? passkey = await FindAsync(user, id);
+
         if (passkey is null)
         {
             return Refused("That passkey has gone, it may have been removed");
@@ -149,6 +162,7 @@ public sealed class PasskeyService : IPasskeyService
 
         passkey.Name = request.Name.Trim();
         IdentityResult saved = await _userManager.AddOrUpdatePasskeyAsync(user, passkey);
+
         if (!saved.Succeeded)
         {
             return Refused("That passkey couldn't be renamed, try again");
@@ -163,6 +177,7 @@ public sealed class PasskeyService : IPasskeyService
     {
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
+
         if (!await CanUsePasskeysAsync(user))
         {
             return null;
@@ -174,12 +189,14 @@ public sealed class PasskeyService : IPasskeyService
         }
 
         UserPasskeyInfo? passkey = await FindAsync(user, id);
+
         if (passkey is null)
         {
             return Refused("That passkey has gone, it may have been removed");
         }
 
         IdentityResult removed = await _userManager.RemovePasskeyAsync(user, passkey.CredentialId);
+
         if (!removed.Succeeded)
         {
             return Refused("That passkey couldn't be removed, try again");
@@ -187,6 +204,7 @@ public sealed class PasskeyService : IPasskeyService
 
         _logger.LogPasskeyRemoved(user.Id);
         await _securityEmails.PasskeyRemovedAsync(user, passkey.Name ?? "Passkey");
+
         return new PasskeyChangeMade();
     }
 
@@ -198,6 +216,7 @@ public sealed class PasskeyService : IPasskeyService
     private async Task<UserPasskeyInfo?> FindAsync(FinanceTrackerUser user, string id)
     {
         byte[] credentialId;
+
         try
         {
             credentialId = WebEncoders.Base64UrlDecode(id);
@@ -217,6 +236,7 @@ public sealed class PasskeyService : IPasskeyService
     private static string DisplayNameOf(FinanceTrackerUser user)
     {
         string name = $"{user.FirstName} {user.LastName}".Trim();
+
         if (name.Length == 0)
         {
             return user.UserName ?? string.Empty;

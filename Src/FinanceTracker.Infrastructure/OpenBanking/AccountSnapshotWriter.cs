@@ -55,6 +55,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
 
         // Pending first so a transaction reported as both is stored as booked
         Dictionary<string, TransactionDetails> incoming = [];
+
         foreach (TransactionDetails pending in snapshot.PendingTransactions ?? [])
         {
             incoming[pending.ExternalId] = pending;
@@ -66,6 +67,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
         }
 
         List<string> externalIds = incoming.Keys.ToList();
+
         Dictionary<string, BankTransaction> existing = await context.BankTransactions
             .Where(x => x.AccountId == account.Id)
             .WhereEncryptedIn(x => x.ExternalId, externalIds, context)
@@ -73,6 +75,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
 
         HashSet<string> storedThroughAnother = [];
         bool aggregatorChanged = account.TransactionsSyncedThrough is { } before && before != aggregator;
+
         if (aggregatorChanged && snapshot.Transactions is not null)
         {
             List<TransactionDetails> unknown = snapshot.Transactions
@@ -147,6 +150,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
             .ToList();
 
         HashSet<string> stored = [];
+
         foreach (TransactionDetails details in unknown)
         {
             BankTransaction? same = unmatched.Find(x =>
@@ -189,6 +193,7 @@ public sealed class AccountSnapshotWriter : IAccountSnapshotWriter
 
         context.BankTransactions.RemoveRange(stale);
         _logger.LogRemovedStalePendingTransactions(stale.Count, account.Id, account.UserId);
+
         return stale.Count;
     }
 }

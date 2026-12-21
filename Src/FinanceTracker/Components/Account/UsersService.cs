@@ -61,11 +61,13 @@ public sealed class UsersService : IUsersService
         List<FinanceTrackerUser> users = await _userManager.Users.AsNoTracking()
             .OrderBy(static x => x.UserName)
             .ToListAsync(cancellationToken);
+
         Dictionary<Guid, int> tokenCounts = await ActiveTokenCountsAsync(cancellationToken);
 
         foreach (FinanceTrackerUser user in users)
         {
             IList<UserPasskeyInfo> passkeys = await _userManager.GetPasskeysAsync(user);
+
             yield return new UserSummary
             {
                 Id = user.Id,
@@ -98,6 +100,7 @@ public sealed class UsersService : IUsersService
 
         Uri link = await _passwordReset.CreateLinkAsync(user);
         _logger.LogResetLinkCreated(_currentUser.UserId, user.Id);
+
         return new ResetLink { Url = link.AbsoluteUri, ExpiresAt = _passwordReset.ExpiresAt };
     }
 
@@ -115,8 +118,8 @@ public sealed class UsersService : IUsersService
 
         ThrowIfFailed(await _userManager.SetTwoFactorEnabledAsync(user, false));
 
-        // No recovery codes, so a lost list can't be used, and a new key, which also changes the security stamp:
-        // they're signed out everywhere and no browser stays remembered
+        // No recovery codes, so a lost list can't be used, and a new key, which also changes the security stamp.
+        // They're signed out everywhere and no browser stays remembered
         if (await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0) is null)
         {
             throw new InvalidOperationException($"User {user.Id}'s recovery codes couldn't be cleared");
@@ -144,12 +147,14 @@ public sealed class UsersService : IUsersService
 
         FinanceTrackerUser user = await FindAsync(userId);
         IList<UserPasskeyInfo> passkeys = await _userManager.GetPasskeysAsync(user);
+
         foreach (UserPasskeyInfo passkey in passkeys)
         {
             ThrowIfFailed(await _userManager.RemovePasskeyAsync(user, passkey.CredentialId));
         }
 
         _logger.LogPasskeysRemovedByAdmin(_currentUser.UserId, passkeys.Count, user.Id);
+
         if (passkeys.Count > 0)
         {
             await _securityEmails.PasskeysRemovedByAdminAsync(user);
@@ -170,9 +175,11 @@ public sealed class UsersService : IUsersService
         FinanceTrackerUser user = await FindAsync(userId);
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
         await using FinanceTrackerContext context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+
         List<PersonalAccessToken> tokens = await context.PersonalAccessTokens
             .Where(x => x.UserId == user.Id && x.RevokedAt == null)
             .ToListAsync(cancellationToken);
+
         foreach (PersonalAccessToken token in tokens)
         {
             token.Revoke(now);
@@ -180,6 +187,7 @@ public sealed class UsersService : IUsersService
 
         await context.SaveChangesAsync(cancellationToken);
         _logger.LogTokensRevokedByAdmin(_currentUser.UserId, tokens.Count, user.Id);
+
         if (tokens.Count > 0)
         {
             await _securityEmails.TokensRevokedByAdminAsync(user);
@@ -196,6 +204,7 @@ public sealed class UsersService : IUsersService
     {
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
         await using FinanceTrackerContext context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+
         return await context.PersonalAccessTokens
             .Where(x => x.RevokedAt == null && (x.ExpiresAt == null || x.ExpiresAt > now))
             .GroupBy(static x => x.UserId)
@@ -208,6 +217,7 @@ public sealed class UsersService : IUsersService
     {
         // Admins can't lock each other, or themselves, so there's always one who can unlock. Their role goes first
         FinanceTrackerUser user = await FindAsync(userId);
+
         if (await _userManager.IsInRoleAsync(user, FinTrackRoles.Admin))
         {
             return false;
@@ -218,6 +228,7 @@ public sealed class UsersService : IUsersService
         // A new stamp saves the lock with it and signs them out, their cookie is turned away the next time it's checked
         ThrowIfFailed(await _userManager.UpdateSecurityStampAsync(user));
         _logger.LogUserLocked(_currentUser.UserId, user.Id);
+
         return true;
     }
 
@@ -250,6 +261,7 @@ public sealed class UsersService : IUsersService
         // No new security stamp, which would sign them out. Their sign in is rebuilt with the role within a minute
         ThrowIfFailed(await _userManager.AddToRoleAsync(user, FinTrackRoles.Admin));
         _logger.LogAdminRoleGranted(_currentUser.UserId, user.Id);
+
         return AdminChange.Changed;
     }
 
@@ -276,6 +288,7 @@ public sealed class UsersService : IUsersService
 
         ThrowIfFailed(await _userManager.RemoveFromRoleAsync(user, FinTrackRoles.Admin));
         _logger.LogAdminRoleRemoved(_currentUser.UserId, user.Id);
+
         return AdminChange.Changed;
     }
 
@@ -286,6 +299,7 @@ public sealed class UsersService : IUsersService
     private static string NameOf(FinanceTrackerUser user)
     {
         string name = $"{user.FirstName} {user.LastName}".Trim();
+
         if (name.Length == 0)
         {
             return user.UserName ?? string.Empty;

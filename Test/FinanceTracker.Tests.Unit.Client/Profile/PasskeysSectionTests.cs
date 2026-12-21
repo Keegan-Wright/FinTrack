@@ -46,6 +46,7 @@ public class PasskeysSectionTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-passkeys__row").Count == 1);
         AngleSharp.Dom.IElement row = cut.Find(".ft-passkeys__row");
+
         using (Assert.Multiple())
         {
             await Assert.That(row.TextContent).Contains("Placeholder laptop");
@@ -66,7 +67,9 @@ public class PasskeysSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("This browser can't make passkeys", StringComparison.Ordinal));
-        await Assert.That(cut.FindAll("button").Select(static x => x.TextContent.Trim())).DoesNotContain("Add a passkey");
+
+        await Assert.That(cut.FindAll("button").Select(static x =>
+            x.TextContent.Trim())).DoesNotContain("Add a passkey");
     }
 
     [Test]
@@ -74,8 +77,10 @@ public class PasskeysSectionTests : ComponentTestBase
     {
         // Arrange
         _passkeyService.GetPasskeysAsync(Arg.Any<CancellationToken>()).Returns([], [Laptop]);
+
         _passkeyService.StartAddingAsync(Arg.Any<ConfirmPassword>(), Arg.Any<CancellationToken>())
             .Returns(new PasskeyAddingStarted(Options));
+
         _passkeyService.AddAsync(Arg.Any<AddPasskey>(), Arg.Any<CancellationToken>()).Returns(new PasskeyChangeMade());
         JSInterop.Setup<string?>("ftCreatePasskey", Options).SetResult(Credential);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -89,10 +94,12 @@ public class PasskeysSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-passkeys__row").Count == 1);
+
         using (Assert.Multiple())
         {
             await _passkeyService.Received(1).StartAddingAsync(
                 Arg.Is<ConfirmPassword>(x => x.Password == "my-password"), Arg.Any<CancellationToken>());
+
             await _passkeyService.Received(1).AddAsync(
                 Arg.Is<AddPasskey>(x => x.CredentialJson == Credential && x.Name == "Placeholder laptop"),
                 Arg.Any<CancellationToken>());
@@ -104,8 +111,10 @@ public class PasskeysSectionTests : ComponentTestBase
     {
         // Arrange
         _passkeyService.GetPasskeysAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _passkeyService.StartAddingAsync(Arg.Any<ConfirmPassword>(), Arg.Any<CancellationToken>())
             .Returns(new PasskeyAddingStarted(Options));
+
         JSInterop.Setup<string?>("ftCreatePasskey", Options).SetResult(null);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<PasskeysSection> cut = RenderSection();
@@ -125,8 +134,10 @@ public class PasskeysSectionTests : ComponentTestBase
     {
         // Arrange, e.g. the password manager already holds one for this account
         _passkeyService.GetPasskeysAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _passkeyService.StartAddingAsync(Arg.Any<ConfirmPassword>(), Arg.Any<CancellationToken>())
             .Returns(new PasskeyAddingStarted(Options));
+
         JSInterop.Setup<string?>("ftCreatePasskey", Options).SetException(new JSException("InvalidStateError"));
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -148,8 +159,10 @@ public class PasskeysSectionTests : ComponentTestBase
     {
         // Arrange
         _passkeyService.GetPasskeysAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _passkeyService.StartAddingAsync(Arg.Any<ConfirmPassword>(), Arg.Any<CancellationToken>())
             .Returns(new PasskeyChangeRefused(["Your password isn't right"]));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<PasskeysSection> cut = RenderSection();
@@ -171,8 +184,10 @@ public class PasskeysSectionTests : ComponentTestBase
         // Arrange
         _passkeyService.GetPasskeysAsync(Arg.Any<CancellationToken>())
             .Returns([Laptop], Array.Empty<PasskeySummary>());
+
         _passkeyService.RemoveAsync(Laptop.Id, Arg.Any<ConfirmPassword>(), Arg.Any<CancellationToken>())
             .Returns(new PasskeyChangeMade());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<PasskeysSection> cut = RenderSection();
         cut.WaitForState(() => cut.FindAll(".ft-passkeys__row").Count == 1);
@@ -181,12 +196,15 @@ public class PasskeysSectionTests : ComponentTestBase
         Task removing = Button(cut, "Remove").ClickAsync(new());
         AngleSharp.Dom.IElement password = dialogs.WaitForElement(".mud-dialog input[type='password']");
         await password.ChangeAsync(new() { Value = "my-password" });
+
         await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new());
+
         await removing.WaitAsync(TestTimeouts.Wait);
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-passkeys__row").Count == 0);
+
         await _passkeyService.Received(1).RemoveAsync(Laptop.Id,
             Arg.Is<ConfirmPassword>(x => x.Password == "my-password"), Arg.Any<CancellationToken>());
     }
@@ -200,6 +218,7 @@ public class PasskeysSectionTests : ComponentTestBase
         AngleSharp.Dom.IElement nameField = dialogs.WaitForElement(".mud-dialog input:not([type='password'])");
         await nameField.InputAsync(new() { Value = name });
         await dialogs.Find(".mud-dialog input[type='password']").ChangeAsync(new() { Value = password });
+
         await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new());
     }
@@ -207,6 +226,7 @@ public class PasskeysSectionTests : ComponentTestBase
     private IRenderedComponent<PasskeysSection> RenderSection()
     {
         Render<MudPopoverProvider>();
+
         return Render<PasskeysSection>(p => p.AddCascadingValue(new ApplicationState()));
     }
 

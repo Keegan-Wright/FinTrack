@@ -96,6 +96,7 @@ public sealed class BankAccountScenario : ScenarioBuilder
     private Task<BankAccount> LoadAsync(FinanceTrackerContext context, string accountName)
     {
         Guid accountId = Scenario.AccountMappings[accountName];
+
         return context.BankAccounts
             .Include(x => x.StandingOrders)
             .Include(x => x.DirectDebits)

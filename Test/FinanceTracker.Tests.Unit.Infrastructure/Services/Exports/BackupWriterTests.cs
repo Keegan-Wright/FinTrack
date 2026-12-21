@@ -56,14 +56,16 @@ public class BackupWriterTests : UnitTestBase
 
     private static readonly string[] Files =
     [
-        "accounts.json", "transactions.json", "transactions.csv", "imports.json", "bills.json", "budgets.json", "budget-moves.json",
+        "accounts.json", "transactions.json", "transactions.csv", "imports.json", "bills.json", "budgets.json",
+            "budget-moves.json",
         "debts.json",
         "savings-goals.json", "rules.json", "tags.json", "tag-group-split.json", "place-renames.json",
         "money-owed.json",
         "settle-up.json",
         "saved-views.json",
         "calendar-events.json", "household.json", "pay.json",
-        "payday-allocation.json", "net-worth.json", "assets.json", "renewals.json", "emergency-pack.json", "tax-year.json",
+        "payday-allocation.json", "net-worth.json", "assets.json", "renewals.json", "emergency-pack.json",
+            "tax-year.json",
         "balance-history.json"
     ];
 
@@ -78,6 +80,7 @@ public class BackupWriterTests : UnitTestBase
                 TransactionCsvTests.Transaction("COFFEE SHOP", -3.5m),
                 TransactionCsvTests.Transaction("RENT", -800m)
             }.ToAsyncEnumerable());
+
         _accountService.GetAccountsAndMostRecentTransactionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountAndTransactions>());
     }
@@ -90,6 +93,7 @@ public class BackupWriterTests : UnitTestBase
 
         // Assert
         BackupManifest manifest = Read<BackupManifest>(zip, "manifest.json");
+
         using (Assert.Multiple())
         {
             await Assert.That(zip.Entries.Select(static x => x.FullName)).IsEquivalentTo([.. Files, "manifest.json"]);
@@ -110,8 +114,10 @@ public class BackupWriterTests : UnitTestBase
         // Arrange
         IBackupSection section = Substitute.For<IBackupSection>();
         section.FileName.Returns("module.json");
+
         section.ReadAsync(Arg.Any<CancellationToken>())
             .Returns(new BackupSectionData(new { Setting = "On" }, Records: 1));
+
         MemoryStream backup = new();
 
         // Act
@@ -121,12 +127,15 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+
         BackupManifest manifest = JsonSerializer.Deserialize<BackupManifest>(
             Bytes(zip, "manifest.json", Password), JsonSerializerOptions.Web)!;
+
         using (Assert.Multiple())
         {
             await Assert.That(zip.GetEntry("module.json")!.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
             await Assert.That(manifest.Files["module.json"]).IsEqualTo(1);
+
             await Assert.That(System.Text.Encoding.UTF8.GetString(Bytes(zip, "module.json", Password)))
                 .Contains("\"setting\": \"On\"");
         }
@@ -140,12 +149,15 @@ public class BackupWriterTests : UnitTestBase
 
         // Assert
         ZipArchiveEntry manifest = zip.GetEntry("manifest.json")!;
+
         using (Assert.Multiple())
         {
             await Assert.That(zip.Entries.Select(static x => x.EncryptionMethod).Distinct())
                 .IsEquivalentTo([ZipEncryptionMethod.Aes256]);
+
             await Assert.That(JsonSerializer.Deserialize<BackupManifest>(Bytes(zip, "manifest.json", Password),
                 JsonSerializerOptions.Web)!.Files).Count().IsEqualTo(Files.Length);
+
             await Assert.That(() => manifest.Open("Placeholder-wrong-password")).Throws<InvalidDataException>();
             await Assert.That(() => manifest.Open()).Throws<InvalidDataException>();
         }
@@ -186,11 +198,13 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         using JsonDocument transactions = JsonDocument.Parse(Text(zip, "transactions.json"));
         string[] csv = TransactionCsvTests.Lines(Bytes(zip, "transactions.csv"));
+
         using (Assert.Multiple())
         {
             await Assert.That(transactions.RootElement.EnumerateArray()
                     .Select(static x => x.GetProperty("description").GetString()!))
                 .IsEquivalentTo(["COFFEE SHOP", "RENT"]);
+
             await Assert.That(csv[0]).IsEqualTo(TransactionCsvTests.Header);
             await Assert.That(csv.Length).IsEqualTo(3);
         }
@@ -244,6 +258,7 @@ public class BackupWriterTests : UnitTestBase
         {
             await Assert.That(listed.Select(static x => (x.Id, x.FileName, x.TransactionCount)))
                 .IsEquivalentTo([(past.Id, "statement.csv", 34)]);
+
             await Assert.That(Read<BackupManifest>(zip, "manifest.json").Files["imports.json"]).IsEqualTo(1);
         }
     }
@@ -262,6 +277,7 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+
         using (Assert.Multiple())
         {
             await Assert.That(zip.Entries.Select(static x => x.FullName)).IsEquivalentTo([.. Files, "manifest.json"]);
@@ -285,6 +301,7 @@ public class BackupWriterTests : UnitTestBase
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
         const string path = "documents/till receipt.jpg";
         List<BackupDocument> listed = Read<List<BackupDocument>>(zip, "documents.json");
+
         using (Assert.Multiple())
         {
             await Assert.That(Bytes(zip, path)).IsEquivalentTo(TillContent);
@@ -315,6 +332,7 @@ public class BackupWriterTests : UnitTestBase
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
         ZipArchiveEntry file = zip.GetEntry("documents/till receipt.jpg")!;
         ZipArchiveEntry listed = zip.GetEntry("documents.json")!;
+
         using (Assert.Multiple())
         {
             await Assert.That(file.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
@@ -338,6 +356,7 @@ public class BackupWriterTests : UnitTestBase
             Size = 6,
             AddedAt = Now
         };
+
         MemoryStream backup = new();
 
         // Act
@@ -347,6 +366,7 @@ public class BackupWriterTests : UnitTestBase
         // Assert
         backup.Position = 0;
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
+
         await Assert.That(Read<List<BackupDocument>>(zip, "documents.json").Select(static x => x.File))
             .IsEquivalentTo(["documents/till receipt.jpg", "documents/Till Receipt (2).jpg"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -402,6 +422,7 @@ public class BackupWriterTests : UnitTestBase
     private static IDocumentsService DocumentsWith(params Document[] kept)
     {
         IDocumentsService documents = Substitute.For<IDocumentsService>();
+
         documents.GetDocumentedTransactionsAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new DocumentedTransaction
@@ -410,8 +431,10 @@ public class BackupWriterTests : UnitTestBase
                 Documents = [.. kept]
             }
         ]);
+
         documents.WriteDocumentFileAsync(Arg.Any<Guid>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Stream>().WriteAsync(TillContent).AsTask());
+
         return documents;
     }
 
@@ -449,6 +472,7 @@ public class BackupWriterTests : UnitTestBase
         if (accounts is null)
         {
             accounts = Substitute.For<IAccountService>();
+
             accounts.GetAccountsAndMostRecentTransactionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(_ => AsyncEnumerable.Empty<AccountAndTransactions>());
         }
@@ -456,6 +480,7 @@ public class BackupWriterTests : UnitTestBase
         if (transactions is null)
         {
             transactions = Substitute.For<ITransactionsService>();
+
             transactions.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
                 .Returns(_ => AsyncEnumerable.Empty<Transaction>());
         }
@@ -473,39 +498,54 @@ public class BackupWriterTests : UnitTestBase
         IRulesService rules = Substitute.For<IRulesService>();
         rules.GetRulesAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Rule>());
         IClassificationService tags = Substitute.For<IClassificationService>();
+
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.Classifications.Classification>());
+
         tags.GetTagGroupSplitAsync(Arg.Any<CancellationToken>())
             .Returns(new Contracts.Classifications.TagGroupSplit { Needs = 50, Wants = 30, Savings = 20 });
+
         IPlacesService places = Substitute.For<IPlacesService>();
+
         places.GetRenamedPlacesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.Places.RenamedPlace>());
+
         IMoneyOwedService owed = Substitute.For<IMoneyOwedService>();
+
         owed.GetOwedAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.MoneyOwed.OwedMoney>());
+
         ISettleUpService settleUp = Substitute.For<ISettleUpService>();
+
         settleUp.GetPeopleAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.SettleUp.SettleUpPerson>());
+
         ISavedViewsService savedViews = Substitute.For<ISavedViewsService>();
         savedViews.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns([]);
         ICalendarService calendar = Substitute.For<ICalendarService>();
         calendar.GetEventsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<CalendarEvent>());
         IHouseholdMemberService household = Substitute.For<IHouseholdMemberService>();
+
         household.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<HouseholdMember>());
+
         IPayPeriodsService pay = Substitute.For<IPayPeriodsService>();
         pay.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns((YourPay)null!);
         IPaydayAllocationService allocation = Substitute.For<IPaydayAllocationService>();
         allocation.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation());
         INetWorthService netWorth = Substitute.For<INetWorthService>();
         netWorth.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(new NetWorthHistory());
+
         netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+
         IAssetsService assets = Substitute.For<IAssetsService>();
+
         assets.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Contracts.Assets.Asset>());
 
         ITaxYearService taxYear = Substitute.For<ITaxYearService>();
+
         taxYear.GetTaxYearAsync(null, Arg.Any<CancellationToken>()).Returns(new TaxYearSummary
         {
             StartYear = 2026, Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsCurrent = true,
@@ -521,10 +561,13 @@ public class BackupWriterTests : UnitTestBase
     private async Task<ZipArchive> WriteAsync(string? password = null)
     {
         MemoryStream backup = new();
+
         await BuildWriter(_transactionsService, _accountService)
             .WriteAsync(backup, new ExportBackup { Password = password, ConfirmPassword = password },
                 CancellationToken);
+
         backup.Position = 0;
+
         return new ZipArchive(backup, ZipArchiveMode.Read);
     }
 
@@ -533,6 +576,7 @@ public class BackupWriterTests : UnitTestBase
         using Stream entry = zip.GetEntry(name)!.Open(password);
         using MemoryStream copy = new();
         entry.CopyTo(copy);
+
         return copy.ToArray();
     }
 
@@ -541,6 +585,7 @@ public class BackupWriterTests : UnitTestBase
         using Stream entry = zip.GetEntry(name)!.Open();
         using MemoryStream copy = new();
         entry.CopyTo(copy);
+
         return copy.ToArray();
     }
 

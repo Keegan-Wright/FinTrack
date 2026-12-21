@@ -163,6 +163,7 @@ public sealed class Debt : AggregateRoot, IBelongsToHouseholdMember
     public void LinkAccount(BankAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);
+
         if (account.UserId != UserId)
         {
             throw new DomainRuleException("A debt can only follow the user's own accounts.");
@@ -224,6 +225,7 @@ public sealed class Debt : AggregateRoot, IBelongsToHouseholdMember
         }
 
         PropertyId = null;
+
         return true;
     }
 

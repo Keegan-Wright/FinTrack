@@ -23,6 +23,7 @@ public sealed record HiddenClassification(string Classification, Guid? RuleId)
         IReadOnlyList<HiddenClassification>? hidden)
     {
         ArgumentNullException.ThrowIfNull(classifications);
+
         if (hidden is not { Count: > 0 })
         {
             return classifications;

@@ -91,7 +91,7 @@ function ftShowGridPosition() {
     output.textContent = `${number.format(first + 1)}–${number.format(last + 1)} of ${number.format(total)}`;
 }
 
-// Supports the sticky page header (PageHeader.razor, PageHeader.razor.css):
+// Supports the sticky page header (PageHeader.razor, PageHeader.razor.css).
 // - marks the page as scrolled so the header can tighten, see .ft-scrolled. The gap between the two thresholds stops
 //   it flickering when the header's change in height moves the page.
 // - measures where the header ends as --ft-header-bottom, so tables can fill the space under it, see .ft-grid.

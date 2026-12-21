@@ -83,6 +83,7 @@ internal static class TrueLayerMappings
             TransactionDetails details = await transaction.ToDetailsAsync(isPending, cancellationToken);
 
             decimal amount = Math.Abs(details.Amount);
+
             if (details.Type == TransactionType.Debit)
             {
                 amount = -amount;
@@ -154,7 +155,7 @@ internal static class TrueLayerMappings
 
         /// <summary>
         /// The card's balance in our terms. TrueLayer reports what's owed on a card as its current balance, assumed
-        /// to be positive when owed (their docs don't say), so it's negated: owed is money the user doesn't have, and
+        /// to be positive when owed (their docs don't say), so it's negated. Owed is money the user doesn't have, and
         /// a card paid off past zero comes out positive. Available is the credit left to spend.
         /// </summary>
         public AccountBalance ToCardBalance() =>

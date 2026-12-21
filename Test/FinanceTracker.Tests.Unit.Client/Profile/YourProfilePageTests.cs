@@ -35,12 +35,15 @@ public class YourProfilePageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-tab").Count == 3);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Signed in as sam");
+
             await Assert.That(cut.FindAll(".mud-tab").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["Email", "Password", "Security"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.FindAll(".mud-button-root").Select(static x => x.TextContent.Trim()))
                 .Contains("Change email");
         }
@@ -57,6 +60,7 @@ public class YourProfilePageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("identity provider", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("You sign in through your identity provider");

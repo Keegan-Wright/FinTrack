@@ -62,6 +62,7 @@ public sealed class TransactionPages
         int firstPage = start / PageSize;
         int lastPage = (start + Math.Max(count, 1) - 1) / PageSize;
         List<Transaction> onPages = [];
+
         for (int page = firstPage; page <= lastPage && !IsPastTheEnd(page); page++)
         {
             onPages.AddRange(await PageAsync(page, fetchPage, cancellationToken));
@@ -84,9 +85,11 @@ public sealed class TransactionPages
         foreach (List<Transaction> page in _pages.Values)
         {
             int index = page.FindIndex(x => x.TransactionId == updated.TransactionId);
+
             if (index >= 0)
             {
                 page[index] = updated;
+
                 return true;
             }
         }
@@ -108,6 +111,7 @@ public sealed class TransactionPages
         int generation = _generation;
         TransactionPage fetched = await fetchPage(page, cancellationToken);
         List<Transaction> transactions = fetched.Transactions.ToList();
+
         if (generation == _generation)
         {
             _pages[page] = transactions;

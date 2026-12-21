@@ -49,16 +49,19 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DateTime startedAt = _timeProvider.UtcNow;
 
         RuleCheckpoint? checkpoint = await context.RuleCheckpoints.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         DateTime since = checkpoint?.AppliedFrom ?? firstRunFrom;
 
         // Someone else's rules may reach their transactions, so they're run even when the user has none
         List<BankTransaction> transactions = await (await ChangeableAsync(context, cancellationToken))
             .Where(x => x.Created > since || x.Updated > since)
             .ToListAsync(cancellationToken);
+
         RuleReach reach = await RuleReach.ForAsync(context, transactions, cancellationToken);
         RuleRun run = await ApplyAsync(context, reach, transactions, cancellationToken);
 
@@ -89,7 +92,9 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         // Its owner's reach, the user may be someone they let edit it
         Guid ownerId = await context.Rules.Where(x => x.Id == ruleId).Select(static x => (Guid?)x.UserId)
             .SingleOrDefaultAsync(cancellationToken) ?? UserId;
+
         AccountsInView ownersReach = await AccountScope.ResolveChangeableForAsync(context, ownerId, cancellationToken);
+
         List<BankTransaction> transactions = await context.BankTransactions.ChangeableIn(ownersReach)
             .Where(x => x.RuleTags.Any(t => t.RuleId == ruleId) ||
                         (x.Transfer != null && x.Transfer.RuleId == ruleId) ||
@@ -133,6 +138,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
 
         Rule rule = await context.Rules.OwnedBy(UserId).AsNoTracking()
             .SingleOrNotFoundAsync(x => x.Id == ruleId, "rule", cancellationToken);
+
         if (!rule.IsEnabled)
         {
             return 0;
@@ -141,11 +147,13 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         // Conditions test encrypted fields, so every transaction is loaded and checked once decrypted
         List<BankTransaction> transactions = await (await ChangeableAsync(context, cancellationToken))
             .ToListAsync(cancellationToken);
+
         PlaceBook places = await PlaceBooks.ForAsync(context, [UserId], cancellationToken);
         List<BankTransaction> reached = transactions.Where(x => rule.Reaches(x, places)).ToList();
 
         int changed = await ApplyAndRematchAsync(context, reached, cancellationToken);
         Logger.LogAppliedRuleToExisting(UserId, ruleId, reached.Count, changed);
+
         return changed;
     }
 
@@ -158,7 +166,9 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         // Conditions and whether a rule is on are encrypted, so both are checked once they're read
         List<Rule> rules = await context.Rules.OwnedBy(UserId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         List<Rule> placeRules = rules.Where(static x => x.IsEnabled).Where(LooksAtThePlace).ToList();
+
         if (placeRules.Count == 0)
         {
             return 0;
@@ -166,13 +176,16 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
 
         List<BankTransaction> transactions = await (await ChangeableAsync(context, cancellationToken))
             .ToListAsync(cancellationToken);
+
         PlaceBook places = await PlaceBooks.ForAsync(context, [UserId], cancellationToken);
+
         List<BankTransaction> reached = transactions
             .Where(x => placeRules.Exists(rule => rule.Reaches(x, places)))
             .ToList();
 
         int changed = await ApplyAndRematchAsync(context, reached, cancellationToken);
         Logger.LogChangedTheir(UserId, "re-applied place rules to", "transactions");
+
         return changed;
     }
 
@@ -188,6 +201,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(accountIds);
+
         if (accountIds.Count == 0)
         {
             return 0;
@@ -202,11 +216,12 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
 
         int changed = await ApplyAndRematchAsync(context, transactions, cancellationToken);
         Logger.LogChangedTheir(UserId, "re-applied rules to", "shared accounts");
+
         return changed;
     }
 
     /// <summary>
-    /// The transactions the user can change: their own, and those on accounts shared with them with changes allowed.
+    /// The transactions the user can change. Their own, and those on accounts shared with them with changes allowed.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -214,6 +229,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         CancellationToken cancellationToken)
     {
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         return context.BankTransactions.ChangeableIn(changeable);
     }
 
@@ -285,6 +301,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
         foreach (BankTransaction transaction in transactions)
         {
             RuleOutcome outcome = reach.OutcomeFor(transaction);
+
             foreach (Guid ruleId in outcome.MatchedRuleIds)
             {
                 matches[ruleId] = matches.GetValueOrDefault(ruleId) + 1;
@@ -360,6 +377,7 @@ public class RuleApplicationService : ServiceBase<RuleApplicationService>, IRule
             (TelemetryTags.RulesMatched, run.Matches.Count),
             (TelemetryTags.TransactionsConsidered, run.Considered),
             (TelemetryTags.TransactionsChanged, run.Changed));
+
         _metrics.RulesApplied(run.Changed);
 
         foreach ((Guid ruleId, int matched) in run.Matches)

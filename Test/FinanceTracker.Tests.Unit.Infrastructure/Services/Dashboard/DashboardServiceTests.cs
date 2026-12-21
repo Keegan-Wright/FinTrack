@@ -79,6 +79,7 @@ public class DashboardServiceTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("salary", "main", Transaction(100m, Now, "CREDIT")))
             .Do(s => s.TransactionScenario.WithTransaction("abroad", "main",
@@ -176,6 +177,7 @@ public class DashboardServiceTests : InfrastructureTestBase
                 Monthly(userId, accountId, "Gym", 30m, new DateOnly(2025, 6, 5))))
             .Do(s => s.TransactionScenario.WithTransaction("streaming-paid", "main",
                 Transaction(-10.20m, new DateTime(2026, 1, 9, 12, 0, 0, DateTimeKind.Utc))));
+
         await PayAsync("streaming-paid", "streaming");
         DashboardService subject = BuildSubject();
 
@@ -188,6 +190,7 @@ public class DashboardServiceTests : InfrastructureTestBase
         {
             await Assert.That(payments.Select(static x => x.PaymentName)).IsEquivalentTo(
                 ["Gym", "Streaming", "Rent"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(payments[0].State).IsEqualTo(BillState.Late);
             await Assert.That(payments[0].Due).IsEqualTo(new DateOnly(2026, 1, 5));
             await Assert.That(payments[1].State).IsEqualTo(BillState.Paid);
@@ -210,6 +213,7 @@ public class DashboardServiceTests : InfrastructureTestBase
                 bill.EndByUser(new DateOnly(2026, 1, 10));
                 return bill;
             }));
+
         DashboardService subject = BuildSubject();
 
         // Act
@@ -230,6 +234,7 @@ public class DashboardServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithAccount("other", "other-bank"))
             .Do(s => s.BillScenario.WithBill("theirs", OtherUsername, "other", (userId, accountId) =>
                 Monthly(userId, accountId, "Their rent", 900m, new DateOnly(2025, 6, 15))));
+
         DashboardService subject = BuildSubject();
 
         // Act
@@ -248,8 +253,10 @@ public class DashboardServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings[transactionName];
+
         Domain.OpenBanking.Transactions.BankTransaction transaction =
             await context.BankTransactions.SingleAsync(x => x.Id == transactionId, CancellationToken);
+
         transaction.DecideBillPayment(BillPayment.Matched(Scenario.BillMappings[billName], Now));
         await context.SaveChangesAsync(CancellationToken);
     }

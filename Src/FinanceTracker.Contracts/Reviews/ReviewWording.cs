@@ -21,6 +21,7 @@ public static class ReviewWording
     public static string Headline(MonthlyReview review)
     {
         List<string> parts = [];
+
         if (review.Budgets.Count > 0)
         {
             parts.Add(BudgetsLeft(review.BudgetsLeft));
@@ -38,6 +39,7 @@ public static class ReviewWording
         }
 
         string month = review.Month.ToString("MMMM", CultureInfo.CurrentCulture);
+
         return $"{month}: {string.Join(", ", parts)}";
     }
 
@@ -75,6 +77,7 @@ public static class ReviewWording
     public static string YearHeadline(YearInReview year)
     {
         List<string> parts = [$"{Money(year.MoneyIn)} in", $"{Money(year.MoneyOut)} out"];
+
         if (year.GoalsReached.Count == 1)
         {
             parts.Add("1 goal reached");
@@ -102,12 +105,14 @@ public static class ReviewWording
     public static string Highlight(ReviewHighlight highlight)
     {
         string spent = $"{highlight.Category} {Money(highlight.ThisPeriod)}";
+
         if (highlight.ChangePercent is not { } percent)
         {
             return $"{spent}, not usually spent on";
         }
 
         string direction = percent > 0 ? "above" : "below";
+
         return $"{spent}, {Math.Abs(percent)}% {direction} your 6 month average";
     }
 
@@ -174,6 +179,7 @@ public static class ReviewWording
     public static string Goal(ReviewGoal goal)
     {
         string saved = $"{Money(goal.Saved)} of {Money(goal.Target)} saved";
+
         if (goal.PutIn < 0)
         {
             return $"{Money(-goal.PutIn)} out · {saved}";
@@ -201,12 +207,14 @@ public static class ReviewWording
         }
 
         decimal change = to - from;
+
         if (change == 0)
         {
             return "No change since the start";
         }
 
         string direction = change > 0 ? "Up" : "Down";
+
         return $"{direction} {Money(Math.Abs(change))} since the start";
     }
 
@@ -217,6 +225,7 @@ public static class ReviewWording
     public static string BillChange(ReviewBillChange change)
     {
         string on = change.On.ToString("d MMM", CultureInfo.CurrentCulture);
+
         switch (change.Kind)
         {
             case ReviewBillChangeKind.Started:
@@ -248,6 +257,7 @@ public static class ReviewWording
     private static string PriceChange(decimal from, decimal to, string on)
     {
         string direction = to > from ? "Went up" : "Went down";
+
         return $"{direction} from {Money(from)} to {Money(to)} on {on}";
     }
 

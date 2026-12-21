@@ -191,6 +191,7 @@ public abstract class OpenBankingSyncJobTestBase : InfrastructureTestBase
     private T Resolved<T>(IServiceProvider services, T notices)
     {
         _noticesFor = services.GetRequiredService<ICurrentUser>();
+
         return notices;
     }
 

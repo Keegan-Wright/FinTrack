@@ -66,6 +66,7 @@ else
 
             string word = Accounts.Count == 1 ? "account" : "accounts";
             string total = AccountTotals.Text(Accounts);
+
             return $"{Accounts.Count} {word} · {total} in total";
         }
     }
@@ -111,6 +112,7 @@ else
         if (expanded)
         {
             AppState.CollapsedProviders.Remove(provider);
+
             return;
         }
 
@@ -170,6 +172,7 @@ else
         }
 
         _historiesFrom = Histories;
+
         _historyByAccount = Histories.ToDictionary(static x => x.AccountId,
             static x => (IReadOnlyList<BalancePoint>)x.Points);
     }

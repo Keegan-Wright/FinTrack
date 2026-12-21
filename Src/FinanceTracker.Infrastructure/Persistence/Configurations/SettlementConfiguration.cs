@@ -23,6 +23,7 @@ internal sealed class SettlementConfiguration : AggregateRootConfiguration<Settl
         builder.Property(x => x.Amount).Encrypted();
         builder.Property(x => x.SettledOn).Encrypted();
         builder.Property(x => x.Note).Encrypted();
+
         // A member's settlements go with them
         builder.HasOne<HouseholdMember>()
             .WithMany()

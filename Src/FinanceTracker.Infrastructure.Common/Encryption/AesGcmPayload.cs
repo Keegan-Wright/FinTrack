@@ -39,6 +39,7 @@ internal static class AesGcmPayload
         Span<byte> nonce = payload[..NonceSize];
         RandomNumberGenerator.Fill(nonce);
         using AesGcm aes = new(key, TagSize);
+
         aes.Encrypt(nonce, content, payload.Slice(NonceSize, content.Length), payload[(NonceSize + content.Length)..],
             associatedData);
     }
@@ -66,6 +67,7 @@ internal static class AesGcmPayload
 
         aes.Decrypt(payload[..NonceSize], payload.Slice(NonceSize, contentLength),
             payload[(NonceSize + contentLength)..], content, associatedData);
+
         return content;
     }
 }

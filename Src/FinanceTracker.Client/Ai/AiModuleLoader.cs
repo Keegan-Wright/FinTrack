@@ -56,6 +56,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : ICli
     public static bool IsModulePage(string path)
     {
         string page = path.Split('?', '#')[0];
+
         return page.Equals(PagePath, StringComparison.OrdinalIgnoreCase) ||
                page.StartsWith($"{PagePath}/", StringComparison.OrdinalIgnoreCase);
     }
@@ -101,6 +102,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : ICli
         string name = Path.GetFileNameWithoutExtension(AssemblyFile);
         Assembly = await LoadModuleAssemblyAsync(name);
         Loaded?.Invoke();
+
         return Assembly;
     }
 
@@ -121,6 +123,7 @@ public sealed class AiModuleLoader(LazyAssemblyLoader lazyAssemblyLoader) : ICli
     {
         IEnumerable<Assembly> loaded = await lazyAssemblyLoader.LoadAssembliesAsync(
             [AssemblyFile, MarkdownAssemblyFile]);
+
         return loaded.Single(x => x.GetName().Name == name);
     }
 #endif

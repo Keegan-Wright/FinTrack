@@ -66,8 +66,10 @@ public class IdentityEmailSenderTests
     {
         // Arrange
         _mailSender.IsAvailable.Returns(true);
+
         _accountEmails.ResetPasswordAsync(Arg.Any<string>(), Arg.Any<Uri>())
             .Returns(new MailMessage("sam@example.test", "Reset", "text", "html"));
+
         _mailSender.SendAsync(Arg.Any<MailMessage>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("Mail server down")));
 

@@ -135,6 +135,7 @@
         {
             Navigation.NavigateTo("ApiTokens", replace: true);
             Snackbar.Add("Single sign-on didn't confirm it's you, try again", Severity.Error);
+
             return;
         }
 
@@ -154,6 +155,7 @@
     private static string DetailsText(TokenSummary token)
     {
         List<string> parts = [$"Made {Day(token.CreatedAt)}"];
+
         if (token.ExpiresAt is { } expires)
         {
             string verb = token.Expired ? "Expired" : "Expires";
@@ -161,6 +163,7 @@
         }
 
         parts.Add(token.LastUsedAt is { } used ? $"Last used {Day(used)}" : "Never used");
+
         return string.Join(" · ", parts);
     }
 
@@ -180,12 +183,14 @@
         if (Overview is not { Confirmation: TokenConfirmation.SingleSignOn })
         {
             await CreateAsync(askForPassword: true);
+
             return;
         }
 
         if (Overview.Confirmed)
         {
             await CreateAsync(askForPassword: false);
+
             return;
         }
 
@@ -204,6 +209,7 @@
         DialogParameters<NewTokenDialog> parameters = new() { { x => x.AskForPassword, askForPassword } };
         IDialogReference dialog = await DialogService.ShowAsync<NewTokenDialog>("New API token", parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -211,6 +217,7 @@
 
         TokenCreation? creation = null;
         SetLoadingState(true, "Making your token");
+
         try
         {
             creation = await TokensService.CreateAsync((CreateToken)result.Data!, PageCancellation);
@@ -256,12 +263,14 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Revoke {token.Name}?",
             "It stops working straight away. Anything using it will need a new one.",
             yesText: "Revoke", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
         SetLoadingState(true, "Revoking the token");
+
         try
         {
             await TokensService.RevokeAsync(token.Id, PageCancellation);

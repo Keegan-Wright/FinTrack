@@ -62,6 +62,7 @@ public class ConfigurationReferenceTests
     private static string RepositoryRoot()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
+
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FinanceTracker.slnx")))
         {
             directory = directory.Parent;

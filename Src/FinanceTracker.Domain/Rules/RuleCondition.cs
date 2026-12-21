@@ -98,6 +98,7 @@ public sealed record RuleCondition
             case RuleField.Counterparty:
                 return MatchesText(transaction.Metadata.MerchantName) ||
                        MatchesText(transaction.Metadata.CounterPartyPreferredName);
+
             case RuleField.Place:
                 return MatchesText((places ?? PlaceNamer.AsTheBankDoes()).NameOf(transaction.Description));
             case RuleField.Amount:
@@ -219,6 +220,7 @@ public sealed record RuleCondition
                 break;
             case RuleField.Type:
                 RequireOperator(field, @operator, RuleOperator.Equals);
+
                 if (!TryParseType(value, out _))
                 {
                     throw new ArgumentException($"'{value}' isn't a transaction type.", nameof(value));
@@ -227,6 +229,7 @@ public sealed record RuleCondition
                 break;
             case RuleField.Account:
                 RequireOperator(field, @operator, RuleOperator.Equals);
+
                 if (!Guid.TryParse(value, out _))
                 {
                     throw new ArgumentException($"'{value}' isn't an account id.", nameof(value));

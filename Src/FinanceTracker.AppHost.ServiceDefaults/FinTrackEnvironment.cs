@@ -110,7 +110,7 @@ public static class FinTrackEnvironment
     public const string SmtpPort = "SMTP_PORT";
 
     /// <summary>
-    /// How the connection to the mail server is secured: <c>StartTls</c>, <c>SslOnConnect</c>, <c>Auto</c> (the
+    /// How the connection to the mail server is secured. <c>StartTls</c>, <c>SslOnConnect</c>, <c>Auto</c> (the
     /// default, chosen from the port) or <c>None</c>.
     /// </summary>
     public const string SmtpSecurity = "SMTP_SECURITY";
@@ -131,7 +131,8 @@ public static class FinTrackEnvironment
     public const string SmtpFrom = "SMTP_FROM";
 
     /// <summary>
-    /// Whether users' webhooks may go to private network addresses, e.g. Home Assistant at home. When off, a webhook can only reach the public internet, as any user can type one in.
+    /// Whether users' webhooks may go to private network addresses, e.g. Home Assistant at home. When off, a webhook
+    /// can only reach the public internet, as any user can type one in.
     /// </summary>
     public const string WebhookAllowPrivate = "WEBHOOK_ALLOW_PRIVATE";
 

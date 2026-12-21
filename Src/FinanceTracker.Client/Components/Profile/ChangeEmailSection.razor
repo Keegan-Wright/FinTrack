@@ -113,18 +113,22 @@
     {
         _error = null;
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
         }
 
         _busy = true;
+
         try
         {
             // A copy, as the field clears once it's changed
             string newEmail = _model.NewEmail.Trim();
+
             ProfileChange? change =
                 await ProfileService.ChangeEmailAsync(new ChangeEmail { NewEmail = newEmail }, _cts.Token);
+
             await ShowAsync(change, newEmail);
         }
         catch (Exception) when (!_cts.IsCancellationRequested)
@@ -149,9 +153,11 @@
             case null:
                 // Its email became the identity provider's meanwhile, the page loads again to say so
                 await ProfileChanged.InvokeAsync();
+
                 return;
             case ProfileChangeRefused refused:
                 _error = string.Join(". ", refused.Errors);
+
                 return;
             case EmailChangeLinkSent:
                 _sentTo = newEmail;

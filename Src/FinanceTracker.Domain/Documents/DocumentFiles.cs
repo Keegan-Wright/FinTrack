@@ -17,7 +17,8 @@ public static class DocumentFiles
     /// </summary>
     public const int MaxPerTransaction = 10;
 
-    // A HEIC file is an ISO media file, a box naming its brand 4 bytes in, then the brand and those it's compatible with
+    // A HEIC file is an ISO media file, a box naming its brand 4 bytes in, then the brand and those it's compatible
+    // with
     private static readonly byte[] FileTypeBox = "ftyp"u8.ToArray();
 
     // The brands of HEIC photos, and of the image containers HEIC photos are also written as. AVIF uses the same
@@ -101,6 +102,7 @@ public static class DocumentFiles
 
         int boxSize = (content[0] << 24) | (content[1] << 16) | (content[2] << 8) | content[3];
         string brand = Brand(content[8..12]);
+
         if (HeicBrands.Contains(brand))
         {
             return true;
@@ -113,6 +115,7 @@ public static class DocumentFiles
 
         // The compatible brands follow the brand and its 4 byte version, to the end of the box
         int end = Math.Min(boxSize, content.Length);
+
         for (int offset = 16; offset + 4 <= end; offset += 4)
         {
             if (HeicBrands.Contains(Brand(content.Slice(offset, 4))))

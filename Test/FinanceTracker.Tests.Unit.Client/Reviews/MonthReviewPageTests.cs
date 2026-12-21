@@ -31,6 +31,7 @@ public class MonthReviewPageTests : ComponentTestBase
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
 
         _reviewService.GetMonthAsync(2026, 10, Arg.Any<CancellationToken>()).Returns(October());
+
         _reviewService.GetMonthAsync(2026, 9, Arg.Any<CancellationToken>()).Returns(new MonthlyReview
         {
             Month = new DateOnly(2026, 9, 1), Start = new DateOnly(2026, 9, 1), End = new DateOnly(2026, 9, 30)
@@ -129,7 +130,8 @@ public class MonthReviewPageTests : ComponentTestBase
         WorthALook =
             [new ReviewHighlight { Category = "Eating out", ThisPeriod = 180m, Average = 130m, ChangePercent = 38 }],
         Budgets =
-            [new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m, Left = 20m }],
+            [new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m,
+                Left = 20m }],
         BudgetsLeft = 20m,
         OneOffBudgets =
         [

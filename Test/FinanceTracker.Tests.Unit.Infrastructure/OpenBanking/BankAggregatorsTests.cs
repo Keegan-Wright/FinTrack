@@ -14,6 +14,7 @@ public class BankAggregatorsTests
         // Arrange
         TrueLayerAggregator trueLayer =
             new(Substitute.For<ITrueLayerApiService>(), TestOpenBankingConfiguration.TrueLayer);
+
         BankAggregators subject = new([trueLayer]);
 
         // Act
@@ -42,6 +43,7 @@ public class BankAggregatorsTests
         // Arrange, TrueLayer without its settings
         TrueLayerAggregator trueLayer = new(Substitute.For<ITrueLayerApiService>(),
             new TrueLayerOpenBankingConfiguration { PublicIpAddress = string.Empty });
+
         BankAggregators subject = new([trueLayer]);
 
         // Act

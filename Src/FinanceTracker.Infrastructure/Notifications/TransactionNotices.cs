@@ -64,6 +64,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
         List<BankTransaction> large;
         Dictionary<Guid, string> accountNames;
         PlaceHistory? places = null;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -84,10 +85,12 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
         }
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         foreach (BankTransaction transaction in large)
         {
             string key = $"large-transaction:{transaction.Id:N}";
             string from = "";
+
             if (accountNames.TryGetValue(transaction.AccountId, out string? accountName))
             {
                 from = $" from {accountName}";
@@ -104,6 +107,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
                     $"Large payment somewhere new, {places.PlaceOf(transaction)}",
                     $"{paidOn}, the first time you've paid there. Check it was you.", TransactionsLink,
                     cancellationToken);
+
                 continue;
             }
 
@@ -125,6 +129,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
     {
         List<TransactionFacts> payments = await TransactionFacts.Read(context.BankTransactions.InView(all))
             .ToListAsync(cancellationToken);
+
         return new PlaceHistory(payments, await PlaceBooks.ForUserAsync(context, UserId, cancellationToken));
     }
 
@@ -162,6 +167,7 @@ public sealed class TransactionNotices : ServiceBase<TransactionNotices>, ISyncN
     {
         NotificationSettings? settings = await context.NotificationSettings.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return settings?.LargeTransactionOver;
     }
 }

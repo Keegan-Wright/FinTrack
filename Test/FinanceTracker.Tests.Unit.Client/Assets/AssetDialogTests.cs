@@ -40,6 +40,7 @@ public class AssetDialogTests : ComponentTestBase
 
         // Assert
         NewAsset saved = (NewAsset)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Name).IsEqualTo("Workplace pension");
@@ -114,6 +115,7 @@ public class AssetDialogTests : ComponentTestBase
 
         // Assert
         SaveAsset saved = (SaveAsset)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(hasValueField).IsFalse();
@@ -185,8 +187,10 @@ public class AssetDialogTests : ComponentTestBase
         await _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .MouseDownAsync(new MouseEventArgs());
+
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

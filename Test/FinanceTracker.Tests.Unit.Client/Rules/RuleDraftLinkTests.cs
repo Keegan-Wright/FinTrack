@@ -12,7 +12,8 @@ public class RuleDraftLinkTests
         {
             Name = "Corner shop & café",
             MatchMode = RuleMatchMode.Any,
-            Conditions = [new RuleCondition { Field = RuleField.Amount, Operator = RuleOperator.Between, Value = "5", SecondValue = "10.50" }],
+            Conditions = [new RuleCondition { Field = RuleField.Amount, Operator = RuleOperator.Between, Value = "5",
+                SecondValue = "10.50" }],
             Actions = [new RuleAction { Type = RuleActionType.AddNote, Note = "Snacks?" }]
         };
 

@@ -23,10 +23,13 @@ public class AccountEmailsTests
             await Assert.That(email.Text).Contains($"Choose a new password: {Link}");
             await Assert.That(email.Html).Contains("Reset your password");
             await Assert.That(email.Html).Contains("Choose a new password");
+
             await Assert.That(email.Html)
                 .Contains("href=\"https://fintrack.example.test/money/Account/ResetPassword?code=abc&amp;x=1\"");
+
             await Assert.That(email.Html)
                 .Contains(">https://fintrack.example.test/money/Account/ResetPassword?code=abc&amp;x=1</a>");
+
             await Assert.That(email.Html).Contains("Sent by FinTrack at fintrack.example.test");
             await Assert.That(email.Images).Count().IsEqualTo(1);
         }
@@ -91,7 +94,10 @@ public class AccountEmailsTests
             await Assert.That(email.Subject).IsEqualTo(AccountEmails.TwoFactorOnSubject);
             await Assert.That(email.Html).Contains("Two-factor sign in is on");
             await Assert.That(email.Html).Contains("href=\"https://fintrack.example.test/money/YourProfile\"");
-            await Assert.That(email.Text).Contains("Open your profile: https://fintrack.example.test/money/YourProfile");
+
+            await Assert.That(email.Text)
+                .Contains("Open your profile: https://fintrack.example.test/money/YourProfile");
+
             await Assert.That(email.Text).Contains("If that wasn't you, change your password straight away");
         }
     }

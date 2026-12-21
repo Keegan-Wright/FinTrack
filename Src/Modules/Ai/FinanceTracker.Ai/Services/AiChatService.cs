@@ -49,6 +49,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
 
         AnsweringModel model = await ChooseModelAsync(ask.Model, cancellationToken);
         List<ChatTurn> earlier = await conversationService.GetTurnsAsync(ask.ConversationId, cancellationToken);
+
         AiConversationSummary conversation =
             await conversationService.SaveQuestionAsync(ask.ConversationId, question, ask.Think,
                 cancellationToken);
@@ -59,6 +60,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
         AiFailure? failure = null;
         AiAnswerStats stats;
         IList<ChatMessage> messages;
+
         try
         {
             yield return new AiChatUpdate
@@ -70,16 +72,20 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
             };
 
             DateOnly today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+
             List<ChatMessage> prompt = ChatPrompt.Create(earlier, question, tools.Functions, provider.ContextLength,
                 today);
+
             ChatOptions options = new() { Tools = [.. tools.Functions] };
             SourceFinder sources = new();
             RefusalFinder refusals = new();
 
             using IChatClient client = CreateClient(model.Name, ThinkFor(model, ask));
+
             await using IAsyncEnumerator<ChatResponseUpdate> updates = client
                 .GetStreamingResponseAsync(prompt, options, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
+
             while (true)
             {
                 try
@@ -108,6 +114,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
                 }
 
                 arrived.Add(updates.Current);
+
                 foreach (AIContent content in updates.Current.Contents)
                 {
                     if (ToUpdate(content, sources, refusals) is { } update)
@@ -121,8 +128,10 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
         {
             ChatResponse answer = arrived.ToChatResponse();
             messages = answer.Messages;
+
             stats = new AiAnswerStats(timeProvider.GetUtcNow().UtcDateTime, timeProvider.GetElapsedTime(asked),
                 answer.Usage?.InputTokenCount, answer.Usage?.OutputTokenCount);
+
             // Kept even when the user stopped it, so not with their token
             await conversationService.SaveAnswerAsync(conversation.Id, messages, model, state, stats,
                 CancellationToken.None);
@@ -149,6 +158,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     private static ChatMessage QuestionOf(AskAi ask)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ask.Question);
+
         if (ask.Question.Length > AskAi.QuestionMaxLength)
         {
             throw new ArgumentException("The question is too long.", nameof(ask));
@@ -166,12 +176,14 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     private static AiChatUpdate? ToUpdate(AIContent content, SourceFinder sources, RefusalFinder refusals)
     {
         string? refused = refusals.Find(content);
+
         if (refused is not null)
         {
             return new AiChatUpdate { Kind = AiChatUpdateKind.Refused, Refused = refused };
         }
 
         AiSource? source = sources.Find(content);
+
         if (source is not null)
         {
             return new AiChatUpdate { Kind = AiChatUpdateKind.Source, Source = source };
@@ -198,6 +210,7 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     private async Task CheckTurnedOnAsync(CancellationToken cancellationToken)
     {
         AiStatus status = await aiService.GetStatusAsync(cancellationToken);
+
         if (status is not { ChatEnabled: true, OptedIn: true })
         {
             throw new AiTurnedOffException();
@@ -214,14 +227,17 @@ public sealed class AiChatService(ICurrentUser currentUser, IAiService aiService
     private async Task<AnsweringModel> ChooseModelAsync(string? name, CancellationToken cancellationToken)
     {
         AiModels models = await modelService.GetModelsAsync(cancellationToken);
+
         if (!models.Reachable)
         {
             throw new AiProviderUnavailableException($"{provider.Kind} couldn't be reached.");
         }
 
         string? wanted = name ?? models.Current;
+
         AiModel model = models.Models.FirstOrDefault(x => x.Name == wanted)
                         ?? throw new NotFoundException("No model the user can use was found.");
+
         return new AnsweringModel(provider.Kind, model.Name, model.CanThink);
     }
 

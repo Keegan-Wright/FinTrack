@@ -16,6 +16,7 @@ public class TransferApiTests : IntegrationTestBase
         // Act
         List<Transaction> toReview = await service.GetTransfersToReviewAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         int count = await service.GetReviewCountAsync(CancellationToken);
 
         // Assert
@@ -39,8 +40,10 @@ public class TransferApiTests : IntegrationTestBase
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.MarkAsTransferAsync(missing, CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.MarkNotATransferAsync(missing, CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.ResetTransferAsync(missing, CancellationToken));
         }

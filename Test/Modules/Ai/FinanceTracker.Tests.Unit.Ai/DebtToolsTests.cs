@@ -16,8 +16,10 @@ public class DebtToolsTests : AiToolTestBase
     public DebtToolsTests()
     {
         Services.AddSingleton(_debtsService);
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { CarLoan, HomeLoan }.ToAsyncEnumerable());
+
         _debtsService.GetDebtAsync(CarLoan.Id, Arg.Any<CancellationToken>()).Returns(new DebtDetail
         {
             Debt = CarLoan,
@@ -29,6 +31,7 @@ public class DebtToolsTests : AiToolTestBase
                 .ToList(),
             History = [new DebtBalancePoint { On = new DateOnly(2026, 5, 31), Owed = 8250m }]
         });
+
         _debtsService.ForecastAsync(CarLoan.Id, 300m, 0m, Arg.Any<CancellationToken>()).Returns(new DebtForecast
         {
             PaidOffOn = new DateOnly(2028, 12, 1), Months = 30, Interest = 700m
@@ -43,11 +46,14 @@ public class DebtToolsTests : AiToolTestBase
 
         // Assert
         await _debtsService.DidNotReceiveWithAnyArgs().GetDebtAsync(Guid.Empty, CancellationToken.None);
+
         using (Assert.Multiple())
         {
             await Assert.That(debts.GetProperty("totalOwed").GetDecimal()).IsEqualTo(16000m);
+
             await Assert.That(debts.GetProperty("debts")[0].GetProperty("paidOffOn").GetString())
                 .IsEqualTo("2029-02-01");
+
             await Assert.That(debts.TryGetProperty("details", out _)).IsFalse();
         }
     }
@@ -79,6 +85,7 @@ public class DebtToolsTests : AiToolTestBase
 
         // Assert
         JsonElement other = debts.GetProperty("details").GetProperty("atAnotherPayment");
+
         using (Assert.Multiple())
         {
             await Assert.That(other.GetProperty("paidOffOn").GetString()).IsEqualTo("2028-12-01");
@@ -100,6 +107,7 @@ public class DebtToolsTests : AiToolTestBase
 
         // Assert
         JsonElement other = debts.GetProperty("details").GetProperty("atAnotherPayment");
+
         using (Assert.Multiple())
         {
             await Assert.That(other.GetProperty("monthlyPayment").GetDecimal()).IsEqualTo(250m);
@@ -118,6 +126,7 @@ public class DebtToolsTests : AiToolTestBase
             StartingBalance = 200_000m, Forecast = new DebtForecast(), IsMortgage = true,
             DealEndsOn = new DateOnly(2027, 3, 31)
         };
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { mortgage }.ToAsyncEnumerable());
 
         // Act

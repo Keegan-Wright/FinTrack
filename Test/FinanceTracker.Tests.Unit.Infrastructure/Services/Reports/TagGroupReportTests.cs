@@ -34,10 +34,12 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("parking", "main", Transaction(-5m, January20)));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert
         TagGroupReportMonth january = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(report.HasGroupedTags).IsTrue();
@@ -67,10 +69,12 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransfer("from-savings"));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert, moving money between their own accounts isn't spending or money in
         TagGroupReportMonth january = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(january.Savings).IsEqualTo(300m);
@@ -88,13 +92,16 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
                 Transaction(-100m, January15) with { IsPending = false }))
             .Do(s => s.TransactionScenario.WithCustomClassification("shop", "want"));
+
         await SplitAsync("shop", (-60m, "need"), (-25m, "want"), (-15m, null));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert, the whole transaction's own tag doesn't count once it's split
         TagGroupReportMonth january = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(january.Needs).IsEqualTo(60m);
@@ -113,10 +120,12 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithCustomClassification("shop", "need"));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert
         TagGroupReportMonth january = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(january.Needs).IsEqualTo(40m);
@@ -137,10 +146,12 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithCustomClassification("big-refund", "want"));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert
         TagGroupReportMonth january = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(january.Needs).IsEqualTo(30m);
@@ -157,13 +168,15 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("march", "main", Transaction(-20m, March3)));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(report.Months.Select(static x => (x.MonthNumber, x.Other)))
                 .IsEquivalentTo([(1, 10m), (2, 0m), (3, 20m)], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(report.Months[1].Start).IsEqualTo(new DateOnly(2025, 2, 1));
         }
     }
@@ -178,7 +191,8 @@ public class TagGroupReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithCustomClassification("flights", "holiday"));
 
         // Act
-        TagGroupReport report = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport report =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
         // Assert
         using (Assert.Multiple())
@@ -195,7 +209,9 @@ public class TagGroupReportTests : InfrastructureTestBase
         await SeedAccountAsync();
 
         // Act
-        TagGroupReport before = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+        TagGroupReport before =
+            await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
+
         await ChangeSplitAsync(70, 20, 10);
         TagGroupReport after = await BuildSubject().GetTagGroupReportAsync(new FilterTransactions(), CancellationToken);
 
@@ -230,13 +246,16 @@ public class TagGroupReportTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[transactionName];
         BankTransaction transaction = await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
+
         List<Guid> tagIds = parts.Select(x => x.Tag).OfType<string>()
             .Select(x => Scenario.ClassificationMappings[x]).ToList();
+
         List<CustomClassification> tags = await context.CustomClassifications.Where(x => tagIds.Contains(x.Id))
             .ToListAsync(CancellationToken);
 
         transaction.Split(parts.Select(x => new TransactionSplit(x.Amount,
             x.Tag is null ? null : Scenario.ClassificationMappings[x.Tag], null)).ToList(), tags, transaction.UserId);
+
         await context.SaveChangesAsync(CancellationToken);
     }
 

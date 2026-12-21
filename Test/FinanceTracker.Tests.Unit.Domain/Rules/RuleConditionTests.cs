@@ -68,8 +68,10 @@ public class RuleConditionTests
     public async Task Matches_Counterparty_LooksAtMerchantAndCounterpartyNames(string value, bool matches)
     {
         RuleCondition condition = new(RuleField.Counterparty, RuleOperator.Equals, value);
+
         BankTransaction byMerchant = Transaction(metadata: new TransactionMetadata(null, null, "Game Store",
             null, null));
+
         BankTransaction byCounterparty = Transaction(metadata: new TransactionMetadata(null, null, null,
             "Game Store", null));
 

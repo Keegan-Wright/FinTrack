@@ -37,6 +37,7 @@ internal static class JointAccountGaps
         ArgumentNullException.ThrowIfNull(joint);
 
         await UpdateGapAsync(context, joint, now, cancellationToken);
+
         if (joint.Gaps.Count == 0)
         {
             return [];
@@ -57,6 +58,7 @@ internal static class JointAccountGaps
         CancellationToken cancellationToken)
     {
         Guid shownId = joint.ShownAccountId;
+
         BankConnection connection = await (
                 from account in context.BankAccounts
                 join bankConnection in context.BankConnections on account.ConnectionId equals bankConnection.Id
@@ -66,11 +68,13 @@ internal static class JointAccountGaps
             .SingleAsync(cancellationToken);
 
         bool lapsed = HasLapsed(connection, now);
+
         if (lapsed && !joint.HasOpenGap)
         {
             List<BankTransaction> shown = await SettledAsync(context, shownId, from: null, cancellationToken);
             DateTime from = shown.Count > 0 ? shown.Max(static x => x.OccurredAt) : DateTime.MinValue;
             joint.OpenGap(from, now);
+
             return;
         }
 
@@ -80,9 +84,11 @@ internal static class JointAccountGaps
         }
 
         JointAccountGap open = joint.Gaps[^1];
+
         DateTime? syncedAt = await context.SyncLog.AsNoTracking()
             .Where(x => x.AccountId == shownId && x.Type == SyncType.Transactions && x.OccurredAt > open.OpenedAt)
             .MaxAsync(static x => (DateTime?)x.OccurredAt, cancellationToken);
+
         if (syncedAt is not { } synced)
         {
             return;
@@ -90,10 +96,12 @@ internal static class JointAccountGaps
 
         // Where its own transactions start again. What the bank wouldn't give back before then stays filled
         List<BankTransaction> since = await SettledAsync(context, shownId, open.From, cancellationToken);
+
         DateTime to = since.Where(x => x.OccurredAt > open.From)
             .Select(static x => x.OccurredAt)
             .DefaultIfEmpty(synced)
             .Min();
+
         if (to <= open.From)
         {
             to = synced;
@@ -103,7 +111,7 @@ internal static class JointAccountGaps
     }
 
     /// <summary>
-    /// Whether <paramref name="connection"/> can no longer sync: its consent has lapsed, or its syncs have been
+    /// Whether <paramref name="connection"/> can no longer sync. Its consent has lapsed, or its syncs have been
     /// failing for <see cref="FailingFor"/>.
     /// </summary>
     /// <param name="connection">The shown copy's connection.</param>
@@ -111,6 +119,7 @@ internal static class JointAccountGaps
     public static bool HasLapsed(BankConnection connection, DateTime now)
     {
         ArgumentNullException.ThrowIfNull(connection);
+
         if (connection.HasConsentLapsed(now))
         {
             return true;
@@ -135,22 +144,26 @@ internal static class JointAccountGaps
 
         List<BankTransaction> hidden = await TrackedAsync(context, joint.HiddenAccountId, from, cancellationToken);
         List<BankTransaction> shown = await TrackedAsync(context, joint.ShownAccountId, from, cancellationToken);
+
         Dictionary<Guid, BankTransaction> onShown = JointAccounts.SameTransactions(hidden, shown)
             .ToDictionary(static x => x.From.Id, static x => x.To);
 
         List<Guid> changed = [];
         List<BankTransaction> stoppedFilling = [];
         List<BankTransaction> tookOver = [];
+
         foreach (BankTransaction transaction in hidden)
         {
             bool wasFilling = transaction.FillsJointGap;
             bool fills = joint.InGap(transaction.OccurredAt) && !onShown.ContainsKey(transaction.Id);
+
             if (!transaction.MarkFillsJointGap(fills))
             {
                 continue;
             }
 
             changed.Add(transaction.Id);
+
             if (!wasFilling)
             {
                 continue;
@@ -158,6 +171,7 @@ internal static class JointAccountGaps
 
             // The shown copy has it now, so what was put on it while it filled in carries over
             stoppedFilling.Add(transaction);
+
             if (onShown.TryGetValue(transaction.Id, out BankTransaction? same))
             {
                 same.TakeAnnotationsFrom(transaction, withSplit: true);
@@ -168,6 +182,7 @@ internal static class JointAccountGaps
 
         List<BankTransaction> partners =
             await JointAccounts.ClearTransfersAsync(context, stoppedFilling, cancellationToken);
+
         changed.AddRange(partners.Select(static x => x.Id));
 
         if (tookOver.Count > 0)
@@ -229,12 +244,14 @@ internal static class JointAccountGaps
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(view);
+
         if (view.FillingAccounts.Count == 0)
         {
             return [];
         }
 
         IReadOnlyList<Guid> hiddenIds = view.FillingAccountIds;
+
         List<JointAccount> joints = await context.JointAccounts.AsNoTracking()
             .Where(x => hiddenIds.Contains(x.HiddenAccountId))
             .ToListAsync(cancellationToken);
@@ -243,7 +260,7 @@ internal static class JointAccountGaps
     }
 
     /// <summary>
-    /// The balance of each joint account in <paramref name="view"/> with an open gap, by shown copy: the hidden copy's,
+    /// The balance of each joint account in <paramref name="view"/> with an open gap, by shown copy. The hidden copy's,
     /// as the shown copy's has stopped updating.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -255,12 +272,14 @@ internal static class JointAccountGaps
         List<JointAccount> open = (await InViewAsync(context, view, cancellationToken))
             .Where(static x => x.HasOpenGap)
             .ToList();
+
         if (open.Count == 0)
         {
             return [];
         }
 
         List<Guid> hiddenIds = open.Select(static x => x.HiddenAccountId).ToList();
+
         Dictionary<Guid, AccountBalance?> balances = await context.BankAccounts.AsNoTracking()
             .Where(x => hiddenIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.Balance, cancellationToken);

@@ -131,6 +131,7 @@
         get
         {
             List<PastImport> copies = Copies;
+
             if (copies.Count == 0)
             {
                 return "No copies yet.";
@@ -138,6 +139,7 @@
 
             int transactions = copies.Sum(static x => x.TransactionCount);
             string accounts = copies.Count == 1 ? "1 account" : $"{copies.Count} accounts";
+
             return $"{transactions:n0} copied transactions in {accounts}.";
         }
     }

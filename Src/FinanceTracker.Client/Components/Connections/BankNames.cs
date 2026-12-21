@@ -14,6 +14,7 @@ public static class BankNames
     {
         string shorter = Plain(first);
         string longer = Plain(second);
+
         if (shorter.Length > longer.Length)
         {
             (shorter, longer) = (longer, shorter);

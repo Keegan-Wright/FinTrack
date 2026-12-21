@@ -24,6 +24,7 @@ public class CashFlowForecasterTests
         {
             await Assert.That(forecast.Days.Select(static x => x.On))
                 .IsEquivalentTo([Today, Today.AddDays(1), Today.AddDays(2)]);
+
             await Assert.That(forecast.Days.All(static x => x.Balance == 1000m)).IsTrue();
         }
     }
@@ -47,6 +48,7 @@ public class CashFlowForecasterTests
             await Assert.That(forecast.Days.Select(static x => x.Balance))
                 .IsEquivalentTo([1000m, 1000m, 200m, 200m, 2200m, 2200m],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(forecast.Days[2].Items.Single().Name).IsEqualTo("Rent");
         }
     }
@@ -62,6 +64,7 @@ public class CashFlowForecasterTests
 
         // Assert, the current account down, the card cleared, the total the same
         ForecastDay day = forecast.Days.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(day.AccountBalances[CurrentId]).IsEqualTo(600m);
@@ -120,6 +123,7 @@ public class CashFlowForecasterTests
         {
             await Assert.That(forecast.Days.Take(3).Select(static x => x.Items.Single().Amount))
                 .IsEquivalentTo([-33.33m, -33.33m, -33.34m], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(forecast.Days[^1].Balance).IsEqualTo(900m);
             await Assert.That(forecast.Days[^1].Items).IsEmpty();
         }
@@ -160,6 +164,7 @@ public class CashFlowForecasterTests
     {
         // Arrange, payday in 10 days, rent takes the current account to 200 on the 3rd day
         DateOnly payday = Today.AddDays(10);
+
         ForecastItem[] items =
         [
             new(Today.AddDays(2), CurrentId, -800m, "Rent", ForecastItemKind.Bill),

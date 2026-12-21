@@ -54,6 +54,7 @@ public class TransactionToolsTests : AiToolTestBase
     {
         // Arrange
         Returns([]);
+
         _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new TransactionTagFilter { Tag = "Restaurants" } }.ToAsyncEnumerable());
 
@@ -97,6 +98,7 @@ public class TransactionToolsTests : AiToolTestBase
     {
         // Arrange
         FilterTransactions? filter = null;
+
         _transactionsService.GetAllTransactionsAsync(Arg.Do<FilterTransactions>(x => filter = x),
                 Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Transaction>());
@@ -109,6 +111,7 @@ public class TransactionToolsTests : AiToolTestBase
         await Assert.That(filter!.SearchTerm).IsEqualTo("Coffee");
         await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(filter.ToDate).IsNull();
+
         await Assert.That(search.GetProperty("link").GetString())
             .IsEqualTo("/Transactions#from=2026-06-01&text=Coffee");
     }
@@ -154,6 +157,7 @@ public class TransactionToolsTests : AiToolTestBase
             BelongsToName = "Sam Example",
             ImportedFrom = new TransactionImportedFrom { ImportId = Guid.NewGuid(), FileName = "statement.csv" }
         };
+
         Returns([split]);
 
         // Act
@@ -198,6 +202,7 @@ public class TransactionToolsTests : AiToolTestBase
             {
                 State = TransferState.Transfer, DecidedBy = TransferDecidedBy.User, PartnerAccountName = "Savings"
             });
+
         Returns([transfer]);
 
         // Act

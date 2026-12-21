@@ -37,7 +37,9 @@ public sealed class OpenBankingApiClient : IOpenBankingService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.OpenBanking}/connections",
             addVendor, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<bool>(cancellationToken);
     }
 
@@ -58,6 +60,7 @@ public sealed class OpenBankingApiClient : IOpenBankingService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.OpenBanking}/connections/{connectionId}/sync", change, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -67,7 +70,9 @@ public sealed class OpenBankingApiClient : IOpenBankingService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.OpenBanking}/connections/{connectionId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<BankConnectionRemoved>(cancellationToken);
     }
 }

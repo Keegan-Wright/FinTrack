@@ -55,6 +55,7 @@ public class FluentValidationExtensionsTests
     {
         // Arrange
         var model = new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = -1 };
+
         Func<object, string, Task<IEnumerable<string>>> validate =
             _validator.ValidateValue(model, nameof(AddHouseholdMember.MonthlyIncome));
 

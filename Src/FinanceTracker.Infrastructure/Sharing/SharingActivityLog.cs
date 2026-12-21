@@ -40,6 +40,7 @@ public sealed class SharingActivityLog : ServiceBase<SharingActivityLog>, IShari
         List<SharingActivity> activities = await context.SharingActivities.OwnedBy(UserId).AsNoTracking()
             .Where(x => x.At >= since)
             .ToListAsync(cancellationToken);
+
         if (activities.Count == 0)
         {
             yield break;
@@ -85,11 +86,14 @@ public sealed class SharingActivityLog : ServiceBase<SharingActivityLog>, IShari
         List<ActivityGroup> groups, CancellationToken cancellationToken)
     {
         Dictionary<Guid, string> names = [];
+
         foreach (IGrouping<SharedThing, ActivityGroup> byThing in groups
+
                      .Where(static x => x.ThingIds.Count == 1 && x.Key.Change != SharedChange.Removed)
                      .GroupBy(static x => x.Key.Thing))
         {
             List<Guid> ids = byThing.Select(static x => x.ThingIds[0]).Distinct().ToList();
+
             foreach ((Guid id, string name) in await NamesOfAsync(context, byThing.Key, ids, cancellationToken))
             {
                 names[id] = name;
@@ -115,36 +119,47 @@ public sealed class SharingActivityLog : ServiceBase<SharingActivityLog>, IShari
             case SharedThing.Transaction:
                 return (await context.BankTransactions.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Description));
+
             case SharedThing.Account:
                 return (await context.BankAccounts.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.DisplayName));
+
             case SharedThing.Tag:
                 return (await context.CustomClassifications.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Tag));
+
             case SharedThing.Bill:
                 return (await context.Bills.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.Debt:
                 return (await context.Debts.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.Rule:
                 return (await context.Rules.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.Budget:
                 return (await context.Budgets.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.SavingsGoal:
                 return (await context.SavingsGoals.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.CalendarEvent:
                 return (await context.CalendarEvents.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Title));
+
             case SharedThing.SavedView:
                 return (await context.SavedViews.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.Asset:
                 return (await context.Assets.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));
+
             case SharedThing.Renewal:
                 return (await context.Renewals.AsNoTracking().Where(x => ids.Contains(x.Id))
                     .ToListAsync(cancellationToken)).ConvertAll(static x => (x.Id, x.Name));

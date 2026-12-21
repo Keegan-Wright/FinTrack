@@ -32,6 +32,7 @@ public static class PayText
     public static string Label(Income income)
     {
         ArgumentNullException.ThrowIfNull(income);
+
         return $"{income.Name} · {CurrencyFormatter.Format(income.Amount)} into {income.AccountName}";
     }
 
@@ -43,6 +44,7 @@ public static class PayText
     public static string Period(DateOnly start, DateOnly end)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
+
         if (start.Year == end.Year)
         {
             return $"{start.ToString("d MMM", culture)} – {end.ToString("d MMM", culture)}";
@@ -62,6 +64,7 @@ public static class PayText
     public static string? MonthCaption(YourPay? pay, DateOnly start, DateOnly end, bool ended)
     {
         List<string> parts = [];
+
         if (pay is { FollowsPay: true })
         {
             parts.Add(Period(start, end));
@@ -87,6 +90,7 @@ public static class PayText
     public static string Ordinal(int day)
     {
         int lastTwo = day % 100;
+
         if (lastTwo is >= 11 and <= 13)
         {
             return $"{day}th";
@@ -99,6 +103,7 @@ public static class PayText
             3 => "rd",
             _ => "th"
         };
+
         return $"{day}{suffix}";
     }
 }

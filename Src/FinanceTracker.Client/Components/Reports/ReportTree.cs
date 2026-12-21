@@ -9,7 +9,8 @@ using FinanceTracker.Contracts.Transactions;
 namespace FinanceTracker.Client.Components.Reports;
 
 /// <summary>
-/// Maps the server's reports onto <see cref="ReportNode"/> trees, all time down to days. Months and days without transactions are filled in with zeros.
+/// Maps the server's reports onto <see cref="ReportNode"/> trees, all time down to days. Months and days without
+/// transactions are filled in with zeros.
 /// </summary>
 public static class ReportTree
 {

@@ -79,6 +79,7 @@ public static class PaydayAllocationText
     public static string AccountName(YourPaydayAllocation allocation)
     {
         ArgumentNullException.ThrowIfNull(allocation);
+
         if (allocation.IsAccountMissing || string.IsNullOrEmpty(allocation.AccountName))
         {
             return "an account that's gone";
@@ -94,6 +95,7 @@ public static class PaydayAllocationText
     public static string FromAccountName(YourPaydayAllocation allocation)
     {
         ArgumentNullException.ThrowIfNull(allocation);
+
         if (string.IsNullOrEmpty(allocation.FromAccountName))
         {
             return "an account that's gone";
@@ -111,6 +113,7 @@ public static class PaydayAllocationText
     {
         ArgumentNullException.ThrowIfNull(payday);
         string day = payday.PayDay.ToString("d MMMM", CultureInfo.CurrentCulture);
+
         if (payday.IsExpected)
         {
             return $"Payday {day} · {CurrencyFormatter.Format(payday.Amount)} expected";
@@ -123,7 +126,8 @@ public static class PaydayAllocationText
     /// Where a line's money goes, e.g. <c>Stays in Current account</c> or <c>To Holiday saver</c>.
     /// </summary>
     /// <param name="destination">Where it goes.</param>
-    /// <param name="destinationAccountName">The account it goes to, for <see cref="AllocationDestination.Account"/>.</param>
+    /// <param name="destinationAccountName">The account it goes to, for
+    /// <see cref="AllocationDestination.Account"/>.</param>
     /// <param name="accountName">The account the money arrives in.</param>
     public static string Destination(AllocationDestination destination, string? destinationAccountName,
         string accountName)
@@ -152,6 +156,7 @@ public static class PaydayAllocationText
     public static string? AmountSetting(PaydayAllocationLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+
         switch (line.Amount)
         {
             case AllocationAmount.Fixed:
@@ -170,6 +175,7 @@ public static class PaydayAllocationText
     public static string Missing(AllocationLineKind kind)
     {
         string what = KindName(kind).ToLower(CultureInfo.CurrentCulture);
+
         return $"This {what} is gone, deleted or no longer shared. Change the line or remove it.";
     }
 
@@ -180,6 +186,7 @@ public static class PaydayAllocationText
     public static decimal Assigned(AllocatedPayday payday)
     {
         ArgumentNullException.ThrowIfNull(payday);
+
         return payday.Lines.Where(static x => x.Kind != AllocationLineKind.Remainder).Sum(static x => x.Given);
     }
 
@@ -192,6 +199,7 @@ public static class PaydayAllocationText
     {
         ArgumentNullException.ThrowIfNull(payday);
         string comingIn = $"{CurrencyFormatter.Format(payday.Amount)} coming in this payday";
+
         if (payday.ShortBy > 0)
         {
             return $"{comingIn}, {CurrencyFormatter.Format(payday.ShortBy)} short of what your lines ask.";
@@ -199,12 +207,14 @@ public static class PaydayAllocationText
 
         decimal assigned = Assigned(payday);
         decimal left = payday.Amount - assigned;
+
         if (left <= 0)
         {
             return $"{comingIn}, all of it assigned.";
         }
 
-        return $"{comingIn}, {CurrencyFormatter.Format(assigned)} assigned, {CurrencyFormatter.Format(left)} left to assign.";
+        return $"{comingIn}, {CurrencyFormatter.Format(assigned)} assigned, " +
+               $"{CurrencyFormatter.Format(left)} left to assign.";
     }
 
     /// <summary>
@@ -215,6 +225,7 @@ public static class PaydayAllocationText
     {
         ArgumentNullException.ThrowIfNull(line);
         string day = string.Empty;
+
         if (line.DoneOn is { } doneOn)
         {
             day = $" on {doneOn.ToString("d MMM", CultureInfo.CurrentCulture)}";
@@ -235,6 +246,7 @@ public static class PaydayAllocationText
     public static bool IsDone(AllocatedPaydayLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+
         return line.Progress is AllocationLineProgress.Seen or AllocationLineProgress.ByHand;
     }
 
@@ -246,6 +258,7 @@ public static class PaydayAllocationText
     {
         ArgumentNullException.ThrowIfNull(payday);
         int waiting = payday.Lines.Count(static x => x.Progress == AllocationLineProgress.Waiting);
+
         return waiting switch
         {
             0 => "All moved",

@@ -93,7 +93,9 @@ else
                 @if (renewal.BillId is not null)
                 {
                     <dt>Paid by</dt>
-                    <dd><MudLink Href="Bills" Typo="Typo.body2">@(renewal.BillName ?? "A bill you can't see")</MudLink></dd>
+                    <dd>
+                        <MudLink Href="Bills" Typo="Typo.body2">@(renewal.BillName ?? "A bill you can't see")</MudLink>
+                    </dd>
                 }
                 @if (renewal.AssetId is { } assetId)
                 {

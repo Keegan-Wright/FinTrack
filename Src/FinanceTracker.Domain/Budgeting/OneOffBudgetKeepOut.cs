@@ -4,8 +4,8 @@ namespace FinanceTracker.Domain.Budgeting;
 
 /// <summary>
 /// What the one-off budgets that keep their spending out of monthly budgets take out of a monthly budget, see
-/// <see cref="OneOffBudgetDetails.KeepsOutOfMonthly"/>. A one-off covering a transaction on a day it counts takes all of
-/// it, or only the parts carrying its tags when the transaction is split and the one-off has tags.
+/// <see cref="OneOffBudgetDetails.KeepsOutOfMonthly"/>. A one-off covering a transaction on a day it counts takes all
+/// of it, or only the parts carrying its tags when the transaction is split and the one-off has tags.
 /// </summary>
 public sealed class OneOffBudgetKeepOut
 {
@@ -40,6 +40,7 @@ public sealed class OneOffBudgetKeepOut
         ArgumentNullException.ThrowIfNull(transaction);
 
         decimal amount = monthly.AmountOf(transaction, countsOnAccountId);
+
         if (amount == 0)
         {
             return 0;
@@ -48,6 +49,7 @@ public sealed class OneOffBudgetKeepOut
         List<Budget> covering = _keepingOut
             .Where(x => x.CountsOn(day) && x.Covers(transaction, countsOnAccountId))
             .ToList();
+
         if (covering.Count == 0)
         {
             return amount;
@@ -60,6 +62,7 @@ public sealed class OneOffBudgetKeepOut
 
         // Only the parts carrying one of their tags go, and of those only what the monthly budget counted
         HashSet<Guid> keptTags = covering.SelectMany(static x => x.TagIds).ToHashSet();
+
         if (monthly.TagIds.Count > 0)
         {
             keptTags.IntersectWith(monthly.TagIds);

@@ -8,7 +8,7 @@ namespace FinanceTracker.Contracts.Calendar;
 public class CalendarTransactionItem
 {
     /// <summary>
-    /// Signed in the account's currency: negative is money out, positive is money in.
+    /// Signed in the account's currency. Negative is money out, positive is money in.
     /// </summary>
     [Description("Amount of the scheduled transaction")]
     public required decimal Amount { get; init; }

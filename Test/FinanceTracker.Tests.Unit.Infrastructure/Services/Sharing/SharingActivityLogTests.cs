@@ -87,6 +87,7 @@ public class SharingActivityLogTests : InfrastructureTestBase
     {
         CalendarEvent calendarEvent = new(OwnerId, title, Today, EventRecurrence.None);
         context.CalendarEvents.Add(calendarEvent);
+
         context.RecordSharedChange(Scenario.UserMappings[Actor], calendarEvent, SharedThing.CalendarEvent,
             SharedChange.Changed);
     }

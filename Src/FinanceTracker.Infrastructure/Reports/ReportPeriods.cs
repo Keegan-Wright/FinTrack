@@ -19,11 +19,14 @@ internal static class ReportPeriods
         List<PlacedAmount> placed = amounts.Select(x => Place(x, calendar, timeZone)).ToList();
 
         List<ReportYear> years = [];
+
         IEnumerable<IGrouping<int, PlacedAmount>> byYear =
             placed.GroupBy(static x => x.Period.Year).OrderBy(static x => x.Key);
+
         foreach (IGrouping<int, PlacedAmount> year in byYear)
         {
             List<ReportMonth> months = [];
+
             for (int month = 1; month <= 12; month++)
             {
                 List<PlacedAmount> inMonth = InMonth(year, month);
@@ -45,6 +48,7 @@ internal static class ReportPeriods
     private static PlacedAmount Place(ReportAmount amount, PayCalendar calendar, TimeZoneInfo timeZone)
     {
         DateOnly day = amount.OccurredAt.LocalDayIn(timeZone);
+
         return new PlacedAmount(amount, day, calendar.Containing(day));
     }
 

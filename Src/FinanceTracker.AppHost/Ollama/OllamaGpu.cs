@@ -16,6 +16,7 @@ internal static class OllamaGpu
     public static OllamaGpuVendor? Choose(string? setting)
     {
         string choice = setting?.Trim().ToUpperInvariant() ?? "AUTO";
+
         if (choice == "NONE")
         {
             return null;
@@ -35,9 +36,9 @@ internal static class OllamaGpu
     }
 
     /// <summary>
-    /// Whether this machine has an NVIDIA card. On Linux its driver's device, on Windows its tool, which the driver puts
-    /// in the system folder whether or not it's on the PATH. Docker also needs the NVIDIA Container Toolkit on Linux,
-    /// or Docker Desktop's WSL 2 engine on Windows, set <c>Ollama:Gpu</c> to <c>none</c> without it.
+    /// Whether this machine has an NVIDIA card. On Linux its driver's device, on Windows its tool, which the driver
+    /// puts in the system folder whether or not it's on the PATH. Docker also needs the NVIDIA Container Toolkit on
+    /// Linux, or Docker Desktop's WSL 2 engine on Windows, set <c>Ollama:Gpu</c> to <c>none</c> without it.
     /// </summary>
     private static bool HasNvidia() =>
         File.Exists("/dev/nvidia0")

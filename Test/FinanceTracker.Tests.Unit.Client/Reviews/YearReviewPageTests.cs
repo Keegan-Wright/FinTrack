@@ -94,6 +94,7 @@ public class YearReviewPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+
         await _exportsService.Received(1).WriteYearReviewAsync(2026, true, Arg.Any<Stream>(),
             Arg.Any<CancellationToken>());
     }
@@ -122,6 +123,7 @@ public class YearReviewPageTests : ComponentTestBase
     private static YearInReview Year(int year, bool taxYear)
     {
         DateOnly start = taxYear ? new DateOnly(year, 4, 6) : new DateOnly(year, 1, 1);
+
         return new YearInReview
         {
             Start = start,

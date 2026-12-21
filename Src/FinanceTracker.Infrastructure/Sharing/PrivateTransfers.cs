@@ -34,7 +34,7 @@ public static class PrivateTransfers
     {
         /// <summary>
         /// Whether <paramref name="transaction"/> is on an account shared with the user, and is, or may be, a transfer
-        /// with an account they can't see: one its owner keeps private, or someone else's. Not one of the user's own,
+        /// with an account they can't see. One its owner keeps private, or someone else's. Not one of the user's own,
         /// money they moved into the shared account themselves. See <see cref="IsPossiblePrivateTransfer"/> for one
         /// whose other half isn't known.
         /// </summary>
@@ -42,6 +42,7 @@ public static class PrivateTransfers
         public bool IsPrivateTransfer(ITransactionFacts transaction)
         {
             ArgumentNullException.ThrowIfNull(transaction);
+
             if (SharedTransfer(view, transaction) is not { PartnerAccountId: { } partnerAccountId })
             {
                 return false;
@@ -60,6 +61,7 @@ public static class PrivateTransfers
         public bool IsPossiblePrivateTransfer(ITransactionFacts transaction)
         {
             ArgumentNullException.ThrowIfNull(transaction);
+
             if (SharedTransfer(view, transaction) is not { PartnerAccountId: null, PartnerHouseholdMemberId: null })
             {
                 return false;
@@ -76,6 +78,7 @@ public static class PrivateTransfers
         public string DescriptionOf(ITransactionFacts transaction)
         {
             bool moneyOut = transaction.Amount < 0;
+
             if (view.IsPrivateTransfer(transaction))
             {
                 return moneyOut ? ToPrivateAccount : FromPrivateAccount;
@@ -101,6 +104,7 @@ public static class PrivateTransfers
     {
         bool othersFillingCopy = transaction.UserId != view.UserId &&
                                  view.FillingAccounts.ContainsKey(transaction.AccountId);
+
         if (!view.IsShared(transaction.AccountId) && !othersFillingCopy)
         {
             return null;

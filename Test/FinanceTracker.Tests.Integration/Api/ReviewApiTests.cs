@@ -16,6 +16,7 @@ public class ReviewApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
         DateTime spentAt = DateTime.UtcNow.AddMinutes(-5);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("mine", "main",
@@ -30,6 +31,7 @@ public class ReviewApiTests : IntegrationTestBase
                 {
                     Description = "THEIR SHOP", Type = TransactionType.Debit, Amount = -900m, OccurredAt = spentAt
                 }));
+
         IReviewService reviewService = ApiFor(user).Get<IReviewService>();
         DateTime now = DateTime.Now;
 

@@ -70,6 +70,7 @@ public sealed class LeakedThinkingTests : IDisposable
     private async Task<List<string>> AskAsync(bool? think, string parts)
     {
         string[] texts = parts.Split('|');
+
         _ollama.Answer("/api/chat", string.Join('\n', texts.Select((x, i) => JsonSerializer.Serialize(new
         {
             model = "any",
@@ -78,8 +79,10 @@ public sealed class LeakedThinkingTests : IDisposable
             done = i == texts.Length - 1,
             done_reason = "stop"
         }))));
+
         using IChatClient client = _ollama.Provider().CreateChatClient("any", think);
         List<string> received = [];
+
         await foreach (ChatResponseUpdate update in client.GetStreamingResponseAsync("Hi",
                            cancellationToken: CancellationToken))
         {

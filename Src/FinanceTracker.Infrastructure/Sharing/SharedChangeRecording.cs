@@ -22,6 +22,7 @@ public static class SharedChangeRecording
         public void RecordSharedChange(Guid actorId, AggregateRoot thing, SharedThing kind, SharedChange change)
         {
             ArgumentNullException.ThrowIfNull(thing);
+
             if (thing.UserId == actorId)
             {
                 return;

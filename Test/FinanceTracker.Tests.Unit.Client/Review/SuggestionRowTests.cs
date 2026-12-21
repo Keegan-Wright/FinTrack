@@ -33,6 +33,7 @@ public class SuggestionRowTests : ComponentTestBase
     {
         // Arrange
         bool? chosen = null;
+
         IRenderedComponent<SuggestionRow> cut = Render<SuggestionRow>(p => p
             .Add(x => x.Suggestion, Suggestion())
             .Add(x => x.Today, new DateOnly(2026, 10, 30))

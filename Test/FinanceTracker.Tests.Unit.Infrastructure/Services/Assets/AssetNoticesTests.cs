@@ -55,10 +55,13 @@ public class AssetNoticesTests : InfrastructureTestBase
     private async Task<Asset> AddAsync(string name, DateOnly valuedOn, int? remindEveryMonths)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Asset asset = new(Scenario.UserMappings[Username], name, AssetKind.Pension, 40_000m, valuedOn,
             remindEveryMonths);
+
         context.Assets.Add(asset);
         await context.SaveChangesAsync(CancellationToken);
+
         return asset;
     }
 

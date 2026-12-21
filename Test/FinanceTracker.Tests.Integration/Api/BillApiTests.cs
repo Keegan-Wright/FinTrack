@@ -21,8 +21,10 @@ public class BillApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         DateTime now = DateTime.Now;
         DateOnly paidOn = DateOnly.FromDateTime(now).AddDays(-1);
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main", Paid("STREAMCO", -9.99m, paidOn)));
+
         IBillsService service = ApiFor(user).Get<IBillsService>();
 
         // Act
@@ -66,10 +68,12 @@ public class BillApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.BillScenario.WithBill("rent", user.Username, "main", static (userId, accountId) =>
                 new DomainBill(userId, accountId, "Rent", "Landlord", DomainBillFrequency.Monthly, 650m,
                     new DateOnly(2026, 1, 15), DomainBillSource.StandingOrder, Guid.NewGuid())));
+
         IBillsService service = ApiFor(user).Get<IBillsService>();
 
         // Act & Assert
@@ -83,8 +87,10 @@ public class BillApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         await SeedAccountAsync(owner, "main")
             .Do(s => s.BillScenario.WithBill("streaming", owner.Username, "main"));
+
         IBillsService service = ApiFor(other).Get<IBillsService>();
 
         // Act & Assert
@@ -98,6 +104,7 @@ public class BillApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.TransactionScenario.WithTransaction("first", "main", Paid("STREAMCO", -9.99m,
                 today.AddMonths(-2))))
@@ -106,18 +113,22 @@ public class BillApiTests : IntegrationTestBase
             .Do(s => s.TransactionScenario.WithTransaction("third", "main", Paid("STREAMCO", -9.99m, today)))
             .Do(s => s.BillScenario.WithSuggestion("streaming", user.Username, "main", "Streamco", 9.99m,
                 today.AddMonths(-2), today, "first", "second", "third"));
+
         IBillsService service = ApiFor(user).Get<IBillsService>();
 
         // Act
         List<BillSuggestion> waiting = await service.GetSuggestionsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         Bill bill = await service.ConfirmSuggestionAsync(waiting.Single().Id, CancellationToken);
         int countAfter = await service.GetSuggestionCountAsync(CancellationToken);
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         int paying = await context.BankTransactions.CountAsync(x => x.BillPayment!.BillId == bill.Id,
             CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(waiting.Single().Payments).Count().IsEqualTo(3);
@@ -133,6 +144,7 @@ public class BillApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.TransactionScenario.WithTransaction("first", "main", Paid("STREAMCO", -9.99m,
                 today.AddMonths(-2))))
@@ -145,6 +157,7 @@ public class BillApiTests : IntegrationTestBase
                 new FinanceTracker.Domain.Bills.Bill(userId, accountId, "Streaming", "Streamco",
                     FinanceTracker.Domain.Bills.BillFrequency.Monthly, 9.99m, today.AddMonths(-3),
                     FinanceTracker.Domain.Bills.BillSource.Manual)));
+
         IBillsService service = ApiFor(user).Get<IBillsService>();
 
         // Act
@@ -166,20 +179,25 @@ public class BillApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         await SeedAccountAsync(user, "main");
         IBillsService service = ApiFor(user).Get<IBillsService>();
+
         Bill added = await service.AddBillAsync(Streaming(Scenario.AccountMappings["main"],
             new DateOnly(2026, 1, 12)), CancellationToken);
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string storedPayee = await context.Database
             .SqlQueryRaw<string>("SELECT \"Payee\" AS \"Value\" FROM \"Bills\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedAmounts = await context.Database
             .SqlQueryRaw<string>("SELECT \"Amounts\"::text AS \"Value\" FROM \"Bills\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedFrequency = await context.Database
             .SqlQueryRaw<string>("SELECT \"Frequency\" AS \"Value\" FROM \"Bills\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         DomainBill loaded = await context.Bills.SingleAsync(x => x.Id == added.Id, CancellationToken);
 
         // Assert

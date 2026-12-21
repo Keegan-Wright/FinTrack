@@ -23,6 +23,7 @@ public abstract class McpTestBase : IntegrationTestBase
     protected async Task<SignedInUser> RegisterUserAsync(bool aiOn, DateTimeOffset? at = null)
     {
         SignedInUser user = await RegisterUserAsync(at: at);
+
         if (aiOn)
         {
             await Ai(user).ChangeOptInAsync(new ChangeAiOptIn { OptedIn = true }, CancellationToken);
@@ -48,6 +49,7 @@ public abstract class McpTestBase : IntegrationTestBase
     protected async Task<McpClient> ConnectAsync(string token, TimeSpan clockOffset = default)
     {
         Dictionary<string, string> headers = new() { ["Authorization"] = $"Bearer {token}" };
+
         if (clockOffset != TimeSpan.Zero)
         {
             headers["Cookie"] =
@@ -60,6 +62,7 @@ public abstract class McpTestBase : IntegrationTestBase
             TransportMode = HttpTransportMode.StreamableHttp,
             AdditionalHeaders = headers
         };
+
         HttpClient http = new(new HttpClientHandler
         {
             // The clock's cookie is sent as a header
@@ -67,7 +70,9 @@ public abstract class McpTestBase : IntegrationTestBase
             // The app is served with the local ASP.NET development certificate, which may not be trusted
             ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
         });
+
         HttpClientTransport transport = new(options, http, ownsHttpClient: true);
+
         return await McpClient.CreateAsync(transport, cancellationToken: CancellationToken);
     }
 
@@ -79,9 +84,12 @@ public abstract class McpTestBase : IntegrationTestBase
     {
         IssuedToken issued = PersonalAccessTokenFormat.Issue();
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         context.PersonalAccessTokens.Add(new PersonalAccessToken(user.UserId, "Placeholder AI client",
             issued.LookupId, issued.SecretHash, expiresAt: null, scope));
+
         await context.SaveChangesAsync(CancellationToken);
+
         return issued.Token;
     }
 }

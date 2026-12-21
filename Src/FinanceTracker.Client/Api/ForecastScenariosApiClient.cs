@@ -30,7 +30,9 @@ public sealed class ForecastScenariosApiClient : IForecastScenariosService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.ForecastScenarios, scenario,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<ForecastScenario>(cancellationToken);
     }
 
@@ -40,7 +42,9 @@ public sealed class ForecastScenariosApiClient : IForecastScenariosService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.ForecastScenarios}/{id}",
             scenario, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<ForecastScenario>(cancellationToken);
     }
 
@@ -49,6 +53,7 @@ public sealed class ForecastScenariosApiClient : IForecastScenariosService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.ForecastScenarios}/{id}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 }

@@ -74,6 +74,7 @@ public class ReadReceiptsAsyncTests : AiServiceTestBase
         // Arrange
         _userScopes.Readers[_sam].ReadUnreadAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("The file's gone"));
+
         _userScopes.Readers[_jo].ReadUnreadAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("The file's gone"));
 

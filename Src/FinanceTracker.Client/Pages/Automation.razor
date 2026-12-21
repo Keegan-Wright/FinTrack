@@ -1,5 +1,5 @@
 @page "/Automation"
-@* The background jobs (IAutomationService): how each is doing, its runs, running a scheduled job now and editing its
+@* The background jobs (IAutomationService). How each is doing, its runs, running a scheduled job now and editing its
    schedule and retries. The jobs run for every user, so only admins can see them. Keeps up as jobs start and finish,
    through the sync hub and by checking every few seconds while one runs. *@
 @using FinanceTracker.Client.Components.Automation
@@ -68,6 +68,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (!firstRender)
         {
             return;
@@ -88,6 +89,7 @@
         {
             IDisposable subscription = await SyncNotifications.SubscribeToJobsAsync(
                 _ => InvokeAsync(RefreshAsync), PageCancellation);
+
             PageCancellation.Register(subscription.Dispose);
         }
         catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
@@ -120,6 +122,7 @@
     private async Task CheckWhileRunningAsync()
     {
         using PeriodicTimer timer = new(RunningCheckInterval, TimeProvider);
+
         try
         {
             while (await timer.WaitForNextTickAsync(PageCancellation))
@@ -147,6 +150,7 @@
         }
 
         _refreshing = true;
+
         try
         {
             Jobs = await LoadJobsAsync(PageCancellation);
@@ -192,8 +196,10 @@
     private async Task RunNowAsync(AutomationJobSummary job)
     {
         string name = AutomationText.JobName(job.Function);
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Run {name} now?",
             "It runs for every user, on top of its schedule.", yesText: "Run now", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -237,6 +243,7 @@
         var dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
+
             return;
 
         try

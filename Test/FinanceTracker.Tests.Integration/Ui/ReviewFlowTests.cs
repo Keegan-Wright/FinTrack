@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// The two review pages, empty and with something to decide, and deciding it: transfers FinTrack isn't sure of, and
+/// The two review pages, empty and with something to decide, and deciding it. Transfers FinTrack isn't sure of, and
 /// repeat payments that might be subscriptions.
 /// </summary>
 [ParallelLimiter<UiParallelLimit>]
@@ -44,13 +44,17 @@ public class ReviewFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.Locator(".ft-page-header")).ToContainTextAsync("1 to review");
         ILocator row = page.Locator(".ft-review");
+
         using (Assert.Multiple())
         {
             await Assert.That(await row.CountAsync()).IsEqualTo(1);
+
             await Assert.That(await row.InnerTextAsync()).Contains(SeededUser.ToReview)
                 .And.Contains(SeededUser.Current);
+
             await Assert.That(await row.GetByRole(AriaRole.Button).AllInnerTextsAsync())
                 .IsEquivalentTo(["It's a transfer", "Not a transfer"]);
+
             await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();
         }
@@ -79,10 +83,12 @@ public class ReviewFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText(TransfersCaughtUp)).ToBeVisibleAsync();
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
+
         ILocator transaction = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions
         {
             HasText = SeededUser.ToReview
         });
+
         await Assertions.Expect(transaction.Locator(".ft-transfer-chip")).ToHaveTextAsync(chip);
         await Assert.That(BrowserErrors).IsEmpty();
     }
@@ -101,11 +107,14 @@ public class ReviewFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.Locator(".ft-page-header")).ToContainTextAsync("1 to review");
         ILocator row = page.Locator(".ft-list__row").Filter(new LocatorFilterOptions { HasText = SeededUser.Phone });
+
         using (Assert.Multiple())
         {
             await Assert.That(await row.CountAsync()).IsEqualTo(1);
+
             await Assert.That(await row.GetByRole(AriaRole.Button).AllInnerTextsAsync())
                 .IsEquivalentTo(["It's a bill", "Not a bill"]);
+
             await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();
         }

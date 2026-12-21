@@ -25,7 +25,9 @@ public sealed class AiModelSettingsApiClient : IAiModelSettingsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync(AiRoutes.ModelSettings, settings, AiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return (await response.Content.ReadFromJsonAsync<AiModelSettings>(AiJson.Options, cancellationToken))!;
     }
 }

@@ -31,29 +31,44 @@ public class EmptyResultTests : AiToolTestBase
     public EmptyResultTests()
     {
         ITransactionsService transactions = Substitute.For<ITransactionsService>();
+
         transactions.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Transaction>());
+
         IReportService reports = Substitute.For<IReportService>();
+
         reports.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
         reports.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInCategoryReport>());
+
         reports.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInAccountReport>());
+
         reports.GetPlacesAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>()).Returns(new PlacesReport());
+
         reports.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new InflationReport { From = new DateOnly(2026, 4, 1), To = new DateOnly(2026, 4, 30) });
+
         reports.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new SpendingCalendar());
+
         IBillsService bills = Substitute.For<IBillsService>();
+
         bills.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview { Month = new DateOnly(2026, 5, 1) });
+
         IDashboardService dashboard = Substitute.For<IDashboardService>();
+
         dashboard.GetUpcomingPaymentsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<UpcomingPayment>());
+
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
+
         budgets.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview { Month = new DateOnly(2026, 5, 1) });
+
         budgets.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
         budgets.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Budget>());
         IDebtsService debts = Substitute.For<IDebtsService>();
@@ -92,8 +107,10 @@ public class EmptyResultTests : AiToolTestBase
         settleUp.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<SettleUpPerson>());
         Services.AddSingleton(settleUp);
         IUnusualActivityReader unusual = Substitute.For<IUnusualActivityReader>();
+
         unusual.GetUnusualAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(new List<UnusualPayment>());
+
         Services.AddSingleton(unusual);
     }
 
@@ -149,6 +166,7 @@ public class EmptyResultTests : AiToolTestBase
         {
             await Assert.That(result.GetProperty("first").GetProperty("note").GetString()).Contains("No transactions");
             await Assert.That(result.GetProperty("second").GetProperty("note").GetString()).Contains("No transactions");
+
             await Assert.That(result.GetProperty("link").GetString())
                 .IsEqualTo("/Reports#from=2026-04-01&to=2026-05-31");
         }

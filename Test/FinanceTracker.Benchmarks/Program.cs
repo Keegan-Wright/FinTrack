@@ -3,8 +3,8 @@
 //
 //   dotnet run -c Release --project Test/FinanceTracker.Benchmarks -- --filter '*'
 //
-// FINTRACK_PERF_TRANSACTIONS sets the history's size, as for the page benchmark. Anything after -- is BenchmarkDotNet's,
-// e.g. --filter '*Budget*' for one class or --job short for a quick look.
+// FINTRACK_PERF_TRANSACTIONS sets the history's size, as for the page benchmark. Anything after -- is
+// BenchmarkDotNet's, e.g. --filter '*Budget*' for one class or --job short for a quick look.
 
 using BenchmarkDotNet.Running;
 using FinanceTracker.Benchmarks;

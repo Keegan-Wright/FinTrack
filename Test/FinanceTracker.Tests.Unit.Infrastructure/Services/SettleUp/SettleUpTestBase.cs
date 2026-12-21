@@ -91,8 +91,10 @@ public abstract class SettleUpTestBase : InfrastructureTestBase
         Guid id = Scenario.TransactionMappings[name];
         BankTransaction transaction = await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
         decimal half = transaction.Amount / 2;
+
         transaction.Split([new TransactionSplit(half, null, null), new TransactionSplit(half, null, null, memberId)],
             [], transaction.UserId);
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -133,6 +135,7 @@ public abstract class SettleUpTestBase : InfrastructureTestBase
         context.HouseholdMembers.Add(pat);
 
         await context.SaveChangesAsync(CancellationToken);
+
         return pat.Id;
     }
 }

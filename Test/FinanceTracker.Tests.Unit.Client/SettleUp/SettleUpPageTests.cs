@@ -41,8 +41,10 @@ public class SettleUpPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         SettleUpPerson sam = SettleUpTextTests.Person(20m,
             entries: [SettleUpTextTests.Entry(SettleUpEntryKind.YouShared, 20m)]);
+
         _settleUpService.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { sam }.ToAsyncEnumerable());
 
         // Act
@@ -50,6 +52,7 @@ public class SettleUpPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Sam Smith owes you £20.00", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("SUPERMARKET");
@@ -66,9 +69,11 @@ public class SettleUpPageTests : ComponentTestBase
         SettlementOffer offer = SettleUpTextTests.Offer(15m, SettlementDirection.TheyPaid);
         SettleUpPerson sam = SettleUpTextTests.Person(20m, offers: [offer]);
         _settleUpService.GetPeopleAsync(Arg.Any<CancellationToken>()).Returns(_ => new[] { sam }.ToAsyncEnumerable());
+
         _settleUpService.SettleAsync(sam.HouseholdMemberId!.Value, Arg.Any<RecordSettlement>(),
                 Arg.Any<CancellationToken>())
             .Returns(SettleUpTextTests.Person(5m));
+
         Render<MudSnackbarProvider>();
         IRenderedComponent<SettleUpPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("Count it", StringComparison.Ordinal));
@@ -78,6 +83,7 @@ public class SettleUpPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Sam Smith owes you £5.00", StringComparison.Ordinal));
+
         await _settleUpService.Received(1).SettleAsync(sam.HouseholdMemberId.Value,
             Arg.Is<RecordSettlement>(x => x.TransactionId == offer.TransactionId && x.Amount == 15m &&
                                           x.Direction == SettlementDirection.TheyPaid),
@@ -116,6 +122,7 @@ public class SettleUpPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Add them in Household", StringComparison.Ordinal));
+
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Mark as settled"))
             .IsFalse();
     }
@@ -133,6 +140,7 @@ public class SettleUpPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("You're square with Sam Smith", StringComparison.Ordinal));
+
         await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Mark as settled"))
             .IsFalse();
     }

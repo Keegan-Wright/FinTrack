@@ -40,6 +40,7 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
                 (userId, Scenario.ConnectionMappings["second"]),
                 (otherUserId, Scenario.ConnectionMappings["theirs"])
             ]);
+
             await OpenBankingSyncService.Received(3)
                 .SyncConnectionAsync(Arg.Any<Guid>(), SyncTypes.All, CancellationToken);
         }
@@ -67,6 +68,7 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
             await SyncNotifier.Received(1).NotifyStartedAsync(Scenario.UserMappings[Username]);
             await SyncNotifier.Received(1).NotifyStartedAsync(Scenario.UserMappings[OtherUsername]);
             await SyncNotifier.DidNotReceive().NotifyStartedAsync(Scenario.UserMappings["unconnected"]);
+
             Received.InOrder(() =>
             {
                 SyncNotifier.NotifyStartedAsync(Arg.Any<Guid>());
@@ -131,7 +133,9 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
         {
             await OpenBankingSyncService.Received(3)
                 .SyncConnectionAsync(Arg.Any<Guid>(), SyncTypes.All, CancellationToken);
+
             await SyncNotifier.Received(1).NotifyAsync(Scenario.UserMappings[Username]);
+
             await Assert.That(durations.GetMeasurementSnapshot()
                     .Select(static x => x.Tags[TelemetryTags.Outcome]!.ToString()!))
                 .IsEquivalentTo(["succeeded", "failed", "succeeded"]);
@@ -255,6 +259,7 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
         // Assert, as each owner, once their balances are snapshot
         Guid mine = Scenario.UserMappings[Username];
         Guid theirs = Scenario.UserMappings[OtherUsername];
+
         await Assert.That(Told).IsEquivalentTo([
             (mine, "bills", true), (mine, "budgets", true), (mine, "payments", true), (mine, "balances", true),
             (theirs, "bills", true), (theirs, "budgets", true), (theirs, "payments", true), (theirs, "balances", true)
@@ -269,8 +274,10 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
             .Do(s => s.UserScenario.WithUser("partner"))
             .Do(s => s.UserScenario.WithUser("invited"))
             .Do(s => s.BankConnectionScenario.WithConnection("mine", Username));
+
         Guid mine = Scenario.UserMappings[Username];
         Guid partner = Scenario.UserMappings["partner"];
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             UserLink linked = new(mine, partner, Now);
@@ -298,6 +305,7 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("mine", Username));
+
         BillNotices.NotifyAsync(CancellationToken).ThrowsAsync(new InvalidOperationException("boom"));
 
         SyncAllOpenBankingDetailsAsync subject = BuildSubject();
@@ -318,10 +326,13 @@ public class SyncAllOpenBankingDetailsAsyncTests : OpenBankingSyncJobTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("mine", Username))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername));
+
         List<string> calls = [];
+
         BalanceSnapshotService
             .When(x => x.SnapshotAsync(Arg.Any<DateOnly>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()))
             .Do(_ => calls.Add("snapshot"));
+
         BalanceSnapshotService.When(x => x.BackfillAsync(Arg.Any<CancellationToken>()))
             .Do(_ => calls.Add("backfill"));
 

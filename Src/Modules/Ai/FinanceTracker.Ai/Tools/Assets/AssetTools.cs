@@ -39,12 +39,14 @@ public sealed class AssetTools(IAssetsService assetsService, TimeProvider timePr
         CancellationToken cancellationToken = default)
     {
         List<Asset> assets = [];
+
         await foreach (Asset asset in assetsService.GetAssetsAsync(cancellationToken))
         {
             assets.Add(asset);
         }
 
         AssetCostDetails? details = null;
+
         if (!string.IsNullOrWhiteSpace(name))
         {
             if (NameMatch.Find(assets, name, static x => x.Name) is not { } named)
@@ -95,6 +97,7 @@ public sealed class AssetTools(IAssetsService assetsService, TimeProvider timePr
     private static AssetCostSummary Summary(Asset asset)
     {
         AssetRunningCosts costs = asset.RunningCosts;
+
         return new AssetCostSummary(asset.Name, asset.Kind, costs.From, costs.To, costs.Total, costs.MonthlyAverage,
             costs.Since, costs.SinceTotal, costs.ValueChange);
     }
@@ -106,14 +109,17 @@ public sealed class AssetTools(IAssetsService assetsService, TimeProvider timePr
     private AssetCostDetails Details(Asset asset)
     {
         AssetRunningCosts costs = asset.RunningCosts;
+
         List<AssetCostMonth> months = costs.Months
             .Where(static x => x.Total != 0 || x.Tags.Count > 0)
             .ToList();
+
         List<AssetCostFound> payments = costs.Payments
             .Take(MostPayments)
             .Select(x => new AssetCostFound(x.Description, x.AccountName, x.Amount,
                 LocalDay.Of(timeProvider, x.PaidAt), x.BillName))
             .ToList();
+
         return new AssetCostDetails(asset.Name, months, payments);
     }
 }

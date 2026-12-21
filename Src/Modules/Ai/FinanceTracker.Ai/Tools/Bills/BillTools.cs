@@ -46,6 +46,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         Dictionary<Guid, string> accounts = await AccountNamesAsync(cancellationToken);
         BillMonthOverview overview = await billsService.GetMonthAsync(year, month, cancellationToken);
         List<BillDue> payments = [];
+
         foreach (BillStatus status in overview.Bills)
         {
             foreach (BillPeriod period in status.Periods)
@@ -64,6 +65,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
             .OrderBy(static x => x.Due)
             .Take(ToolText.MostRows)
             .ToList();
+
         return new BillMonth(overview.Start, overview.End, overview.Committed, overview.Due, overview.Paid,
             soonestFirst, payments.Count == 0 ? NoBillsDue : ToolText.FromBanks,
             pageLinks.For($"{ToolLinks.Bills}{MonthLink.Write(overview.Month.Year, overview.Month.Month)}"));
@@ -83,6 +85,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
     {
         Dictionary<Guid, string> accounts = await AccountNamesAsync(cancellationToken);
         List<BillFound> bills = [];
+
         await foreach (Bill bill in billsService.GetBillsAsync(cancellationToken))
         {
             if (bill.EndedOn is null || includeEnded)
@@ -95,6 +98,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         }
 
         List<BillSuggested> suggestions = [];
+
         await foreach (BillSuggestion suggestion in billsService.GetSuggestionsAsync(cancellationToken))
         {
             suggestions.Add(new BillSuggested(suggestion.Name,
@@ -126,6 +130,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         int take = Math.Clamp(count, 1, ToolText.MostRows);
         DateOnly? lastDay = LastDay(days);
         List<UpcomingBill> payments = [];
+
         await foreach (UpcomingPayment payment in dashboardService.GetUpcomingPaymentsAsync(take, cancellationToken))
         {
             if (lastDay is { } last && payment.Due > last && payment.State != BillState.Late)
@@ -162,6 +167,7 @@ public sealed class BillTools(IBillsService billsService, IDashboardService dash
         }
 
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+
         return today.AddDays(Math.Max(ahead, 0));
     }
 }

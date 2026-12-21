@@ -29,6 +29,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Users}/{userId}/reset-link", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
@@ -36,6 +37,7 @@ public sealed class UsersApiClient : IUsersService
 
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<ResetLink>(cancellationToken);
     }
 
@@ -44,6 +46,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Users}/{userId}/two-factor", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return false;
@@ -51,6 +54,7 @@ public sealed class UsersApiClient : IUsersService
 
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -59,6 +63,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Users}/{userId}/passkeys", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return false;
@@ -66,6 +71,7 @@ public sealed class UsersApiClient : IUsersService
 
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -74,6 +80,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Users}/{userId}/tokens", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return false;
@@ -81,6 +88,7 @@ public sealed class UsersApiClient : IUsersService
 
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -89,6 +97,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Users}/{userId}/lock", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return false;
@@ -96,6 +105,7 @@ public sealed class UsersApiClient : IUsersService
 
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -104,6 +114,7 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Users}/{userId}/unlock", null, cancellationToken);
+
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
     }
@@ -113,8 +124,10 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Users}/{userId}/admin", null, cancellationToken);
+
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<AdminChange>(cancellationToken);
     }
 
@@ -123,8 +136,10 @@ public sealed class UsersApiClient : IUsersService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Users}/{userId}/admin", cancellationToken);
+
         ThrowIfMissing(response, userId);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<AdminChange>(cancellationToken);
     }
 

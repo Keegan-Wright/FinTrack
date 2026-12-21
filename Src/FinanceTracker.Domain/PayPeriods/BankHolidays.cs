@@ -46,6 +46,7 @@ public static class BankHolidays
         foreach (DateOnly day in fixedDays.Where(IsWeekend))
         {
             DateOnly substitute = day.AddDays(1);
+
             while (IsWeekend(substitute) || holidays.Contains(substitute))
             {
                 substitute = substitute.AddDays(1);
@@ -92,6 +93,7 @@ public static class BankHolidays
         int leapYearsInCentury = yearInCentury / 4;
         int yearInLeapCycle = yearInCentury % 4;
         int centuryInLeapCycle = century % 4;
+
         int daysToSunday = (32 + (2 * centuryInLeapCycle) + (2 * leapYearsInCentury) - daysToFullMoon -
                             yearInLeapCycle) % 7;
 
@@ -101,6 +103,7 @@ public static class BankHolidays
 
         // 22 March is the earliest Easter can be, a full moon on the 21st that's a Saturday
         DateOnly earliest = new(year, 3, 22);
+
         return earliest.AddDays(daysToFullMoon + daysToSunday - (7 * weekEarlier));
     }
 
@@ -113,6 +116,7 @@ public static class BankHolidays
     private static DateOnly First(DayOfWeek dayOfWeek, int year, int month)
     {
         DateOnly day = new(year, month, 1);
+
         while (day.DayOfWeek != dayOfWeek)
         {
             day = day.AddDays(1);
@@ -130,6 +134,7 @@ public static class BankHolidays
     private static DateOnly Last(DayOfWeek dayOfWeek, int year, int month)
     {
         DateOnly day = new(year, month, DateTime.DaysInMonth(year, month));
+
         while (day.DayOfWeek != dayOfWeek)
         {
             day = day.AddDays(-1);

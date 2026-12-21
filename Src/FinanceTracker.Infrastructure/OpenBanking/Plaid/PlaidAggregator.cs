@@ -170,6 +170,7 @@ public sealed class PlaidAggregator : IBankAggregator
         string state, CancellationToken cancellationToken)
     {
         List<string> banks = [.. providerIds];
+
         if (banks is not [AnyBankId])
         {
             throw new ArgumentException("Plaid's bank is picked on its own page.", nameof(providerIds));
@@ -185,12 +186,14 @@ public sealed class PlaidAggregator : IBankAggregator
     public async Task<AggregatorTokens> ExchangeCodeAsync(string accessCode, CancellationToken cancellationToken)
     {
         string key = SignInCacheKey + accessCode;
+
         PlaidSignIn signIn = await _cache.GetOrCreateAsync(key,
                                  static _ => ValueTask.FromResult<PlaidSignIn?>(null), ReadSignInOptions,
                                  cancellationToken: cancellationToken)
                              ?? throw new HttpRequestException("The Plaid sign in has expired.");
 
         string accessToken;
+
         if (signIn.AccessToken is not null)
         {
             await EnsureReadableAsync(signIn.AccessToken, cancellationToken);
@@ -200,6 +203,7 @@ public sealed class PlaidAggregator : IBankAggregator
         {
             PlaidLinkTokenDetails link = await _plaidApiService.GetLinkTokenAsync(signIn.LinkToken,
                 cancellationToken);
+
             string publicToken = link.LinkSessions
                                      .SelectMany(static x => x.Results?.ItemAddResults ?? [])
                                      .Select(static x => x.PublicToken)
@@ -208,6 +212,7 @@ public sealed class PlaidAggregator : IBankAggregator
 
             PlaidPublicTokenExchange exchange =
                 await _plaidApiService.ExchangePublicTokenAsync(publicToken, cancellationToken);
+
             accessToken = exchange.AccessToken;
         }
 
@@ -243,8 +248,10 @@ public sealed class PlaidAggregator : IBankAggregator
         CancellationToken cancellationToken)
     {
         PlaidItem item = await _plaidApiService.GetItemAsync(accessToken, cancellationToken);
+
         string institutionId = item.InstitutionId
                                ?? throw new InvalidOperationException("Plaid didn't say which bank was connected.");
+
         PlaidInstitution institution = await _plaidApiService.GetInstitutionAsync(institutionId, cancellationToken);
 
         DateTime consentExpiresAt = item.ConsentExpirationTime?.UtcDateTime
@@ -305,6 +312,7 @@ public sealed class PlaidAggregator : IBankAggregator
         PlaidAccount plaidAccount = await AccountAsync(account, accessToken, cancellationToken);
 
         AccountBalance? balance = plaidAccount.ToBalance(_timeProvider.UtcNow);
+
         if (balance is null)
         {
             return [];
@@ -320,6 +328,7 @@ public sealed class PlaidAggregator : IBankAggregator
         PlaidAccount plaidAccount = await AccountAsync(account, accessToken, cancellationToken);
 
         DateOnly fromDay = DateOnly.FromDateTime(from ?? _timeProvider.UtcNow - LongestLookBack);
+
         List<PlaidTransaction> transactions = await _plaidApiService.GetTransactionsAsync(accessToken,
             plaidAccount.AccountId, fromDay, Today(), cancellationToken);
 
@@ -338,8 +347,10 @@ public sealed class PlaidAggregator : IBankAggregator
         if (!_pendingByAccountId.Remove(plaidAccount.AccountId, out List<PlaidTransaction>? pending))
         {
             DateOnly from = DateOnly.FromDateTime(_timeProvider.UtcNow - PendingLookBack);
+
             List<PlaidTransaction> transactions = await _plaidApiService.GetTransactionsAsync(accessToken,
                 plaidAccount.AccountId, from, Today(), cancellationToken);
+
             pending = [.. transactions.Where(static x => x.Pending)];
         }
 
@@ -385,6 +396,7 @@ public sealed class PlaidAggregator : IBankAggregator
         };
 
         PlaidLinkToken link = await _plaidApiService.CreateLinkTokenAsync(request, cancellationToken);
+
         string hostedLinkUrl = link.HostedLinkUrl
                                ?? throw new InvalidOperationException("Plaid gave no page to sign in on.");
 
@@ -416,6 +428,7 @@ public sealed class PlaidAggregator : IBankAggregator
     private async Task EnsureReadableAsync(string accessToken, CancellationToken cancellationToken)
     {
         PlaidItem item = await _plaidApiService.GetItemAsync(accessToken, cancellationToken);
+
         if (item.Error is not null)
         {
             throw new InvalidOperationException(

@@ -15,6 +15,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
     public async Task<CheckedFilters> CheckAsync(AskedFilters asked, CancellationToken cancellationToken)
     {
         CheckedFilters accounts = await CheckAccountsAsync(asked.AccountIds, asked.Banks, cancellationToken);
+
         if (accounts.Refusal is not null || asked.Tags is not { Count: > 0 } tags)
         {
             return accounts;
@@ -23,10 +24,12 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
         List<string> own = await OwnTagsAsync(cancellationToken);
         List<string> found = [];
         List<string> unknown = [];
+
         foreach (string tag in tags)
         {
             List<string> matching = Matching(own, tag.Trim());
             found.AddRange(matching);
+
             if (matching.Count == 0)
             {
                 unknown.Add(tag);
@@ -38,6 +41,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
             string problem = $"The user has no tag called {string.Join(" or ", unknown)}, so nothing was looked up. " +
                              "This doesn't mean they spent nothing. Call again with the tags from this list that " +
                              "fit, or tell them none fits.";
+
             return Refused(new ToolRefusal(problem, own));
         }
 
@@ -61,12 +65,14 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
     {
         bool byAccount = accountIds is { Count: > 0 };
         bool byBank = banks is { Count: > 0 };
+
         if (!byAccount && !byBank)
         {
             return new CheckedFilters(null, null, null);
         }
 
         List<AccountInfo> own = await accountReader.GetAccountsAsync(cancellationToken);
+
         if (byAccount && accountIds!.Exists(id => !own.Exists(x => x.Id == id)))
         {
             return Refused(new ToolRefusal(
@@ -75,6 +81,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
         }
 
         List<string> unknown = [];
+
         if (byBank)
         {
             unknown = banks!.FindAll(bank => !own.Exists(x => NameMatch.IsBank(x.Bank, bank)));
@@ -92,6 +99,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
 
         List<AccountInfo> chosen = own.FindAll(x => (!byAccount || accountIds!.Contains(x.Id))
                                                     && (!byBank || banks!.Exists(b => NameMatch.IsBank(x.Bank, b))));
+
         if (chosen.Count == 0)
         {
             return Refused(new ToolRefusal(
@@ -109,6 +117,7 @@ public sealed class FilterCheck(ITransactionsService transactionsService, IAccou
     private async Task<List<string>> OwnTagsAsync(CancellationToken cancellationToken)
     {
         List<string> own = [];
+
         await foreach (TransactionTagFilter tag in transactionsService
             .GetTagsForTransactionFiltersAsync(cancellationToken))
         {

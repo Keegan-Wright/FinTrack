@@ -18,6 +18,7 @@ public class SharingApiTests : IntegrationTestBase
         // Act
         InviteOutcome sent = await alexApi.InviteAsync(new InviteToShare { Who = sam.Username.ToUpperInvariant() },
             CancellationToken);
+
         List<UserLink> samWaiting = await samApi.GetLinksAsync(CancellationToken).ToListAsync(CancellationToken);
         bool accepted = await samApi.AcceptAsync(sent.Link!.Id, CancellationToken);
         List<UserLink> alexLinked = await alexApi.GetLinksAsync(CancellationToken).ToListAsync(CancellationToken);
@@ -30,8 +31,10 @@ public class SharingApiTests : IntegrationTestBase
             await Assert.That(sent.Refusal).IsNull();
             await Assert.That(samWaiting.Select(static x => x.State)).IsEquivalentTo([LinkState.InvitedYou]);
             await Assert.That(accepted).IsTrue();
+
             await Assert.That(alexLinked.Select(static x => (x.Username, x.State)))
                 .IsEquivalentTo([(sam.Username, LinkState.Linked)]);
+
             await Assert.That(ended).IsTrue();
             await Assert.That(alexAfter).IsEmpty();
         }
@@ -44,8 +47,10 @@ public class SharingApiTests : IntegrationTestBase
         SignedInUser alex = await RegisterUserAsync();
         SignedInUser sam = await RegisterUserAsync();
         SignedInUser stranger = await RegisterUserAsync();
+
         InviteOutcome sent = await ApiFor(alex).Get<ISharingService>()
             .InviteAsync(new InviteToShare { Who = sam.Username }, CancellationToken);
+
         ISharingService strangerApi = ApiFor(stranger).Get<ISharingService>();
 
         // Act

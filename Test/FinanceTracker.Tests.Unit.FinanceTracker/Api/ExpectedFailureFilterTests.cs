@@ -24,6 +24,7 @@ public class ExpectedFailureFilterTests
         object? result = await InvokeAsync(new DomainRuleException(Rule));
 
         ProblemHttpResult problem = (ProblemHttpResult)result!;
+
         using (Assert.Multiple())
         {
             await Assert.That(problem.StatusCode).IsEqualTo(StatusCodes.Status422UnprocessableEntity);
@@ -58,6 +59,7 @@ public class ExpectedFailureFilterTests
     private static async Task<object?> InvokeAsync(Exception thrown)
     {
         EndpointFilterInvocationContext context = new DefaultEndpointFilterInvocationContext(new DefaultHttpContext());
+
         return await new ExpectedFailureFilter().InvokeAsync(context, _ => throw thrown);
     }
 }

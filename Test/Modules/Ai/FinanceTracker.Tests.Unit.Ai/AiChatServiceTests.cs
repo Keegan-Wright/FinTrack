@@ -36,6 +36,7 @@ public class AiChatServiceTests : AiChatTestBase
                 AiChatUpdateKind.Started, AiChatUpdateKind.LookingUp, AiChatUpdateKind.Source, AiChatUpdateKind.Text,
                 AiChatUpdateKind.Text, AiChatUpdateKind.Finished
             ], CollectionOrdering.Matching);
+
             await Assert.That(updates[0].Model).IsEqualTo(Model);
             await Assert.That(updates[0].Provider).IsEqualTo("Ollama");
             await Assert.That(updates[1].LookingUp).IsEqualTo("Debts");
@@ -54,6 +55,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Assert
         AiConversation conversation = await OnlyConversationAsync();
         AiExchange exchange = conversation.Exchanges.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(conversation.Title).IsEqualTo("How much do I owe?");
@@ -80,6 +82,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Assert
         AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
         AiAmountCheck[] expected = [new("£4,200", "Debts"), new("£350.00", null)];
+
         using (Assert.Multiple())
         {
             await Assert.That(updates[^1].Checks).IsEquivalentTo(expected);
@@ -116,6 +119,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         AiConversation second = await OnlyConversationAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(first.Think).IsTrue();
@@ -133,12 +137,14 @@ public class AiChatServiceTests : AiChatTestBase
         // Assert
         AiAnswerStats? told = updates[^1].Stats;
         AiAnswerStats? kept = (await OnlyConversationAsync()).Exchanges.Single().Answer!.Stats;
+
         using (Assert.Multiple())
         {
             await Assert.That(told!.TokensRead).IsEqualTo(2200);
             await Assert.That(told.TokensWritten).IsEqualTo(70);
             await Assert.That(told.EndedAt).IsEqualTo(Now);
             await Assert.That(told.Duration).IsGreaterThan(TimeSpan.Zero);
+
             // Kept to the millisecond
             await Assert.That(kept).IsEqualTo(told with
             {
@@ -174,13 +180,17 @@ public class AiChatServiceTests : AiChatTestBase
         // Assert
         List<ChatMessage> sent = ((StreamingChatClient)Provider.Client!).Requests.Single();
         AiConversation conversation = await OnlyConversationAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(sent[0].Role).IsEqualTo(ChatRole.System);
             await Assert.That(sent[1].Text).IsEqualTo("How much do I owe?");
+
             await Assert.That(sent.SelectMany(static x => x.Contents).OfType<FunctionResultContent>().Single().Result!
                 .ToString()).Contains("Car loan");
+
             await Assert.That(sent[^1].Text).IsEqualTo("On what?");
+
             await Assert.That(conversation.Exchanges.Select(static x => x.Answer!.Text))
                 .IsEquivalentTo(["You owe 4,200.", "The car loan."], CollectionOrdering.Matching);
         }
@@ -199,9 +209,11 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         List<ChatMessage> sent = ((StreamingChatClient)Provider.Client!).Requests.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(sent.SelectMany(static x => x.Contents).OfType<FunctionResultContent>()).IsEmpty();
+
             await Assert.That(sent.Skip(1).Where(static x => x.Text.Length > 0).Select(static x => x.Text))
                 .IsEquivalentTo(
                     ["How much do I owe?", "You owe 4,200.", "On what?", "The car loan.", "Anything else?"],
@@ -222,6 +234,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         List<ChatMessage> sent = ((StreamingChatClient)Provider.Client!).Requests.Single();
+
         await Assert.That(sent.Select(static x => x.Role))
             .IsEquivalentTo([ChatRole.System, ChatRole.User], CollectionOrdering.Matching);
     }
@@ -235,6 +248,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+
         using (Assert.Multiple())
         {
             await Assert.That(updates[^1].State).IsEqualTo(AiAnswerState.Failed);
@@ -257,6 +271,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         FakeLogRecord record = logger.Collector.GetSnapshot().Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(record.Level).IsEqualTo(LogLevel.Warning);
@@ -273,6 +288,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+
         using (Assert.Multiple())
         {
             await Assert.That(answer.Text).IsEmpty();
@@ -300,6 +316,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+
         using (Assert.Multiple())
         {
             await Assert.That(answer.Text).IsEqualTo("You owe ");
@@ -322,6 +339,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Act
         List<AiChatUpdateKind> kinds = [];
+
         await foreach (AiChatUpdate update in Chat().AskAsync(new AskAi { Question = "How much?" }, stop.Token))
         {
             kinds.Add(update.Kind);
@@ -329,6 +347,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         AiAnswer answer = (await OnlyConversationAsync()).Exchanges.Single().Answer!;
+
         using (Assert.Multiple())
         {
             await Assert.That(kinds).IsEquivalentTo([AiChatUpdateKind.Started]);
@@ -363,6 +382,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Arrange
         Guid id = (await new ConversationService(CurrentUser, ContextFactory, TimeProvider.System).SaveQuestionAsync(
             null, new ChatMessage(ChatRole.User, "How much?"), think: false, CancellationToken)).Id;
+
         await new ConversationService(CurrentUser, ContextFactory, TimeProvider.System).SaveAnswerAsync(id,
             [new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", "get_debts")])],
             new AnsweringModel(AiProviderKind.Ollama, Model, CanThink: false), AiAnswerState.Stopped,
@@ -390,6 +410,7 @@ public class AiChatServiceTests : AiChatTestBase
 
         // Assert
         StreamingChatClient client = (StreamingChatClient)Provider.Client!;
+
         using (Assert.Multiple())
         {
             await Assert.That(client.Requests).Count().IsEqualTo(9);
@@ -409,6 +430,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Assert
         await using FinanceTrackerAiContext context = ContextFactory.CreateDbContext();
         List<MessageEntity> saved = await context.Messages.ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(JsonSerializer.Serialize(updates)).DoesNotContain("thinking hard");
@@ -425,6 +447,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Act and assert
         await Assert.That(async () => await AskAsync(new AskAi { Question = "How much?" }, ["4,200."]))
             .Throws<AiTurnedOffException>();
+
         await Assert.That(await Conversations().GetConversationsAsync(CancellationToken)).IsEmpty();
     }
 
@@ -437,6 +460,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Act and assert
         await Assert.That(async () => await AskAsync(new AskAi { Question = "How much?" }, ["4,200."]))
             .Throws<AiTurnedOffException>();
+
         await Assert.That(await Conversations().GetConversationsAsync(CancellationToken)).IsEmpty();
     }
 
@@ -499,6 +523,7 @@ public class AiChatServiceTests : AiChatTestBase
         await Assert.That(async () =>
                 await AskAsync(new AskAi { Question = "How much?", Model = "mistral:7b" }, ["4,200."]))
             .Throws<NotFoundException>();
+
         await Assert.That(await Conversations().GetConversationsAsync(CancellationToken)).IsEmpty();
     }
 
@@ -511,6 +536,7 @@ public class AiChatServiceTests : AiChatTestBase
         // Act and assert
         await Assert.That(async () => await AskAsync(new AskAi { Question = "How much?" }, ["4,200."]))
             .Throws<AiProviderUnavailableException>();
+
         await Assert.That(await Conversations().GetConversationsAsync(CancellationToken)).IsEmpty();
     }
 

@@ -46,7 +46,8 @@
                             {
                                 @* A plain link, MudLink with a click handler announces itself as a button *@
                                 <a href="@link"
-                                   class="mud-typography mud-typography-body2 mud-link mud-primary-text mud-link-underline-hover ft-notification__title"
+                                   class="mud-typography mud-typography-body2 mud-link mud-primary-text
+                                          mud-link-underline-hover ft-notification__title"
                                    @onclick="@(() => MarkReadOnTheWayAsync(notification))">@notification.Title</a>
                             }
                             else
@@ -115,6 +116,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Items = await LoadOnceAsync(Items, "Loading your notifications", cancellationToken =>
             NotificationsService.GetNotificationsAsync(Shown, cancellationToken).ToListAsync(cancellationToken)
                 .AsTask());
@@ -146,7 +148,7 @@
             .ToString("d MMM, HH:mm", CultureInfo.CurrentCulture);
 
     /// <summary>
-    /// Marks it read as its link goes to where it's dealt with. Not with the page's token: the link leaves the page,
+    /// Marks it read as its link goes to where it's dealt with. Not with the page's token. The link leaves the page,
     /// which cancels that, and this should finish all the same. A failure only leaves it unread.
     /// </summary>
     internal async Task MarkReadOnTheWayAsync(Notification notification)

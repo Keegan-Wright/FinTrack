@@ -104,7 +104,8 @@ public static class UnusualActivityChecker
     }
 
     /// <summary>
-    /// The bill the user ended that <paramref name="transaction"/> pays, after the day it ended, null when there's none.
+    /// The bill the user ended that <paramref name="transaction"/> pays, after the day it ended, null when there's
+    /// none.
     /// It pays one when it's from the bill's account, to its payee, and within
     /// <see cref="BillMatcher.AmountBandPercent"/> of what it last cost.
     /// </summary>

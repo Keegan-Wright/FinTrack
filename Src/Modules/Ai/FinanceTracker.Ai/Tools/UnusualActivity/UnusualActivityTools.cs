@@ -50,6 +50,7 @@ public sealed class UnusualActivityTools(IUnusualActivityReader unusualActivityR
     {
         DateOnly last = to ?? DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         DateOnly first = from ?? last.AddDays(1 - DefaultDays);
+
         if (first > last)
         {
             return ToolText.DatesBackwards();
@@ -62,12 +63,14 @@ public sealed class UnusualActivityTools(IUnusualActivityReader unusualActivityR
         }
 
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
         }
 
         List<UnusualPayment> found = await unusualActivityReader.GetUnusualAsync(first, last, cancellationToken);
+
         if (filters.AccountIds is { } narrowedTo)
         {
             found = found.Where(x => narrowedTo.Contains(x.AccountId)).ToList();
@@ -75,6 +78,7 @@ public sealed class UnusualActivityTools(IUnusualActivityReader unusualActivityR
 
         Dictionary<Guid, string> accountNames = (await accountReader.GetAccountsAsync(cancellationToken))
             .ToDictionary(static x => x.Id, AccountLabel.For);
+
         List<UnusualFound> payments = found
             .Take(ToolText.MostRows)
             .Select(x => Shown(x, accountNames))

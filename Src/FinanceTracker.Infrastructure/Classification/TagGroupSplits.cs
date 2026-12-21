@@ -20,6 +20,7 @@ internal static class TagGroupSplits
     {
         DomainSplit? split = await context.TagGroupSplits.OwnedBy(userId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return ToContract(split ?? new DomainSplit(userId));
     }
 

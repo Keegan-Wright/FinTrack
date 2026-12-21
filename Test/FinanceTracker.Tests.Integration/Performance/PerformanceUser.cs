@@ -49,6 +49,7 @@ public static class PerformanceUser
         IDbContextFactory<FinanceTrackerContext> contexts)
     {
         await SeededUser.SeedAsync(scenario, username, now);
+
         await scenario.Do(s => s.BankAccountScenario.WithAccount(Card, "bank", (userId, connectionId) =>
                 new BankAccount(userId, connectionId, $"acc-{Guid.NewGuid():N}", "CREDIT_CARD", Card, "GBP",
                     BankAccountKind.Card)))
@@ -57,6 +58,7 @@ public static class PerformanceUser
         string[] accounts = [SeededUser.Current, SeededUser.Savings, Card];
         Random random = new(26);
         List<TransactionDetails>[] histories = [[], [], []];
+
         for (int i = 0; i < PerformanceSettings.Transactions; i++)
         {
             histories[AccountFor(i)].Add(Made(random, now, i));
@@ -73,9 +75,11 @@ public static class PerformanceUser
         }
 
         DateOnly today = DateOnly.FromDateTime(now);
+
         await scenario.Do(s => s.BudgetScenario.WithBudget(LongBudget, username, userId => new Budget(userId,
             LongBudget, [], [scenario.AccountMappings[Card]], 250m, BudgetMonth.Of(today.AddYears(-2)),
             RolloverMode.CarryBoth)));
+
         await AddBalancesAsync(contexts, scenario.UserMappings[username],
             accounts.Select(x => scenario.AccountMappings[x]).ToList(), today, Days);
     }
@@ -87,6 +91,7 @@ public static class PerformanceUser
     private static int AccountFor(int index)
     {
         int tenth = index % 10;
+
         if (tenth < 7)
         {
             return 0;
@@ -102,10 +107,12 @@ public static class PerformanceUser
     {
         DateTime occurredAt = now.AddDays(-5 - (index * (double)Days / PerformanceSettings.Transactions))
             .AddMinutes(-random.Next(600));
+
         bool isIn = random.Next(12) == 0;
         decimal amount = Math.Round((decimal)(random.NextDouble() * 120) + 1, 2);
         string description = isIn ? "Refund from shop" : $"{Shops[random.Next(Shops.Length)]} {random.Next(999)}";
         List<string> tags = random.Next(3) == 0 ? [] : [Tags[random.Next(Tags.Length)]];
+
         return new TransactionDetails($"tx-perf-{index}-{random.Next():x}", description,
             isIn ? TransactionType.Credit : TransactionType.Debit, isIn ? "CREDIT" : "PURCHASE",
             isIn ? amount : -amount, "GBP", occurredAt, false, tags, TransactionMetadata.None, false);
@@ -121,6 +128,7 @@ public static class PerformanceUser
         foreach (DateOnly[] days in Enumerable.Range(0, dayCount).Select(i => today.AddDays(i - dayCount)).Chunk(200))
         {
             await using FinanceTrackerContext context = await contexts.CreateDbContextAsync();
+
             foreach (DateOnly day in days)
             {
                 List<BalanceSnapshot> balances = accounts.ConvertAll(account => Balance(user, account, day));
@@ -135,6 +143,7 @@ public static class PerformanceUser
     private static BalanceSnapshot Balance(Guid user, Guid account, DateOnly day)
     {
         decimal amount = 1000m + (day.DayNumber % 97) * 10m;
+
         return new BalanceSnapshot(user, account, day,
             new AccountBalance(amount, amount, day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)),
             BalanceSnapshotSource.Synced, isStale: false);

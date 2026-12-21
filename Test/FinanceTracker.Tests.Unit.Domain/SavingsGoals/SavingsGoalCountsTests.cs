@@ -40,8 +40,10 @@ public class SavingsGoalCountsTests
         {
             await Assert.That(goal.Counts(Paid(Current, 50m, new DateTime(2026, 2, 1), CarFund), TimeZoneInfo.Utc))
                 .IsTrue();
+
             await Assert.That(goal.Counts(Paid(Current, 50m, new DateTime(2026, 1, 31), CarFund), TimeZoneInfo.Utc))
                 .IsFalse();
+
             await Assert.That(goal.Counts(Paid(Current, 50m, new DateTime(2026, 2, 5)), TimeZoneInfo.Utc)).IsFalse();
         }
     }
@@ -82,6 +84,7 @@ public class SavingsGoalCountsTests
 
         // Tagged as a rule would, which takes the tag ids as they are
         Guid ruleId = Guid.NewGuid();
+
         transaction.ApplyRules(new RuleOutcome(tagIds.Select(x => new RuleTag(x, ruleId)).ToList(), null),
             DateTime.UtcNow);
 

@@ -26,6 +26,7 @@ public class TransactionPagesTests
         {
             await Assert.That(Descriptions(range))
                 .IsEquivalentTo(Shops(PageSize + 5, 10), CollectionOrdering.Matching);
+
             await Assert.That(range.TotalCount).IsEqualTo(All.Count);
             await Assert.That(_fetched).IsEquivalentTo([1], CollectionOrdering.Matching);
         }
@@ -42,6 +43,7 @@ public class TransactionPagesTests
         {
             await Assert.That(Descriptions(range))
                 .IsEquivalentTo(Shops(PageSize - 5, 10), CollectionOrdering.Matching);
+
             await Assert.That(_fetched).IsEquivalentTo([0, 1], CollectionOrdering.Matching);
         }
     }
@@ -60,6 +62,7 @@ public class TransactionPagesTests
         {
             await Assert.That(Descriptions(range))
                 .IsEquivalentTo(Shops(10, 20), CollectionOrdering.Matching);
+
             await Assert.That(_fetched).IsEquivalentTo([0], CollectionOrdering.Matching);
         }
     }
@@ -78,6 +81,7 @@ public class TransactionPagesTests
         {
             await Assert.That(Descriptions(range))
                 .IsEquivalentTo(Shops(All.Count - 5, 5), CollectionOrdering.Matching);
+
             await Assert.That(_fetched).IsEquivalentTo([0, 2], CollectionOrdering.Matching);
         }
     }
@@ -119,6 +123,7 @@ public class TransactionPagesTests
     {
         // Arrange, the fetch finishes after the clear, e.g. new filters while it was on its way
         TaskCompletionSource<TransactionPage> slow = new();
+
         Task<TransactionPage> fetching =
             _pages.RangeAsync(0, 10, [], (_, _) => slow.Task, CancellationToken.None);
 
@@ -147,6 +152,7 @@ public class TransactionPagesTests
 
         // Assert
         TransactionPage range = await RangeAsync(0, 10);
+
         using (Assert.Multiple())
         {
             await Assert.That(replaced).IsTrue();

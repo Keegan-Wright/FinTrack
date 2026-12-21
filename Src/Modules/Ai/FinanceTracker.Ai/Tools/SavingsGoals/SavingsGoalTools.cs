@@ -37,12 +37,14 @@ public sealed class SavingsGoalTools(ISavingsGoalsService savingsGoalsService, P
         CancellationToken cancellationToken = default)
     {
         List<SavingsGoal> goals = [];
+
         await foreach (SavingsGoal goal in savingsGoalsService.GetSavingsGoalsAsync(cancellationToken))
         {
             goals.Add(goal);
         }
 
         List<SavedInGoal>? history = null;
+
         if (!string.IsNullOrWhiteSpace(name))
         {
             if (NameMatch.Find(goals, name, static x => x.Name) is not { } named)
@@ -82,6 +84,7 @@ public sealed class SavingsGoalTools(ISavingsGoalsService savingsGoalsService, P
     private static SavingsGoalSummary ToSummary(SavingsGoal goal)
     {
         DateOnly? targetDate = null;
+
         if (goal.TargetDate is { } target)
         {
             targetDate = DateOnly.FromDateTime(target);
@@ -105,6 +108,7 @@ public sealed class SavingsGoalTools(ISavingsGoalsService savingsGoalsService, P
     {
         List<BalancePoint> points =
             await savingsGoalsService.GetSavingsGoalHistoryAsync(goal.Id, cancellationToken);
+
         return points
             .OrderBy(static x => x.Date)
             .GroupBy(static x => (x.Date.Year, x.Date.Month))

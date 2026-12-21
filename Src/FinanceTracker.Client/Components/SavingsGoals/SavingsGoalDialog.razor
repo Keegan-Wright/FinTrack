@@ -1,4 +1,4 @@
-@* A new savings goal, or an existing one to change: its name, target and monthly contribution, and where its saved
+@* A new savings goal, or an existing one to change. Its name, target and monthly contribution, and where its saved
    amount comes from, a savings account, tagged transactions or typed in. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Dialogs
@@ -172,6 +172,7 @@
         }
 
         List<Guid> tagIds = Goal.TagIds.Where(TagNames.ContainsKey).ToList();
+
         _model = new SaveSavingsGoal
         {
             Name = Goal.Name,
@@ -185,6 +186,7 @@
             Direction = Goal.Direction,
             BelongsToHouseholdMemberId = Goal.BelongsToHouseholdMemberId
         };
+
         _tagIds = tagIds;
         _trackedFrom = Goal.TrackedFrom?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;
     }
@@ -216,6 +218,7 @@
     private string TagsText(IReadOnlyList<string> selected)
     {
         List<string> names = [];
+
         foreach (string value in selected)
         {
             if (Guid.TryParse(value, out Guid id) && TagNames.TryGetValue(id, out string? name))
@@ -241,9 +244,11 @@
     private async Task<SaveSavingsGoal?> BuildResponseModel()
     {
         _model.TagIds = _model.Source == SavingsGoalSource.Tags ? _tagIds.ToList() : [];
+
         _model.TrackedFrom = _model.Source == SavingsGoalSource.Tags && _trackedFrom is { } day
             ? DateOnly.FromDateTime(day)
             : null;
+
         if (_model.Source != SavingsGoalSource.Account)
         {
             _model.AccountId = null;

@@ -32,8 +32,10 @@ public class BackupCheckerTests : IntegrationTestBase
         Directory.CreateDirectory(Path.Combine(_folder, "documents"));
         ServiceCollection services = new();
         services.AddLogging();
+
         services.AddQuartz(new NameValueCollection { ["quartz.scheduler.instanceName"] = $"check-{Guid.NewGuid():N}" },
             static _ => { });
+
         _quartz = services.BuildServiceProvider();
     }
 
@@ -99,7 +101,9 @@ public class BackupCheckerTests : IntegrationTestBase
     private async Task ReplaceDumpAsync(string path, byte[] dump)
     {
         Dictionary<string, byte[]> entries = [];
+
         await using (FileStream original = File.OpenRead(path))
+
         using (ZipArchive zip = new(original, ZipArchiveMode.Read))
         {
             foreach (ZipArchiveEntry entry in zip.Entries)
@@ -113,13 +117,16 @@ public class BackupCheckerTests : IntegrationTestBase
 
         entries["database.dump"] = dump;
         await using FileStream file = File.Create(path);
+
         await using ZipArchive rewritten = await ZipArchive.CreateAsync(file, ZipArchiveMode.Create, leaveOpen: false,
             entryNameEncoding: null, CancellationToken);
+
         foreach ((string name, byte[] content) in entries)
         {
             await using Stream stream = await rewritten
                 .CreateEntry(name, CompressionLevel.Optimal, Password, ZipEncryptionMethod.Aes256)
                 .OpenAsync(CancellationToken);
+
             await stream.WriteAsync(content, CancellationToken);
         }
     }

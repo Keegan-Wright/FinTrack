@@ -147,6 +147,7 @@ public sealed class TransactionScenario : ScenarioBuilder
     private Task<BankAccount> LoadAccountAsync(Infrastructure.FinanceTrackerContext context, string accountName)
     {
         Guid accountId = Scenario.AccountMappings[accountName];
+
         return context.BankAccounts
             .AsNoTracking()
             .SingleAsync(x => x.Id == accountId, Scenario.CancellationToken);

@@ -31,10 +31,13 @@ public class WhatIfPanelTests : ComponentTestBase
         Services.AddSingleton(_scenariosService);
         Services.AddSingleton(_savingsGoalsService);
         Services.AddSingleton(_debtsService);
+
         _scenariosService.GetScenariosAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<ForecastScenario>());
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         _forecastService.WhatIfAsync(Arg.Any<TryWhatIf>(), Arg.Any<CancellationToken>()).Returns(Result());
     }
@@ -44,6 +47,7 @@ public class WhatIfPanelTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         (IRenderedComponent<WhatIfPanel> cut, IRenderedComponent<MudDialogProvider> dialogs,
             IRenderedComponent<MudPopoverProvider> popovers) = RenderPanel();
 
@@ -52,10 +56,12 @@ public class WhatIfPanelTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Safe to spend a day"), TestTimeouts.Wait);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Cancel Rent");
             await Assert.That(cut.Markup).Contains("£40.00");
+
             await _forecastService.Received(1).WhatIfAsync(Arg.Is<TryWhatIf>(x =>
                 x.Changes.Single().Kind == ScenarioChangeKind.CancelBill &&
                 x.Changes.Single().TargetId == Forecasts.RentId), Arg.Any<CancellationToken>());
@@ -68,16 +74,21 @@ public class WhatIfPanelTests : ComponentTestBase
         // Arrange
         _scenariosService.AddScenarioAsync(Arg.Any<SaveForecastScenario>(), Arg.Any<CancellationToken>())
             .Returns(new ForecastScenario { Id = Guid.NewGuid(), Name = "No rent" });
+
         (IRenderedComponent<WhatIfPanel> cut, IRenderedComponent<MudDialogProvider> dialogs,
             IRenderedComponent<MudPopoverProvider> popovers) = RenderPanel();
+
         await AddCancelRentAsync(cut, dialogs, popovers);
 
         // Act
         Task saving = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Save")
             .ClickAsync(new MouseEventArgs());
+
         dialogs.WaitForElements(".mud-dialog input").Single().Input("No rent");
+
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await saving;
 
         // Assert
@@ -92,6 +103,7 @@ public class WhatIfPanelTests : ComponentTestBase
         WhatIfResult gone = Result();
         gone.Gone[0] = true;
         _forecastService.WhatIfAsync(Arg.Any<TryWhatIf>(), Arg.Any<CancellationToken>()).Returns(gone);
+
         (IRenderedComponent<WhatIfPanel> cut, IRenderedComponent<MudDialogProvider> dialogs,
             IRenderedComponent<MudPopoverProvider> popovers) = RenderPanel();
 
@@ -108,18 +120,22 @@ public class WhatIfPanelTests : ComponentTestBase
     {
         cut.WaitForState(() => cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Add a change"),
             TestTimeouts.Wait);
+
         Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add a change")
             .ClickAsync(new MouseEventArgs());
 
         await dialogs.WaitForElements(".mud-dialog .mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Bill")
             .MouseDownAsync(new MouseEventArgs());
+
         IElement rent = popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(static x => x.TextContent.Trim() == "Rent");
+
         await rent.ClickAsync(new MouseEventArgs());
 
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await adding;
     }
 
@@ -128,9 +144,11 @@ public class WhatIfPanelTests : ComponentTestBase
     {
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+
         IRenderedComponent<WhatIfPanel> cut = Render<WhatIfPanel>(p => p
             .Add(x => x.Forecast, Forecasts.Spring())
             .AddCascadingValue(_applicationState));
+
         return (cut, dialogs, popovers);
     }
 

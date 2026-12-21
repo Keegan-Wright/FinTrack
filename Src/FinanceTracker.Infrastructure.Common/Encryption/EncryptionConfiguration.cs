@@ -35,10 +35,12 @@ public sealed class EncryptionConfiguration
         ArgumentException.ThrowIfNullOrWhiteSpace(keys);
 
         Dictionary<int, byte[]> keyring = [];
+
         foreach (string entry in keys.Split(';',
                      StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] parts = entry.Split(':', 2);
+
             if (parts.Length != 2 ||
                 !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int id))
             {

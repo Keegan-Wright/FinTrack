@@ -19,6 +19,7 @@ public static class AccountsInViewExtensions
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(context);
+
             if (view.SharedAccountIds.Count == 0)
             {
                 return [];
@@ -52,6 +53,7 @@ public static class AccountsInViewExtensions
                     select new { AccountId = shown.Id, ShownOwner = shown.UserId, HiddenOwner = hidden.UserId })
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
+
             if (joints.Count == 0)
             {
                 return [];
@@ -59,6 +61,7 @@ public static class AccountsInViewExtensions
 
             Dictionary<Guid, Guid> others = joints.ToDictionary(static x => x.AccountId,
                 x => x.ShownOwner == userId ? x.HiddenOwner : x.ShownOwner);
+
             Dictionary<Guid, string> names = await SharedChosenItems.OwnerNamesAsync(context,
                 others.Values.Distinct().ToList(), cancellationToken);
 
@@ -75,12 +78,15 @@ public static class AccountsInViewExtensions
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(context);
+
             Dictionary<Guid, string> names = await context.BankAccounts.InView(view).AsNoTracking()
                 .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+
             Dictionary<Guid, string> sharedBy = await view.SharedByAsync(context, cancellationToken);
             Dictionary<Guid, string> jointWith = await view.JointWithAsync(context, cancellationToken);
 
             Dictionary<Guid, string> labels = [];
+
             foreach ((Guid accountId, string name) in names)
             {
                 if (sharedBy.TryGetValue(accountId, out string? owner) && !jointWith.ContainsKey(accountId))

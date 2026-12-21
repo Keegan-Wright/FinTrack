@@ -29,6 +29,7 @@ public class HiddenClassificationTests
             await Assert.That(hidden).IsTrue();
             await Assert.That(transaction.VisibleProviderClassifications).IsEquivalentTo(["Bills"]);
             await Assert.That(transaction.ProviderClassifications).IsEquivalentTo(["Bills", "TV"]);
+
             await Assert.That(transaction.HiddenClassifications.Single())
                 .IsEqualTo(new HiddenClassification("TV", null));
         }
@@ -70,8 +71,10 @@ public class HiddenClassificationTests
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsTrue();
+
             await Assert.That(transaction.HiddenClassifications.Single())
                 .IsEqualTo(new HiddenClassification("TV", rule.Id));
+
             await Assert.That(transaction.WasDecidedBy(rule.Id)).IsTrue();
         }
     }

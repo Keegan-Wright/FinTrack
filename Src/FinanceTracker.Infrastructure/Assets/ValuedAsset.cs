@@ -32,6 +32,7 @@ internal sealed record ValuedAsset(VisibleItem<Asset> Visible, IReadOnlyList<Ass
     public IReadOnlyList<DateOnly> ChangedOn()
     {
         DateOnly from = Asset.ValuedFrom;
+
         return Asset.Values.Select(static x => x.On)
             .Union(Movements.Select(static x => x.On).Where(x => x >= from))
             .Order()

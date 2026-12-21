@@ -73,8 +73,10 @@ public class TransactionListTests : ComponentTestBase
     {
         // Arrange
         List<Transaction> transactions = [Transaction("Coffee", -3.5m)];
+
         IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
             .Add(x => x.Load, LoadFrom(transactions)));
+
         cut.WaitForElement(".ft-transaction");
         transactions[0] = Transaction("Tea", -2m);
 
@@ -92,6 +94,7 @@ public class TransactionListTests : ComponentTestBase
         // Arrange
         Transaction coffee = Transaction("Coffee", -3.5m);
         Transaction? selected = null;
+
         IRenderedComponent<TransactionList> cut = Render<TransactionList>(p => p
             .Add(x => x.Load, LoadFrom([coffee]))
             .Add(x => x.OnSelect, (Transaction x) => selected = x));

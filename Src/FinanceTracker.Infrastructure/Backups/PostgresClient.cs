@@ -10,10 +10,10 @@ using Npgsql;
 namespace FinanceTracker.Infrastructure.Backups;
 
 /// <summary>
-/// <see cref="IPostgresClient"/> running <c>pg_dump</c> and <c>pg_restore</c> from the PATH. The image puts Postgres 18's
-/// client there, see Src/Dockerfile. They're started through CliWrap with their arguments as a list, never through a
-/// shell, and pg_dump is given the password in <c>PGPASSWORD</c> rather than on its command line, where other processes
-/// could see it.
+/// <see cref="IPostgresClient"/> running <c>pg_dump</c> and <c>pg_restore</c> from the PATH. The image puts Postgres
+/// 18's client there, see Src/Dockerfile. They're started through CliWrap with their arguments as a list, never through
+/// a shell, and pg_dump is given the password in <c>PGPASSWORD</c> rather than on its command line, where other
+/// processes could see it.
 /// </summary>
 /// <remarks>
 /// Not registered by attribute, as it's only used when backups are turned on.
@@ -56,6 +56,7 @@ public sealed partial class PostgresClient : IPostgresClient
 
         // e.g. pg_dump (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)
         Match version = VersionNumber().Match(result.StandardOutput);
+
         if (!result.IsSuccess || !version.Success)
         {
             throw new BackupFailedException(
@@ -89,6 +90,7 @@ public sealed partial class PostgresClient : IPostgresClient
 
         // Cancelling kills pg_dump, so a stopped backup doesn't leave it running
         CommandResult result = await RunAsync(Dump, () => command.ExecuteAsync(cancellationToken));
+
         if (!result.IsSuccess)
         {
             throw new BackupFailedException(
@@ -105,6 +107,7 @@ public sealed partial class PostgresClient : IPostgresClient
 
         BufferedCommandResult result =
             await RunAsync(Restore, () => command.ExecuteBufferedAsync(cancellationToken));
+
         if (!result.IsSuccess)
         {
             throw new BackupFailedException(

@@ -112,6 +112,7 @@ public class TokenExpiryNoticesTests : InfrastructureTestBase
     {
         PersonalAccessToken token = new(Scenario.UserMappings[username], TokenName,
             Guid.NewGuid().ToString("N")[..16], [1, 2, 3], expiresAt);
+
         if (revoked)
         {
             token.Revoke(Now.AddDays(-1));

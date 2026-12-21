@@ -19,6 +19,7 @@ internal static class TaxYearSettingsFor
     {
         TaxYearSettings? settings = await context.TaxYearSettings.OwnedBy(userId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (settings is not null)
         {
             return settings;
@@ -26,6 +27,7 @@ internal static class TaxYearSettingsFor
 
         settings = new TaxYearSettings(userId);
         context.TaxYearSettings.Add(settings);
+
         return settings;
     }
 }

@@ -212,6 +212,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Accounts = await LoadOnceAsync(Accounts, "Loading the debt", cancellationToken =>
             TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
@@ -230,6 +231,7 @@ else
         try
         {
             SetLoadingState(true, "Loading the debt");
+
             return await FetchDetailAsync();
         }
         finally
@@ -244,6 +246,7 @@ else
     protected override async Task OnSyncedAsync()
     {
         Detail = await FetchDetailAsync();
+
         Accounts = await TransactionsService.GetAccountsForTransactionFiltersAsync(PageCancellation)
             .ToListAsync(PageCancellation);
     }
@@ -269,6 +272,7 @@ else
     private static string PaymentSummary(DebtPaymentItem payment)
     {
         string day = payment.PaidAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return $"{day} · {payment.AccountName} · {DebtText.Reason(payment.DecidedBy, payment.RuleName)}";
     }
 
@@ -288,12 +292,14 @@ else
 
         IDialogReference dialog = await DialogService.ShowAsync<DebtDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         var debt = (SaveDebt)result.Data!;
+
         try
         {
             SetLoadingState(true, "Saving");
@@ -325,9 +331,11 @@ else
     private async Task DeleteAsync()
     {
         Debt debt = Detail!.Debt;
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {debt.Name}?",
             "Its payments stay, they just won't pay off a debt. Rules that paid it off stop doing so.",
             yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -356,6 +364,7 @@ else
     private async Task<List<Asset>> PropertiesAsync()
     {
         List<Asset> assets = await AssetsService.GetAssetsAsync(PageCancellation).ToListAsync(PageCancellation);
+
         return assets.Where(static x => x.Kind == AssetKind.Property).ToList();
     }
 

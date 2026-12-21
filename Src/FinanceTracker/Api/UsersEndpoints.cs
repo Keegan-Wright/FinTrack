@@ -20,9 +20,9 @@ public static class UsersEndpoints
         /// <summary>
         /// <see cref="IUsersService"/> at <see cref="ApiRoutes.Users"/>, admins only. A reset link for a user who
         /// doesn't exist answers 404, for one without a password here 409. Turning off two-factor sign in, removing
-        /// passkeys or revoking API tokens answers 409 for yourself, who uses your own pages. Locking or unlocking a user who doesn't
-        /// exist answers 404, locking an admin, yourself included, 409. Giving or taking the admin role answers how it
-        /// went, see <see cref="AdminChange"/>.
+        /// passkeys or revoking API tokens answers 409 for yourself, who uses your own pages. Locking or unlocking a
+        /// user who doesn't exist answers 404, locking an admin, yourself included, 409. Giving or taking the admin
+        /// role answers how it went, see <see cref="AdminChange"/>.
         /// </summary>
         public RouteGroupBuilder MapUsersEndpoints()
         {

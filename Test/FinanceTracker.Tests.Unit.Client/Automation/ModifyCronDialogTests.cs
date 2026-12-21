@@ -29,6 +29,7 @@ public class ModifyCronDialogTests : ComponentTestBase
 
         // Assert
         UpdateCronJob saved = (UpdateCronJob)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Function).IsEqualTo("SyncAll");
@@ -68,6 +69,7 @@ public class ModifyCronDialogTests : ComponentTestBase
 
         // Assert, what was typed stays to fix
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("Whole seconds, separated by commas"));
+
         using (Assert.Multiple())
         {
             await Assert.That(_dialog.Result.IsCompleted).IsFalse();

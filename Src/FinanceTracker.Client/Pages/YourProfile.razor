@@ -85,6 +85,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Profile = await LoadOnceAsync(Profile, "Loading your profile",
             cancellationToken => ProfileService.GetProfileAsync(cancellationToken));
     }

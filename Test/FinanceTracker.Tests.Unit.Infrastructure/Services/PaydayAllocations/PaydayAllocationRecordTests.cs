@@ -40,8 +40,10 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
     {
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
@@ -53,9 +55,11 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // tick the rent
         await SeedAsync();
         await SaveAsync();
+
         await Scenario
             .Do(s => s.TransactionScenario.WithTransaction("to-saver", "main", Spent("TO SAVER", 200m, 2)))
             .Do(s => s.TransactionScenario.WithTransaction("odd", "main", Spent("TO SAVER", 650m, 3)));
+
         await MovedToSaverAsync("to-saver");
         await MovedToSaverAsync("odd");
 
@@ -66,6 +70,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         AllocatedPayday payday = allocation.Payday!;
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsTrue();
@@ -84,6 +89,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("rent", "main", Spent("LANDLORD", 650m, 1)));
+
         await SaveAsync();
 
         // Act
@@ -104,6 +110,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsFalse();
@@ -121,11 +128,13 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
 
         // Act
         await subject.TickLineAsync(SaverLineId, new TickPaydayLine { IsDone = true }, CancellationToken);
+
         YourPaydayAllocation allocation =
             await subject.TickLineAsync(RentLineId, new TickPaydayLine { IsDone = true }, CancellationToken);
 
         // Assert
         AllocatedPayday payday = allocation.Payday!;
+
         using (Assert.Multiple())
         {
             await Assert.That(Line(payday, RentLineId).Progress).IsEqualTo(AllocationLineProgress.ByHand);
@@ -140,6 +149,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("to-saver", "main", Spent("TO SAVER", 200m, 2)));
+
         await MovedToSaverAsync("to-saver");
         await SaveAsync();
         PaydayAllocationService subject = BuildSubject();
@@ -175,7 +185,9 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // Act, Assert
         await Assert.That(() => subject.TickLineAsync(SaverLineId, new TickPaydayLine { IsDone = true },
             CancellationToken)).Throws<NotFoundException>();
+
         await SaveAsync();
+
         await Assert.That(() => subject.TickLineAsync(Guid.NewGuid(), new TickPaydayLine { IsDone = true },
             CancellationToken)).Throws<NotFoundException>();
     }
@@ -191,10 +203,12 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         // Act
         await subject.ChangeLineAmountAsync(RentLineId, new ChangePaydayLineAmount { Amount = 500m },
             CancellationToken);
+
         YourPaydayAllocation allocation = await subject.GetAllocationAsync(CancellationToken);
 
         // Assert, the 150 saved from the rent stays with the rest
         AllocatedPayday payday = allocation.Payday!;
+
         using (Assert.Multiple())
         {
             await Assert.That(Line(payday, RentLineId).AmountThisMonth).IsEqualTo(500m);
@@ -211,6 +225,7 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
         await SeedAsync();
         await SaveAsync();
         PaydayAllocationService subject = BuildSubject();
+
         await subject.ChangeLineAmountAsync(RentLineId, new ChangePaydayLineAmount { Amount = 500m },
             CancellationToken);
 
@@ -276,10 +291,13 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings[transaction];
+
         BankTransaction movedOut = await context.BankTransactions.SingleAsync(x => x.Id == transactionId,
             CancellationToken);
+
         movedOut.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, partnerTransactionId: null,
             Scenario.AccountMappings["saver"], Now));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 

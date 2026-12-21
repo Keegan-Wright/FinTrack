@@ -45,6 +45,7 @@ public class SettleUpServiceTests : SettleUpTestBase
 
         // Assert
         SettlementOffer offer = sam.Offers.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(offer.TransactionId).IsEqualTo(Scenario.TransactionMappings["in"]);
@@ -100,6 +101,7 @@ public class SettleUpServiceTests : SettleUpTestBase
         // Assert
         SettleUpPerson sam = await Subject().GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
         SettleUpEntry settlement = sam.Entries.Single(static x => x.SettlementId is not null);
+
         using (Assert.Multiple())
         {
             await Assert.That(sam.Balance).IsEqualTo(0m);
@@ -125,8 +127,10 @@ public class SettleUpServiceTests : SettleUpTestBase
         Guid samId = Scenario.HouseholdMemberMappings[Sam];
         await WithTransactionAsync("shop", "SUPERMARKET", -40m);
         await HalveWithAsync("shop", samId);
+
         SettleUpPerson settled = await Subject().SettleAsync(samId,
             new RecordSettlement { Direction = SettlementDirection.TheyPaid, Amount = 20m }, CancellationToken);
+
         Guid settlementId = settled.Entries.Single(static x => x.SettlementId is not null).SettlementId!.Value;
 
         // Act
@@ -152,6 +156,7 @@ public class SettleUpServiceTests : SettleUpTestBase
 
         // Assert
         SettleUpPerson sam = await Subject().GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(sam.Offers).IsEmpty();
@@ -171,11 +176,13 @@ public class SettleUpServiceTests : SettleUpTestBase
 
         // Act
         SettleUpPerson fromPat = await Subject().GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
+
         SettleUpPerson fromSam =
             await Subject(OtherUsername).GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
 
         // Assert
         SettleUpEntry theirs = fromPat.Entries.Single(static x => x.FromTheirSide);
+
         using (Assert.Multiple())
         {
             await Assert.That(fromPat.IsLinked).IsTrue();
@@ -225,6 +232,7 @@ public class SettleUpServiceTests : SettleUpTestBase
     {
         await using FinanceTrackerContext context =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Guid samId = Scenario.HouseholdMemberMappings[Sam];
         context.HouseholdMembers.Remove(context.HouseholdMembers.Single(x => x.Id == samId));
         await context.SaveChangesAsync(CancellationToken);

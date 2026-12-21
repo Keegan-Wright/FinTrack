@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace FinanceTracker.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Shared mapping for every aggregate root: client generated key, xmin concurrency token and a required,
+/// Shared mapping for every aggregate root. Client generated key, xmin concurrency token and a required,
 /// cascading owner.
 /// </summary>
 /// <typeparam name="T">The aggregate.</typeparam>

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 namespace FinanceTracker.Tests.Unit.Client.Api;
 
 /// <summary>
-/// The sync hub out of reach: subscribing still works and live updates say they're paused, while it keeps trying to
+/// The sync hub out of reach. Subscribing still works and live updates say they're paused, while it keeps trying to
 /// connect. Coming back is seen in the browser, see <c>SyncRefreshTests</c>.
 /// </summary>
 public sealed class HubSyncNotificationsTests : IAsyncDisposable
@@ -20,6 +20,7 @@ public sealed class HubSyncNotificationsTests : IAsyncDisposable
             .WithUrl("http://localhost/hubs/sync", options => options.HttpMessageHandlerFactory = _ => _hub)
             .WithAutomaticReconnect(new KeepTryingRetryPolicy())
             .Build();
+
         _notifications = new HubSyncNotifications(_connection, _timeProvider);
     }
 
@@ -49,6 +50,7 @@ public sealed class HubSyncNotificationsTests : IAsyncDisposable
         // Arrange
         using IDisposable subscription = await _notifications.SubscribeAsync(() => Task.CompletedTask,
             CancellationToken.None);
+
         int triesAtFirst = _hub.Tries;
 
         // Act
@@ -89,6 +91,7 @@ public sealed class HubSyncNotificationsTests : IAsyncDisposable
     private async Task WaitIsUpAsync(Func<bool> until)
     {
         using CancellationTokenSource timeout = new(TestTimeouts.Wait);
+
         while (!until())
         {
             _timeProvider.Fire();

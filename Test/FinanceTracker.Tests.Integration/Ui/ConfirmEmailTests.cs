@@ -31,6 +31,7 @@ public partial class ConfirmEmailTests : UiTestBase
         {
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
                 .ToHaveTextAsync("Email confirmed");
+
             await Assert.That(await IsConfirmedAsync(user)).IsTrue();
             await Assert.That(BrowserErrors).IsEmpty();
         }
@@ -54,6 +55,7 @@ public partial class ConfirmEmailTests : UiTestBase
 
         // Assert
         await Assertions.Expect(banner).ToContainTextAsync($"A link is on its way to {email}.");
+
         using (Assert.Multiple())
         {
             await Assert.That(await LinksSentToAsync(email)).Count().IsEqualTo(2);
@@ -91,6 +93,7 @@ public partial class ConfirmEmailTests : UiTestBase
         {
             await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
                 .ToHaveTextAsync("That link isn't valid");
+
             await Assert.That(await IsConfirmedAsync(user)).IsFalse();
         }
     }
@@ -108,6 +111,7 @@ public partial class ConfirmEmailTests : UiTestBase
     private async Task<bool> IsConfirmedAsync(SignedInUser user)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Users.Where(x => x.Id == user.UserId).Select(static x => x.EmailConfirmed)
             .SingleAsync(CancellationToken);
     }

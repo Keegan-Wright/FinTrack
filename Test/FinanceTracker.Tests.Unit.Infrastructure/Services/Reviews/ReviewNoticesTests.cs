@@ -22,10 +22,13 @@ public class ReviewNoticesTests : InfrastructureTestBase
     public async Task SetUpAsync()
     {
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         _notifier.IsWantedAsync(Arg.Any<NotificationKind>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
+
         _reviewService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(ReviewSamples.October());
+
         _reviewService.GetYearAsync(Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(ReviewSamples.Year2026());
     }
@@ -43,6 +46,7 @@ public class ReviewNoticesTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await _reviewService.Received(1).GetMonthAsync(2026, 10, Arg.Any<CancellationToken>());
+
             await _notifier.Received(1).NotifyWithExtrasAsync(NotificationKind.MonthlyReview,
                 "monthly-review:20261001", "October: £20.00 under budget, net worth up £1,050.00",
                 "Your October review is ready",
@@ -104,6 +108,7 @@ public class ReviewNoticesTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await _reviewService.Received(1).GetYearAsync(2026, false, Arg.Any<CancellationToken>());
+
             await _notifier.Received(1).NotifyWithExtrasAsync(NotificationKind.YearInReview, "year-review:20260101",
                 "2026: £28,800.00 in, £25,200.00 out, 1 goal reached", "Your 2026 in review is ready",
                 Arg.Any<string>(), "YearInReview?year=2026&taxYear=false",
@@ -131,8 +136,10 @@ public class ReviewNoticesTests : InfrastructureTestBase
         // Assert
         await _notifier.Received(1).NotifyWithExtrasAsync(NotificationKind.YearInReview, "year-review:20260406",
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), "YearInReview?year=2026&taxYear=true",
-            Arg.Is<NotificationExtras>(x => x.Attachments.Single().FileName == "fintrack-review-2026-2027-tax-year.pdf"),
+            Arg.Is<NotificationExtras>(x =>
+                x.Attachments.Single().FileName == "fintrack-review-2026-2027-tax-year.pdf"),
             Arg.Any<CancellationToken>());
+
         await _reviewService.Received(1).GetYearAsync(2026, true, Arg.Any<CancellationToken>());
     }
 

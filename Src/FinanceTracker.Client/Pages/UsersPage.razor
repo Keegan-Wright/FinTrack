@@ -1,5 +1,5 @@
 @page "/Users"
-@* Everyone who can sign in (IUsersService), for admins: how each signs in and whether their email is confirmed, a
+@* Everyone who can sign in (IUsersService), for admins. How each signs in and whether their email is confirmed, a
    one-time reset link for one who's forgotten their password and can't be emailed one, turning off two-factor sign in
    for one who's lost their phone, locking one out, and who else is an admin. *@
 @using FinanceTracker.Client.Components.Users
@@ -177,6 +177,7 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Items = await LoadOnceAsync(Items, "Loading the users", cancellationToken =>
             UsersService.GetUsersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
     }
@@ -232,13 +233,16 @@
     internal async Task MakeResetLinkAsync(UserSummary user)
     {
         SetLoadingState(true, "Making a reset link");
+
         try
         {
             ResetLink? link = await UsersService.CreateResetLinkAsync(user.Id, PageCancellation);
+
             if (link is null)
             {
                 Snackbar.Add($"{user.Username} signs in through the identity provider, there's no password to reset",
                     Severity.Warning);
+
                 return;
             }
 
@@ -270,6 +274,7 @@
             "They're signed out, can sign in with just their password, and are emailed to say so. Their old " +
             "authenticator and recovery codes stop working.",
             yesText: "Turn off", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -294,6 +299,7 @@
             "For someone who's lost the devices they're on, so make sure it's really them asking. None of them can " +
             "sign in any more, and they're emailed to say so.",
             yesText: "Remove", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -317,6 +323,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Revoke the API tokens of {user.Username}?",
             "They stop working straight away, and they're emailed to say so. They can make new ones.",
             yesText: "Revoke", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -355,6 +362,7 @@
             "They're signed out within a minute and can't sign in until you unlock them. Their banks aren't synced " +
             "and they get no notifications meanwhile.",
             yesText: "Lock", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -378,12 +386,14 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Add admin access for {user.Name}?",
             "Within a minute they can see everyone who signs in, lock them, make reset links and run Automation.",
             yesText: "Add admin access", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
-        await ChangeAsync(async () => NotifyIfRefused(user, await UsersService.GrantAdminAsync(user.Id, PageCancellation)),
+        await ChangeAsync(async () =>
+            NotifyIfRefused(user, await UsersService.GrantAdminAsync(user.Id, PageCancellation)),
             $"Couldn't add admin access for {user.Name}, try again");
     }
 
@@ -396,6 +406,7 @@
         string title = $"Remove admin access for {user.Name}?";
         string message = "Within a minute they lose this page and Automation.";
         string yes = "Remove admin access";
+
         if (user.IsYou)
         {
             title = "Remove your admin access?";
@@ -404,6 +415,7 @@
         }
 
         bool? confirmed = await DialogService.ShowMessageBoxAsync(title, message, yesText: yes, cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -412,10 +424,12 @@
         if (user.IsYou)
         {
             await RemoveOwnAdminAsync(user);
+
             return;
         }
 
-        await ChangeAsync(async () => NotifyIfRefused(user, await UsersService.RemoveAdminAsync(user.Id, PageCancellation)),
+        await ChangeAsync(async () =>
+            NotifyIfRefused(user, await UsersService.RemoveAdminAsync(user.Id, PageCancellation)),
             $"Couldn't remove admin access for {user.Name}, try again");
     }
 
@@ -426,12 +440,15 @@
     private async Task RemoveOwnAdminAsync(UserSummary you)
     {
         SetLoadingState(true, "Saving");
+
         try
         {
             AdminChange change = await UsersService.RemoveAdminAsync(you.Id, PageCancellation);
+
             if (change == AdminChange.Changed)
             {
                 Navigation.NavigateTo("/", forceLoad: true);
+
                 return;
             }
 
@@ -471,7 +488,8 @@
     /// </summary>
     /// <param name="user">The user.</param>
     internal Task UnlockAsync(UserSummary user) =>
-        ChangeAsync(() => UsersService.UnlockAsync(user.Id, PageCancellation), $"Couldn't unlock {user.Username}, try again");
+        ChangeAsync(() => UsersService.UnlockAsync(user.Id, PageCancellation),
+            $"Couldn't unlock {user.Username}, try again");
 
     // Makes a change to a user, then reloads them all so the rows show it
     /// <summary>
@@ -482,6 +500,7 @@
     private async Task ChangeAsync(Func<Task> change, string failed)
     {
         SetLoadingState(true, "Saving");
+
         try
         {
             await change();

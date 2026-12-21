@@ -16,7 +16,8 @@ public class PendingBalanceTests
         // Arrange, 12.50 and 7.50 pending out, 30 pending in and 100 settled out
         BankTransaction[] transactions =
         [
-            Paid(-12.5m, pending: true), Paid(-7.5m, pending: true), Paid(30m, pending: true), Paid(-100m, pending: false)
+            Paid(-12.5m, pending: true), Paid(-7.5m, pending: true), Paid(30m, pending: true),
+                Paid(-100m, pending: false)
         ];
 
         // Act

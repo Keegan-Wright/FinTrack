@@ -40,6 +40,7 @@ public static class PaydayAllocationCalculator
         }
 
         AllocationLine? remainder = lines.FirstOrDefault(static x => x.Kind == AllocationLineKind.Remainder);
+
         if (remainder is not null)
         {
             allocated.Add(new AllocatedLine(remainder, remainder.Name, remaining, remaining, IsMissing: false));
@@ -47,6 +48,7 @@ public static class PaydayAllocationCalculator
 
         // Back in the user's order
         List<AllocatedLine> ordered = [.. lines.Select(line => allocated.Single(x => x.Line == line))];
+
         return new AllocationResult(amount, ordered);
     }
 
@@ -67,6 +69,7 @@ public static class PaydayAllocationCalculator
     private static Ask AskFor(AllocationLine line, decimal amount, AllocationTargets targets)
     {
         Ask suggested = Suggested(line, targets);
+
         if (suggested.IsMissing)
         {
             return suggested;
@@ -135,6 +138,7 @@ public static class PaydayAllocationCalculator
         }
 
         decimal asked = budget.Limit;
+
         if (!line.FullLimit)
         {
             asked = budget.Limit - budget.CarriedIn;
@@ -178,6 +182,7 @@ public static class PaydayAllocationCalculator
         }
 
         decimal asked = Math.Min(debt.MonthlyPayment, Math.Max(debt.Owed, 0));
+
         return new Ask(Math.Max(asked, 0), debt.Name, IsMissing: false);
     }
 

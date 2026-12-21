@@ -50,6 +50,7 @@ public static class TaxYearText
     public static string IsaLeft(TaxYearSummary year)
     {
         decimal left = year.IsaAllowance - year.IsaPaidIn;
+
         if (left < 0)
         {
             return $"{Money(-left)} over the allowance. Check with your ISA providers.";
@@ -75,6 +76,7 @@ public static class TaxYearText
     public static string InterestLeft(TaxYearSummary year)
     {
         decimal left = year.SavingsAllowance - year.InterestEarned;
+
         if (left < 0)
         {
             return $"{Money(-left)} over your allowance, so tax may be due on it.";
@@ -127,6 +129,7 @@ public static class TaxYearText
     public static string IsaAssetCaption(TaxYearIsaAsset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         if (asset.PaidElsewhere == 0)
         {
             return "On Assets";

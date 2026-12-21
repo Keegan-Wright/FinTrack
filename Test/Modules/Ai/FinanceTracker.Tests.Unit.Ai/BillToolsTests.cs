@@ -16,6 +16,7 @@ public class BillToolsTests : AiToolTestBase
     {
         Services.AddSingleton(_dashboardService);
         Services.AddSingleton(Substitute.For<IBillsService>());
+
         _dashboardService.GetUpcomingPaymentsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[]
             {

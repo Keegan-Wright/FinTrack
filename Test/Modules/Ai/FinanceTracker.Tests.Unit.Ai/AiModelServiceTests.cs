@@ -81,6 +81,7 @@ public class AiModelServiceTests : AiServiceTestBase
         // Assert
         CurrentUser.UserId = Guid.NewGuid();
         AiModels others = await ModelService().GetModelsAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(models.Current).IsEqualTo(Small);
@@ -181,8 +182,10 @@ public class AiModelServiceTests : AiServiceTestBase
     private async Task AllowAsync(string defaultModel, params string[] names)
     {
         await using FinanceTrackerAiContext context = ContextFactory.CreateDbContext();
+
         context.AllowedModels.AddRange(names.Select(x =>
             new AiAllowedModel { Name = x, IsDefault = x == defaultModel }));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 

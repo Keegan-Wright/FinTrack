@@ -94,6 +94,7 @@ public class UnusualActivityNoticesTests : InfrastructureTestBase
             bill.EndByUser(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-20)));
             return bill;
         }));
+
         await WithPaymentAsync("charged", "STREAMCO", -9.99m, Now.AddDays(-1));
 
         // Act

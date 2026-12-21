@@ -22,6 +22,7 @@ public class ForecastToolsTests : AiToolTestBase
     {
         // Arrange, food spread every day, the card paid on the 6th, pay on the 8th
         using CultureScope culture = new("en-GB");
+
         Returns(Forecast(Today.AddDays(4), Day(0, 980m, Food()), Day(1, 960m, Food()),
             Day(2, 760m, Food(), new ForecastDayItem
             {
@@ -39,17 +40,22 @@ public class ForecastToolsTests : AiToolTestBase
 
         // Assert, up to the day before payday, the last day kept though it only has food
         JsonElement[] days = [.. forecast.GetProperty("days").EnumerateArray()];
+
         using (Assert.Multiple())
         {
             await Assert.That(forecast.GetProperty("safeToSpendPerDay").GetDecimal()).IsEqualTo(185m);
             await Assert.That(forecast.GetProperty("lowestBalance").GetDecimal()).IsEqualTo(740m);
             await Assert.That(forecast.GetProperty("nextPayday").GetString()).IsEqualTo("2026-12-08");
             await Assert.That(forecast.GetProperty("currency").GetString()).IsEqualTo("GBP");
+
             await Assert.That(days.Select(static x => x.GetProperty("date").GetString()!))
                 .IsEquivalentTo(["2026-12-06", "2026-12-07"]);
+
             await Assert.That(days[0].GetProperty("money")[0].GetProperty("movedTo").GetString()).IsEqualTo("Card");
+
             await Assert.That(days[0].GetProperty("money")[0].GetProperty("account").GetString())
                 .IsEqualTo("Current");
+
             await Assert.That(days[0].GetProperty("budgetSpending").GetDecimal()).IsEqualTo(20m);
             await Assert.That(forecast.GetProperty("note").GetString()).DoesNotContain("hasn't picked up");
         }
@@ -70,6 +76,7 @@ public class ForecastToolsTests : AiToolTestBase
 
         // Assert, past the end of the forecast is its end
         JsonElement[] days = [.. forecast.GetProperty("days").EnumerateArray()];
+
         await Assert.That(days.Select(static x => x.GetProperty("date").GetString()!))
             .IsEquivalentTo(["2026-12-08"]);
     }

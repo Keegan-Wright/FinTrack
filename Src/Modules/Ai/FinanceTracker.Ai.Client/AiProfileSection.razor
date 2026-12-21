@@ -63,6 +63,7 @@
     protected override async Task OnInitializedAsync()
     {
         AiStatusState.Changed += OnStatusChanged;
+
         try
         {
             _status = await AiStatusState.GetAsync();
@@ -87,6 +88,7 @@
     private async Task ChangeAsync(bool optedIn)
     {
         _busy = true;
+
         try
         {
             _status = await AiStatusState.ChangeOptInAsync(optedIn, CancellationToken.None);

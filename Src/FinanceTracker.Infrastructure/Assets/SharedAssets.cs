@@ -42,6 +42,7 @@ internal static class SharedAssets
         foreach (Guid who in new HashSet<Guid> { userId, ownerId })
         {
             List<VisibleItem<Asset>> seen = await ForAsync(context, who, justMe: false, cancellationToken);
+
             if (!seen.Exists(x => x.Item.Id == assetId))
             {
                 throw new NotFoundException($"No asset {assetId} the user and its link's owner both see was found.");
@@ -61,6 +62,7 @@ internal static class SharedAssets
         bool justMe, TimeZoneInfo timeZone, CancellationToken cancellationToken)
     {
         List<VisibleItem<Asset>> assets = await ForAsync(context, userId, justMe, cancellationToken);
+
         return await ValuedAsync(context, assets, timeZone, cancellationToken);
     }
 
@@ -81,15 +83,18 @@ internal static class SharedAssets
         List<PaydayAllocationMonth> paydays = await PaydaysAsync(context, assets, cancellationToken);
 
         List<ValuedAsset> valued = [];
+
         foreach (VisibleItem<Asset> asset in assets)
         {
             List<PaydayPayment> fromPayday = [.. paydays.SelectMany(month => month.LinesInto(asset.Item.Id, linkedIds)
                 .Select(line => new PaydayPayment(month.UserId, line)))];
+
             List<AssetMovement> movements =
             [
                 .. payments[asset.Item.Id].Select(x => AssetMovement.Of(x, timeZone)),
                 .. fromPayday.Select(static x => new AssetMovement(x.Line.DoneOn!.Value, x.Line.Given))
             ];
+
             valued.Add(new ValuedAsset(asset, movements, fromPayday));
         }
 
@@ -107,12 +112,14 @@ internal static class SharedAssets
         IReadOnlyCollection<Asset> assets, CancellationToken cancellationToken)
     {
         HashSet<Guid> people = [.. assets.Select(static x => x.UserId)];
+
         if (assets.Count == 0)
         {
             return people;
         }
 
         List<Guid> ids = [.. assets.Select(static x => x.Id)];
+
         var shared = await (
                 from share in context.Shares
                 join link in context.UserLinks on share.LinkId equals link.Id
@@ -155,6 +162,7 @@ internal static class SharedAssets
         }
 
         List<Guid> people = [.. await PeopleSeeingAsync(context, assets, cancellationToken)];
+
         return await context.PaydayAllocationMonths.AsNoTracking()
             .Where(x => people.Contains(x.UserId))
             .ToListAsync(cancellationToken);
@@ -177,6 +185,7 @@ internal static class SharedAssets
         }
 
         IQueryable<Guid> hiddenCopies = context.JointAccounts.Select(static x => x.HiddenAccountId);
+
         List<BankTransaction> linked = await context.BankTransactions.AsNoTracking()
             .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId != null &&
                         assetIds.Contains(x.AssetPayment.AssetId.Value))

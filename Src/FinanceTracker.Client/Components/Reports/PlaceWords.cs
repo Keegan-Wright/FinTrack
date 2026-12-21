@@ -17,6 +17,7 @@ public static class PlaceWords
         ArgumentNullException.ThrowIfNull(place);
 
         string day = place.LastVisit.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         if (place.Visits == 1)
         {
             return $"1 visit, on {day}";
@@ -41,6 +42,7 @@ public static class PlaceWords
         }
 
         string trimmed = search.Trim();
+
         return place.Name.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase) ||
                place.BankNames.Any(x => x.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase));
     }
@@ -61,8 +63,10 @@ public static class PlaceWords
         }
 
         List<PlaceSummary> list = places.ToList();
+
         PlaceSummary? sameName = list.Find(x =>
             string.Equals(x.Name, previous.Name, StringComparison.OrdinalIgnoreCase));
+
         if (sameName is not null)
         {
             return sameName;
@@ -78,6 +82,7 @@ public static class PlaceWords
     public static string RuleLink(PlaceSummary place)
     {
         ArgumentNullException.ThrowIfNull(place);
+
         return $"Rules/new?place={Uri.EscapeDataString(place.Name)}";
     }
 

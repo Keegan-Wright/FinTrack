@@ -55,6 +55,7 @@ public sealed class ForecastTools(IForecastService forecastService, PageLinks pa
     {
         CashFlowForecast forecast = await forecastService.GetForecastAsync(cancellationToken);
         string link = pageLinks.For(ToolLinks.Forecast);
+
         if (forecast.Accounts.Count == 0 || forecast.Days.Count == 0)
         {
             return new ForecastSummary(0, forecast.SpendUntil, 0, forecast.LowestOn, false, [], NoAccounts, link);
@@ -62,12 +63,15 @@ public sealed class ForecastTools(IForecastService forecastService, PageLinks pa
 
         Dictionary<Guid, string> names = forecast.Accounts.ToDictionary(static x => x.AccountId, static x => x.Name);
         DateOnly last = LastDay(forecast, until);
+
         List<ForecastDayFound> days = [.. forecast.Days
-            .Where(x => x.Date <= last && (x.Date == last || x.Items.Any(static i => i.Kind != ForecastItemKind.Budget)))
+            .Where(x =>
+                x.Date <= last && (x.Date == last || x.Items.Any(static i => i.Kind != ForecastItemKind.Budget)))
             .Take(ToolText.MostRows)
             .Select(x => ToFound(x, names))];
 
         string note = HowToRead;
+
         if (forecast.NextPayday is null)
         {
             note += NoPay;
@@ -132,6 +136,7 @@ public sealed class ForecastTools(IForecastService forecastService, PageLinks pa
     private static ForecastMoneyFound ToFound(ForecastDayItem item, Dictionary<Guid, string> names)
     {
         string? movedTo = null;
+
         if (item.MovedToAccountId is { } movedToId)
         {
             movedTo = names.GetValueOrDefault(movedToId);

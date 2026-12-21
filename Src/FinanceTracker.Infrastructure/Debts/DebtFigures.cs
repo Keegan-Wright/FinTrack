@@ -4,7 +4,7 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 namespace FinanceTracker.Infrastructure.Debts;
 
 /// <summary>
-/// What a debt's figures are worked out from, the same whoever sees it: its linked account, and its payments from
+/// What a debt's figures are worked out from, the same whoever sees it. Its linked account, and its payments from
 /// the accounts its owner sees.
 /// </summary>
 /// <param name="Account">The account it follows, null when it isn't linked or has gone.</param>

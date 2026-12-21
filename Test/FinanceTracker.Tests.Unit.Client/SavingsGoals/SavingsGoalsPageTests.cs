@@ -20,6 +20,7 @@ public class SavingsGoalsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         IClassificationService classificationService = Substitute.For<IClassificationService>();
+
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Classification>());
 
@@ -35,6 +36,7 @@ public class SavingsGoalsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new SavingsGoal
@@ -86,6 +88,7 @@ public class SavingsGoalsPageTests : ComponentTestBase
         {
             new SavingsGoal { Id = Guid.NewGuid(), Name = "Car", Source = source }
         }.ToAsyncEnumerable());
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<SavingsGoalsPage> cut = RenderPage();
 
@@ -102,6 +105,7 @@ public class SavingsGoalsPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         decimal saved = 1300m;
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new SavingsGoal
@@ -110,6 +114,7 @@ public class SavingsGoalsPageTests : ComponentTestBase
                 Source = SavingsGoalSource.Account, AccountName = "Rainy Day"
             }
         }.ToAsyncEnumerable());
+
         IRenderedComponent<SavingsGoalsPage> cut = RenderPage();
         saved = 1450m;
 
@@ -128,8 +133,10 @@ public class SavingsGoalsPageTests : ComponentTestBase
         {
             new SavingsGoal { Id = Guid.NewGuid(), Name = "Car", Target = 10000m, Source = SavingsGoalSource.Manual }
         }.ToAsyncEnumerable());
+
         _savingsGoalsService.DeleteSavingsGoalAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();

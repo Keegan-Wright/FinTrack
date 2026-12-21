@@ -83,7 +83,8 @@
                     @foreach (BillStatus status in Overview.Bills)
                     {
                         <BillRow @key="status.Bill.Id" Bill="@status.Bill" Periods="@status.Periods" Today="@Today"
-                                 Renewal="@RenewalOf(status.Bill)" Editable="@(!IsPast)" OnEdit="@(() => EditAsync(status.Bill))"
+                                 Renewal="@RenewalOf(status.Bill)" Editable="@(!IsPast)"
+                                 OnEdit="@(() => EditAsync(status.Bill))"
                                  OnEnd="@(() => EndAsync(status.Bill))" OnReopen="@(() => ReopenAsync(status.Bill))"
                                  OnDelete="@(() => DeleteAsync(status.Bill))"/>
                     }
@@ -223,13 +224,17 @@
         await base.OnInitializedAsync();
         Pay = await LoadOnceAsync(Pay, "Loading your bills", PayPeriodsService.GetYourPayAsync);
         DateOnly month = LinkedMonth ?? CurrentMonth;
+
         Overview = await LoadOnceAsync(Overview, "Loading your bills", cancellationToken =>
             BillsService.GetMonthAsync(month.Year, month.Month, cancellationToken));
+
         BillList = await LoadOnceAsync(BillList, "Loading your bills", cancellationToken =>
             BillsService.GetBillsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
         Accounts = await LoadOnceAsync(Accounts, "Loading your bills", cancellationToken =>
             TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
                 .ToListAsync(cancellationToken).AsTask());
+
         RenewalList = await LoadOnceAsync(RenewalList, "Loading your bills", RenewalsService.GetRenewalsAsync);
         await LoadSuggestionCountAsync();
     }
@@ -309,6 +314,7 @@
     private async Task AddAsync()
     {
         SaveBill? bill = await ShowDialogAsync(null);
+
         if (bill is null)
         {
             return;
@@ -324,6 +330,7 @@
     private async Task EditAsync(Bill existing)
     {
         SaveBill? bill = await ShowDialogAsync(existing);
+
         if (bill is null)
         {
             return;
@@ -341,6 +348,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"End {bill.Name}?",
             "Nothing more will be due on it, its payments so far stay. You can reopen it later.", yesText: "End",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -364,6 +372,7 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {bill.Name}?",
             "Its payments stay, they just won't count towards a bill.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;

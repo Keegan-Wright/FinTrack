@@ -33,6 +33,7 @@ public sealed class PlacesApiClient : IPlacesService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Places}/name", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 
@@ -41,6 +42,7 @@ public sealed class PlacesApiClient : IPlacesService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Places}/reset", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 }

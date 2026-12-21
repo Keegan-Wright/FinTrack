@@ -70,7 +70,8 @@
         <ModuleSlot Name="@ModuleSlots.Review" Parameters="@SlotParameters"/>
 
         <StatStrip>
-            <Stat Label="Money in" Value="@Review.MoneyIn">@ReviewWording.Compared(Review.PreviousIn, Review.AverageIn)</Stat>
+            <Stat Label="Money in" Value="@Review.MoneyIn">@ReviewWording.Compared(Review.PreviousIn,
+                  Review.AverageIn)</Stat>
             <Stat Label="Money out" Value="@Review.MoneyOut">
                 @ReviewWording.Compared(Review.PreviousOut, Review.AverageOut)
             </Stat>
@@ -80,7 +81,8 @@
             @if (Review.NetWorthEnd is { } netWorth)
             {
                 <Stat Label="Net worth" Value="@netWorth">
-                    @(ReviewWording.NetWorthChange(Review.NetWorthStart, Review.NetWorthEnd) ?? "No history from the start")
+                    @(ReviewWording.NetWorthChange(Review.NetWorthStart, Review.NetWorthEnd)
+                      ?? "No history from the start")
                 </Stat>
             }
         </StatStrip>
@@ -327,7 +329,8 @@
     /// <summary>
     /// e.g. <c>£214.00 under budget</c>, null without budgets.
     /// </summary>
-    private string? BudgetsCaption => Review is { Budgets.Count: > 0 } ? ReviewWording.BudgetsLeft(Review.BudgetsLeft) : null;
+    private string? BudgetsCaption =>
+        Review is { Budgets.Count: > 0 } ? ReviewWording.BudgetsLeft(Review.BudgetsLeft) : null;
 
     /// <summary>
     /// What a module's components in the review are given, the month shown.
@@ -345,6 +348,7 @@
         await base.OnInitializedAsync();
         Pay = await LoadOnceAsync(Pay, "Loading your review", PayPeriodsService.GetYourPayAsync);
         DateOnly month = MonthLink.Read(MonthInAddress, CurrentMonth) ?? CurrentMonth.AddMonths(-1);
+
         Review = await LoadOnceAsync(Review, "Loading your review", cancellationToken =>
             ReviewService.GetMonthAsync(month.Year, month.Month, cancellationToken));
     }
@@ -390,6 +394,7 @@
     {
         DateOnly month = Month;
         _downloading = true;
+
         try
         {
             await SaveFileAsync(ExportFileNames.Review(month.Year, month.Month), "application/pdf",
@@ -410,6 +415,7 @@
     private string Spent(ReviewTransaction transaction)
     {
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(transaction.On, TimeProvider.LocalTimeZone);
+
         return $"{local:d MMM} · {transaction.AccountName}";
     }
 

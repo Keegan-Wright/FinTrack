@@ -32,6 +32,7 @@ public class LoadFailureTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/");
         await WaitUntilLoadedAsync(page);
+
         await page.RouteAsync("**/api/**", static route => route.FulfillAsync(new RouteFulfillOptions
         {
             Status = 500
@@ -53,8 +54,10 @@ public class LoadFailureTests : UiTestBase
 
         // Assert, the page itself
         await Assertions.Expect(header).Not.ToHaveTextAsync(Failed);
+
         await Assertions.Expect(page.GetByText(Failed).Filter(new LocatorFilterOptions { Visible = true }))
             .ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(problems).IsEmpty();
@@ -70,10 +73,12 @@ public class LoadFailureTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         await GoToAsync(page, "/");
         await WaitUntilLoadedAsync(page);
+
         await page.RouteAsync("**/api/**", static route => route.FulfillAsync(new RouteFulfillOptions
         {
             Status = 500
         }));
+
         await MenuLink(page, "Bills").ClickAsync();
         ILocator header = page.Locator(".ft-page-header__title");
         await Assertions.Expect(header).ToHaveTextAsync(Failed);

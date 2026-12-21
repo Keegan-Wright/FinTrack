@@ -82,6 +82,7 @@ public sealed class ExportsService : IExportsService
 
         await TransactionCsv.WriteAsync(_transactionsService.GetAllTransactionsAsync(filter, cancellationToken),
             destination, _timeProvider.LocalTimeZone, cancellationToken);
+
         _logger.LogExported(_currentUser.UserId, "transactions as CSV");
     }
 
@@ -101,6 +102,7 @@ public sealed class ExportsService : IExportsService
     private static string WhatWasBackedUp(ExportBackup backup)
     {
         string what = "a backup";
+
         if (backup.Password is not null)
         {
             what = "a password protected backup";

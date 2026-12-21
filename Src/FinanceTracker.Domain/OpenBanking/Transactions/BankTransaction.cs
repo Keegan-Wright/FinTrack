@@ -128,6 +128,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         FillsJointGap = fills;
+
         return true;
     }
 
@@ -220,6 +221,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         bool? chosen = isInterest;
+
         if (isInterest == IsInterestByBank)
         {
             chosen = null;
@@ -227,6 +229,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         bool changed = chosen != InterestChosen;
         InterestChosen = chosen;
+
         return changed;
     }
 
@@ -237,7 +240,8 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public IReadOnlyCollection<string> ProviderClassifications => _providerClassifications.AsReadOnly();
 
     /// <summary>
-    /// The bank's classifications the user or their rules have hidden, e.g. <c>TV</c> on a mortgage payment (Thanks lloyds?).
+    /// The bank's classifications the user or their rules have hidden, e.g. <c>TV</c> on a mortgage payment (Thanks
+    /// lloyds?).
     /// </summary>
     public IReadOnlyList<HiddenClassification> HiddenClassifications => _hiddenClassifications.AsReadOnly();
 
@@ -304,6 +308,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public bool ChangeNote(string? note)
     {
         string? trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
         if (trimmed?.Length > MaxNoteLength)
         {
             throw new DomainRuleException($"A note is at most {MaxNoteLength} characters.");
@@ -317,6 +322,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         Note = trimmed;
         NoteRuleId = null;
         NoteSetByUser = true;
+
         return true;
     }
 
@@ -343,12 +349,14 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         ArgumentNullException.ThrowIfNull(timeZone);
 
         bool hasDates = returnBy is not null || warrantyUntil is not null;
+
         if (hasDates && Amount >= 0)
         {
             throw new DomainRuleException("Only money out has a return or warranty date.");
         }
 
         DateOnly boughtOn = OccurredAt.LocalDayIn(timeZone);
+
         if (returnBy < boughtOn)
         {
             throw new DomainRuleException("The return by date can't be before the day it was bought.");
@@ -366,11 +374,12 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         ReturnBy = returnBy;
         WarrantyUntil = warrantyUntil;
+
         return true;
     }
 
     /// <summary>
-    /// How much of it counts under any of <paramref name="tagIds"/>, e.g. for a budget: the parts tagged with one of
+    /// How much of it counts under any of <paramref name="tagIds"/>, e.g. for a budget. The parts tagged with one of
     /// them when it's split, otherwise all of it when it has one of them, otherwise nothing.
     /// </summary>
     /// <param name="tagIds">The tags to count under.</param>
@@ -456,6 +465,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public bool UpdateFromSync(TransactionDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
+
         if (ExternalId is not null && ExternalId != details.ExternalId)
         {
             throw new InvalidOperationException(
@@ -483,6 +493,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         _providerClassifications.Clear();
         _providerClassifications.AddRange(details.ProviderClassifications.Distinct());
+
         return changed;
     }
 
@@ -510,6 +521,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public bool DecideTransfer(TransferInfo transfer)
     {
         ArgumentNullException.ThrowIfNull(transfer);
+
         if (transfer.PartnerTransactionId == Id)
         {
             throw new DomainRuleException($"Transaction {Id} cannot be its own transfer partner.");
@@ -521,6 +533,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         Transfer = transfer;
+
         return true;
     }
 
@@ -537,6 +550,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         Transfer = null;
+
         return true;
     }
 
@@ -577,6 +591,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         BillPayment = payment;
+
         return true;
     }
 
@@ -593,6 +608,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         BillPayment = null;
+
         return true;
     }
 
@@ -611,6 +627,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public void PayBill(Bill bill, Guid by, DateTime decidedAt, bool sharedWithThem = false)
     {
         ArgumentNullException.ThrowIfNull(bill);
+
         if (bill.UserId != by && !sharedWithThem)
         {
             throw new DomainRuleException("Cannot pay another user's bill with this transaction.");
@@ -655,6 +672,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         BillPayment = null;
+
         return true;
     }
 
@@ -683,6 +701,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public void PayDebt(Debt debt, Guid by, DateTime decidedAt, bool sharedWithThem = false)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         if (debt.UserId != by && !sharedWithThem)
         {
             throw new DomainRuleException("Cannot pay another user's debt with this transaction.");
@@ -712,6 +731,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         DebtPayment = null;
+
         return true;
     }
 
@@ -737,6 +757,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         AssetLinkKind kind = AssetLinkKind.Value)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         if (asset.UserId != by && !sharedWithThem)
         {
             throw new DomainRuleException("Cannot link another user's asset to this transaction.");
@@ -767,6 +788,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         AssetPayment = null;
+
         return true;
     }
 
@@ -783,6 +805,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         IReadOnlyCollection<Guid>? sharedWithThem = null)
     {
         ArgumentNullException.ThrowIfNull(classification);
+
         if (classification.UserId != by && sharedWithThem?.Contains(classification.Id) != true)
         {
             throw new DomainRuleException("Cannot apply another user's classification to this transaction.");
@@ -901,6 +924,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         _splits.Clear();
         SplitRuleId = null;
         TagsSetByUser = true;
+
         return true;
     }
 
@@ -962,6 +986,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         foreach (HiddenClassification hidden in other._hiddenClassifications.Where(static x => x.HiddenByUser))
         {
             if (_providerClassifications.Contains(hidden.Classification, StringComparer.OrdinalIgnoreCase) &&
+
                 !_hiddenClassifications.Exists(x => string.Equals(x.Classification, hidden.Classification,
                     StringComparison.OrdinalIgnoreCase)))
             {
@@ -1065,6 +1090,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
                                         nameof(classification));
 
         HiddenClassification? hidden = FindHidden(bankClassification);
+
         if (hidden is { HiddenByUser: true })
         {
             return false;
@@ -1076,6 +1102,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         _hiddenClassifications.Add(new HiddenClassification(bankClassification, null));
+
         return true;
     }
 
@@ -1087,12 +1114,14 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     public bool ShowClassification(string classification)
     {
         HiddenClassification? hidden = FindHidden(classification);
+
         if (hidden is not { HiddenByUser: true })
         {
             return false;
         }
 
         _hiddenClassifications.Remove(hidden);
+
         return true;
     }
 
@@ -1138,6 +1167,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         List<TransactionSplit>? parts = split is null ? null : PartsOf(split);
+
         if (parts is null)
         {
             if (SplitRuleId is null)
@@ -1146,6 +1176,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             }
 
             ClearSplit();
+
             return true;
         }
 
@@ -1160,6 +1191,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         _customClassificationIds.Clear();
         _customClassificationIds.AddRange(parts.Select(static x => x.TagId).OfType<Guid>().Distinct());
         _ruleTags.Clear();
+
         return true;
     }
 
@@ -1172,10 +1204,12 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     {
         List<TransactionSplit> parts = [];
         decimal left = Amount;
+
         for (int i = 0; i < split.Parts.Count; i++)
         {
             RuleSplitShare share = split.Parts[i];
             decimal amount = left;
+
             if (i < split.Parts.Count - 1)
             {
                 amount = Math.Round(Amount * share.Percent / 100, 2, MidpointRounding.AwayFromZero);
@@ -1215,6 +1249,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
             Note = null;
             NoteRuleId = null;
+
             return true;
         }
 
@@ -1225,6 +1260,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         Note = note.Text;
         NoteRuleId = note.RuleId;
+
         return true;
     }
 
@@ -1245,6 +1281,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             }
 
             DebtPayment = null;
+
             return true;
         }
 
@@ -1254,12 +1291,14 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         DebtPayment payment = DebtPayment.FromRule(debt.DebtId, debt.RuleId, decidedAt);
+
         if (payment.IsSameAs(DebtPayment))
         {
             return false;
         }
 
         DebtPayment = payment;
+
         return true;
     }
 
@@ -1280,6 +1319,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             }
 
             AssetPayment = null;
+
             return true;
         }
 
@@ -1289,12 +1329,14 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         AssetPayment payment = AssetPayment.FromRule(asset.AssetId, asset.RuleId, decidedAt, asset.Kind);
+
         if (payment.IsSameAs(AssetPayment))
         {
             return false;
         }
 
         AssetPayment = payment;
+
         return true;
     }
 
@@ -1315,10 +1357,12 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             }
 
             BillPayment = null;
+
             return true;
         }
 
         BillPayment payment = BillPayment.FromRule(bill.BillId, bill.RuleId, decidedAt);
+
         if (payment.IsSameAs(BillPayment))
         {
             return false;
@@ -1335,9 +1379,11 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
     private bool ApplyRuleHiding(IReadOnlyList<HiddenClassification> hidden)
     {
         List<HiddenClassification> wanted = [];
+
         foreach (HiddenClassification rule in hidden)
         {
             string? bankClassification = BankClassification(rule.Classification);
+
             if (bankClassification is not null && FindHidden(bankClassification) is not { HiddenByUser: true })
             {
                 wanted.Add(rule with { Classification = bankClassification });
@@ -1345,6 +1391,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
         }
 
         List<HiddenClassification> current = _hiddenClassifications.Where(static x => !x.HiddenByUser).ToList();
+
         if (current.ToHashSet().SetEquals(wanted))
         {
             return false;
@@ -1352,6 +1399,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         _hiddenClassifications.RemoveAll(static x => !x.HiddenByUser);
         _hiddenClassifications.AddRange(wanted);
+
         return true;
     }
 
@@ -1419,10 +1467,12 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
             }
 
             Transfer = null;
+
             return true;
         }
 
         TransferInfo decision = TransferInfo.FromRule(transfer.Decision, transfer.RuleId, decidedAt);
+
         if (decision.IsSameAs(Transfer))
         {
             return false;
@@ -1486,6 +1536,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
             BelongsToHouseholdMemberId = null;
             BelongingRuleId = null;
+
             return true;
         }
 
@@ -1496,6 +1547,7 @@ public sealed class BankTransaction : AggregateRoot, IBelongsToAccount, IBelongs
 
         BelongsToHouseholdMemberId = belonging.HouseholdMemberId;
         BelongingRuleId = belonging.RuleId;
+
         return true;
     }
 }

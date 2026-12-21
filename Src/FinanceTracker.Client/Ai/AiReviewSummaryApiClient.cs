@@ -22,6 +22,7 @@ public sealed class AiReviewSummaryApiClient : IAiReviewSummaryService
             await _http.PostAsJsonAsync(AiRoutes.ReviewSummary, write, AiJson.Options, cancellationToken);
 
         response.EnsureSuccessStatusCode();
+
         return (await response.Content.ReadFromJsonAsync<AiReviewSummary>(AiJson.Options, cancellationToken))!;
     }
 }

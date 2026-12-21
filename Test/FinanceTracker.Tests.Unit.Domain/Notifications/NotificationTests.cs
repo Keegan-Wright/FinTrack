@@ -30,6 +30,7 @@ public class NotificationTests
         // Act
         Notification shown = new(Guid.NewGuid(), NotificationKind.BillDueSoon, "key", "Rent is due tomorrow",
             "£800.00 goes out on 10 November.", "Bills");
+
         Notification hidden = new(Guid.NewGuid(), NotificationKind.BillDueSoon, "key", "Rent is due tomorrow",
             "£800.00 goes out on 10 November.", "Bills", inApp: false);
 

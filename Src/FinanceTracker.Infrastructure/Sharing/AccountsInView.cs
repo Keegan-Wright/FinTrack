@@ -65,7 +65,7 @@ public sealed record AccountsInView(
         OwnAccountIds.Contains(accountId) || IsShared(accountId) || FillingAccounts.ContainsKey(accountId);
 
     /// <summary>
-    /// The account <paramref name="accountId"/>'s transactions show as: the shown copy for the hidden copy of a joint
+    /// The account <paramref name="accountId"/>'s transactions show as. The shown copy for the hidden copy of a joint
     /// account, whose transactions only show when they fill a gap, otherwise itself.
     /// </summary>
     /// <param name="accountId">The account.</param>
@@ -97,6 +97,7 @@ public sealed record AccountsInView(
     public bool IsReadOnly(Guid accountId)
     {
         Guid shown = ShownAs(accountId);
+
         return IsShared(shown) && !ChangeableAccountIds.Contains(shown);
     }
 }

@@ -33,8 +33,10 @@ public class DashboardCardsValidatorTests : UnitTestBase
         // Act
         ValidationResult twice = await _subject.ValidateAsync(
             new DashboardCards { Order = [DashboardCard.Budgets, DashboardCard.Budgets] }, CancellationToken);
+
         ValidationResult unknown = await _subject.ValidateAsync(
             new DashboardCards { Order = [(DashboardCard)99] }, CancellationToken);
+
         ValidationResult notInOrder = await _subject.ValidateAsync(
             new DashboardCards { Order = [DashboardCard.Budgets], Hidden = [DashboardCard.Summary] },
             CancellationToken);

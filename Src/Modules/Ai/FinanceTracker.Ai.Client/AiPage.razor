@@ -262,11 +262,14 @@ else
     {
         await base.OnInitializedAsync();
         Status = await LoadOnceAsync(Status, "Loading AI", AiService.GetStatusAsync);
+
         Conversations = await LoadOnceAsync(Conversations, "Loading your conversations",
             ConversationService.GetConversationsAsync);
+
         _conversations = Conversations;
         _loaded = true;
         await OpenAsync();
+
         // Only in the browser, as a page drawn on the server would wait for an AI server that's down
         if (RendererInfo.IsInteractive)
         {
@@ -288,6 +291,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (firstRender)
         {
             _script = new ChatScript(JsRuntime);
@@ -318,13 +322,16 @@ else
         _openId = ChatId;
         _openModel = null;
         _think = true;
+
         if (ChatId is not { } id)
         {
             ChooseModel();
+
             return;
         }
 
         AiConversation? conversation;
+
         if (!_openedPersisted && Opened?.Id == id)
         {
             conversation = Opened;
@@ -337,6 +344,7 @@ else
 
         // Opening it again later loads it again, with whatever's been asked since
         _openedPersisted = true;
+
         // Moved on while it loaded
         if (_openId != id)
         {
@@ -347,6 +355,7 @@ else
         {
             Snackbar.Add("That conversation couldn't be opened", Severity.Warning);
             NavigationManager.NavigateTo("Ai", replace: true);
+
             return;
         }
 
@@ -364,6 +373,7 @@ else
     private async Task<AiConversation?> LoadConversationAsync(Guid id)
     {
         SetLoadingState(true, "Opening the conversation");
+
         try
         {
             return await ConversationService.GetConversationAsync(id, PageCancellation);
@@ -429,6 +439,7 @@ else
 
         using CancellationTokenSource answer = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
         _answer = answer;
+
         try
         {
             await ReadAnswerAsync(entry, answer.Token);
@@ -466,10 +477,12 @@ else
     {
         AskAi ask = new() { ConversationId = _openId, Question = entry.Question, Model = _model, Think = _think };
         long drawn = 0;
+
         await foreach (AiChatUpdate update in ChatService.AskAsync(ask, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             entry.Apply(update);
+
             if (update.Conversation is { } conversation)
             {
                 Follow(conversation);
@@ -512,6 +525,7 @@ else
     {
         _conversations.RemoveAll(x => x.Id == conversation.Id);
         _conversations.Insert(0, conversation);
+
         if (_openId != conversation.Id)
         {
             _openId = conversation.Id;
@@ -538,9 +552,12 @@ else
         {
             { x => x.CurrentTitle, conversation.Title }
         };
+
         IDialogReference dialog =
             await DialogService.ShowAsync<RenameConversationDialog>("Rename conversation", parameters);
+
         DialogResult? result = await dialog.Result;
+
         if (result is not { Canceled: false, Data: RenameAiConversation rename })
         {
             return;
@@ -561,6 +578,7 @@ else
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {conversation.Title}?",
             "Its questions and answers are deleted for good.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -584,6 +602,7 @@ else
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete all conversations?",
             "All your questions and answers are deleted for good.", yesText: "Delete all", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -606,6 +625,7 @@ else
     private async Task ChangeAsync(string message, string failure, Func<Task> change)
     {
         SetLoadingState(true, message);
+
         try
         {
             await change();
@@ -634,6 +654,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Dispose();
+
         if (_script is not null)
         {
             await _script.DisposeAsync();

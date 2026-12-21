@@ -65,10 +65,12 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         List<Guid> ids = await TargetIdsAsync(context, request, cancellationToken);
+
         if (ids.Count > ChangeTransactions.MaxTransactions)
         {
             throw new DomainRuleException(
@@ -77,6 +79,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         }
 
         int changed = await ApplyAsync(context, request, ids, cancellationToken);
+
         return new ChangedTransactions { Changed = changed, Skipped = ids.Count - changed };
     }
 
@@ -122,8 +125,10 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+
         List<TransactionFacts> matching = await MatchingTransactions.ReadAsync(context, UserId, view, filter,
             customTags, _timeProvider.LocalTimeZone, cancellationToken);
+
         return matching.Select(static x => x.Id).ToList();
     }
 
@@ -138,6 +143,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         CancellationToken cancellationToken)
     {
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         return await context.BankTransactions.ChangeableIn(changeable)
             .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
@@ -156,11 +162,13 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
     {
         List<Guid> sharedWithThem = await TransactionTags.SharedWithAsync(context, UserId, cancellationToken);
         List<CustomClassification> tags = await UsableTagsAsync(context, tagIds, sharedWithThem, cancellationToken);
+
         List<BankTransaction> transactions = (await ChangeableAsync(context, ids, cancellationToken))
             .Where(static x => !x.IsSplit)
             .ToList();
 
         DateTime now = _timeProvider.UtcNow;
+
         foreach (BankTransaction transaction in transactions)
         {
             await TransactionTags.AddAsync(context, UserId, transaction, tags, sharedWithThem, now,
@@ -168,6 +176,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         }
 
         await SaveAsync(context, "tagged", transactions.Count, cancellationToken);
+
         return transactions.Count;
     }
 
@@ -183,11 +192,14 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         IReadOnlyList<Guid> tagIds, CancellationToken cancellationToken)
     {
         List<Guid> sharedWithThem = await TransactionTags.SharedWithAsync(context, UserId, cancellationToken);
+
         List<Guid> usable = (await UsableTagsAsync(context, tagIds, sharedWithThem, cancellationToken))
             .ConvertAll(static x => x.Id);
+
         List<BankTransaction> transactions = await ChangeableAsync(context, ids, cancellationToken);
 
         int changed = 0;
+
         foreach (BankTransaction transaction in transactions.Where(static x => !x.IsSplit))
         {
             if (TransactionTags.Remove(context, UserId, transaction, usable))
@@ -197,6 +209,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         }
 
         await SaveAsync(context, "untagged", changed, cancellationToken);
+
         return changed;
     }
 
@@ -212,8 +225,10 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         IReadOnlyList<Guid> tagIds, List<Guid> sharedWithThem, CancellationToken cancellationToken)
     {
         List<Guid> wanted = tagIds.Distinct().ToList();
+
         List<CustomClassification> tags = await TransactionTags.UsableAsync(context, UserId, wanted,
             sharedWithThem, cancellationToken);
+
         if (tags.Count != wanted.Count)
         {
             throw new NotFoundException("A tag the user can't use was asked for.");
@@ -243,6 +258,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         {
             HashSet<Guid> affected = AffectedFor(affectedByOwner, transaction.UserId);
             affected.Add(transaction.Id);
+
             if (transaction.Transfer?.PartnerTransactionId is { } before)
             {
                 affected.Add(before);
@@ -293,9 +309,11 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         CancellationToken cancellationToken)
     {
         VisibleItem<DomainBill>? bill = null;
+
         if (billId is { } id)
         {
             AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
             bill = (await SharedBills.ForAsync(context, UserId, all, cancellationToken))
                    .SingleOrDefault(x => x.Item.Id == id)
                    ?? throw new NotFoundException($"No bill {id} the user can see was found.");
@@ -303,12 +321,14 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         List<BankTransaction> transactions = await ChangeableAsync(context, ids, cancellationToken);
         DateTime now = _timeProvider.UtcNow;
+
         foreach (BankTransaction transaction in transactions)
         {
             await BillPayments.PayAsync(context, UserId, transaction, bill, now, cancellationToken);
         }
 
         await SaveAsync(context, "set the bill paid by", transactions.Count, cancellationToken);
+
         return transactions.Count;
     }
 
@@ -325,9 +345,11 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         CancellationToken cancellationToken)
     {
         VisibleItem<DomainDebt>? debt = null;
+
         if (debtId is { } id)
         {
             AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
             debt = (await SharedDebts.ForAsync(context, UserId, all, cancellationToken))
                    .SingleOrDefault(x => x.Item.Id == id)
                    ?? throw new NotFoundException($"No debt {id} the user can see was found.");
@@ -335,12 +357,14 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         List<BankTransaction> transactions = await ChangeableAsync(context, ids, cancellationToken);
         DateTime now = _timeProvider.UtcNow;
+
         foreach (BankTransaction transaction in transactions)
         {
             await DebtPayments.PayAsync(context, UserId, transaction, debt, now, cancellationToken);
         }
 
         await SaveAsync(context, "set the debt paid by", transactions.Count, cancellationToken);
+
         return transactions.Count;
     }
 
@@ -359,6 +383,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
     {
         // Linking moves its value, so only one they can change
         VisibleItem<DomainAsset>? asset = null;
+
         if (assetId is { } id)
         {
             asset = (await SharedAssets.ForAsync(context, UserId, justMe: false, cancellationToken))
@@ -368,12 +393,14 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         List<BankTransaction> transactions = await ChangeableAsync(context, ids, cancellationToken);
         DateTime now = _timeProvider.UtcNow;
+
         foreach (BankTransaction transaction in transactions)
         {
             await AssetPayments.PayAsync(context, UserId, transaction, asset, now, kind, cancellationToken);
         }
 
         await SaveAsync(context, "set the asset paid into by", transactions.Count, cancellationToken);
+
         return transactions.Count;
     }
 
@@ -390,6 +417,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         CancellationToken cancellationToken)
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         // Amounts are encrypted, so payments are told apart once read
         List<BankTransaction> payments = (await context.BankTransactions.InView(view).AsNoTracking()
                 .Where(x => ids.Contains(x.Id))
@@ -399,6 +427,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         string? who = string.IsNullOrWhiteSpace(from) ? null : from.Trim();
+
         foreach (BankTransaction payment in payments)
         {
             await MoneyExpectations.ExpectAsync(context, UserId, payment, amount: null, who, dueOn: null, timeZone,
@@ -409,6 +438,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
 
         // Some may already have come in, e.g. refunds marked after they arrived
         await MoneyBackWatch.TickOffWhatCameAsync(context, UserId, timeZone, cancellationToken);
+
         return payments.Count;
     }
 
@@ -441,6 +471,7 @@ public class BulkChangesService : ServiceBase<BulkChangesService>, IBulkChangesS
         }
 
         await SaveAsync(context, "set who they belong to for", own.Count, cancellationToken);
+
         return own.Count;
     }
 

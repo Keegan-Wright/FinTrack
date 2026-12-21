@@ -24,6 +24,7 @@ internal sealed record SharedDebtsOwed(IReadOnlyList<VisibleItem<Debt>> Debts, D
     public decimal OwedOn(VisibleItem<Debt> debt, DateOnly day)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         return DebtCalculator.OwedOn(debt.Item, Owed.Payments, Owed.TimeZone, day);
     }
 
@@ -39,9 +40,11 @@ internal sealed record SharedDebtsOwed(IReadOnlyList<VisibleItem<Debt>> Debts, D
         AccountsInView view, TimeZoneInfo timeZone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         List<VisibleItem<Debt>> debts = (await SharedDebts.ForAsync(context, userId, view, cancellationToken))
             .Where(static x => !x.IsOwn && x.Item.AccountId is null)
             .ToList();
+
         Dictionary<Guid, DebtFigures> figures = await SharedDebts.FiguresAsync(context, view, debts,
             cancellationToken);
 

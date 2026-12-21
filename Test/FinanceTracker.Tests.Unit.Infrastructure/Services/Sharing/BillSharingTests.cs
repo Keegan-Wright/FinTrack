@@ -60,10 +60,13 @@ public class BillSharingTests : InfrastructureTestBase
         {
             Guid samId = Scenario.UserMappings[Sam];
             DateOnly start = DateOnly.FromDateTime(Spent).AddMonths(-1);
+
             DomainBill rent = new(samId, Account("sam-joint"), "Rent", "LANDLORD", DomainBillFrequency.Monthly, 900m,
                 start, DomainBillSource.Manual);
+
             DomainBill gifts = new(samId, Account("sam-private"), "Gifts", "SHOP", DomainBillFrequency.Monthly, 20m,
                 start, DomainBillSource.Manual);
+
             context.Bills.AddRange(rent, gifts);
             await context.SaveChangesAsync(CancellationToken);
             _rentId = rent.Id;
@@ -89,13 +92,16 @@ public class BillSharingTests : InfrastructureTestBase
 
         // Assert
         Bill rent = alexs.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((rent.Name, rent.SharedBy, rent.CanChange, rent.CanDelete, rent.AccountName))
                 .IsEqualTo(("Rent", (string?)"Sam Taylor", false, false, "Joint"));
+
             await Assert.That(sams.YourItems.Where(static x => x.Kind == SharedItemKind.Bill)
                     .Select(static x => (x.Name, x.FollowsAccount, x.Mode)))
                 .IsEquivalentTo([("Rent", (string?)"Joint", (ShareMode?)ShareMode.ReadOnly), ("Gifts", null, null)]);
+
             await Assert.That(asAlex.TheirItems.Select(static x => (x.Kind, x.Name)))
                 .IsEquivalentTo([(SharedItemKind.Bill, "Rent")]);
         }
@@ -123,11 +129,15 @@ public class BillSharingTests : InfrastructureTestBase
         {
             await Assert.That((saved.Name, saved.SharedBy, saved.CanChange))
                 .IsEqualTo(("Big rent", (string?)"Sam Taylor", true));
+
             await Assert.That((await Bills(Sam).GetBillAsync(_rentId, CancellationToken)).Name).IsEqualTo("Big rent");
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Bills(Alex)
                 .UpdateBillAsync(_rentId, Save("Big rent", Account("alex-current")), CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Bills(Alex).DeleteBillAsync(_rentId, CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Bills(Alex).EndBillAsync(_giftsId, CancellationToken));
         }
@@ -144,6 +154,7 @@ public class BillSharingTests : InfrastructureTestBase
 
         // Assert
         List<Bill> alexs = await Bills(Alex).GetBillsAsync(CancellationToken).ToListAsync(CancellationToken);
+
         await Assert.That(alexs.Select(static x => (x.Name, x.AccountName)))
             .IsEquivalentTo([("Gifts", "A private account"), ("Rent", "Joint")]);
     }
@@ -189,6 +200,7 @@ public class BillSharingTests : InfrastructureTestBase
         {
             await Assert.That(await Bills(Alex).GetBillsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.That((await LoadAsync("alex-coffee")).BillPayment).IsNull();
         }
     }
@@ -201,11 +213,13 @@ public class BillSharingTests : InfrastructureTestBase
         {
             Items = [new ItemShareChoice { Kind = SharedItemKind.Bill, ItemId = _giftsId, Mode = ShareMode.ReadOnly }]
         }, CancellationToken);
+
         await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         AccountsInView justMe = await Scope(Alex).ResolveAsync(context, CancellationToken);
+
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, Scenario.UserMappings[Alex], justMe,
             CancellationToken);
 
@@ -234,6 +248,7 @@ public class BillSharingTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

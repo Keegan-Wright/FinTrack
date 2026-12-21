@@ -48,6 +48,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
     {
         CheckedFilters filters =
             await filterCheck.CheckAsync(new AskedFilters(tags, accountIds, banks), cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -55,6 +56,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
 
         PeriodTotals totals = await TotalsAsync(from, to, filters, text, cancellationToken);
         List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+
         if (tagsNamed.Count == 0)
         {
             return totals;
@@ -91,6 +93,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         CancellationToken cancellationToken = default)
     {
         CheckedFilters filters = await filterCheck.CheckAccountsAsync(accountIds, banks, cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -100,9 +103,11 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         TransactionFilterLink narrowed = Filters(from, to, filters, null);
         List<SpendingGroup> groups = [];
         string link;
+
         if (by == SpendingGrouping.Tag)
         {
             link = pageLinks.For(ToolLinks.ReportByTag, narrowed);
+
             await foreach (SpentInCategoryReport report in reportService
                 .GetCategoryBreakdownReportAsync(filter, cancellationToken))
             {
@@ -113,8 +118,10 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         else
         {
             link = pageLinks.For(ToolLinks.ReportByAccount, narrowed);
+
             Dictionary<Guid, string> names = (await accountReader.GetAccountsAsync(cancellationToken))
                 .ToDictionary(static x => x.Id, AccountLabel.For);
+
             await foreach (SpentInAccountReport report in reportService
                 .GetAccountBreakdownReportAsync(filter, cancellationToken))
             {
@@ -127,6 +134,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
             .OrderByDescending(static x => x.MoneyOut)
             .Take(ToolText.MostRows)
             .ToList();
+
         return new SpendingBreakdown(from, to, by, biggestFirst, groups.Count > ToolText.MostRows, link)
         {
             Note = NoteFor(by, groups),
@@ -165,6 +173,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
     {
         CheckedFilters filters =
             await filterCheck.CheckAsync(new AskedFilters(tags, accountIds, banks), cancellationToken);
+
         if (filters.Refusal is { } refusal)
         {
             return refusal;
@@ -173,6 +182,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
         PeriodTotals first = await TotalsAsync(firstFrom, firstTo, filters, text, cancellationToken);
         PeriodTotals second = await TotalsAsync(secondFrom, secondTo, filters, text, cancellationToken);
         List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+
         if (tagsNamed.Count > 0 && first.Transactions == 0 && second.Transactions == 0)
         {
             return ToolText.TagAsText(tagsNamed);
@@ -186,6 +196,7 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
 
         DateOnly start = firstFrom < secondFrom ? firstFrom : secondFrom;
         DateOnly end = firstTo > secondTo ? firstTo : secondTo;
+
         return new PeriodComparison(first, second, second.MoneyIn - first.MoneyIn, second.MoneyOut - first.MoneyOut,
             pageLinks.For(ToolLinks.ReportOverTime, Filters(start, end, filters, text)));
     }
@@ -235,9 +246,11 @@ public sealed class SpendingTools(IReportService reportService, IAccountReader a
     {
         FilterTransactions filter =
             ToolFilters.For(timeProvider, from, to, filters.AccountIds, filters.Tags, text);
+
         decimal moneyIn = 0;
         decimal moneyOut = 0;
         int transactions = 0;
+
         await foreach (SpentInTimePeriodReport report in reportService
             .GetSpentInTimePeriodReportAsync(filter, cancellationToken))
         {

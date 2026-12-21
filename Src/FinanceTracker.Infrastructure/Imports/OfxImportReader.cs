@@ -36,6 +36,7 @@ internal static class OfxImportReader
         }
 
         string? currency = root.Descendants("CURDEF").FirstOrDefault()?.Value?.Trim();
+
         if (string.IsNullOrEmpty(currency))
         {
             currency = null;
@@ -81,6 +82,7 @@ internal static class OfxImportReader
             Amount = amount,
             Reference = transaction.Field("FITID")
         };
+
         return null;
     }
 

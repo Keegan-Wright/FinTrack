@@ -88,8 +88,10 @@ public class MoneyBackDialogTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         OwedMoney back = MoneyOwedTextTests.Owed(backOn: new DateOnly(2026, 12, 3),
             backTransactionId: _refund.TransactionId, backDescription: _refund.Description);
+
         await OpenAsync([_sam, _refund], back);
 
         // Act
@@ -129,10 +131,12 @@ public class MoneyBackDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Came back as");
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == text);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

@@ -18,30 +18,33 @@ public class YearlyCostToolsTests : AiToolTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
-        _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>()).Returns(new Contracts.YearlyCosts.YearlyCosts
-        {
-            SetAsidePerMonth = 387.83m,
-            Costs =
-            [
-                new YearlyCost
-                {
-                    Source = YearlyCostSource.Event, Name = "TV licence", Amount = 174.50m,
-                    NextOn = new DateOnly(2027, 2, 1), TimesAYear = 1, SetAsidePerMonth = 174.50m
-                },
-                new YearlyCost
-                {
-                    Source = YearlyCostSource.Bill, Name = "Car insurance", Amount = 640m,
-                    NextOn = new DateOnly(2027, 3, 21), TimesAYear = 1, SetAsidePerMonth = 213.33m,
-                    SavingsGoalId = Guid.NewGuid(), SavingsGoalName = "Car insurance", Saved = 0m
-                }
-            ]
-        });
+
+        _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>())
+            .Returns(new Contracts.YearlyCosts.YearlyCosts
+            {
+                SetAsidePerMonth = 387.83m,
+                Costs =
+                [
+                    new YearlyCost
+                    {
+                        Source = YearlyCostSource.Event, Name = "TV licence", Amount = 174.50m,
+                        NextOn = new DateOnly(2027, 2, 1), TimesAYear = 1, SetAsidePerMonth = 174.50m
+                    },
+                    new YearlyCost
+                    {
+                        Source = YearlyCostSource.Bill, Name = "Car insurance", Amount = 640m,
+                        NextOn = new DateOnly(2027, 3, 21), TimesAYear = 1, SetAsidePerMonth = 213.33m,
+                        SavingsGoalId = Guid.NewGuid(), SavingsGoalName = "Car insurance", Saved = 0m
+                    }
+                ]
+            });
 
         // Act
         JsonElement result = await CallAsync("get_yearly_costs");
 
         // Assert
         JsonElement[] costs = [.. result.GetProperty("costs").EnumerateArray()];
+
         using (Assert.Multiple())
         {
             await Assert.That(result.GetProperty("setAsidePerMonth").GetDecimal()).IsEqualTo(387.83m);

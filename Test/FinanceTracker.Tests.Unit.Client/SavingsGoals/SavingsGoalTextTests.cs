@@ -60,8 +60,10 @@ public class SavingsGoalTextTests
         {
             await Assert.That(SavingsGoalText.Problem(Goal(source: SavingsGoalSource.Account)))
                 .IsEqualTo("Its account was removed, edit it to choose another");
+
             await Assert.That(SavingsGoalText.Problem(Goal(source: SavingsGoalSource.Tags, coversNothing: true)))
                 .IsEqualTo("Its tags were deleted, edit it to choose one");
+
             await Assert.That(SavingsGoalText.Problem(Goal())).IsNull();
         }
     }

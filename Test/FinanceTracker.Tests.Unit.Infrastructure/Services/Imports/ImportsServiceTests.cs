@@ -337,6 +337,7 @@ public class ImportsServiceTests : InfrastructureTestBase
         }
 
         _documentFiles.Received(1).Delete(documentId);
+
         await _balances.Received(1).RebuildHistoryAsync(Scenario.AccountMappings["current"],
             Arg.Any<CancellationToken>());
     }
@@ -370,12 +371,14 @@ public class ImportsServiceTests : InfrastructureTestBase
     private async Task<List<BankTransaction>> ImportedAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.Where(static x => x.ImportId != null).ToListAsync(CancellationToken);
     }
 
     private async Task<TransactionImport> SingleImportAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.TransactionImports.SingleAsync(CancellationToken);
     }
 
@@ -396,6 +399,7 @@ public class ImportsServiceTests : InfrastructureTestBase
         Document document = Document.Attach(transaction.UserId, transaction, 0, DocumentKind.Receipt, "a.jpg", Jpeg);
         context.Documents.Add(document);
         await context.SaveChangesAsync(CancellationToken);
+
         return document.Id;
     }
 

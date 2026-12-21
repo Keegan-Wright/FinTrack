@@ -59,6 +59,7 @@ public class DashboardKpisTests : ComponentTestBase
     {
         // Arrange, 3,000 a month for this month
         using CultureScope culture = new();
+
         HouseholdIncomeInRange? income =
             HouseholdIncomeInRange.For(3_000m, false, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
 
@@ -76,6 +77,7 @@ public class DashboardKpisTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         HouseholdIncomeInRange? income =
             HouseholdIncomeInRange.For(2_000m, true, DashboardRangePreset.ThisMonth, new DateOnly(2026, 11, 6));
 

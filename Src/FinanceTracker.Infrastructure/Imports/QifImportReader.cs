@@ -133,6 +133,7 @@ internal static class QifImportReader
         }
 
         string type = header["!Type:".Length..].Trim();
+
         return Readable.Any(x => x.Equals(type, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -189,6 +190,7 @@ internal static class QifImportReader
             Amount = amount,
             Reference = record.GetValueOrDefault('N')
         };
+
         return null;
     }
 }

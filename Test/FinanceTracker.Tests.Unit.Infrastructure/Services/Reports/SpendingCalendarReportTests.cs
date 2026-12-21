@@ -39,6 +39,7 @@ public class SpendingCalendarReportTests : InfrastructureTestBase
                 (new DateOnly(2025, 7, 2), 10m, 2),
                 (new DateOnly(2025, 7, 9), 20m, 1)
             ], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(calendar.From).IsEqualTo(new DateOnly(2025, 7, 2));
             await Assert.That(calendar.To).IsEqualTo(new DateOnly(2025, 7, 15));
             await Assert.That(calendar.Today).IsEqualTo(new DateOnly(2025, 7, 15));
@@ -62,6 +63,7 @@ public class SpendingCalendarReportTests : InfrastructureTestBase
 
         // Assert
         SpendingDay day = calendar.Days.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(day.Date).IsEqualTo(new DateOnly(2025, 7, 1));
@@ -77,6 +79,7 @@ public class SpendingCalendarReportTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("april", "main", Spend("CORNER SHOP", -1m, 2025, 4, 30)))
             .Do(s => s.TransactionScenario.WithTransaction("may", "main", Spend("CORNER SHOP", -2m, 2025, 5, 5)))
             .Do(s => s.TransactionScenario.WithTransaction("june", "main", Spend("CORNER SHOP", -3m, 2025, 6, 1)));
+
         FilterTransactions may = new()
         {
             FromDate = new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc),
@@ -102,6 +105,7 @@ public class SpendingCalendarReportTests : InfrastructureTestBase
         await SeedAccountAsync()
             .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "main", new DateOnly(2025, 4, 30),
                 new DateOnly(2025, 5, 30), new DateOnly(2025, 6, 30)));
+
         FilterTransactions fromMay = new() { FromDate = new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc) };
 
         // Act
@@ -112,6 +116,7 @@ public class SpendingCalendarReportTests : InfrastructureTestBase
         {
             await Assert.That(calendar.Paydays).IsEquivalentTo([new DateOnly(2025, 5, 30), new DateOnly(2025, 6, 30)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(calendar.NextPayday).IsEqualTo(new DateOnly(2025, 7, 31));
         }
     }

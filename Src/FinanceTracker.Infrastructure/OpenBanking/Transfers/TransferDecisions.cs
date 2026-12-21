@@ -82,10 +82,12 @@ internal static class TransferDecisions
         if (ownerId == userId)
         {
             await transferMatchingService.MatchAroundAsync(affected, cancellationToken);
+
             return;
         }
 
         await using AsyncServiceScope scope = serviceScopeFactory.CreateUserScope(ownerId);
+
         await scope.ServiceProvider.GetRequiredService<ITransferMatchingService>()
             .MatchAroundAsync(affected, cancellationToken);
     }

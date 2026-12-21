@@ -45,11 +45,14 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.SplitChanged).IsTrue();
+
             await Assert.That(change.SplitAfter.Select(static x => (x.Amount, x.Tag)))
                 .IsEquivalentTo([(-20m, (string?)"Groceries"), (-20m, null)]);
+
             await Assert.That(change.SplitAfter[1].HouseholdMember).IsNotNull();
             await Assert.That((await LoadAsync("shop")).IsSplit).IsFalse();
         }
@@ -76,6 +79,7 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
         {
             await Assert.That(applied.MembersParts().Single().HouseholdMemberId)
                 .IsEqualTo(Scenario.HouseholdMemberMappings["sam"]);
+
             await Assert.That(applied.Note).IsEqualTo("Weekly shop");
             await Assert.That(applied.SplitRuleId).IsEqualTo(added.Id);
             await Assert.That(updated.IsSplit).IsFalse();
@@ -91,6 +95,7 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("their-bank", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("their-copy", "their-bank"));
+
         await MergeAsync("main", "their-copy");
         RulesService rules = Rules();
         Rule added = await rules.AddRuleAsync(SplitWithSam(), CancellationToken);
@@ -108,6 +113,7 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("theirs", OtherUsername));
+
         SaveRule rule = SplitWithSam();
         rule.Actions[1].HouseholdMemberId = Scenario.HouseholdMemberMappings["theirs"];
 
@@ -135,6 +141,7 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
         // Act
         Transaction changed = await Transactions().ChangeNoteAsync(Scenario.TransactionMappings["cafe"],
             new ChangeTransactionNote { Note = "  Coffee with Jo  " }, CancellationToken);
+
         List<Transaction> found = await Transactions()
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "with jo" }, CancellationToken)
             .ToListAsync(CancellationToken);
@@ -164,12 +171,15 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
     {
         // Arrange
         RulesService rules = Rules();
+
         Rule added = await rules.AddRuleAsync(new SaveRule
         {
             Name = "Cafes",
-            Conditions = [new RuleCondition { Field = RuleField.Description, Operator = RuleOperator.Contains, Value = "CAFE" }],
+            Conditions =
+                [new RuleCondition { Field = RuleField.Description, Operator = RuleOperator.Contains, Value = "CAFE" }],
             Actions = [new RuleAction { Type = RuleActionType.AddNote, Note = "Treat" }]
         }, CancellationToken);
+
         await rules.ApplyRuleToExistingAsync(added.Id, CancellationToken);
 
         // Act
@@ -211,8 +221,10 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         UserLink link = new(Scenario.UserMappings[Username], Scenario.UserMappings[OtherUsername], DateTime.UtcNow);
         context.UserLinks.Add(link);
+
         context.JointAccounts.Add(new JointAccount(Scenario.UserMappings[Username], link.Id,
             Scenario.AccountMappings[shown], Scenario.AccountMappings[hidden], DateTime.UtcNow));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -220,6 +232,7 @@ public class RuleSplitsAndNotesTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[name];
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

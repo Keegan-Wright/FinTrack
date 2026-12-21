@@ -15,7 +15,8 @@ internal static class FinanceTrackerAiContextOptions
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options.UseNpgsql(connectionString, npgsql =>
         {
-            npgsql.MigrationsHistoryTable(FinanceTrackerAiContext.MigrationsHistoryTable, FinanceTrackerAiContext.Schema);
+            npgsql.MigrationsHistoryTable(FinanceTrackerAiContext.MigrationsHistoryTable,
+                FinanceTrackerAiContext.Schema);
             npgsql.EnableRetryOnFailure();
         });
 }

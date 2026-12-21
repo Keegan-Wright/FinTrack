@@ -26,6 +26,7 @@ public class PaydayAllocationNoticesTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Returns(true, Payday(isExpected: false, shortBy: 50m, AllocationLineProgress.Waiting,
             AllocationLineProgress.Waiting, AllocationLineProgress.NothingToMove, AllocationLineProgress.Seen));
 

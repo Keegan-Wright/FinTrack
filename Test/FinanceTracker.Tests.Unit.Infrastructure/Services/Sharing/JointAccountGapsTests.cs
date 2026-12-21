@@ -84,6 +84,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
                 new AccountShareChoice { AccountId = Account("sam-joint"), Mode = Contracts.Sharing.ShareMode.ReadOnly }
             ]
         }, CancellationToken);
+
         await Sharing(Alex).MergeJointAccountsAsync(_linkId, new MergeJointAccounts
         {
             Accounts =
@@ -108,18 +109,23 @@ public class JointAccountGapsTests : InfrastructureTestBase
         List<Transaction> asSam = await SeenBy(Sam);
         List<Transaction> asAlex = await SeenBy(Alex);
         AccountAndTransactions samsCard = (await Accounts(Sam)).Single();
+
         AccountInfo read = (await new AccountReader(CurrentUserFor(Sam), DbContextFactory,
             NullLogger<AccountReader>.Instance, Scope(Sam)).GetAccountsAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(asSam.Select(static x => (x.Description, x.AccountName)))
                 .IsEquivalentTo([("TESCO", "Joint"), ("COFFEE", "Joint"), ("RENT", "Joint")]);
+
             await Assert.That(asSam.Select(static x => x.AccountId)).All()
                 .Satisfy(x => x.IsEqualTo(Account("sam-joint")));
+
             await Assert.That(asAlex.Select(static x => x.Description)).IsEquivalentTo(["TESCO", "COFFEE", "RENT"]);
             await Assert.That(samsCard.AccountBalance).IsEqualTo(97m);
             await Assert.That(read.Balance).IsEqualTo(97m);
             await Assert.That(read.JointWith).IsEqualTo("Alex Smith");
+
             await Assert.That(samsCard.Transactions!.Select(static x => x.Description))
                 .IsEquivalentTo(["TESCO", "COFFEE", "RENT"]);
         }
@@ -171,10 +177,12 @@ public class JointAccountGapsTests : InfrastructureTestBase
         // Assert
         List<Transaction> asSam = await SeenBy(Sam);
         JointAccount joint = await JointAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(asSam.Select(static x => x.TransactionId))
                 .IsEquivalentTo([Transaction("shop-sam"), Transaction("coffee-sam"), Transaction("rent-sam")]);
+
             await Assert.That(asSam.Single(x => x.Description == "COFFEE").CustomTags).IsEquivalentTo(["Groceries"]);
             await Assert.That(joint.HasOpenGap).IsFalse();
             await Assert.That((await Accounts(Sam)).Single().AccountBalance).IsEqualTo(1_000m);
@@ -193,6 +201,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
 
         // Assert
         List<Transaction> asSam = await SeenBy(Sam);
+
         await Assert.That(asSam.Select(static x => x.TransactionId))
             .IsEquivalentTo([Transaction("shop-sam"), Transaction("coffee-alex"), Transaction("rent-sam")]);
     }
@@ -248,6 +257,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
 
         // Assert
         Transaction paidIn = (await SeenBy(Alex)).Single(x => x.Description == "TO JOINT");
+
         using (Assert.Multiple())
         {
             await Assert.That(paidIn.Transfer?.PartnerTransactionId).IsEqualTo(Transaction("in-alex"));
@@ -259,7 +269,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
     [Test]
     public async Task NetWorth_TakesTheJointAccountsBalanceFromTheOtherCopy_ForBoth()
     {
-        // Arrange, today's balances: Sam's copy stuck at 1,000, Alex's up to date at 97
+        // Arrange, today's balances. Sam's copy stuck at 1,000, Alex's up to date at 97
         await AddBalanceAsync("sam-joint", 1_000m);
         await AddBalanceAsync("alex-current", 500m);
         await AddBalanceAsync("alex-joint", 97m);
@@ -270,6 +280,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
         // Assert
         NetWorthHistory sams = await NetWorth(Sam).GetNetWorthAsync(null, CancellationToken);
         NetWorthHistory alexs = await NetWorth(Alex).GetNetWorthAsync(null, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(sams.Points[^1].NetWorth).IsEqualTo(97m);
@@ -285,6 +296,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
         params (string Name, DateTime At, decimal Amount, string Description)[] transactions)
     {
         await Scenario.Do(s => s.BankConnectionScenario.WithConsentExpiresAt("sam-bank", DateTime.UtcNow.AddDays(90)));
+
         foreach ((string name, DateTime at, decimal amount, string description) in transactions)
         {
             await Scenario.Do(s => s.TransactionScenario.WithTransaction(name, "sam-joint",
@@ -299,15 +311,18 @@ public class JointAccountGapsTests : InfrastructureTestBase
     {
         await using AsyncServiceScope scope = _services.GetRequiredService<IServiceScopeFactory>()
             .CreateUserScope(Scenario.UserMappings[username]);
+
         JointAccountGapService gaps = new(CurrentUserFor(username), DbContextFactory,
             NullLogger<JointAccountGapService>.Instance, TimeProvider.System,
             scope.ServiceProvider.GetRequiredService<ITransferMatchingService>());
+
         await gaps.RefreshAsync(CancellationToken);
     }
 
     private async Task<JointAccount> JointAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.JointAccounts.AsNoTracking().SingleAsync(CancellationToken);
     }
 
@@ -329,15 +344,19 @@ public class JointAccountGapsTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid accountId = Account(accountName);
         BankAccount account = context.BankAccounts.Single(x => x.Id == accountId);
+
         context.BalanceSnapshots.Add(new BalanceSnapshot(account.UserId, accountId, Today,
             new AccountBalance(current, current, DateTime.UtcNow), BalanceSnapshotSource.Synced, isStale: false));
+
         await context.SaveChangesAsync(CancellationToken);
 
         List<BalanceSnapshot> theirs = await context.BalanceSnapshots
             .Where(x => x.UserId == account.UserId && x.Date == Today)
             .ToListAsync(CancellationToken);
+
         NetWorthSnapshot? total = await context.NetWorthSnapshots
             .SingleOrDefaultAsync(x => x.UserId == account.UserId && x.Date == Today, CancellationToken);
+
         if (total is not null)
         {
             context.NetWorthSnapshots.Remove(total);
@@ -351,6 +370,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 
@@ -364,6 +384,7 @@ public class JointAccountGapsTests : InfrastructureTestBase
     {
         BankAccount account = new(userId, connectionId, $"ext-{name}", "TRANSACTION", name, "GBP");
         account.UpdateIdentifier(AccountIdentifier.Create("11-22-33", "12345678", null));
+
         return account;
     };
 

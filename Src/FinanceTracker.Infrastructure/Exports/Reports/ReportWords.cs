@@ -63,12 +63,14 @@ internal static class ReportWords
 
         string amount = Money(Math.Abs(row.Change));
         string direction = row.Change > 0 ? "more" : "less";
+
         if (row.ChangePercent is not { } percent)
         {
             return $"{amount} {direction}, nothing before";
         }
 
         string upOrDown = percent > 0 ? "up" : "down";
+
         return $"{amount} {direction}, {upOrDown} {Math.Abs(percent)}%";
     }
 
@@ -101,6 +103,7 @@ internal static class ReportWords
     public static string Visits(PlaceSummary place)
     {
         string day = place.LastVisit.ToString("d MMM yyyy", Culture);
+
         if (place.Visits == 1)
         {
             return $"1 visit, on {day}";
@@ -122,6 +125,7 @@ internal static class ReportWords
 
         string day = payday.ToString("dddd d MMMM", Culture);
         int days = payday.DayNumber - calendar.Today.DayNumber;
+
         if (days == 1)
         {
             return $"Payday is tomorrow, {day}";

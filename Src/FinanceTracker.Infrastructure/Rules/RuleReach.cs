@@ -53,6 +53,7 @@ internal sealed class RuleReach
     {
         ArgumentNullException.ThrowIfNull(transaction);
         List<DomainRule> rules = [.. _rulesByPerson[transaction.UserId]];
+
         foreach (Guid other in _othersByAccount[transaction.AccountId].Where(x => x != transaction.UserId))
         {
             rules.AddRange(_rulesByPerson[other]);
@@ -62,7 +63,8 @@ internal sealed class RuleReach
     }
 
     /// <summary>
-    /// What <paramref name="rules"/> would do to <paramref name="transaction"/>, the rules that reach it when not given.
+    /// What <paramref name="rules"/> would do to <paramref name="transaction"/>, the rules that reach it when not
+    /// given.
     /// A split with parts for household members isn't made on a joint account, whose spending is already shared, as
     /// when splitting by hand.
     /// </summary>
@@ -76,6 +78,7 @@ internal sealed class RuleReach
         RuleOutcome outcome = RuleEvaluator.Evaluate(rules ?? RulesFor(transaction), transaction, places ?? Places);
 
         bool forSomeone = outcome.Split?.Parts.Any(static x => x.HouseholdMemberId is not null) == true;
+
         if (forSomeone && _jointAccountIds.Contains(transaction.AccountId))
         {
             return outcome with { Split = null };
@@ -85,7 +88,7 @@ internal sealed class RuleReach
     }
 
     /// <summary>
-    /// Whether <paramref name="userId"/>'s rules reach <paramref name="transaction"/>: it's theirs, or they're allowed
+    /// Whether <paramref name="userId"/>'s rules reach <paramref name="transaction"/>. It's theirs, or they're allowed
     /// to change its account.
     /// </summary>
     /// <param name="userId">The user.</param>
@@ -93,6 +96,7 @@ internal sealed class RuleReach
     public bool Reaches(Guid userId, BankTransaction transaction)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return transaction.UserId == userId || _othersByAccount[transaction.AccountId].Contains(userId);
     }
 
@@ -123,6 +127,7 @@ internal sealed class RuleReach
             .Concat(others.Select(static x => x.Other))
             .Distinct()
             .ToList();
+
         // Whether a rule is on is encrypted, so it's checked once they're read
         List<DomainRule> rules = (await context.Rules.AsNoTracking()
                 .Where(x => people.Contains(x.UserId))
@@ -134,6 +139,7 @@ internal sealed class RuleReach
             .Where(x => accountIds.Contains(x.ShownAccountId) || accountIds.Contains(x.HiddenAccountId))
             .Select(static x => new { x.ShownAccountId, x.HiddenAccountId })
             .ToListAsync(cancellationToken);
+
         HashSet<Guid> jointAccountIds =
             [.. joints.Select(static x => x.ShownAccountId), .. joints.Select(static x => x.HiddenAccountId)];
 

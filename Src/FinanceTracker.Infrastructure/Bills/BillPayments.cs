@@ -30,6 +30,7 @@ internal static class BillPayments
         else
         {
             transaction.PayBill(bill.Item, userId, now, sharedWithThem: !bill.IsOwn);
+
             if (bill.IsOwn)
             {
                 await AnnotationShares.ShareWithOwnerAsync(context, userId, transaction, ShareItemType.Bill,

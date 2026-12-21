@@ -86,7 +86,9 @@
             return;
         }
 
-        List<BillSuggestion> suggestions = await BillsService.GetSuggestionsAsync(PageCancellation).ToListAsync(PageCancellation);
+        List<BillSuggestion> suggestions =
+            await BillsService.GetSuggestionsAsync(PageCancellation).ToListAsync(PageCancellation);
+
         _suggestions = suggestions.Where(x => !_answered.Contains(x.Id)).ToList();
     }
 
@@ -100,6 +102,7 @@
         try
         {
             SetLoadingState(true, "Saving");
+
             if (isBill)
             {
                 Bill bill = await BillsService.ConfirmSuggestionAsync(suggestion.Id, PageCancellation);

@@ -21,6 +21,7 @@ public sealed class TodayTools(TimeProvider timeProvider)
         DateOnly today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         DayOfWeek firstDay = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         int daysIntoWeek = ((int)today.DayOfWeek - (int)firstDay + 7) % 7;
+
         return new TodayDetails(today, today.DayOfWeek, today.AddDays(-daysIntoWeek),
             new DateOnly(today.Year, today.Month, 1), new DateOnly(today.Year, 1, 1), ToolCurrency.Code,
             ToolCurrency.Symbol);

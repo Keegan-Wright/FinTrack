@@ -40,7 +40,8 @@
                               Variant="Variant.Outlined" Margin="Margin.Dense"
                               InputType="@(_showSecret ? InputType.Text : InputType.Password)"
                               Adornment="Adornment.End"
-                              AdornmentIcon="@(_showSecret ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              AdornmentIcon="@(_showSecret ? Icons.Material.Outlined.VisibilityOff
+                                                           : Icons.Material.Outlined.Visibility)"
                               AdornmentAriaLabel="@(_showSecret ? "Hide the secret" : "Show the secret")"
                               OnAdornmentClick="@(() => _showSecret = !_showSecret)" Class="ft-webhook__url"/>
                 <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ReplaceSecretAsync">New secret
@@ -125,6 +126,7 @@
     {
         _refusal = null;
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
@@ -152,6 +154,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove the webhook?",
             "Notifications stop being posted to it, and its secret is forgotten.", yesText: "Remove",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -172,6 +175,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Make a new secret?",
             "Posts are signed with the new one straight away, so whatever receives them needs it too.",
             yesText: "Make a new secret", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -232,6 +236,7 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();

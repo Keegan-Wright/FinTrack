@@ -60,6 +60,7 @@ public static partial class Program
         builder.Services.TryAddSingleton<IClientModules, NoClientModules>();
         builder.Services.AddTransient<SignedOutHandler>();
         builder.Services.AddTransient<ServerVersionHandler>();
+
         builder.Services.AddFinTrackServerConnections(new Uri(builder.HostEnvironment.BaseAddress))
             .AddHttpMessageHandler<SignedOutHandler>()
             .AddHttpMessageHandler<ServerVersionHandler>();
@@ -68,8 +69,10 @@ public static partial class Program
         // Opening a module's page loads its assembly before the app starts, so the server's page stays on screen
         // rather than going blank while the router waits for it
         NavigationManager navigation = host.Services.GetRequiredService<NavigationManager>();
+
         await host.Services.GetRequiredService<IClientModules>()
             .LoadForPageAsync(navigation.ToBaseRelativePath(navigation.Uri));
+
         await host.RunAsync();
     }
 }

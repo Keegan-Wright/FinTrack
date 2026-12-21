@@ -36,6 +36,7 @@ public class NotifierTests : InfrastructureTestBase
     {
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithEmail(Username, Address));
+
         _mailSender.IsAvailable.Returns(true);
     }
 
@@ -48,6 +49,7 @@ public class NotifierTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Notification saved = await context.Notifications.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
@@ -55,6 +57,7 @@ public class NotifierTests : InfrastructureTestBase
             await Assert.That(saved.Title).IsEqualTo("Bank access has ended");
             await Assert.That(saved.IsRead).IsFalse();
             await _notificationPublisher.Received(1).NotificationAddedAsync(Scenario.UserMappings[Username]);
+
             await _mailSender.Received(1).SendAsync(
                 Arg.Is<MailMessage>(x => x.To == Address && x.Subject == "Bank access has ended"),
                 Arg.Any<CancellationToken>());
@@ -83,6 +86,7 @@ public class NotifierTests : InfrastructureTestBase
             await Assert.That(logger.Entries.Single().Message)
                 .StartsWith($"Notified user {Scenario.UserMappings[Username]} of ConsentEnded")
                 .And.EndsWith("in app True, emailed True, webhook False, pushed False");
+
             await Assert.That(spans.Root.Events.Select(x => x.Name)).IsEquivalentTo(["Notified"]);
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.NotificationsRaised)).IsEqualTo(1);
             await Assert.That(raised.LastMeasurement!.Tags[TelemetryTags.NotificationKind]).IsEqualTo("ConsentEnded");
@@ -102,6 +106,7 @@ public class NotifierTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(again).IsFalse();
@@ -165,6 +170,7 @@ public class NotifierTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = await context.NotificationSettings.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
@@ -183,6 +189,7 @@ public class NotifierTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = await context.NotificationSettings.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(settings.LastEmailAt).IsEqualTo(Now);
@@ -214,6 +221,7 @@ public class NotifierTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await _mailSender.DidNotReceive().SendAsync(Arg.Any<MailMessage>(), Arg.Any<CancellationToken>());
@@ -233,12 +241,14 @@ public class NotifierTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = await context.NotificationSettings.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await _webhookSender.Received(1).SendAsync("https://hooks.example.test/fintrack", "secret",
                 Arg.Is<WebhookPayload>(x =>
                     x.Kind == NotificationKind.ConsentEnded && x.Title == "Bank access has ended"),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(settings.LastWebhookAt).IsEqualTo(Now);
             await Assert.That(settings.LastWebhookFailure).IsNull();
         }
@@ -262,6 +272,7 @@ public class NotifierTests : InfrastructureTestBase
         {
             await _webhookSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<WebhookPayload>(), Arg.Any<CancellationToken>());
+
             await _mailSender.Received(1).SendAsync(Arg.Any<MailMessage>(), Arg.Any<CancellationToken>());
         }
     }
@@ -271,6 +282,7 @@ public class NotifierTests : InfrastructureTestBase
     {
         // Arrange
         await GivenSettingsAsync(x => x.SetWebhook("https://hooks.example.test/fintrack", "secret"));
+
         _webhookSender.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<WebhookPayload>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new WebhookRejectedException(System.Net.HttpStatusCode.InternalServerError));
@@ -281,6 +293,7 @@ public class NotifierTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = await context.NotificationSettings.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
@@ -313,6 +326,7 @@ public class NotifierTests : InfrastructureTestBase
         // Assert, kept so it isn't raised again, but out of the app
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Notification saved = await context.Notifications.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
@@ -339,12 +353,14 @@ public class NotifierTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsFalse();
             await Assert.That(await context.Notifications.CountAsync(CancellationToken)).IsEqualTo(0);
             await _notificationPublisher.DidNotReceive().NotificationAddedAsync(Arg.Any<Guid>());
             await _mailSender.DidNotReceive().SendAsync(Arg.Any<MailMessage>(), Arg.Any<CancellationToken>());
+
             await _webhookSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<WebhookPayload>(), Arg.Any<CancellationToken>());
         }
@@ -376,6 +392,7 @@ public class NotifierTests : InfrastructureTestBase
 
         // Assert, it says no amounts, so it's shown as it is
         PushDevice? device = await DeviceAsync(deviceId);
+
         using (Assert.Multiple())
         {
             await _pushSender.Received(1).SendAsync(Arg.Any<PushDevice>(),
@@ -383,6 +400,7 @@ public class NotifierTests : InfrastructureTestBase
                                          && x.Body == "FinTrack can no longer sync Bank."
                                          && x.Path == "ProviderSetup"),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(device!.LastPushAt).IsEqualTo(Now);
             await Assert.That(device.LastPushFailure).IsNull();
         }
@@ -401,12 +419,14 @@ public class NotifierTests : InfrastructureTestBase
         // Assert, the notification itself keeps them
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Notification saved = await context.Notifications.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await _pushSender.Received(1).SendAsync(Arg.Any<PushDevice>(),
                 Arg.Is<PushMessage>(x => x.Title == "Groceries is nearly used up"
                                          && x.Body == PushMessage.AmountsHiddenBody),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(saved.Title).IsEqualTo("Groceries has £12.50 left");
         }
     }
@@ -459,6 +479,7 @@ public class NotifierTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
+
             await _pushSender.Received(1).SendAsync(Arg.Any<PushDevice>(), Arg.Any<PushMessage>(),
                 Arg.Any<CancellationToken>());
         }
@@ -469,10 +490,12 @@ public class NotifierTests : InfrastructureTestBase
     {
         // Arrange
         await GivenPushDeviceAsync();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             FinanceTrackerUser user = await context.Users.SingleAsync(
                 x => x.Id == Scenario.UserMappings[Username], CancellationToken);
+
             user.LockoutEnd = FinanceTrackerUser.LockedByAdminUntil;
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -510,6 +533,7 @@ public class NotifierTests : InfrastructureTestBase
     {
         // Arrange
         Guid deviceId = await GivenPushDeviceAsync();
+
         _pushSender.SendAsync(Arg.Any<PushDevice>(), Arg.Any<PushMessage>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new PushRejectedException(System.Net.HttpStatusCode.TooManyRequests));
 
@@ -520,6 +544,7 @@ public class NotifierTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
+
             await Assert.That((await DeviceAsync(deviceId))!.LastPushFailure)
                 .IsEqualTo("The push service answered 429, not success.");
         }
@@ -538,6 +563,7 @@ public class NotifierTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(raised).IsTrue();
+
             await _mailSender.Received(1).SendAsync(
                 Arg.Is<MailMessage>(x => x.Attachments.Count == 1 && x.Attachments[0].FileName == "review.pdf" &&
                                          x.Html.Contains("Money in") && x.Text.Contains("Money in: £2,400.00")),
@@ -663,10 +689,13 @@ public class NotifierTests : InfrastructureTestBase
     private async Task<Guid> GivenPushDeviceAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         PushDevice device = new(Scenario.UserMappings[Username], $"https://push.example.test/{Guid.NewGuid():N}",
             "key", "secret", "Chrome on Android");
+
         context.PushDevices.Add(device);
         await context.SaveChangesAsync(CancellationToken);
+
         return device.Id;
     }
 
@@ -677,6 +706,7 @@ public class NotifierTests : InfrastructureTestBase
     private async Task<PushDevice?> DeviceAsync(Guid id)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.PushDevices.SingleOrDefaultAsync(x => x.Id == id, CancellationToken);
     }
 }

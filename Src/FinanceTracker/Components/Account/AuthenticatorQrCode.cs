@@ -30,6 +30,7 @@ internal static class AuthenticatorQrCode
     public static string Grouped(string key)
     {
         StringBuilder grouped = new();
+
         for (int start = 0; start < key.Length; start += 4)
         {
             if (grouped.Length > 0)

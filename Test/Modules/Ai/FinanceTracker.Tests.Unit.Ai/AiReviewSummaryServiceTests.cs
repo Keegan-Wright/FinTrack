@@ -23,6 +23,7 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
     {
         Provider.Client = _scriptedChatClient;
         _reviewService.GetMonthAsync(2026, 10, Arg.Any<CancellationToken>()).Returns(October());
+
         _reviewService.GetYearAsync(2026, true, Arg.Any<CancellationToken>()).Returns(new YearInReview
         {
             Start = new DateOnly(2026, 4, 6), End = new DateOnly(2027, 4, 5), IsTaxYear = true, MoneyIn = 28800m,
@@ -43,6 +44,7 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
 
         // Assert
         string figures = _scriptedChatClient.Requests.Single()[1].Text;
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.Text).IsEqualTo("October went well.");
@@ -66,6 +68,7 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
 
         // Assert
         string figures = _scriptedChatClient.Requests.Single()[1].Text;
+
         using (Assert.Multiple())
         {
             await Assert.That(figures).Contains("UK tax year");
@@ -98,6 +101,7 @@ public class AiReviewSummaryServiceTests : AiChatTestBase
         await Assert.That(async () =>
                 await Subject().WriteAsync(new WriteReviewSummary { Year = 2026, Month = 10 }, CancellationToken))
             .Throws<AiTurnedOffException>();
+
         await Assert.That(_scriptedChatClient.Requests).IsEmpty();
     }
 

@@ -24,6 +24,7 @@ public static class RuleDrafts
     {
         RuleCondition condition = NewCondition(RuleField.Place);
         condition.Value = place;
+
         return new SaveRule
         {
             Name = place,
@@ -68,6 +69,7 @@ public static class RuleDrafts
     {
         SaveRule draft = From(rule);
         draft.IsEnabled = isEnabled;
+
         return draft;
     }
 

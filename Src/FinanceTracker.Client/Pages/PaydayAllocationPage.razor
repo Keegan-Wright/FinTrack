@@ -145,8 +145,10 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Allocation = await LoadOnceAsync(Allocation, "Loading your payday allocation",
             cancellationToken => PaydayAllocationService.GetAllocationAsync(cancellationToken));
+
         Choices = await LoadOnceAsync(Choices, "Loading your payday allocation",
             cancellationToken => PaydayAllocationService.GetChoicesAsync(cancellationToken));
     }
@@ -271,24 +273,28 @@
     private string DestinationOf(PaydayAllocationLine line, AllocatedPaydayLine? allocated)
     {
         string? accountName = allocated?.DestinationAccountName;
+
         if (accountName is null && line.DestinationAccountId is { } accountId)
         {
             accountName = Choices?.Accounts.Find(x => x.Id == accountId)?.Name;
         }
 
         string arrivesIn = "the account it arrives in";
+
         if (Allocation is { AccountName.Length: > 0 })
         {
             arrivesIn = Allocation.AccountName;
         }
 
         string destination = PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+
         if (line.Kind != AllocationLineKind.Elsewhere || line.TargetId is not { } assetId)
         {
             return destination;
         }
 
         string? assetName = Choices?.Assets.Find(x => x.Id == assetId)?.Name;
+
         return $"{destination} · {PaydayAllocationText.IntoAsset(assetName)}";
     }
 
@@ -303,9 +309,11 @@
         }
 
         SavePaydayAllocation allocation = Current(Allocation.Lines);
+
         if (allocation.AccountId == Guid.Empty || Allocation.IsAccountMissing)
         {
             SavePaydayAllocation? source = await ShowSourceDialogAsync(allocation);
+
             if (source is null)
             {
                 return;
@@ -331,6 +339,7 @@
 
         SavePaydayAllocation current = Current(Allocation.Lines);
         SavePaydayAllocation? source = await ShowSourceDialogAsync(current);
+
         if (source is null)
         {
             return;
@@ -338,6 +347,7 @@
 
         source.Lines = current.Lines;
         string done = "Payday allocation saved";
+
         if (!Allocation.IsSetUp)
         {
             done = "Payday allocation set up";
@@ -357,6 +367,7 @@
         }
 
         PaydayAllocationLine? line = await ShowLineDialogAsync(null);
+
         if (line is null)
         {
             return;
@@ -364,6 +375,7 @@
 
         List<PaydayAllocationLine> lines = [.. Allocation.Lines];
         int whatsLeft = lines.FindIndex(static x => x.Kind == AllocationLineKind.Remainder);
+
         if (whatsLeft >= 0)
         {
             lines.Insert(whatsLeft, line);
@@ -388,6 +400,7 @@
         }
 
         PaydayAllocationLine? line = await ShowLineDialogAsync(Allocation.Lines[index]);
+
         if (line is null)
         {
             return;
@@ -412,9 +425,11 @@
         PaydayAllocationLine line = Allocation.Lines[index];
         AllocatedPaydayLine? allocated = Allocation.Payday?.Lines.Find(x => x.LineId == line.Id);
         string name = NameOf(line, allocated);
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {name}?",
             "Only the line goes, your budgets, goals, debts and accounts stay as they are.", yesText: "Remove",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -438,6 +453,7 @@
         }
 
         int to = index + by;
+
         if (to < 0 || to >= Allocation.Lines.Count)
         {
             return;
@@ -472,12 +488,14 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<PaydayLineAmountDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         ChangePaydayLineAmount change = (ChangePaydayLineAmount)result.Data!;
+
         await ChangePaydayAsync("Amount changed for this payday",
             cancellationToken => PaydayAllocationService.ChangeLineAmountAsync(line.Id, change, cancellationToken));
     }
@@ -502,6 +520,7 @@
         {
             SetLoadingState(true, "Saving");
             Allocation = await change(PageCancellation);
+
             if (done is not null)
             {
                 Snackbar.Add(done, Severity.Success);
@@ -534,6 +553,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete your payday allocation?",
             "Its lines go, your budgets, goals, debts and accounts stay as they are.", yesText: "Delete",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -573,6 +593,7 @@
     private async Task<SavePaydayAllocation?> ShowSourceDialogAsync(SavePaydayAllocation current)
     {
         SavePaydayAllocation? source = null;
+
         if (current.AccountId != Guid.Empty && Allocation?.IsAccountMissing != true)
         {
             source = current;
@@ -632,6 +653,7 @@
         {
             SetLoadingState(true, "Saving");
             Allocation = await PaydayAllocationService.SaveAllocationAsync(allocation, PageCancellation);
+
             if (done is not null)
             {
                 Snackbar.Add(done, Severity.Success);
@@ -641,6 +663,7 @@
         {
             Snackbar.Add("An account, budget, goal or debt in it can't be used any more, choose another",
                 Severity.Error);
+
             Choices = await PaydayAllocationService.GetChoicesAsync(PageCancellation);
         }
         catch (RuleBrokenException ex)

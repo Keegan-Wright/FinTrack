@@ -33,9 +33,11 @@ public class OidcUserLinkerTests : InfrastructureTestBase
         ServiceCollection services = new();
         services.AddLogging();
         services.AddScoped(_ => DbContextFactory.CreateDbContext());
+
         services.AddIdentityCore<FinanceTrackerUser>(options => options.User.RequireUniqueEmail = true)
             .AddRoles<FinanceTrackerRole>()
             .AddEntityFrameworkStores<FinanceTrackerContext>();
+
         services.AddSingleton(_selfHouseholdMembers);
         services.AddScoped<OidcUserLinker>();
 
@@ -59,6 +61,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
         // Assert
         await Assert.That(user).IsNotNull();
         IList<Claim> claims = await UserManager.GetClaimsAsync(user!);
+
         using (Assert.Multiple())
         {
             await Assert.That(user!.OpenIdConnectSubject).IsEqualTo(OidcSubject);
@@ -144,6 +147,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
 
         // Assert, still signed in
         FinanceTrackerUser? stored = await UserManager.FindByIdAsync(Scenario.UserMappings["jdoe"].ToString());
+
         using (Assert.Multiple())
         {
             await Assert.That(user).IsNotNull();
@@ -158,6 +162,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser("jdoe"))
             .Do(s => s.UserScenario.WithEmail("jdoe", Email))
             .Do(s => s.UserScenario.WithUnconfirmedEmail("jdoe"));
+
         Guid localId = Scenario.UserMappings["jdoe"];
 
         // Act, the provider checked the email is theirs
@@ -165,6 +170,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
 
         // Assert
         FinanceTrackerUser? stored = await UserManager.FindByIdAsync(localId.ToString());
+
         using (Assert.Multiple())
         {
             await Assert.That(user!.Id).IsEqualTo(localId);
@@ -274,6 +280,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
     {
         RoleManager<FinanceTrackerRole> roles =
             _scope.ServiceProvider.GetRequiredService<RoleManager<FinanceTrackerRole>>();
+
         await roles.CreateAsync(new FinanceTrackerRole { Name = FinTrackRoles.Admin });
     }
 
@@ -287,6 +294,7 @@ public class OidcUserLinkerTests : InfrastructureTestBase
             new(OidcUserLinker.FamilyName, "Doe"),
             new(OidcUserLinker.PreferredUsername, "jane")
         ];
+
         if (subject is not null)
         {
             claims.Add(new Claim(OidcUserLinker.Subject, subject));

@@ -81,18 +81,21 @@
         var options = ChartDefaults.Create<TagSpend>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
         options.Legend = new Legend { Show = false };
+
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { Horizontal = true, BarHeight = "65%", BorderRadius = 3 }
         };
 
-        // Horizontal bars swap the axes: tags run down the y axis and money along the x axis
+        // Horizontal bars swap the axes. Tags run down the y axis and money along the x axis
         options.Yaxis = [new YAxis { Labels = new YAxisLabels { MaxWidth = 140 } }];
+
         options.Xaxis = new XAxis
         {
             TickAmount = 4,
             Labels = new XAxisLabels { Formatter = ChartDefaults.MoneyFormatter(0) }
         };
+
         options.Grid = new Grid
         {
             BorderColor = ChartDefaults.GridColour(IsDarkMode),
@@ -114,6 +117,7 @@
                 }
             }
         ];
+
         return options;
     }
 
@@ -124,6 +128,7 @@
     {
         // A transaction counts towards every tag it carries
         var totals = new Dictionary<string, decimal>();
+
         foreach (var tx in Transactions)
         {
             if (tx.Amount >= 0)

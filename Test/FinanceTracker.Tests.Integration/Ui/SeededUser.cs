@@ -16,7 +16,7 @@ namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
 /// Something of everything the app shows for one user, so every page and dialog is seen with data in it rather
-/// than only empty: two accounts with balances, this month's transactions (pay, spending, a tagged one, a pending
+/// than only empty. Two accounts with balances, this month's transactions (pay, spending, a tagged one, a pending
 /// one, one paying the bill, a matched transfer, one to review, a repeat payment suggested as a subscription), and a
 /// tag, budget, bill, debt, a savings goal typed in and one on the savings account, rule, household member,
 /// calendar event and an unread notification. The names are what the tests look for.
@@ -97,10 +97,12 @@ public static class SeededUser
 
         // Three months of the same phone payment, which is what a subscription suggestion is made from
         string[] phonePayments = ["phone-1", "phone-2", "phone-3"];
+
         for (int month = 0; month < phonePayments.Length; month++)
         {
             string payment = phonePayments[month];
             DateTime paidAt = now.AddDays(-4).AddMonths(month - 2);
+
             await scenario.Do(s => s.TransactionScenario.WithTransaction(payment, Current,
                 Details(Phone, -24.99m, paidAt)));
         }
@@ -140,6 +142,7 @@ public static class SeededUser
     {
         SavingsGoal goal = new(userId, AccountGoal, 0m, 300m, 20000m, now.AddYears(3));
         goal.TrackAccount(accountId);
+
         return goal;
     }
 
@@ -152,6 +155,7 @@ public static class SeededUser
     {
         TransactionType type = amount < 0 ? TransactionType.Debit : TransactionType.Credit;
         string category = amount < 0 ? "PURCHASE" : "CREDIT";
+
         return new TransactionDetails($"tx-{Guid.NewGuid():N}", description, type, category, amount, "GBP",
             occurredAt, false, [], TransactionMetadata.None, false);
     }

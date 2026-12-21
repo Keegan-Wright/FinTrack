@@ -33,6 +33,7 @@ public class PayDetectorTests
             await Assert.That(pay.Key).IsEqualTo("ACMELTDSALARY");
             await Assert.That(pay.Amount).IsEqualTo(2400m);
             await Assert.That(pay.Pattern).IsEqualTo(PayPattern.LastWorkingDay);
+
             await Assert.That(pay.PayDays).IsEquivalentTo(
                 [new DateOnly(2026, 8, 28), new DateOnly(2026, 9, 30), new DateOnly(2026, 10, 30)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -81,7 +82,7 @@ public class PayDetectorTests
     [Test]
     public async Task Detect_PaysBeforeTheLastThreeMonths_AreLeftOut()
     {
-        // Arrange: June is more than three months back
+        // Arrange, June is more than three months back
         List<BankTransaction> transactions =
         [
             Credit("ACME LTD SALARY", 2400m, 6, 30),

@@ -15,52 +15,60 @@ public class UsersPageTests : ComponentTestBase
     private static readonly UserSummary Local = new()
     {
         Id = Guid.NewGuid(), Username = "sam", Name = "Sam Taylor", Email = "sam@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = true, IsLocked = false, IsYou = true
+        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = true, IsLocked = false, IsYou = true
     };
 
     private static readonly UserSummary Provider = new()
     {
         Id = Guid.NewGuid(), Username = "alex", Name = "Alex Smith",
         Email = "alex@example.test", EmailConfirmed = false,
-        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true, IsAdmin = false, IsLocked = false, IsYou = false
+        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true,
+            IsAdmin = false, IsLocked = false, IsYou = false
     };
 
     private static readonly UserSummary LockedProvider = new()
     {
         Id = Provider.Id, Username = "alex", Name = "Alex Smith", Email = "alex@example.test", EmailConfirmed = false,
-        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true, IsAdmin = false, IsLocked = true, IsYou = false
+        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true,
+            IsAdmin = false, IsLocked = true, IsYou = false
     };
 
     private static readonly UserSummary Jo = new()
     {
         Id = Guid.NewGuid(), Username = "jo", Name = "Jo Brown", Email = "jo@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = false, IsLocked = false, IsYou = false
+        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = false, IsLocked = false, IsYou = false
     };
 
     private static readonly UserSummary JoAsAdmin = new()
     {
         Id = Jo.Id, Username = "jo", Name = "Jo Brown", Email = "jo@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = true, IsLocked = false, IsYou = false
+        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = true, IsLocked = false, IsYou = false
     };
 
     private static readonly UserSummary JoWithTwoFactor = new()
     {
         Id = Jo.Id, Username = "jo", Name = "Jo Brown", Email = "jo@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = true, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = false, IsLocked = false,
+        HasPassword = true, TwoFactorEnabled = true, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = false, IsLocked = false,
         IsYou = false
     };
 
     private static readonly UserSummary YouWithTwoFactor = new()
     {
         Id = Local.Id, Username = "sam", Name = "Sam Taylor", Email = "sam@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = true, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = true, IsLocked = false,
+        HasPassword = true, TwoFactorEnabled = true, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = true, IsLocked = false,
         IsYou = true
     };
 
     private static readonly UserSummary JoWithPasskeys = new()
     {
         Id = Jo.Id, Username = "jo", Name = "Jo Brown", Email = "jo@example.test", EmailConfirmed = true,
-        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 2, TokenCount = 0, UsesIdentityProvider = false, IsAdmin = false,
+        HasPassword = true, TwoFactorEnabled = false, PasskeyCount = 2, TokenCount = 0, UsesIdentityProvider = false,
+            IsAdmin = false,
         IsLocked = false, IsYou = false
     };
 
@@ -74,7 +82,8 @@ public class UsersPageTests : ComponentTestBase
     private static readonly UserSummary ProviderAdmin = new()
     {
         Id = Guid.NewGuid(), Username = "kit", Name = "Kit Green", Email = "kit@example.test", EmailConfirmed = true,
-        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true, IsAdmin = true, IsLocked = false, IsYou = false
+        HasPassword = false, TwoFactorEnabled = false, PasskeyCount = 0, TokenCount = 0, UsesIdentityProvider = true,
+            IsAdmin = true, IsLocked = false, IsYou = false
     };
 
     private readonly IUsersService _usersService = Substitute.For<IUsersService>();
@@ -85,6 +94,7 @@ public class UsersPageTests : ComponentTestBase
         Services.AddSingleton(_usersService);
         Services.AddSingleton(TimeProvider.System);
         JSInterop.Mode = JSRuntimeMode.Loose;
+
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { Provider, Local }.ToAsyncEnumerable());
     }
@@ -99,6 +109,7 @@ public class UsersPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-users__row").Count == 2);
         AngleSharp.Dom.IElement local = Row(cut, "sam");
         AngleSharp.Dom.IElement provider = Row(cut, "alex");
+
         using (Assert.Multiple())
         {
             await Assert.That(local.TextContent).Contains("sam@example.test · Confirmed");
@@ -122,6 +133,7 @@ public class UsersPageTests : ComponentTestBase
             Url = "https://fintrack.example.test/Account/ResetPassword?userId=1&code=abc",
             ExpiresAt = new DateTime(2026, 11, 11, 9, 0, 0, DateTimeKind.Utc)
         };
+
         _usersService.CreateResetLinkAsync(Local.Id, Arg.Any<CancellationToken>()).Returns(link);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -132,10 +144,12 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         dialogs.WaitForState(() => dialogs.FindAll("textarea").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogs.Find("textarea").GetAttribute("value") ?? dialogs.Find("textarea").TextContent)
                 .Contains(link.Url);
+
             await Assert.That(dialogs.Markup).Contains("Send this to sam yourself.");
             await Assert.That(dialogs.Markup).Contains("It works once, until");
         }
@@ -153,6 +167,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-users__row").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(Row(cut, "jo").TextContent).Contains("Two-factor");
@@ -168,6 +183,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { JoWithTwoFactor, Local }.ToAsyncEnumerable(), new[] { Jo, Local }.ToAsyncEnumerable());
+
         _usersService.TurnOffTwoFactorAsync(Jo.Id, Arg.Any<CancellationToken>()).Returns(true);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -189,6 +205,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { JoWithTwoFactor, Local }.ToAsyncEnumerable());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-users__row").Count == 2);
@@ -208,6 +225,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { JoWithPasskeys, Local }.ToAsyncEnumerable(), new[] { Jo, Local }.ToAsyncEnumerable());
+
         _usersService.RemovePasskeysAsync(Jo.Id, Arg.Any<CancellationToken>()).Returns(true);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -221,6 +239,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => !Row(cut, "jo").TextContent.Contains("passkeys", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(chipShown).IsTrue();
@@ -234,6 +253,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { JoWithTokens, Local }.ToAsyncEnumerable(), new[] { Jo, Local }.ToAsyncEnumerable());
+
         _usersService.RevokeTokensAsync(Jo.Id, Arg.Any<CancellationToken>()).Returns(true);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -247,6 +267,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => !Row(cut, "jo").TextContent.Contains("API token", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(chipShown).IsTrue();
@@ -260,6 +281,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { Provider, Local }.ToAsyncEnumerable(), new[] { LockedProvider, Local }.ToAsyncEnumerable());
+
         _usersService.LockAsync(Provider.Id, Arg.Any<CancellationToken>()).Returns(true);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -272,6 +294,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => Row(cut, "alex").TextContent.Contains("Locked"));
+
         using (Assert.Multiple())
         {
             await _usersService.Received(1).LockAsync(Provider.Id, Arg.Any<CancellationToken>());
@@ -302,6 +325,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { LockedProvider, Local }.ToAsyncEnumerable(), new[] { Provider, Local }.ToAsyncEnumerable());
+
         IRenderedComponent<UsersPage> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-users__row").Count == 2);
 
@@ -310,6 +334,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => !Row(cut, "alex").TextContent.Contains("Locked"));
+
         using (Assert.Multiple())
         {
             await _usersService.Received(1).UnlockAsync(Provider.Id, Arg.Any<CancellationToken>());
@@ -329,6 +354,7 @@ public class UsersPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-users__row").Count == 3);
+
         using (Assert.Multiple())
         {
             await Assert.That(ButtonTexts(Row(cut, "jo"))).IsEquivalentTo(["Reset link", "Lock", "Add admin access"]);
@@ -343,6 +369,7 @@ public class UsersPageTests : ComponentTestBase
         // Arrange
         _usersService.GetUsersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { Jo, Local }.ToAsyncEnumerable(), new[] { JoAsAdmin, Local }.ToAsyncEnumerable());
+
         _usersService.GrantAdminAsync(Jo.Id, Arg.Any<CancellationToken>()).Returns(AdminChange.Changed);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<UsersPage> cut = RenderPage();
@@ -377,6 +404,7 @@ public class UsersPageTests : ComponentTestBase
         snackbars.WaitForState(() =>
             snackbars.Markup.Contains("You're the only admin, make someone else an admin first",
                 StringComparison.Ordinal));
+
         await Assert.That(Services.GetRequiredService<BunitNavigationManager>().History).IsEmpty();
     }
 

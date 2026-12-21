@@ -68,7 +68,8 @@ public class DocumentTests
     public async Task Attach_LongName_IsCutKeepingTheExtension()
     {
         // Act
-        Document document = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, new string('a', 500) + ".pdf", Pdf);
+        Document document = Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, new string('a',
+            500) + ".pdf", Pdf);
 
         // Assert
         using (Assert.Multiple())
@@ -82,7 +83,8 @@ public class DocumentTests
     public async Task Attach_Pending_Throws()
     {
         // Act & Assert
-        await Assert.That(() => Document.Attach(Guid.NewGuid(), Transaction(pending: true), 0, DocumentKind.Receipt, "a.jpg", Jpeg))
+        await Assert.That(() =>
+            Document.Attach(Guid.NewGuid(), Transaction(pending: true), 0, DocumentKind.Receipt, "a.jpg", Jpeg))
             .Throws<DomainRuleException>()
             .WithMessageContaining("settled");
     }
@@ -92,7 +94,8 @@ public class DocumentTests
     {
         // Act & Assert
         await Assert.That(() =>
-                Document.Attach(Guid.NewGuid(), Transaction(), DocumentFiles.MaxPerTransaction, DocumentKind.Receipt, "a.jpg", Jpeg))
+                Document.Attach(Guid.NewGuid(), Transaction(), DocumentFiles.MaxPerTransaction, DocumentKind.Receipt,
+                    "a.jpg", Jpeg))
             .Throws<DomainRuleException>()
             .WithMessageContaining("10 documents");
     }
@@ -137,7 +140,9 @@ public class DocumentTests
     public async Task Attach_NotADocumentsKind_Throws()
     {
         // Act & Assert, an executable called a photo
-        await Assert.That(() => Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "photo.jpg", "MZ\x90\0"u8.ToArray()))
+        await Assert.That(() =>
+            Document.Attach(Guid.NewGuid(), Transaction(), 0, DocumentKind.Receipt, "photo.jpg",
+                "MZ\x90\0"u8.ToArray()))
             .Throws<DomainRuleException>()
             .WithMessageContaining("photo");
     }
@@ -302,7 +307,8 @@ public class DocumentTests
     }
 
     private static BankTransaction Transaction(bool pending = false) =>
-        BankTransaction.Import(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Current", "GBP"),
+        BankTransaction.Import(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Current",
+            "GBP"),
             new TransactionDetails(Guid.NewGuid().ToString(), "SHOP", TransactionType.Debit, "PURCHASE", -49.99m,
                 "GBP", new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc), pending, [], TransactionMetadata.None,
                 false));

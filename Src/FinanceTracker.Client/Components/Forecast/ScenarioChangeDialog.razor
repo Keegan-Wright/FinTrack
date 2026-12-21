@@ -207,6 +207,7 @@
             ScenarioChangeKind first = WhatIfText.Kinds.FirstOrDefault(IsOffered, ScenarioChangeKind.OneOffSpend);
             _model = new ScenarioChange { Kind = first };
             _on = Choices.Today.ToDateTime(TimeOnly.MinValue);
+
             return;
         }
 
@@ -223,6 +224,7 @@
             Deposit = Change.Deposit,
             ArrivesInAccount = Change.ArrivesInAccount
         };
+
         _on = Change.On?.ToDateTime(TimeOnly.MinValue);
     }
 
@@ -263,6 +265,7 @@
         }
 
         _model = new ScenarioChange { Kind = kind };
+
         if (kind == ScenarioChangeKind.NewBill)
         {
             _model.Frequency = BillFrequency.Monthly;
@@ -283,6 +286,7 @@
         }
 
         WhatIfChoice? found = TargetsFor(_model.Kind)?.FirstOrDefault(x => x.Id == id);
+
         return found?.Name ?? _model.Name ?? string.Empty;
     }
 
@@ -300,6 +304,7 @@
     private async Task<ScenarioChange?> BuildResponse()
     {
         _model.On = HasDay(_model.Kind) && _on is { } on ? DateOnly.FromDateTime(on) : null;
+
         if (_model.Kind != ScenarioChangeKind.NewBill)
         {
             _model.Frequency = null;
@@ -316,6 +321,7 @@
             _model.Deposit = null;
             _model.ArrivesInAccount = null;
         }
+
         if (_model.Kind == ScenarioChangeKind.CancelBill)
         {
             _model.Amount = 0;

@@ -32,12 +32,14 @@ public class DebtsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("CAR FINANCE", -100m, 10, 1)));
+
         DebtsService subject = BuildSubject(Username);
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
 
         // Act
         Transaction paid = await subject.PayDebtAsync(Scenario.TransactionMappings["october"],
             new PayDebt { DebtId = added.Id }, CancellationToken);
+
         Debt debt = (await subject.GetDebtsAsync(CancellationToken).ToListAsync(CancellationToken)).Single();
 
         // Assert
@@ -61,24 +63,29 @@ public class DebtsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("CAR FINANCE", -100m, 9, 1)))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("CAR FINANCE", -100m, 10, 1)));
+
         DebtsService subject = BuildSubject(Username);
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
+
         await subject.PayDebtAsync(Scenario.TransactionMappings["september"], new PayDebt { DebtId = added.Id },
             CancellationToken);
+
         await subject.PayDebtAsync(Scenario.TransactionMappings["october"], new PayDebt { DebtId = added.Id },
             CancellationToken);
 
         // Act
         DebtDetail detail = await subject.GetDebtAsync(added.Id, CancellationToken);
 
-        // Assert: at the start, a month in and today
+        // Assert, at the start, a month in and today
         using (Assert.Multiple())
         {
             await Assert.That(detail.Payments.Select(x => x.TransactionId)).IsEquivalentTo(
                 [Scenario.TransactionMappings["october"], Scenario.TransactionMappings["september"]],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(detail.Payments[0].Amount).IsEqualTo(100m);
             await Assert.That(detail.Payments[0].AccountName).IsNotEmpty();
+
             await Assert.That(detail.History.Select(x => x.Owed)).IsEquivalentTo([1000m, 900m, 800m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -92,10 +99,12 @@ public class DebtsServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("first", "main", Paid("CAR FINANCE", -50m, 10, 1)))
             .Do(s => s.TransactionScenario.WithTransaction("second", "main", Paid("CAR FINANCE", -50m, 10, 1)))
             .Do(s => s.TransactionScenario.WithTransaction("third", "main", Paid("CAR FINANCE", -50m, 10, 1)));
+
         List<Guid> expected = Scenario.TransactionMappings.Values.OrderDescending().ToList();
 
         DebtsService subject = BuildSubject(Username);
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
+
         foreach (Guid transactionId in Scenario.TransactionMappings.Values)
         {
             await subject.PayDebtAsync(transactionId, new PayDebt { DebtId = added.Id }, CancellationToken);
@@ -115,9 +124,12 @@ public class DebtsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.BankAccountScenario.WithBalance("main", new AccountBalance(0m, -450m, Now, 1500m)));
+
         Guid accountId = Scenario.AccountMappings["main"];
+
         await AddSnapshotsAsync(accountId, (new DateOnly(2026, 9, 20), -600m), (new DateOnly(2026, 9, 30), -550m),
             (new DateOnly(2026, 10, 29), -450m));
+
         DebtsService subject = BuildSubject(Username);
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
 
@@ -133,6 +145,7 @@ public class DebtsServiceTests : InfrastructureTestBase
             await Assert.That(updated.Owed).IsEqualTo(450m);
             await Assert.That(updated.AccountId).IsEqualTo(accountId);
             await Assert.That(updated.AccountName).IsNotNull();
+
             await Assert.That(detail.History.Select(x => x.Owed)).IsEquivalentTo([550m, 450m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -154,6 +167,7 @@ public class DebtsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(exception!.Message).IsEqualTo("You already have a debt called car LOAN");
@@ -202,6 +216,7 @@ public class DebtsServiceTests : InfrastructureTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("their-card", "theirs"));
+
         SaveDebt debt = CarLoan();
         debt.AccountId = Scenario.AccountMappings["their-card"];
 
@@ -230,6 +245,7 @@ public class DebtsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("CAR FINANCE", -100m, 10, 1)));
+
         Guid transactionId = Scenario.TransactionMappings["october"];
 
         // Act
@@ -237,6 +253,7 @@ public class DebtsServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction transaction = await LoadTransactionAsync(transactionId);
+
         using (Assert.Multiple())
         {
             await Assert.That(paid.Debt!.DebtId).IsNull();
@@ -267,10 +284,13 @@ public class DebtsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("CAR FINANCE", -100m, 10, 1)));
+
         DebtsService subject = BuildSubject(Username);
         Debt added = await subject.AddDebtAsync(CarLoan(), CancellationToken);
+
         await subject.PayDebtAsync(Scenario.TransactionMappings["october"], new PayDebt { DebtId = added.Id },
             CancellationToken);
+
         await Scenario.Do(s => s.RuleScenario.WithRule("pays", Username, userId => new Rule(userId, "Car finance", 0,
             RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, "CAR FINANCE")],
             [new RuleAction(RuleActionType.PayDebt, null, null, null, added.Id)])));
@@ -282,6 +302,7 @@ public class DebtsServiceTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BankTransaction payment = await context.BankTransactions.SingleAsync(CancellationToken);
         Rule rule = await context.Rules.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.Debts.AnyAsync(CancellationToken)).IsFalse();
@@ -346,6 +367,7 @@ public class DebtsServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[Username];
+
         foreach ((DateOnly date, decimal current) in balances)
         {
             context.BalanceSnapshots.Add(new BalanceSnapshot(userId, accountId, date,
@@ -358,6 +380,7 @@ public class DebtsServiceTests : InfrastructureTestBase
     private async Task<BankTransaction> LoadTransactionAsync(Guid id)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
     }
 

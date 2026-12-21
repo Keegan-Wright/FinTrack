@@ -76,6 +76,7 @@ public sealed class StatementPeriods : ServiceBase<StatementPeriods>, IStatement
         }
 
         DateTime oldestUtc = DateTime.SpecifyKind(occurred.Min(), DateTimeKind.Utc);
+
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(oldestUtc, _timeProvider.LocalTimeZone));
     }
 }

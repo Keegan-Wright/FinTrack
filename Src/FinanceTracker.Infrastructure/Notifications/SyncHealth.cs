@@ -36,6 +36,7 @@ public sealed class SyncHealth : ServiceBase<SyncHealth>, ISyncHealth
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         BankConnection? connection = await FindAsync(context, connectionId, cancellationToken);
+
         if (connection?.SyncFailingSince is null)
         {
             return;
@@ -54,6 +55,7 @@ public sealed class SyncHealth : ServiceBase<SyncHealth>, ISyncHealth
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         BankConnection? connection = await FindAsync(context, connectionId, cancellationToken);
+
         if (connection is null || !connection.RecordSyncFailed(_timeProvider.UtcNow))
         {
             return;

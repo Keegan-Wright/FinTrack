@@ -68,9 +68,11 @@ public sealed class PayCalendar
     public PayPeriod Named(int year, int month)
     {
         DateOnly named = new(year, month, 1);
+
         if (NamedAfterNextMonth())
         {
             DateOnly paidIn = named.AddMonths(-1);
+
             return From(paidIn.Year, paidIn.Month);
         }
 
@@ -85,6 +87,7 @@ public sealed class PayCalendar
     {
         // A month's pay can come in the month before, e.g. pay due on Sunday the 1st
         DateOnly month = new(day.Year, day.Month, 1);
+
         foreach (DateOnly paidFor in new[] { month.AddMonths(1), month, month.AddMonths(-1) })
         {
             if (StartFor(paidFor.Year, paidFor.Month) <= day)
@@ -94,6 +97,7 @@ public sealed class PayCalendar
         }
 
         DateOnly before = month.AddMonths(-2);
+
         return From(before.Year, before.Month);
     }
 
@@ -131,12 +135,14 @@ public sealed class PayCalendar
         }
 
         DateOnly due = _pattern.ExpectedFor(year, month);
+
         if (PaidNear(due) is { } paidOn)
         {
             return paidOn;
         }
 
         bool late = due <= _today && _today < due.AddDays(LateDays);
+
         if (late)
         {
             return _today.AddDays(1);
@@ -157,6 +163,7 @@ public sealed class PayCalendar
         foreach (DateOnly paidOn in _payDays.GetViewBetween(due.AddDays(-MatchDays), due.AddDays(MatchDays)))
         {
             int offBy = Math.Abs(paidOn.DayNumber - due.DayNumber);
+
             if (offBy < closestOffBy)
             {
                 closest = paidOn;

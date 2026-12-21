@@ -90,6 +90,7 @@ public class TelemetryNamesTests
         {
             await Assert.That(FinTrackActivitySources.All)
                 .IsEquivalentTo(["FinanceTracker", "FinanceTracker.Infrastructure"]);
+
             await Assert.That(FinTrackMetrics.MeterName).IsEqualTo("FinanceTracker");
         }
     }
@@ -99,6 +100,7 @@ public class TelemetryNamesTests
     {
         // A tag or instrument added needs a row above too
         int tags = typeof(TelemetryTags).GetFields().Count(static x => x.IsLiteral);
+
         int instruments = typeof(FinTrackMetrics).GetFields()
             .Count(static x => x.IsLiteral && x.Name.EndsWith("Name", StringComparison.Ordinal)) - 1;
 

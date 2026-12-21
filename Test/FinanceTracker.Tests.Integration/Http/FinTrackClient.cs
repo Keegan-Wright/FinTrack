@@ -14,6 +14,7 @@ public sealed partial class FinTrackClient : IDisposable
     public FinTrackClient(Uri baseAddress)
     {
         Cookies = new CookieContainer();
+
         _client = new HttpClient(new HttpClientHandler
         {
             CookieContainer = Cookies,
@@ -90,6 +91,7 @@ public sealed partial class FinTrackClient : IDisposable
         }
 
         using FormUrlEncodedContent content = new(form);
+
         return await _client.PostAsync(postPath ?? path, content, cancellationToken);
     }
 

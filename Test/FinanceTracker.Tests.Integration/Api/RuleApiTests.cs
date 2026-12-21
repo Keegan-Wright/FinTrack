@@ -20,6 +20,7 @@ public class RuleApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         IRulesService service = api.Get<IRulesService>();
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
 
@@ -41,6 +42,7 @@ public class RuleApiTests : IntegrationTestBase
         {
             await Assert.That(ordered.Select(static x => x.Name)).IsEquivalentTo(["Cafes", "Food shops"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(remaining.Id).IsEqualTo(groceries.Id);
             await Assert.That(remaining.IsEnabled).IsFalse();
             await Assert.That(remaining.Conditions.Single().Value).IsEqualTo("GROCER");
@@ -69,6 +71,7 @@ public class RuleApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         Classification theirs = await ApiFor(owner).Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Theirs" }, CancellationToken);
 
@@ -86,8 +89,10 @@ public class RuleApiTests : IntegrationTestBase
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
         ApiSession ownerApi = ApiFor(owner);
+
         Classification tag = await ownerApi.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Mine" }, CancellationToken);
+
         Rule rule = await ownerApi.Get<IRulesService>().AddRuleAsync(TagRule("Mine", "GROCER", tag),
             CancellationToken);
 
@@ -102,6 +107,7 @@ public class RuleApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("grocer", "main",
@@ -109,17 +115,22 @@ public class RuleApiTests : IntegrationTestBase
 
         ApiSession api = ApiFor(user);
         IRulesService service = api.Get<IRulesService>();
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         Rule rule = await service.AddRuleAsync(TagRule("Groceries", "GROCER", shopping), CancellationToken);
 
         // Act
         RulePreview preview = await service.PreviewRuleAsync(rule.Id, TagRule("Groceries", "GROCER", shopping),
             CancellationToken);
+
         int applied = await service.ApplyRuleToExistingAsync(rule.Id, CancellationToken);
+
         Transaction tagged = (await api.Get<ITransactionsService>()
             .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         SaveRule draft = await service.GetDraftFromTransactionAsync(tagged.TransactionId, CancellationToken);
 
         // Assert
@@ -137,6 +148,7 @@ public class RuleApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("grocer", "main",
@@ -147,14 +159,19 @@ public class RuleApiTests : IntegrationTestBase
 
         ApiSession api = ApiFor(user);
         IRulesService service = api.Get<IRulesService>();
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         HouseholdMember member = await api.Get<IHouseholdMemberService>().AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Sam", LastName = "Taylor", MonthlyIncome = 0 }, CancellationToken);
+
         SaveRule rule = TagRule("Shop with Sam", "GROCER", shopping);
+
         rule.Actions =
         [
-            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, ClassificationId = shopping.ClassificationId },
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50,
+                ClassificationId = shopping.ClassificationId },
             new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, HouseholdMemberId = member.Id },
             new RuleAction { Type = RuleActionType.AddNote, Note = "Weekly shop" }
         ];
@@ -162,6 +179,7 @@ public class RuleApiTests : IntegrationTestBase
         // Act
         Rule added = await service.AddRuleAsync(rule, CancellationToken);
         int applied = await service.ApplyRuleToExistingAsync(added.Id, CancellationToken);
+
         Transaction split = (await api.Get<ITransactionsService>()
             .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
             .ToListAsync(CancellationToken)).Single();
@@ -171,8 +189,10 @@ public class RuleApiTests : IntegrationTestBase
         {
             await Assert.That(applied).IsEqualTo(1);
             await Assert.That(split.Splits.Select(static x => x.Amount)).IsEquivalentTo([-20m, -20m]);
+
             await Assert.That(split.Splits.Single(static x => x.HouseholdMember is not null).HouseholdMember)
                 .IsEqualTo("Sam Taylor");
+
             await Assert.That(split.SplitRuleName).IsEqualTo("Shop with Sam");
             await Assert.That((split.Note, split.NoteRuleName)).IsEqualTo(("Weekly shop", "Shop with Sam"));
         }
@@ -184,12 +204,16 @@ public class RuleApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         SaveRule rule = TagRule("Short", "GROCER", shopping);
+
         rule.Actions =
         [
-            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, ClassificationId = shopping.ClassificationId },
+            new RuleAction { Type = RuleActionType.SplitPart, Percent = 50,
+                ClassificationId = shopping.ClassificationId },
             new RuleAction { Type = RuleActionType.SplitPart, Percent = 40 }
         ];
 

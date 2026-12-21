@@ -25,6 +25,7 @@ public static class BillEarlierPayments
 
         List<UnlinkedPayment> found = [];
         decimal price = bill.ExpectedOn(bill.StartsOn);
+
         foreach (IGrouping<DateOnly, UnlinkedPayment> due in byDue)
         {
             UnlinkedPayment? closest = due

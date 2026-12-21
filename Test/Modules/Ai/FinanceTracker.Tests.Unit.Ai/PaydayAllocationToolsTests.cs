@@ -51,6 +51,7 @@ public class PaydayAllocationToolsTests : AiToolTestBase
 
         // Assert
         JsonElement[] lines = [.. allocation.GetProperty("lines").EnumerateArray()];
+
         using (Assert.Multiple())
         {
             await Assert.That(allocation.GetProperty("sharedOut").GetString()).IsEqualTo("Money moved in from Main");

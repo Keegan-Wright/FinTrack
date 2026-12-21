@@ -18,9 +18,11 @@ internal sealed class RuleDraftBuilder(RuleNames names)
     public object Build(RuleAsked asked)
     {
         List<RuleCondition> conditions = [];
+
         foreach (DraftCondition condition in asked.Conditions)
         {
             object built = Build(condition);
+
             if (built is ToolRefusal refusal)
             {
                 return refusal;
@@ -30,6 +32,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
         }
 
         object actions = BuildActions(asked);
+
         if (actions is ToolRefusal actionRefusal)
         {
             return actionRefusal;
@@ -44,9 +47,11 @@ internal sealed class RuleDraftBuilder(RuleNames names)
         };
 
         ValidationResult result = new SaveRuleValidator().Validate(rule);
+
         if (!result.IsValid)
         {
             string problems = string.Join(". ", result.Errors.Select(static x => x.ErrorMessage).Distinct());
+
             return new ToolRefusal($"The rule can't be drafted like that, so nothing was drafted. {problems}.");
         }
 
@@ -60,9 +65,11 @@ internal sealed class RuleDraftBuilder(RuleNames names)
     private object Build(DraftCondition condition)
     {
         string value = condition.Value.Trim();
+
         if (condition.Field == RuleField.Account)
         {
             Guid? account = IdOf(names.Accounts, value);
+
             if (account is null)
             {
                 return NameMatch.Refuse("account", value, names.Accounts.Values);
@@ -93,9 +100,11 @@ internal sealed class RuleDraftBuilder(RuleNames names)
     private object BuildActions(RuleAsked asked)
     {
         List<RuleAction> actions = [];
+
         foreach (string tag in asked.AddTags)
         {
             Guid? tagId = IdOf(names.Tags, tag);
+
             if (tagId is null)
             {
                 return NameMatch.Refuse("tag", tag, names.Tags.Values);
@@ -113,6 +122,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
         if (!string.IsNullOrWhiteSpace(asked.PayBill))
         {
             Guid? billId = IdOf(names.Bills, asked.PayBill);
+
             if (billId is null)
             {
                 return NameMatch.Refuse("bill", asked.PayBill, names.Bills.Values);
@@ -124,6 +134,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
         if (!string.IsNullOrWhiteSpace(asked.PayDebt))
         {
             Guid? debtId = IdOf(names.Debts, asked.PayDebt);
+
             if (debtId is null)
             {
                 return NameMatch.Refuse("debt", asked.PayDebt, names.Debts.Values);
@@ -158,6 +169,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
         }
 
         RuleCondition first = conditions[0];
+
         if (first.Field == RuleField.Account && Guid.TryParse(first.Value, out Guid accountId))
         {
             return names.Accounts.GetValueOrDefault(accountId, first.Value);
@@ -174,6 +186,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
     private static Guid? IdOf(IReadOnlyDictionary<Guid, string> named, string name)
     {
         string? found = NameMatch.Find(named.Values.ToList(), name, static x => x);
+
         if (found is null)
         {
             return null;
@@ -189,6 +202,7 @@ internal sealed class RuleDraftBuilder(RuleNames names)
     private static string TypeOf(string value)
     {
         string[] money = value.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
         if (money.Contains("out") || money.Contains("debit"))
         {
             return "Debit";

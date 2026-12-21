@@ -38,6 +38,7 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
 
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
+
         using (Assert.Multiple())
         {
             await Assert.That(connection.SyncsThrough).IsEqualTo(BankAggregator.EnableBanking);
@@ -52,6 +53,7 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
         // Arrange, the account synced through TrueLayer, then TrueLayer's consent lapsed
         await SeedConnectionAsync();
         GivenProviderReturns(accounts: [NumberedAccount()]);
+
         await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All,
             CancellationToken);
 
@@ -64,6 +66,7 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
 
         // Assert, one account known by both
         BankAccount account = (await LoadAccountsAsync()).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(account.ExternalIdThrough(BankAggregator.TrueLayer)).IsEqualTo("tl-account");
@@ -82,11 +85,13 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
         stored.Amount = -12.34m;
         stored.Timestamp = PaidAt;
         GivenProviderReturns(accounts: [NumberedAccount()], transactions: [stored]);
+
         await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All,
             CancellationToken);
 
         // The other gives the same payment under its own id, a minute out, and a new one
         await LapseTrueLayerBesideTheOtherAsync();
+
         GivenOtherAggregatorReturns(accounts: [OtherAccount()],
             transactions: [Payment("other-payment", PaidAt.AddMinutes(1)), Payment("other-new", PaidAt.AddDays(1))]);
 
@@ -97,10 +102,12 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
         // Assert
         List<BankTransaction> transactions = await LoadTransactionsAsync();
         BankAccount account = (await LoadAccountsAsync()).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(transactions.Select(static x => x.ExternalId))
                 .IsEquivalentTo(["tl-payment", "other-new"]);
+
             await Assert.That(account.TransactionsSyncedThrough).IsEqualTo(BankAggregator.EnableBanking);
         }
     }
@@ -110,8 +117,10 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
     {
         // Arrange, a standing order synced through TrueLayer, then TrueLayer's consent lapsed
         await SeedConnectionAsync();
+
         GivenProviderReturns(accounts: [NumberedAccount()],
             standingOrders: [new ExternalOpenBankingAccountStandingOrderFaker().Generate()]);
+
         await BuildSubject().SyncConnectionAsync(Scenario.ConnectionMappings["bank"], SyncTypes.All,
             CancellationToken);
 
@@ -148,6 +157,7 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
         ExternalOpenBankingAccount account = new ExternalOpenBankingAccountFaker().Generate();
         account.AccountId = "tl-account";
         account.AccountNumber = new ExternalOpenBankingAccountNumber { SortCode = SortCode, Number = AccountNumber };
+
         return account;
     }
 
@@ -168,8 +178,10 @@ public class OpenBankingSyncThroughAggregatorsTests : OpenBankingTestBase
     private OpenBankingSyncService BuildSubject()
     {
         IBankAggregators bankAggregators = BankAggregators;
+
         AccountSnapshotFetcher accountSnapshotFetcher =
             new(bankAggregators, NullLogger<AccountSnapshotFetcher>.Instance);
+
         AccountSnapshotWriter accountSnapshotWriter = new(NullLogger<AccountSnapshotWriter>.Instance);
 
         return new OpenBankingSyncService(CurrentUserFor(Username), DbContextFactory, bankAggregators,

@@ -151,6 +151,7 @@ public class AccountReaderTests : InfrastructureTestBase
             await Assert.That(payments[1].NextOn).IsEqualTo(Now);
             await Assert.That(payments[1].NextAmount).IsEqualTo(500m);
             await Assert.That(payments[1].EndsOn).IsNull();
+
             await Assert.That(payments.Select(static x => x.ToString())).All()
                 .Satisfy(x => x.DoesNotContain("PRIVATE-REF"));
         }

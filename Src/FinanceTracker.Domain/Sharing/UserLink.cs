@@ -25,6 +25,7 @@ public sealed class UserLink : AggregateRoot
     public UserLink(Guid inviterId, Guid inviteeId, DateTime invitedAt) : base(inviterId)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(inviteeId, Guid.Empty);
+
         if (inviteeId == inviterId)
         {
             throw new ArgumentException("A user can't link with themselves.", nameof(inviteeId));
@@ -192,7 +193,7 @@ public sealed class UserLink : AggregateRoot
     }
 
     /// <summary>
-    /// Either of them ends it: the inviter withdrawing an invite still waiting, or either of them ending a link they
+    /// Either of them ends it. The inviter withdrawing an invite still waiting, or either of them ending a link they
     /// accepted. Whatever they shared stops being shared.
     /// </summary>
     /// <param name="userId">Who's ending it.</param>

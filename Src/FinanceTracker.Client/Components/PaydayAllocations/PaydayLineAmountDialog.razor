@@ -51,6 +51,7 @@
     private async Task<ChangePaydayLineAmount?> BuildResponse()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

@@ -175,6 +175,7 @@
         if (Bill is null)
         {
             _model.AccountId = Accounts.FirstOrDefault()?.AccountId ?? Guid.Empty;
+
             return;
         }
 
@@ -192,6 +193,7 @@
             BelongsToHouseholdMemberId = Bill.BelongsToHouseholdMemberId,
             AssetId = Bill.AssetId
         };
+
         _nextDue = _model.NextDue.ToDateTime(TimeOnly.MinValue);
         _trialEndsOn = Bill.TrialEndsOn?.ToDateTime(TimeOnly.MinValue);
         _contractEndsOn = Bill.ContractEndsOn?.ToDateTime(TimeOnly.MinValue);
@@ -204,6 +206,7 @@
     private string? AccountName(Guid accountId)
     {
         TransactionAccountFilter? account = Accounts.FirstOrDefault(x => x.AccountId == accountId);
+
         if (account is not null)
         {
             return account.AccountName;
@@ -259,6 +262,7 @@
         }
 
         Asset? asset = AssetChoices.FirstOrDefault(x => x.Id == assetId);
+
         if (asset is not null)
         {
             return AssetText.PickerLabel(asset);

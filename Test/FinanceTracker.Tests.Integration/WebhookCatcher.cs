@@ -37,6 +37,7 @@ public sealed class WebhookCatcher : IDisposable
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
+
         return await _posts.Reader.ReadAsync(timeout.Token);
     }
 
@@ -47,6 +48,7 @@ public sealed class WebhookCatcher : IDisposable
         while (_listener.IsListening)
         {
             HttpListenerContext context;
+
             try
             {
                 context = await _listener.GetContextAsync();
@@ -58,6 +60,7 @@ public sealed class WebhookCatcher : IDisposable
 
             using MemoryStream body = new();
             await context.Request.InputStream.CopyToAsync(body);
+
             Dictionary<string, string> headers = context.Request.Headers.AllKeys
                 .Where(static x => x is not null)
                 .ToDictionary(static x => x!, x => context.Request.Headers[x]!, StringComparer.OrdinalIgnoreCase);
@@ -72,6 +75,7 @@ public sealed class WebhookCatcher : IDisposable
     {
         using TcpListener probe = new(IPAddress.Loopback, 0);
         probe.Start();
+
         return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 }

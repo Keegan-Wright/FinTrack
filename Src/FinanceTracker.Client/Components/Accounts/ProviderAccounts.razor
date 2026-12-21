@@ -69,6 +69,7 @@
         get
         {
             string count = Accounts.Count == 1 ? "1 account" : $"{Accounts.Count} accounts";
+
             return $"{count} · {AccountTotals.Text(Accounts)}";
         }
     }

@@ -185,14 +185,16 @@
                                 }
 
                                 <div
-                                    class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                                    class="@(selected ? "ft-list__row ft-list__row--link ft-list__row--selected"
+                                                      : "ft-list__row ft-list__row--link")"
                                     role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
                                     @onclick="@(() => _selected = subject)"
                                     @onkeyup="@(e => OnSubjectKeyUp(e, subject))">
                                     <div class="ft-list__main">
                                         <MudText Typo="Typo.body2" Class="text-truncate">@subject.Title</MudText>
                                         <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                            @($"{subject.TotalTransactions:n0} {(subject.TotalTransactions == 1 ? "transaction" : "transactions")}")
+                                            @($"{subject.TotalTransactions:n0} " +
+                                              (subject.TotalTransactions == 1 ? "transaction" : "transactions"))
                                         </MudText>
                                     </div>
                                     <div class="ft-list__end">
@@ -293,6 +295,7 @@
         // Before anything's awaited, the filter bar starts with them
         _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri),
             TimeProvider.GetLocalNow().DateTime);
+
         await base.OnInitializedAsync();
         FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
     }
@@ -347,6 +350,7 @@
     private void OnTabChanged(int index)
     {
         var tab = (ReportTab)index;
+
         if (tab == _tab)
         {
             return;
@@ -364,6 +368,7 @@
             ReportTab.Inflation => "Reports/inflation",
             _ => "Reports"
         };
+
         NavigationManager.NavigateTo(slug);
     }
 
@@ -393,6 +398,7 @@
         var tab = _tab;
 
         ReportNode? selected = _selected;
+
         if (!quiet)
         {
             _loading = true;
@@ -402,6 +408,7 @@
         try
         {
             var request = _filters.ToRequest(TimeProvider.LocalTimeZone);
+
             if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants or ReportTab.Places
                 or ReportTab.Calendar or ReportTab.Inflation)
             {
@@ -410,6 +417,7 @@
                 _selected = null;
                 _loadedTab = tab;
                 _loading = false;
+
                 return;
             }
 
@@ -431,6 +439,7 @@
                 .OrderBy(static x => x.TotalTransactions == 0)
                 .ThenBy(static x => x.TotalOut)
                 .ToList();
+
             _selected = Reselect(quiet ? selected : null);
             _loadedTab = tab;
             _loading = false;
@@ -456,12 +465,14 @@
                 {
                     Filters = request, AverageMonths = _averageMonths
                 }, cancellationToken);
+
                 break;
             case ReportTab.Compare:
                 _comparison = await ReportService.GetCategoryComparisonAsync(new CompareCategories
                 {
                     Filters = request, Month = _compareMonth, AgainstMonth = _againstMonth
                 }, cancellationToken);
+
                 break;
             case ReportTab.Places:
                 _places = await ReportService.GetPlacesAsync(request, cancellationToken);
@@ -583,7 +594,9 @@
             Month = _compareMonth,
             AgainstMonth = _againstMonth
         };
+
         _exporting = true;
+
         try
         {
             await SaveFileAsync(ExportFileNames.Report(breakdown, TimeProvider.GetLocalNow()), "application/pdf",
@@ -609,6 +622,7 @@
         DialogParameters<TagGroupSplitDialog> parameters = new() { { x => x.Split, _groups.Split } };
         IDialogReference dialog = await DialogService.ShowAsync<TagGroupSplitDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -617,12 +631,15 @@
         try
         {
             SetLoadingState(true, "Saving your split");
+
             TagGroupSplit split = await ClassificationService.ChangeTagGroupSplitAsync((TagGroupSplit)result.Data!,
                 PageCancellation);
+
             _groups = new TagGroupReport
             {
                 Split = split, HasGroupedTags = _groups.HasGroupedTags, Months = _groups.Months
             };
+
             Snackbar.Add($"Your split is {TagGroupFigures.SplitText(split)} now", Severity.Success);
         }
         catch (Exception)
@@ -648,6 +665,7 @@
         };
         IDialogReference dialog = await DialogService.ShowAsync<RenamePlaceDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled || result.Data is not string name)
         {
             return;
@@ -656,13 +674,16 @@
         try
         {
             SetLoadingState(true, "Renaming the place");
+
             await PlacesService.RenamePlaceAsync(new RenamePlace { Place = place.Name, Name = name },
                 PageCancellation);
+
             Snackbar.Add($"{place.Name} is {name} now", Severity.Success);
         }
         catch (Exception)
         {
             Snackbar.Add("Couldn't rename the place, try again", Severity.Error);
+
             return;
         }
         finally
@@ -688,6 +709,7 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't change the place's name, try again", Severity.Error);
+
             return;
         }
         finally

@@ -8,7 +8,7 @@ public class PayPatternTests
     [Test]
     public async Task Fitting_PaysOnTheLastWorkingDay_IsTheLastWorkingDay()
     {
-        // Arrange: 31 Aug is the summer bank holiday and 31 Oct a Saturday
+        // Arrange, 31 Aug is the summer bank holiday and 31 Oct a Saturday
         DateOnly[] pays = [new(2026, 8, 28), new(2026, 9, 30), new(2026, 10, 30)];
 
         // Act
@@ -21,7 +21,7 @@ public class PayPatternTests
     [Test]
     public async Task Fitting_SameDayMovedEarlierForAWeekend_IsThatDay()
     {
-        // Arrange: 15 Aug 2026 is a Saturday
+        // Arrange, 15 Aug 2026 is a Saturday
         DateOnly[] pays = [new(2026, 7, 15), new(2026, 8, 14), new(2026, 9, 15)];
 
         // Act
@@ -60,7 +60,7 @@ public class PayPatternTests
     [Test]
     public async Task ExpectedFor_TheFirstOnASunday_IsTheFridayBefore()
     {
-        // Act: 1 Nov 2026 is a Sunday
+        // Act, 1 Nov 2026 is a Sunday
         DateOnly due = PayPattern.OnDay(1).ExpectedFor(2026, 11);
 
         // Assert
@@ -70,7 +70,7 @@ public class PayPatternTests
     [Test]
     public async Task ExpectedFor_DayBeyondAShortMonth_IsItsLastDay()
     {
-        // Act: 28 Feb 2026 is a Saturday
+        // Act, 28 Feb 2026 is a Saturday
         DateOnly due = PayPattern.OnDay(31).ExpectedFor(2026, 2);
 
         // Assert

@@ -60,6 +60,7 @@
         }
 
         Bill? bill = Bills.FirstOrDefault(x => x.Id == billId);
+
         if (bill is null)
         {
             return string.Empty;
@@ -74,6 +75,7 @@
     private Task<PayBill?> BuildResponseModel()
     {
         Guid? billId = null;
+
         if (_billId != Guid.Empty)
         {
             billId = _billId;

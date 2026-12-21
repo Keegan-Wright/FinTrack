@@ -61,6 +61,7 @@ public class StatementPeriodsTests : InfrastructureTestBase
             await Assert.That(periods.Select(static x => x.Month)).IsEquivalentTo(
                 [new DateOnly(2026, 11, 1), new DateOnly(2026, 10, 1), new DateOnly(2026, 9, 1)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(periods[0].Start).IsEqualTo(new DateOnly(2026, 10, 30));
             await Assert.That(periods[2].Start).IsEqualTo(new DateOnly(2026, 8, 28));
             await Assert.That(periods[2].End).IsEqualTo(new DateOnly(2026, 9, 29));

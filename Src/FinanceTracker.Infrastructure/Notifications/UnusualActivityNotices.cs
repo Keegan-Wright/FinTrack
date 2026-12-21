@@ -110,12 +110,14 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
         DateOnly secondDay = second.OccurredAt.LocalDayIn(timeZone);
 
         string when = $"on {NoticeText.Day(firstDay)} and {NoticeText.Day(secondDay)}";
+
         if (firstDay == secondDay)
         {
             when = $"twice on {NoticeText.Day(firstDay)}";
         }
 
         TransactionFilterLink link = new() { From = firstDay, To = secondDay, Text = second.Description };
+
         await _notifier.NotifyWithAmountsAsync(NotificationKind.PossibleDuplicate,
             $"possible-duplicate:{first.Id:N}:{second.Id:N}",
             $"{NoticeText.Money(-second.Amount, second.Currency)} to {second.Description} may have been charged twice",
@@ -159,6 +161,7 @@ public sealed class UnusualActivityNotices : ServiceBase<UnusualActivityNotices>
     {
         DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
         TransactionFilterLink link = new() { From = day, To = day, Text = transaction.Description };
+
         return $"{TransactionNotices.TransactionsLink}{link.Write()}";
     }
 }

@@ -67,6 +67,7 @@ internal static class NetWorthAssets
         decimal liabilities = 0;
         bool isDerived = false;
         bool isStale = false;
+
         if (known is not null)
         {
             assets += known.Assets;

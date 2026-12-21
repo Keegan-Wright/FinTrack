@@ -33,6 +33,7 @@ public abstract class UiTestBase : IntegrationTestBase
     private static DateTimeOffset? ClockFromEnvironment()
     {
         string? value = Environment.GetEnvironmentVariable("FINTRACK_TESTS_NOW");
+
         if (string.IsNullOrEmpty(value))
         {
             return null;
@@ -58,6 +59,7 @@ public abstract class UiTestBase : IntegrationTestBase
             ViewportSize = new ViewportSize { Width = screen.Width, Height = screen.Height },
             ColorScheme = dark ? ColorScheme.Dark : ColorScheme.Light
         });
+
         await _context.Tracing.StartAsync(new TracingStartOptions { Screenshots = true, Snapshots = true });
 
         if (user is not null)
@@ -75,6 +77,7 @@ public abstract class UiTestBase : IntegrationTestBase
 
         IPage page = await _context.NewPageAsync();
         page.PageError += (_, error) => BrowserErrors.Add(error);
+
         page.Console += (_, message) =>
         {
             // A failed request is reported with its address below, the console only says it failed
@@ -84,6 +87,7 @@ public abstract class UiTestBase : IntegrationTestBase
                 BrowserErrors.Add(message.Text);
             }
         };
+
         page.Response += (_, response) =>
         {
             if (response.Status >= 400)
@@ -91,6 +95,7 @@ public abstract class UiTestBase : IntegrationTestBase
                 BrowserErrors.Add($"{response.Status} from {response.Request.Method} {response.Url}");
             }
         };
+
         return page;
     }
 
@@ -102,6 +107,7 @@ public abstract class UiTestBase : IntegrationTestBase
     {
         SignedInUser user = await RegisterUserAsync(at: at);
         await SeededUser.SeedAsync(Scenario, user.Username, NowFor(user));
+
         return user;
     }
 
@@ -153,6 +159,7 @@ public abstract class UiTestBase : IntegrationTestBase
     {
         ILocator tab = page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = name, Exact = true });
         ILocator right = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Scroll tabs right" });
+
         for (int i = 0; i < 10 && await TabInViewAsync(page, tab) < 1 && await ArrowUsableAsync(right); i++)
         {
             await right.ClickAsync();
@@ -163,10 +170,12 @@ public abstract class UiTestBase : IntegrationTestBase
         LocatorBoundingBoxResult box = (await tab.BoundingBoxAsync())!;
         float left = Math.Max(box.X, bar.X);
         float rightEdge = Math.Min(box.X + box.Width, bar.X + bar.Width);
+
         await tab.ClickAsync(new LocatorClickOptions
         {
             Position = new Position { X = (left + rightEdge) / 2 - box.X, Y = box.Height / 2 }
         });
+
         await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true");
     }
 
@@ -178,6 +187,7 @@ public abstract class UiTestBase : IntegrationTestBase
         LocatorBoundingBoxResult bar = (await page.Locator(".mud-tabs-tabbar-content").BoundingBoxAsync())!;
         LocatorBoundingBoxResult box = (await tab.BoundingBoxAsync())!;
         float shown = Math.Min(box.X + box.Width, bar.X + bar.Width) - Math.Max(box.X, bar.X);
+
         return Math.Clamp(shown / box.Width, 0, 1);
     }
 
@@ -210,8 +220,10 @@ public abstract class UiTestBase : IntegrationTestBase
     protected static async Task ChooseOptionAsync(IPage page, ILocator within, string label, string option)
     {
         await within.GetByRole(AriaRole.Combobox, new LocatorGetByRoleOptions { Name = label }).ClickAsync();
+
         ILocator item = page.Locator(".mud-popover-open .mud-list-item")
             .Filter(new LocatorFilterOptions { HasText = option }).First;
+
         await item.ClickAsync();
     }
 
@@ -223,12 +235,15 @@ public abstract class UiTestBase : IntegrationTestBase
     protected static async Task TickOptionAsync(IPage page, ILocator within, string label, string option)
     {
         await within.GetByRole(AriaRole.Combobox, new LocatorGetByRoleOptions { Name = label }).ClickAsync();
+
         ILocator item = page.Locator(".mud-popover-open .mud-list-item")
             .Filter(new LocatorFilterOptions { HasText = option }).First;
+
         ILocator ticked = page.Locator(".mud-popover-open .mud-selected-item")
             .Filter(new LocatorFilterOptions { HasText = option });
 
         await item.ClickAsync();
+
         try
         {
             await Assertions.Expect(ticked).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions
@@ -261,6 +276,7 @@ public abstract class UiTestBase : IntegrationTestBase
     {
         IDownload download = await page.RunAndWaitForDownloadAsync(start);
         await download.PathAsync();
+
         return download;
     }
 
@@ -276,11 +292,12 @@ public abstract class UiTestBase : IntegrationTestBase
     protected static async Task<string> StartOfAsync(IDownload download, int count)
     {
         byte[] bytes = await File.ReadAllBytesAsync(await download.PathAsync());
+
         return System.Text.Encoding.ASCII.GetString(bytes, 0, Math.Min(count, bytes.Length));
     }
 
     /// <summary>
-    /// What makes the page wider than the screen, so it scrolls sideways, which no page should on any screen: the
+    /// What makes the page wider than the screen, so it scrolls sideways, which no page should on any screen. The
     /// outermost elements that reach past its right edge, e.g. <c>div.ft-chart (1520px)</c>. Empty when it fits.
     /// </summary>
     protected static async Task<List<string>> WhatScrollsSidewaysAsync(IPage page) =>
@@ -309,6 +326,7 @@ public abstract class UiTestBase : IntegrationTestBase
     protected static async Task<bool> FitsOnScreenAsync(IPage page, ILocator locator)
     {
         LocatorBoundingBoxResult? box = await locator.BoundingBoxAsync();
+
         if (box is null || page.ViewportSize is null)
         {
             return false;
@@ -316,6 +334,7 @@ public abstract class UiTestBase : IntegrationTestBase
 
         bool fitsAcross = box.X >= 0 && box.X + box.Width <= page.ViewportSize.Width;
         bool fitsDown = box.Y >= 0 && box.Y + box.Height <= page.ViewportSize.Height;
+
         return fitsAcross && fitsDown;
     }
 
@@ -349,6 +368,7 @@ public abstract class UiTestBase : IntegrationTestBase
     private static string Describe(AxeResultItem violation)
     {
         IEnumerable<string> where = violation.Nodes.Select(static x => $"{x.Target} ({StartOf(x.Html)})");
+
         return $"{violation.Id} ({violation.Impact}): {violation.Help} at {string.Join(", ", where)}";
     }
 
@@ -363,12 +383,15 @@ public abstract class UiTestBase : IntegrationTestBase
         }
 
         TestContext? test = TestContext.Current;
+
         if (test?.Execution.Result?.State is TestState.Failed or TestState.Timeout)
         {
             string traces = Path.Combine(TestContext.ResultsDirectory, "playwright-traces");
             Directory.CreateDirectory(traces);
+
             string name = string.Concat(test.Metadata.DisplayName.Select(static x =>
                 char.IsLetterOrDigit(x) ? x : '-'));
+
             await _context.Tracing.StopAsync(new TracingStopOptions
             {
                 Path = Path.Combine(traces, $"{name}-{Guid.NewGuid():N}.zip")

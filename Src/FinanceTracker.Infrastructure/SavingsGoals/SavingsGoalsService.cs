@@ -52,6 +52,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         List<VisibleItem<DomainSavingsGoal>> goals = await VisibleAsync(context, cancellationToken);
 
         List<SavingsGoal> mapped = await ToContractsAsync(context, goals, cancellationToken);
+
         foreach (SavingsGoal goal in mapped.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             yield return goal;
@@ -63,7 +64,9 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         VisibleItem<DomainSavingsGoal> goal = await VisibleAsync(context, id, mustChange: false, cancellationToken);
+
         return (await ToContractsAsync(context, [goal], cancellationToken)).Single();
     }
 
@@ -132,18 +135,23 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         await EnsureSourceIsTheUsersAsync(context, null, goal, cancellationToken);
         await SavingsGoalNames.EnsureFreeAsync(context, UserId, goal.Name, null, cancellationToken);
 
         DomainSavingsGoal added = new(UserId, goal.Name, goal.Saved, goal.MonthlyContribution, goal.Target,
             goal.TargetDate);
+
         Track(added, goal);
+
         await HouseholdBelonging.BelongToAsync(context, added, UserId, goal.BelongsToHouseholdMemberId,
             cancellationToken);
 
         context.SavingsGoals.Add(added);
+
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, goal.Name,
             cancellationToken);
+
         Logger.LogChanged(UserId, "created", "savings goal", added.Id);
 
         return (await ToContractsAsync(context, [new VisibleItem<DomainSavingsGoal>(added, null, true)],
@@ -161,6 +169,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         VisibleItem<DomainSavingsGoal> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainSavingsGoal updated = await context.SavingsGoals.SingleAsync(x => x.Id == id, cancellationToken);
         context.RecordSharedChange(UserId, updated, SharedThing.SavingsGoal, SharedChange.Changed);
+
         if (visible.IsOwn)
         {
             await EnsureSourceIsTheUsersAsync(context, id, goal, cancellationToken);
@@ -174,8 +183,10 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         updated.Rename(goal.Name);
         updated.ChangeMonthlyContribution(goal.MonthlyContribution);
         updated.SetTarget(goal.Target, goal.TargetDate);
+
         await HouseholdBelonging.BelongToAsync(context, updated, UserId, goal.BelongsToHouseholdMemberId,
             cancellationToken);
+
         if (visible.IsOwn)
         {
             Track(updated, goal);
@@ -187,6 +198,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, goal.Name,
             cancellationToken);
+
         Logger.LogChanged(UserId, "updated", "savings goal", id);
 
         return (await ToContractsAsync(context, [visible with { Item = updated }], cancellationToken)).Single();
@@ -197,6 +209,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DomainSavingsGoal? savingsGoal = await context.SavingsGoals.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -210,6 +223,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         List<Domain.Calendar.CalendarEvent> events = await context.CalendarEvents
             .Where(x => x.SavingsGoalId == id)
             .ToListAsync(cancellationToken);
+
         foreach (Domain.Calendar.CalendarEvent calendarEvent in events)
         {
             calendarEvent.UnlinkSavingsGoal();
@@ -218,6 +232,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         List<Domain.Bills.Bill> bills = await context.Bills
             .Where(x => x.SavingsGoalId == id)
             .ToListAsync(cancellationToken);
+
         foreach (Domain.Bills.Bill bill in bills)
         {
             bill.UnlinkSavingsGoal();
@@ -226,6 +241,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         List<Domain.Budgeting.Budget> budgets = await context.Budgets
             .Where(x => x.SavingsGoalId == id)
             .ToListAsync(cancellationToken);
+
         foreach (Domain.Budgeting.Budget budget in budgets)
         {
             budget.UnlinkSavingsGoal();
@@ -234,6 +250,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         context.SavingsGoals.Remove(savingsGoal);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "savings goal", id);
+
         return true;
     }
 
@@ -252,6 +269,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
             case DomainSavingsGoalSource.Tags:
                 target.TrackTags(goal.TagIds, goal.Saved, goal.TrackedFrom!.Value,
                     SavingsGoalMapper.ToDomain(goal.Direction));
+
                 break;
             default:
                 target.TrackManually(goal.Saved);
@@ -260,7 +278,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     }
 
     /// <summary>
-    /// Each goal with what it's saved: the backing account's balance, or its owner's tagged transactions since it
+    /// Each goal with what it's saved. The backing account's balance, or its owner's tagged transactions since it
     /// started counting. The same for whoever's looking, though an account they can't see isn't named.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -274,27 +292,35 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
 
         // The tags of someone else's, which are theirs
         List<Guid> othersTagIds = goals.Where(static x => !x.IsOwn).SelectMany(static x => x.Item.TagIds).ToList();
+
         Dictionary<Guid, string> othersTags = await context.CustomClassifications.AsNoTracking()
             .Where(x => othersTagIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.Tag, cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
 
         IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
         List<SavingsGoal> mapped = [];
+
         foreach (IGrouping<Guid, VisibleItem<DomainSavingsGoal>> owner in goals.GroupBy(static x => x.Item.UserId))
         {
             List<BankTransaction> transactions = await LoadTaggedTransactionsAsync(context, owner.Key,
                 owner.Select(static x => x.Item).ToList(), cancellationToken);
+
             foreach ((DomainSavingsGoal goal, string? sharedBy, bool canChange) in owner)
             {
                 BankAccount? account = goal.AccountId is { } accountId ? accounts.GetValueOrDefault(accountId) : null;
+
                 SavingsGoalProgress progress = SavingsGoalCalculator.Progress(goal, account?.Balance?.Current,
                     transactions, timeZone, today);
+
                 Dictionary<Guid, string> tagNames = sharedBy is null
                     ? []
                     : goal.TagIds.Where(othersTags.ContainsKey).ToDictionary(static x => x, x => othersTags[x]);
+
                 bool isInView = justMe is null || HouseholdBelonging.KeepsInJustMe(goal, justMe, sharedBy is null);
+
                 mapped.Add(SavingsGoalMapper.ToContract(goal, progress, AccountNameOf(goal, seenNames), sharedBy,
                     canChange, tagNames, isInView));
             }
@@ -328,6 +354,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         CancellationToken cancellationToken)
     {
         AccountsInView all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
         return await context.BankAccounts.InView(all).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
     }
@@ -396,6 +423,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
         CancellationToken cancellationToken)
     {
         AccountsInView all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
         return await SharedGoals.ForAsync(context, UserId, all, cancellationToken);
     }
 
@@ -412,6 +440,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
     {
         VisibleItem<DomainSavingsGoal>? goal = (await VisibleAsync(context, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (goal is null || (mustChange && !goal.CanChange))
         {
             throw new NotFoundException($"No savings goal {id} the user can see or change was found.");
@@ -455,6 +484,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
             .SingleOrDefaultAsync(x => x.Id == accountId, cancellationToken);
 
         bool usable = account is not null && account.Kind != BankAccountKind.Card;
+
         if (!usable)
         {
             throw new DomainRuleException("A goal can only track one of the user's accounts that isn't a card.");
@@ -462,6 +492,7 @@ public class SavingsGoalsService : ServiceBase<SavingsGoalsService>, ISavingsGoa
 
         bool taken = await context.SavingsGoals.OwnedBy(UserId)
             .AnyAsync(x => x.AccountId == accountId && x.Id != goalId, cancellationToken);
+
         if (taken)
         {
             throw new DomainRuleException("That account already backs another goal.");

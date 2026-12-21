@@ -26,6 +26,7 @@ public sealed class BackupApiClient : IBackupService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Backups, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<BackupStatus>(cancellationToken);
     }
 
@@ -34,6 +35,7 @@ public sealed class BackupApiClient : IBackupService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Backups}/settings", request,
             ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -55,6 +57,7 @@ public sealed class BackupApiClient : IBackupService
     {
         using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Backups}/{route}", content: null,
             cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new JobAlreadyRunningException(function);

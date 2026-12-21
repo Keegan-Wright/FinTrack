@@ -59,6 +59,7 @@
         get
         {
             int open = _people.Count(static x => x.Balance != 0);
+
             if (_loading || open == 0)
             {
                 return "What's owed between you and your household";
@@ -117,6 +118,7 @@
         DialogParameters<SettleUpDialog> parameters = new() { { x => x.Person, person } };
         IDialogReference dialog = await DialogService.ShowAsync<SettleUpDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -137,6 +139,7 @@
             On = offer.On,
             TransactionId = offer.TransactionId
         };
+
         return RecordAsync(person, request, "Counted");
     }
 
@@ -148,8 +151,10 @@
         try
         {
             SetLoadingState(true, "Saving");
+
             SettleUpPerson updated =
                 await SettleUpService.SettleAsync(person.HouseholdMemberId!.Value, request, PageCancellation);
+
             int index = _people.IndexOf(person);
             _people[index] = updated;
             Snackbar.Add($"{done}. {SettleUpText.Balance(updated)}", Severity.Success);
@@ -198,6 +203,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove this settlement?",
             $"{SettleUpText.Change(entry)} goes back on what's owed with {person.Name}.", yesText: "Remove",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;

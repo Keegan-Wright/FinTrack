@@ -222,6 +222,7 @@
         bool with)
     {
         List<NotificationKind> changed = kinds.Where(x => x != kind).ToList();
+
         if (with)
         {
             changed.Add(kind);

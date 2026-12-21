@@ -14,6 +14,7 @@ internal static class AccountLabel
     public static string For(AccountInfo account)
     {
         List<string> details = [account.Bank];
+
         if (account.CardEnding is { Length: > 0 } ending)
         {
             details.Add($"card ending {ending}");

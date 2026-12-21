@@ -50,6 +50,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     public async Task PerformSyncAsync(SyncTypes syncFlags, CancellationToken cancellationToken)
     {
         List<Guid> connectionIds;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -91,6 +92,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         }
 
         DateTime now = _timeProvider.UtcNow;
+
         if (connection.ChooseSyncing(now))
         {
             Logger.LogSyncingThroughAnotherAggregator(connection.Id, UserId, connection.SyncsThrough);
@@ -100,9 +102,11 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         IBankAggregator aggregator = _bankAggregators.For(authorisation.Aggregator);
 
         string? authToken = await GetValidAccessTokenAsync(context, authorisation, aggregator, cancellationToken);
+
         if (authToken is null)
         {
             Logger.LogConnectionNotAuthenticated(connection.Id, UserId);
+
             return;
         }
 
@@ -116,6 +120,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
             .ToListAsync(cancellationToken);
 
         List<Guid> accountIds = accounts.Select(static x => x.Id).ToList();
+
         Dictionary<Guid, DateTime> lastTransactionSync = await context.SyncLog
             .Where(x => accountIds.Contains(x.AccountId) && x.Type == SyncType.Transactions)
             .GroupBy(static x => x.AccountId)
@@ -129,9 +134,11 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         {
             BankAccount? account = Match(accounts, aggregator.Kind, externalAccount.ExternalId,
                 BankAccountKind.Account, externalAccount.Identifier);
+
             if (account is not null)
             {
                 account.Link(aggregator.Kind, externalAccount.ExternalId);
+
                 account.UpdateDetails(externalAccount.AccountType, externalAccount.DisplayName,
                     externalAccount.Currency);
             }
@@ -140,6 +147,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
                 account = new BankAccount(connection.UserId, connection.Id, externalAccount.ExternalId,
                     externalAccount.AccountType, externalAccount.DisplayName, externalAccount.Currency,
                     aggregator: aggregator.Kind);
+
                 context.BankAccounts.Add(account);
                 accounts.Add(account);
             }
@@ -180,6 +188,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         BankAccountKind kind, AccountIdentifier? identifier)
     {
         BankAccount? linked = accounts.Find(x => x.ExternalIdThrough(aggregator) == externalId);
+
         if (linked is not null)
         {
             return linked;
@@ -229,6 +238,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         }
 
         bool wanted = syncFlags.Includes(SyncTypes.StandingOrders) || syncFlags.Includes(SyncTypes.DirectDebits);
+
         if (wanted)
         {
             Logger.LogStandingOrdersAndDirectDebitsSkipped(connection.Id, UserId, authorisation.ConsentGrantedAt);
@@ -247,6 +257,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     {
         Logger.LogSyncedConnection(connection.Id, UserId, tally.Accounts, tally.Cards, tally.TransactionsAdded,
             tally.TransactionsUpdated, tally.PendingRemoved, tally.FailedFetches, (long)took.TotalMilliseconds);
+
         _metrics.TransactionsSynced(tally.TransactionsAdded, tally.TransactionsUpdated);
         _metrics.FetchesFailed(tally.FailedFetches);
 
@@ -269,6 +280,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
     {
         Activity? activity = FinTrackActivitySources.Infrastructure.StartActivity(name);
         activity?.SetTag(TelemetryTags.AccountId, account.Id.ToString());
+
         return activity;
     }
 
@@ -310,6 +322,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
                 card = new BankAccount(connection.UserId, connection.Id, externalCard.ExternalId,
                     externalCard.AccountType, externalCard.DisplayName, externalCard.Currency,
                     BankAccountKind.Card, aggregator.Kind);
+
                 context.BankAccounts.Add(card);
                 accounts.Add(card);
             }
@@ -340,6 +353,7 @@ public sealed class OpenBankingSyncService : ServiceBase<OpenBankingSyncService>
         BankAuthorisation authorisation, IBankAggregator aggregator, CancellationToken cancellationToken)
     {
         AccessToken? activeToken = authorisation.ActiveToken;
+
         if (activeToken is null)
         {
             return null;

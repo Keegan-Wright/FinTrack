@@ -18,8 +18,10 @@ public static class SingleSignOnSteps
         CancellationToken cancellationToken)
     {
         HttpResponseMessage challenge = await client.GetAsync(path, cancellationToken);
+
         Uri provider = challenge.Headers.Location
                        ?? throw new InvalidOperationException($"{path} answered {challenge.StatusCode}");
+
         return QueryHelpers.ParseQuery(provider.Query);
     }
 
@@ -46,6 +48,7 @@ public static class SingleSignOnSteps
 
         // A failure the handler catches goes straight to the sign in page, success goes on to the app's endpoint
         string next = returned.Headers.Location?.ToString() ?? string.Empty;
+
         if (!next.StartsWith("/auth/oidc/", StringComparison.Ordinal))
         {
             return returned;
@@ -65,6 +68,7 @@ public static class SingleSignOnSteps
         {
             Content = new FormUrlEncodedContent(answer)
         };
+
         return await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
     }
 }

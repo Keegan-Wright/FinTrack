@@ -57,6 +57,7 @@ public sealed class EnableBankingApplicationToken : IEnableBankingApplicationTok
         lock (_signing)
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
+
             if (_token is null || now >= _expiresAt - RenewBefore)
             {
                 _expiresAt = now + Lifetime;
@@ -97,6 +98,7 @@ public sealed class EnableBankingApplicationToken : IEnableBankingApplicationTok
 
         using RSA privateKey = RSA.Create();
         privateKey.ImportFromPem(_enableBankingConfiguration.PrivateKeyPem);
+
         byte[] signature = privateKey.SignData(Encoding.ASCII.GetBytes(signedPart), HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1);
 

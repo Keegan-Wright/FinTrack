@@ -68,6 +68,7 @@ public class ReportDrilldownTests : ComponentTestBase
         await cut.InvokeAsync(() => cut.FindAll(".ft-list__row--link")
             .First(x => x.TextContent.Contains(period, StringComparison.Ordinal))
             .Click());
+
         cut.WaitForState(() => cut.Find("nav.ft-trail").TextContent.Contains(period, StringComparison.Ordinal));
     }
 
@@ -84,6 +85,7 @@ public class ReportDrilldownTests : ComponentTestBase
     private static ReportNode Groceries(bool withOctober = true, string title = "Groceries")
     {
         List<ReportNode> months = [Month("November 2026")];
+
         if (withOctober)
         {
             months.Insert(0, Month("October 2026"));

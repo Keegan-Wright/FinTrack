@@ -18,8 +18,10 @@ public class BudgetPersistenceTests : InfrastructureTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         Budget budget = new(Scenario.UserMappings[Username], "Groceries", [TagId], [], 400m, January,
             RolloverMode.CarryUnderspend);
+
         budget.ChangeLimit(450.50m, March);
         await SaveAsync(budget);
 
@@ -44,14 +46,17 @@ public class BudgetPersistenceTests : InfrastructureTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         await SaveAsync(new Budget(Scenario.UserMappings[Username], "Secret Budget", [TagId], [], 412.34m, March,
             RolloverMode.None));
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string name = await context.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"Budgets\"")
             .SingleAsync(CancellationToken);
+
         string limits = await context.Database
             .SqlQueryRaw<string>("SELECT \"Limits\" AS \"Value\" FROM \"Budgets\"")
             .SingleAsync(CancellationToken);
@@ -70,6 +75,7 @@ public class BudgetPersistenceTests : InfrastructureTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         await SaveAsync(new Budget(Scenario.UserMappings[Username], "Groceries", [TagId], [], 400m, January,
             RolloverMode.None));
 
@@ -86,6 +92,7 @@ public class BudgetPersistenceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Budget loaded = await verificationContext.Budgets.SingleAsync(CancellationToken);
 
         using (Assert.Multiple())
@@ -103,6 +110,7 @@ public class BudgetPersistenceTests : InfrastructureTestBase
         Guid joint = Guid.CreateVersion7();
         Guid merged = Guid.CreateVersion7();
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         await SaveAsync(new Budget(Scenario.UserMappings[Username], "Joint", [], [joint, merged], 1500m, January,
             RolloverMode.None));
 
@@ -117,6 +125,7 @@ public class BudgetPersistenceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext verificationContext =
             await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Budget loaded = await verificationContext.Budgets.SingleAsync(CancellationToken);
         await Assert.That(loaded.AccountIds).IsEquivalentTo([joint]);
     }

@@ -7,22 +7,22 @@ namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Automation;
 /// </summary>
 public sealed class HeldJob : IJob
 {
-    private static TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private static TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static TaskCompletionSource StartedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static TaskCompletionSource ReleaseSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public static Task Started => _started.Task;
+    public static Task Started => StartedSource.Task;
 
     public static void Reset()
     {
-        _started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        StartedSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ReleaseSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    public static void Release() => _release.TrySetResult();
+    public static void Release() => ReleaseSource.TrySetResult();
 
     public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        _started.TrySetResult();
-        await _release.Task.WaitAsync(cancellationToken);
+        StartedSource.TrySetResult();
+        await ReleaseSource.Task.WaitAsync(cancellationToken);
     }
 }

@@ -84,6 +84,7 @@ public class BankTransactionBillPaymentTests
     public async Task PayBill_AnotherUsersBill_Throws()
     {
         BankTransaction transaction = Build();
+
         await Assert.That(() => transaction.PayBill(Bill(Guid.NewGuid()), transaction.UserId, At))
             .Throws<InvalidOperationException>();
     }

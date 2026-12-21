@@ -45,6 +45,7 @@
         }
 
         _self = DotNetObjectReference.Create(this);
+
         try
         {
             await JS.InvokeVoidAsync("ftListenForSearchKey", _self);

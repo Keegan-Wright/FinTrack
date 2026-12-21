@@ -24,6 +24,7 @@ public static class AuthenticatorApp
     {
         long step = CurrentStep();
         HashSet<string> taken = [];
+
         for (long drift = -AuthenticatorSettings.AllowedDriftSteps; drift <= AuthenticatorSettings.AllowedDriftSteps;
              drift++)
         {

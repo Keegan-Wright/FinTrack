@@ -31,6 +31,7 @@ public sealed class AccountApiClient : IAccountService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Accounts}/{accountId}/savings",
             request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 
@@ -39,6 +40,7 @@ public sealed class AccountApiClient : IAccountService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Accounts}/{accountId}/isa",
             request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 }

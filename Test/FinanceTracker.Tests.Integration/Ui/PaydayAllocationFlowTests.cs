@@ -59,9 +59,12 @@ public class PaydayAllocationFlowTests : UiTestBase
 
         // Assert
         await Assertions.Expect(dialog).ToBeHiddenAsync();
+
         await Assertions.Expect(page.GetByText("Saver top-up", new PageGetByTextOptions { Exact = true }))
             .ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByText("1 line to move")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(sourceProblems).IsEmpty();
@@ -86,15 +89,19 @@ public class PaydayAllocationFlowTests : UiTestBase
 
         // Act
         await GoToAsync(page, "/PaydayAllocation");
+
         await Assertions.Expect(page.GetByText("Seen moving", new PageGetByTextOptions { Exact = false }))
             .ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByText("1 line to move")).ToBeVisibleAsync();
         await page.GetByLabel("Rent, money moved").CheckAsync();
 
         // Assert
         await Assertions.Expect(page.GetByText("All moved")).ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByText("Ticked off", new PageGetByTextOptions { Exact = false }))
             .ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
@@ -147,16 +154,20 @@ public class PaydayAllocationFlowTests : UiTestBase
     {
         const string moved = "moved to saver";
         DateTime now = NowFor(user);
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction(moved, Everyday,
             new TransactionDetails("tx-moved", "To saver", TransactionType.Debit, "TRANSFER", -amount, "GBP", now,
                 false, [], TransactionMetadata.None, false)));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings[moved];
+
         BankTransaction movedOut = await context.BankTransactions.SingleAsync(x => x.Id == transactionId,
             CancellationToken);
+
         movedOut.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, partnerTransactionId: null,
             Scenario.AccountMappings[Saver], now));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 }

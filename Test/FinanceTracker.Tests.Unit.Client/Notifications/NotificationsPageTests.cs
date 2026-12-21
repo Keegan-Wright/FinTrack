@@ -48,6 +48,7 @@ public class NotificationsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Nothing yet", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("All read");
@@ -63,6 +64,7 @@ public class NotificationsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("1 unread");
@@ -88,6 +90,7 @@ public class NotificationsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-notification--unread").Count == 0);
+
         using (Assert.Multiple())
         {
             await _notificationsService.Received(1).MarkReadAsync(_unread.Id, Arg.Any<CancellationToken>());
@@ -109,6 +112,7 @@ public class NotificationsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-notification--unread").Count == 0);
+
         using (Assert.Multiple())
         {
             await _notificationsService.Received(1).MarkAllReadAsync(Arg.Any<CancellationToken>());
@@ -137,6 +141,7 @@ public class NotificationsPageTests : ComponentTestBase
         // Arrange
         _notificationsService.MarkReadAsync(_unread.Id, Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));

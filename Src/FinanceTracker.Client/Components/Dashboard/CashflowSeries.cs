@@ -34,6 +34,7 @@ public static class CashflowSeries
         DateTime start = from.Date;
         DateTime end = to.Date;
         int days = Days(from, to);
+
         if (transactions.Count == 0 || days <= 0)
         {
             return [];
@@ -47,12 +48,14 @@ public static class CashflowSeries
         foreach (Transaction transaction in transactions)
         {
             DateTime day = transaction.TransactionTime.ToLocalTime().Date;
+
             if (day < start || day > end)
             {
                 continue;
             }
 
             int index = byMonth ? (day.Year - start.Year) * 12 + day.Month - start.Month : (day - start).Days;
+
             if (transaction.Amount >= 0)
             {
                 inByBucket[index] += transaction.Amount;
@@ -65,12 +68,15 @@ public static class CashflowSeries
 
         List<CashflowPoint> points = new(buckets);
         decimal runningNet = 0m;
+
         for (int i = 0; i < buckets; i++)
         {
             runningNet += inByBucket[i] - outByBucket[i];
+
             string label = byMonth
                 ? start.AddMonths(i).ToString("MMM", CultureInfo.CurrentCulture)
                 : start.AddDays(i).ToString("d MMM", CultureInfo.CurrentCulture);
+
             points.Add(new CashflowPoint(label, inByBucket[i], outByBucket[i], runningNet));
         }
 

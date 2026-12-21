@@ -24,6 +24,7 @@ public class BillsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         ITransactionsService transactionsService = Substitute.For<ITransactionsService>();
+
         transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
 
@@ -37,17 +38,21 @@ public class BillsPageTests : ComponentTestBase
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
 
         ISavingsGoalsService goals = Substitute.For<ISavingsGoalsService>();
+
         goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<FinanceTracker.Contracts.SavingsGoals.SavingsGoal>());
+
         Services.AddSingleton(goals);
         Services.AddSingleton(Substitute.For<ICalendarService>());
         Services.AddSingleton(Substitute.For<IAssetsService>());
         Services.AddSingleton(_yearlyCostsService);
+
         _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>())
             .Returns(new FinanceTracker.Contracts.YearlyCosts.YearlyCosts());
 
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { BillTextTests.Bill() }.ToAsyncEnumerable());
+
         _billsService.GetMonthAsync(2026, 10, Arg.Any<CancellationToken>()).Returns(Overview(10));
         _billsService.GetMonthAsync(2026, 9, Arg.Any<CancellationToken>()).Returns(Overview(9));
     }
@@ -170,6 +175,7 @@ public class BillsPageTests : ComponentTestBase
     {
         // Arrange
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Bill>());
+
         _billsService.GetMonthAsync(2026, 10, Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview { Month = new DateOnly(2026, 10, 1), IsCurrent = true });
 
@@ -210,6 +216,7 @@ public class BillsPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.FromPayToPay());
+
         _billsService.GetMonthAsync(2026, 11, Arg.Any<CancellationToken>()).Returns(new BillMonthOverview
         {
             Month = new DateOnly(2026, 11, 1),
@@ -235,6 +242,7 @@ public class BillsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _yearlyCostsService.GetYearlyCostsAsync(Arg.Any<CancellationToken>()).Returns(
             new FinanceTracker.Contracts.YearlyCosts.YearlyCosts
             {
@@ -256,6 +264,7 @@ public class BillsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("£213.33 a month covers this by its date"), TestTimeouts.Wait);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Car insurance");

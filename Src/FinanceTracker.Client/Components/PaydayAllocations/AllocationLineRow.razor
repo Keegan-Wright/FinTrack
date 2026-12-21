@@ -169,6 +169,7 @@
         get
         {
             List<string> parts = [PaydayAllocationText.KindName(Line.Kind), Destination];
+
             if (PaydayAllocationText.AmountSetting(Line) is { } setting)
             {
                 parts.Add(setting);

@@ -49,6 +49,7 @@ public class PageComponentTests : ComponentTestBase
         TaskCompletionSource firstRefresh = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int running = 0;
         int mostAtOnce = 0;
+
         cut.Instance.Refresh = async () =>
         {
             running++;
@@ -89,6 +90,7 @@ public class PageComponentTests : ComponentTestBase
 
         // Assert, it tried, and what was shown before stays
         snackbars.WaitForState(() => snackbars.Markup.Contains("reload the page to see the latest"));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Instance.Refreshes).IsEqualTo(1);

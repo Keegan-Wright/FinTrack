@@ -68,8 +68,10 @@ public class AuthenticationTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+
             await Assert.That(await response.Content.ReadAsStringAsync(CancellationToken))
                 .Contains("Invalid login attempt.");
+
             await Assert.That(client.IsSignedIn).IsFalse();
         }
     }

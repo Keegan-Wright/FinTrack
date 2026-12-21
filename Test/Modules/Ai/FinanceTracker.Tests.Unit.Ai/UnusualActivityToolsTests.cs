@@ -17,6 +17,7 @@ public class UnusualActivityToolsTests : AiToolTestBase
     {
         Services.AddSingleton(_reader);
         HasAccounts(Current, Savings);
+
         _reader.GetUnusualAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(
             [
@@ -41,12 +42,15 @@ public class UnusualActivityToolsTests : AiToolTestBase
 
         // Assert
         JsonElement duplicate = unusual.GetProperty("payments")[0];
+
         using (Assert.Multiple())
         {
             await _reader.Received(1).GetUnusualAsync(new DateOnly(2026, 3, 18), new DateOnly(2026, 6, 15),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(duplicate.GetProperty("kind").GetString()).IsEqualTo("PossibleDuplicate");
             await Assert.That(duplicate.GetProperty("account").GetString()).StartsWith("Current");
+
             await Assert.That(duplicate.GetProperty("link").GetString())
                 .StartsWith("/Transactions#from=2026-06-09&to=2026-06-10");
         }

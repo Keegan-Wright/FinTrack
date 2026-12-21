@@ -8,7 +8,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// The files the user can take away: a report as a PDF from the reports page, and a statement and the backup from
+/// The files the user can take away. A report as a PDF from the reports page, and a statement and the backup from
 /// Your data, each saved by the browser.
 /// </summary>
 [ParallelLimiter<UiParallelLimit>]
@@ -68,13 +68,16 @@ public class ExportFlowTests : UiTestBase
         // Arrange
         const string accountName = "Placeholder everyday joint current account with a very long name";
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank", (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "acc-1", "TRANSACTION", accountName, "GBP")));
+
         IPage page = await OpenAsync(screen, user);
 
         // Act
         await GoToAsync(page, "/YourData");
+
         await Assertions.Expect(page.Locator(".ft-your-data__import").GetByText(accountName).First)
             .ToBeVisibleAsync();
 
@@ -108,6 +111,7 @@ public class ExportFlowTests : UiTestBase
         using ZipArchive zip = ZipFile.OpenRead(await backup.PathAsync());
         ZipArchiveEntry transactions = zip.GetEntry("transactions.json")!;
         using StreamReader reader = new(transactions.Open(password));
+
         using (Assert.Multiple())
         {
             await Assert.That(transactions.EncryptionMethod).IsEqualTo(ZipEncryptionMethod.Aes256);
@@ -152,6 +156,7 @@ public class ExportFlowTests : UiTestBase
     private async Task<SignedInUser> WithATransactionAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
@@ -161,6 +166,7 @@ public class ExportFlowTests : UiTestBase
                     Description = "COFFEE SHOP", IsPending = false, OccurredAt = NowFor(user).AddDays(-1),
                     ProviderClassifications = ["Entertainment"]
                 }));
+
         return user;
     }
 }

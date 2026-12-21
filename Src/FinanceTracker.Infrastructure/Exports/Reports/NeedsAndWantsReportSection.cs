@@ -25,16 +25,19 @@ internal sealed class NeedsAndWantsReportSection(TagGroupReport groups) : ICompo
             container.Component(new PdfSection("Needs, wants and savings", caption: null, x => x.EmptyNote(
                 "None of your tags are in a group yet. Put each one in needs, wants or savings under Tags, and this " +
                 "shows how your money in is shared out.")));
+
             return;
         }
 
         if (groups.Months.Count == 0)
         {
             container.EmptyNote("No transactions match these filters.");
+
             return;
         }
 
         TagGroupReportMonth latest = groups.Months[^1];
+
         container.Column(column =>
         {
             column.Spacing(20);
@@ -148,6 +151,7 @@ internal sealed class NeedsAndWantsReportSection(TagGroupReport groups) : ICompo
     private static void ShareBar(IContainer container, int percent, int aim, string colour)
     {
         float aimAt = Math.Clamp(aim, 0, 100) / 100f;
+
         container.Layers(layers =>
         {
             layers.PrimaryLayer().Component(new ProgressBar(percent / 100m, colour));

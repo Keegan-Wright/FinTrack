@@ -136,7 +136,7 @@ public class Debt
     public string? SharedBy { get; init; }
 
     /// <summary>
-    /// Whether the user can edit it: their own, or shared with them with changes allowed. Only its owner deletes it or
+    /// Whether the user can edit it. Their own, or shared with them with changes allowed. Only its owner deletes it or
     /// changes which account it follows.
     /// </summary>
     [Description("Whether the user can edit the debt")]

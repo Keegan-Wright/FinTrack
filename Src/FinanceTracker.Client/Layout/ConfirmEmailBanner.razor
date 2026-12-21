@@ -45,11 +45,13 @@
     internal async Task SendAsync()
     {
         _sending = true;
+
         try
         {
             if (await ProfileService.SendEmailConfirmationAsync(_cts.Token))
             {
                 _sent = true;
+
                 return;
             }
 

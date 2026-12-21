@@ -30,13 +30,16 @@ public class McpServerTests : McpTestBase
         using (Assert.Multiple())
         {
             await Assert.That(tools.Select(static x => x.Name)).IsEquivalentTo([
-                "list_accounts", "list_tags", "get_budgets", "get_one_off_budgets", "get_totals", "get_spending_breakdown",
+                "list_accounts", "list_tags", "get_budgets", "get_one_off_budgets", "get_totals",
+                    "get_spending_breakdown",
                 "compare_periods", "get_bills", "get_upcoming_payments", "get_net_worth", "get_savings_goals",
                 "search_transactions", "get_debts", "get_today", "list_banks", "get_balance_history",
                 "get_regular_payments", "get_days", "get_events", "get_pay", "get_rules", "list_bills",
                 "get_payday_allocation", "get_cash_flow_forecast", "get_yearly_costs", "get_trends",
-                "compare_categories", "get_needs_and_wants", "get_places", "get_inflation", "get_daily_spending", "get_health",
-                "get_money_owed", "get_unusual_activity", "get_settle_up", "get_asset_costs", "get_net_worth_projection",
+                "compare_categories", "get_needs_and_wants", "get_places", "get_inflation", "get_daily_spending",
+                    "get_health",
+                "get_money_owed", "get_unusual_activity", "get_settle_up", "get_asset_costs",
+                    "get_net_worth_projection",
                 "get_renewals",
                 // Save nothing, a draft only fills in a link for the user to check and save
                 "draft_rule", "draft_saved_view"
@@ -227,6 +230,7 @@ public class McpServerTests : McpTestBase
     {
         using FinTrackClient client = CreateClient();
         using HttpRequestMessage request = new(method, path);
+
         if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -245,7 +249,9 @@ public class McpServerTests : McpTestBase
 
         HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         await response.Content.LoadIntoBufferAsync(CancellationToken);
+
         return response;
     }
 }

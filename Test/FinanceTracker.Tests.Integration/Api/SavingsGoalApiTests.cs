@@ -28,6 +28,7 @@ public class SavingsGoalApiTests : IntegrationTestBase
             Target = 1000m,
             TargetDate = goalDate
         }, CancellationToken);
+
         List<SavingsGoal> listed = await service.GetSavingsGoalsAsync(CancellationToken).ToListAsync(CancellationToken);
         bool deleted = await service.DeleteSavingsGoalAsync(added.Id, CancellationToken);
         bool deletedAgain = await service.DeleteSavingsGoalAsync(added.Id, CancellationToken);
@@ -64,6 +65,7 @@ public class SavingsGoalApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("savings", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("paid-in", "savings",
@@ -76,8 +78,10 @@ public class SavingsGoalApiTests : IntegrationTestBase
 
         ApiSession api = ApiFor(user);
         ISavingsGoalsService service = api.Get<ISavingsGoalsService>();
+
         Classification car = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Car fund" }, CancellationToken);
+
         await api.Get<IClassificationService>().AddCustomClassificationsToTransactionAsync(
             new AddCustomClassificationsToTransaction
             {
@@ -95,6 +99,7 @@ public class SavingsGoalApiTests : IntegrationTestBase
             TagIds = [car.ClassificationId],
             TrackedFrom = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30))
         }, CancellationToken);
+
         SavingsGoal edited = await service.UpdateSavingsGoalAsync(added.Id,
             new SaveSavingsGoal { Name = "Car", Target = 10000m, Saved = 400m }, CancellationToken);
 
@@ -113,6 +118,7 @@ public class SavingsGoalApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         SavingsGoal goal = await ApiFor(owner).Get<ISavingsGoalsService>()
             .AddSavingsGoalAsync(new SaveSavingsGoal { Name = "Mine" }, CancellationToken);
 

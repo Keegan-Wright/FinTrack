@@ -25,6 +25,7 @@ public sealed class PayPeriodsApiClient : IPayPeriodsService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.PayPeriods, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<YourPay>(cancellationToken);
     }
 
@@ -37,7 +38,9 @@ public sealed class PayPeriodsApiClient : IPayPeriodsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.PayPeriods}/pay", income, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YourPay>(cancellationToken);
     }
 
@@ -56,7 +59,9 @@ public sealed class PayPeriodsApiClient : IPayPeriodsService
     {
         using HttpResponseMessage response =
             await _http.PutAsync($"{ApiRoutes.PayPeriods}/{path}", null, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YourPay>(cancellationToken);
     }
 }

@@ -10,9 +10,10 @@ namespace FinanceTracker.Tests.Integration.Ai.Evaluation;
 /// the prompt. Explicit, so it only runs when asked for, against a real Ollama with the models pulled.
 /// <code>
 /// FINTRACK_EVAL_OLLAMA=http://localhost:11434 FINTRACK_EVAL_MODELS=qwen3.5:9b,qwen3.5:4b \
-///   dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter '/*/*/AiEvaluationTests/Models_AreEvaluated'
-/// </code>
-/// The report is written to the repository's <c>TestResults</c>, after every answer so stopping early keeps what's done.
+///   dotnet test --project Test/FinanceTracker.Tests.Integration -- --treenode-filter
+/// '/*/*/AiEvaluationTests/Models_AreEvaluated' </code>
+/// The report is written to the repository's <c>TestResults</c>, after every answer so stopping early keeps what's
+/// done.
 /// </summary>
 [NotInParallel(nameof(AiModelTests))]
 public class AiEvaluationTests : IntegrationTestBase
@@ -37,6 +38,7 @@ public class AiEvaluationTests : IntegrationTestBase
 
         // Act
         List<EvaluationResult> results = [];
+
         await foreach (EvaluationResult result in runner.RunAsync(EvaluationSettings.Models, EvaluationQuestions.All,
                            EvaluationSettings.Repeats))
         {
@@ -61,6 +63,7 @@ public class AiEvaluationTests : IntegrationTestBase
 
         // Arrange, the stand in answers the first rightly, the second with nothing of use, and fails the third
         EvaluationRunner runner = await RunnerAsync([FakeOllama.BigModel]);
+
         EvaluationQuestion[] questions =
         [
             new("right", FakeOllama.DebtsQuestion, new EvaluationExpectation([], ["nothing"]))
@@ -79,6 +82,7 @@ public class AiEvaluationTests : IntegrationTestBase
         // Act
         List<EvaluationResult> results =
             await runner.RunAsync([FakeOllama.BigModel], questions, repeats: 2).ToListAsync(CancellationToken);
+
         string report = EvaluationReport.Write(results, Thinking);
 
         // Assert
@@ -88,6 +92,7 @@ public class AiEvaluationTests : IntegrationTestBase
                 EvaluationOutcome.Right, EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed,
                 EvaluationOutcome.Right, EvaluationOutcome.Right, EvaluationOutcome.Wrong, EvaluationOutcome.Failed
             ]);
+
             await Assert.That(report).Contains("| right | 2/2 |");
             await Assert.That(report).Contains("2 (25%)");
         }
@@ -102,11 +107,14 @@ public class AiEvaluationTests : IntegrationTestBase
     {
         await new AiModelSettingsApiClient(Http(App.FirstUser)).SaveSettingsAsync(
             new SaveAiModelSettings { Allowed = models, Default = models[0] }, CancellationToken);
+
         SignedInUser user = await RegisterUserAsync(at: EvaluationUser.Now);
         await EvaluationUser.SeedAsync(Scenario, user.Username, DbContextFactory);
         IHttpClientFactory http = Http(user);
         await new AiApiClient(http).ChangeOptInAsync(new ChangeAiOptIn { OptedIn = true }, CancellationToken);
-        return new EvaluationRunner(new AiChatApiClient(http), new AiConversationApiClient(http), EvaluationSettings.Think);
+
+        return new EvaluationRunner(new AiChatApiClient(http), new AiConversationApiClient(http),
+            EvaluationSettings.Think);
     }
 
     private IHttpClientFactory Http(SignedInUser user) => ApiFor(user).Get<IHttpClientFactory>();

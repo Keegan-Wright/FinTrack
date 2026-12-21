@@ -78,6 +78,7 @@ public sealed class BackupRunner : IBackupRunner
     {
         long startedAt = Stopwatch.GetTimestamp();
         BackupFile backup;
+
         try
         {
             backup = await MakeAsync(cancellationToken);
@@ -89,6 +90,7 @@ public sealed class BackupRunner : IBackupRunner
         }
 
         _metrics.BackupRan(Stopwatch.GetElapsedTime(startedAt), succeeded: true);
+
         return backup;
     }
 
@@ -103,6 +105,7 @@ public sealed class BackupRunner : IBackupRunner
                                       "No backup password is saved. Set one on the Backups page.");
 
         int unfinished = _backupFolder.RemoveUnfinished();
+
         if (unfinished > 0)
         {
             _logger.LogUnfinishedBackupsRemoved(unfinished);
@@ -115,8 +118,10 @@ public sealed class BackupRunner : IBackupRunner
         await connection.OpenAsync(cancellationToken);
 
         string serverVersion = await ScalarAsync<string>(connection, null, "SHOW server_version", cancellationToken);
+
         int serverMajor = await ScalarAsync<int>(connection, null,
             "SELECT current_setting('server_version_num')::int / 10000", cancellationToken);
+
         if (pgDump.Major != serverMajor)
         {
             throw new BackupFailedException(
@@ -127,6 +132,7 @@ public sealed class BackupRunner : IBackupRunner
         // Counted and dumped in one snapshot, which pg_dump joins and this transaction holds open until it's done
         await using NpgsqlTransaction transaction =
             await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
         await using (NpgsqlCommand readOnly = new("SET TRANSACTION READ ONLY", connection, transaction))
         {
             await readOnly.ExecuteNonQueryAsync(cancellationToken);
@@ -148,10 +154,12 @@ public sealed class BackupRunner : IBackupRunner
 
         BackupPaths paths = _backupFolder.PathsFor(madeAt);
         Directory.CreateDirectory(Path.GetDirectoryName(paths.Finished)!);
+
         try
         {
             await WriteZipAsync(paths.Unfinished, settings.Password, manifest, connectionString, snapshot,
                 cancellationToken);
+
             File.Move(paths.Unfinished, paths.Finished);
         }
         catch
@@ -179,13 +187,16 @@ public sealed class BackupRunner : IBackupRunner
     /// <param name="connectionString">The database's connection string, for pg_dump.</param>
     /// <param name="snapshot">The snapshot pg_dump dumps.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task WriteZipAsync(string path, string password, ScheduledBackupManifest manifest, string connectionString,
+    private async Task WriteZipAsync(string path, string password, ScheduledBackupManifest manifest,
+        string connectionString,
         string snapshot, CancellationToken cancellationToken)
     {
         await using FileStream file = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             bufferSize: 81920, useAsync: true);
+
         await using ZipArchive archive = await ZipArchive.CreateAsync(file, ZipArchiveMode.Create, leaveOpen: false,
             entryNameEncoding: null, cancellationToken);
+
         BackupZip zip = new(archive, password);
 
         await using (Stream entry = await zip.OpenEntryAsync(ScheduledBackupEntries.Keys, cancellationToken))
@@ -196,7 +207,9 @@ public sealed class BackupRunner : IBackupRunner
         int documents = await WriteDocumentsAsync(zip, cancellationToken);
 
         // pg_dump compresses its custom format itself
-        await using (Stream entry = await zip.OpenEntryAsync(ScheduledBackupEntries.Dump, CompressionLevel.NoCompression,
+        await using (Stream entry =
+
+            await zip.OpenEntryAsync(ScheduledBackupEntries.Dump, CompressionLevel.NoCompression,
                          cancellationToken))
         {
             await _postgresClient.DumpAsync(connectionString, snapshot, entry, cancellationToken);
@@ -219,9 +232,11 @@ public sealed class BackupRunner : IBackupRunner
     private async Task<int> WriteDocumentsAsync(BackupZip zip, CancellationToken cancellationToken)
     {
         int written = 0;
+
         foreach (Guid documentId in _documentFileStore.List())
         {
             byte[] stored;
+
             try
             {
                 stored = await _documentFileStore.ReadAsync(documentId, cancellationToken);
@@ -233,8 +248,10 @@ public sealed class BackupRunner : IBackupRunner
 
             // Encrypted already, so they don't compress
             string name = $"{ScheduledBackupEntries.DocumentsFolder}{documentId:N}{DocumentFileStore.Extension}";
+
             await using Stream entry = await zip.OpenEntryAsync(name, CompressionLevel.NoCompression,
                 cancellationToken);
+
             await entry.WriteAsync(stored, cancellationToken);
             written++;
         }
@@ -249,6 +266,7 @@ public sealed class BackupRunner : IBackupRunner
     private string KeysFile()
     {
         EncryptionConfiguration backupKeys = _backupKeyring.Configuration;
+
         return string.Create(CultureInfo.InvariantCulture, $"""
             # The keys this backup's database needs, for FinTrack's .env file. Without them it can't be read.
             {ScheduledBackupEntries.ColumnKeys}={_encryptionConfiguration.Format()}
@@ -282,6 +300,7 @@ public sealed class BackupRunner : IBackupRunner
         NpgsqlTransaction transaction, CancellationToken cancellationToken)
     {
         List<(string Schema, string Table)> tables = [];
+
         await using (NpgsqlCommand list = new("""
                          SELECT schemaname, tablename FROM pg_tables
                          WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
@@ -296,6 +315,7 @@ public sealed class BackupRunner : IBackupRunner
         }
 
         SortedDictionary<string, long> counts = new(StringComparer.Ordinal);
+
         foreach ((string schema, string table) in tables)
         {
             // Names come from the catalogue, quoted so any name is read as a name
@@ -324,6 +344,7 @@ public sealed class BackupRunner : IBackupRunner
     {
         await using NpgsqlCommand command = new(sql, connection, transaction);
         object? value = await command.ExecuteScalarAsync(cancellationToken);
+
         return (T)Convert.ChangeType(value!, typeof(T), CultureInfo.InvariantCulture);
     }
 }

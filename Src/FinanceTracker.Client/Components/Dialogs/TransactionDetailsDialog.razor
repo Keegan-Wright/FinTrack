@@ -281,7 +281,8 @@
                     }
                     @if (DocumentText.Offered(Shown))
                     {
-                        <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.Description"
+                        <MudButton Variant="Variant.Text" FullWidth="true"
+                                   StartIcon="@Icons.Material.Outlined.Description"
                                    Class="ft-details__action" OnClick="@ShowDocumentsAsync">
                             @DocumentText.ActionLabel(Shown)
                         </MudButton>
@@ -382,6 +383,7 @@
         }
 
         Transaction? updated = await change(classification);
+
         return updated ?? _changed;
     }
 

@@ -140,7 +140,8 @@
                                            Variant="Variant.Outlined" Margin="Margin.Dense"
                                            Class="ft-rule-form__tag" HelperText="Who owes it back">
                                     <MudSelectItem T="Guid?" Value="@((Guid?)null)">You</MudSelectItem>
-                                    @foreach ((Guid memberId, string memberName) in MemberNames.OrderBy(static x => x.Value))
+                                    @foreach ((Guid memberId, string memberName) in
+                                              MemberNames.OrderBy(static x => x.Value))
                                     {
                                         <MudSelectItem T="Guid?" Value="@memberId">@memberName</MudSelectItem>
                                     }
@@ -320,11 +321,13 @@
     {
         await _form.ValidateAsync();
         ValidationResult result = await RuleValidator.ValidateAsync(Model);
+
         _ruleErrors = result.Errors
             .Where(static x => x.PropertyName is nameof(SaveRule.Conditions) or nameof(SaveRule.Actions))
             .ToList();
 
         StateHasChanged();
+
         return _form.IsValid && result.IsValid;
     }
 
@@ -419,6 +422,7 @@
     private decimal? SplitTotal()
     {
         List<RuleAction> parts = Model.Actions.Where(static x => x.Type == RuleActionType.SplitPart).ToList();
+
         if (parts.Count == 0)
         {
             return null;
@@ -489,6 +493,7 @@
                          !Model.Actions.Exists(static x => x.Type == RuleActionType.SplitPart);
 
         action.Type = type;
+
         if (type is not (RuleActionType.AddTag or RuleActionType.SplitPart))
         {
             action.ClassificationId = null;
@@ -512,6 +517,7 @@
         if (firstPart)
         {
             action.Percent = 50;
+
             Model.Actions.Insert(Model.Actions.IndexOf(action) + 1,
                 new RuleAction { Type = RuleActionType.SplitPart, Percent = 50 });
         }

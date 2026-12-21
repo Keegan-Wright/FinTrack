@@ -23,12 +23,15 @@ public class DebtsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         ITransactionsService transactionsService = Substitute.For<ITransactionsService>();
+
         transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
 
         Services.AddSingleton(_debtsService);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<FinanceTracker.Contracts.Assets.Asset>());
+
         Services.AddSingleton(_assetsService);
         Services.AddSingleton(transactionsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
@@ -39,6 +42,7 @@ public class DebtsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Debts(
             DebtTextTests.Debt("Car loan", owed: 900m,
                 forecast: DebtTextTests.Paying(4, new DateOnly(2027, 3, 2))),
@@ -130,8 +134,10 @@ public class DebtsPageTests : ComponentTestBase
     {
         // Arrange
         Debts(DebtTextTests.Debt("Car loan", owed: 900m));
+
         _debtsService.DeleteDebtAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();

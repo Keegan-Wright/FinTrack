@@ -29,7 +29,9 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Bills}/month/{year}/{month}", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<BillMonthOverview>(cancellationToken);
     }
 
@@ -42,6 +44,7 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Bills}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
 
@@ -50,7 +53,9 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Bills, bill, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
 
@@ -59,7 +64,9 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/{id}", bill, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
 
@@ -75,6 +82,7 @@ public sealed class BillsApiClient : IBillsService
     public async Task DeleteBillAsync(Guid id, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Bills}/{id}", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new NotSupportedException("A bill from a standing order or direct debit can only be ended.");
@@ -90,7 +98,9 @@ public sealed class BillsApiClient : IBillsService
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Bills}/payments/{transactionId}", payment, ApiJson.Options,
                 cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -103,7 +113,9 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Bills}/suggestions/count", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<int>(cancellationToken);
     }
 
@@ -112,12 +124,14 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Bills}/suggestions/{id}/confirm", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new AlreadyABillException(await CoveringBillNameAsync(response, cancellationToken));
         }
 
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
 
@@ -147,6 +161,7 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Bills}/suggestions/{id}/dismiss", null, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -159,6 +174,7 @@ public sealed class BillsApiClient : IBillsService
     {
         using HttpResponseMessage response = await _http.PostAsync(path, null, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Bill>(cancellationToken);
     }
 }

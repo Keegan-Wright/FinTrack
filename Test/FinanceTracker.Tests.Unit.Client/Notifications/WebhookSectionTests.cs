@@ -34,6 +34,7 @@ public class WebhookSectionTests : ComponentTestBase
         // Arrange
         _notificationsService.SetWebhookAsync(Arg.Any<SetWebhook>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookChange { Settings = With });
+
         IRenderedComponent<WebhookSection> cut = RenderSection(Without);
 
         // Act
@@ -42,10 +43,12 @@ public class WebhookSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Signing secret", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _notificationsService.Received(1).SetWebhookAsync(Arg.Is<SetWebhook>(x => x.Url == Url),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(_changed).IsSameReferenceAs(With);
             await Assert.That(cut.Find("input[type='password']").GetAttribute("value")).IsEqualTo("secret");
             await Assert.That(Button(cut, "Change").HasAttribute("disabled")).IsTrue();
@@ -64,6 +67,7 @@ public class WebhookSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("starting https://", StringComparison.Ordinal));
+
         await _notificationsService.DidNotReceive()
             .SetWebhookAsync(Arg.Any<SetWebhook>(), Arg.Any<CancellationToken>());
     }
@@ -74,6 +78,7 @@ public class WebhookSectionTests : ComponentTestBase
         // Arrange
         _notificationsService.SetWebhookAsync(Arg.Any<SetWebhook>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookChange { Refusal = "This FinTrack doesn't post to addresses on a private network." });
+
         IRenderedComponent<WebhookSection> cut = RenderSection(Without);
 
         // Act
@@ -122,6 +127,7 @@ public class WebhookSectionTests : ComponentTestBase
         // Arrange
         _notificationsService.ReplaceWebhookSecretAsync(Arg.Any<CancellationToken>())
             .Returns(Settings(Url, "secret-two"));
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<WebhookSection> cut = RenderSection(With);
 
@@ -143,6 +149,7 @@ public class WebhookSectionTests : ComponentTestBase
         {
             At = DateTime.UtcNow, Failure = "The webhook answered 404, not success."
         });
+
         _notificationsService.SendTestWebhookAsync(Arg.Any<CancellationToken>()).Returns(failed);
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<WebhookSection> cut = RenderSection(With);

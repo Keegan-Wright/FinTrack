@@ -42,6 +42,7 @@ public static class BrowserProfile
         await cdp.SendAsync("Profiler.disable");
         JsonElement profile = stopped!.Value.GetProperty("profile");
         await File.WriteAllTextAsync(file, profile.GetRawText());
+
         return new PageProfile(name, Summarise(profile));
     }
 
@@ -51,9 +52,11 @@ public static class BrowserProfile
     private static List<KeyValuePair<string, TimeSpan>> Summarise(JsonElement profile)
     {
         Dictionary<int, string> scriptOf = [];
+
         foreach (JsonElement node in profile.GetProperty("nodes").EnumerateArray())
         {
             JsonElement frame = node.GetProperty("callFrame");
+
             scriptOf[node.GetProperty("id").GetInt32()] =
                 ScriptName(frame.GetProperty("url").GetString(), frame.GetProperty("functionName").GetString());
         }
@@ -61,6 +64,7 @@ public static class BrowserProfile
         Dictionary<string, double> microseconds = [];
         List<JsonElement> samples = profile.GetProperty("samples").EnumerateArray().ToList();
         List<JsonElement> deltas = profile.GetProperty("timeDeltas").EnumerateArray().ToList();
+
         // Each delta is the time before its sample, so it's counted against the sample before
         for (int index = 1; index < samples.Count; index++)
         {
@@ -95,6 +99,7 @@ public static class BrowserProfile
         string file = path[(path.LastIndexOf('/') + 1)..];
         // Fingerprinted files, e.g. dotnet.runtime.abc123.js, are named without the fingerprint
         string[] parts = file.Split('.');
+
         return parts.Length > 2 && parts[^2].Length >= 8 && parts[^2].All(char.IsLetterOrDigit)
             ? string.Join('.', parts[..^2]) + "." + parts[^1]
             : file;

@@ -130,6 +130,7 @@ public sealed class ReportDocument : FinTrackDocument
         }
 
         column.Item().Component(section);
+
         return true;
     }
 
@@ -142,6 +143,7 @@ public sealed class ReportDocument : FinTrackDocument
     {
         string counted = $"{TransactionCount(everything.TotalTransactions)}. Moves between your own accounts or your " +
                          "household aren't counted.";
+
         column.Item().Component(new InOutSummary(everything.TotalIn, -everything.TotalOut, "Net", [counted]));
 
         foreach (ReportRow year in NewestFirst(everything.Periods))
@@ -158,6 +160,7 @@ public sealed class ReportDocument : FinTrackDocument
     private void ComposeBreakdown(ColumnDescriptor column)
     {
         bool byAccount = _report.Breakdown == ReportBreakdown.ByAccount;
+
         string caption = byAccount
             ? "Moves between your own accounts are counted, as each account sees them"
             : "A transaction with more than one tag counts towards each, moves between your own accounts aren't";
@@ -214,6 +217,7 @@ public sealed class ReportDocument : FinTrackDocument
         List<InOutChartBar> bars = year.Periods
             .Select(static x => new InOutChartBar(x.Label, x.TotalIn, -x.TotalOut))
             .ToList();
+
         List<TotalsTableRow> months = year.Periods
             .Where(static x => x.TotalTransactions > 0)
             .Select(static x => TableRow(x, x.Dates))

@@ -26,8 +26,10 @@ internal sealed class ComplexJsonCollectionRewriter(IModel model) : ExpressionVi
 
         // As the field, then back to the property's type so the rest of the query still fits
         Expression entity = Visit(node.Expression);
+
         MethodCallExpression field = Expression.Call(PropertyMethod.MakeGenericMethod(list.ClrType), entity,
             Expression.Constant(list.Name));
+
         return Expression.Convert(field, node.Type);
     }
 
@@ -46,6 +48,7 @@ internal sealed class ComplexJsonCollectionRewriter(IModel model) : ExpressionVi
 
         IComplexProperty? list =
             entityType.FindComplexProperty(ComplexJsonCollectionBuilderExtensions.FieldName(propertyName));
+
         return list is { IsCollection: true } ? list : null;
     }
 }

@@ -47,22 +47,30 @@ public class HomePageTests : ComponentTestBase
         AddAuthorization().SetAuthorized("someone");
 
         IAccountService accountService = Substitute.For<IAccountService>();
+
         accountService.GetAccountsAndMostRecentTransactionsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountAndTransactions>());
+
         _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Transaction>());
+
         ISavingsGoalsService goalsService = Substitute.For<ISavingsGoalsService>();
+
         goalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview());
+
         IHouseholdMemberService householdService = Substitute.For<IHouseholdMemberService>();
         householdService.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
+
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(new NetWorthHistory());
 
         _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new SpentInTimePeriod());
+
         _dashboardService.GetUpcomingPaymentsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<UpcomingPayment>());
 
@@ -82,8 +90,10 @@ public class HomePageTests : ComponentTestBase
         Services.AddSingleton(_savedViewsService);
         Services.AddSingleton(_reportService);
         _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>()).Returns(new DashboardCards());
+
         _layoutService.SaveLayoutAsync(Arg.Any<DashboardCards>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<DashboardCards>());
+
         Services.AddSingleton(_layoutService);
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.NoneYet(2026, 11));
         Services.AddSingleton(householdService);
@@ -118,13 +128,17 @@ public class HomePageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Guid viewId = Guid.NewGuid();
+
         _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>()).Returns(
         [
-            new SavedView { Id = viewId, Name = "Joint bills", Link = "#period=last-3-months&tag=Bills", IsPinned = true },
+            new SavedView { Id = viewId, Name = "Joint bills", Link = "#period=last-3-months&tag=Bills",
+                IsPinned = true },
             new SavedView { Id = Guid.NewGuid(), Name = "Not pinned", Link = "#tag=Food" }
         ]);
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(_ => new[] { new SpentInTimePeriodReport { TotalIn = 0m, TotalOut = -850m, TotalTransactions = 6 } }
+            .Returns(_ =>
+                new[] { new SpentInTimePeriodReport { TotalIn = 0m, TotalOut = -850m, TotalTransactions = 6 } }
                 .ToAsyncEnumerable());
 
         // Act
@@ -132,14 +146,17 @@ public class HomePageTests : ComponentTestBase
 
         // Assert, over the view's own dates, the last 3 months to today
         cut.WaitForState(() => cut.Markup.Contains("Pinned views"));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".ft-pinned-views__view").GetAttribute("href"))
                 .IsEqualTo($"Transactions?view={viewId}#period=last-3-months&tag=Bills");
+
             await Assert.That(cut.Markup).Contains("Last 3 months");
             await Assert.That(cut.Markup).Contains("-£850.00");
             await Assert.That(cut.Markup).Contains("6 transactions");
             await Assert.That(cut.Markup).DoesNotContain("Not pinned");
+
             _reportService.Received(1).GetSpentInTimePeriodReportAsync(
                 Arg.Is<FilterTransactions>(x => x.Tags!.SequenceEqual(new[] { "Bills" })),
                 Arg.Any<CancellationToken>());
@@ -170,8 +187,10 @@ public class HomePageTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll("button").Any(static x => x.TextContent.Trim() == "This pay period"))
                 .IsTrue();
+
             await _dashboardService.Received(1).GetSpentInTimePeriod(new DateTime(2026, 10, 30), Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>());
+
             await _budgetsService.Received(1).GetMonthAsync(2026, 11, Arg.Any<CancellationToken>());
         }
     }
@@ -181,6 +200,7 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _forecastService.GetForecastAsync(Arg.Any<CancellationToken>()).Returns(new CashFlowForecast
         {
             Accounts = [new ForecastAccount { AccountId = Guid.NewGuid(), Name = "Current" }],
@@ -210,6 +230,7 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
 
@@ -241,6 +262,7 @@ public class HomePageTests : ComponentTestBase
                 Lines = payday.Lines, IsDone = true
             }
         };
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(done);
 
         // Act
@@ -316,6 +338,7 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         List<DashboardCard> every = Enum.GetValues<DashboardCard>().ToList();
+
         _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>())
             .Returns(new DashboardCards { Order = every, Hidden = every });
 
@@ -347,6 +370,7 @@ public class HomePageTests : ComponentTestBase
         cut.WaitForAssertion(() => _layoutService.Received(1).SaveLayoutAsync(
             Arg.Is<DashboardCards>(static x => x.Hidden.SequenceEqual(new[] { DashboardCard.NetWorth })),
             Arg.Any<CancellationToken>()));
+
         cut.WaitForState(() => !SectionTitles(cut).Contains("Net worth"));
         await Assert.That(SectionTitles(cut)).DoesNotContain("Net worth");
     }
@@ -357,6 +381,7 @@ public class HomePageTests : ComponentTestBase
         // Arrange
         _layoutService.GetLayoutAsync(Arg.Any<CancellationToken>())
             .Returns(new DashboardCards { Order = [DashboardCard.Budgets], Hidden = [DashboardCard.Budgets] });
+
         IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
 
@@ -376,8 +401,10 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         Guid viewId = Guid.NewGuid();
+
         _savedViewsService.GetSavedViewsAsync(Arg.Any<CancellationToken>())
             .Returns([new SavedView { Id = viewId, Name = "Joint bills", Link = "#tag=Bills" }]);
+
         IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
 
@@ -401,6 +428,7 @@ public class HomePageTests : ComponentTestBase
             Order = [DashboardCard.Summary, DashboardCard.CashFlow, DashboardCard.TopSpending],
             Hidden = [DashboardCard.CashFlow, DashboardCard.TopSpending]
         });
+
         _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new SpentInTimePeriod { TotalIn = 100m, TotalTransactions = 7 });
 
@@ -409,8 +437,10 @@ public class HomePageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("7 transactions in range"));
+
         _transactionsService.DidNotReceive()
             .GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>());
+
         await Assert.That(cut.Markup).Contains("7 transactions in range");
     }
 
@@ -447,7 +477,9 @@ public class HomePageTests : ComponentTestBase
         // Assert, net worth from the start of the year, what doesn't follow the range left as it was
         cut.WaitForAssertion(() =>
             _netWorthService.Received(1).GetNetWorthAsync(new DateOnly(2026, 1, 1), Arg.Any<CancellationToken>()));
+
         await _forecastService.DidNotReceive().GetForecastAsync(Arg.Any<CancellationToken>());
+
         await _budgetsService.DidNotReceive()
             .GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
@@ -482,6 +514,7 @@ public class HomePageTests : ComponentTestBase
         {
             Order = [DashboardCard.NetWorth], Hidden = [DashboardCard.NetWorth]
         });
+
         IRenderedComponent<MudBlazor.MudDialogProvider> dialogs = Render<MudBlazor.MudDialogProvider>();
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
         cut.WaitForState(() => SectionTitles(cut).Contains("Budgets"));
@@ -496,7 +529,9 @@ public class HomePageTests : ComponentTestBase
         // Assert
         cut.WaitForAssertion(() =>
             _netWorthService.Received(1).GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()));
+
         cut.WaitForState(() => SectionTitles(cut).Contains("Net worth"));
+
         await _budgetsService.DidNotReceive()
             .GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
@@ -506,10 +541,13 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange, this month's totals slow, this year's quick
         TaskCompletionSource<SpentInTimePeriod> thisMonth = new();
+
         _dashboardService.GetSpentInTimePeriod(new DateTime(2026, 11, 1), Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>()).Returns(thisMonth.Task);
+
         _dashboardService.GetSpentInTimePeriod(new DateTime(2026, 1, 1), Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>()).Returns(new SpentInTimePeriod { TotalIn = 900m, TotalTransactions = 9 });
+
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
 
         // Act, this year chosen, then this month's totals arrive late

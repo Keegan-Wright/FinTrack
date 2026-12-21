@@ -21,19 +21,23 @@ public class PostgresPersistenceTests : IntegrationTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> stored = await context.Database
             .SqlQueryRaw<string>("SELECT \"Xml\" AS \"Value\" FROM \"DataProtectionKeys\"")
             .ToListAsync(CancellationToken);
+
         List<string?> decrypted = await context.DataProtectionKeys.Select(x => x.Xml).ToListAsync(CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(stored).IsNotEmpty();
+
             await Assert.That(stored.All(x =>
                     x.StartsWith($"{FinTrackAppFixture.EncryptionConfiguration.CurrentKeyId}:",
                         StringComparison.Ordinal)))
                 .IsTrue();
+
             await Assert.That(stored.Any(x => x.Contains("<key", StringComparison.Ordinal))).IsFalse();
             await Assert.That(decrypted.All(x => x!.StartsWith("<key", StringComparison.Ordinal))).IsTrue();
         }
@@ -45,6 +49,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         // Arrange
         string username = UniqueName();
         const string connectionName = "Plaintext Bank Name";
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", username, userId =>
                 new BankConnection(userId, UniqueName("provider"), connectionName, "access-code", ["accounts"],
@@ -73,6 +78,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         // Arrange, two users as one can't have two goals with the same name
         string username = UniqueName();
         string otherUsername = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.UserScenario.WithUser(otherUsername))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("first", username, userId =>
@@ -83,6 +89,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         // Act
         string first = await ReadRawColumnAsync<SavingsGoal>(nameof(SavingsGoal.Name),
             Scenario.SavingsGoalMappings["first"]);
+
         string second = await ReadRawColumnAsync<SavingsGoal>(nameof(SavingsGoal.Name),
             Scenario.SavingsGoalMappings["second"]);
 
@@ -99,6 +106,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
     {
         // Arrange, as if two saves passed the name check at once
         string username = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("first", username, userId =>
                 new SavingsGoal(userId, "Holidays", 1, 1, 1, null)));
@@ -116,6 +124,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
     {
         // Arrange
         string username = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", username));
 
@@ -126,14 +135,17 @@ public class PostgresPersistenceTests : IntegrationTestBase
         {
             BankConnection connection =
                 await context.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
+
             connection.Authorise(BankAggregator.TrueLayer, "ob-bank", "new-access-code", ["info", "accounts"],
                 DateTime.UtcNow, DateTime.UtcNow.AddDays(90));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
         // Assert
         await using FinanceTrackerContext
             assertContext = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection reloaded =
             await assertContext.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
 
@@ -145,6 +157,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
     {
         // Arrange
         string username = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("groceries", username, userId =>
                 new SavingsGoal(userId, "Groceries", 100, 100, 0, null)));
@@ -171,6 +184,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
     {
         // Arrange
         string username = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank"))
@@ -185,6 +199,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         {
             BankConnection connection =
                 await context.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
+
             context.BankConnections.Remove(connection);
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -197,6 +212,7 @@ public class PostgresPersistenceTests : IntegrationTestBase
         {
             await Assert.That(await assertContext.BankAccounts.AnyAsync(x => x.Id == accountId, CancellationToken))
                 .IsFalse();
+
             await Assert
                 .That(await assertContext.BankTransactions.AnyAsync(x => x.AccountId == accountId, CancellationToken))
                 .IsFalse();
@@ -217,9 +233,11 @@ public class PostgresPersistenceTests : IntegrationTestBase
         string tableName = table.Schema is null ? $"\"{table.Name}\"" : $"\"{table.Schema}\".\"{table.Name}\"";
 
 #pragma warning disable EF1002 // Identifiers come from the model, the id is parameterised
+
         return await context.Database
             .SqlQueryRaw<string>($"SELECT \"{column}\" AS \"Value\" FROM {tableName} WHERE \"{idColumn}\" = {{0}}", id)
             .SingleAsync(CancellationToken);
+
 #pragma warning restore EF1002
     }
 }

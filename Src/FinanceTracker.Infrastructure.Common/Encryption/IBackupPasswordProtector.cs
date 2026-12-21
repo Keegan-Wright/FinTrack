@@ -43,8 +43,8 @@ public interface IBackupPasswordProtector
     string ComputeTag(byte[] content);
 
     /// <summary>
-    /// Whether <paramref name="tag"/> is the tag of <paramref name="content"/> under the key it names. Compared in fixed
-    /// time.
+    /// Whether <paramref name="tag"/> is the tag of <paramref name="content"/> under the key it names. Compared in
+    /// fixed time.
     /// </summary>
     /// <param name="tag">The stored tag.</param>
     /// <param name="content">What the tag should cover, worked out from the row as loaded.</param>

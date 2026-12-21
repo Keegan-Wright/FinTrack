@@ -43,6 +43,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new ExternalOpenBankingProvider { DisplayName = "Zeta" },
@@ -65,12 +66,14 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new ExternalOpenBankingProvider { DisplayName = "Bank" } }.ToAsyncEnumerable());
 
         // Act
         List<OpenBankingProvider> first = await BuildSubject()
             .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
+
         List<OpenBankingProvider> second = await BuildSubject()
             .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
 
@@ -87,6 +90,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(
             _ => throw new HttpRequestException("provider down"),
             _ => new[] { new ExternalOpenBankingProvider { DisplayName = "Bank" } }.ToAsyncEnumerable());
@@ -94,6 +98,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Act
         await Assert.ThrowsAsync<HttpRequestException>(() => BuildSubject()
             .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken).AsTask());
+
         List<OpenBankingProvider> retried = await BuildSubject()
             .GetOpenBankingProvidersForClientAsync(CancellationToken).ToListAsync(CancellationToken);
 
@@ -106,6 +111,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new ExternalOpenBankingProvider
@@ -127,6 +133,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         OpenBankingProvider bank = providers.Single(x => x.DisplayName == "Bank");
+
         using (Assert.Multiple())
         {
             await Assert.That(bank.ProviderId).IsEqualTo("uk-ob-bank");
@@ -142,6 +149,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(CancellationToken)
             .Returns(Array.Empty<ExternalOpenBankingProvider>().ToAsyncEnumerable());
 
@@ -160,6 +168,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.BuildAuthUrl(Arg.Any<IEnumerable<string>>(), Arg.Any<IEnumerable<string>>(),
                 Arg.Any<string>())
             .Returns("https://example.test/auth");
@@ -177,6 +186,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         using (Assert.Multiple())
         {
             await Assert.That(url).IsEqualTo("https://example.test/auth");
+
             OpenBankingApi.Received(1).BuildAuthUrl(
                 Arg.Is<IEnumerable<string>>(x => x.SequenceEqual(new[] { "provider-1" })),
                 Arg.Is<IEnumerable<string>>(x => x.SequenceEqual(new[] { "accounts", "transactions" })),
@@ -196,6 +206,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
@@ -211,6 +222,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection connection = await context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)
@@ -223,6 +235,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
             await Assert.That(connection.Syncing.AccessCode).IsEqualTo("new-code");
             await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(Token);
             await Assert.That(connection.Syncing.AccessTokens.Single(x => x.Token == "old-token").IsRevoked).IsTrue();
+
             await _openBankingSyncScheduler.Received(1)
                 .ScheduleUserSyncAsync(Scenario.UserMappings[Username], CancellationToken);
         }
@@ -233,6 +246,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         DateTime expiresAt = new(2099, 1, 31, 12, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
                 new BankConnection(userId, "ob-existing", "Bank", "old-code", ["accounts"], [1], DateTime.UtcNow,
@@ -240,6 +254,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         ExternalOpenBankingAccountConnection external =
             new ExternalOpenBankingAccountConnectionFaker("ob-existing").Generate();
+
         external.ConsentExpiresAt = expiresAt;
         GivenCodeExchangeFor(external);
 
@@ -263,6 +278,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         ExternalOpenBankingAccountConnection external =
             new ExternalOpenBankingAccountConnectionFaker("ob-existing").Generate();
+
         external.ConsentExpiresAt = default;
         GivenCodeExchangeFor(external);
 
@@ -311,6 +327,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Arrange, one connection with both fetched at different times and a later sync that left them out, one
         // never fetched
         DateTime connectedAt = new(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("fetched", Username, Named("Fetched Bank")))
             .Do(s => s.BankAccountScenario.WithAccount("current", "fetched"))
@@ -372,6 +389,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["theirs"], OpenBankingAggregator.TrueLayer,
                 CancellationToken));
+
         await OpenBankingApi.DidNotReceive()
             .GetReauthenticationUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -382,16 +400,19 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Arrange
         byte[] logo = [137, 80, 78, 71];
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         ExternalOpenBankingAccountConnection external =
             new ExternalOpenBankingAccountConnectionFaker("ob-new").Generate();
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
                 Results = new[] { external }.ToAsyncEnumerable()
             });
+
         OpenBankingApi.GetProviderLogoAsync(external.Provider!.LogoUri, CancellationToken).Returns(logo);
 
         OpenBankingService subject = BuildSubject();
@@ -403,6 +424,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection connection = await context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)
@@ -422,6 +444,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
             await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(Token);
             await Assert.That(connection.Syncing.ActiveToken.RefreshToken).IsEqualTo("refresh");
             await Assert.That(connection.Syncing.ActiveToken.IssuedAt).IsGreaterThanOrEqualTo(before);
+
             await _openBankingSyncScheduler.Received(1)
                 .ScheduleUserSyncAsync(Scenario.UserMappings[Username], CancellationToken);
         }
@@ -435,11 +458,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
                 Results = new ExternalOpenBankingAccountConnectionFaker().Generate(2).ToAsyncEnumerable()
             });
+
         OpenBankingApi.GetProviderLogoAsync(Arg.Any<string>(), CancellationToken).Returns([1]);
 
         OpenBankingService subject = BuildSubject();
@@ -453,6 +478,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         using (Assert.Multiple())
         {
             await Assert.That(await context.BankConnections.CountAsync(CancellationToken)).IsEqualTo(2);
+
             await _openBankingSyncScheduler.Received(1)
                 .ScheduleUserSyncAsync(Scenario.UserMappings[Username], CancellationToken);
         }
@@ -466,11 +492,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
                 Results = new[] { new ExternalOpenBankingAccountConnectionFaker().Generate() }.ToAsyncEnumerable()
             });
+
         OpenBankingApi.GetProviderLogoAsync(Arg.Any<string>(), CancellationToken).Returns([1]);
 
         OpenBankingService subject = BuildSubject();
@@ -493,6 +521,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
@@ -517,11 +546,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
                 Results = new[] { new ExternalOpenBankingAccountConnectionFaker().Generate() }.ToAsyncEnumerable()
             });
+
         OpenBankingApi.GetProviderLogoAsync(Arg.Any<string>(), CancellationToken)
             .ThrowsAsync(new HttpRequestException("404"));
 
@@ -552,6 +583,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
@@ -574,8 +606,10 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken)
             .Returns(new ExternalOpenBankingAccountConnectionResponse());
 
@@ -591,8 +625,10 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
@@ -616,11 +652,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {
                 Results = new[] { external }.ToAsyncEnumerable()
             });
+
         OpenBankingApi.GetProviderLogoAsync(Arg.Any<string>(), CancellationToken).Returns([1]);
 
         OpenBankingService subject = BuildSubject();
@@ -639,10 +677,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { new ExternalOpenBankingProvider { ProviderId = "uk-ob-bank", DisplayName = "Bank" } }
                 .ToAsyncEnumerable());
+
         OtherAggregator.ConnectsOneBankAtATime.Returns(true);
+
         OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new OpenBankingProvider
@@ -665,9 +706,11 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>()).Returns(
             new[] { new ExternalOpenBankingProvider { ProviderId = "uk-ob-alpha", DisplayName = "Alpha Bank" } }
                 .ToAsyncEnumerable());
+
         OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new OpenBankingProvider
@@ -690,8 +733,10 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username));
+
         OpenBankingApi.GetAvailableProvidersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => throw new HttpRequestException("down"));
+
         OtherAggregator.GetBanksAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new OpenBankingProvider
@@ -731,11 +776,13 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername));
+
         OpenBankingService subject = BuildSubject(bothAggregators: true);
 
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(() =>
             StartOtherSignInAsync(subject, Scenario.ConnectionMappings["theirs"]));
+
         await OtherAggregator.DidNotReceiveWithAnyArgs().GetAuthUrlAsync(default!, default!, default!, default);
     }
 
@@ -755,6 +802,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankConnection connection = await context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)
@@ -781,6 +829,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Act & Assert
         await Assert.ThrowsAsync<DomainRuleException>(() => subject.AddVendorViaAccessCodeAsync(
             new AddVendor { AccessCode = "other-code", State = "someone-elses" }, CancellationToken));
+
         await OtherAggregator.DidNotReceiveWithAnyArgs().ExchangeCodeAsync(default!, default);
     }
 
@@ -792,6 +841,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         GivenOtherAggregatorConnects("FI:Example Bank", "Example Bank", DateTime.UtcNow.AddDays(180));
         OpenBankingService subject = BuildSubject(bothAggregators: true);
         string state = await StartOtherSignInAsync(subject);
+
         await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
             CancellationToken);
 
@@ -826,6 +876,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await Assert.That((await context.BankConnections.SingleAsync(CancellationToken)).SyncsThrough)
             .IsEqualTo(BankAggregator.EnableBanking);
     }
@@ -847,6 +898,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
         BankAuthorisation added = connection.AuthorisationThrough(BankAggregator.EnableBanking)!;
+
         using (Assert.Multiple())
         {
             await Assert.That(connection.Authorisations.Count).IsEqualTo(2);
@@ -865,6 +917,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
             .Do(s => s.BankConnectionScenario.WithConnection("other", Username, Named("Other Bank")))
             .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("other", BankAggregator.EnableBanking,
                 DateTime.UtcNow.AddDays(60)));
+
         GivenOtherAggregatorConnects("EnableBanking-bank", "Other Bank", DateTime.UtcNow.AddDays(180));
         OpenBankingService subject = BuildSubject(bothAggregators: true);
         string state = await StartOtherSignInAsync(subject, Scenario.ConnectionMappings["bank"]);
@@ -884,9 +937,12 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         await SeedConnectionAsync()
             .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("bank", BankAggregator.EnableBanking,
                 DateTime.UtcNow.AddDays(5), token: "other-session"));
+
         string state = string.Empty;
+
         OtherAggregator.GetRenewalUrlAsync(Arg.Any<string>(), Arg.Do<string>(x => state = x),
             Arg.Any<CancellationToken>()).Returns("https://other.example.test/renew");
+
         DateTime renewedUntil = DateTime.UtcNow.AddDays(180);
         GivenOtherAggregatorConnects("EnableBanking-bank", "Bank", renewedUntil);
         OpenBankingService subject = BuildSubject(bothAggregators: true);
@@ -894,16 +950,20 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Act
         string url = await subject.GetRenewalUrlAsync(Scenario.ConnectionMappings["bank"],
             OpenBankingAggregator.EnableBanking, CancellationToken);
+
         await subject.AddVendorViaAccessCodeAsync(new AddVendor { AccessCode = "other-code", State = state },
             CancellationToken);
 
         // Assert
         BankConnection connection = await LoadConnectionAsync("bank");
+
         using (Assert.Multiple())
         {
             await Assert.That(url).IsEqualTo("https://other.example.test/renew");
+
             await Assert.That(connection.AuthorisationThrough(BankAggregator.EnableBanking)!.ConsentExpiresAt)
                 .IsEqualTo(renewedUntil);
+
             await OpenBankingApi.DidNotReceiveWithAnyArgs().GetReauthenticationUrlAsync(default!, default);
         }
     }
@@ -930,6 +990,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
                     DateTime.UtcNow.AddDays(90), BankAggregator.EnableBanking)))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank"))
             .Do(s => s.BankAccountScenario.WithSyncLog("current", SyncType.StandingOrders, DateTime.UtcNow));
+
         OpenBankingService subject = BuildSubject(bothAggregators: true);
 
         // Act
@@ -945,10 +1006,12 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         // Arrange
         DateTime standInEnds = DateTime.UtcNow.AddDays(5);
+
         await SeedConnectionAsync()
             .Do(s => s.BankConnectionScenario.WithAuthorisationThrough("bank", BankAggregator.EnableBanking,
                 standInEnds))
             .Do(s => s.BankConnectionScenario.WithConnection("single", Username, Named("Single Bank")));
+
         OpenBankingService subject = BuildSubject(bothAggregators: true);
 
         // Act
@@ -958,6 +1021,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         // Assert
         BankConnectionSummary both = connections.Single(x => x.Name == "Bank");
         BankConnectionSummary single = connections.Single(x => x.Name == "Single Bank");
+
         using (Assert.Multiple())
         {
             await Assert.That(both.Authorisations.Select(x => (x.Aggregator, x.Syncing, x.ConsentState)))
@@ -965,6 +1029,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
                     (OpenBankingAggregator.TrueLayer, true, ConsentState.Active),
                     (OpenBankingAggregator.EnableBanking, false, ConsentState.RenewSoon)
                 ]);
+
             await Assert.That(both.Authorisations[1].ConsentExpiresAt).IsEqualTo(standInEnds);
             await Assert.That(both.CanAlsoConnectThrough).IsEmpty();
             await Assert.That(single.CanAlsoConnectThrough).IsEquivalentTo([OpenBankingAggregator.EnableBanking]);
@@ -980,6 +1045,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
         IBankAggregators aggregators = new BankAggregators([
             new TrueLayerAggregator(OpenBankingApi, TestOpenBankingConfiguration.TrueLayer)
         ]);
+
         if (bothAggregators)
         {
             aggregators = BankAggregators;
@@ -999,8 +1065,11 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     {
         OtherAggregator.ExchangeCodeAsync("other-code", Arg.Any<CancellationToken>())
             .Returns(new AggregatorTokens("other-token", "other-refresh", 3600));
+
         OtherAggregator.GetConnectionsAsync("other-token", Arg.Any<CancellationToken>()).Returns(
-            [new AggregatorConnection(providerId, name, "https://example.test/logo.png", ["accounts"], consentExpiresAt)]);
+            [new AggregatorConnection(providerId, name, "https://example.test/logo.png", ["accounts"],
+                consentExpiresAt)]);
+
         OtherAggregator.GetLogoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([2]);
     }
 
@@ -1010,6 +1079,7 @@ public class OpenBankingServiceTests : OpenBankingTestBase
     private async Task<string> StartOtherSignInAsync(OpenBankingService subject, Guid? connectionId = null)
     {
         string state = string.Empty;
+
         OtherAggregator.GetAuthUrlAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<IEnumerable<string>>(),
                 Arg.Do<string>(x => state = x), Arg.Any<CancellationToken>())
             .Returns("https://other.example.test/auth");

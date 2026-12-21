@@ -43,8 +43,10 @@ public class TransactionNoticesTests : InfrastructureTestBase
 
         // Assert
         DateOnly paidOn = DateOnly.FromDateTime(Now.AddDays(-2));
+
         await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeTransaction,
-            $"large-transaction:{Scenario.TransactionMappings["sofa shop"]:N}", "£650.00 paid to SOFA SHOP", "Large payment to SOFA SHOP",
+            $"large-transaction:{Scenario.TransactionMappings["sofa shop"]:N}", "£650.00 paid to SOFA SHOP",
+                "Large payment to SOFA SHOP",
             $"Paid from Everyday on {paidOn:d MMMM}.", TransactionNotices.TransactionsLink,
             Arg.Any<CancellationToken>());
     }
@@ -80,7 +82,8 @@ public class TransactionNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 
@@ -110,7 +113,8 @@ public class TransactionNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 
@@ -122,6 +126,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
         await WithPaymentAsync("corner shop", -4m, Now.AddDays(-40));
         await WithPaymentAsync("sofa world", -650m, Now.AddDays(-1));
         string key = $"large-transaction:{Scenario.TransactionMappings["sofa world"]:N}";
+
         _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, key, Arg.Any<CancellationToken>())
             .Returns(true);
 
@@ -134,6 +139,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew, key,
                 Arg.Any<string>(), "Large payment somewhere new, Sofa World", Arg.Any<string>(),
                 TransactionNotices.TransactionsLink, Arg.Any<CancellationToken>());
+
             await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.LargeTransaction,
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<CancellationToken>());
@@ -147,6 +153,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
         await GivenLargeOverAsync(500m);
         await WithPaymentAsync("sofa world", -20m, Now.AddDays(-40));
         await WithPaymentAsync("sofa world again", -650m, Now.AddDays(-1), description: "SOFA WORLD");
+
         _notifier.IsWantedAsync(NotificationKind.LargeSpendSomewhereNew, Arg.Any<string>(),
             Arg.Any<CancellationToken>()).Returns(true);
 
@@ -159,6 +166,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LargeTransaction, Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<CancellationToken>());
+
             await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.LargeSpendSomewhereNew,
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<CancellationToken>());
@@ -185,8 +193,10 @@ public class TransactionNoticesTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = new(Scenario.UserMappings[Username]);
+
         settings.ChangeAlerts(NotificationSettings.DefaultBudgetWarningPercent,
             NotificationSettings.DefaultBillReminderDays, over);
+
         context.NotificationSettings.Add(settings);
         await context.SaveChangesAsync(CancellationToken);
     }
@@ -199,6 +209,7 @@ public class TransactionNoticesTests : InfrastructureTestBase
         bool pending = false, string? description = null, string currency = "GBP")
     {
         TransactionType type = TransactionType.Credit;
+
         if (amount < 0)
         {
             type = TransactionType.Debit;

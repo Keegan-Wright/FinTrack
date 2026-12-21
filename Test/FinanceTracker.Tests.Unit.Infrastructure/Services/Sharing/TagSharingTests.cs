@@ -61,6 +61,7 @@ public class TagSharingTests : InfrastructureTestBase
         InviteOutcome sent = await Sharing(Sam).InviteAsync(new InviteToShare { Who = Alex }, CancellationToken);
         await Sharing(Alex).AcceptAsync(sent.Link!.Id, CancellationToken);
         _linkId = sent.Link.Id;
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-joint"), Mode = ShareMode.AllowChanges }]
@@ -80,14 +81,18 @@ public class TagSharingTests : InfrastructureTestBase
         List<TagContract> alexs = await Tags(Alex);
         LinkShares asAlex = (await Sharing(Alex).GetSharesAsync(_linkId, CancellationToken))!;
         ContractLink link = await Sharing(Alex).GetLinksAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.YourItems.Select(static x => (x.Name, x.Mode)))
                 .IsEquivalentTo([("Holiday", (ShareMode?)ShareMode.ReadOnly), ("Kids", null)]);
+
             await Assert.That(alexs.Select(static x => (x.Tag ?? string.Empty, x.SharedBy, x.CanChange)))
                 .IsEquivalentTo([("Food", (string?)null, true), ("Holiday", "Sam Taylor", false)]);
+
             await Assert.That(asAlex.TheirItems.Select(static x => (x.Name, x.Mode)))
                 .IsEquivalentTo([("Holiday", ShareMode.ReadOnly)]);
+
             await Assert.That(asAlex.YourItems.Select(static x => x.Name)).IsEquivalentTo(["Food"]);
             await Assert.That((link.ItemsTheyShare, link.ItemsYouShare, link.AccountsTheyShare)).IsEqualTo((1, 0, 1));
         }
@@ -166,6 +171,7 @@ public class TagSharingTests : InfrastructureTestBase
         {
             await Assert.That(renamed.Tag).IsEqualTo("Trips");
             await Assert.That((await Tags(Sam)).Select(static x => x.Tag)).Contains("Trips");
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Classifications(Alex).RemoveCustomClassificationAsync(Tag("holiday"), CancellationToken));
         }
@@ -184,8 +190,10 @@ public class TagSharingTests : InfrastructureTestBase
         // Assert
         List<SharingActivityLine> sams = await Sharing(Sam).GetActivityAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<SharingActivityLine> alexs = await Sharing(Alex).GetActivityAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(sams.Select(static x => x.What)).IsEquivalentTo(["changed the Trips tag"]);
@@ -219,6 +227,7 @@ public class TagSharingTests : InfrastructureTestBase
         {
             await Assert.That((await Tags(Sam)).Single(static x => x.Tag == "Holiday").Group)
                 .IsEqualTo(TagGroup.Want);
+
             await Assert.That((await Tags(Alex)).Single(static x => x.Tag == "Holiday").Group)
                 .IsEqualTo(TagGroup.Want);
         }
@@ -247,10 +256,12 @@ public class TagSharingTests : InfrastructureTestBase
     {
         // Arrange, Sam tags the shared Joint with Holiday, and Alex's coffee through the shared tag
         await ShareAsync(("holiday", ShareMode.ReadOnly));
+
         await Sharing(Alex).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("alex-current"), Mode = ShareMode.AllowChanges }]
         }, CancellationToken);
+
         await TagAsync(Sam, "alex-coffee", "holiday");
 
         // Act
@@ -300,6 +311,7 @@ public class TagSharingTests : InfrastructureTestBase
         {
             Accounts = [new AccountShareChoice { AccountId = Account("alex-current"), Mode = ShareMode.AllowChanges }]
         }, CancellationToken);
+
         await TagAsync(Sam, "alex-coffee", "holiday");
 
         // Act
@@ -334,6 +346,7 @@ public class TagSharingTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

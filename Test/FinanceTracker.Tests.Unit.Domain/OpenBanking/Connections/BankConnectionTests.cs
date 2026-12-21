@@ -339,8 +339,10 @@ public class BankConnectionTests
         // Arrange, TrueLayer's consent has ended, Enable Banking's lasts
         BankConnection connection = BuildConnection();
         connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+
         BankAuthorisation standIn = connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [],
             IssuedAt, ExpiresAt.AddDays(90));
+
         standIn.IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
 
         // Act
@@ -361,6 +363,7 @@ public class BankConnectionTests
         // Arrange, both can sync
         BankConnection connection = BuildConnection();
         connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+
         connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt, ExpiresAt.AddDays(90))
             .IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
 
@@ -399,6 +402,7 @@ public class BankConnectionTests
         // Arrange
         BankConnection connection = BuildConnection();
         AccessToken lapsed = connection.Syncing.IssueToken("token", "refresh", IssuedAt, 3600);
+
         AccessToken lasting = connection.Authorise(BankAggregator.EnableBanking, "Bank-GB", "eb-code", [], IssuedAt,
             ExpiresAt.AddDays(90)).IssueToken("eb-token", "eb-refresh", IssuedAt, 3600);
 

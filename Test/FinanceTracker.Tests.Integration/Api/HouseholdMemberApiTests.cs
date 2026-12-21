@@ -19,6 +19,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Act
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 2500m }, CancellationToken);
+
         List<HouseholdMember> listed = await OthersAsync(service);
         bool deleted = await service.DeleteHouseholdMemberAsync(added.Id, CancellationToken);
         List<HouseholdMember> afterDelete = await OthersAsync(service);
@@ -40,6 +41,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         HouseholdMember theirs = await ApiFor(owner).Get<IHouseholdMemberService>().AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
@@ -73,6 +75,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 2500m }, CancellationToken);
 
@@ -80,6 +83,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         HouseholdMember updated = await service.UpdateHouseholdMemberAsync(added.Id,
             new UpdateHouseholdMember { FirstName = "Janet", LastName = "Doe", MonthlyIncome = 2750m },
             CancellationToken);
+
         HouseholdMember listed = (await OthersAsync(service)).Single();
 
         // Assert
@@ -96,6 +100,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         HouseholdMember theirs = await ApiFor(owner).Get<IHouseholdMemberService>().AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
@@ -111,13 +116,15 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
         await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
         // Act
         NameTakenException? exception = await Assert.ThrowsAsync<NameTakenException>(() =>
             service.AddHouseholdMemberAsync(
-                new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 2m }, CancellationToken));
+                new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 2m },
+                    CancellationToken));
 
         // Assert
         await Assert.That(exception!.Message).IsEqualTo("You already have a person called Jane Doe");
@@ -129,13 +136,15 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
         // Act
         HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
             service.UpdateHouseholdMemberAsync(added.Id,
-                new UpdateHouseholdMember { FirstName = "", LastName = "Doe", MonthlyIncome = -1m }, CancellationToken));
+                new UpdateHouseholdMember { FirstName = "", LastName = "Doe", MonthlyIncome = -1m },
+                    CancellationToken));
 
         // Assert
         await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
@@ -147,6 +156,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
@@ -157,6 +167,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
                 PayeeNames = ["J Doe"],
                 LinkedAccounts = [new LinkedAccount { SortCode = "11-22-33", Number = "12345678" }]
             }, CancellationToken);
+
         HouseholdMember listed = (await OthersAsync(service)).Single();
 
         // Assert
@@ -164,6 +175,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         {
             await Assert.That(saved.RecognisedTransactions).IsEqualTo(0);
             await Assert.That(listed.PayeeNames).IsEquivalentTo(["J Doe"]);
+
             await Assert.That(listed.LinkedAccounts.Select(x => $"{x.SortCode} {x.Number}"))
                 .IsEquivalentTo(["112233 12345678"]);
         }
@@ -175,6 +187,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         HouseholdMember theirs = await ApiFor(owner).Get<IHouseholdMemberService>().AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 
@@ -189,6 +202,7 @@ public class HouseholdMemberApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         IHouseholdMemberService service = ApiFor(user).Get<IHouseholdMemberService>();
+
         HouseholdMember added = await service.AddHouseholdMemberAsync(
             new AddHouseholdMember { FirstName = "Jane", LastName = "Doe", MonthlyIncome = 1m }, CancellationToken);
 

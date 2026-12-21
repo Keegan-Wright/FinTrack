@@ -15,6 +15,7 @@ public static class UtcDateTimeExtensions
         public DateOnly LocalDayIn(TimeZoneInfo timeZone)
         {
             ArgumentNullException.ThrowIfNull(timeZone);
+
             return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
                 timeZone));
         }

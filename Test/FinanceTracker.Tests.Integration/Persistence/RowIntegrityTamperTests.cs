@@ -25,6 +25,7 @@ public class RowIntegrityTamperTests : IntegrationTestBase
         await Scenario.Do(s => s.DebtScenario.WithDebt("loan", owner.Username));
         Guid debtId = Scenario.DebtMappings["loan"];
         Guid otherId = Scenario.UserMappings[other.Username];
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Database.ExecuteSqlAsync(
@@ -37,7 +38,9 @@ public class RowIntegrityTamperTests : IntegrationTestBase
         // Assert, the request fails rather than handing them the debt, as the row fails its check
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             service.GetDebtsAsync(CancellationToken).ToListAsync(CancellationToken).AsTask());
+
         await using FinanceTrackerContext check = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await Assert.ThrowsAsync<RowIntegrityException>(() =>
             check.Debts.Where(x => x.Id == debtId).ToListAsync(CancellationToken));
     }
@@ -47,9 +50,11 @@ public class RowIntegrityTamperTests : IntegrationTestBase
     {
         // Arrange, a balance in the account's row and alerts as jsonb, which Postgres writes back with spaces
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.BankAccountScenario.WithBalance("main"));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             NotificationSettings settings = new(Scenario.UserMappings[user.Username]);

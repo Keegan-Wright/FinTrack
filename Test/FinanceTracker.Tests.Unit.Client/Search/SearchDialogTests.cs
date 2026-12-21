@@ -34,9 +34,12 @@ public class SearchDialogTests : ComponentTestBase
             new SearchName { Kind = SearchNameKind.Budget, Id = Guid.NewGuid(), Name = "Groceries" },
             new SearchName { Kind = SearchNameKind.Account, Id = Guid.NewGuid(), Name = "Joint" }
         ]);
+
         _searchService.GetRecentSearchesAsync(Arg.Any<CancellationToken>()).Returns(["coffee", "rent"]);
+
         _transactionsService.GetTransactionPageAsync(Arg.Any<TransactionPageRequest>(), Arg.Any<CancellationToken>())
             .Returns(new TransactionPage());
+
         Services.AddSingleton(_searchService);
         Services.AddSingleton(_transactionsService);
     }
@@ -51,6 +54,7 @@ public class SearchDialogTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(_dialogs.Markup).Contains(SearchDialog.RecentGroup);
+
             await Assert.That(Options()).IsEquivalentTo(["coffee", "rent"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -67,6 +71,7 @@ public class SearchDialogTests : ComponentTestBase
 
         // Assert
         await _searchService.Received(1).ClearRecentSearchesAsync(Arg.Any<CancellationToken>());
+
         _dialogs.WaitForAssertion(() =>
         {
             if (_dialogs.Markup.Contains(SearchDialog.RecentGroup, StringComparison.Ordinal))
@@ -115,6 +120,7 @@ public class SearchDialogTests : ComponentTestBase
                 Transactions = [TransactionAt("COFFEE CO", -3.20m)],
                 TotalCount = 12
             });
+
         await OpenAsync();
 
         // Act
@@ -123,6 +129,7 @@ public class SearchDialogTests : ComponentTestBase
         // Assert
         _dialogs.WaitForAssertion(() => _ = Option("See all 12 transactions matching \"coffee\""));
         await Assert.That(Options()).Contains("COFFEE CO");
+
         await _transactionsService.Received().GetTransactionPageAsync(
             Arg.Is<TransactionPageRequest>(x => x.PageSize == SearchDialog.MostTransactions),
             Arg.Any<CancellationToken>());
@@ -173,6 +180,7 @@ public class SearchDialogTests : ComponentTestBase
 
         // Assert
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+
         using (Assert.Multiple())
         {
             await Assert.That(listed[0]).IsEqualTo("Joint");
@@ -223,6 +231,7 @@ public class SearchDialogTests : ComponentTestBase
         // Once services are in, as these read them
         BunitAuthorizationContext authorization = AddAuthorization();
         authorization.SetAuthorized("someone");
+
         if (admin)
         {
             authorization.SetRoles(FinTrackRoles.Admin);

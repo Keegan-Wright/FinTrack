@@ -27,6 +27,7 @@ public static class NotificationExtensions
             builder.Services.AddSingleton(builder.Configuration.GetWebhookSettings());
             builder.Services.AddWebhookClient();
             builder.Services.AddPushClient();
+
             return builder;
         }
     }
@@ -84,6 +85,7 @@ public static class NotificationExtensions
         public MailSettings GetMailSettings()
         {
             string? host = configuration[FinTrackEnvironment.SmtpHost];
+
             if (string.IsNullOrWhiteSpace(host))
             {
                 return MailSettings.None;
@@ -92,7 +94,8 @@ public static class NotificationExtensions
             string from = configuration[FinTrackEnvironment.SmtpFrom] is { Length: > 0 } configured
                 ? configured
                 : throw new InvalidOperationException(
-                    $"{FinTrackEnvironment.SmtpFrom} is needed with {FinTrackEnvironment.SmtpHost}, who emails come from.");
+                    $"{FinTrackEnvironment.SmtpFrom} is needed with {FinTrackEnvironment.SmtpHost}, " +
+                    "who emails come from.");
 
             return new MailSettings
             {
@@ -137,6 +140,7 @@ public static class NotificationExtensions
 
             // Ending in / so links keep a sub path, e.g. https://example.com/fintrack/Notifications
             string withSlash = value.EndsWith('/') ? value : value + "/";
+
             if (!Uri.TryCreate(withSlash, UriKind.Absolute, out Uri? url))
             {
                 throw new InvalidOperationException(

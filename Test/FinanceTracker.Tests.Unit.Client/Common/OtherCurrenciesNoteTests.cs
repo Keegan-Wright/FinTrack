@@ -41,6 +41,7 @@ public class OtherCurrenciesNoteTests : ComponentTestBase
 
         // Assert
         cut.WaitForAssertion(() => cut.Find(".ft-other-currencies"));
+
         await Assert.That(cut.Find(".ft-other-currencies").TextContent.Trim())
             .IsEqualTo("Money in EUR and USD isn't counted, as it isn't converted to GBP.");
     }
@@ -50,9 +51,11 @@ public class OtherCurrenciesNoteTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         _accountService.GetAccountsAndMostRecentTransactionsAsync(0, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { Account("GBP") }.ToAsyncEnumerable(),
                 _ => new[] { Account("GBP"), Account("EUR") }.ToAsyncEnumerable());
+
         IRenderedComponent<OtherCurrenciesNote> cut = Render();
 
         // Act

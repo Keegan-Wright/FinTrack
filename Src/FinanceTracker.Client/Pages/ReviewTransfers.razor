@@ -65,7 +65,10 @@
         if (RendererInfo.IsInteractive && !_loaded)
         {
             _loaded = true;
-            _toReview = await TransfersService.GetTransfersToReviewAsync(PageCancellation).ToListAsync(PageCancellation);
+
+            _toReview =
+                await TransfersService.GetTransfersToReviewAsync(PageCancellation).ToListAsync(PageCancellation);
+
             _pairs = ReviewPairs.Group(_toReview);
             _loading = false;
         }
@@ -83,6 +86,7 @@
 
         List<Transaction> toReview = await TransfersService.GetTransfersToReviewAsync(PageCancellation)
             .ToListAsync(PageCancellation);
+
         _toReview = toReview.Where(x => !_answered.Contains(x.TransactionId)).ToList();
         _pairs = ReviewPairs.Group(_toReview);
     }
@@ -98,10 +102,12 @@
         {
             SetLoadingState(true, "Updating transfers");
             List<Transaction> changed = [];
+
             if (action == TransferAction.MarkAsTransfer)
             {
                 // Confirms the other half with it
-                changed.AddRange(await TransfersService.MarkAsTransferAsync(pair.First.TransactionId, PageCancellation));
+                changed.AddRange(await TransfersService.MarkAsTransferAsync(pair.First.TransactionId,
+                    PageCancellation));
             }
             else
             {
@@ -115,6 +121,7 @@
 
             Apply(changed);
             await RefreshTransfersToReviewAsync(TransfersService);
+
             Snackbar.Add(action == TransferAction.MarkAsTransfer
                 ? "Marked as a transfer, it no longer counts as income or spending"
                 : "It counts as income or spending now", Severity.Success);
@@ -138,6 +145,7 @@
         foreach (var transaction in changed)
         {
             _toReview.RemoveAll(x => x.TransactionId == transaction.TransactionId);
+
             if (transaction.Transfer?.State == TransferState.NeedsReview)
             {
                 _answered.Remove(transaction.TransactionId);

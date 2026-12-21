@@ -58,6 +58,7 @@ public static class VapidAuthorization
             ["aud"] = endpoint.GetLeftPart(UriPartial.Authority),
             ["exp"] = (now + Lifetime).ToUnixTimeSeconds()
         };
+
         if (subject is not null)
         {
             claims["sub"] = subject.ToString();
@@ -67,8 +68,10 @@ public static class VapidAuthorization
 
         // JWT's ES256 is the two 32-byte halves side by side, which is what .NET signs as by default
         using ECDsa key = keys.ToSigningKey();
+
         byte[] signature = key.SignData(Encoding.ASCII.GetBytes(signed), HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+
         return $"{signed}.{Base64Url.EncodeToString(signature)}";
     }
 }

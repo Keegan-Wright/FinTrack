@@ -30,6 +30,7 @@ public class AppPagesTests : ComponentTestBase
         List<string> linked = menu.FindAll("a.mud-nav-link")
             .Select(static x => x.GetAttribute("href") ?? string.Empty)
             .ToList();
+
         HashSet<string> searched = AppPages.All.Select(static x => x.Href).ToHashSet(StringComparer.Ordinal);
         await Assert.That(linked.Where(x => !searched.Contains(x))).IsEmpty();
     }

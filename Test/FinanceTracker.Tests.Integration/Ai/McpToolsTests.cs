@@ -26,6 +26,7 @@ public class McpToolsTests : McpTestBase
     public async Task ConnectAsync()
     {
         SignedInUser user = await RegisterUserAsync(aiOn: true, at: Now);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username, Bank("Example Bank")))
             .Do(s => s.BankConnectionScenario.WithConnection("other", user.Username, Bank("Other Bank")))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank", Current))
@@ -42,6 +43,7 @@ public class McpToolsTests : McpTestBase
                 ]))
             .Do(s => s.TransactionScenario.WithTransactions("elsewhere",
                 [Spent("CORNER GROCER 3", 7m, new DateTime(2026, 6, 2))]));
+
         _client = await ConnectAsync(user);
     }
 
@@ -61,6 +63,7 @@ public class McpToolsTests : McpTestBase
                 ["firstTo"] = "2026-05-31",
                 ["secondFrom"] = "2026-06-01",
                 ["secondTo"] = "2026-06-15"
+
             },
             ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
             ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
@@ -72,6 +75,7 @@ public class McpToolsTests : McpTestBase
             },
             ["draft_saved_view"] = new() { ["name"] = "Groceries", ["text"] = "grocer" }
         };
+
         IList<McpClientTool> tools = await _client.ListToolsAsync(cancellationToken: CancellationToken);
 
         // Act and assert
@@ -81,8 +85,10 @@ public class McpToolsTests : McpTestBase
             {
                 CallToolResult result = await _client.CallToolAsync(tool.Name, needed.GetValueOrDefault(tool.Name, []),
                     cancellationToken: CancellationToken);
+
                 string text = string.Concat(result.Content.OfType<TextContentBlock>().Select(static x => x.Text));
                 await Assert.That(result.IsError).IsNotEqualTo(true).Because($"{tool.Name} answered {text}");
+
                 await Assert.That(text).DoesNotContain(Reference).And.DoesNotContain("12345678")
                     .And.DoesNotContain("11-22-33").And.DoesNotContain("112233");
             }
@@ -103,6 +109,7 @@ public class McpToolsTests : McpTestBase
         {
             await Assert.That(totals.GetProperty("moneyOut").GetDecimal()).IsEqualTo(30m);
             await Assert.That(totals.GetProperty("transactions").GetInt32()).IsEqualTo(1);
+
             await Assert.That(totals.GetProperty("onAccounts")[0].GetString())
                 .IsEqualTo("Everyday account (Example Bank)");
         }
@@ -129,6 +136,7 @@ public class McpToolsTests : McpTestBase
     {
         CallToolResult result =
             await _client.CallToolAsync(tool, arguments, cancellationToken: CancellationToken);
+
         return JsonSerializer.Deserialize<JsonElement>(result.Content.OfType<TextContentBlock>().Single().Text);
     }
 
@@ -139,7 +147,9 @@ public class McpToolsTests : McpTestBase
     {
         BankAccount account = new(userId, connectionId, $"acc-{Guid.NewGuid():N}", "TRANSACTION", "Everyday account",
             "GBP");
+
         account.UpdateIdentifier(AccountIdentifier.Create("11-22-33", "12345678", null));
+
         return account;
     }
 

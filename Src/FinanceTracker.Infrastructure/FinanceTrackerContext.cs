@@ -413,6 +413,7 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     {
         Version? version = this.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()
             ?.ApplicationServiceProvider?.GetService<IOptions<IdentityOptions>>()?.Value.Stores.SchemaVersion;
+
         if (version != IdentitySchemaVersion)
         {
             throw new InvalidOperationException(
@@ -430,6 +431,7 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     {
         DbContextOptionsBuilder<FinanceTrackerContext> builder =
             new DbContextOptionsBuilder<FinanceTrackerContext>().UseIdentitySchema();
+
         builder.UseNpgsql("DesignTimeConnectionString", npgsqlDbContextOptionsBuilder =>
         {
             npgsqlDbContextOptionsBuilder.MigrationsAssembly("FinanceTracker.Infrastructure.Migrations");

@@ -13,7 +13,8 @@
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
                 Put each one in needs, wants or savings, and this shows how your money in is shared out.
             </MudText>
-            <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary" EndIcon="@Icons.Material.Outlined.ArrowForward"
+            <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary"
+                       EndIcon="@Icons.Material.Outlined.ArrowForward"
                        Href="/Classifications">Group your tags
             </MudButton>
         </div>
@@ -198,11 +199,13 @@ else if (Latest is { } latest)
         ApexChartOptions<TagGroupReportMonth> options = ChartDefaults.Create<TagGroupReportMonth>(IsDarkMode);
         options.Chart.Stacked = true;
         options.Colors = ChartDefaults.Groups(IsDarkMode);
+
         // Square, so each month's parts meet cleanly
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { ColumnWidth = "60%" }
         };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(Report.Months.Count, MaxAxisLabels),
@@ -222,6 +225,7 @@ else if (Latest is { } latest)
                 }
             }
         ];
+
         return options;
     }
 

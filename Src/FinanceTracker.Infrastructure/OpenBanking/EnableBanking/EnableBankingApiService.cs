@@ -114,9 +114,11 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
 
         List<EnableBankingTransaction> transactions = [];
         string? continuationKey = null;
+
         for (int page = 0; page < MaxTransactionPages; page++)
         {
             string pagePath = path;
+
             if (continuationKey is not null)
             {
                 pagePath += $"&continuation_key={Uri.EscapeDataString(continuationKey)}";
@@ -124,6 +126,7 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
 
             EnableBankingTransactionPage result =
                 await GetAsync<EnableBankingTransactionPage>(pagePath, "transactions", cancellationToken);
+
             transactions.AddRange(result.Transactions);
 
             if (string.IsNullOrEmpty(result.ContinuationKey) || result.ContinuationKey == continuationKey)
@@ -151,6 +154,7 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
     public async Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken)
     {
         using HttpClient httpClient = BuildHttpClient();
+
         using HttpResponseMessage response =
             await httpClient.DeleteAsync($"sessions/{Uri.EscapeDataString(sessionId)}", cancellationToken);
 
@@ -185,6 +189,7 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
         CancellationToken cancellationToken)
     {
         using HttpClient httpClient = BuildHttpClient();
+
         using HttpResponseMessage response =
             await httpClient.PostAsJsonAsync(path, body, SerializerOptions, cancellationToken);
 
@@ -214,6 +219,7 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
     {
         HttpClient httpClient = _httpClientFactory.CreateClient(HttpClientName);
         httpClient.BaseAddress = _enableBankingConfiguration.BaseUrl;
+
         httpClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", _enableBankingApplicationToken.Current());
 
@@ -237,6 +243,7 @@ public sealed class EnableBankingApiService : IEnableBankingApiService
 
         string reason = $"{(int)response.StatusCode} {response.ReasonPhrase}";
         EnableBankingError? error = await ReadErrorAsync(response, cancellationToken);
+
         if (!string.IsNullOrWhiteSpace(error?.Error))
         {
             reason += $", {error.Error}";

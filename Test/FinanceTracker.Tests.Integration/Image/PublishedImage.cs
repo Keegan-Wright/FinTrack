@@ -19,6 +19,7 @@ public static class PublishedImage
     private static Uri? AddressFromEnvironment()
     {
         string? value = Environment.GetEnvironmentVariable(AddressVariable);
+
         if (string.IsNullOrWhiteSpace(value))
         {
             return null;

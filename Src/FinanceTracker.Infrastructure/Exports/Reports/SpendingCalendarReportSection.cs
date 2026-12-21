@@ -28,6 +28,7 @@ internal sealed class SpendingCalendarReportSection(SpendingCalendar calendar) :
     public void Compose(IContainer container)
     {
         HeatmapScale scale = new(calendar.Days.Select(static x => x.Spent));
+
         container.Component(new PdfSection("Spending by day", "Darker days are the ones you spent more on",
             x => ComposeCalendar(x, scale)));
     }
@@ -132,6 +133,7 @@ internal sealed class SpendingCalendarReportSection(SpendingCalendar calendar) :
         List<DateOnly> months = [];
         DateOnly month = new(calendar.To.Year, calendar.To.Month, 1);
         DateOnly first = new(calendar.From.Year, calendar.From.Month, 1);
+
         while (month >= first)
         {
             months.Add(month);

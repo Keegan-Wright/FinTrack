@@ -26,7 +26,7 @@ public class Classification
     public string? SharedBy { get; init; }
 
     /// <summary>
-    /// Whether the user can rename it: their own, or shared with them with changes allowed. Only its owner deletes it.
+    /// Whether the user can rename it. Their own, or shared with them with changes allowed. Only its owner deletes it.
     /// </summary>
     [Description("Whether the user can rename the classification")]
     public bool CanChange { get; init; } = true;

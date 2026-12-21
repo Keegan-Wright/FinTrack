@@ -10,8 +10,8 @@ namespace FinanceTracker.Tests.Integration.Notifications;
 
 /// <summary>
 /// The scheduled consent check, run now, telling a user their bank's access is about to end. Under the bell, by email
-/// to the mail catcher and pushed to their device, linking to where they renew it. Not alongside the background sync tests either, which
-/// run the same job, as only one run of it can go at once.
+/// to the mail catcher and pushed to their device, linking to where they renew it. Not alongside the background sync
+/// tests either, which run the same job, as only one run of it can go at once.
 /// </summary>
 [NotInParallel([JobNames.MonitorTokens, nameof(OpenBanking.BackgroundSyncTests)])]
 public class ConsentNoticeTests : IntegrationTestBase
@@ -21,9 +21,11 @@ public class ConsentNoticeTests : IntegrationTestBase
     {
         // Arrange, consent that ends in 3 days
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank"))
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("bank", DateTime.UtcNow.AddDays(3)));
+
         SignedInUser admin = await RegisterAdminAsync();
 
         // Act
@@ -31,6 +33,7 @@ public class ConsentNoticeTests : IntegrationTestBase
 
         // Assert, under the bell
         Notification notification = await WaitForNotificationAsync(user);
+
         using (Assert.Multiple())
         {
             await Assert.That(notification.Kind).IsEqualTo(NotificationKind.ConsentEndingSoon);
@@ -41,7 +44,9 @@ public class ConsentNoticeTests : IntegrationTestBase
         // Assert, and by email, linking back to the app
         IReadOnlyList<CaughtMail> mail = await App.Mail.WaitForAsync($"{user.Username}@fintrack.test",
             notification.Title, CancellationToken);
+
         CaughtMail email = mail.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(email.Subject).IsEqualTo(notification.Title);
@@ -60,14 +65,17 @@ public class ConsentNoticeTests : IntegrationTestBase
         using WebhookCatcher pushService = new(System.Net.HttpStatusCode.Created);
         using WebPushTestBrowser browser = new();
         SignedInUser user = await RegisterUserAsync();
+
         await ApiFor(user).Get<IPushService>().AddDeviceAsync(new AddPushDevice
         {
             Endpoint = pushService.Url.ToString(), PublicKey = browser.PublicKeyText,
             AuthSecret = browser.AuthSecretText, Name = "Chrome on Android"
         }, CancellationToken);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank"))
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("bank", DateTime.UtcNow.AddDays(3)));
+
         SignedInUser admin = await RegisterAdminAsync();
 
         // Act
@@ -77,6 +85,7 @@ public class ConsentNoticeTests : IntegrationTestBase
         CaughtPost post = await pushService.NextAsync(CancellationToken);
         using System.Text.Json.JsonDocument message = System.Text.Json.JsonDocument.Parse(browser.Decrypt(post.Body));
         Notification notification = await WaitForNotificationAsync(user);
+
         using (Assert.Multiple())
         {
             await Assert.That(message.RootElement.GetProperty("title").GetString()).IsEqualTo(notification.Title);
@@ -90,9 +99,11 @@ public class ConsentNoticeTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank"))
             .Do(s => s.BankConnectionScenario.WithConsentExpiresAt("bank", DateTime.UtcNow.AddDays(3)));
+
         SignedInUser admin = await RegisterAdminAsync();
         IAutomationService automation = ApiFor(admin).Get<IAutomationService>();
         await automation.RunNowAsync(JobNames.MonitorTokens, CancellationToken);
@@ -111,10 +122,12 @@ public class ConsentNoticeTests : IntegrationTestBase
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
         INotificationsService notifications = ApiFor(user).Get<INotificationsService>();
+
         while (true)
         {
             List<Notification> raised = await notifications.GetNotificationsAsync(50, timeout.Token)
                 .ToListAsync(timeout.Token);
+
             if (raised.Count > 0)
             {
                 return raised.Single();
@@ -129,6 +142,7 @@ public class ConsentNoticeTests : IntegrationTestBase
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
+
         while (true)
         {
             try

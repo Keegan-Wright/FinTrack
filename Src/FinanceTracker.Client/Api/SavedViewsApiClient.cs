@@ -30,7 +30,9 @@ public sealed class SavedViewsApiClient : ISavedViewsService
     {
         using HttpResponseMessage response =
             await _http.PostAsJsonAsync(ApiRoutes.SavedViews, view, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavedView, view.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavedView>(cancellationToken);
     }
 
@@ -40,7 +42,9 @@ public sealed class SavedViewsApiClient : ISavedViewsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.SavedViews}/{id}", view, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavedView, view.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavedView>(cancellationToken);
     }
 
@@ -53,7 +57,9 @@ public sealed class SavedViewsApiClient : ISavedViewsService
     {
         using HttpResponseMessage response = await SendPinAsync($"{ApiRoutes.SavedViews}/{id}/pin", pinned,
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavedView>(cancellationToken);
     }
 

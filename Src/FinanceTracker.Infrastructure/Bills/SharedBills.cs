@@ -25,17 +25,20 @@ internal static class SharedBills
         AccountsInView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         List<VisibleItem<DomainBill>> chosen = await SharedChosenItems.ForAsync(context, context.Bills, userId,
             ShareItemType.Bill, view.IsJustMe, cancellationToken);
 
         // Paid from an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;
+
         List<DomainBill> followingAccounts = await context.Bills.AsNoTracking()
             .Where(x => x.UserId != userId && sharedAccounts.Contains(x.AccountId))
             .ToListAsync(cancellationToken);
 
         List<VisibleItem<DomainBill>> bills = await SharedChosenItems.WithFollowingAsync(context, chosen,
             followingAccounts, static x => x.AccountId, view, cancellationToken);
+
         return bills.Where(x => !x.IsOwn || !StandsInForIt(x.Item, view, followingAccounts)).ToList();
     }
 
@@ -52,6 +55,7 @@ internal static class SharedBills
     {
         ArgumentNullException.ThrowIfNull(context);
         List<Guid> billIds = bills.Select(static x => x.Item.Id).ToList();
+
         return await context.BankTransactions.AsNoTracking()
             .Where(x => x.BillPayment != null && x.BillPayment.BillId != null &&
                         billIds.Contains(x.BillPayment.BillId.Value))
@@ -59,9 +63,9 @@ internal static class SharedBills
     }
 
     /// <summary>
-    /// Whether <paramref name="own"/> is on the user's hidden copy of a merged joint account, and the shown copy has the
-    /// same bill, which stands for both. Each copy's bills come from its own connection, so the same standing order or
-    /// direct debit is a bill on each.
+    /// Whether <paramref name="own"/> is on the user's hidden copy of a merged joint account, and the shown copy has
+    /// the same bill, which stands for both. Each copy's bills come from its own connection, so the same standing order
+    /// or direct debit is a bill on each.
     /// </summary>
     /// <param name="own">The user's bill.</param>
     /// <param name="view">The accounts the user sees.</param>
@@ -79,7 +83,7 @@ internal static class SharedBills
     }
 
     /// <summary>
-    /// Whether two copies' bills are one bill: from the same kind of source, to the same payee, as often.
+    /// Whether two copies' bills are one bill. From the same kind of source, to the same payee, as often.
     /// </summary>
     /// <param name="first">One copy's bill.</param>
     /// <param name="second">The other copy's bill.</param>

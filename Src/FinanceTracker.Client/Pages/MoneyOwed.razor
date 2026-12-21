@@ -81,6 +81,7 @@
         get
         {
             int waiting = Waiting.Count;
+
             if (_loading || waiting == 0)
             {
                 return "Money you expect back for payments";
@@ -133,6 +134,7 @@
     private async Task TickOffAsync(OwedMoney owed)
     {
         List<MoneyInChoice> choices;
+
         try
         {
             SetLoadingState(true, "Looking for money in");
@@ -141,6 +143,7 @@
         catch (Exception)
         {
             Snackbar.Add("Couldn't look for money in, try again", Severity.Error);
+
             return;
         }
         finally
@@ -155,6 +158,7 @@
         };
         IDialogReference dialog = await DialogService.ShowAsync<MoneyBackDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -166,6 +170,7 @@
             await MoneyOwedService.TickOffAsync(owed.Id, (TickOffMoneyBack)result.Data!, PageCancellation);
             await LoadAsync();
             string done = "ticked off";
+
             if (owed.BackOn is not null)
             {
                 done = "changed";
@@ -191,6 +196,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {MoneyOwedText.What(owed)}?",
             "FinTrack stops watching for it and you won't be notified about it.", yesText: "Remove",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;

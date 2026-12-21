@@ -7,8 +7,8 @@ namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
 /// Requires a name and at least one tag or account, each once. A monthly budget also needs a limit of 0 or more and a
-/// rollover mode, and a one-off its days and total, see <see cref="OneOffBudgetValidator"/>. Only a one-off can be saved
-/// up for, in an existing goal or a new one, not both.
+/// rollover mode, and a one-off its days and total, see <see cref="OneOffBudgetValidator"/>. Only a one-off can be
+/// saved up for, in an existing goal or a new one, not both.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SaveBudget>>]

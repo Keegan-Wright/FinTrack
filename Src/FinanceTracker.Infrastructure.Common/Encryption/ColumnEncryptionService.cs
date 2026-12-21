@@ -51,6 +51,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
     public string Encrypt<T>(T value)
     {
         string? plainText = PlainText.From(value);
+
         if (string.IsNullOrEmpty(plainText))
         {
             return string.Empty;
@@ -58,6 +59,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
 
         byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
         byte[] payload = new byte[plainBytes.Length + AesGcmPayload.Overhead];
+
         try
         {
             AesGcmPayload.Seal(_encryptionKeys.Current, plainBytes, payload, associatedData: []);
@@ -82,7 +84,9 @@ public class ColumnEncryptionService : IColumnEncryptionService
         }
 
         int separator = cipherText.IndexOf(KeyIdSeparator, StringComparison.Ordinal);
+
         if (separator <= 0 ||
+
             !int.TryParse(cipherText.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture,
                 out int keyId))
         {
@@ -92,6 +96,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
         byte[] key = _encryptionKeys.For(keyId, "value");
 
         byte[] payload;
+
         try
         {
             payload = Convert.FromBase64String(cipherText[(separator + 1)..]);
@@ -102,6 +107,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
         }
 
         byte[] plainBytes = AesGcmPayload.Open(key, payload, associatedData: [], "value");
+
         try
         {
             return FromPlainText<T>(Encoding.UTF8.GetString(plainBytes));
@@ -117,6 +123,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
     {
         ArgumentNullException.ThrowIfNull(value);
         byte[] valueBytes = Encoding.UTF8.GetBytes(value);
+
         try
         {
             return Convert.ToBase64String(HMACSHA256.HashData(_blindIndexKeys.Current, valueBytes));
@@ -132,6 +139,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
     {
         ArgumentNullException.ThrowIfNull(content);
         byte[] tag = HMACSHA256.HashData(_rowIntegrityKeys.Current, content);
+
         return string.Create(CultureInfo.InvariantCulture,
             $"{CurrentKeyId}{KeyIdSeparator}{Convert.ToBase64String(tag)}");
     }
@@ -143,7 +151,9 @@ public class ColumnEncryptionService : IColumnEncryptionService
         ArgumentNullException.ThrowIfNull(content);
 
         int separator = tag.IndexOf(KeyIdSeparator, StringComparison.Ordinal);
+
         if (separator <= 0 ||
+
             !int.TryParse(tag.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out int keyId) ||
             _rowIntegrityKeys.Find(keyId) is not { } key)
         {
@@ -151,6 +161,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
         }
 
         byte[] given;
+
         try
         {
             given = Convert.FromBase64String(tag[(separator + 1)..]);
@@ -171,6 +182,7 @@ public class ColumnEncryptionService : IColumnEncryptionService
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(BitConverter.GetBytes(configuration.CurrentKeyId));
+
         foreach ((int id, byte[] key) in configuration.Keys.OrderBy(static x => x.Key))
         {
             hash.AppendData(BitConverter.GetBytes(id));

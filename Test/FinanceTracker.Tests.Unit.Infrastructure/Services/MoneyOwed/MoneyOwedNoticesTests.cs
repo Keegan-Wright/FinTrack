@@ -28,7 +28,8 @@ public class MoneyOwedNoticesTests : MoneyOwedTestBase
         // Assert
         await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.MoneyBackLate,
             $"money-back-late:{saved.Id:N}", "£30.00 from Sam not back yet", "Money from Sam not back yet",
-            $"For CONCERT TICKETS on {PaidOn:d MMMM}, due back by {PaidOn:d MMMM}. If it came another way, tick it off.",
+            $"For CONCERT TICKETS on {PaidOn:d MMMM}, due back by {PaidOn:d MMMM}. " +
+            "If it came another way, tick it off.",
             MoneyOwedNotices.OwedLink, Arg.Any<CancellationToken>());
     }
 
@@ -48,10 +49,12 @@ public class MoneyOwedNoticesTests : MoneyOwedTestBase
         OwedMoney owed = await new MoneyOwedService(CurrentUserFor(Username), DbContextFactory,
                 NullLogger<MoneyOwedService>.Instance, new FixedTimeProvider(DateTime.UtcNow, TimeZoneInfo.Utc))
             .GetOwedAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(owed.Id).IsEqualTo(saved.Id);
             await Assert.That(owed.BackOn).IsEqualTo(PaidOn);
+
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.MoneyCameBack,
                 $"money-back:{saved.Id:N}", "£60.00 came back", "Money came back",
                 $"For CONCERT TICKETS on {PaidOn:d MMMM}. It came in as CONCERT TICKETS REFUND on {PaidOn:d MMMM}.",

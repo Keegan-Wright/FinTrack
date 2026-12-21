@@ -235,6 +235,7 @@ public class CalendarEventTests
         calendarEvent.SetSavingsTarget(100m);
         calendarEvent.LinkSavingsGoal(goal);
         calendarEvent.SetRollsGoalOn(true);
+
         return calendarEvent;
     }
 

@@ -54,7 +54,9 @@ public class AssetTests
         using (Assert.Multiple())
         {
             await Assert.That(asset.Values.Select(static x => x.On)).IsEquivalentTo(
-                [Added, new DateOnly(2026, 9, 1), new DateOnly(2026, 11, 2)], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+                [Added, new DateOnly(2026, 9, 1), new DateOnly(2026, 11, 2)],
+                    TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(asset.Latest).IsEqualTo(new AssetValue(new DateOnly(2026, 11, 2), 260_000m));
         }
     }
@@ -99,6 +101,7 @@ public class AssetTests
         // Arrange
         Asset asset = Home();
         asset.SetValue(new DateOnly(2026, 10, 1), 260_000m);
+
         AssetMovement[] movements =
         [
             new(new DateOnly(2026, 7, 1), 5_000m),

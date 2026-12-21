@@ -55,6 +55,7 @@ public sealed class AiTools : IAiTools
     private static List<AiToolMethod> FindMethods()
     {
         List<AiToolMethod> methods = [];
+
         foreach (Type type in typeof(AiTools).Assembly.GetTypes())
         {
             foreach (MethodInfo method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
@@ -80,6 +81,7 @@ public sealed class AiTools : IAiTools
             Name = tool.Name,
             SerializerOptions = SerializerOptions
         };
+
         return new CheckedFunction(AIFunctionFactory.Create(tool.Method,
             arguments => CreateTarget(tool.Type, arguments.Services), options));
     }
@@ -92,6 +94,7 @@ public sealed class AiTools : IAiTools
         JsonSerializerOptions options = new(AIJsonUtilities.DefaultOptions);
         options.Converters.Add(new JsonStringEnumConverter());
         options.MakeReadOnly();
+
         return options;
     }
 }

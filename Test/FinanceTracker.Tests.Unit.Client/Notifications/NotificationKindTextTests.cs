@@ -17,6 +17,7 @@ public class NotificationKindTextTests
             foreach (NotificationKind kind in NotificationKindText.All)
             {
                 await Assert.That(NotificationKindText.Label(kind)).IsNotEqualTo(kind.ToString());
+
                 await Assert.That(NotificationKindText.Icon(kind)).IsNotEqualTo(Icons.Material.Outlined.Notifications)
                     .Because(kind.ToString());
             }

@@ -16,6 +16,7 @@ internal sealed class RefusingHubHandler : HttpMessageHandler
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _tries);
+
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
     }
 }

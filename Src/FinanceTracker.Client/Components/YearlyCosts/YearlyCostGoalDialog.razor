@@ -84,6 +84,7 @@
     private Task<SaveYearlyCostGoal?> BuildResponseModel()
     {
         SaveYearlyCostGoal response = new() { CreateSavingsGoal = _goal == NewGoal };
+
         if (Guid.TryParse(_goal, out Guid goalId))
         {
             response.SavingsGoalId = goalId;

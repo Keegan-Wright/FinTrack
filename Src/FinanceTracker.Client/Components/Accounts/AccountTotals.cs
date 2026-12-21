@@ -19,6 +19,7 @@ internal static class AccountTotals
     public static string Text(IEnumerable<AccountAndTransactions> accounts)
     {
         List<AccountAndTransactions> all = accounts.ToList();
+
         List<AccountAndTransactions> inApps =
             all.Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture)).ToList();
 

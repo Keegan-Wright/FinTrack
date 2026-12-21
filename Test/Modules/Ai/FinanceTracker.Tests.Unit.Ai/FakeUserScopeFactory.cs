@@ -23,6 +23,7 @@ public sealed class FakeUserScopeFactory : IUserScopeFactory, IDisposable
         services.AddSingleton(Readers.GetValueOrDefault(userId) ?? Substitute.For<IReceiptReader>());
         ServiceProvider provider = services.BuildServiceProvider();
         _providers.Add(provider);
+
         return provider.CreateAsyncScope();
     }
 

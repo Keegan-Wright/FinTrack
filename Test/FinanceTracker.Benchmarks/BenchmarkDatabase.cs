@@ -46,6 +46,7 @@ public sealed class BenchmarkDatabase : IAsyncDisposable
 
         IDbContextFactory<FinanceTrackerContext> contexts =
             new BenchmarkContextFactory(container.GetConnectionString());
+
         await using (FinanceTrackerContext context = await contexts.CreateDbContextAsync(cancellationToken))
         {
             await context.Database.MigrateAsync(cancellationToken);
@@ -54,6 +55,7 @@ public sealed class BenchmarkDatabase : IAsyncDisposable
         TestingScenario scenario = new(contexts, cancellationToken);
         await scenario.Do(s => s.UserScenario.WithUser(Username));
         await PerformanceUser.SeedAsync(scenario, Username, DateTime.UtcNow, contexts);
+
         return new BenchmarkDatabase(container, scenario.UserMappings[Username]);
     }
 

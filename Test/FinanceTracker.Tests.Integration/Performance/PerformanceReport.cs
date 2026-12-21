@@ -13,16 +13,20 @@ public static class PerformanceReport
     {
         StringBuilder report = new();
         report.AppendLine("# Performance").AppendLine();
+
         string browserApp = image is null
             ? "Pages on the app the tests build."
             : $"Pages on the image {image}.";
+
         report.AppendLine(CultureInfo.InvariantCulture,
             $"{transactions:N0} made up transactions over three years. Each timed {runs} times after a warm up. " +
             $"Pages in Chromium with its CPU {slowdown} times slower, each a full load with the app cached. " +
             $"{browserApp}");
+
         report.AppendLine();
         report.AppendLine("| Page | What | Median | Slowest | Size |");
         report.AppendLine("|---|---|---|---|---|");
+
         foreach (IGrouping<string, PerformanceResult> group in results.GroupBy(static x => x.Group))
         {
             foreach (PerformanceResult result in group.OrderByDescending(static x => x.Median))
@@ -34,11 +38,14 @@ public static class PerformanceReport
         }
 
         report.AppendLine();
+
         report.AppendLine("Pages, each from when the browser asked for it. Shown is the server's page painted, " +
                           "interactive is the app running in the browser, loaded is nothing left loading.");
+
         report.AppendLine();
         report.AppendLine("| Page | Shown | Interactive | Loaded | Slowest loaded |");
         report.AppendLine("|---|---|---|---|---|");
+
         foreach (PageTiming page in pages.OrderByDescending(static x => x.Loaded))
         {
             report.AppendLine(CultureInfo.InvariantCulture,
@@ -53,6 +60,7 @@ public static class PerformanceReport
             report.AppendLine();
             report.AppendLine("| Script | Time |");
             report.AppendLine("|---|---|");
+
             foreach (KeyValuePair<string, TimeSpan> script in profile.ByScript.Take(12))
             {
                 report.AppendLine(CultureInfo.InvariantCulture, $"| {script.Key} | {Milliseconds(script.Value)} |");

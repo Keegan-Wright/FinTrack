@@ -44,8 +44,10 @@ public class PasskeyFlowTests : UiTestBase
 
         // Assert
         await page.WaitForURLAsync(url => !url.Contains("/Account/", StringComparison.OrdinalIgnoreCase));
+
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.PasskeyAddedSubject, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(page.Url).DoesNotContain("LoginWith2fa");
@@ -90,16 +92,20 @@ public class PasskeyFlowTests : UiTestBase
 
         // Assert, the column as it's stored
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string stored = await context.Database
             .SqlQuery<string>($"""
                 SELECT "Data"::text AS "Value" FROM "AspNetUserPasskeys" WHERE "UserId" = {user.UserId}
                 """)
             .SingleAsync(CancellationToken);
+
         using JsonDocument data = JsonDocument.Parse(stored);
         string[] encrypted = ["Name", "PublicKey", "AttestationObject", "ClientDataJson"];
+
         using (Assert.Multiple())
         {
             await Assert.That(stored).DoesNotContain(PasskeyName);
+
             foreach (string field in encrypted)
             {
                 // Stored as {keyId}:{ciphertext}, as every encrypted column is
@@ -149,8 +155,10 @@ public class PasskeyFlowTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.GetByText("That passkey didn't work")).ToBeVisibleAsync();
+
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.PasskeyRemovedSubject, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(removed).IsTrue();
@@ -180,6 +188,7 @@ public class PasskeyFlowTests : UiTestBase
     {
         IProfileService profile = ApiFor(user).Get<IProfileService>();
         string key = (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
+
         await profile.EnableAuthenticatorAsync(new EnableAuthenticator
         {
             Code = AuthenticatorApp.Code(key), Password = SignedInUser.DefaultPassword

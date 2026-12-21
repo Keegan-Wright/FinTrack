@@ -9,7 +9,7 @@
             <div class="ft-list__main">
                 <MudText Typo="Typo.body2">@budget.Name</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @BillText.Day(budget.StartsOn, Today) – @BillText.Day(budget.EndsOn, Today) · @ReviewWording.OneOffSpent(budget)
+                    @Caption(budget)
                 </MudText>
             </div>
             <MudText Typo="Typo.body2" Class="@(budget.Left < 0 ? "ft-money ft-money--out" : "ft-money")">
@@ -30,5 +30,13 @@
     /// Today where the user is, as days in another year say which.
     /// </summary>
     [Parameter] [EditorRequired] public required DateOnly Today { get; set; }
+
+    /// <summary>
+    /// When <paramref name="budget"/> ran and how much of it was spent.
+    /// </summary>
+    /// <param name="budget">The budget.</param>
+    private string Caption(ReviewOneOffBudget budget) =>
+        $"{BillText.Day(budget.StartsOn, Today)} – {BillText.Day(budget.EndsOn, Today)} · " +
+        ReviewWording.OneOffSpent(budget);
 
 }

@@ -53,6 +53,7 @@ public sealed class ForecastNotices : ServiceBase<ForecastNotices>, ISyncNotices
         CashFlowForecast forecast = await _forecastService.GetForecastAsync(cancellationToken);
 
         DateTime? wentBelowAt = await RecordAsync(forecast, cancellationToken);
+
         if (wentBelowAt is not { } since || forecast.FirstBelowZeroOn is not { } firstBelow)
         {
             return;
@@ -83,6 +84,7 @@ public sealed class ForecastNotices : ServiceBase<ForecastNotices>, ISyncNotices
 
         // Nothing to record for a user with no settings whose forecast is fine
         bool hasSettings = await context.ForecastSettings.OwnedBy(UserId).AnyAsync(cancellationToken);
+
         if (!hasSettings && !forecast.GoesBelowZero)
         {
             return null;
@@ -103,8 +105,10 @@ public sealed class ForecastNotices : ServiceBase<ForecastNotices>, ISyncNotices
     private static string Message(CashFlowForecast forecast)
     {
         string amount = NoticeText.Money(forecast.LowestSpendableBalance);
+
         string lowest =
             $"Your spending accounts are forecast to be at {amount} on {NoticeText.Day(forecast.LowestSpendableOn)}";
+
         if (forecast.NextPayday is { } payday)
         {
             return $"{lowest}, before payday on {NoticeText.Day(payday)}.";

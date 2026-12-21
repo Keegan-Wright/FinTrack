@@ -46,6 +46,7 @@ public static class WebhookAddresses
         ArgumentNullException.ThrowIfNull(address);
 
         IPAddress judged = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+
         return !NotPublic.Any(x => x.BaseAddress.AddressFamily == judged.AddressFamily && x.Contains(judged));
     }
 
@@ -57,11 +58,12 @@ public static class WebhookAddresses
     public static bool IsAllowed(IPAddress address, WebhookSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
         return settings.AllowPrivateAddresses || IsPublic(address);
     }
 
     /// <summary>
-    /// Why <paramref name="url"/> won't be posted to, as far as can be told without looking its name up: an address
+    /// Why <paramref name="url"/> won't be posted to, as far as can be told without looking its name up. An address
     /// written as a private IP, or this machine by name. Null when it may be.
     /// </summary>
     /// <param name="url">The webhook's address.</param>

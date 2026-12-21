@@ -13,6 +13,7 @@ internal sealed class AnsweringHandler(HttpStatusCode status) : HttpMessageHandl
         CancellationToken cancellationToken)
     {
         HttpResponseMessage response = new(status);
+
         foreach ((string name, string value) in Headers)
         {
             response.Headers.Add(name, value);

@@ -26,7 +26,8 @@
                                   HelperText="What they take home each month"
                                   Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
                                   For="@(() => _model.MonthlyIncome)"
-                                  Validation="@(Validator.ValidateValue(_model, nameof(AddHouseholdMember.MonthlyIncome)))"
+                                  Validation="@(Validator.ValidateValue(_model,
+                                                                        nameof(AddHouseholdMember.MonthlyIncome)))"
                                   Immediate="true"></MudTextField>
                 </MudItem>
             </MudGrid>
@@ -73,6 +74,7 @@
     private async Task<AddHouseholdMember?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid) return null;
 
         return _model;

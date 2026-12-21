@@ -14,6 +14,7 @@ internal static class ToolLabel
     public static string For(string tool)
     {
         string what = tool;
+
         foreach (string verb in Verbs)
         {
             if (what.StartsWith(verb, StringComparison.Ordinal))

@@ -142,6 +142,7 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
 
         DateOnly from = chosen.Min(x => rows[x].Date);
         DateOnly to = chosen.Max(x => rows[x].Date);
+
         TransactionImport import = TransactionImport.Record(account, fileName, from, to, chosen.Count,
             ReadAs(matched));
 

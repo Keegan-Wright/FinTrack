@@ -94,6 +94,7 @@ public sealed class ReportNode
     public bool IsSameAs(ReportNode other)
     {
         ArgumentNullException.ThrowIfNull(other);
+
         return AccountId == other.AccountId && string.Equals(Title, other.Title, StringComparison.Ordinal);
     }
 

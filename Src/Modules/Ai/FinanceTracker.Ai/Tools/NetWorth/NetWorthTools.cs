@@ -44,7 +44,8 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
         "and since its history starts, and its value at the end of each month. Accounts in another currency " +
         "aren't counted, they're listed apart in theirs.")]
     public async Task<NetWorthSummary> GetNetWorthAsync(
-        [Description("The first day of monthly values, as yyyy-MM-dd. Leave out for all of them.")] DateOnly? from = null,
+        [Description("The first day of monthly values, as yyyy-MM-dd. Leave out for all of them.")] DateOnly? from =
+            null,
         CancellationToken cancellationToken = default)
     {
         // All of it whatever was asked for, to know where the history really starts
@@ -52,10 +53,13 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
         List<NetWorthPoint> points = history.Points.OrderBy(static x => x.Date).ToList();
         List<NetWorthMonth> months = MonthEnds(points);
         NetWorthMonth? now = months.Count > 0 ? months[^1] : null;
+
         List<NetWorthPart> parts = history.Breakdown
             .Select(static x => new NetWorthPart(x.Name, x.Kind, x.Amount))
             .ToList();
+
         List<NetWorthMonth> asked = months.Where(x => from is null || x.Date >= from).ToList();
+
         return new NetWorthSummary(now, history.ChangeThisMonth, history.ChangeThisYear,
             points.FirstOrDefault()?.Date, ChangeSinceStart(points), NoteFor(history, points), parts,
             asked.TakeLast(MostMonths).ToList(), pageLinks.For(ToolLinks.NetWorth))
@@ -107,6 +111,7 @@ public sealed class NetWorthTools(INetWorthService netWorthService, PageLinks pa
     private static List<NetWorthMonth> MonthEnds(List<NetWorthPoint> points)
     {
         List<NetWorthMonth> months = [];
+
         foreach (IGrouping<(int Year, int Month), NetWorthPoint> month in points
             .GroupBy(static x => (x.Date.Year, x.Date.Month)))
         {

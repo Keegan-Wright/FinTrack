@@ -30,9 +30,11 @@ public sealed class ConversationService(ICurrentUser currentUser,
 
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await FindAsync(context, conversationId.Value, cancellationToken);
+
         List<MessageEntity> messages = await Messages(context, conversationId.Value).AsNoTracking()
             .OrderBy(x => x.Position)
             .ToListAsync(cancellationToken);
+
         return ChatTurn.From(messages);
     }
 
@@ -43,6 +45,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         ConversationEntity conversation;
+
         if (conversationId is { } id)
         {
             conversation = await FindAsync(context, id, cancellationToken);
@@ -59,12 +62,14 @@ public sealed class ConversationService(ICurrentUser currentUser,
                 Think = think,
                 UpdatedAt = now
             };
+
             context.Conversations.Add(conversation);
         }
 
         int position = await NextPositionAsync(context, conversation.Id, cancellationToken);
         context.Messages.Add(Message(conversation.Id, position, question, now));
         await context.SaveChangesAsync(cancellationToken);
+
         return AiConversationService.ToSummary(conversation);
     }
 
@@ -73,6 +78,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
         AiAnswerState state, AiAnswerStats stats, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         if (!await context.Conversations.AnyAsync(
                 x => x.UserId == currentUser.UserId && x.Id == conversationId, cancellationToken))
         {
@@ -80,6 +86,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
         }
 
         int position = await NextPositionAsync(context, conversationId, cancellationToken);
+
         foreach (ChatMessage message in answer)
         {
             context.Messages.Add(Message(conversationId, position, message, stats.EndedAt));
@@ -101,6 +108,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
             TokensRead = stats.TokensRead,
             TokensWritten = stats.TokensWritten
         });
+
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -111,6 +119,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
     private static string TitleFrom(string question)
     {
         string title = question.ReplaceLineEndings(" ").Trim();
+
         if (title.Length <= TitleFromQuestionLength)
         {
             return title;
@@ -151,6 +160,7 @@ public sealed class ConversationService(ICurrentUser currentUser,
     {
         int? last = await Messages(context, conversationId)
             .MaxAsync(x => (int?)x.Position, cancellationToken);
+
         if (last is null)
         {
             return 0;

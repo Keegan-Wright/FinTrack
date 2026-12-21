@@ -1,7 +1,7 @@
 @page "/HouseholdMembers"
-@* The people in the user's household and their incomes, the current user themselves first, and how to recognise money moved
-   to or from the others. A member can be marked as someone the user is linked with, taking their name. The user's own
-   income follows their pay, or is what they give. *@
+@* The people in the user's household and their incomes, the current user themselves first, and how to recognise money
+   moved to or from the others. A member can be marked as someone the user is linked with, taking their name. The user's
+   own income follows their pay, or is what they give. *@
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.HouseholdMember
@@ -83,14 +83,18 @@
                             @if (member.LinkedUsername is { } linkedAs)
                             {
                                 <MenuAction Icon="@Icons.Material.Outlined.LinkOff"
-                                             OnClick="@(() => LinkAsync(member, null))">@($"Not @{linkedAs} any more")</MenuAction>
+                                             OnClick="@(() => LinkAsync(member, null))">
+                                    @($"Not @{linkedAs} any more")
+                                </MenuAction>
                             }
                             else
                             {
                                 @foreach (UserLink person in LinkablePeople)
                                 {
                                     <MenuAction Icon="@Icons.Material.Outlined.Link"
-                                                 OnClick="@(() => LinkAsync(member, person))">@($"This is {person.Name}")</MenuAction>
+                                                 OnClick="@(() => LinkAsync(member, person))">
+                                        @($"This is {person.Name}")
+                                    </MenuAction>
                                 }
                             }
                             <MenuAction Icon="@Icons.Material.Outlined.Delete"
@@ -160,6 +164,7 @@
         get
         {
             decimal monthly = Members?.Sum(static x => x.MonthlyIncome ?? 0) ?? 0;
+
             return $"{CurrencyFormatter.Format(monthly)} a month combined";
         }
     }
@@ -205,6 +210,7 @@
     internal static string RecognitionSummary(HouseholdMember member)
     {
         List<string> parts = [];
+
         if (member.PayeeNames.Count > 0)
         {
             parts.Add(member.PayeeNames.Count == 1 ? "1 name" : $"{member.PayeeNames.Count} names");
@@ -231,8 +237,10 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Members = await LoadOnceAsync(Members, "Loading your household", cancellationToken =>
             HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
         People = await LoadOnceAsync(People, "Loading your household", cancellationToken =>
             SharingService.GetPeopleAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
     }
@@ -245,9 +253,12 @@
         try
         {
             SetLoadingState(true, $"Updating {member.FirstName}");
+
             HouseholdMember saved = await HouseholdMemberService.LinkHouseholdMemberAsync(member.Id,
                 new LinkHouseholdMember { LinkId = person?.Id }, PageCancellation);
+
             Members![Members.IndexOf(member)] = saved;
+
             Snackbar.Add(person is null
                 ? $"{saved.FirstName} is no longer marked as someone you share with"
                 : $"{saved.FirstName} {saved.LastName} is {person.Name}", Severity.Success);
@@ -276,13 +287,16 @@
         var dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
+
             return;
 
         try
         {
             SetLoadingState(true, "Making room at the table");
+
             var householdMember = await HouseholdMemberService.AddHouseholdMemberAsync(
                 (AddHouseholdMember)dialogActionResult.Data!, PageCancellation);
+
             (Members ??= []).Add(householdMember);
             Snackbar.Add($"{householdMember.FirstName} added", Severity.Success);
         }
@@ -309,6 +323,7 @@
         DialogParameters<AddHouseholdMemberDialog> parameters = new() { { x => x.Member, member } };
         IDialogReference dialogRef = await DialogService.ShowAsync<AddHouseholdMemberDialog>(null, parameters);
         DialogResult? result = await dialogRef.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -325,8 +340,10 @@
         try
         {
             SetLoadingState(true, $"Updating {member.FirstName}");
+
             HouseholdMember saved = await HouseholdMemberService.UpdateHouseholdMemberAsync(member.Id, update,
                 PageCancellation);
+
             Members![Members.IndexOf(member)] = saved;
             Snackbar.Add($"{saved.FirstName} updated", Severity.Success);
         }
@@ -353,6 +370,7 @@
         DialogParameters<YourIncomeDialog> parameters = new() { { x => x.You, you } };
         IDialogReference dialogRef = await DialogService.ShowAsync<YourIncomeDialog>(null, parameters);
         DialogResult? result = await dialogRef.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -361,8 +379,10 @@
         try
         {
             SetLoadingState(true, "Updating your income");
+
             HouseholdMember saved = await HouseholdMemberService.UpdateOwnIncomeAsync(
                 (UpdateOwnIncome)result.Data!, PageCancellation);
+
             Members![Members.IndexOf(you)] = saved;
             Snackbar.Add("Your income is updated", Severity.Success);
         }
@@ -386,6 +406,7 @@
             "Their income leaves your household income. Money to or from them is no longer recognised, so it counts " +
             "as income or spending again, or goes back to review.",
             yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -419,20 +440,24 @@
         var dialogActionResult = await dialogRef.Result;
 
         if (dialogActionResult is null || dialogActionResult.Canceled)
+
             return;
 
         try
         {
             SetLoadingState(true, $"Looking for {member.FirstName}'s payments");
+
             HouseholdMemberRecognitionSaved saved = await HouseholdMemberService.UpdateRecognitionAsync(member.Id,
                 (UpdateHouseholdMemberRecognition)dialogActionResult.Data!, PageCancellation);
 
             Members![Members.IndexOf(member)] = saved.Member;
+
             Snackbar.Add(saved.RecognisedTransactions switch
             {
                 0 => $"Saved, none of your payments are {member.FirstName}'s yet",
                 1 => $"Saved, 1 payment is {member.FirstName}'s and no longer counts as income or spending",
-                var count => $"Saved, {count} payments are {member.FirstName}'s and no longer count as income or spending"
+                var count =>
+                    $"Saved, {count} payments are {member.FirstName}'s and no longer count as income or spending"
             }, Severity.Success);
         }
         catch (Exception)

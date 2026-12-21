@@ -37,7 +37,8 @@ public class PageLinksTests
     }
 
     [Test]
-    [Arguments("https://fintrack.example.test/Reports/tags#from=2026-05-01&tag=A", "/Reports/tags#from=2026-05-01&tag=A")]
+    [Arguments("https://fintrack.example.test/Reports/tags#from=2026-05-01&tag=A",
+        "/Reports/tags#from=2026-05-01&tag=A")]
     [Arguments("/Bills?month=2026-05", "/Bills?month=2026-05")]
     [Arguments("/Debts", "/Debts")]
     [Arguments("https://fintrack.example.test/", "/")]
@@ -50,6 +51,7 @@ public class PageLinksTests
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [PageLinks.PublicUrlVariable] = publicUrl })
             .Build();
+
         return new PageLinks(configuration);
     }
 }

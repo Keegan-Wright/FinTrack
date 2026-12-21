@@ -32,11 +32,14 @@ public class BackupFailureListenerTests
         // Assert, recorded after the retry, not the first attempt
         int attemptsWhenRecorded = await recorded.Task.WaitAsync(TestTimeouts.Wait);
         await scheduler.Shutdown(waitForJobsToComplete: true);
+
         using (Assert.Multiple())
         {
             await Assert.That(attemptsWhenRecorded).IsEqualTo(2);
+
             await _backupHealthService.Received(1).RecordFailureAsync("The backup failed. The disk is full",
                 Arg.Any<CancellationToken>());
+
             await _syncNotifier.Received(1).JobChangedAsync(JobNames.Backup);
         }
     }
@@ -61,11 +64,13 @@ public class BackupFailureListenerTests
     private TaskCompletionSource<int> WhenRecorded()
     {
         TaskCompletionSource<int> recorded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         _backupHealthService.RecordFailureAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             recorded.TrySetResult(_attempts.Count);
             return Task.CompletedTask;
         });
+
         return recorded;
     }
 
@@ -80,6 +85,7 @@ public class BackupFailureListenerTests
         services.AddSingleton(_syncNotifier);
         services.AddSingleton(_attempts);
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = $"backup-{Guid.NewGuid()}" };
+
         services.AddQuartz(properties, quartz =>
         {
             quartz.AddJob<CountedFailingJob>(static job => job.WithIdentity(JobNames.Backup).StoreDurably());
@@ -89,6 +95,7 @@ public class BackupFailureListenerTests
                 .StartNow()
                 .WithRetryPolicy(retryPolicy));
         });
+
         return services.BuildServiceProvider();
     }
 }

@@ -72,11 +72,14 @@ public class AssetsPageTests : ComponentTestBase
         // Arrange
         _assetsService.AddAssetAsync(Arg.Any<NewAsset>(), Arg.Any<CancellationToken>())
             .Returns(Asset("Home", 250_000m));
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudPopoverProvider>();
         IRenderedComponent<AssetsPage> cut = RenderPage();
+
         Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add an asset")
             .ClickAsync(new());
+
         Field(dialogs, "Name").Input("Home");
         Field(dialogs, "Value").Input("250000");
 
@@ -138,6 +141,7 @@ public class AssetsPageTests : ComponentTestBase
         // Arrange
         Assets(Asset("Home", 250_000m, sharedBy: "Jane Doe"), Asset("Car", 8_000m, sharedBy: "Jane Doe",
             canChange: false));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<AssetsPage> cut = RenderPage();
 
@@ -181,6 +185,7 @@ public class AssetsPageTests : ComponentTestBase
     private IRenderedComponent<AssetsPage> RenderPage()
     {
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+
         return Render<AssetsPage>(p => p.AddCascadingValue(_applicationState));
     }
 }

@@ -48,6 +48,7 @@ public sealed class PaydayAllocationNotices : ServiceBase<PaydayAllocationNotice
     public async Task NotifyAsync(CancellationToken cancellationToken)
     {
         YourPaydayAllocation allocation = await _paydayAllocationService.GetAllocationAsync(cancellationToken);
+
         if (!allocation.IsSetUp || allocation.Payday is not { } payday)
         {
             return;
@@ -60,12 +61,14 @@ public sealed class PaydayAllocationNotices : ServiceBase<PaydayAllocationNotice
         }
 
         int toMove = payday.Lines.Count(static x => x.Progress == AllocationLineProgress.Waiting);
+
         if (toMove == 0)
         {
             return;
         }
 
         string amount = NoticeText.Money(payday.Amount);
+
         await _notifier.NotifyWithAmountsAsync(NotificationKind.PaydayAllocationReady,
             Key(payday.PayDay), $"Payday, {amount} to share out", "Payday, your allocation is ready",
             Message(payday, toMove), PaydayAllocationLink, cancellationToken);
@@ -87,6 +90,7 @@ public sealed class PaydayAllocationNotices : ServiceBase<PaydayAllocationNotice
     {
         string lines = toMove == 1 ? "1 line" : $"{toMove} lines";
         string message = $"The money is in, {lines} to move.";
+
         if (payday.ShortBy > 0)
         {
             message += $" {NoticeText.Money(payday.ShortBy)} short of what the lines ask.";

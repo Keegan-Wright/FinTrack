@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// The dialogs a page opens to add something, on a phone, the smallest screen they have to fit: all of each dialog
+/// The dialogs a page opens to add something, on a phone, the smallest screen they have to fit. All of each dialog
 /// is on the screen, its buttons included, and axe finds nothing in it. The budget dialog is filled in and saved
 /// on each screen in <see cref="BudgetFlowTests"/>.
 /// </summary>

@@ -31,6 +31,7 @@ public class SyncUserOpenBankingDetailsAsync : OpenBankingSyncJob, IJob
     public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         if (!Guid.TryParse(context.MergedJobDataMap.GetString(JobNames.UserIdKey), out Guid userId))
         {
             throw new InvalidOperationException("A user's sync needs the user");

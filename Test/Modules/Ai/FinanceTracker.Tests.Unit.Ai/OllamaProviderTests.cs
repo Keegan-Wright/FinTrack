@@ -149,10 +149,12 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
         {
             await Assert.That(response.Text).IsEqualTo("Hello");
             await Assert.That(_ollama.Requests).Count().IsEqualTo(2);
+
             foreach (string request in _ollama.Requests)
             {
                 using JsonDocument sent = JsonDocument.Parse(request);
                 await Assert.That(sent.RootElement.GetProperty("model").GetString()).IsEqualTo("qwen3:8b");
+
                 await Assert.That(sent.RootElement.GetProperty("options").GetProperty("num_ctx").GetInt32())
                     .IsEqualTo(8192);
             }
@@ -169,12 +171,14 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
 
         // Act
         await client.GetResponseAsync(
-            [new ChatMessage(ChatRole.User, [new TextContent("Read this receipt."), new DataContent(photo, "image/jpeg")])],
+            [new ChatMessage(ChatRole.User,
+                [new TextContent("Read this receipt."), new DataContent(photo, "image/jpeg")])],
             cancellationToken: CancellationToken);
 
         // Assert
         using JsonDocument sent = JsonDocument.Parse(_ollama.Requests.Single());
         JsonElement message = sent.RootElement.GetProperty("messages")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(message.GetProperty("content").GetString()).IsEqualTo("Read this receipt.");
@@ -198,6 +202,7 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
         // Assert
         using JsonDocument sent = JsonDocument.Parse(_ollama.Requests.Single());
         bool? asked = null;
+
         if (sent.RootElement.TryGetProperty("think", out JsonElement value))
         {
             asked = value.GetBoolean();
@@ -222,10 +227,13 @@ public sealed class OllamaProviderTests : UnitTestBase, IDisposable
         yield return static () => (new HttpRequestException("Connection refused"), AiFailure.Unavailable);
         yield return static () => (new TaskCanceledException("Timed out"), AiFailure.Unavailable);
         yield return static () => (new IOException("Went away"), AiFailure.Unavailable);
+
         yield return static () =>
             (new HttpRequestException("Not found", null, HttpStatusCode.NotFound), AiFailure.ModelMissing);
+
         yield return static () =>
             (new HttpRequestException("Broken", null, HttpStatusCode.InternalServerError), AiFailure.Other);
+
         yield return static () => (new InvalidOperationException(), AiFailure.Other);
     }
 }

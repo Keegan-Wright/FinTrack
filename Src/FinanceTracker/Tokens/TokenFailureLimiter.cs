@@ -22,6 +22,7 @@ public sealed class TokenFailureLimiter : ITokenFailureLimiter, IDisposable
         ArgumentNullException.ThrowIfNull(options);
         int failuresAllowed = options.Value.FailuresPerHour;
         ArgumentOutOfRangeException.ThrowIfLessThan(failuresAllowed, 1);
+
         _limiter = PartitionedRateLimiter.Create<string, string>(address =>
             RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
             {

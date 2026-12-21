@@ -28,7 +28,8 @@
                           Immediate="true"/>
 
             <MudDatePicker @bind-Date="_dueOn" Label="Back by" Required="true"
-                           RequiredError="Choose when it should be back by" MinDate="@Transaction.TransactionTime.ToLocalTime().Date"
+                           RequiredError="Choose when it should be back by"
+                           MinDate="@Transaction.TransactionTime.ToLocalTime().Date"
                            HelperText="You're notified if it hasn't come in by then"/>
         </MudForm>
     </Content>
@@ -63,6 +64,7 @@
             TransactionId = Transaction.TransactionId,
             Amount = -Transaction.Amount
         };
+
         _dueOn = Transaction.TransactionTime.ToLocalTime().Date.AddDays(DefaultDays);
     }
 
@@ -88,6 +90,7 @@
 
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);
+
         if (!_form.IsValid || !result.IsValid)
         {
             return null;

@@ -29,6 +29,7 @@ public static class OneOffBudgetText
         }
 
         string remaining = CurrencyFormatter.Format(status.Remaining);
+
         if (status.State != OneOffBudgetState.Ended)
         {
             return $"{remaining} left";
@@ -46,6 +47,7 @@ public static class OneOffBudgetText
     public static string Dates(OneOffBudgetStatus status, DateOnly today)
     {
         string dates = $"{BillText.Day(status.StartsOn, today)} – {BillText.Day(status.EndsOn, today)}";
+
         return status.State switch
         {
             OneOffBudgetState.Upcoming => $"{dates} · {StartsIn(status.StartsOn, today)}",
@@ -59,6 +61,7 @@ public static class OneOffBudgetText
     private static string StartsIn(DateOnly startsOn, DateOnly today)
     {
         int days = startsOn.DayNumber - today.DayNumber;
+
         return days <= 1 ? "Starts tomorrow" : $"Starts in {days} days";
     }
 
@@ -68,6 +71,7 @@ public static class OneOffBudgetText
     {
         int days = status.EndsOn.DayNumber - status.StartsOn.DayNumber + 1;
         int day = Math.Clamp(today.DayNumber - status.StartsOn.DayNumber + 1, 1, days);
+
         return day == days ? "Last day" : $"Day {day} of {days}";
     }
 
@@ -83,6 +87,7 @@ public static class OneOffBudgetText
         }
 
         string paid = CurrencyFormatter.Format(status.PaidBefore);
+
         return status.State == OneOffBudgetState.Upcoming ? $"{paid} paid ahead" : $"{paid} paid before it started";
     }
 
@@ -99,6 +104,7 @@ public static class OneOffBudgetText
         }
 
         string saved = $"{CurrencyFormatter.Format(status.Saved)} saved in {status.SavingsGoalName}";
+
         return status.SetAsidePerMonth > 0
             ? $"{saved}, {CurrencyFormatter.Format(status.SetAsidePerMonth)} a month needed"
             : saved;
@@ -126,6 +132,7 @@ public static class OneOffBudgetText
 
         bool tagsMissing = budget.TagIds.Count > 0 && tags.Count == 0;
         bool accountsMissing = budget.AccountIds.Count > 0 && accounts.Count == 0;
+
         if (status.CoversNothing || tagsMissing || accountsMissing)
         {
             return null;

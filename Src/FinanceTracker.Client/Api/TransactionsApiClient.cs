@@ -35,7 +35,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Transactions}/page", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TransactionPage>(cancellationToken);
     }
 
@@ -62,7 +64,9 @@ public sealed class TransactionsApiClient : ITransactionsService
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
             $"{ApiRoutes.Transactions}/{transactionId}/bank-classifications/{change}", request, ApiJson.Options,
                 cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -72,12 +76,14 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync(Splits(transactionId), request, ApiJson.Options, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             throw new CannotSplitTransactionException(await ReasonAsync(response, cancellationToken));
         }
 
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -86,6 +92,7 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.DeleteAsync(Splits(transactionId), cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -95,7 +102,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.Transactions}/{transactionId}/belongs-to", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -105,7 +114,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.Transactions}/{transactionId}/note", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -115,7 +126,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.Transactions}/{transactionId}/interest", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -125,7 +138,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.Transactions}/{transactionId}/purchase-dates", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -134,7 +149,9 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Transactions}/{transactionId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 
@@ -153,6 +170,7 @@ public sealed class TransactionsApiClient : ITransactionsService
     {
         using JsonDocument? problem = await response.Content.ReadFromJsonAsync<JsonDocument>(ApiJson.Options,
             cancellationToken);
+
         if (problem is not null && problem.RootElement.TryGetProperty("detail", out JsonElement detail) &&
             detail.GetString() is { } reason)
         {

@@ -165,8 +165,10 @@
         try
         {
             _scenarios = await ScenariosService.GetScenariosAsync(CancellationToken.None).ToListAsync();
+
             List<SavingsGoal> goals = await SavingsGoalsService.GetSavingsGoalsAsync(CancellationToken.None)
                 .ToListAsync();
+
             List<Debt> debts = await DebtsService.GetDebtsAsync(CancellationToken.None).ToListAsync();
 
             _goals = [.. goals.Where(static x => !x.CoversNothing).Select(static x => new WhatIfChoice(x.Id, x.Name))];
@@ -278,6 +280,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ScenarioChangeDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -292,13 +295,16 @@
     private async Task TryAsync()
     {
         _error = null;
+
         if (_changes.Count == 0)
         {
             _result = null;
+
             return;
         }
 
         ApplicationState.ShowLoading("Working it out");
+
         try
         {
             _result = await ForecastService.WhatIfAsync(new TryWhatIf { Changes = _changes }, CancellationToken.None);
@@ -324,10 +330,12 @@
         if (_selected is null)
         {
             await SaveAsNewAsync();
+
             return;
         }
 
         string name = _selected.Name;
+
         await SaveWithAsync("Saving", $"{name} saved", () => ScenariosService.UpdateScenarioAsync(_selected.Id,
             new SaveForecastScenario { Name = name, Changes = _changes }, CancellationToken.None));
     }
@@ -338,6 +346,7 @@
     private async Task SaveAsNewAsync()
     {
         string suggested = _selected is null ? string.Empty : $"{_selected.Name} (copy)";
+
         if (await AskNameAsync("Save the what if", suggested) is not { } name)
         {
             return;
@@ -353,6 +362,7 @@
     private async Task RenameAsync()
     {
         ForecastScenario selected = _selected!;
+
         if (await AskNameAsync($"Rename {selected.Name}", selected.Name) is not { } name)
         {
             return;
@@ -368,14 +378,17 @@
     private async Task DeleteAsync()
     {
         ForecastScenario selected = _selected!;
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {selected.Name}?",
             "Only the saved what if goes, nothing real changes.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
         ApplicationState.ShowLoading("Deleting");
+
         try
         {
             await ScenariosService.DeleteScenarioAsync(selected.Id, CancellationToken.None);
@@ -404,6 +417,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ScenarioNameDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -421,6 +435,7 @@
     private async Task SaveWithAsync(string working, string done, Func<Task<ForecastScenario>> save)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             ForecastScenario saved = await save();

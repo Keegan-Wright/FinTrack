@@ -40,10 +40,13 @@ public class SessionTests : UiTestBase
         await using PerformanceImage? image = PerformanceSettings.Image is { } imageName
             ? await PerformanceImage.StartAsync(imageName, App, CancellationToken)
             : null;
+
         IPage page = await OpenAsync(ScreenSize.Desktop, user, address: image?.Address);
         ICDPSession cdp = await page.Context.NewCDPSessionAsync(page);
+
         await cdp.SendAsync("Emulation.setCPUThrottlingRate",
             new Dictionary<string, object> { ["rate"] = PerformanceSettings.CpuSlowdown });
+
         Dictionary<string, List<SessionMeasurement>> measured = Steps.ToDictionary(static x => x.Name,
             static _ => new List<SessionMeasurement>());
 
@@ -53,6 +56,7 @@ public class SessionTests : UiTestBase
             foreach (SessionStep step in Steps)
             {
                 SessionMeasurement measurement = await MeasureAsync(page, step, run, image);
+
                 // The first warms up
                 if (run > 0)
                 {
@@ -63,11 +67,14 @@ public class SessionTests : UiTestBase
 
         List<SessionStepResult> results = [];
         int profiledRun = PerformanceSettings.SessionRuns + 1;
+
         for (int index = 0; index < Steps.Count; index++)
         {
             SessionStep step = Steps[index];
+
             string file = Path.Combine(folder,
                 $"session-{stamp}-{index + 1:00}-{step.Name.Replace(' ', '-').Replace(",", "")}.cpuprofile");
+
             await BrowserProfile.StartAsync(cdp);
             await step.RunAsync(page, profiledRun);
             PageProfile profile = await BrowserProfile.StopAsync(cdp, step.Name, file);
@@ -78,6 +85,7 @@ public class SessionTests : UiTestBase
         await File.WriteAllTextAsync(Path.Combine(folder, $"session-{stamp}.md"),
             SessionReport.Write(results, seeding.Elapsed, PerformanceSettings.CpuSlowdown, PerformanceSettings.Image),
             CancellationToken);
+
         await Assert.That(results).Count().IsEqualTo(Steps.Count);
     }
 
@@ -112,6 +120,7 @@ public class SessionTests : UiTestBase
         watch.Stop();
         ServerUsage? after = image is null ? null : await image.UsageAsync(CancellationToken);
         DatabaseUsage database = await DatabaseStatements.ReadAsync(DbContextFactory, CancellationToken);
+
         return new SessionMeasurement(watch.Elapsed, after?.Cpu - before?.Cpu, after?.MemoryBytes, database);
     }
 
@@ -138,7 +147,10 @@ public class SessionTests : UiTestBase
     private static async Task AnyTimeAsync(IPage page, int run)
     {
         await Button(page, "Choose dates").ClickAsync();
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+
+        await page.GetByRole(AriaRole.Button,
+            new PageGetByRoleOptions { Name = "Any time", Exact = true }).ClickAsync();
+
         await Button(page, "Apply").ClickAsync();
         await SettledAsync(page);
     }
@@ -149,8 +161,10 @@ public class SessionTests : UiTestBase
     private static async Task ScrollOnAsync(IPage page, int run)
     {
         ILocator grid = page.Locator(".ft-transactions-grid .mud-table-container");
+
         await page.RunAndWaitForResponseAsync(() => grid.EvaluateAsync("x => x.scrollTo(0, x.scrollHeight)"),
             static x => x.Url.EndsWith("/api/transactions/page", StringComparison.Ordinal));
+
         await SettledAsync(page);
     }
 
@@ -170,8 +184,10 @@ public class SessionTests : UiTestBase
     private static async Task TagAsync(IPage page, int run)
     {
         await page.Locator($"button[aria-label^='Actions for {HeavyUser.TaggedShop}']").Nth(run).ClickAsync();
+
         await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Add tags", Exact = true })
             .ClickAsync();
+
         await Dialog(page).GetByLabel(HeavyUser.UntaggedTag).CheckAsync();
         await Button(page, "OK").ClickAsync();
         await Assertions.Expect(Dialog(page)).ToBeHiddenAsync();

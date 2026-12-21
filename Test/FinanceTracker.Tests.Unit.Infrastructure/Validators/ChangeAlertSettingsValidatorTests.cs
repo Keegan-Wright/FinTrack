@@ -17,6 +17,7 @@ public class ChangeAlertSettingsValidatorTests : UnitTestBase
         {
             BudgetWarningPercent = 1, BillReminderDays = 1, LargeTransactionOver = 0.01m
         }, CancellationToken);
+
         ValidationResult highest = await _subject.ValidateAsync(new ChangeAlertSettings
         {
             BudgetWarningPercent = 100, BillReminderDays = ChangeAlertSettings.MostBillReminderDays,

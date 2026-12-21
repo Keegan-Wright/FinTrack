@@ -41,6 +41,7 @@ public sealed record HouseholdIncomeInRange(decimal Amount, string Period, bool 
         }
 
         decimal yearly = monthlyIncome * MonthsInAYear;
+
         if (preset == DashboardRangePreset.Last30Days)
         {
             return new HouseholdIncomeInRange(yearly * LastDays / DaysIn(today.Year), $"over {LastDays} days",

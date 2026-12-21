@@ -140,6 +140,7 @@
         get
         {
             int shared = Chosen.Count + Items.Count(static x => !x.CanChoose);
+
             return $"{shared} of {Items.Count} {What} shared";
         }
     }
@@ -153,6 +154,7 @@
         {
             int choosable = Choosable.Count;
             int chosen = Choosable.Count(x => Chosen.ContainsKey(x.Id));
+
             if (chosen == 0)
             {
                 return false;

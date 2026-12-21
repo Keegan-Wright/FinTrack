@@ -55,19 +55,23 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         List<NetWorthSnapshot> own = await context.NetWorthSnapshots.OwnedBy(UserId).AsNoTracking()
             .OrderBy(static x => x.Date)
             .ToListAsync(cancellationToken);
+
         SharedDebtsOwed sharedDebts = await SharedDebtsOwed.LoadAsync(context, UserId, view,
             _timeProvider.LocalTimeZone, cancellationToken);
+
         List<NetWorthPoint> withShared = await WithSharedAccountsAsync(context, view, own, sharedDebts,
             cancellationToken);
 
         // Just me gives back the user's own debts that belong to someone else in their household
         OwnDebtsLeftOut leftOut = await OwnDebtsLeftOut.LoadAsync(context, UserId, view,
             _timeProvider.LocalTimeZone, cancellationToken);
+
         List<NetWorthPoint> ownDebtsInView = leftOut.GiveBack(withShared);
 
         // Their own, and those shared with them unless they chose Just me
         List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, view.IsJustMe,
             _timeProvider.LocalTimeZone, cancellationToken);
+
         List<NetWorthPoint> history = NetWorthAssets.AddTo(ownDebtsInView, assets);
 
         if (history.Count == 0)
@@ -424,6 +428,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     private static decimal? ChangeSince(List<NetWorthPoint> history, NetWorthPoint latest, DateOnly start)
     {
         NetWorthPoint? before = history.LastOrDefault(x => x.Date < start);
+
         if (before is null)
         {
             return null;
@@ -450,15 +455,18 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
     {
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.InView(view).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
+
         List<BalanceSnapshot> balances = await context.BalanceSnapshots.OwnedBy(UserId).AsNoTracking()
             .Where(x => x.Date == day)
             .ToListAsync(cancellationToken);
 
         // A shared account counts as of its latest balance by then, as the line above does
         List<Guid> sharedIds = view.SharedAccountIds.ToList();
+
         List<BalanceSnapshot> shared = await context.BalanceSnapshots.AsNoTracking()
             .Where(x => sharedIds.Contains(x.AccountId) && x.Date <= day)
             .ToListAsync(cancellationToken);
+
         balances.AddRange(shared.GroupBy(static x => x.AccountId).Select(static x => x.MaxBy(s => s.Date)!));
         JointGapBalances gaps = await JointGapBalances.LoadAsync(context, view, cancellationToken);
 
@@ -472,12 +480,14 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             }
 
             NetWorthItemKind kind = NetWorthItemKind.Account;
+
             if (account.Kind == BankAccountKind.Card)
             {
                 kind = NetWorthItemKind.Card;
             }
 
             string? currency = null;
+
             if (!AppCurrency.IsApps(account.Currency, CultureInfo.CurrentCulture))
             {
                 currency = account.Currency.ToUpperInvariant();

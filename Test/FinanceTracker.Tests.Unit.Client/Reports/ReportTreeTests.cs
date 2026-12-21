@@ -60,6 +60,7 @@ public class ReportTreeTests
         ReportNode year = root.Children.Single();
         ReportNode february = year.Children[1];
         ReportNode day = february.Children[13];
+
         using (Assert.Multiple())
         {
             await Assert.That(root.Title).IsEqualTo("All accounts");
@@ -79,7 +80,7 @@ public class ReportTreeTests
     [Test]
     public async Task From_AMonthFromPayToPay_HasThePeriodsDays()
     {
-        // Arrange: February from pay on Friday 30 January to the day before the next on Friday 27 February
+        // Arrange, February from pay on Friday 30 January to the day before the next on Friday 27 February
         using CultureScope culture = new();
         SpentInTimePeriodReport report = new()
         {
@@ -119,6 +120,7 @@ public class ReportTreeTests
 
         // Assert
         ReportNode february = root.Children.Single().Children[1];
+
         using (Assert.Multiple())
         {
             await Assert.That(february.Title).IsEqualTo("February 2026");
@@ -165,6 +167,7 @@ public class ReportTreeTests
 
         // Assert
         ReportNode year = root.Children.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(year.Children[0].TotalIn).IsEqualTo(0m);
@@ -199,6 +202,7 @@ public class ReportTreeTests
         {
             AccountIds = [Guid.NewGuid(), AccountId], SearchTerm = "coffee", FromDate = new DateTime(2026, 1, 1)
         };
+
         SpentInAccountReport report = new() { AccountId = AccountId, AccountName = "Bills" };
 
         // Act
@@ -251,8 +255,10 @@ public class ReportTreeTests
         using (Assert.Multiple())
         {
             await Assert.That(request.FromDate).IsEqualTo(new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc));
+
             await Assert.That(request.ToDate)
                 .IsEqualTo(new DateTime(2026, 8, 15, 0, 0, 0, DateTimeKind.Utc).AddTicks(-1));
+
             await Assert.That(request.AccountIds!).IsEquivalentTo([AccountId]);
         }
     }
@@ -270,6 +276,7 @@ public class ReportTreeTests
         using (Assert.Multiple())
         {
             await Assert.That(request.FromDate).IsEqualTo(new DateTime(2026, 6, 29, 23, 0, 0, DateTimeKind.Utc));
+
             await Assert.That(request.ToDate)
                 .IsEqualTo(new DateTime(2026, 6, 30, 23, 0, 0, DateTimeKind.Utc).AddTicks(-1));
         }
@@ -301,8 +308,10 @@ public class ReportTreeTests
     {
         // Arrange
         Guid emptyId = Guid.NewGuid();
+
         ReportNode reported = ReportTree.From(new SpentInAccountReport { AccountId = AccountId, AccountName = "Bills" },
             new FilterTransactions());
+
         TransactionAccountFilter[] accounts =
         [
             new() { AccountId = AccountId, AccountName = "Bills" },
@@ -314,6 +323,7 @@ public class ReportTreeTests
 
         // Assert
         ReportNode savings = empty.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(savings.AccountId).IsEqualTo(emptyId);
@@ -328,11 +338,13 @@ public class ReportTreeTests
     {
         // Arrange
         Guid chosenId = Guid.NewGuid();
+
         TransactionAccountFilter[] accounts =
         [
             new() { AccountId = AccountId, AccountName = "Bills" },
             new() { AccountId = chosenId, AccountName = "Savings" }
         ];
+
         FilterTransactions request = new() { AccountIds = [chosenId] };
 
         // Act

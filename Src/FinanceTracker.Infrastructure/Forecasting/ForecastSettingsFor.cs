@@ -19,6 +19,7 @@ internal static class ForecastSettingsFor
     {
         ForecastSettings? settings = await context.ForecastSettings.OwnedBy(userId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (settings is not null)
         {
             return settings;
@@ -26,6 +27,7 @@ internal static class ForecastSettingsFor
 
         settings = new ForecastSettings(userId);
         context.ForecastSettings.Add(settings);
+
         return settings;
     }
 }

@@ -123,6 +123,7 @@ public sealed class FakeTrueLayer : IDisposable
     {
         using MemoryStream stream = new();
         await JsonSerializer.SerializeAsync(stream, value, value.GetType(), JsonOptions);
+
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 }

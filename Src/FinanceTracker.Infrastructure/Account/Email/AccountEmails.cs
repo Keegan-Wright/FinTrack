@@ -217,12 +217,15 @@ public sealed class AccountEmails : IAccountEmails
             case TwoFactorOffCause.TurnedOff:
                 return "Two-factor sign in was turned off, so signing in only asks for your password. You can turn " +
                        "it on again from your profile.";
+
             case TwoFactorOffCause.AuthenticatorReset:
                 return "Your authenticator was reset, so two-factor sign in is off and your old app's codes no " +
                        "longer work. Set it up again from your profile.";
+
             case TwoFactorOffCause.TurnedOffByAdmin:
                 return "Your FinTrack admin turned off two-factor sign in for you, so signing in only asks for your " +
                        "password. Set it up again from your profile.";
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(cause), cause, null);
         }
@@ -247,6 +250,7 @@ public sealed class AccountEmails : IAccountEmails
         });
 
         string text = $"{email.Message}\n\n{email.ButtonText}: {link}\n\n--\n{email.Reason}\n";
+
         if (link is null)
         {
             text = $"{email.Message}\n\n--\n{email.Reason}\n";

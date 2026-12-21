@@ -83,10 +83,12 @@ public class PageComponent : ComponentBase, IDisposable
         if (_refreshing)
         {
             _refreshAgain = true;
+
             return;
         }
 
         _refreshing = true;
+
         try
         {
             do
@@ -140,6 +142,7 @@ public class PageComponent : ComponentBase, IDisposable
             using MemoryStream file = new();
             await write(file, PageCancellation);
             file.Position = 0;
+
             if (await PageJS.SaveFileAsync(fileName, contentType, file, PageCancellation))
             {
                 return true;
@@ -166,6 +169,7 @@ public class PageComponent : ComponentBase, IDisposable
     public void Dispose()
     {
         _disposed = true;
+
         if (_listeningForSyncs)
         {
             ApplicationState.Synced -= RefreshAfterSyncAsync;
@@ -196,6 +200,7 @@ public class PageComponent : ComponentBase, IDisposable
         }
 
         SetLoadingState(true, loadingMessage);
+
         try
         {
             return await load(PageCancellation);
@@ -228,6 +233,7 @@ public class PageComponent : ComponentBase, IDisposable
     {
         int count = await billsService.GetSuggestionCountAsync(PageCancellation);
         ApplicationState.SubscriptionsToReview = count;
+
         return count;
     }
 

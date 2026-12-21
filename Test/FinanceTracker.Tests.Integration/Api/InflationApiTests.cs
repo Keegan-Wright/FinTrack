@@ -63,6 +63,7 @@ public class InflationApiTests : IntegrationTestBase
         DateTime thisMonth = new(now.Year, now.Month, 5, 12, 0, 0, DateTimeKind.Utc);
 
         List<TransactionDetails> payments = [];
+
         for (int month = 1; month <= Months; month++)
         {
             bool thisYear = month <= Months / 2;
@@ -78,6 +79,7 @@ public class InflationApiTests : IntegrationTestBase
             .Do(s => s.BillScenario.WithBill("phone", user.Username, "current", (userId, accountId) =>
                 new Bill(userId, accountId, "Phone", "PHONE CO", BillFrequency.Monthly, 22m,
                     DateOnly.FromDateTime(thisMonth), BillSource.Manual)));
+
         return user;
     }
 

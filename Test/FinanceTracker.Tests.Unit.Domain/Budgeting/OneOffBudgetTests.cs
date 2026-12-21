@@ -166,6 +166,7 @@ public class OneOffBudgetTests
         // Arrange
         Budget monthly = new(UserId, "Eating out", [EatingOut.Id], [], 200m, new BudgetMonth(2026, 6),
             RolloverMode.None);
+
         SavingsGoal goal = new(UserId, "Fund", 0m, 100m, 1500m, null);
 
         // Act & Assert

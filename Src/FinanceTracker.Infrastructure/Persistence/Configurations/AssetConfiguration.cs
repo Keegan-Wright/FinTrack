@@ -28,6 +28,7 @@ internal sealed class AssetConfiguration : AggregateRootConfiguration<Asset>
         // Whether it's an ISA, and what was paid in from elsewhere each tax year, encrypted like its values
         builder.Property(x => x.IsaChosen).Encrypted();
         builder.Ignore(x => x.IsIsa);
+
         builder.ComplexJsonCollection(x => x.IsaPaidElsewhere, paid =>
         {
             paid.Property(x => x.StartYear).Encrypted();

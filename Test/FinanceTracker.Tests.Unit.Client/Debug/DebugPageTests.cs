@@ -59,8 +59,10 @@ public class DebugPageTests : ComponentTestBase
         // Arrange
         bool copied = false;
         _importsService.When(x => x.CopyHistoryBackAsync(Arg.Any<CancellationToken>())).Do(_ => copied = true);
+
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => copied ? [Copy(120), Copy(30), Import("statement.csv", 12)] : []);
+
         Render<MudSnackbarProvider>();
         IRenderedComponent<DebugPage> cut = RenderPage();
 

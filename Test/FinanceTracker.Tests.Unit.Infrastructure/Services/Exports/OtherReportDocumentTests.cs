@@ -44,6 +44,7 @@ public class OtherReportDocumentTests
     {
         // Arrange
         using CultureScope culture = new();
+
         List<ReportContent> empty =
         [
             Content(ReportBreakdown.Trends) with { Trends = new CategoryTrendsReport { AverageMonths = 3 } },
@@ -78,6 +79,7 @@ public class OtherReportDocumentTests
     {
         // Arrange
         using CultureScope culture = new();
+
         ReportContent report = Content(ReportBreakdown.Calendar) with
         {
             Calendar = Calendar(new DateOnly(2025, 12, 9), MadeOn)
@@ -151,7 +153,9 @@ public class OtherReportDocumentTests
     private static ReportPeriod Period(int year, int month)
     {
         DateOnly start = new(year, month, 1);
-        return new ReportPeriod { Year = year, MonthNumber = month, Start = start, End = start.AddMonths(1).AddDays(-1) };
+
+        return new ReportPeriod { Year = year, MonthNumber = month, Start = start,
+            End = start.AddMonths(1).AddDays(-1) };
     }
 
     private static CategoryTrendsReport Trends() => new()
@@ -219,6 +223,7 @@ public class OtherReportDocumentTests
     private static SpendingCalendar Calendar(DateOnly from, DateOnly to)
     {
         List<SpendingDay> days = [];
+
         for (DateOnly day = from; day <= to; day = day.AddDays(1))
         {
             if (day.Day % 3 != 0)

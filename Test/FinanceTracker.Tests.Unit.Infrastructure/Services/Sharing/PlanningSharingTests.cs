@@ -74,6 +74,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Accounts = [new AccountShareChoice { AccountId = Account("alex-joint"), Mode = ShareMode.AllowChanges }]
         }, CancellationToken);
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-pot"), Mode = ShareMode.ReadOnly }]
@@ -92,6 +93,7 @@ public class PlanningSharingTests : InfrastructureTestBase
             Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m,
             RolloverMode = ContractRolloverMode.None
         }, CancellationToken);
+
         await TagAsync(Sam, "sam-shop", "groceries");
         await TagAsync(Sam, "alex-shop", "groceries");
         decimal before = (await ThisMonthAsync(Sam)).Budgets.Single().Spent;
@@ -102,10 +104,12 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Assert
         BudgetStatus asSam = (await ThisMonthAsync(Sam)).Budgets.Single();
         BudgetStatus asAlex = (await ThisMonthAsync(Alex)).Budgets.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(before).IsEqualTo(40m);
             await Assert.That((asSam.Spent, asSam.IsHousehold, asSam.SharedBy)).IsEqualTo((65m, true, (string?)null));
+
             await Assert.That((asAlex.Spent, asAlex.IsHousehold, asAlex.SharedBy, asAlex.CanChange))
                 .IsEqualTo((65m, true, (string?)"Sam Taylor", false));
         }
@@ -119,6 +123,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m
         }, CancellationToken);
+
         await ShareAsync(SharedItemKind.Budget, budget.Id, ShareMode.AllowChanges);
 
         // Act
@@ -132,9 +137,11 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             await Assert.That((saved.Name, saved.SharedBy, saved.TagNames[Tag("groceries")]))
                 .IsEqualTo(("Food shop", (string?)"Sam Taylor", "Groceries"));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Budgets(Alex).UpdateBudgetAsync(budget.Id,
                 new SaveBudget { Name = "Food shop", TagIds = [Tag("alex-food")], MonthlyLimit = 450m },
                 CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Budgets(Alex).DeleteBudgetAsync(budget.Id, CancellationToken));
         }
@@ -152,6 +159,7 @@ public class PlanningSharingTests : InfrastructureTestBase
             CreateSavingsGoal = true,
             OneOff = new OneOffBudget { StartsOn = startsOn, EndsOn = startsOn.AddDays(6), Total = 900m }
         };
+
         Budget budget = await Budgets(Sam).AddBudgetAsync(trip, CancellationToken);
         await ShareAsync(SharedItemKind.Budget, budget.Id, ShareMode.AllowChanges);
         OneOffBudgetStatus asAlex = (await Budgets(Alex).GetOneOffStatusesAsync(CancellationToken)).Single();
@@ -167,6 +175,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Assert
         OneOffBudgetStatus asSam = (await Budgets(Sam).GetOneOffStatusesAsync(CancellationToken)).Single();
         SavingsGoal goal = await Goals(Sam).GetSavingsGoalsAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(asAlex.SavingsGoalName).IsNull();
@@ -185,10 +194,12 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m
         }, CancellationToken);
+
         Budget alexs = await Budgets(Alex).AddBudgetAsync(new SaveBudget
         {
             Name = "Fun", TagIds = [Tag("alex-food")], MonthlyLimit = 100m
         }, CancellationToken);
+
         await ShareAsync(SharedItemKind.Budget, sams.Id, ShareMode.ReadOnly);
 
         // Act & Assert
@@ -197,6 +208,7 @@ public class PlanningSharingTests : InfrastructureTestBase
             await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Alex).MoveMoneyAsync(
                 new MoveBudgetMoney { FromBudgetId = alexs.Id, ToBudgetId = sams.Id, Amount = 20m },
                 CancellationToken));
+
             await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Alex).MoveMoneyAsync(
                 new MoveBudgetMoney { FromBudgetId = sams.Id, ToBudgetId = alexs.Id, Amount = 20m },
                 CancellationToken));
@@ -211,10 +223,12 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Name = "Groceries", TagIds = [Tag("groceries")], MonthlyLimit = 400m
         }, CancellationToken);
+
         Budget alexs = await Budgets(Alex).AddBudgetAsync(new SaveBudget
         {
             Name = "Fun", TagIds = [Tag("alex-food")], MonthlyLimit = 100m
         }, CancellationToken);
+
         await ShareAsync(SharedItemKind.Budget, sams.Id, ShareMode.AllowChanges);
 
         // Act
@@ -224,11 +238,14 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Assert, Sam doesn't see Alex's Fun budget, so neither its name nor undoing the move
         BudgetMonthOverview asSam = await ThisMonthAsync(Sam);
         BudgetMove move = asSam.Moves.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(asSam.Budgets.Single().Available).IsEqualTo(420m);
+
             await Assert.That((move.FromBudgetName, move.ToBudgetName, move.MovedBy, move.CanUndo))
                 .IsEqualTo(("Another budget", "Groceries", (string?)"Alex Smith", false));
+
             await Assert.ThrowsAsync<NotFoundException>(() => Budgets(Sam).UndoMoveAsync(move.Id, CancellationToken));
         }
     }
@@ -241,6 +258,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Name = "Holiday", Target = 1_000m, Source = SavingsGoalSource.Account, AccountId = Account("sam-pot")
         }, CancellationToken);
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-pot"), Mode = ShareMode.AllowChanges }]
@@ -249,6 +267,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Act
         List<SavingsGoal> alexs = await Goals(Alex).GetSavingsGoalsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         SavingsGoal renamed = await Goals(Alex).UpdateSavingsGoalAsync(goal.Id, new SaveSavingsGoal
         {
             Name = "Summer", Target = 1_200m, Source = SavingsGoalSource.Account, AccountId = Account("sam-pot")
@@ -259,10 +278,13 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             await Assert.That(alexs.Select(static x => (x.Name, x.Saved, x.SharedBy, x.AccountName)))
                 .IsEquivalentTo([("Holiday", 300m, (string?)"Sam Taylor", (string?)"Holiday pot")]);
+
             await Assert.That((renamed.Name, renamed.Target)).IsEqualTo(("Summer", 1_200m));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Goals(Alex).UpdateSavingsGoalAsync(goal.Id,
                 new SaveSavingsGoal { Name = "Summer", Target = 1_200m, Source = SavingsGoalSource.Manual },
                 CancellationToken));
+
             await Assert.That(await Goals(Alex).DeleteSavingsGoalAsync(goal.Id, CancellationToken)).IsFalse();
         }
     }
@@ -283,10 +305,12 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Assert
         List<CalendarEvent> alexs = await Calendar(Alex).GetEventsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(alexs.Select(static x => (x.Title, x.SharedBy, x.CanChange)))
                 .IsEquivalentTo([("Mum's birthday", (string?)"Sam Taylor", false)]);
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Calendar(Alex).UpdateEventAsync(birthday.Id,
                 new SaveCalendarEvent
                 {
@@ -308,15 +332,18 @@ public class PlanningSharingTests : InfrastructureTestBase
         // Act
         HouseholdMember linked = await Household(Alex).LinkHouseholdMemberAsync(partner.Id,
             new LinkHouseholdMember { LinkId = _linkId }, CancellationToken);
+
         await Sharing(Sam).EndAsync(_linkId, CancellationToken);
 
         // Assert
         HouseholdMember after = (await Household(Alex).GetHouseholdMembersAsync(CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((linked.FirstName, linked.LastName, linked.LinkedUsername, linked.MonthlyIncome))
                 .IsEqualTo(("Sam", "Taylor", (string?)Sam, (decimal?)30_000m));
+
             await Assert.That((after.FirstName, after.LinkedUserId)).IsEqualTo(("Sam", (Guid?)null));
         }
     }
@@ -358,14 +385,17 @@ public class PlanningSharingTests : InfrastructureTestBase
     {
         // Arrange, an account only Alex sees, and Sam's budget on an account only Sam sees
         await Scenario.Do(s => s.BankAccountScenario.WithAccount("alex-private", "alex-bank", Named("Private")));
+
         Budget budget = await Budgets(Sam).AddBudgetAsync(new SaveBudget
         {
             Name = "Current", AccountIds = [Account("sam-current")], MonthlyLimit = 900m
         }, CancellationToken);
+
         await ShareAsync(SharedItemKind.Budget, budget.Id, ShareMode.AllowChanges);
 
         // Act
         Budget asAlex = await Budgets(Alex).GetBudgetAsync(budget.Id, CancellationToken);
+
         Budget saved = await Budgets(Alex).UpdateBudgetAsync(budget.Id, new SaveBudget
         {
             Name = "Current", AccountIds = [Account("sam-current"), Account("alex-joint")], MonthlyLimit = 900m
@@ -376,7 +406,9 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             await Assert.That(asAlex.AccountChoices.Keys).IsEquivalentTo(
                 [Account("alex-joint"), Account("sam-pot"), Account("sam-current")]);
+
             await Assert.That(saved.AccountIds).IsEquivalentTo([Account("sam-current"), Account("alex-joint")]);
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Budgets(Alex).UpdateBudgetAsync(budget.Id,
                 new SaveBudget { Name = "Current", AccountIds = [Account("alex-private")], MonthlyLimit = 900m },
                 CancellationToken));
@@ -393,6 +425,7 @@ public class PlanningSharingTests : InfrastructureTestBase
         {
             Name = "Both", AccountIds = [Account("sam-current"), Account("sam-pot")], MonthlyLimit = 900m
         }, CancellationToken);
+
         await ShareAsync(SharedItemKind.Budget, budget.Id, mode);
 
         // Act
@@ -406,8 +439,10 @@ public class PlanningSharingTests : InfrastructureTestBase
             await Assert.That(asAlex.AccountNames[Account("sam-current")]).IsEqualTo("A private account");
             await Assert.That(asAlex.AccountNames[Account("sam-pot")]).IsEqualTo("Holiday pot · Sam Taylor's");
             await Assert.That(asAlex.AccountChoices.Values).DoesNotContain("Current");
+
             await Assert.That(asAlex.AccountChoices.ContainsKey(Account("sam-current")))
                 .IsEqualTo(mode == ShareMode.AllowChanges);
+
             await Assert.That(asSam.AccountNames[Account("sam-current")]).IsEqualTo("Current");
         }
     }
@@ -440,6 +475,7 @@ public class PlanningSharingTests : InfrastructureTestBase
     private Task<BudgetMonthOverview> ThisMonthAsync(string username)
     {
         DateTime now = DateTime.UtcNow;
+
         return Budgets(username).GetMonthAsync(now.Year, now.Month, CancellationToken);
     }
 

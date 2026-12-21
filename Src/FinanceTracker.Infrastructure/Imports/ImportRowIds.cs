@@ -59,6 +59,7 @@ internal static class ImportRowIds
     private static string Hash(string text)
     {
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
+
         return Convert.ToHexStringLower(hash.AsSpan(0, 16));
     }
 }

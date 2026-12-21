@@ -29,9 +29,11 @@ internal static class ReportRange
         }
 
         PayPeriod justEnded = ReviewPeriods.Before(calendar, calendar.Containing(today), 1)[0];
+
         if (filters.FromDate is { } from)
         {
             PayPeriod first = calendar.Containing(LocalDay(from, timeZone));
+
             if (first.Start > justEnded.Start)
             {
                 return first;
@@ -71,6 +73,7 @@ internal static class ReportRange
         IReadOnlyCollection<ITransactionFacts> transactions, PayCalendar calendar, TimeZoneInfo timeZone)
     {
         PayPeriod first = last;
+
         if (filters.FromDate is { } from)
         {
             first = calendar.Containing(LocalDay(from, timeZone));
@@ -83,6 +86,7 @@ internal static class ReportRange
 
         List<PayPeriod> months = [];
         PayPeriod month = first;
+
         while (month.Start <= last.Start)
         {
             months.Add(month);

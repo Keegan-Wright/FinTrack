@@ -60,9 +60,11 @@ public sealed class AdminProvisioner
         }
 
         List<FinanceTrackerUser> users = await _userManager.Users.Take(2).ToListAsync();
+
         if (users.Count == 1)
         {
             await GrantAsync(users[0]);
+
             return;
         }
 
@@ -111,7 +113,8 @@ public sealed class AdminProvisioner
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(
-                $"Granting the admin role failed: {string.Join(", ", result.Errors.Select(static x => x.Description))}");
+                "Granting the admin role failed: " +
+                string.Join(", ", result.Errors.Select(static x => x.Description)));
         }
     }
 }

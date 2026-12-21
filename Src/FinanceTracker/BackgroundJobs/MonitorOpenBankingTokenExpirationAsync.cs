@@ -66,6 +66,7 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
         await using FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         DateTime now = _timeProvider.UtcNow;
+
         List<BankConnection> lapsedConnections = await dbContext.BankConnections
             .Where(x => x.Authorisations.Any(a =>
                 a.ConsentExpiresAt <= now && a.AccessTokens.Any(t => t.RevokedAt == null)))
@@ -77,6 +78,7 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
         {
             activity?.AddEvent(new ActivityEvent(
                 $"Consent lapsed for connection {connection.Id} of user {connection.UserId}"));
+
             connection.RevokeLapsed(now);
         }
 
@@ -91,6 +93,7 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
     private async Task NotifyOwnersAsync(CancellationToken cancellationToken)
     {
         List<Guid> owners;
+
         await using (FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
         {
             DateTime now = _timeProvider.UtcNow;
@@ -119,8 +122,10 @@ public class MonitorOpenBankingTokenExpirationAsync : IJob
             // A span for each owner, so a failure shows whose it was
             using Activity? ownerActivity =
                 FinTrackActivitySources.App.StartUserActivity("Send consent notices", owner);
+
             ownerActivity?.SetTag(TelemetryTags.NotificationsRaised, 0);
             using IDisposable? logScope = _logger.BeginUserScope(owner);
+
             try
             {
                 await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(owner);

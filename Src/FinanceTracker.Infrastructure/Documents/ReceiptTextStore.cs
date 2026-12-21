@@ -63,12 +63,14 @@ public sealed class ReceiptTextStore : ServiceBase<ReceiptTextStore>, IReceiptTe
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         Document? document = await FindUnreadAsync(context, documentId, cancellationToken);
+
         if (document is null)
         {
             return null;
         }
 
         byte[] stored = await _documentFileStore.ReadAsync(document.Id, cancellationToken);
+
         return _fileEncryptionService.Decrypt(stored, document.Id);
     }
 
@@ -79,6 +81,7 @@ public sealed class ReceiptTextStore : ServiceBase<ReceiptTextStore>, IReceiptTe
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         Document? document = await FindUnreadAsync(context, documentId, cancellationToken);
+
         if (document is null)
         {
             return;
@@ -118,6 +121,7 @@ public sealed class ReceiptTextStore : ServiceBase<ReceiptTextStore>, IReceiptTe
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
         IQueryable<BankTransaction> transactions = context.BankTransactions.InView(view);
+
         return context.Documents
             .Where(x => x.UserId == UserId && x.TextReadAt == null)
             .Where(x => transactions.Any(t => t.Id == x.TransactionId));

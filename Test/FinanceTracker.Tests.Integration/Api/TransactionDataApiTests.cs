@@ -28,6 +28,7 @@ public class TransactionDataApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("mortgage", "main",
@@ -39,6 +40,7 @@ public class TransactionDataApiTests : IntegrationTestBase
         // Act
         Transaction hidden = await service.HideBankClassificationAsync(id,
             new ChangeBankClassification { Classification = "TV" }, CancellationToken);
+
         Transaction shown = await service.ShowBankClassificationAsync(id,
             new ChangeBankClassification { Classification = "TV" }, CancellationToken);
 
@@ -56,6 +58,7 @@ public class TransactionDataApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("mortgage", "main",
@@ -161,12 +164,16 @@ public class TransactionDataApiTests : IntegrationTestBase
         // Act
         List<TransactionAccountFilter> accounts = await service.GetAccountsForTransactionFiltersAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<TransactionProviderFilter> providers =
             await service.GetProvidersForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
+
         List<TransactionTypeFilter> types = await service.GetTypesForTransactionFiltersAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<TransactionCategoryFilter> categories = await service
             .GetCategoriesForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
+
         List<TransactionTagFilter> tags = await service.GetTagsForTransactionFiltersAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -174,8 +181,10 @@ public class TransactionDataApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(accounts.Select(x => x.AccountId)).IsEquivalentTo([Scenario.AccountMappings["main"]]);
+
             await Assert.That(providers.Select(x => x.ProviderId))
                 .IsEquivalentTo([Scenario.ConnectionMappings["bank"]]);
+
             await Assert.That(types.Select(x => x.TransactionType)).IsEquivalentTo(["Debit", "Credit"]);
             await Assert.That(categories.Select(x => x.TransactionCategory)).IsEquivalentTo(["PURCHASE", "CREDIT"]);
             await Assert.That(tags.Select(x => x.Tag)).Contains("Groceries");
@@ -193,22 +202,27 @@ public class TransactionDataApiTests : IntegrationTestBase
         // Act
         List<SpentInTimePeriodReport> inPeriod = await service
             .GetSpentInTimePeriodReportAsync(request, CancellationToken).ToListAsync(CancellationToken);
+
         List<SpentInCategoryReport> byCategory = await service
             .GetCategoryBreakdownReportAsync(request, CancellationToken).ToListAsync(CancellationToken);
+
         List<SpentInAccountReport> byAccount = await service.GetAccountBreakdownReportAsync(request, CancellationToken)
             .ToListAsync(CancellationToken);
 
         // Assert
         SpentInTimePeriodReport report = inPeriod.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(report.TotalIn).IsEqualTo(2000m);
             await Assert.That(report.TotalOut).IsEqualTo(-3.50m);
             // The breakdowns only arrive if the getter only collections deserialise
             await Assert.That(report.YearlyBreakdown.Single().Year).IsEqualTo(2026);
+
             await Assert.That(report.YearlyBreakdown.Single().MonthlyBreakdown
                     .Single(static x => x.TotalTransactions > 0).DailyBreakdown.Select(x => x.Day))
                 .IsEquivalentTo([10, 25]);
+
             await Assert.That(byCategory.Select(x => x.Category)).Contains("Groceries");
             await Assert.That(byAccount.Single().TotalTransactions).IsEqualTo(2);
         }
@@ -225,6 +239,7 @@ public class TransactionDataApiTests : IntegrationTestBase
         SpentInTimePeriod spent = await service.GetSpentInTimePeriod(
             new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 3, 31, 0, 0, 0, DateTimeKind.Utc), CancellationToken);
+
         List<UpcomingPayment> upcoming =
             await service.GetUpcomingPaymentsAsync(5, CancellationToken).ToListAsync(CancellationToken);
 
@@ -255,6 +270,7 @@ public class TransactionDataApiTests : IntegrationTestBase
                 new SplitTransactionPart { Amount = -40m }
             ]
         }, CancellationToken);
+
         Transaction whole = await service.UnsplitAsync(id, CancellationToken);
 
         // Assert
@@ -272,15 +288,18 @@ public class TransactionDataApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "CAFE 12" }));
+
         ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
 
         // Act
         Transaction noted = await service.ChangeNoteAsync(Scenario.TransactionMappings["coffee"],
             new ChangeTransactionNote { Note = "Coffee with Jo" }, CancellationToken);
+
         List<Transaction> found = await service
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "coffee with" }, CancellationToken)
             .ToListAsync(CancellationToken);
@@ -298,9 +317,11 @@ public class TransactionDataApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main", new TransactionDetailsFaker().Generate()));
+
         ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
 
         // Act
@@ -339,7 +360,9 @@ public class TransactionDataApiTests : IntegrationTestBase
 
         using HttpRequestMessage request = new(HttpMethod.Put,
             $"{ApiRoutes.Transactions}/{Scenario.TransactionMappings["shop"]}/splits");
+
         request.Headers.Add(ApiHeaders.Request, "1");
+
         request.Content = JsonContent.Create(new SplitTransaction
         {
             Parts = [new SplitTransactionPart { Amount = -100m }]
@@ -348,6 +371,7 @@ public class TransactionDataApiTests : IntegrationTestBase
         // Act
         HttpResponseMessage response = await user.Client.SendAsync(request, HttpCompletionOption.ResponseContentRead,
             CancellationToken);
+
         string body = await response.Content.ReadAsStringAsync(CancellationToken);
 
         // Assert
@@ -365,8 +389,10 @@ public class TransactionDataApiTests : IntegrationTestBase
         SignedInUser user = await SeedShopAsync(isPending: false);
         ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
         Guid id = Scenario.TransactionMappings["shop"];
+
         Transaction shop = await service.GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
             .SingleAsync(x => x.TransactionId == id, CancellationToken);
+
         DateOnly boughtOn = DateOnly.FromDateTime(shop.TransactionTime);
 
         // Act
@@ -387,10 +413,12 @@ public class TransactionDataApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("pay", "main",
                 new TransactionDetailsFaker().Generate() with { Amount = 2_000m, Type = TransactionType.Credit }));
+
         ITransactionsService service = ApiFor(user).Get<ITransactionsService>();
 
         // Act
@@ -405,6 +433,7 @@ public class TransactionDataApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedShopAsync(bool isPending)
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.ClassificationScenario.WithClassification("groceries", user.Username, "Groceries"))
@@ -428,8 +457,10 @@ public class TransactionDataApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(days).Count().IsEqualTo(31);
+
             await Assert.That(days.Single(x => x.Date.Day == 10).Transactions.Select(x => x.Amount))
                 .IsEquivalentTo([-3.50m]);
+
             await Assert.That(days.Single(x => x.Date.Day == 25).Transactions.Select(x => x.Amount))
                 .IsEquivalentTo([2000m]);
         }

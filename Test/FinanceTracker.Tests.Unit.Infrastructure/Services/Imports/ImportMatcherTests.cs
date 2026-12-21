@@ -80,6 +80,7 @@ public class ImportMatcherTests
     {
         // Arrange
         List<ImportRow> rows = [Row("A SHOP", 1.00m), Row("B SHOP", 2.00m), Row("C SHOP", 3.00m)];
+
         List<ExistingTransaction> existing =
             [Existing("A SHOP", -1.00m, Day), Existing("B SHOP", -2.00m, Day), Existing("C SHOP", -3.00m, Day)];
 

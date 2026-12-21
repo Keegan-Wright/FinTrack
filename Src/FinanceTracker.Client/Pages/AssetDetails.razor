@@ -458,6 +458,7 @@ else
         }
 
         List<Debt> mortgages = [];
+
         await foreach (Debt debt in DebtsService.GetDebtsAsync(PageCancellation))
         {
             if (debt.IsMortgage && debt.PropertyId == Id && debt.Owed > 0)
@@ -496,9 +497,11 @@ else
         }
 
         _pointsFrom = Detail;
+
         List<BalancePoint> points = Detail.History
             .Select(static x => new BalancePoint { Date = x.On, Amount = x.Value })
             .ToList();
+
         if (points.Count > 0 && points[^1].Date < Today)
         {
             points.Add(new BalancePoint { Date = Today, Amount = Detail.Value });
@@ -514,6 +517,7 @@ else
     {
         Asset asset = Detail!;
         SetAssetValue? value = await AssetDialogs.AskForValueAsync(DialogService, asset, Today);
+
         if (value is null)
         {
             return;
@@ -530,6 +534,7 @@ else
     {
         Asset existing = Detail!;
         SaveAsset? asset = await AssetDialogs.AskForAssetAsync(DialogService, existing, Today);
+
         if (asset is null)
         {
             return;
@@ -546,9 +551,11 @@ else
     private async Task RemoveValueAsync(AssetValue value)
     {
         Asset asset = Detail!;
+
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove the value from {AssetText.Day(value.On)}?",
             "The value before it holds until the next one instead, in its history and your net worth.",
             yesText: "Remove", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -595,6 +602,7 @@ else
     private async Task DeleteAsync()
     {
         Asset asset = Detail!;
+
         if (!await AssetDialogs.ConfirmDeleteAsync(DialogService, asset))
         {
             return;

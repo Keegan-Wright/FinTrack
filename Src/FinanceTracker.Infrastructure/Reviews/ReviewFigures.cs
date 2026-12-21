@@ -67,6 +67,7 @@ internal static class ReviewFigures
     public static int? Untagged(IReadOnlyCollection<Transaction> spending)
     {
         int tagged = spending.Count(IsTagged);
+
         if (tagged * 2 <= spending.Count)
         {
             return null;

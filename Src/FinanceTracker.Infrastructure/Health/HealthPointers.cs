@@ -66,12 +66,14 @@ internal static class HealthPointers
         IReadOnlyList<PayPeriod> periods, IReadOnlyDictionary<PayPeriod, Dictionary<string, decimal>> spending)
     {
         List<string> pointers = [];
+
         if (months.Count == 0)
         {
             return pointers;
         }
 
         HealthMonth last = months[^1];
+
         if (runwayNow < RunwayUnder)
         {
             pointers.Add($"Runway under {RunwayUnder} months");
@@ -102,6 +104,7 @@ internal static class HealthPointers
 
         pointers.AddRange(CategoriesAboveAverage(periods, spending)
             .Select(static x => $"{x} above its average {MonthsRunning} months running"));
+
         return pointers;
     }
 
@@ -123,6 +126,7 @@ internal static class HealthPointers
                 .Select(static x => x.SavingsRate)
                 .OfType<int>()
                 .ToList();
+
             if (months[index].SavingsRate is not { } rate || earlier.Count == 0 || rate >= earlier.Average())
             {
                 return false;
@@ -147,6 +151,7 @@ internal static class HealthPointers
         int first = periods.Count - MonthsRunning;
         Dictionary<string, decimal> lastChanges = WellAbove(periods, spending, first);
         HashSet<string> running = [.. lastChanges.Keys];
+
         for (int index = first + 1; index < periods.Count; index++)
         {
             lastChanges = WellAbove(periods, spending, index);
@@ -166,6 +171,7 @@ internal static class HealthPointers
         IReadOnlyDictionary<PayPeriod, Dictionary<string, decimal>> spending, int index)
     {
         List<IReadOnlyDictionary<string, decimal>> earlier = [];
+
         for (int back = 1; back <= CategoryTrends.EarlierPeriods && index - back >= 0; back++)
         {
             earlier.Add(SpentIn(spending, periods[index - back]));

@@ -24,7 +24,8 @@
                 <MudTextField T="int" @bind-Value="_model.BudgetWarningPercent" Label="Notify at"
                               For="@(() => _model.BudgetWarningPercent)" InputMode="InputMode.numeric"
                               Adornment="Adornment.End" AdornmentText="%" Immediate="true"
-                              Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.BudgetWarningPercent)))"/>
+                              Validation="@(Validator.ValidateValue(_model,
+                                  nameof(ChangeAlertSettings.BudgetWarningPercent)))"/>
             </div>
 
             <div class="ft-alerts__row">
@@ -37,7 +38,8 @@
                 <MudTextField T="int" @bind-Value="_model.BillReminderDays" Label="Remind me"
                               For="@(() => _model.BillReminderDays)" InputMode="InputMode.numeric"
                               Adornment="Adornment.End" AdornmentText="days before" Immediate="true"
-                              Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.BillReminderDays)))"/>
+                              Validation="@(Validator.ValidateValue(_model,
+                                                                    nameof(ChangeAlertSettings.BillReminderDays)))"/>
             </div>
 
             <div class="ft-alerts__row">
@@ -57,7 +59,8 @@
                                       For="@(() => _model.LargeTransactionOver)" InputMode="@(InputMode.@decimal)"
                                       Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
                                       Required="true" RequiredError="Enter an amount"
-                                      Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.LargeTransactionOver)))"/>
+                                      Validation="@(Validator.ValidateValue(_model,
+                                          nameof(ChangeAlertSettings.LargeTransactionOver)))"/>
                     }
                 </div>
             </div>
@@ -101,7 +104,8 @@
                                           Immediate="true" Class="ft-alerts__amount"/>
                             <MudTooltip Text="Remove">
                                 <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
-                                               aria-label="@($"Remove the alert for {AccountName(threshold.AccountId)}")"
+                                               aria-label="@("Remove the alert for " +
+                                                             AccountName(threshold.AccountId))"
                                                OnClick="@(() => _model.LowBalance.Remove(threshold))"/>
                             </MudTooltip>
                         </div>
@@ -194,9 +198,11 @@
     private void OnLargeChanged(bool on)
     {
         _largeOn = on;
+
         if (on)
         {
             _model.LargeTransactionOver ??= _largeWhenOff;
+
             return;
         }
 
@@ -217,12 +223,14 @@
     internal async Task SaveAsync()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
         }
 
         ApplicationState.ShowLoading("Saving");
+
         try
         {
             NotificationSettings settings = await NotificationsService.ChangeAlertsAsync(_model, _cts.Token);
@@ -253,6 +261,7 @@
     private static ChangeAlertSettings FromSettings(NotificationSettings settings)
     {
         List<LowBalanceThreshold> watched = [];
+
         foreach (AccountLowBalance account in settings.LowBalance)
         {
             if (account.Below is { } below)
@@ -279,6 +288,7 @@
     private static bool SameAs(ChangeAlertSettings left, ChangeAlertSettings right)
     {
         if (left.BudgetWarningPercent != right.BudgetWarningPercent
+
             || left.BillReminderDays != right.BillReminderDays
             || left.YearInReviewByTaxYear != right.YearInReviewByTaxYear
             || left.LargeTransactionOver != right.LargeTransactionOver

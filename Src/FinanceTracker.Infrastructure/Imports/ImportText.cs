@@ -22,6 +22,7 @@ internal static class ImportText
         if (HasUtf16Mark(bytes))
         {
             using StreamReader reader = new(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true);
+
             return reader.ReadToEnd();
         }
 
@@ -32,6 +33,7 @@ internal static class ImportText
         catch (DecoderFallbackException)
         {
             Encoding windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+
             return windows1252.GetString(bytes);
         }
     }

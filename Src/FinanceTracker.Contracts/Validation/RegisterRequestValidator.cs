@@ -18,11 +18,14 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
     public RegisterRequestValidator()
     {
         RuleFor(x => x.Username).NotEmpty().WithMessage("Username is required");
+
         RuleFor(x => x.Password).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Password is required")
             .MinimumLength(PasswordRules.MinimumLength).WithMessage(PasswordRules.TooShort)
             .MaximumLength(PasswordRules.MaximumLength).WithMessage(PasswordRules.TooLong);
+
         RuleFor(x => x.Email).NotEmpty().WithMessage("Email is required")
             .EmailAddress().WithMessage("Invalid email address");
+
         RuleFor(x => x.FirstName).NotEmpty().WithMessage("First name is required");
         RuleFor(x => x.LastName).NotEmpty().WithMessage("Last name is required");
         RuleFor(x => x.ConfirmPassword).NotEmpty().WithMessage("Confirm password is required");

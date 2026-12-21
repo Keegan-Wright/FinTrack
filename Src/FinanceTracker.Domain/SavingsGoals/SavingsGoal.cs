@@ -101,7 +101,7 @@ public sealed class SavingsGoal : AggregateRoot, IBelongsToHouseholdMember
     public Guid? BelongsToHouseholdMemberId { get; private set; }
 
     /// <summary>
-    /// Whether <paramref name="transaction"/> moves what's saved: any on the goal's account, or one with a goal's tag
+    /// Whether <paramref name="transaction"/> moves what's saved. Any on the goal's account, or one with a goal's tag
     /// from its <see cref="TrackedFrom"/> day on. Nothing counts towards a typed in goal.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
@@ -128,6 +128,7 @@ public sealed class SavingsGoal : AggregateRoot, IBelongsToHouseholdMember
 
         DateTime local = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(transaction.OccurredAt, DateTimeKind.Utc),
             timeZone);
+
         return DateOnly.FromDateTime(local) >= from;
     }
 
@@ -203,6 +204,7 @@ public sealed class SavingsGoal : AggregateRoot, IBelongsToHouseholdMember
         ArgumentOutOfRangeException.ThrowIfNegative(startingAmount);
 
         List<Guid> replacements = tagIds.Distinct().ToList();
+
         if (replacements.Count == 0)
         {
             throw new ArgumentException("A goal needs at least one tag to track.", nameof(tagIds));
@@ -262,6 +264,7 @@ public sealed class SavingsGoal : AggregateRoot, IBelongsToHouseholdMember
         IReadOnlyCollection<Guid> tagIds, DateOnly? trackedFrom, SavingsDirection direction)
     {
         ArgumentNullException.ThrowIfNull(tagIds);
+
         if (by == UserId || TracksTheSame(source, accountId, tagIds, trackedFrom, direction))
         {
             return;

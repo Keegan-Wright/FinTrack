@@ -28,6 +28,7 @@ public class NotificationApiTests : IntegrationTestBase
         // Act
         List<Notification> listed = await service.GetNotificationsAsync(50, CancellationToken)
             .ToListAsync(CancellationToken);
+
         int unreadAtFirst = await service.GetUnreadCountAsync(CancellationToken);
         bool marked = await service.MarkReadAsync(listed[0].Id, CancellationToken);
         int unreadAfterOne = await service.GetUnreadCountAsync(CancellationToken);
@@ -39,6 +40,7 @@ public class NotificationApiTests : IntegrationTestBase
         {
             await Assert.That(listed.Select(static x => x.Title)).IsEquivalentTo(["second", "first"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(unreadAtFirst).IsEqualTo(2);
             await Assert.That(marked).IsTrue();
             await Assert.That(unreadAfterOne).IsEqualTo(1);
@@ -62,8 +64,10 @@ public class NotificationApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(marked).IsFalse();
+
             await Assert.That(await ApiFor(owner).Get<INotificationsService>().GetUnreadCountAsync(CancellationToken))
                 .IsEqualTo(1);
+
             await Assert.That(await ApiFor(other).Get<INotificationsService>()
                 .GetNotificationsAsync(50, CancellationToken).CountAsync(CancellationToken)).IsEqualTo(0);
         }
@@ -78,11 +82,13 @@ public class NotificationApiTests : IntegrationTestBase
 
         // Act
         NotificationSettings atFirst = await service.GetSettingsAsync(CancellationToken);
+
         await service.ChangeSettingsAsync(new ChangeNotificationSettings
         {
             InApp = Enum.GetValues<NotificationKind>(), Emailed = [NotificationKind.SyncFailed], Webhooked = [],
             Pushed = [NotificationKind.BudgetOverLimit]
         }, CancellationToken);
+
         NotificationSettings after =
             await ApiFor(user).Get<INotificationsService>().GetSettingsAsync(CancellationToken);
 
@@ -109,7 +115,9 @@ public class NotificationApiTests : IntegrationTestBase
         // Assert
         IReadOnlyList<CaughtMail> mail = await App.Mail.WaitForAsync($"{user.Username}@fintrack.test",
             NotificationEmails.TestSubject, CancellationToken);
+
         CaughtMail email = mail.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(settings!.LastEmail!.Sent).IsTrue();
@@ -127,6 +135,7 @@ public class NotificationApiTests : IntegrationTestBase
         using WebhookCatcher catcher = new();
         SignedInUser user = await RegisterUserAsync();
         INotificationsService service = ApiFor(user).Get<INotificationsService>();
+
         WebhookChange set = await service.SetWebhookAsync(new SetWebhook { Url = catcher.Url.ToString() },
             CancellationToken);
 
@@ -137,10 +146,12 @@ public class NotificationApiTests : IntegrationTestBase
         CaughtPost post = await catcher.NextAsync(CancellationToken);
         long timestamp = long.Parse(post.Headers[WebhookSender.TimestampHeader], CultureInfo.InvariantCulture);
         using JsonDocument body = JsonDocument.Parse(post.Body);
+
         using (Assert.Multiple())
         {
             await Assert.That(post.Headers[WebhookSender.SignatureHeader])
                 .IsEqualTo(WebhookSignature.Sign(set.Settings!.WebhookSecret!, timestamp, post.Body));
+
             await Assert.That(body.RootElement.GetProperty("event").GetString()).IsEqualTo("test");
             await Assert.That(settings!.LastWebhook!.Sent).IsTrue();
         }
@@ -155,10 +166,12 @@ public class NotificationApiTests : IntegrationTestBase
 
         // Act
         NotificationSettings atFirst = await service.GetSettingsAsync(CancellationToken);
+
         await service.ChangeAlertsAsync(new ChangeAlertSettings
         {
             BudgetWarningPercent = 90, BillReminderDays = 7, LargeTransactionOver = 250m
         }, CancellationToken);
+
         NotificationSettings after =
             await ApiFor(user).Get<INotificationsService>().GetSettingsAsync(CancellationToken);
 
@@ -209,11 +222,13 @@ public class NotificationApiTests : IntegrationTestBase
     private async Task<Guid> AddAsync(SignedInUser user, string title)
     {
         string name = UniqueName("notification");
+
         await Scenario.Do(s => s.NotificationScenario.WithNotification(name, user.Username, userId =>
             new DomainNotification(userId, DomainKind.SyncFailed, name, title, "A message.", null)));
 
         // Raised apart, so newest first has an order to keep
         await Task.Delay(20, CancellationToken);
+
         return Scenario.NotificationMappings[name];
     }
 }

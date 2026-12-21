@@ -124,6 +124,7 @@
         if (Asset is null)
         {
             _valuedOn = TodayAsDateTime;
+
             return;
         }
 
@@ -182,6 +183,7 @@
 
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();
+
             if (!_form.IsValid || !saveResult.IsValid)
             {
                 return null;
@@ -193,6 +195,7 @@
         _model.ValuedOn = _valuedOn is { } valuedOn ? DateOnly.FromDateTime(valuedOn) : default;
         ValidationResult result = await NewValidator.ValidateAsync(_model);
         _errors = result.Errors.ToList();
+
         if (!_form.IsValid || !result.IsValid)
         {
             return null;

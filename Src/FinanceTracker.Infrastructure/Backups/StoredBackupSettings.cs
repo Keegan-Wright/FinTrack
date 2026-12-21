@@ -51,6 +51,7 @@ public sealed class StoredBackupSettings
     public byte[] TagContent()
     {
         using MemoryStream content = new();
+
         using (BinaryWriter writer = new(content, Encoding.UTF8, leaveOpen: true))
         {
             writer.Write(TagFormat);

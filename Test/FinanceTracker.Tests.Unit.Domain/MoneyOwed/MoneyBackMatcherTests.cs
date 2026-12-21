@@ -148,6 +148,7 @@ public class MoneyBackMatcherTests
         DateTime paid = Paid.AddDays(-paidDaysEarlier);
         BankTransaction payment = Transaction("CONCERT TICKETS", -60m, paid);
         DateOnly paidOn = DateOnly.FromDateTime(paid);
+
         return new ExpectedMoney(UserId, payment, paidOn, amount, from, paidOn.AddDays(14));
     }
 

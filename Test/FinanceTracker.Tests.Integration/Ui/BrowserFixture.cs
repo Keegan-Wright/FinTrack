@@ -18,12 +18,14 @@ public sealed class BrowserFixture : IAsyncInitializer, IAsyncDisposable
         // Downloads Chromium the first time, a no-op once it's there. CI installs it first, with the system
         // libraries it needs
         int installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+
         if (installed != 0)
         {
             throw new InvalidOperationException($"Installing Chromium for Playwright exited with {installed}");
         }
 
         _playwright = await Playwright.CreateAsync();
+
         Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = Environment.GetEnvironmentVariable("FINTRACK_UI_HEADED") is null,

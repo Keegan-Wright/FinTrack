@@ -39,6 +39,7 @@ public sealed class PasswordReset : IPasswordReset
     {
         ArgumentNullException.ThrowIfNull(user);
         string code = await _userManager.GeneratePasswordResetTokenAsync(user);
+
         return _accountUrls.Create(ResetPassword.PagePath, new Dictionary<string, string?>
         {
             ["userId"] = user.Id.ToString(),

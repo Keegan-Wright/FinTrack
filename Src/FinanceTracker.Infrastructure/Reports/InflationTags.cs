@@ -44,6 +44,7 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
         {
             Before = Total(inEarlier, inBoth, customTags), Now = Total(inNow, inBoth, customTags)
         };
+
         return new InflationTags(headline, compared);
     }
 
@@ -58,9 +59,11 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
         DateOnly to, TimeZoneInfo timeZone)
     {
         List<ITransactionFacts> within = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+
             if (day >= from && day <= to)
             {
                 within.Add(transaction);
@@ -80,6 +83,7 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
         IReadOnlyCollection<string>? tags, IReadOnlyDictionary<Guid, string> customTags)
     {
         Dictionary<string, decimal> spent = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             foreach (string tag in TransactionCriteria.GetTags(transaction, customTags).Distinct())
@@ -90,6 +94,7 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
                 }
 
                 decimal amount = ReportService.Matching(transaction, [tag], customTags).Amount;
+
                 if (decimal.IsNegative(amount))
                 {
                     spent[tag] = spent.GetValueOrDefault(tag) - amount;
@@ -110,6 +115,7 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
         IReadOnlyDictionary<Guid, string> customTags)
     {
         decimal total = 0m;
+
         foreach (ITransactionFacts transaction in transactions)
         {
             if (!TransactionCriteria.GetTags(transaction, customTags).Any(tags.Contains))
@@ -118,6 +124,7 @@ internal sealed record InflationTags(InflationFigure? Headline, List<InflationTa
             }
 
             decimal amount = ReportService.Matching(transaction, tags, customTags).Amount;
+
             if (decimal.IsNegative(amount))
             {
                 total -= amount;

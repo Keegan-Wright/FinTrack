@@ -73,28 +73,35 @@ public sealed class OidcUserLinker
     public async Task<FinanceTrackerUser?> FindOrCreateAsync(ClaimsPrincipal external)
     {
         string? subject = external.FindFirstValue(Subject);
+
         if (string.IsNullOrEmpty(subject))
         {
             _logger.LogOidcSignInRejected("the provider sent no subject");
+
             return null;
         }
 
         FinanceTrackerUser? user = await _userManager.Users.FirstOrDefaultAsync(x => x.OpenIdConnectSubject == subject);
+
         if (user is not null)
         {
             await ConfirmIfVerifiedAsync(user, external);
+
             return user;
         }
 
         // Users are matched and created by email, an unverified one could belong to someone else
         string? email = external.FindFirstValue(Email);
+
         if (string.IsNullOrEmpty(email) || !IsTrue(external.FindFirstValue(EmailVerified)))
         {
             _logger.LogOidcSignInRejected("the provider sent no verified email");
+
             return null;
         }
 
         user = await _userManager.FindByEmailAsync(email);
+
         return user is null ? await CreateAsync(external, subject, email) : await LinkAsync(user, subject);
     }
 
@@ -111,18 +118,21 @@ public sealed class OidcUserLinker
         if (user.OpenIdConnectSubject is not null)
         {
             _logger.LogOidcSignInRejected("the user with its email is linked to another subject");
+
             return null;
         }
 
         // The provider checked this email is theirs, which is how they matched
         user.SetOidcSubject(subject);
         user.EmailConfirmed = true;
+
         if (!Succeeded(await _userManager.UpdateAsync(user)))
         {
             return null;
         }
 
         _logger.LogOidcUserLinked(user.Id);
+
         return user;
     }
 
@@ -140,6 +150,7 @@ public sealed class OidcUserLinker
 
         // Their username at the provider when nobody here has it, else the email, which is unique
         string? preferredUsername = external.FindFirstValue(PreferredUsername);
+
         string userName = !string.IsNullOrEmpty(preferredUsername) &&
                           await _userManager.FindByNameAsync(preferredUsername) is null
             ? preferredUsername
@@ -147,6 +158,7 @@ public sealed class OidcUserLinker
 
         // Confirmed, as the provider checked the email is theirs
         FinanceTrackerUser user = new(firstName, lastName, email, userName, subject) { EmailConfirmed = true };
+
         if (!Succeeded(await _userManager.CreateAsync(user)))
         {
             return null;
@@ -156,6 +168,7 @@ public sealed class OidcUserLinker
         await _userManager.AddClaimAsync(user, new Claim(CustomClaims.FirstName, firstName));
         await _selfHouseholdMembers.EnsureForAsync(user.Id, CancellationToken.None);
         _logger.LogOidcUserRegistered(user.Id);
+
         return user;
     }
 
@@ -174,6 +187,7 @@ public sealed class OidcUserLinker
         if (inGroup)
         {
             await GrantAdminAsync(user, isAdmin);
+
             return;
         }
 
@@ -188,6 +202,7 @@ public sealed class OidcUserLinker
         }
 
         _logger.LogAdminFromGroupRemoved(user.Id);
+
         if ((await _userManager.GetUsersInRoleAsync(FinTrackRoles.Admin)).Count == 0)
         {
             _logger.LogNoAdminLeft();
@@ -221,6 +236,7 @@ public sealed class OidcUserLinker
     private async Task ConfirmIfVerifiedAsync(FinanceTrackerUser user, ClaimsPrincipal external)
     {
         string? email = external.FindFirstValue(Email);
+
         if (user.EmailConfirmed || !IsTrue(external.FindFirstValue(EmailVerified))
                                 || !string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
         {

@@ -28,6 +28,7 @@
     private async Task<RenameAiConversation?> CreateResponseAsync()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

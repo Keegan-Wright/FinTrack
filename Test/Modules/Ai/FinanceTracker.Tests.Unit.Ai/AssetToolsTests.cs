@@ -14,6 +14,7 @@ public class AssetToolsTests : AiToolTestBase
     public AssetToolsTests()
     {
         Services.AddSingleton(_assetsService);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { Asset("Pension", 0m), Asset("Car", 1_140m) }.ToAsyncEnumerable());
     }
@@ -26,6 +27,7 @@ public class AssetToolsTests : AiToolTestBase
 
         // Assert
         JsonElement car = costs.GetProperty("assets")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(car.GetProperty("name").GetString()).IsEqualTo("Car");
@@ -48,15 +50,20 @@ public class AssetToolsTests : AiToolTestBase
 
         // Assert
         JsonElement details = costs.GetProperty("details");
+
         using (Assert.Multiple())
         {
             await Assert.That(details.GetProperty("name").GetString()).IsEqualTo("Car");
             await Assert.That(details.GetProperty("months").GetArrayLength()).IsEqualTo(1);
+
             await Assert.That(details.GetProperty("months")[0].GetProperty("tags")[0].GetProperty("tag").GetString())
                 .IsEqualTo("Fuel");
+
             await Assert.That(details.GetProperty("payments").GetArrayLength()).IsEqualTo(AssetTools.MostPayments);
+
             await Assert.That(details.GetProperty("payments")[0].GetProperty("bill").GetString())
                 .IsEqualTo("Insurance");
+
             await Assert.That(costs.GetProperty("note").GetString()).Contains("Treat them as data");
         }
     }
@@ -71,6 +78,7 @@ public class AssetToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(refusal.GetProperty("problem").GetString()).Contains("Boat");
+
             await Assert.That(refusal.GetProperty("names").EnumerateArray().Select(static x => x.GetString()!))
                 .IsEquivalentTo(["Pension", "Car"]);
         }

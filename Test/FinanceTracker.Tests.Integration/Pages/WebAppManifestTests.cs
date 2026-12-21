@@ -47,10 +47,12 @@ public partial class WebAppManifestTests : IntegrationTestBase
 
         // Act and assert, each one is a PNG of the size it says, and Android has a maskable one
         await Assert.That(icons.Select(static x => x.GetProperty("purpose").GetString())).Contains("maskable");
+
         foreach (JsonElement icon in icons)
         {
             HttpResponseMessage image = await client.GetAsync(icon.GetProperty("src").GetString()!, CancellationToken);
             byte[] bytes = await image.Content.ReadAsByteArrayAsync(CancellationToken);
+
             using (Assert.Multiple())
             {
                 await Assert.That(image.Content.Headers.ContentType?.MediaType).IsEqualTo("image/png");
@@ -73,8 +75,10 @@ public partial class WebAppManifestTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(page).Contains("<link rel=\"manifest\" href=\"site.webmanifest\"");
+
             await Assert.That(ThemeColours().Matches(page).Select(static x => x.Groups[1].Value))
                 .IsEquivalentTo([DarkPalette.AppbarBackground]);
+
             await Assert.That(page).Contains("viewport-fit=cover");
         }
     }
@@ -84,6 +88,7 @@ public partial class WebAppManifestTests : IntegrationTestBase
     {
         int width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4));
         int height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4));
+
         return $"{width}x{height}";
     }
 

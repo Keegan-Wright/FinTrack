@@ -18,9 +18,10 @@ public class ExportApiTests : IntegrationTestBase
     [Test]
     public async Task ExportTransactions_HasOnlyTheUsersOwnTransactionsTheFiltersFind()
     {
-        // Arrange: two of the user's, one someone else's that the search would match
+        // Arrange, two of the user's, one someone else's that the search would match
         SignedInUser user = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
@@ -31,6 +32,7 @@ public class ExportApiTests : IntegrationTestBase
             .Do(s => s.BankAccountScenario.WithAccount("their-account", "theirs"))
             .Do(s => s.TransactionScenario.WithTransaction("their-coffee", "their-account",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP TOO" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         using MemoryStream csv = new();
 
@@ -41,6 +43,7 @@ public class ExportApiTests : IntegrationTestBase
         // Assert
         string[] lines = Encoding.UTF8.GetString(csv.ToArray()).TrimStart('﻿')
             .Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+
         using (Assert.Multiple())
         {
             await Assert.That(lines[0]).StartsWith("Date,Account,Description,Amount");
@@ -55,10 +58,12 @@ public class ExportApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         using MemoryStream backup = new();
         const string password = "Placeholder backup password";
@@ -72,10 +77,12 @@ public class ExportApiTests : IntegrationTestBase
         using ZipArchive zip = new(backup, ZipArchiveMode.Read);
         ZipArchiveEntry transactions = zip.GetEntry("transactions.json")!;
         using StreamReader reader = new(transactions.Open(password));
+
         using (Assert.Multiple())
         {
             await Assert.That(zip.Entries.Select(static x => x.EncryptionMethod).Distinct())
                 .IsEquivalentTo([ZipEncryptionMethod.Aes256]);
+
             await Assert.That(await reader.ReadToEndAsync(CancellationToken)).Contains("COFFEE SHOP");
             await Assert.That(() => transactions.Open("Placeholder-wrong-password")).Throws<InvalidDataException>();
         }
@@ -109,6 +116,7 @@ public class ExportApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
@@ -117,6 +125,7 @@ public class ExportApiTests : IntegrationTestBase
             .Do(s => s.BankAccountScenario.WithAccount("their-account", "theirs"))
             .Do(s => s.TransactionScenario.WithTransaction("their-rent", "their-account",
                 new TransactionDetailsFaker().Generate() with { Description = "THEIR RENT" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         using MemoryStream backup = new();
 
@@ -129,13 +138,16 @@ public class ExportApiTests : IntegrationTestBase
         using JsonDocument transactions = JsonDocument.Parse(Read(zip, "transactions.json"));
         using JsonDocument accounts = JsonDocument.Parse(Read(zip, "accounts.json"));
         using JsonDocument manifest = JsonDocument.Parse(Read(zip, "manifest.json"));
+
         using (Assert.Multiple())
         {
             await Assert.That(transactions.RootElement.EnumerateArray()
                     .Select(static x => x.GetProperty("description").GetString()!))
                 .IsEquivalentTo(["COFFEE SHOP"]);
+
             await Assert.That(accounts.RootElement.GetArrayLength()).IsEqualTo(1);
             await Assert.That(Read(zip, "transactions.csv")).DoesNotContain("THEIR RENT");
+
             await Assert.That(manifest.RootElement.GetProperty("files").GetProperty("transactions.json").GetInt32())
                 .IsEqualTo(1);
         }
@@ -167,19 +179,21 @@ public class ExportApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateTime oldest = DateTime.UtcNow.AddMonths(-3);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("old", "main",
                 new TransactionDetailsFaker().Generate() with { OccurredAt = oldest }))
             .Do(s => s.TransactionScenario.WithTransaction("recent", "main",
                 new TransactionDetailsFaker().Generate() with { OccurredAt = DateTime.UtcNow.AddDays(-1) }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         DateOnly oldestDay = DateOnly.FromDateTime(oldest.ToLocalTime());
 
         // Act
         List<PayPeriod> periods = await service.GetStatementPeriodsAsync(CancellationToken);
 
-        // Assert: four calendar months, as the user has no pay, the last holding the oldest transaction
+        // Assert, four calendar months, as the user has no pay, the last holding the oldest transaction
         using (Assert.Multiple())
         {
             await Assert.That(periods.Select(static x => x.Month)).IsOrderedByDescending(static x => x);
@@ -194,10 +208,12 @@ public class ExportApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         DateTime now = DateTime.UtcNow;
         using MemoryStream pdf = new();
@@ -214,10 +230,12 @@ public class ExportApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         DateTime now = DateTime.UtcNow;
         using MemoryStream pdf = new();
@@ -259,10 +277,12 @@ public class ExportApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("mine", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "mine"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP" }));
+
         IExportsService service = ApiFor(user).Get<IExportsService>();
         using MemoryStream pdf = new();
 
@@ -276,6 +296,7 @@ public class ExportApiTests : IntegrationTestBase
     private static string Read(ZipArchive zip, string name)
     {
         using StreamReader reader = new(zip.GetEntry(name)!.Open(), Encoding.UTF8);
+
         return reader.ReadToEnd();
     }
 }

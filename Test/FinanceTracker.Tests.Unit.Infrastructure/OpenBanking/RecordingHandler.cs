@@ -11,6 +11,7 @@ internal sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMess
         CancellationToken cancellationToken)
     {
         Requests.Add(request);
+
         return Task.FromResult(respond(request));
     }
 }

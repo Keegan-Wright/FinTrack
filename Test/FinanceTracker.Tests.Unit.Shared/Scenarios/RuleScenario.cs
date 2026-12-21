@@ -25,6 +25,7 @@ public sealed class RuleScenario : ScenarioBuilder
         Rule rule = build is null ? new RuleFaker(userId).Generate() : build(userId);
 
         Scenario.RuleMappings.Add(ruleName, rule.Id);
+
         return PersistAsync(context => context.Rules.Add(rule));
     }
 }

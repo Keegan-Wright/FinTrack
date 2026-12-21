@@ -6,7 +6,8 @@
 @using FluentValidation
 @inject IValidator<SavePaydayAllocation> Validator
 
-<DialogBase TResponse="SavePaydayAllocation" Title="Where the money comes from" ResponseConstructor="BuildResponseModel">
+<DialogBase TResponse="SavePaydayAllocation" Title="Where the money comes from"
+            ResponseConstructor="BuildResponseModel">
     <Content>
         <MudForm @ref="_form" Model="@_model" class="ft-allocation-source-form">
             <MudSelect T="Guid" Label="The account it arrives in" @bind-Value="_model.AccountId"
@@ -23,7 +24,8 @@
                        ToStringFunc="@(static x => PaydayAllocationText.BasisName(x))">
                 @foreach (AllocationBasis basis in Enum.GetValues<AllocationBasis>())
                 {
-                    <MudSelectItem T="AllocationBasis" Value="@basis">@PaydayAllocationText.BasisName(basis)</MudSelectItem>
+                    <MudSelectItem T="AllocationBasis"
+                                   Value="@basis">@PaydayAllocationText.BasisName(basis)</MudSelectItem>
                 }
             </MudSelect>
 
@@ -45,7 +47,8 @@
                 <MudTextField T="decimal?" @bind-Value="_model.FixedAmount" Label="Amount moved in each payday"
                               For="@(() => _model.FixedAmount)" InputMode="@(InputMode.@decimal)"
                               Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
-                              Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.FixedAmount)))"/>
+                              Validation="@(Validator.ValidateValue(_model,
+                                                                    nameof(SavePaydayAllocation.FixedAmount)))"/>
             }
         </MudForm>
     </Content>

@@ -11,6 +11,7 @@ public static class RepositoryFolder
     public static string Root()
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
+
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FinanceTracker.slnx")))
         {
             directory = directory.Parent;

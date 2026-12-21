@@ -61,6 +61,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
         // Assert
         List<Contracts.Classifications.Classification> all = await subject
             .GetAllCustomClassificationsAsync(CancellationToken).ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(exception!.Name).IsEqualTo(tag.Trim());
@@ -105,6 +106,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(classifications.Select(x => x.Tag ?? string.Empty)).IsEquivalentTo(["Mine"]);
+
             await Assert.That(classifications.Single().ClassificationId)
                 .IsEqualTo(Scenario.ClassificationMappings["mine"]);
         }
@@ -141,6 +143,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
 
         // Assert
         GetClassification stored = await subject.GetClassificationAsync(id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(renamed.Tag).IsEqualTo("Travel");
@@ -268,6 +271,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction transaction = await LoadTransactionAsync("payment");
+
         await Assert.That(transaction.CustomClassificationIds).IsEquivalentTo([
             Scenario.ClassificationMappings["bills"],
             Scenario.ClassificationMappings["travel"]
@@ -345,16 +349,20 @@ public class ClassificationServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<Guid> remainingClassifications = await context.CustomClassifications.Select(x => x.Id)
             .ToListAsync(CancellationToken);
+
         BankTransaction first = await LoadTransactionAsync("first");
         BankTransaction second = await LoadTransactionAsync("second");
 
         using (Assert.Multiple())
         {
             await Assert.That(remainingClassifications).IsEquivalentTo([Scenario.ClassificationMappings["travel"]]);
+
             await Assert.That(first.CustomClassificationIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["travel"]]);
+
             await Assert.That(second.CustomClassificationIds.Count).IsEqualTo(0);
         }
     }
@@ -384,8 +392,10 @@ public class ClassificationServiceTests : InfrastructureTestBase
         {
             await Assert.That(billsOnly.Actions).IsEmpty();
             await Assert.That(billsOnly.IsEnabled).IsFalse();
+
             await Assert.That(both.Actions)
                 .IsEquivalentTo([new RuleAction(RuleActionType.AddTag, Scenario.ClassificationMappings["travel"])]);
+
             await Assert.That(both.IsEnabled).IsTrue();
         }
     }
@@ -412,6 +422,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(budgets[Scenario.BudgetMappings["billsOnly"]].CoversNothing).IsTrue();
+
             await Assert.That(budgets[Scenario.BudgetMappings["both"]].TagIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["travel"]]);
         }
@@ -473,6 +484,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
         // Assert
         Contracts.Classifications.Classification listed = await subject
             .GetAllCustomClassificationsAsync(CancellationToken).SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Group).IsEqualTo(Contracts.Classifications.TagGroup.Need);
@@ -540,16 +552,19 @@ public class ClassificationServiceTests : InfrastructureTestBase
         // Act
         await subject.ChangeTagGroupSplitAsync(
             new Contracts.Classifications.TagGroupSplit { Needs = 60, Wants = 30, Savings = 10 }, CancellationToken);
+
         Contracts.Classifications.TagGroupSplit changed = await subject.ChangeTagGroupSplitAsync(
             new Contracts.Classifications.TagGroupSplit { Needs = 40, Wants = 30, Savings = 30 }, CancellationToken);
 
         // Assert, one each, and only theirs
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Contracts.Classifications.TagGroupSplit stored = await subject.GetTagGroupSplitAsync(CancellationToken);
+
         Contracts.Classifications.TagGroupSplit others = await new ClassificationService(
                 CurrentUserFor(OtherUsername), DbContextFactory, NullLogger<ClassificationService>.Instance,
                 new AccountScope(CurrentUserFor(OtherUsername)), TimeProvider.System)
             .GetTagGroupSplitAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That((changed.Needs, changed.Wants, changed.Savings)).IsEqualTo((40, 30, 30));
@@ -563,6 +578,7 @@ public class ClassificationServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[transactionName];
+
         return await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
     }
 

@@ -25,11 +25,13 @@ internal static class SharedDebts
         AccountsInView view, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         List<VisibleItem<DomainDebt>> chosen = await SharedChosenItems.ForAsync(context, context.Debts, userId,
             ShareItemType.Debt, view.IsJustMe, cancellationToken);
 
         // Following an account they see that's someone else's, shared as the account is
         IReadOnlyList<Guid> sharedAccounts = view.SharedAccountIds;
+
         List<DomainDebt> followingAccounts = await context.Debts.AsNoTracking()
             .Where(x => x.UserId != userId && x.AccountId != null && sharedAccounts.Contains(x.AccountId.Value))
             .ToListAsync(cancellationToken);
@@ -39,7 +41,7 @@ internal static class SharedDebts
     }
 
     /// <summary>
-    /// Each of <paramref name="debts"/>' figures, by debt: the account it follows, and its payments from the accounts
+    /// Each of <paramref name="debts"/>' figures, by debt. The account it follows, and its payments from the accounts
     /// its owner sees. The same as its owner gets, whoever's asking.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -50,20 +52,24 @@ internal static class SharedDebts
         AccountsInView all, IReadOnlyCollection<VisibleItem<DomainDebt>> debts, CancellationToken cancellationToken)
     {
         List<Guid> accountIds = debts.Select(static x => x.Item.AccountId).OfType<Guid>().Distinct().ToList();
+
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.AsNoTracking()
             .Where(x => accountIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
 
         Dictionary<Guid, DebtFigures> figures = [];
+
         foreach (IGrouping<Guid, VisibleItem<DomainDebt>> owner in debts.GroupBy(static x => x.Item.UserId))
         {
             AccountsInView ownersView = all;
+
             if (owner.Key != all.UserId)
             {
                 ownersView = await AccountScope.ResolveAllForAsync(context, owner.Key, cancellationToken);
             }
 
             List<Guid> debtIds = owner.Select(static x => x.Item.Id).ToList();
+
             ILookup<Guid, BankTransaction> payments = (await context.BankTransactions.InView(ownersView)
                     .AsNoTracking()
                     .Where(x => x.DebtPayment != null && x.DebtPayment.DebtId != null &&
@@ -76,6 +82,7 @@ internal static class SharedDebts
                 BankAccount? account = debt.Item.AccountId is { } accountId
                     ? accounts.GetValueOrDefault(accountId)
                     : null;
+
                 figures[debt.Item.Id] = new DebtFigures(account, payments[debt.Item.Id].ToList());
             }
         }

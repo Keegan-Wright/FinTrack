@@ -28,6 +28,7 @@ public class ChannelsSectionTests : ComponentTestBase
             await Assert.That(cut.FindAll(".ft-channels thead th").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["Notification", "In app", "Email"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(BoxCount(cut, "In app:")).IsEqualTo(KindsForEveryone);
             await Assert.That(BoxCount(cut, "Webhook:")).IsEqualTo(0);
         }
@@ -71,6 +72,7 @@ public class ChannelsSectionTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll(".ft-channels thead th").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["Notification", "In app"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.Markup).Contains("Set up email, a webhook or push");
         }
     }
@@ -104,6 +106,7 @@ public class ChannelsSectionTests : ComponentTestBase
                                                         && x.Emailed.Count == Kinds - 1
                                                         && x.Webhooked.Count == Kinds && x.InApp.Count == Kinds),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(_changed!.Emailed).DoesNotContain(NotificationKind.SyncFailed);
         }
     }
@@ -163,6 +166,7 @@ public class ChannelsSectionTests : ComponentTestBase
                 ChangeNotificationSettings change = call.Arg<ChangeNotificationSettings>();
                 return Create(pushed: change.Pushed, hasPushDevices: true);
             });
+
         IRenderedComponent<ChannelsSection> cut = RenderSection(Create(hasPushDevices: true));
 
         // Act
@@ -197,12 +201,13 @@ public class ChannelsSectionTests : ComponentTestBase
             });
 
     /// <summary>
-    /// The checkbox named <paramref name="label"/>, found by its name as a screen reader reads it: MudBlazor labels
+    /// The checkbox named <paramref name="label"/>, found by its name as a screen reader reads it. MudBlazor labels
     /// it by a hidden span.
     /// </summary>
     private static AngleSharp.Dom.IElement Box(IRenderedComponent<ChannelsSection> cut, string label)
     {
         string id = cut.FindAll(".mud-sr-only").Single(x => x.TextContent == label).Id!;
+
         return cut.Find($"input[aria-labelledby='{id}']");
     }
 

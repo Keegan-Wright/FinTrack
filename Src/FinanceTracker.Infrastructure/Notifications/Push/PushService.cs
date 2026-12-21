@@ -46,6 +46,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await SettingsAsync(context, cancellationToken);
     }
 
@@ -55,6 +56,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
         ArgumentNullException.ThrowIfNull(device);
 
         string endpoint = device.Endpoint.Trim();
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -64,6 +66,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
             .SingleOrDefaultAsync(cancellationToken);
 
         DomainPushDevice added;
+
         if (existing is not null && existing.UserId == UserId)
         {
             existing.Renew(device.PublicKey, device.AuthSecret, device.Name);
@@ -83,6 +86,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "added", "push device", added.Id);
+
         return new PushDeviceAdded { DeviceId = added.Id, Settings = await SettingsAsync(context, cancellationToken) };
     }
 
@@ -94,6 +98,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
 
         DomainPushDevice? device = await context.PushDevices.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         if (device is null)
         {
             return null;
@@ -102,6 +107,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
         context.PushDevices.Remove(device);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "removed", "push device", id);
+
         return await SettingsAsync(context, cancellationToken);
     }
 
@@ -127,6 +133,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChangedTheir(UserId, "changed", "push lock screen setting");
+
         return await SettingsAsync(context, cancellationToken);
     }
 
@@ -138,6 +145,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
 
         List<DomainPushDevice> devices =
             await context.PushDevices.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         if (devices.Count == 0)
         {
             return null;
@@ -149,6 +157,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
         }
 
         await context.SaveChangesAsync(cancellationToken);
+
         return await SettingsAsync(context, cancellationToken);
     }
 
@@ -164,11 +173,13 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
         try
         {
             PushOutcome outcome = await _pushSender.SendAsync(device, PushMessage.Test, cancellationToken);
+
             if (outcome == PushOutcome.Gone)
             {
                 context.PushDevices.Remove(device);
                 _metrics.PushDeviceRemoved();
                 Logger.LogPushDeviceGone(UserId, device.Id);
+
                 return;
             }
 
@@ -189,6 +200,7 @@ public sealed class PushService : ServiceBase<PushService>, IPushService
     private async Task<PushSettings> SettingsAsync(FinanceTrackerContext context, CancellationToken cancellationToken)
     {
         VapidKeys keys = await _vapidKeyStore.GetAsync(cancellationToken);
+
         List<DomainPushDevice> devices = await context.PushDevices.AsNoTracking().OwnedBy(UserId)
             .OrderBy(x => x.Id)
             .ToListAsync(cancellationToken);

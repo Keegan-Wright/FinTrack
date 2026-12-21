@@ -104,12 +104,14 @@
                                       Variant="Variant.Outlined" Margin="Margin.Dense"
                                       InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
                                       For="@(() => _download.Password)" UserAttributes="@NewPassword"
-                                      Validation="@(DownloadValidator.ValidateValue(_download, nameof(ExportEmergencyPack.Password)))"/>
+                                      Validation="@(DownloadValidator.ValidateValue(_download,
+                                          nameof(ExportEmergencyPack.Password)))"/>
                         <MudTextField T="string" @bind-Value="_download.ConfirmPassword" Label="Confirm password"
                                       Variant="Variant.Outlined" Margin="Margin.Dense"
                                       InputType="InputType.Password" For="@(() => _download.ConfirmPassword)"
                                       UserAttributes="@NewPassword"
-                                      Validation="@(DownloadValidator.ValidateValue(_download, nameof(ExportEmergencyPack.ConfirmPassword)))"/>
+                                      Validation="@(DownloadValidator.ValidateValue(_download,
+                                          nameof(ExportEmergencyPack.ConfirmPassword)))"/>
                     </div>
                 </MudForm>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">

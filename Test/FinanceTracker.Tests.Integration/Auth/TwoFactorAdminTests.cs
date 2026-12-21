@@ -24,6 +24,7 @@ public class TwoFactorAdminTests : IntegrationTestBase
         // Assert
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.TwoFactorOnSubject, CancellationToken);
+
         await Assert.That(mail.Single().Text).Contains("also asks for a code from your authenticator app");
     }
 
@@ -40,12 +41,16 @@ public class TwoFactorAdminTests : IntegrationTestBase
 
         // Assert
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage signIn =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.TwoFactorOffSubject, CancellationToken);
+
         UserSummary summary = await ApiFor(admin).Get<IUsersService>().GetUsersAsync(CancellationToken)
             .SingleAsync(x => x.Id == user.UserId, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(turnedOff).IsTrue();
@@ -64,12 +69,14 @@ public class TwoFactorAdminTests : IntegrationTestBase
         await TurnOnAsync(admin);
 
         // Act
-        bool turnedOff = await ApiFor(admin).Get<IUsersService>().TurnOffTwoFactorAsync(admin.UserId, CancellationToken);
+        bool turnedOff =
+            await ApiFor(admin).Get<IUsersService>().TurnOffTwoFactorAsync(admin.UserId, CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
             await Assert.That(turnedOff).IsFalse();
+
             await Assert.That((await ApiFor(admin).Get<IProfileService>().GetTwoFactorAsync(CancellationToken))!
                 .Enabled).IsTrue();
         }
@@ -83,7 +90,8 @@ public class TwoFactorAdminTests : IntegrationTestBase
         SignedInUser other = await RegisterUserAsync();
 
         // Act & Assert
-        await Assert.That(() => ApiFor(user).Get<IUsersService>().TurnOffTwoFactorAsync(other.UserId, CancellationToken))
+        await Assert.That(() =>
+            ApiFor(user).Get<IUsersService>().TurnOffTwoFactorAsync(other.UserId, CancellationToken))
             .Throws<HttpRequestException>();
     }
 
@@ -94,16 +102,21 @@ public class TwoFactorAdminTests : IntegrationTestBase
         SignedInUser admin = await RegisterAdminAsync();
         SignedInUser user = await RegisterUserAsync();
         await TurnOnAsync(user);
-        ResetLink link = (await ApiFor(admin).Get<IUsersService>().CreateResetLinkAsync(user.UserId, CancellationToken))!;
+
+        ResetLink link =
+            (await ApiFor(admin).Get<IUsersService>().CreateResetLinkAsync(user.UserId, CancellationToken))!;
+
         const string newPassword = "Reset-Placeholder-Password-7";
 
         // Act
         using FinTrackClient client = CreateClient();
+
         await client.SubmitFormAsync(new Uri(link.Url).PathAndQuery, new Dictionary<string, string>
         {
             ["Input.Password"] = newPassword,
             ["Input.ConfirmPassword"] = newPassword
         }, CancellationToken);
+
         HttpResponseMessage signIn = await client.LoginAsync(user.Username, newPassword, CancellationToken);
 
         // Assert
@@ -121,9 +134,11 @@ public class TwoFactorAdminTests : IntegrationTestBase
     {
         IProfileService profile = ApiFor(user).Get<IProfileService>();
         string key = (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
+
         TwoFactorChange? change = await profile.EnableAuthenticatorAsync(
             new EnableAuthenticator { Code = AuthenticatorApp.Code(key), Password = SignedInUser.DefaultPassword },
             CancellationToken);
+
         if (change is null or TwoFactorChangeRefused)
         {
             throw new InvalidOperationException($"Two-factor sign in couldn't be turned on for {user.Username}");

@@ -53,9 +53,11 @@ public sealed class ChatTurn
     public static List<ChatTurn> From(IEnumerable<MessageEntity> messages)
     {
         List<ChatTurn> turns = [];
+
         foreach (MessageEntity entity in messages)
         {
             ChatMessage message = MessageJson.Read(entity.Content);
+
             if (message.Role == ChatRole.User)
             {
                 turns.Add(new ChatTurn
@@ -63,6 +65,7 @@ public sealed class ChatTurn
                     Question = message,
                     AskedAt = DateTime.SpecifyKind(entity.SaidAt, DateTimeKind.Utc)
                 });
+
                 continue;
             }
 
@@ -99,6 +102,7 @@ public sealed class ChatTurn
         SourceFinder sources = new();
         RefusalFinder refusals = new();
         List<AIContent> contents = _answer.SelectMany(static x => x.Contents).ToList();
+
         return new AiAnswer
         {
             Text = AnswerText,

@@ -82,6 +82,7 @@ public class BudgetCalculatorMoveTests
     {
         // Arrange, £50 in and £20 out
         Budget budget = Budget(RolloverMode.None, March);
+
         BudgetMove[] moves =
         [
             new(UserId, March, OtherBudgetId, budget.Id, 50m, null),
@@ -225,6 +226,7 @@ public class BudgetCalculatorMoveTests
 
         // Tagged as a rule would
         transaction.ApplyRules(new RuleOutcome([new RuleTag(Shopping, Guid.NewGuid())], null), DateTime.UtcNow);
+
         return transaction;
     }
 }

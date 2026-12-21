@@ -74,7 +74,8 @@
 
         <WhatIfPanel Forecast="@forecast"/>
 
-        <Section Title="Day by day" Caption="Budgets' spending is spread over each day, so it's in the balances but not listed">
+        <Section Title="Day by day"
+                 Caption="Budgets' spending is spread over each day, so it's in the balances but not listed">
             <Actions>
                 @if (!_showAll)
                 {
@@ -157,6 +158,7 @@
             }
 
             DateOnly until = _showAll ? Data.Days[^1].Date : Data.SpendUntil;
+
             return ForecastViews.Rows(Data, _view, until);
         }
     }
@@ -234,12 +236,14 @@
         DialogParameters<KeepAtLeastDialog> parameters = new() { { x => x.Amount, Data!.KeepAtLeast } };
         IDialogReference dialog = await DialogService.ShowAsync<KeepAtLeastDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         ChangeKeepAtLeast change = (ChangeKeepAtLeast)result.Data!;
+
         try
         {
             SetLoadingState(true, "Saving");

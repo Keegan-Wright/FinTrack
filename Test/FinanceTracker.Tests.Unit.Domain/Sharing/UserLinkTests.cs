@@ -170,8 +170,10 @@ public class UserLinkTests
         using (Assert.Multiple())
         {
             await Assert.That(UserLink.PairOf(Inviter, Invitee)).IsEqualTo(UserLink.PairOf(Invitee, Inviter));
+
             await Assert.That((forward.FirstOfPair, forward.SecondOfPair))
                 .IsEqualTo((backward.FirstOfPair, backward.SecondOfPair));
+
             await Assert.That(forward.InvitedBy).IsEqualTo(Inviter);
         }
     }
@@ -191,6 +193,7 @@ public class UserLinkTests
         {
             await Assert.That((link.Status, link.InvitedBy, link.InvitedUserId, link.InvitedAt, link.AnsweredAt))
                 .IsEqualTo((UserLinkStatus.Pending, Invitee, Inviter, Later.AddDays(1), (DateTime?)null));
+
             await Assert.That(() => link.Accept(Invitee, Later)).Throws<InvalidOperationException>();
             await Assert.That(() => link.End(Inviter, Later)).Throws<InvalidOperationException>();
         }
@@ -218,6 +221,7 @@ public class UserLinkTests
     public void InviteAgain_WhileWaitingOrLinked_Throws(bool linked)
     {
         UserLink link = new(Inviter, Invitee, InvitedAt);
+
         if (linked)
         {
             link.Accept(Invitee, Later);

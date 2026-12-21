@@ -29,14 +29,14 @@ public interface IExportsService
     Task WriteBackupAsync(ExportBackup backup, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The pay periods there's a statement for, newest first: today's back to the one the user's oldest transaction
+    /// The pay periods there's a statement for, newest first. Today's back to the one the user's oldest transaction
     /// is in. Just today's when they have no transactions yet.
     /// </summary>
     Task<List<PayPeriod>> GetStatementPeriodsAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes a PDF statement of the pay period named after <paramref name="month"/> to
-    /// <paramref name="destination"/>: money in and out across all accounts, spending by tag, bills, budgets, savings
+    /// <paramref name="destination"/>. Money in and out across all accounts, spending by tag, bills, budgets, savings
     /// goals and debts as they stand now, and every transaction in the period. A calendar month when the user's pay
     /// isn't picked up.
     /// </summary>
@@ -73,7 +73,7 @@ public interface IExportsService
     Task WriteProjectionAsync(ProjectionWhatIf whatIf, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Writes a PDF of the report <paramref name="report"/> asks for to <paramref name="destination"/>: the
+    /// Writes a PDF of the report <paramref name="report"/> asks for to <paramref name="destination"/>. The
     /// breakdown the reports page shows for its filters, with each year's months as a chart and a table.
     /// </summary>
     Task WriteReportAsync(ExportReport report, Stream destination, CancellationToken cancellationToken);

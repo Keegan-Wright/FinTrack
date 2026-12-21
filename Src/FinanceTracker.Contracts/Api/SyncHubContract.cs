@@ -1,8 +1,8 @@
 namespace FinanceTracker.Contracts.Api;
 
 /// <summary>
-/// The SignalR hub the server tells a user's browsers about syncs starting and finishing through, and admins' browsers about
-/// background jobs, see <see cref="Services.ISyncNotifications"/>.
+/// The SignalR hub the server tells a user's browsers about syncs starting and finishing through, and admins' browsers
+/// about background jobs, see <see cref="Services.ISyncNotifications"/>.
 /// </summary>
 public static class SyncHubContract
 {

@@ -18,6 +18,7 @@ internal static class ArgumentCheck
         IEnumerable<KeyValuePair<string, object?>> arguments)
     {
         List<string> known = [];
+
         if (schema.TryGetProperty("properties", out JsonElement properties))
         {
             known = properties.EnumerateObject().Select(static x => x.Name).ToList();
@@ -27,12 +28,14 @@ internal static class ArgumentCheck
             .Where(x => !known.Contains(x.Key) && IsGiven(x.Value))
             .Select(static x => x.Key)
             .ToList();
+
         if (unknown.Count == 0)
         {
             return null;
         }
 
         string takes = known.Count == 0 ? "nothing" : string.Join(", ", known);
+
         return new ToolRefusal($"{tool} doesn't take {string.Join(" or ", unknown)}, so nothing was looked up. It " +
                                $"takes {takes}. Call it again with those only, or use another tool.")
         {

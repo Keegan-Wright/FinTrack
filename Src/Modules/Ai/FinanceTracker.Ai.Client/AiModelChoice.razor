@@ -64,6 +64,7 @@
         get
         {
             AiModel? current = _models?.Models.FirstOrDefault(x => x.Name == _models.Current);
+
             if (current is { CanSeeImages: true })
             {
                 return "It also reads the text of your receipts, so you can search for what you bought.";
@@ -98,6 +99,7 @@
         }
 
         _busy = true;
+
         try
         {
             string? chosen = name == InstallDefault ? null : name;

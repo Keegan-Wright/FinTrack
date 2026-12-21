@@ -37,11 +37,13 @@ public class CurrentUserMiddlewareTests : IDisposable
         // Arrange
         Guid userId = Guid.NewGuid();
         bool ranNext = false;
+
         CurrentUserMiddleware subject = new(_ =>
         {
             ranNext = true;
             return Task.CompletedTask;
         }, _logger);
+
         using Activity? request = Source.StartActivity("request");
 
         // Act
@@ -53,6 +55,7 @@ public class CurrentUserMiddlewareTests : IDisposable
             await Assert.That(ranNext).IsTrue();
             await Assert.That(_currentUser.UserId).IsEqualTo(userId);
             await Assert.That(request!.GetTagItem(TelemetryTags.UserId)).IsEqualTo(userId.ToString());
+
             _logger.Received(1).BeginScope(Arg.Is<KeyValuePair<string, object?>[]>(x =>
                 x.Single().Key == TelemetryTags.UserId && Equals(x.Single().Value, userId.ToString())));
         }

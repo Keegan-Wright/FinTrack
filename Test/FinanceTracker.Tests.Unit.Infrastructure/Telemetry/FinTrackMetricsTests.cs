@@ -19,6 +19,7 @@ public class FinTrackMetricsTests
 
         // Assert
         IReadOnlyList<CollectedMeasurement<double>> recorded = durations.GetMeasurementSnapshot();
+
         using (Assert.Multiple())
         {
             await Assert.That(recorded.Select(static x => x.Value)).IsEquivalentTo([2.5, 4]);
@@ -40,6 +41,7 @@ public class FinTrackMetricsTests
         // Assert
         Dictionary<string, long> byChange = transactions.GetMeasurementSnapshot()
             .ToDictionary(static x => x.Tags[TelemetryTags.Change]!.ToString()!, static x => x.Value);
+
         await Assert.That(byChange).IsEquivalentTo(new Dictionary<string, long> { ["added"] = 3, ["updated"] = 5 });
     }
 
@@ -56,6 +58,7 @@ public class FinTrackMetricsTests
 
         // Assert
         IReadOnlyList<CollectedMeasurement<long>> recorded = delivered.GetMeasurementSnapshot();
+
         using (Assert.Multiple())
         {
             await Assert.That(recorded[0].Tags[TelemetryTags.NotificationChannel]).IsEqualTo("email");
@@ -94,6 +97,7 @@ public class FinTrackMetricsTests
 
         // Assert
         IReadOnlyList<CollectedMeasurement<double>> recorded = durations.GetMeasurementSnapshot();
+
         using (Assert.Multiple())
         {
             await Assert.That(recorded.Select(static x => x.Value)).IsEquivalentTo([90.0, 3.0]);
@@ -238,6 +242,7 @@ public class FinTrackMetricsTests
         {
             await Assert.That(ByTag(bills, TelemetryTags.BillChange)).IsEquivalentTo(
                 new Dictionary<string, long> { ["added"] = 2, ["ended"] = 1, ["price_changed"] = 3 });
+
             await Assert.That(matched.LastMeasurement!.Value).IsEqualTo(6);
             await Assert.That(suggested.LastMeasurement!.Value).IsEqualTo(1);
         }
@@ -278,6 +283,7 @@ public class FinTrackMetricsTests
         // Assert
         IEnumerable<string> tags = emails.GetMeasurementSnapshot().SelectMany(static x => x.Tags.Keys)
             .Concat(raised.GetMeasurementSnapshot().SelectMany(static x => x.Tags.Keys));
+
         await Assert.That(tags).DoesNotContain(TelemetryTags.UserId);
     }
 

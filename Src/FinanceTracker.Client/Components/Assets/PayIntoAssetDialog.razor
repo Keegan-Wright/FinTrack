@@ -115,6 +115,7 @@
         }
 
         Asset? asset = AssetChoices.FirstOrDefault(x => x.Id == assetId);
+
         if (asset is null)
         {
             return string.Empty;
@@ -129,6 +130,7 @@
     private Task<PayIntoAsset?> BuildResponseModel()
     {
         Guid? assetId = null;
+
         if (_assetId != Guid.Empty)
         {
             assetId = _assetId;

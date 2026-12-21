@@ -56,12 +56,14 @@ public class ImportApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(preview.Format).IsEqualTo(ImportFormat.Csv);
+
             await Assert.That(preview.Rows.Select(static x => (x.Date, x.Description, x.Amount)))
                 .IsEquivalentTo(
                 [
                     (new DateOnly(2026, 12, 3), "COFFEE SHOP", -12.50m),
                     (new DateOnly(2026, 12, 5), "EXAMPLE LTD", 1500.00m)
                 ]);
+
             await Assert.That(preview.Options!.MoneyOutIsPositive).IsTrue();
         }
     }
@@ -120,6 +122,7 @@ public class ImportApiTests : IntegrationTestBase
         // Act
         ImportResult result = await imports.ImportAsync(Scenario.AccountMappings["main"], "statement.csv", stream,
             null, includePossible: false, CancellationToken);
+
         List<PastImport> listed = await imports.GetImportsAsync(CancellationToken);
 
         List<Transaction> transactions = await ApiFor(user).Get<ITransactionsService>()
@@ -133,8 +136,10 @@ public class ImportApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That((result.Added, result.Skipped)).IsEqualTo((2, 0));
+
             await Assert.That(listed.Select(static x => (x.Id, x.FileName, x.TransactionCount)))
                 .IsEquivalentTo([(result.ImportId, "statement.csv", 2)]);
+
             await Assert.That(afterUndo).IsEmpty();
 
             await Assert.That(transactions.Select(static x => x.ImportedFrom?.FileName ?? string.Empty))
@@ -151,9 +156,11 @@ public class ImportApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await SeedAccountAsync();
         using MemoryStream stream = new(Encoding.UTF8.GetBytes(Statement));
+
         ImportResult result = await ApiFor(user).Get<IImportsService>().ImportAsync(
             Scenario.AccountMappings["main"], "statement.csv", stream, null, includePossible: false,
             CancellationToken);
+
         SignedInUser other = await RegisterUserAsync();
 
         // Act & Assert
@@ -164,8 +171,10 @@ public class ImportApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedAccountAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"));
+
         return user;
     }
 
@@ -173,6 +182,7 @@ public class ImportApiTests : IntegrationTestBase
         ImportOptions? options)
     {
         using MemoryStream stream = new(Encoding.UTF8.GetBytes(content));
+
         return await ApiFor(user).Get<IImportsService>().PreviewImportAsync(Scenario.AccountMappings["main"],
             fileName, stream, options, CancellationToken);
     }

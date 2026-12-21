@@ -25,18 +25,21 @@ public static class BackupExtensions
         {
             BackupStorageSettings storageSettings =
                 BackupStorageSettings.From(builder.Configuration.GetValue<string>(FinTrackEnvironment.BackupPath));
+
             builder.Services.AddSingleton(storageSettings);
 
             if (!storageSettings.IsEnabled)
             {
                 builder.Services.AddScoped<IBackupService, DisabledBackupService>();
+
                 return builder;
             }
 
             string keys = builder.Configuration.GetValue<string>(FinTrackEnvironment.BackupEncryptionKeys)
                           ?? throw new InvalidOperationException(
-                              $"{FinTrackEnvironment.BackupPath} is set, so {FinTrackEnvironment.BackupEncryptionKeys} " +
-                              "is needed too. It's the backup key ring, made like the encryption keys.");
+                              $"{FinTrackEnvironment.BackupPath} is set, " +
+                              $"so {FinTrackEnvironment.BackupEncryptionKeys} is needed too. " +
+                              "It's the backup key ring, made like the encryption keys.");
 
             BackupKeyring keyring = new(EncryptionConfiguration.Parse(keys,
                 builder.Configuration.GetValue<int>(FinTrackEnvironment.BackupEncryptionCurrentKeyId)));
@@ -94,8 +97,9 @@ public static class BackupExtensions
         }
 
         /// <summary>
-        /// Removes the backup jobs and their schedules from Quartz's store when backups are off, e.g. after their folder
-        /// was unset, so the scheduler never fires a job whose services aren't registered. Run before the app starts.
+        /// Removes the backup jobs and their schedules from Quartz's store when backups are off, e.g. after their
+        /// folder was unset, so the scheduler never fires a job whose services aren't registered. Run before the app
+        /// starts.
         /// </summary>
         public async Task RemoveBackupJobsWhenOffAsync()
         {
@@ -105,6 +109,7 @@ public static class BackupExtensions
             }
 
             IScheduler scheduler = await app.Services.GetRequiredService<ISchedulerFactory>().GetScheduler();
+
             foreach (ScheduledJob job in BackupScheduledJobs.All)
             {
                 await scheduler.DeleteJob(new JobKey(job.Function));

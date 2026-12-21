@@ -209,6 +209,7 @@
     {
         DateTime added = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(device.Added, DateTimeKind.Utc),
             TimeProvider.LocalTimeZone);
+
         return $"Added {added.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}";
     }
 
@@ -259,6 +260,7 @@
     internal async Task TurnOffAsync()
     {
         PushDevice? device = _settings?.Devices.FirstOrDefault(x => x.Id == _thisDeviceId);
+
         if (device is not null)
         {
             await RemoveAsync(device);
@@ -274,6 +276,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {device.Name}?",
             "Notifications stop being pushed to it. You can turn them on again from that device.",
             yesText: "Remove", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -371,6 +374,7 @@
     private async Task ForgetThisDeviceAsync()
     {
         _thisDeviceId = null;
+
         try
         {
             await JsRuntime.InvokeVoidAsync("ftPushUnsubscribe", _cts.Token);
@@ -391,6 +395,7 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();

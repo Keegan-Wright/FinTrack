@@ -43,11 +43,13 @@ public class PaydayAllocationSuggestionTests
             new() { Id = Guid.NewGuid(), Name = "Theirs", SharedBy = "Sam Taylor" },
             new() { Id = Guid.NewGuid(), Name = "House", IsHousehold = true }
         ];
+
         List<SavingsGoal> goals =
         [
             new() { Id = Guid.NewGuid(), Name = "Reached", MonthlyContribution = 100m, Target = 500m, Saved = 500m },
             new() { Id = Guid.NewGuid(), Name = "Idle", MonthlyContribution = 0m }
         ];
+
         List<Debt> debts = [Debt("Paid", owed: 0m)];
 
         // Act

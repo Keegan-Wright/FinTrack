@@ -26,6 +26,7 @@ public sealed class FakeAiProvider : IAiProvider
     public Task<IReadOnlyList<AiProviderModel>> GetModelsAsync(CancellationToken cancellationToken)
     {
         ThrowWhenDown();
+
         return Task.FromResult<IReadOnlyList<AiProviderModel>>(_models.Keys
             .Order(StringComparer.Ordinal)
             .Select(static x => new AiProviderModel(x, "8B", 5_000_000_000))
@@ -35,6 +36,7 @@ public sealed class FakeAiProvider : IAiProvider
     public Task<AiModelAbilities> GetAbilitiesAsync(string model, CancellationToken cancellationToken)
     {
         ThrowWhenDown();
+
         return Task.FromResult(_models.GetValueOrDefault(model, AiModelAbilities.None));
     }
 
@@ -53,6 +55,7 @@ public sealed class FakeAiProvider : IAiProvider
     public IChatClient CreateChatClient(string model, bool? think)
     {
         ToldToThink = think;
+
         return Client ?? throw new NotSupportedException();
     }
 

@@ -24,8 +24,10 @@ public class CashflowSeriesBenchmarks
     public async Task LoadTransactionsAsync()
     {
         BenchmarkServices services = BenchmarkServices.FromEnvironment();
+
         _transactions = await services.Transactions
             .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken.None).ToListAsync();
+
         _to = DateTime.Now;
         _monthStart = new DateTime(_to.Year, _to.Month, 1, 0, 0, 0, DateTimeKind.Local);
         _from = _transactions.Min(x => x.TransactionTime).ToLocalTime();
