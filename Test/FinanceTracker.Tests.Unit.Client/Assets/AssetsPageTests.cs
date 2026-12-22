@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using AssetsPage = FinanceTracker.Client.Pages.Assets;
+using AssetsPage = FinanceTracker.Client.Pages.Money.Assets;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
 

@@ -1,6 +1,6 @@
 using FinanceTracker.Contracts.Tokens;
 
-namespace FinanceTracker.Client.Pages;
+namespace FinanceTracker.Client.Pages.Settings;
 
 /// <summary>
 /// What each token is for, shown only for tokens that aren't for reading the API, which only the AI build has.

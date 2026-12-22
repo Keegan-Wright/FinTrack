@@ -1,7 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Admin;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Users;
 using Microsoft.Extensions.DependencyInjection;

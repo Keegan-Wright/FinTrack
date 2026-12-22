@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using TaxYearPage = FinanceTracker.Client.Pages.TaxYear;
+using TaxYearPage = FinanceTracker.Client.Pages.Insights.TaxYear;
 
 namespace FinanceTracker.Tests.Unit.Client.TaxYears;
 

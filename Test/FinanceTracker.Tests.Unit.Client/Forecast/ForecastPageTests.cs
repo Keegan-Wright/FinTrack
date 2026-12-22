@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using ForecastPage = FinanceTracker.Client.Pages.Forecast;
+using ForecastPage = FinanceTracker.Client.Pages.Planning.Forecast;
 
 namespace FinanceTracker.Tests.Unit.Client.Forecast;
 

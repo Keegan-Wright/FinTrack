@@ -1,4 +1,4 @@
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.HouseholdMember;
 
 namespace FinanceTracker.Tests.Unit.Client.Household;

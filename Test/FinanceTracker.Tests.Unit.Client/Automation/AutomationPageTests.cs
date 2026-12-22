@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using TUnit.Assertions.Enums;
-using AutomationPage = FinanceTracker.Client.Pages.Automation;
+using AutomationPage = FinanceTracker.Client.Pages.Admin.Automation;
 
 namespace FinanceTracker.Tests.Unit.Client.Automation;
 

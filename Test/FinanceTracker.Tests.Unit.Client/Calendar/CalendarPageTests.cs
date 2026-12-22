@@ -6,7 +6,7 @@ using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using CalendarPage = FinanceTracker.Client.Pages.Calendar;
+using CalendarPage = FinanceTracker.Client.Pages.Money.Calendar;
 
 namespace FinanceTracker.Tests.Unit.Client.Calendar;
 

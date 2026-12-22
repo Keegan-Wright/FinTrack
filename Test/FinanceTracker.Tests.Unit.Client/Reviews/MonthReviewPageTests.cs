@@ -7,7 +7,7 @@ using FinanceTracker.Tests.Unit.Client.PayPeriods;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using MonthReviewPage = FinanceTracker.Client.Pages.MonthReview;
+using MonthReviewPage = FinanceTracker.Client.Pages.Insights.MonthReview;
 
 namespace FinanceTracker.Tests.Unit.Client.Reviews;
 

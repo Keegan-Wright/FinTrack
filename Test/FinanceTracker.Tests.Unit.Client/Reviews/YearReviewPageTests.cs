@@ -5,7 +5,7 @@ using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using YearReviewPage = FinanceTracker.Client.Pages.YearReview;
+using YearReviewPage = FinanceTracker.Client.Pages.Insights.YearReview;
 
 namespace FinanceTracker.Tests.Unit.Client.Reviews;
 

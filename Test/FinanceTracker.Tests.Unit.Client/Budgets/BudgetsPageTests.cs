@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using BudgetsPage = FinanceTracker.Client.Pages.Budgets;
+using BudgetsPage = FinanceTracker.Client.Pages.Money.Budgets;
 
 namespace FinanceTracker.Tests.Unit.Client.Budgets;
 

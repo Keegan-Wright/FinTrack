@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using SavingsGoalsPage = FinanceTracker.Client.Pages.SavingsGoals;
+using SavingsGoalsPage = FinanceTracker.Client.Pages.Money.SavingsGoals;
 
 namespace FinanceTracker.Tests.Unit.Client.SavingsGoals;
 

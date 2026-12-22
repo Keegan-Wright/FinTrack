@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using SettleUpPage = FinanceTracker.Client.Pages.SettleUp;
+using SettleUpPage = FinanceTracker.Client.Pages.Money.SettleUp;
 
 namespace FinanceTracker.Tests.Unit.Client.SettleUp;
 

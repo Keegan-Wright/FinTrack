@@ -1,6 +1,6 @@
 using Bunit;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Money;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using Microsoft.AspNetCore.Components;

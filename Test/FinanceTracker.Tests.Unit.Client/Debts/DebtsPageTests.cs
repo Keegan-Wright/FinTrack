@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using DebtsPage = FinanceTracker.Client.Pages.Debts;
+using DebtsPage = FinanceTracker.Client.Pages.Money.Debts;
 
 namespace FinanceTracker.Tests.Unit.Client.Debts;
 

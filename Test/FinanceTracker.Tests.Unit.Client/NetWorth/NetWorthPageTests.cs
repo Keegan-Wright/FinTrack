@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using NetWorthPage = FinanceTracker.Client.Pages.NetWorth;
+using NetWorthPage = FinanceTracker.Client.Pages.Insights.NetWorth;
 
 namespace FinanceTracker.Tests.Unit.Client.NetWorth;
 

@@ -3,7 +3,7 @@ using Bunit;
 using FinanceTracker.Ai.Contracts;
 #endif
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Tokens;
 using FinanceTracker.Contracts.Validation;

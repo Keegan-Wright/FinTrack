@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using DocumentsPage = FinanceTracker.Client.Pages.Documents;
+using DocumentsPage = FinanceTracker.Client.Pages.Money.Documents;
 
 namespace FinanceTracker.Tests.Unit.Client.Documents;
 

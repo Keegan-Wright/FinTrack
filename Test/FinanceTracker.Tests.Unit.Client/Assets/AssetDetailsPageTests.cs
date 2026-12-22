@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using AssetDetailsPage = FinanceTracker.Client.Pages.AssetDetails;
+using AssetDetailsPage = FinanceTracker.Client.Pages.Money.AssetDetails;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
 

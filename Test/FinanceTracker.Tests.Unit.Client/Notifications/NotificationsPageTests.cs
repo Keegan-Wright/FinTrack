@@ -44,7 +44,7 @@ public class NotificationsPageTests : ComponentTestBase
         GivenNotifications();
 
         // Act
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Nothing yet", StringComparison.Ordinal));
@@ -60,7 +60,7 @@ public class NotificationsPageTests : ComponentTestBase
     public async Task Render_Some_ListsThemNewestFirstSayingWhichAreUnread()
     {
         // Act
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
@@ -82,7 +82,7 @@ public class NotificationsPageTests : ComponentTestBase
         // Arrange
         _applicationState.UnreadNotifications = 1;
         _notificationsService.MarkReadAsync(_unread.Id, Arg.Any<CancellationToken>()).Returns(true);
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
 
         // Act
@@ -104,7 +104,7 @@ public class NotificationsPageTests : ComponentTestBase
     {
         // Arrange
         _applicationState.UnreadNotifications = 1;
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
 
         // Act
@@ -125,7 +125,7 @@ public class NotificationsPageTests : ComponentTestBase
     {
         // Arrange
         _notificationsService.MarkReadAsync(_unread.Id, Arg.Any<CancellationToken>()).Returns(true);
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
 
         // Act
@@ -143,7 +143,7 @@ public class NotificationsPageTests : ComponentTestBase
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
 
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains(_unread.Title, StringComparison.Ordinal));
 
         // Act
@@ -158,21 +158,21 @@ public class NotificationsPageTests : ComponentTestBase
     public async Task Render_Header_LinksToTheSettings()
     {
         // Act
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut = RenderPage();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut = RenderPage();
 
         // Assert
         await Assert.That(cut.FindAll("a").Single(static x => x.TextContent.Trim() == "Settings")
             .GetAttribute("href")).IsEqualTo("Notifications/Settings");
     }
 
-    private IRenderedComponent<FinanceTracker.Client.Pages.Notifications> RenderPage() =>
-        Render<FinanceTracker.Client.Pages.Notifications>(p => p.AddCascadingValue(_applicationState));
+    private IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> RenderPage() =>
+        Render<FinanceTracker.Client.Pages.Settings.Notifications>(p => p.AddCascadingValue(_applicationState));
 
     private void GivenNotifications(params Notification[] notifications) =>
         _notificationsService.GetNotificationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => notifications.ToAsyncEnumerable());
 
     private static AngleSharp.Dom.IElement MarkAllButton(
-        IRenderedComponent<FinanceTracker.Client.Pages.Notifications> cut) =>
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Notifications> cut) =>
         cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Mark all as read");
 }

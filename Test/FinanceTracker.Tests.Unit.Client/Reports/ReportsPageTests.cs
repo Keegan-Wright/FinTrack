@@ -22,7 +22,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using ReportsPage = FinanceTracker.Client.Pages.Reports;
+using ReportsPage = FinanceTracker.Client.Pages.Insights.Reports;
 
 namespace FinanceTracker.Tests.Unit.Client.Reports;
 

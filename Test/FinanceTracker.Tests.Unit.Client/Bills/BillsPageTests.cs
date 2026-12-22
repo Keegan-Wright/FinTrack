@@ -7,7 +7,7 @@ using FinanceTracker.Tests.Unit.Client.PayPeriods;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using BillsPage = FinanceTracker.Client.Pages.Bills;
+using BillsPage = FinanceTracker.Client.Pages.Money.Bills;
 
 namespace FinanceTracker.Tests.Unit.Client.Bills;
 

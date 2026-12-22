@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using OwedPage = FinanceTracker.Client.Pages.MoneyOwed;
+using OwedPage = FinanceTracker.Client.Pages.Money.MoneyOwed;
 
 namespace FinanceTracker.Tests.Unit.Client.MoneyOwed;
 

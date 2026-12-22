@@ -70,6 +70,8 @@
     <PackageVersion Include="WireMock.Net" Version="2.37.0" />
     <!-- For QueryHelpers in the integration tests, which don't have ASP.NET Core's shared framework -->
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />
+    <!-- Over the vulnerable 18.1.0 Aspire's hosting brings, https://github.com/advisories/GHSA-r5w3-c3gf-w53h -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Blazilla" Version="3.0.1" />
     <PackageVersion Include="Blazor-ApexCharts" Version="8.0.0" />
     <PackageVersion Include="QRCoder" Version="1.10.0" />

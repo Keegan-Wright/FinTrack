@@ -18,7 +18,7 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using YourDataPage = FinanceTracker.Client.Pages.YourData;
+using YourDataPage = FinanceTracker.Client.Pages.Settings.YourData;
 
 namespace FinanceTracker.Tests.Unit.Client.Exports;
 

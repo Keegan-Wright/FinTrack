@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using DebtDetailsPage = FinanceTracker.Client.Pages.DebtDetails;
+using DebtDetailsPage = FinanceTracker.Client.Pages.Money.DebtDetails;
 
 namespace FinanceTracker.Tests.Unit.Client.Debts;
 

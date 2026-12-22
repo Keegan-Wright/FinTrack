@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using RulesPage = FinanceTracker.Client.Pages.Rules;
+using RulesPage = FinanceTracker.Client.Pages.Money.Rules;
 
 namespace FinanceTracker.Tests.Unit.Client.Rules;
 

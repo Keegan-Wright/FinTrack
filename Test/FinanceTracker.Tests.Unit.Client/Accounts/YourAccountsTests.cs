@@ -1,7 +1,7 @@
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Accounts;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Money;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;

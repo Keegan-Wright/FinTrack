@@ -39,7 +39,7 @@ public class SharingPageTests : ComponentTestBase
             .Returns(_ => new[] { _invitedYou }.ToAsyncEnumerable(), _ => new[] { linked }.ToAsyncEnumerable());
 
         _sharingService.AcceptAsync(_invitedYou.Id, Arg.Any<CancellationToken>()).Returns(true);
-        IRenderedComponent<FinanceTracker.Client.Pages.Sharing> cut = Render();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Sharing> cut = Render();
 
         // Act
         Button(cut, "Accept").Click();
@@ -62,7 +62,7 @@ public class SharingPageTests : ComponentTestBase
         _sharingService.InviteAsync(Arg.Any<InviteToShare>(), Arg.Any<CancellationToken>())
             .Returns(InviteOutcome.Refused(InviteRefusal.NoSuchUser));
 
-        IRenderedComponent<FinanceTracker.Client.Pages.Sharing> cut = Render();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Sharing> cut = Render();
 
         // Act
         cut.Find("input").Input("nobody");
@@ -85,7 +85,7 @@ public class SharingPageTests : ComponentTestBase
         _sharingService.InviteAsync(Arg.Any<InviteToShare>(), Arg.Any<CancellationToken>())
             .Returns(InviteOutcome.Sent(sent));
 
-        IRenderedComponent<FinanceTracker.Client.Pages.Sharing> cut = Render();
+        IRenderedComponent<FinanceTracker.Client.Pages.Settings.Sharing> cut = Render();
 
         // Act
         cut.Find("input").Input("  sam ");
@@ -102,9 +102,9 @@ public class SharingPageTests : ComponentTestBase
         }
     }
 
-    private IRenderedComponent<FinanceTracker.Client.Pages.Sharing> Render() =>
-        Render<FinanceTracker.Client.Pages.Sharing>(p => p.AddCascadingValue(_applicationState));
+    private IRenderedComponent<FinanceTracker.Client.Pages.Settings.Sharing> Render() =>
+        Render<FinanceTracker.Client.Pages.Settings.Sharing>(p => p.AddCascadingValue(_applicationState));
 
-    private static IElement Button(IRenderedComponent<FinanceTracker.Client.Pages.Sharing> cut, string text) =>
+    private static IElement Button(IRenderedComponent<FinanceTracker.Client.Pages.Settings.Sharing> cut, string text) =>
         cut.FindAll("button").First(x => x.TextContent.Trim() == text);
 }
