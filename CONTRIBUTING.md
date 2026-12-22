@@ -16,7 +16,8 @@ See [Running locally](Docs/development/running-locally.md) and [Architecture](Do
 - Branch from `main`, named after the issue, e.g. `issue/42-budget-rollover`.
 - Keep a pull request to one change. Large features can land over several.
 - Fill in the pull request template, and link the issue.
-- The build and every test must pass. Warnings fail the build.
+- The build and every test must pass. Warnings fail the build. `Scripts/check.sh` runs what CI runs, see
+  [Before you push](Docs/development/testing.md#before-you-push).
 
 ## Code
 
