@@ -53,17 +53,35 @@ internal static class BudgetTransactions
     }
 
     /// <summary>
-    /// The days monthly budgets need for <paramref name="target"/>, from the start of the earliest carrying budget's
-    /// first period, see <see cref="FirstMonthNeeded"/>, to the end of the month's.
+    /// The days monthly budgets need for <paramref name="target"/>, from the start of the first month whose spending
+    /// is needed and not known, see <see cref="FirstMonthNeeded"/>, to the end of the month's.
     /// </summary>
     /// <param name="running">The budgets running.</param>
     /// <param name="target">The month to work out.</param>
     /// <param name="calendar">The user's periods.</param>
-    internal static List<DaysToLoad> DaysNeeded(List<DomainBudget> running, BudgetMonth target, PayCalendar calendar)
+    /// <param name="spentBefore">What's known of each budget's earlier months, by budget, then month.</param>
+    internal static List<DaysToLoad> DaysNeeded(List<DomainBudget> running, BudgetMonth target, PayCalendar calendar,
+        IReadOnlyDictionary<Guid, Dictionary<BudgetMonth, decimal>> spentBefore)
     {
-        BudgetMonth first = FirstMonthNeeded(running, target);
+        BudgetMonth first = FirstMonthNeeded(running, target, spentBefore);
         DateOnly start = calendar.Named(first.Year, first.Month).Start;
         DateOnly end = calendar.Named(target.Year, target.Month).End;
+
+        return [new DaysToLoad(start, end)];
+    }
+
+    /// <summary>
+    /// The days from the start of the earliest of <paramref name="budgets"/>' first months to the end of
+    /// <paramref name="through"/>.
+    /// </summary>
+    /// <param name="budgets">Monthly budgets, at least one, none starting after <paramref name="through"/>.</param>
+    /// <param name="through">The last month needed.</param>
+    /// <param name="calendar">The user's periods.</param>
+    internal static List<DaysToLoad> DaysThrough(List<DomainBudget> budgets, BudgetMonth through, PayCalendar calendar)
+    {
+        BudgetMonth first = budgets.Min(static x => x.FirstMonth);
+        DateOnly start = calendar.Named(first.Year, first.Month).Start;
+        DateOnly end = calendar.Named(through.Year, through.Month).End;
 
         return [new DaysToLoad(start, end)];
     }
@@ -103,21 +121,31 @@ internal static class BudgetTransactions
     }
 
     /// <summary>
-    /// The first month whose spending <paramref name="target"/> needs. A budget carrying what's left over needs every
-    /// month from its first, one that starts afresh each month only <paramref name="target"/>, so years of history
-    /// aren't read for it.
+    /// The first month whose spending <paramref name="target"/> needs and isn't known. A budget carrying what's left
+    /// over needs every month from its first, one that starts afresh each month only <paramref name="target"/>, so
+    /// years of history aren't read for it. Months in <paramref name="spentBefore"/> aren't read either.
     /// </summary>
     /// <param name="running">The budgets running.</param>
     /// <param name="target">The month to work out.</param>
-    private static BudgetMonth FirstMonthNeeded(List<DomainBudget> running, BudgetMonth target)
+    /// <param name="spentBefore">What's known of each budget's earlier months, by budget, then month.</param>
+    private static BudgetMonth FirstMonthNeeded(List<DomainBudget> running, BudgetMonth target,
+        IReadOnlyDictionary<Guid, Dictionary<BudgetMonth, decimal>> spentBefore)
     {
         BudgetMonth first = target;
 
-        foreach (DomainBudget budget in running)
+        foreach (DomainBudget budget in running.Where(static x => x.RolloverMode != DomainRolloverMode.None))
         {
-            if (budget.RolloverMode != DomainRolloverMode.None && budget.FirstMonth < first)
+            BudgetMonth needed = budget.FirstMonth;
+            Dictionary<BudgetMonth, decimal> known = spentBefore.GetValueOrDefault(budget.Id, []);
+
+            while (needed < target && known.ContainsKey(needed))
             {
-                first = budget.FirstMonth;
+                needed = needed.Next;
+            }
+
+            if (needed < first)
+            {
+                first = needed;
             }
         }
 
@@ -141,11 +169,13 @@ internal static class BudgetTransactions
     /// <param name="userId">The user looking.</param>
     /// <param name="running">The budgets to work out.</param>
     /// <param name="sharing">How each budget is shared.</param>
+    /// <param name="views">What each owner sees, from <see cref="ViewsAsync"/>.</param>
     /// <param name="daysFor">The days some of them need between them.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     internal static async Task<Dictionary<Guid, BudgetSpending>> SpendingAsync(FinanceTrackerContext context,
         Guid userId, List<VisibleItem<DomainBudget>> running, Dictionary<Guid, BudgetSharing> sharing,
-        Func<List<DomainBudget>, List<DaysToLoad>> daysFor, CancellationToken cancellationToken)
+        IReadOnlyDictionary<Guid, AccountsInView> views, Func<List<DomainBudget>, List<DaysToLoad>> daysFor,
+        CancellationToken cancellationToken)
     {
         Dictionary<Guid, BudgetSpending> spending = [];
 
@@ -171,7 +201,7 @@ internal static class BudgetTransactions
                      .Select(static x => x.Item)
                      .GroupBy(static x => x.UserId))
         {
-            AccountsInView ownersView = await AccountScope.ResolveAllForAsync(context, owner.Key, cancellationToken);
+            AccountsInView ownersView = views[owner.Key];
 
             List<DomainBudget> budgets = owner.ToList();
 
@@ -185,6 +215,69 @@ internal static class BudgetTransactions
         }
 
         return spending;
+    }
+
+    /// <summary>
+    /// Every account each owner of <paramref name="budgets"/> sees, by owner, for the budgets that count more than the
+    /// owner's own transactions, see <see cref="SpendingAsync"/>.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="budgets">The budgets.</param>
+    /// <param name="sharing">How each budget is shared.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    internal static async Task<Dictionary<Guid, AccountsInView>> ViewsAsync(FinanceTrackerContext context,
+        IEnumerable<VisibleItem<DomainBudget>> budgets, Dictionary<Guid, BudgetSharing> sharing,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<Guid, AccountsInView> views = [];
+
+        foreach (Guid ownerId in budgets
+
+                     .Where(x => !CountsOwnSpendingOnly(x.Item, sharing[x.Item.Id]))
+                     .Select(static x => x.Item.UserId)
+                     .Distinct())
+        {
+            views[ownerId] = await AccountScope.ResolveAllForAsync(context, ownerId, cancellationToken);
+        }
+
+        return views;
+    }
+
+    /// <summary>
+    /// Everyone whose data what <paramref name="userId"/>'s budgets spent comes from. Themselves, whoever owns a
+    /// budget they see, and for each view in <paramref name="views"/> its owner, whoever shares an account in it and
+    /// whoever owns a joint account's hidden copy that fills in for one of them.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="userId">The user looking.</param>
+    /// <param name="budgets">The budgets they see.</param>
+    /// <param name="views">What each budget owner sees, from <see cref="ViewsAsync"/>.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    internal static async Task<HashSet<Guid>> DataOwnersAsync(FinanceTrackerContext context, Guid userId,
+        IEnumerable<VisibleItem<DomainBudget>> budgets, IReadOnlyDictionary<Guid, AccountsInView> views,
+        CancellationToken cancellationToken)
+    {
+        HashSet<Guid> owners = [userId, .. budgets.Select(static x => x.Item.UserId)];
+        List<Guid> fillingAccountIds = [];
+
+        foreach (AccountsInView view in views.Values)
+        {
+            owners.Add(view.UserId);
+            owners.UnionWith(view.SharedOwnerIds);
+            fillingAccountIds.AddRange(view.FillingAccountIds);
+        }
+
+        if (fillingAccountIds.Count > 0)
+        {
+            List<Guid> fillingOwners = await context.BankAccounts.AsNoTracking()
+                .Where(x => fillingAccountIds.Contains(x.Id))
+                .Select(static x => x.UserId)
+                .ToListAsync(cancellationToken);
+
+            owners.UnionWith(fillingOwners);
+        }
+
+        return owners;
     }
 
     /// <summary>

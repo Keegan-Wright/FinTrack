@@ -28,12 +28,14 @@ public static class BudgetCalculator
     /// or taken from what it has, and rolls over with the rest. None when there are none.</param>
     /// <param name="keepOut">What one-off budgets keep out of monthly ones, see <see cref="OneOffBudgetKeepOut"/>. None
     /// when not given.</param>
+    /// <param name="spentBefore">What was spent in earlier months, by month, as <see cref="SpentByMonth"/> works it
+    /// out. Those months' transactions needn't be given. None when not given.</param>
     /// <returns>Null before the budget's first month.</returns>
     /// <exception cref="ArgumentException">It's a one-off budget, see <see cref="ForOneOff"/>.</exception>
     public static BudgetMonthResult? ForMonth(Budget budget, IEnumerable<BankTransaction> transactions,
         BudgetMonth month, TimeZoneInfo timeZone, DateOnly today, PayCalendar calendar,
         IReadOnlyDictionary<Guid, Guid>? shownCopies = null, IEnumerable<BudgetMove>? moves = null,
-        OneOffBudgetKeepOut? keepOut = null)
+        OneOffBudgetKeepOut? keepOut = null, IReadOnlyDictionary<BudgetMonth, decimal>? spentBefore = null)
     {
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(transactions);
@@ -51,16 +53,10 @@ public static class BudgetCalculator
         }
 
         IReadOnlyDictionary<Guid, Guid> shownAs = shownCopies ?? new Dictionary<Guid, Guid>();
-        OneOffBudgetKeepOut keptOut = keepOut ?? OneOffBudgetKeepOut.None;
+        Func<BankTransaction, decimal> amountOf = AmountOf(budget, shownAs, keepOut, timeZone);
 
-        Func<BankTransaction, decimal> amountOf = x =>
-            keptOut.AmountFor(budget, x, CountsOn(x, shownAs), x.OccurredAt.LocalDayIn(timeZone));
-
-        Dictionary<BudgetMonth, List<BankTransaction>> byMonth = transactions
-            .Where(x => budget.Covers(x, CountsOn(x, shownAs)))
-            .GroupBy(x => MonthOf(x.OccurredAt.LocalDayIn(timeZone), calendar))
-            .Where(x => x.Key >= budget.FirstMonth && x.Key <= month)
-            .ToDictionary(static x => x.Key, static x => x.ToList());
+        Dictionary<BudgetMonth, List<BankTransaction>> byMonth =
+            CoveredByMonth(budget, transactions, month, shownAs, timeZone, calendar);
 
         Dictionary<BudgetMonth, decimal> movedByMonth = (moves ?? [])
             .GroupBy(static x => x.Month)
@@ -71,7 +67,7 @@ public static class BudgetCalculator
         for (BudgetMonth current = budget.FirstMonth; current < month; current = current.Next)
         {
             decimal remaining = budget.LimitFor(current)!.Value + carriedIn + movedByMonth.GetValueOrDefault(current) -
-                                Spent(amountOf, byMonth, current);
+                                SpentEarlier(current, spentBefore, amountOf, byMonth);
 
             carriedIn = CarryOver(budget.RolloverMode, remaining);
         }
@@ -89,6 +85,52 @@ public static class BudgetCalculator
         {
             Moved = moved
         };
+    }
+
+    /// <summary>
+    /// What <paramref name="budget"/> spent in each month from its first to <paramref name="through"/>, as
+    /// <see cref="ForMonth"/> counts it, so a later month can be worked out without those months' transactions.
+    /// Every month is there, nothing for one with no spending.
+    /// </summary>
+    /// <param name="budget">A monthly budget.</param>
+    /// <param name="transactions">The user's transactions, at least those from the budget's first month to
+    /// <paramref name="through"/>.</param>
+    /// <param name="through">The last month to work out.</param>
+    /// <param name="timeZone">Where the user is, so a transaction falls in the month it was where they are.</param>
+    /// <param name="calendar">The user's periods, which month each transaction counts in.</param>
+    /// <param name="shownCopies">The hidden copies of merged joint accounts, see <see cref="ForMonth"/>. None when
+    /// there are none.</param>
+    /// <param name="keepOut">What one-off budgets keep out of monthly ones, see <see cref="OneOffBudgetKeepOut"/>. None
+    /// when not given.</param>
+    /// <exception cref="ArgumentException">It's a one-off budget, which has no months.</exception>
+    public static Dictionary<BudgetMonth, decimal> SpentByMonth(Budget budget,
+        IEnumerable<BankTransaction> transactions, BudgetMonth through, TimeZoneInfo timeZone, PayCalendar calendar,
+        IReadOnlyDictionary<Guid, Guid>? shownCopies = null, OneOffBudgetKeepOut? keepOut = null)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        ArgumentNullException.ThrowIfNull(transactions);
+        ArgumentNullException.ThrowIfNull(timeZone);
+        ArgumentNullException.ThrowIfNull(calendar);
+
+        if (budget.IsOneOff)
+        {
+            throw new ArgumentException("A one-off budget has no months.", nameof(budget));
+        }
+
+        IReadOnlyDictionary<Guid, Guid> shownAs = shownCopies ?? new Dictionary<Guid, Guid>();
+        Func<BankTransaction, decimal> amountOf = AmountOf(budget, shownAs, keepOut, timeZone);
+
+        Dictionary<BudgetMonth, List<BankTransaction>> byMonth =
+            CoveredByMonth(budget, transactions, through, shownAs, timeZone, calendar);
+
+        Dictionary<BudgetMonth, decimal> spent = [];
+
+        for (BudgetMonth current = budget.FirstMonth; current <= through; current = current.Next)
+        {
+            spent[current] = Spent(amountOf, byMonth, current);
+        }
+
+        return spent;
     }
 
     /// <summary>
@@ -220,6 +262,59 @@ public static class BudgetCalculator
         HashSet<Guid> tags = onItsAccount.SelectMany(static x => x.TagIds).ToHashSet();
 
         return transaction.AmountUnder(tags);
+    }
+
+    /// <summary>
+    /// How much of a transaction counts towards <paramref name="budget"/>, once one-off budgets have kept out theirs.
+    /// </summary>
+    /// <param name="budget">A monthly budget.</param>
+    /// <param name="shownCopies">Each hidden copy's shown copy, by hidden copy.</param>
+    /// <param name="keepOut">What one-off budgets keep out, none when null.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    private static Func<BankTransaction, decimal> AmountOf(Budget budget, IReadOnlyDictionary<Guid, Guid> shownCopies,
+        OneOffBudgetKeepOut? keepOut, TimeZoneInfo timeZone)
+    {
+        OneOffBudgetKeepOut keptOut = keepOut ?? OneOffBudgetKeepOut.None;
+
+        return x => keptOut.AmountFor(budget, x, CountsOn(x, shownCopies), x.OccurredAt.LocalDayIn(timeZone));
+    }
+
+    /// <summary>
+    /// The transactions <paramref name="budget"/> covers, by the month they count in, from its first month to
+    /// <paramref name="through"/>.
+    /// </summary>
+    /// <param name="budget">A monthly budget.</param>
+    /// <param name="transactions">The user's transactions.</param>
+    /// <param name="through">The last month wanted.</param>
+    /// <param name="shownCopies">Each hidden copy's shown copy, by hidden copy.</param>
+    /// <param name="timeZone">Where the user is.</param>
+    /// <param name="calendar">The user's periods.</param>
+    private static Dictionary<BudgetMonth, List<BankTransaction>> CoveredByMonth(Budget budget,
+        IEnumerable<BankTransaction> transactions, BudgetMonth through, IReadOnlyDictionary<Guid, Guid> shownCopies,
+        TimeZoneInfo timeZone, PayCalendar calendar) =>
+        transactions
+            .Where(x => budget.Covers(x, CountsOn(x, shownCopies)))
+            .GroupBy(x => MonthOf(x.OccurredAt.LocalDayIn(timeZone), calendar))
+            .Where(x => x.Key >= budget.FirstMonth && x.Key <= through)
+            .ToDictionary(static x => x.Key, static x => x.ToList());
+
+    /// <summary>
+    /// What was spent in an earlier <paramref name="month"/>, from <paramref name="spentBefore"/> when it's known
+    /// there, otherwise from its transactions.
+    /// </summary>
+    /// <param name="month">The earlier month.</param>
+    /// <param name="spentBefore">What's known of earlier months, by month, none when null.</param>
+    /// <param name="amountOf">How much of a transaction counts towards the budget.</param>
+    /// <param name="byMonth">The transactions given, by the month they count in.</param>
+    private static decimal SpentEarlier(BudgetMonth month, IReadOnlyDictionary<BudgetMonth, decimal>? spentBefore,
+        Func<BankTransaction, decimal> amountOf, Dictionary<BudgetMonth, List<BankTransaction>> byMonth)
+    {
+        if (spentBefore is not null && spentBefore.TryGetValue(month, out decimal spent))
+        {
+            return spent;
+        }
+
+        return Spent(amountOf, byMonth, month);
     }
 
     /// <summary>

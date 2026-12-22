@@ -732,7 +732,7 @@ public class JointAccountsTests : InfrastructureTestBase
 
     private BudgetsService Budgets(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, TimeProvider.System,
-            Substitute.For<ISavingsGoalsService>());
+            Substitute.For<ISavingsGoalsService>(), ResultCache);
 
     private SharingService Sharing(string username) =>
         SharingTestServices.Build(CurrentUserFor(username), DbContextFactory,

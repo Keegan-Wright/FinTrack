@@ -1,6 +1,8 @@
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Budgets;
+using FinanceTracker.Infrastructure.Caching;
+using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Health;
 using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.NetWorth;
@@ -10,6 +12,8 @@ using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using FinanceTracker.Tests.Unit.Shared;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Benchmarks;
@@ -24,8 +28,15 @@ public sealed class BenchmarkServices
         AccountScope accountScope = new(user);
         Accounts = new AccountService(user, contexts, NullLogger<AccountService>.Instance, accountScope);
 
+        HybridCache hybridCache = new ServiceCollection().AddHybridCache().Services.BuildServiceProvider()
+            .GetRequiredService<HybridCache>();
+
+        UserResultCache resultCache = new(hybridCache, DataVersions,
+            new CacheEncryptionService(TestEncryptionKeys.Keyring()), NullLogger<UserResultCache>.Instance);
+
         Budgets = new BudgetsService(user, contexts, NullLogger<BudgetsService>.Instance, TimeProvider.System,
-            new SavingsGoalsService(user, contexts, NullLogger<SavingsGoalsService>.Instance, TimeProvider.System));
+            new SavingsGoalsService(user, contexts, NullLogger<SavingsGoalsService>.Instance, TimeProvider.System),
+            resultCache);
 
         Reports = new ReportService(user, contexts, NullLogger<ReportService>.Instance, TimeProvider.System,
             accountScope);
@@ -45,6 +56,11 @@ public sealed class BenchmarkServices
         Health = new HealthService(user, contexts, NullLogger<HealthService>.Instance, TimeProvider.System,
             accountScope, Accounts, netWorth, householdMembers);
     }
+
+    /// <summary>
+    /// The users' data versions the cached results are keyed on. Moving the made up user's on empties their cache.
+    /// </summary>
+    public UserDataVersions DataVersions { get; } = new(TimeProvider.System);
 
     /// <summary>
     /// Health figures.
