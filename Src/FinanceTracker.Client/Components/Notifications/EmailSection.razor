@@ -1,7 +1,7 @@
 @* Where notifications are emailed, and a test to see email works, with how the last email went. Says why when they
    can't be emailed, and sends the link to confirm the address when that's why. *@
 @using FinanceTracker.Contracts.Notifications
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject IProfileService ProfileService
 @inject ISnackbar Snackbar
@@ -69,7 +69,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    private readonly CancellationTokenSource _cts = new();
     private bool _sendingTest;
     private bool _sendingConfirmation;
     private bool _confirmationSent;
@@ -83,12 +82,12 @@
 
         try
         {
-            NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(_cts.Token);
+            NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(ComponentCancellation);
 
             if (settings is null)
             {
                 // Email stopped being possible since the page loaded, the settings again say why
-                await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(_cts.Token));
+                await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(ComponentCancellation));
 
                 return;
             }
@@ -104,7 +103,7 @@
                 Snackbar.Add("Couldn't send the test email", Severity.Error);
             }
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't send the test email, try again", Severity.Error);
         }
@@ -123,7 +122,7 @@
 
         try
         {
-            if (await ProfileService.SendEmailConfirmationAsync(_cts.Token))
+            if (await ProfileService.SendEmailConfirmationAsync(ComponentCancellation))
             {
                 _confirmationSent = true;
 
@@ -131,9 +130,9 @@
             }
 
             // Confirmed meanwhile, or email stopped being possible, the settings again say which
-            await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(_cts.Token));
+            await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(ComponentCancellation));
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't send the link, try again", Severity.Error);
         }
@@ -151,13 +150,6 @@
     {
         Settings = settings;
         await SettingsChanged.InvokeAsync(settings);
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

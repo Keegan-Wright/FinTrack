@@ -4,7 +4,7 @@
 @using FinanceTracker.Contracts.Notifications
 @using Microsoft.JSInterop
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject IPushService PushService
 @inject IDialogService DialogService
 @inject IJSRuntime JsRuntime
@@ -138,12 +138,6 @@
     /// </summary>
     private const string Denied = "denied";
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private PushSettings? _settings;
     private string _support = "unsupported";
     private string _permission = "default";
@@ -166,9 +160,9 @@
     {
         try
         {
-            _settings = await PushService.GetSettingsAsync(_cts.Token);
+            _settings = await PushService.GetSettingsAsync(ComponentCancellation);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             _settings = null;
         }
@@ -187,9 +181,9 @@
 
         try
         {
-            _support = await JsRuntime.InvokeAsync<string>("ftPushSupport", _cts.Token);
-            _permission = await JsRuntime.InvokeAsync<string>("ftPushPermission", _cts.Token);
-            string? remembered = await JsRuntime.InvokeAsync<string?>("ftPushDeviceId", _cts.Token);
+            _support = await JsRuntime.InvokeAsync<string>("ftPushSupport", ComponentCancellation);
+            _permission = await JsRuntime.InvokeAsync<string>("ftPushPermission", ComponentCancellation);
+            string? remembered = await JsRuntime.InvokeAsync<string?>("ftPushDeviceId", ComponentCancellation);
             _thisDeviceId = Guid.TryParse(remembered, out Guid id) ? id : null;
         }
         catch (JSException)
@@ -229,7 +223,7 @@
             try
             {
                 subscription =
-                    await JsRuntime.InvokeAsync<AddPushDevice?>("ftPushSubscribe", _cts.Token, _settings.PublicKey);
+                    await JsRuntime.InvokeAsync<AddPushDevice?>("ftPushSubscribe", ComponentCancellation, _settings.PublicKey);
             }
             catch (JSException)
             {
@@ -245,7 +239,7 @@
                 return;
             }
 
-            PushDeviceAdded added = await PushService.AddDeviceAsync(subscription, _cts.Token);
+            PushDeviceAdded added = await PushService.AddDeviceAsync(subscription, ComponentCancellation);
             await RememberThisDeviceAsync(added.DeviceId);
             _thisDeviceId = added.DeviceId;
             _settings = added.Settings;
@@ -284,7 +278,7 @@
 
         await RunAsync("Removing the device", "Couldn't remove the device, try again", async () =>
         {
-            PushSettings? settings = await PushService.RemoveDeviceAsync(device.Id, _cts.Token);
+            PushSettings? settings = await PushService.RemoveDeviceAsync(device.Id, ComponentCancellation);
             if (device.Id == _thisDeviceId)
             {
                 await ForgetThisDeviceAsync();
@@ -306,7 +300,7 @@
     {
         await RunAsync("Sending a test", "Couldn't send the test, try again", async () =>
         {
-            PushSettings? settings = await PushService.SendTestAsync(_cts.Token);
+            PushSettings? settings = await PushService.SendTestAsync(ComponentCancellation);
             if (settings is null)
             {
                 return;
@@ -333,7 +327,7 @@
         await RunAsync("Saving", "Couldn't save that, try again", async () =>
         {
             _settings = await PushService.ChangeLockScreenAsync(new ChangeLockScreen { ShowAmounts = !hide },
-                _cts.Token);
+                ComponentCancellation);
         });
     }
 
@@ -344,7 +338,7 @@
     {
         try
         {
-            _permission = await JsRuntime.InvokeAsync<string>("ftPushPermission", _cts.Token);
+            _permission = await JsRuntime.InvokeAsync<string>("ftPushPermission", ComponentCancellation);
         }
         catch (JSException)
         {
@@ -360,7 +354,7 @@
     {
         try
         {
-            await JsRuntime.InvokeVoidAsync("ftRememberPushDevice", _cts.Token, deviceId.ToString());
+            await JsRuntime.InvokeVoidAsync("ftRememberPushDevice", ComponentCancellation, deviceId.ToString());
         }
         catch (JSException)
         {
@@ -377,8 +371,8 @@
 
         try
         {
-            await JsRuntime.InvokeVoidAsync("ftPushUnsubscribe", _cts.Token);
-            await JsRuntime.InvokeVoidAsync("ftRememberPushDevice", _cts.Token, null);
+            await JsRuntime.InvokeVoidAsync("ftPushUnsubscribe", ComponentCancellation);
+            await JsRuntime.InvokeVoidAsync("ftRememberPushDevice", ComponentCancellation, null);
         }
         catch (JSException)
         {
@@ -400,7 +394,7 @@
         {
             await change();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add(failed, Severity.Error);
         }
@@ -408,13 +402,6 @@
         {
             ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

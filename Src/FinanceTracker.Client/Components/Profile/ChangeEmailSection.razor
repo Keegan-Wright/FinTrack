@@ -4,7 +4,7 @@
 @using FinanceTracker.Contracts.Profile
 @using FluentValidation
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject IProfileService ProfileService
 @inject IValidator<ChangeEmail> Validator
 @inject ISnackbar Snackbar
@@ -83,7 +83,6 @@
     [Parameter]
     public EventCallback ProfileChanged { get; set; }
 
-    private readonly CancellationTokenSource _cts = new();
     private readonly ChangeEmail _model = new();
     private MudForm _form = null!;
     private string? _error;
@@ -127,11 +126,11 @@
             string newEmail = _model.NewEmail.Trim();
 
             ProfileChange? change =
-                await ProfileService.ChangeEmailAsync(new ChangeEmail { NewEmail = newEmail }, _cts.Token);
+                await ProfileService.ChangeEmailAsync(new ChangeEmail { NewEmail = newEmail }, ComponentCancellation);
 
             await ShowAsync(change, newEmail);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't change your email, try again", Severity.Error);
         }
@@ -170,13 +169,6 @@
 
         _model.NewEmail = string.Empty;
         await _form.ResetValidationAsync();
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

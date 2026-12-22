@@ -1,7 +1,7 @@
 @* Step 1 of connecting, picking the banks to consent to, which builds the link the bank's consent page opens from.
    While a connected bank is being authorised through another aggregator, only that aggregator's banks are offered *@
 @using FinanceTracker.Contracts.OpenBanking
-@implements IDisposable
+@inherits ServiceComponent
 @inject IOpenBankingService OpenBankingService
 
 <Section Title="1. Choose your banks"
@@ -62,7 +62,6 @@
     /// </summary>
     private const float BankRowHeight = 65;
 
-    private readonly CancellationTokenSource _cancellationSource = new();
     private readonly HashSet<OpenBankingProvider> _selected = [];
     private string _searchString = string.Empty;
 
@@ -151,9 +150,6 @@
         _searchString = listed?.DisplayName ?? Adding.Connection.Name;
     }
 
-    /// <inheritdoc/>
-    public void Dispose() => _cancellationSource.Cancel();
-
     /// <summary>
     /// Drops every chosen bank, once they're connected.
     /// </summary>
@@ -227,7 +223,7 @@
             ConnectionId = Adding?.Connection.ConnectionId
         };
 
-        string authUrl = await OpenBankingService.BuildAuthUrlAsync(requestModel, _cancellationSource.Token);
+        string authUrl = await OpenBankingService.BuildAuthUrlAsync(requestModel, ComponentCancellation);
         await OnAuthUrlChanged.InvokeAsync(authUrl);
     }
 

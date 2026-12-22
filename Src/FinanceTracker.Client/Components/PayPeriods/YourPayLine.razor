@@ -1,7 +1,7 @@
 @* What the user's periods run by, their pay or calendar months, with a way to choose another income or switch
    between the two (IPayPeriodsService). Saves the change itself and hands back the pay as it now is. *@
 @using FinanceTracker.Contracts.PayPeriods
-@implements IDisposable
+@inherits ServiceComponent
 @inject IPayPeriodsService PayPeriodsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -38,8 +38,6 @@
 
 @code {
 
-    private readonly CancellationTokenSource _cancellationSource = new();
-
     /// <summary>
     /// The user's pay.
     /// </summary>
@@ -50,11 +48,6 @@
     /// can show its periods as they now run.
     /// </summary>
     [Parameter] public EventCallback<YourPay> OnChanged { get; set; }
-
-    /// <summary>
-    /// The shared UI state, for the loading overlay.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
 
     /// <summary>
     /// What the user's periods run by.
@@ -78,9 +71,6 @@
         }
     }
 
-    /// <inheritdoc/>
-    public void Dispose() => _cancellationSource.Cancel();
-
     /// <summary>
     /// Lets the user choose which income is their pay.
     /// </summary>
@@ -90,8 +80,8 @@
 
         try
         {
-            incomes = await PayPeriodsService.GetIncomesAsync(_cancellationSource.Token)
-                .ToListAsync(_cancellationSource.Token);
+            incomes = await PayPeriodsService.GetIncomesAsync(ComponentCancellation)
+                .ToListAsync(ComponentCancellation);
         }
         catch (Exception)
         {
@@ -117,7 +107,7 @@
         ChooseIncome income = (ChooseIncome)result.Data!;
 
         await ChangeAsync("Your periods follow that pay now",
-            () => PayPeriodsService.ChooseAsync(income, _cancellationSource.Token));
+            () => PayPeriodsService.ChooseAsync(income, ComponentCancellation));
     }
 
     /// <summary>
@@ -129,11 +119,11 @@
         if (payPeriods)
         {
             return ChangeAsync("Your months run from pay to pay",
-                () => PayPeriodsService.TurnOnAsync(_cancellationSource.Token));
+                () => PayPeriodsService.TurnOnAsync(ComponentCancellation));
         }
 
         return ChangeAsync("Your months are calendar months",
-            () => PayPeriodsService.TurnOffAsync(_cancellationSource.Token));
+            () => PayPeriodsService.TurnOffAsync(ComponentCancellation));
     }
 
     /// <summary>

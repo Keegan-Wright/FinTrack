@@ -1,6 +1,6 @@
 @* The user's conversations, latest first, to open, rename or delete. Renames and deletes them itself, then hands
    back the conversations as they now are. *@
-@implements IDisposable
+@inherits ServiceComponent
 @inject IAiConversationService ConversationService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -35,8 +35,6 @@ else
 
 @code {
 
-    private readonly CancellationTokenSource _cancellationSource = new();
-
     /// <summary>
     /// The conversations.
     /// </summary>
@@ -53,19 +51,11 @@ else
     [Parameter] public EventCallback<List<AiConversationSummary>> ConversationsChanged { get; set; }
 
     /// <summary>
-    /// The shared UI state, for the loading overlay.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    /// <summary>
     /// Marks the one that's open.
     /// </summary>
     /// <param name="conversation">The conversation.</param>
     private string SelectedClass(AiConversationSummary conversation) =>
         conversation.Id == OpenId ? "ft-list__row--selected" : string.Empty;
-
-    /// <inheritdoc/>
-    public void Dispose() => _cancellationSource.Cancel();
 
     /// <summary>
     /// Renames a conversation.
@@ -90,10 +80,10 @@ else
 
         await ChangeAsync("Renaming the conversation", "Couldn't rename that conversation, try again", async () =>
         {
-            await ConversationService.RenameConversationAsync(conversation.Id, rename, _cancellationSource.Token);
+            await ConversationService.RenameConversationAsync(conversation.Id, rename, ComponentCancellation);
 
             List<AiConversationSummary> conversations =
-                await ConversationService.GetConversationsAsync(_cancellationSource.Token);
+                await ConversationService.GetConversationsAsync(ComponentCancellation);
 
             await ConversationsChanged.InvokeAsync(conversations);
         });
@@ -115,7 +105,7 @@ else
 
         await ChangeAsync("Deleting the conversation", "Couldn't delete that conversation, try again", async () =>
         {
-            await ConversationService.DeleteConversationAsync(conversation.Id, _cancellationSource.Token);
+            await ConversationService.DeleteConversationAsync(conversation.Id, ComponentCancellation);
             await ConversationsChanged.InvokeAsync(Conversations.Where(x => x.Id != conversation.Id).ToList());
 
             if (OpenId == conversation.Id)
@@ -140,7 +130,7 @@ else
 
         await ChangeAsync("Deleting your conversations", "Couldn't delete your conversations, try again", async () =>
         {
-            await ConversationService.DeleteAllConversationsAsync(_cancellationSource.Token);
+            await ConversationService.DeleteAllConversationsAsync(ComponentCancellation);
             await ConversationsChanged.InvokeAsync([]);
             NavigationManager.NavigateTo("Ai", replace: true);
         });
@@ -160,7 +150,7 @@ else
         {
             await change();
         }
-        catch (OperationCanceledException) when (_cancellationSource.IsCancellationRequested)
+        catch (OperationCanceledException) when (ComponentCancellation.IsCancellationRequested)
         {
             // Left the page
         }

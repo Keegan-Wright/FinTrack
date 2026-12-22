@@ -2,7 +2,7 @@
    here, the first of them, and the lines left out and why. A CSV's columns, and a CSV or QIF file's day format, can
    be changed here, the file read again each time. Importing sends the file once more, read the same way, and closes
    with what it did. *@
-@implements IDisposable
+@inherits ServiceComponent
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Imports
 @inject IImportsService ImportsService
@@ -243,8 +243,6 @@
 
     private const string StatusHelp = "Those still pending or that didn't go through are left out";
 
-    private readonly CancellationTokenSource _cts = new();
-
     private ImportPreview? _preview;
     private ImportOptions? _options;
     private string? _failed;
@@ -275,13 +273,6 @@
 
     /// <inheritdoc/>
     protected override Task OnInitializedAsync() => ReadAsync(null);
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
-    }
 
     /// <summary>
     /// Changes how the file reads, then reads it again.
@@ -336,7 +327,7 @@
         try
         {
             using MemoryStream content = new(Content, writable: false);
-            _preview = await ImportsService.PreviewImportAsync(Account.Id, FileName, content, options, _cts.Token);
+            _preview = await ImportsService.PreviewImportAsync(Account.Id, FileName, content, options, ComponentCancellation);
             _options = _preview.Options;
             _failed = null;
         }
@@ -514,7 +505,7 @@
             using MemoryStream content = new(Content, writable: false);
 
             ImportResult result = await ImportsService.ImportAsync(Account.Id, FileName, content, _options,
-                _includePossible, _cts.Token);
+                _includePossible, ComponentCancellation);
 
             MudDialog.Close(DialogResult.Ok(result));
         }

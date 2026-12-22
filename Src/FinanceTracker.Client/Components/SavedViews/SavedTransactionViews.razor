@@ -3,7 +3,7 @@
 @using FinanceTracker.Client.Components.Transactions
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.SavedViews
-@implements IDisposable
+@inherits ServiceComponent
 @inject ISavedViewsService SavedViewsService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -13,8 +13,6 @@
                 Rename="@RenameAsync" Pin="@PinAsync" Delete="@DeleteAsync"/>
 
 @code {
-
-    private readonly CancellationTokenSource _cancellationSource = new();
 
     /// <summary>
     /// The user's saved views and those shared with them.
@@ -47,14 +45,9 @@
     [Parameter] public EventCallback<SavedView> OnOpen { get; set; }
 
     /// <summary>
-    /// The shared UI state, for the loading overlay.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    /// <summary>
     /// Stops outstanding work once the page is left.
     /// </summary>
-    private CancellationToken Cancellation => _cancellationSource.Token;
+    private CancellationToken Cancellation => ComponentCancellation;
 
     /// <summary>
     /// The filters as a view keeps them.
@@ -71,11 +64,6 @@
     /// </summary>
     /// <param name="name">The drafted name.</param>
     public Task OfferDraftAsync(string name) => SaveNamedAsync("Save this drafted view", name);
-
-    /// <summary>
-    /// Cancels outstanding work. Cancelled, not disposed, as work still running reads the token once it resumes.
-    /// </summary>
-    public void Dispose() => _cancellationSource.Cancel();
 
     /// <summary>
     /// Saves the filters as a new view once the user names it.

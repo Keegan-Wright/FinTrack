@@ -3,7 +3,7 @@
    resets places itself, then asks the page to load the report again. *@
 @using ApexCharts
 @using FinanceTracker.Contracts.Places
-@implements IDisposable
+@inherits ServiceComponent
 @inject IPlacesService PlacesService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -142,12 +142,6 @@
     /// </summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    /// <summary>
-    /// The shared UI state, for the loading overlay.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cancellationSource = new();
     private string _search = string.Empty;
     private PlaceSummary? _selected;
     private List<TrendPoint> _points = [];
@@ -256,9 +250,6 @@
         return options;
     }
 
-    /// <inheritdoc/>
-    public void Dispose() => _cancellationSource.Cancel();
-
     /// <summary>
     /// Renames a place in the dialog, or merges it into another.
     /// </summary>
@@ -284,7 +275,7 @@
             ApplicationState.ShowLoading("Renaming the place");
 
             await PlacesService.RenamePlaceAsync(new RenamePlace { Place = place.Name, Name = name },
-                _cancellationSource.Token);
+                ComponentCancellation);
 
             Snackbar.Add($"{place.Name} is {name} now", Severity.Success);
         }
@@ -311,7 +302,7 @@
         try
         {
             ApplicationState.ShowLoading("Going back to your bank's name");
-            await PlacesService.ResetPlaceAsync(new ResetPlace { BankName = bankName }, _cancellationSource.Token);
+            await PlacesService.ResetPlaceAsync(new ResetPlace { BankName = bankName }, ComponentCancellation);
             Snackbar.Add($"{bankName} has your bank's name again", Severity.Success);
         }
         catch (Exception)

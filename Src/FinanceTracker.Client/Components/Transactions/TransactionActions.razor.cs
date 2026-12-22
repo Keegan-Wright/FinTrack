@@ -1,4 +1,5 @@
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Common.Components;
 using FinanceTracker.Client.Components.Assets;
 using FinanceTracker.Client.Components.Bills;
 using FinanceTracker.Client.Components.BulkChanges;
@@ -24,9 +25,8 @@ namespace FinanceTracker.Client.Components.Transactions;
 /// them, which it reaches as a cascading value, and says through <see cref="OnChanged"/> whenever a transaction
 /// changes.
 /// </summary>
-public sealed partial class TransactionActions : IDisposable
+public sealed partial class TransactionActions
 {
-    private readonly CancellationTokenSource _cancellationSource = new();
 
     /// <summary>
     /// What offers the actions.
@@ -39,12 +39,6 @@ public sealed partial class TransactionActions : IDisposable
     /// </summary>
     [Parameter]
     public EventCallback<Transaction> OnChanged { get; set; }
-
-    /// <summary>
-    /// The shared UI state, for the loading overlay and the count of transfers to review.
-    /// </summary>
-    [CascadingParameter]
-    private ApplicationState ApplicationState { get; set; } = null!;
 
     [Inject] private ITransactionsService TransactionsService { get; set; } = null!;
 
@@ -73,7 +67,7 @@ public sealed partial class TransactionActions : IDisposable
     /// <summary>
     /// Stops outstanding work once the page is left.
     /// </summary>
-    private CancellationToken Cancellation => _cancellationSource.Token;
+    private CancellationToken Cancellation => ComponentCancellation;
 
     /// <summary>
     /// Shows everything about a transaction in the dialog.
@@ -785,11 +779,6 @@ public sealed partial class TransactionActions : IDisposable
 
         return result.Data as ChangeTransactions;
     }
-
-    /// <summary>
-    /// Cancels outstanding work. Cancelled, not disposed, as work still running reads the token once it resumes.
-    /// </summary>
-    public void Dispose() => _cancellationSource.Cancel();
 
     /// <summary>
     /// Hides or shows one of the bank's classifications on <paramref name="transaction"/>, swapping in how it is now.

@@ -3,7 +3,7 @@
    sent show only for admins. *@
 @using FinanceTracker.Contracts.Auth
 @using FinanceTracker.Contracts.Notifications
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject ISnackbar Snackbar
 
@@ -95,7 +95,6 @@
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
-    private readonly CancellationTokenSource _cts = new();
     private bool _isAdmin;
 
     /// <summary>
@@ -202,11 +201,11 @@
     {
         try
         {
-            NotificationSettings settings = await NotificationsService.ChangeSettingsAsync(change, _cts.Token);
+            NotificationSettings settings = await NotificationsService.ChangeSettingsAsync(change, ComponentCancellation);
             Settings = settings;
             await SettingsChanged.InvokeAsync(settings);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't save that, try again", Severity.Error);
         }
@@ -229,13 +228,6 @@
         }
 
         return changed;
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

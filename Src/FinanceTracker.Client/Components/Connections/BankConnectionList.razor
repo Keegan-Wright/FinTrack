@@ -3,7 +3,7 @@
    through another as well, which the page's bank chooser carries on with *@
 @using System.Globalization
 @using FinanceTracker.Contracts.OpenBanking
-@implements IDisposable
+@inherits ServiceComponent
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IOpenBankingService OpenBankingService
@@ -93,8 +93,6 @@
         "<p class=\"mt-2\">Budgets, rules and saved views that pick out its accounts stop matching them. " +
         "Net worth history keeps its past totals.</p>");
 
-    private readonly CancellationTokenSource _cancellationSource = new();
-
     /// <summary>
     /// The aggregator whose consent is being renewed, see <see cref="Renewing"/>.
     /// </summary>
@@ -145,15 +143,6 @@
     public EventCallback OnChanged { get; set; }
 
     /// <summary>
-    /// The shared UI state, for the loading overlay.
-    /// </summary>
-    [CascadingParameter]
-    private ApplicationState ApplicationState { get; set; } = null!;
-
-    /// <inheritdoc/>
-    public void Dispose() => _cancellationSource.Cancel();
-
-    /// <summary>
     /// The button that renews a connection's consent through an aggregator, or opens the bank once the link is in.
     /// </summary>
     /// <param name="connection">The connection.</param>
@@ -191,7 +180,7 @@
         try
         {
             _renewalUrl = await OpenBankingService.GetRenewalUrlAsync(connection.ConnectionId, aggregator,
-                _cancellationSource.Token);
+                ComponentCancellation);
 
             _renewingThrough = aggregator;
             await RenewingChanged.InvokeAsync(connection);
@@ -292,7 +281,7 @@
             ApplicationState.ShowLoading(paused ? $"Pausing {connection.Name}" : $"Resuming {connection.Name}");
 
             await OpenBankingService.ChangeSyncAsync(connection.ConnectionId,
-                new ChangeConnectionSync { Paused = paused }, _cancellationSource.Token);
+                new ChangeConnectionSync { Paused = paused }, ComponentCancellation);
 
             await OnChanged.InvokeAsync();
 
@@ -329,7 +318,7 @@
             ApplicationState.ShowLoading($"Removing {connection.Name}");
 
             BankConnectionRemoved removed =
-                await OpenBankingService.RemoveConnectionAsync(connection.ConnectionId, _cancellationSource.Token);
+                await OpenBankingService.RemoveConnectionAsync(connection.ConnectionId, ComponentCancellation);
 
             await OnChanged.InvokeAsync();
 

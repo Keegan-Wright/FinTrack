@@ -4,7 +4,7 @@
 @using FinanceTracker.Contracts.Notifications
 @using FluentValidation
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject IValidator<SetWebhook> Validator
 @inject ISnackbar Snackbar
@@ -86,12 +86,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private readonly SetWebhook _model = new();
     private MudForm _form = null!;
     private string? _shownUrl;
@@ -134,7 +128,7 @@
 
         await RunAsync("Saving", "Couldn't save the webhook, try again", async () =>
         {
-            WebhookChange change = await NotificationsService.SetWebhookAsync(_model, _cts.Token);
+            WebhookChange change = await NotificationsService.SetWebhookAsync(_model, ComponentCancellation);
             if (change.Settings is null)
             {
                 _refusal = change.Refusal;
@@ -162,7 +156,7 @@
 
         await RunAsync("Removing", "Couldn't remove the webhook, try again", async () =>
         {
-            await ChangeSettingsAsync(await NotificationsService.RemoveWebhookAsync(_cts.Token));
+            await ChangeSettingsAsync(await NotificationsService.RemoveWebhookAsync(ComponentCancellation));
             Snackbar.Add("Webhook removed", Severity.Success);
         });
     }
@@ -183,7 +177,7 @@
 
         await RunAsync("Making a new secret", "Couldn't make a new secret, try again", async () =>
         {
-            if (await NotificationsService.ReplaceWebhookSecretAsync(_cts.Token) is { } settings)
+            if (await NotificationsService.ReplaceWebhookSecretAsync(ComponentCancellation) is { } settings)
             {
                 _showSecret = true;
                 await ChangeSettingsAsync(settings);
@@ -199,7 +193,7 @@
     {
         await RunAsync("Sending a test post", "Couldn't send the test post, try again", async () =>
         {
-            NotificationSettings? settings = await NotificationsService.SendTestWebhookAsync(_cts.Token);
+            NotificationSettings? settings = await NotificationsService.SendTestWebhookAsync(ComponentCancellation);
             if (settings is null)
             {
                 return;
@@ -241,7 +235,7 @@
         {
             await change();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add(failed, Severity.Error);
         }
@@ -249,13 +243,6 @@
         {
             ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }
