@@ -696,4 +696,15 @@ public static partial class LoggerMessages
     [LoggerMessage(LogLevel.Error, "{step} failed for user {userId} after removing a bank connection")]
     public static partial void LogConnectionRemovalStepFailed(this ILogger logger, Exception exception, string step,
         Guid userId);
+
+    /// <summary>
+    /// Logs at warning <c>A cached {name} for user {userId} wouldn't decrypt, so it was worked out again</c>.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">What went wrong.</param>
+    /// <param name="name">The result's name.</param>
+    /// <param name="userId">The user.</param>
+    [LoggerMessage(LogLevel.Warning, "A cached {name} for user {userId} wouldn't decrypt, so it was worked out again")]
+    public static partial void LogCachedResultUnreadable(this ILogger logger, Exception exception, string name,
+        Guid userId);
 }

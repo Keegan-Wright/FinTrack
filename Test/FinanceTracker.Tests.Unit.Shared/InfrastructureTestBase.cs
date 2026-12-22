@@ -5,6 +5,7 @@ using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace FinanceTracker.Tests.Unit.Shared;
@@ -60,6 +61,15 @@ public abstract class InfrastructureTestBase : UnitTestBase, IAsyncDisposable
     protected IDbContextFactory<FinanceTrackerContext> CreateDbContextFactory(
         IColumnEncryptionService encryptionService) =>
         new SqliteInMemoryDbContextFactory(_options, encryptionService);
+
+    /// <summary>
+    /// A factory for the same database whose contexts also run <paramref name="interceptor"/>.
+    /// </summary>
+    /// <param name="interceptor">What to add, e.g. the data version interceptor the app adds.</param>
+    protected IDbContextFactory<FinanceTrackerContext> CreateDbContextFactory(IInterceptor interceptor) =>
+        new SqliteInMemoryDbContextFactory(
+            new DbContextOptionsBuilder<FinanceTrackerContext>(_options).AddInterceptors(interceptor).Options,
+            ColumnEncryptionService);
 
     /// <summary>
     /// The current user services act for, as a user seeded through the scenario.

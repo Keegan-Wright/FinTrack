@@ -1,5 +1,6 @@
 using FinanceTracker.AppHost.ServiceDefaults;
 using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.Caching;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Infrastructure.HouseholdMembers;
@@ -19,8 +20,12 @@ public static class PersistenceExtensions
         /// </summary>
         public WebApplicationBuilder AddFinTrackPersistence()
         {
-            builder.Services.AddDbContextFactory<FinanceTrackerContext>((_, options) =>
+            builder.Services.AddDbContextFactory<FinanceTrackerContext>((serviceProvider, options) =>
             {
+                // Every save moves its users' data versions on, so their cached results are dropped
+                options.AddInterceptors(
+                    new UserDataVersionInterceptor(serviceProvider.GetRequiredService<IUserDataVersions>()));
+
                 options.UseNpgsql(builder.Configuration.GetFinTrackDatabaseConnectionString(),
                     npgsqlDbContextOptionsBuilder =>
                     {
