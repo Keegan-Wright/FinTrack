@@ -10,25 +10,26 @@ namespace FinanceTracker.Client.Components.Debug;
 /// </summary>
 public sealed partial class AppDiagnosticsSection
 {
+    private string _aiModuleText = "Not loaded from here yet";
+
     /// <summary>
-    /// Whether this build has the AI module.
+    /// Whether this build has the AI module. Not a constant, which would leave the markup for the other build as
+    /// unreachable code.
     /// </summary>
 #if FINTRACK_AI
-    private const bool AiModuleBuiltIn = true;
+    private static bool AiModuleBuiltIn => true;
 #else
-    private const bool AiModuleBuiltIn = false;
+    private static bool AiModuleBuiltIn => false;
 #endif
 
     /// <summary>
     /// Whether this build was compiled ahead of time.
     /// </summary>
 #if FINTRACK_WASM_AOT
-    private const bool CompiledAheadOfTime = true;
+    private static bool CompiledAheadOfTime => true;
 #else
-    private const bool CompiledAheadOfTime = false;
+    private static bool CompiledAheadOfTime => false;
 #endif
-
-    private string _aiModuleText = "Not loaded from here yet";
 
     /// <summary>
     /// Gives the time zone and today's date.
