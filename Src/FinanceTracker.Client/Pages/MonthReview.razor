@@ -27,8 +27,8 @@
         <div class="ft-review__actions">
             <HouseholdViewSwitch/>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
-                       Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
-                @(_downloading ? "Preparing your review" : "Download PDF")
+                       Disabled="@(Review is null)" OnClick="@DownloadAsync">
+                Download PDF
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.DateRange"
                        Href="YearInReview">Year in review
@@ -302,7 +302,6 @@
     /// <summary>
     /// Whether the PDF is being made.
     /// </summary>
-    private bool _downloading;
 
     /// <summary>
     /// Today where the user is.
@@ -393,19 +392,12 @@
     private async Task DownloadAsync()
     {
         DateOnly month = Month;
-        _downloading = true;
 
-        try
-        {
-            await SaveFileAsync(ExportFileNames.Review(month.Year, month.Month), "application/pdf",
-                (file, cancellationToken) =>
-                    ExportsService.WriteReviewAsync(month.Year, month.Month, file, cancellationToken),
-                "Couldn't make your review, try again");
-        }
-        finally
-        {
-            _downloading = false;
-        }
+        await SaveFileAsync(ExportFileNames.Review(month.Year, month.Month), "application/pdf",
+            "Preparing your review",
+            (file, cancellationToken) =>
+                ExportsService.WriteReviewAsync(month.Year, month.Month, file, cancellationToken),
+            "Couldn't make your review, try again");
     }
 
     /// <summary>

@@ -126,17 +126,20 @@ public class PageComponent : ComponentBase, IDisposable
     }
 
     /// <summary>
-    /// Has <paramref name="write"/> make the file, then saves it in the browser as <paramref name="fileName"/>, or
-    /// says <paramref name="failure"/>. Nothing more once the user leaves the page.
+    /// Has <paramref name="write"/> make the file behind the loading overlay, then saves it in the browser as
+    /// <paramref name="fileName"/>, or says <paramref name="failure"/>. Nothing more once the user leaves the page.
     /// </summary>
     /// <returns>Whether the file was saved.</returns>
     /// <param name="fileName">The file's name.</param>
     /// <param name="contentType">The file's media type.</param>
+    /// <param name="loadingMessage">What's happening, under the overlay's spinner.</param>
     /// <param name="write">Writes the file.</param>
     /// <param name="failure">What to tell the user when it fails.</param>
-    protected async Task<bool> SaveFileAsync(string fileName, string contentType,
+    protected async Task<bool> SaveFileAsync(string fileName, string contentType, string loadingMessage,
         Func<Stream, CancellationToken, Task> write, string failure)
     {
+        SetLoadingState(true, loadingMessage);
+
         try
         {
             using MemoryStream file = new();
@@ -157,6 +160,10 @@ public class PageComponent : ComponentBase, IDisposable
         catch (Exception)
         {
             PageSnackbar.Add(failure, Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
         }
 
         return false;

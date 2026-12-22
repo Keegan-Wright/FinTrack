@@ -183,6 +183,7 @@
 
         try
         {
+            SetLoadingState(true, "Marking it as read");
             await NotificationsService.MarkReadAsync(notification.Id, PageCancellation);
             Replace(notification, Read(notification));
             SetUnreadNotifications(UnreadCount);
@@ -190,6 +191,10 @@
         catch (Exception) when (!PageCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't mark it as read, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
         }
     }
 
@@ -200,6 +205,7 @@
     {
         try
         {
+            SetLoadingState(true, "Marking them as read");
             await NotificationsService.MarkAllReadAsync(PageCancellation);
             Items = Items?.Select(Read).ToList();
             SetUnreadNotifications(0);
@@ -207,6 +213,10 @@
         catch (Exception) when (!PageCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't mark them as read, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
         }
     }
 

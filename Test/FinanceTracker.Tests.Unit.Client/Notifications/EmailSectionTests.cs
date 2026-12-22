@@ -1,4 +1,5 @@
 using Bunit;
+using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
@@ -173,7 +174,7 @@ public class EmailSectionTests : ComponentTestBase
     }
 
     private IRenderedComponent<EmailSection> RenderSection(NotificationSettings settings) =>
-        Render<EmailSection>(p => p.Add(x => x.Settings, settings));
+        Render<EmailSection>(p => p.AddCascadingValue(new ApplicationState()).Add(x => x.Settings, settings));
 
     private static AngleSharp.Dom.IElement TestButton(IRenderedComponent<EmailSection> cut) =>
         cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Send a test email");

@@ -1,6 +1,6 @@
 @* Turning AI on or off for yourself, on Your profile. Off until the user turns it on, and only once the install has
    chat or AI clients on. *@
-@implements IDisposable
+@inherits ServiceComponent
 @attribute [ModuleSlot(ModuleSlots.Profile)]
 @inject AiStatusState AiStatusState
 @inject ISnackbar Snackbar
@@ -38,7 +38,7 @@
             </MudText>
         }
         <MudText Typo="Typo.body2" Class="mt-2">AI is off until you turn it on.</MudText>
-        <MudSwitch T="bool" Value="@_status.OptedIn" ValueChanged="@ChangeAsync" Disabled="@_busy"
+        <MudSwitch T="bool" Value="@_status.OptedIn" ValueChanged="@ChangeAsync"
                    Color="Color.Primary" Label="Use AI" Class="mt-2"/>
         @if (_status.OptedIn)
         {
@@ -57,7 +57,6 @@
 @code {
 
     private AiStatus? _status;
-    private bool _busy;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
@@ -75,10 +74,14 @@
     }
 
     /// <inheritdoc/>
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        AiStatusState.Changed -= OnStatusChanged;
-        GC.SuppressFinalize(this);
+        if (disposing)
+        {
+            AiStatusState.Changed -= OnStatusChanged;
+        }
+
+        base.Dispose(disposing);
     }
 
     /// <summary>
@@ -87,10 +90,9 @@
     /// <param name="optedIn">Whether they want it on.</param>
     private async Task ChangeAsync(bool optedIn)
     {
-        _busy = true;
-
         try
         {
+            ApplicationState.ShowLoading(optedIn ? "Turning AI on" : "Turning AI off");
             _status = await AiStatusState.ChangeOptInAsync(optedIn, CancellationToken.None);
             Snackbar.Add(optedIn ? "AI turned on" : "AI turned off", Severity.Success);
         }
@@ -100,7 +102,7 @@
         }
         finally
         {
-            _busy = false;
+            ApplicationState.HideLoading();
         }
     }
 

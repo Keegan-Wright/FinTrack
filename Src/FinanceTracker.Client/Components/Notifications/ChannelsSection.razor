@@ -201,13 +201,21 @@
     {
         try
         {
-            NotificationSettings settings = await NotificationsService.ChangeSettingsAsync(change, ComponentCancellation);
+            ApplicationState.ShowLoading("Saving");
+
+            NotificationSettings settings =
+                await NotificationsService.ChangeSettingsAsync(change, ComponentCancellation);
+
             Settings = settings;
             await SettingsChanged.InvokeAsync(settings);
         }
         catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
         }
     }
 

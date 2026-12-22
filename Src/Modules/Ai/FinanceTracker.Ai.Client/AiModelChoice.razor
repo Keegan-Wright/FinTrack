@@ -1,5 +1,6 @@
 @* The model the user's questions go to. *@
 @using System.Net
+@inherits ServiceComponent
 @inject IAiModelService ModelService
 @inject ISnackbar Snackbar
 
@@ -29,7 +30,7 @@
     }
     else
     {
-        <MudSelect T="string" Value="@Selected" ValueChanged="@ChangeAsync" Disabled="@_busy" Label="Answers come from"
+        <MudSelect T="string" Value="@Selected" ValueChanged="@ChangeAsync" Label="Answers come from"
                    HelperText="@ReceiptsHelp" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
             <MudSelectItem T="string" Value="@InstallDefault">@($"The default, {_models.Default}")</MudSelectItem>
             @foreach (AiModel model in _models.Models)
@@ -48,7 +49,6 @@
     private const string InstallDefault = "";
 
     private AiModels? _models;
-    private bool _busy;
     private bool _failed;
 
     /// <summary>
@@ -98,10 +98,9 @@
             return;
         }
 
-        _busy = true;
-
         try
         {
+            ApplicationState.ShowLoading("Changing the model");
             string? chosen = name == InstallDefault ? null : name;
             _models = await ModelService.ChangeModelAsync(new ChangeAiModel { Name = chosen }, CancellationToken.None);
             Snackbar.Add("Model changed", Severity.Success);
@@ -117,7 +116,7 @@
         }
         finally
         {
-            _busy = false;
+            ApplicationState.HideLoading();
         }
     }
 

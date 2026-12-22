@@ -36,8 +36,8 @@
     </Actions>
     <FileActions>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
-                   Disabled="@(_loading || _exporting)" OnClick="@ExportAsync">
-            @(_exporting ? "Exporting" : "Export CSV")
+                   Disabled="@_loading" OnClick="@ExportAsync">
+            Export CSV
         </MudButton>
     </FileActions>
     <ChildContent>
@@ -145,7 +145,6 @@
     private ActiveTransactionFilters _filters = ActiveTransactionFilters.None;
 
     private bool _loading = true;
-    private bool _exporting;
     private bool _draftedViewOffered;
 
     /// <summary>
@@ -497,18 +496,11 @@
     private async Task ExportAsync()
     {
         FilterTransactions filter = _filters.ToRequest(TimeProvider.LocalTimeZone);
-        _exporting = true;
 
-        try
-        {
-            await SaveFileAsync(ExportFileNames.Transactions(TimeProvider.GetLocalNow()), "text/csv",
-                (file, cancellationToken) => ExportsService.WriteTransactionsCsvAsync(filter, file, cancellationToken),
-                "Couldn't export your transactions, try again");
-        }
-        finally
-        {
-            _exporting = false;
-        }
+        await SaveFileAsync(ExportFileNames.Transactions(TimeProvider.GetLocalNow()), "text/csv",
+            "Exporting your transactions",
+            (file, cancellationToken) => ExportsService.WriteTransactionsCsvAsync(filter, file, cancellationToken),
+            "Couldn't export your transactions, try again");
     }
 
     /// <summary>

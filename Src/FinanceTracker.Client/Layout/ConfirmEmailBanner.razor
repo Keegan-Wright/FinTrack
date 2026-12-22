@@ -15,7 +15,7 @@
         {
             <text>Confirm your email to get notifications and password resets by email.</text>
             <MudLink Color="Color.Inherit" Underline="Underline.Always" Class="ft-confirm-banner__send"
-                     Disabled="@_sending" OnClick="@SendAsync">Send confirmation link
+                     OnClick="@SendAsync">Send confirmation link
             </MudLink>
         }
     </MudAlert>
@@ -35,7 +35,6 @@
     [Parameter]
     public EventCallback NothingToConfirm { get; set; }
 
-    private bool _sending;
     private bool _sent;
 
     /// <summary>
@@ -43,10 +42,10 @@
     /// </summary>
     internal async Task SendAsync()
     {
-        _sending = true;
-
         try
         {
+            ApplicationState.ShowLoading("Sending the link");
+
             if (await ProfileService.SendEmailConfirmationAsync(ComponentCancellation))
             {
                 _sent = true;
@@ -62,7 +61,7 @@
         }
         finally
         {
-            _sending = false;
+            ApplicationState.HideLoading();
         }
     }
 

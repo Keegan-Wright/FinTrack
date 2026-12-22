@@ -22,8 +22,8 @@
         <div class="ft-year-review__actions">
             <HouseholdViewSwitch/>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
-                       Disabled="@(Review is null || _downloading)" OnClick="@DownloadAsync">
-                @(_downloading ? "Preparing your review" : "Download PDF")
+                       Disabled="@(Review is null)" OnClick="@DownloadAsync">
+                Download PDF
             </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.EventNote"
                        Href="MonthlyReview">Monthly review
@@ -234,7 +234,6 @@
 
 @code {
 
-    private bool _downloading;
 
     /// <summary>
     /// The year shown, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
@@ -362,18 +361,9 @@
     {
         int year = Year;
         bool taxYear = TaxYear;
-        _downloading = true;
 
-        try
-        {
-            await SaveFileAsync(ExportFileNames.YearReview(year, taxYear), "application/pdf",
-                (file, cancellationToken) =>
-                    ExportsService.WriteYearReviewAsync(year, taxYear, file, cancellationToken),
-                "Couldn't make your review, try again");
-        }
-        finally
-        {
-            _downloading = false;
-        }
+        await SaveFileAsync(ExportFileNames.YearReview(year, taxYear), "application/pdf", "Preparing your review",
+            (file, cancellationToken) => ExportsService.WriteYearReviewAsync(year, taxYear, file, cancellationToken),
+            "Couldn't make your review, try again");
     }
 }

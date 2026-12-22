@@ -34,7 +34,7 @@
             </MudText>
             <div>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
-                           Disabled="@_sendingConfirmation" OnClick="@SendConfirmationAsync">
+                           OnClick="@SendConfirmationAsync">
                     Send confirmation link
                 </MudButton>
             </div>
@@ -44,7 +44,7 @@
             <MudText Typo="Typo.body2">Notifications are emailed to <strong>@Settings.EmailAddress</strong>.</MudText>
             <div class="ft-email-test">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
-                           Disabled="@_sendingTest" OnClick="@SendTestAsync">Send a test email
+                           OnClick="@SendTestAsync">Send a test email
                 </MudButton>
                 @if (Settings.LastEmail is { } last)
                 {
@@ -69,8 +69,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    private bool _sendingTest;
-    private bool _sendingConfirmation;
     private bool _confirmationSent;
 
     /// <summary>
@@ -78,10 +76,9 @@
     /// </summary>
     internal async Task SendTestAsync()
     {
-        _sendingTest = true;
-
         try
         {
+            ApplicationState.ShowLoading("Sending a test email");
             NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(ComponentCancellation);
 
             if (settings is null)
@@ -109,7 +106,7 @@
         }
         finally
         {
-            _sendingTest = false;
+            ApplicationState.HideLoading();
         }
     }
 
@@ -118,10 +115,10 @@
     /// </summary>
     internal async Task SendConfirmationAsync()
     {
-        _sendingConfirmation = true;
-
         try
         {
+            ApplicationState.ShowLoading("Sending the link");
+
             if (await ProfileService.SendEmailConfirmationAsync(ComponentCancellation))
             {
                 _confirmationSent = true;
@@ -138,7 +135,7 @@
         }
         finally
         {
-            _sendingConfirmation = false;
+            ApplicationState.HideLoading();
         }
     }
 

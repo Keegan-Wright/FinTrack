@@ -254,31 +254,23 @@ else
     private async Task ExportAsync()
     {
         DateTimeOffset now = TimeProvider.GetLocalNow();
-        SetLoadingState(true, "Making your PDF");
 
-        try
+        if (_lookingAhead)
         {
-            if (_lookingAhead)
-            {
-                ProjectionWhatIf whatIf = _whatIf;
+            ProjectionWhatIf whatIf = _whatIf;
 
-                await SaveFileAsync(ExportFileNames.Projection(now), "application/pdf",
-                    (file, cancellationToken) => ExportsService.WriteProjectionAsync(whatIf, file, cancellationToken),
-                    "Couldn't make your PDF, try again");
-
-                return;
-            }
-
-            DateOnly? from = From(_months);
-
-            await SaveFileAsync(ExportFileNames.NetWorth(now), "application/pdf",
-                (file, cancellationToken) => ExportsService.WriteNetWorthAsync(from, file, cancellationToken),
+            await SaveFileAsync(ExportFileNames.Projection(now), "application/pdf", "Making your PDF",
+                (file, cancellationToken) => ExportsService.WriteProjectionAsync(whatIf, file, cancellationToken),
                 "Couldn't make your PDF, try again");
+
+            return;
         }
-        finally
-        {
-            SetLoadingState(false);
-        }
+
+        DateOnly? from = From(_months);
+
+        await SaveFileAsync(ExportFileNames.NetWorth(now), "application/pdf", "Making your PDF",
+            (file, cancellationToken) => ExportsService.WriteNetWorthAsync(from, file, cancellationToken),
+            "Couldn't make your PDF, try again");
     }
 
     /// <summary>

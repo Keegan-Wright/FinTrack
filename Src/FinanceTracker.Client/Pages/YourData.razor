@@ -53,8 +53,8 @@
                         </MudSelect>
                         <MudButton Variant="Variant.Filled" Color="Color.Primary"
                                    StartIcon="@Icons.Material.Outlined.PictureAsPdf"
-                                   Disabled="@_downloadingStatement" OnClick="@DownloadStatementAsync">
-                            @(_downloadingStatement ? "Preparing your statement" : "Download statement")
+                                   OnClick="@DownloadStatementAsync">
+                            Download statement
                         </MudButton>
                     </div>
                 }
@@ -127,9 +127,8 @@
 
                 <div>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Outlined.Download" Disabled="@_downloadingBackup"
-                               OnClick="@DownloadBackupAsync">
-                        @(_downloadingBackup ? "Preparing your backup" : "Download backup")
+                               StartIcon="@Icons.Material.Outlined.Download" OnClick="@DownloadBackupAsync">
+                        Download backup
                     </MudButton>
                 </div>
             </div>
@@ -275,8 +274,6 @@
     public EmergencyPack? EmergencyPack { get; set; }
 
     private DateOnly _statementMonth;
-    private bool _downloadingStatement;
-    private bool _downloadingBackup;
     private bool _protectBackup;
     private bool _includeDocuments;
     private ExportBackup _backup = new();
@@ -364,19 +361,12 @@
     private async Task DownloadStatementAsync()
     {
         DateOnly month = _statementMonth;
-        _downloadingStatement = true;
 
-        try
-        {
-            await SaveFileAsync(ExportFileNames.Statement(month.Year, month.Month), "application/pdf",
-                (file, cancellationToken) =>
-                    ExportsService.WriteStatementAsync(month.Year, month.Month, file, cancellationToken),
-                "Couldn't make your statement, try again");
-        }
-        finally
-        {
-            _downloadingStatement = false;
-        }
+        await SaveFileAsync(ExportFileNames.Statement(month.Year, month.Month), "application/pdf",
+            "Preparing your statement",
+            (file, cancellationToken) =>
+                ExportsService.WriteStatementAsync(month.Year, month.Month, file, cancellationToken),
+            "Couldn't make your statement, try again");
     }
 
     /// <summary>
@@ -403,23 +393,15 @@
             };
         }
 
-        _downloadingBackup = true;
+        bool saved = await SaveFileAsync(ExportFileNames.Backup(TimeProvider.GetLocalNow()), "application/zip",
+            "Preparing your backup",
+            (stream, cancellationToken) => ExportsService.WriteBackupAsync(request, stream, cancellationToken),
+            "Couldn't make your backup, try again");
 
-        try
+        if (saved && _protectBackup)
         {
-            bool saved = await SaveFileAsync(ExportFileNames.Backup(TimeProvider.GetLocalNow()), "application/zip",
-                (stream, cancellationToken) => ExportsService.WriteBackupAsync(request, stream, cancellationToken),
-                "Couldn't make your backup, try again");
-
-            if (saved && _protectBackup)
-            {
-                // Not kept on the page once it's done its job
-                _backup = new ExportBackup();
-            }
-        }
-        finally
-        {
-            _downloadingBackup = false;
+            // Not kept on the page once it's done its job
+            _backup = new ExportBackup();
         }
     }
 

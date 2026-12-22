@@ -1,4 +1,5 @@
 using Bunit;
+using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Contracts.Notifications;
@@ -184,7 +185,7 @@ public class ChannelsSectionTests : ComponentTestBase
         cut.FindAll(".ft-channels tbody th").Select(static x => x.TextContent.Trim()).ToList();
 
     private IRenderedComponent<ChannelsSection> RenderSection(NotificationSettings settings) =>
-        Render<ChannelsSection>(p => p
+        Render<ChannelsSection>(p => p.AddCascadingValue(new ApplicationState())
             .Add(x => x.Settings, settings)
             .Add(x => x.SettingsChanged, changed => _changed = changed));
 

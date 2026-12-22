@@ -45,8 +45,8 @@
     <FileActions>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.PictureAsPdf"
-                   Disabled="@(_loading || _exporting || !HasSomethingToExport)" OnClick="@ExportAsync">
-            @(_exporting ? "Exporting" : "Export PDF")
+                   Disabled="@(_loading || !HasSomethingToExport)" OnClick="@ExportAsync">
+            Export PDF
         </MudButton>
     </FileActions>
     <ChildContent>
@@ -202,7 +202,6 @@
     private List<ReportNode> _subjects = [];
     private ReportNode? _selected;
     private bool _loading = true;
-    private bool _exporting;
     private CancellationTokenSource? _loadCts;
 
     /// <summary>
@@ -543,18 +542,10 @@
             AgainstMonth = _againstMonth
         };
 
-        _exporting = true;
-
-        try
-        {
-            await SaveFileAsync(ExportFileNames.Report(breakdown, TimeProvider.GetLocalNow()), "application/pdf",
-                (file, cancellationToken) => ExportsService.WriteReportAsync(report, file, cancellationToken),
-                "Couldn't export your report, try again");
-        }
-        finally
-        {
-            _exporting = false;
-        }
+        await SaveFileAsync(ExportFileNames.Report(breakdown, TimeProvider.GetLocalNow()), "application/pdf",
+            "Exporting your report",
+            (file, cancellationToken) => ExportsService.WriteReportAsync(report, file, cancellationToken),
+            "Couldn't export your report, try again");
     }
 
     /// <summary>
