@@ -26,7 +26,7 @@ namespace FinanceTracker.Infrastructure.Budgets;
 /// <inheritdoc cref="IBudgetsService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IBudgetsService>]
-public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
+public partial class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 {
     private readonly TimeProvider _timeProvider;
     private readonly ISavingsGoalsService _savingsGoalsService;

@@ -116,4 +116,17 @@ public sealed class BudgetsApiClient : IBudgetsService
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Budgets}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
     }
+
+#if DEBUG
+    /// <inheritdoc/>
+    public async Task<Budget> AddTestCarryOverBudgetAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Budgets}/test-carry-over", null,
+            cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+
+        return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
+    }
+#endif
 }

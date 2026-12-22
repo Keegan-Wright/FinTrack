@@ -5,6 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common.Encryption;
+using FinanceTracker.Telemetry;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 
@@ -20,13 +21,15 @@ namespace FinanceTracker.Infrastructure.Caching;
 /// <param name="versions">The users' data versions.</param>
 /// <param name="encryption">Encrypts the entries.</param>
 /// <param name="logger">Logs entries that won't decrypt.</param>
+/// <param name="metrics">Counts what the cache had and didn't, in debug builds.</param>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Singleton<IUserResultCache>]
 public sealed class UserResultCache(
     HybridCache cache,
     IUserDataVersions versions,
     ICacheEncryptionService encryption,
-    ILogger<UserResultCache> logger) : IUserResultCache
+    ILogger<UserResultCache> logger,
+    FinTrackMetrics metrics) : IUserResultCache
 {
     /// <summary>
     /// How long an entry is kept, whether or not it's read.
@@ -59,6 +62,8 @@ public sealed class UserResultCache(
         byte[] stored = await cache.GetOrCreateAsync(key, miss, static (state, token) => state.CreateAsync(token),
             EntryOptions, cancellationToken: cancellationToken);
 
+        metrics.CacheLookedUp(KindOf(name), hit: !miss.HasCreated);
+
         if (miss.HasCreated)
         {
             return miss.Created!;
@@ -76,6 +81,22 @@ public sealed class UserResultCache(
 
             return await create(cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// What kind of result <paramref name="name"/> is, the part before its first dot, for the metrics.
+    /// </summary>
+    /// <param name="name">The result's name.</param>
+    private static string KindOf(string name)
+    {
+        int dot = name.IndexOf('.', StringComparison.Ordinal);
+
+        if (dot < 0)
+        {
+            return name;
+        }
+
+        return name[..dot];
     }
 
     /// <summary>

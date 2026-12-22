@@ -221,4 +221,9 @@ public static class TelemetryTags
     /// The table a row is in, as OpenTelemetry's database conventions name it.
     /// </summary>
     public const string Table = "db.collection.name";
+
+    /// <summary>
+    /// What kind of cached result was looked up, e.g. budgets' finished months.
+    /// </summary>
+    public const string CacheKind = "fintrack.cache.kind";
 }

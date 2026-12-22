@@ -32,7 +32,8 @@ public sealed class BenchmarkServices
             .GetRequiredService<HybridCache>();
 
         UserResultCache resultCache = new(hybridCache, DataVersions,
-            new CacheEncryptionService(TestEncryptionKeys.Keyring()), NullLogger<UserResultCache>.Instance);
+            new CacheEncryptionService(TestEncryptionKeys.Keyring()), NullLogger<UserResultCache>.Instance,
+            TestMetrics.Unobserved);
 
         Budgets = new BudgetsService(user, contexts, NullLogger<BudgetsService>.Instance, TimeProvider.System,
             new SavingsGoalsService(user, contexts, NullLogger<SavingsGoalsService>.Instance, TimeProvider.System),

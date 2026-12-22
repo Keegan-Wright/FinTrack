@@ -6,10 +6,15 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+#if DEBUG
+using FinanceTracker.Telemetry;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
+using TUnit.Assertions.Enums;
+#endif
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Caching;
 
-public class UserResultCacheTests : UnitTestBase
+public class UserResultCacheTests : UnitTestBase, IDisposable
 {
     private const string Name = "budget-spent.0196b3c4.2026-11";
 
@@ -23,13 +28,15 @@ public class UserResultCacheTests : UnitTestBase
 
     private readonly FakeLogger<UserResultCache> _logger = new();
 
+    private readonly TestMetrics _metrics = new();
+
     private readonly UserResultCache _subject;
 
     private int _created;
 
     public UserResultCacheTests() =>
         _subject = new UserResultCache(_hybridCache, _versions,
-            new CacheEncryptionService(TestEncryptionKeys.Keyring()), _logger);
+            new CacheEncryptionService(TestEncryptionKeys.Keyring()), _logger, _metrics.Metrics);
 
     [Test]
     public async Task GetOrCreate_Twice_WorksItOutOnce()
@@ -175,6 +182,40 @@ public class UserResultCacheTests : UnitTestBase
     /// <summary>
     /// The cached result for <paramref name="userId"/>, worked out as <paramref name="spent"/> when it isn't cached.
     /// </summary>
+
+#if DEBUG
+    // The counter is only there in debug builds, for runs through Aspire
+    [Test]
+    public async Task GetOrCreate_CountsAMissThenAHitByKind()
+    {
+        // Arrange
+        using MetricCollector<long> lookups = _metrics.Collect<long>(FinTrackMetrics.CacheLookupsName);
+
+        // Act
+        await GetAsync(FirstUser, 10m);
+        await GetAsync(FirstUser, 10m);
+
+        // Assert
+        List<string> outcomes = lookups.GetMeasurementSnapshot()
+            .Select(static x => x.Tags[TelemetryTags.Outcome]?.ToString() ?? string.Empty)
+            .ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(outcomes).IsEquivalentTo(["miss", "hit"], CollectionOrdering.Matching);
+
+            await Assert.That(lookups.GetMeasurementSnapshot().All(static x =>
+                Equals(x.Tags[TelemetryTags.CacheKind], "budget-spent"))).IsTrue();
+        }
+    }
+#endif
+
+    public void Dispose()
+    {
+        _metrics.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
     private ValueTask<CachedFigures> GetAsync(Guid userId, decimal spent, Guid[]? dataOwners = null) =>
         _subject.GetOrCreateAsync(userId, dataOwners ?? [], Name, CachedFiguresJsonContext.Default.CachedFigures,
             Create(spent), CancellationToken);

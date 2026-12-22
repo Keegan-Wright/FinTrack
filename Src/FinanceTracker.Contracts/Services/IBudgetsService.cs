@@ -91,4 +91,16 @@ public interface IBudgetsService
     /// </summary>
     /// <exception cref="NotFoundException">The user has no budget with <paramref name="id"/>.</exception>
     Task DeleteBudgetAsync(Guid id, CancellationToken cancellationToken);
+
+#if DEBUG
+    /// <summary>
+    /// The Debug page's test carry-over budget, see <see cref="TestCarryOverBudget"/>. Covers the user's own account
+    /// with the most transactions, carries what's left over, and starts <see cref="TestCarryOverBudget.MonthsBack"/>
+    /// months before the current one, which the app otherwise never lets a budget do. Deleted as any budget is. Debug
+    /// builds only.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="InvalidOperationException">The user has no transactions of their own to count.</exception>
+    Task<Budget> AddTestCarryOverBudgetAsync(CancellationToken cancellationToken);
+#endif
 }

@@ -70,7 +70,8 @@ public abstract class InfrastructureTestBase : UnitTestBase, IAsyncDisposable
             .GetRequiredService<HybridCache>();
 
         ResultCache = new UserResultCache(hybridCache, DataVersions,
-            new CacheEncryptionService(TestEncryptionKeys.Keyring()), NullLogger<UserResultCache>.Instance);
+            new CacheEncryptionService(TestEncryptionKeys.Keyring()), NullLogger<UserResultCache>.Instance,
+            TestMetrics.Unobserved);
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         await context.Database.EnsureCreatedAsync(CancellationToken);
