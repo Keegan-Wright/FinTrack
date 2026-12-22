@@ -1,4 +1,3 @@
-using FinanceTracker.Infrastructure.Common.Encryption;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace FinanceTracker.Infrastructure.Common.Encryption;

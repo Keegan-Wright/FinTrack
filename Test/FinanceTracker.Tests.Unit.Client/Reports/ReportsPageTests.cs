@@ -1,14 +1,13 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Bills;
+using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.Places;
-using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports;
 using FinanceTracker.Contracts.Reports.Account;
-using FinanceTracker.Contracts.Classifications;
+using FinanceTracker.Contracts.Reports.Calendar;
 using FinanceTracker.Contracts.Reports.Category;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Groups;
@@ -18,13 +17,12 @@ using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
-using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using ReportsPage = FinanceTracker.Client.Pages.Reports;
+using ReportsPage = FinanceTracker.Client.Pages.Insights.Reports;
 
 namespace FinanceTracker.Tests.Unit.Client.Reports;
 
@@ -41,28 +39,37 @@ public class ReportsPageTests : ComponentTestBase
         AddBunitPersistentComponentState();
 
         ITransactionsService transactionsService = Substitute.For<ITransactionsService>();
+
         transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<TransactionAccountFilter>());
+
         transactionsService.GetProvidersForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<TransactionProviderFilter>());
+
         transactionsService.GetTypesForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<TransactionTypeFilter>());
+
         transactionsService.GetCategoriesForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<TransactionCategoryFilter>());
+
         transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<TransactionTagFilter>());
+
         IBillsService billsService = Substitute.For<IBillsService>();
         billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
         IDebtsService debtsService = Substitute.For<IDebtsService>();
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         ISavingsGoalsService goalsService = Substitute.For<ISavingsGoalsService>();
+
         goalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
         _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInAccountReport>());
+
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[]
             {
@@ -73,16 +80,21 @@ public class ReportsPageTests : ComponentTestBase
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_classificationService);
         Services.AddSingleton(_placesService);
+
         Services.AddScoped<FluentValidation.IValidator<RenamePlace>,
             FinanceTracker.Contracts.Validation.RenamePlaceValidator>();
+
         Services.AddScoped<FluentValidation.IValidator<TagGroupSplit>,
             FinanceTracker.Contracts.Validation.TagGroupSplitValidator>();
+
         Services.AddSingleton(transactionsService);
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
         Services.AddSingleton(goalsService);
+
         Services.AddSingleton<TimeProvider>(
             new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc)));
+
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -98,6 +110,7 @@ public class ReportsPageTests : ComponentTestBase
         // Assert
         FilterTransactions filter = _reportService.ReceivedCalls().Single().GetArguments()
             .OfType<FilterTransactions>().Single();
+
         await Assert.That(filter.Tags!).IsEquivalentTo(["Groceries"]);
         await Assert.That(filter.FromDate).IsEqualTo(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
     }
@@ -114,11 +127,13 @@ public class ReportsPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
         JSRuntimeInvocation saved = JSInterop.Invocations.Single(static x => x.Identifier == "ftDownloadFile");
+
         using (Assert.Multiple())
         {
             await _exportsService.Received(1).WriteReportAsync(
                 Arg.Is<ExportReport>(static x => x.Breakdown == ReportBreakdown.ByTag), Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(saved.Arguments[0]).IsEqualTo("fintrack-report-by-tag-2026-11-04.pdf");
             await Assert.That(saved.Arguments[1]).IsEqualTo("application/pdf");
         }
@@ -135,6 +150,7 @@ public class ReportsPageTests : ComponentTestBase
                 Months = [Period(new DateOnly(2026, 9, 1)), Period(new DateOnly(2026, 10, 1))],
                 Categories = [TrendLine("Groceries", 300m, 320m, -6, 2)]
             });
+
         IRenderedComponent<ReportsPage> cut = RenderPage("trends");
         cut.WaitForState(() => cut.Markup.Contains("Groceries", StringComparison.Ordinal));
 
@@ -144,11 +160,13 @@ public class ReportsPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
         JSRuntimeInvocation saved = JSInterop.Invocations.Single(static x => x.Identifier == "ftDownloadFile");
+
         using (Assert.Multiple())
         {
             await _exportsService.Received(1).WriteReportAsync(
                 Arg.Is<ExportReport>(static x => x.Breakdown == ReportBreakdown.Trends && x.AverageMonths == 3),
                 Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+
             await Assert.That(saved.Arguments[0]).IsEqualTo("fintrack-report-trends-2026-11-04.pdf");
         }
     }
@@ -156,7 +174,7 @@ public class ReportsPageTests : ComponentTestBase
     [Test]
     public async Task ExportPdf_NothingToShow_CantBePressed()
     {
-        // Arrange: nothing over time
+        // Arrange, nothing over time
         IRenderedComponent<ReportsPage> cut = RenderPage(null);
         cut.WaitForState(() => cut.Markup.Contains("No transactions match these filters"));
 
@@ -170,6 +188,7 @@ public class ReportsPageTests : ComponentTestBase
         // Arrange
         _exportsService.WriteReportAsync(Arg.Any<ExportReport>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<ReportsPage> cut = RenderPage("tags");
 
@@ -239,23 +258,30 @@ public class ReportsPageTests : ComponentTestBase
     {
         // Arrange
         GroupsReturn(Report(hasGroupedTags: true, Month(2026, 10, moneyIn: 2000m, needs: 1000m)));
+
         _classificationService.ChangeTagGroupSplitAsync(Arg.Any<TagGroupSplit>(), Arg.Any<CancellationToken>())
             .Returns(new TagGroupSplit { Needs = 60, Wants = 20, Savings = 20 });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ReportsPage> cut = RenderPage("groups");
 
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Your split")
             .Click());
+
         dialogs.WaitForElements(".mud-dialog input");
+
         dialogs.FindAll(".mud-dialog .mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Needs")
             .QuerySelector("input")!.Input("60");
+
         dialogs.FindAll(".mud-dialog .mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Wants")
             .QuerySelector("input")!.Input("20");
+
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .Click());
+
         cut.WaitForState(() => cut.Markup.Contains("against your 60/20/20"));
 
         // Assert
@@ -264,6 +290,7 @@ public class ReportsPageTests : ComponentTestBase
             await _classificationService.Received(1).ChangeTagGroupSplitAsync(
                 Arg.Is<TagGroupSplit>(static x => x.Needs == 60 && x.Wants == 20 && x.Savings == 20),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("50% of money in, aiming for 60%");
         }
     }
@@ -276,7 +303,8 @@ public class ReportsPageTests : ComponentTestBase
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll(".mud-tab").Single(static x => x.TextContent.Trim() == "Needs and wants")
+        await cut.InvokeAsync(() =>
+            cut.FindAll(".mud-tab").Single(static x => x.TextContent.Trim() == "Needs and wants")
             .Click());
 
         // Assert
@@ -291,7 +319,8 @@ public class ReportsPageTests : ComponentTestBase
             .Returns(new CategoryTrendsReport
             {
                 AverageMonths = 3,
-                Months = [.. Enumerable.Range(0, 12).Select(static x => Period(new DateOnly(2025, 11, 1).AddMonths(x)))],
+                Months = [.. Enumerable.Range(0,
+                    12).Select(static x => Period(new DateOnly(2025, 11, 1).AddMonths(x)))],
                 Categories =
                 [
                     TrendLine("Eating out", 180m, 130m, 38),
@@ -325,6 +354,7 @@ public class ReportsPageTests : ComponentTestBase
                 Months = [Period(new DateOnly(2026, 9, 1)), Period(new DateOnly(2026, 10, 1))],
                 Categories = [TrendLine("Groceries", 300m, 320m, -6, 2)]
             });
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<ReportsPage> cut = RenderPage("trends");
 
@@ -332,6 +362,7 @@ public class ReportsPageTests : ComponentTestBase
         await cut.FindAll(".mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Average over")
             .MouseDownAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .First(static x => x.TextContent.Trim() == "12 months")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
@@ -341,6 +372,7 @@ public class ReportsPageTests : ComponentTestBase
         {
             await _reportService.Received(1).GetCategoryTrendsAsync(
                 Arg.Is<TrendCategories>(static x => x.AverageMonths == 12), Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("Furthest from the average of the 12 months before first");
         }
     }
@@ -355,7 +387,8 @@ public class ReportsPageTests : ComponentTestBase
             .Returns(new CategoryTrendsReport
             {
                 AverageMonths = 3,
-                Months = [.. Enumerable.Range(0, months).Select(static x => Period(new DateOnly(2026, 9, 1).AddMonths(x)))]
+                Months = [.. Enumerable.Range(0,
+                    months).Select(static x => Period(new DateOnly(2026, 9, 1).AddMonths(x)))]
             });
 
         // Act
@@ -393,24 +426,29 @@ public class ReportsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _reportService.GetCategoryComparisonAsync(Arg.Any<CompareCategories>(), Arg.Any<CancellationToken>())
             .Returns(new CategoryComparison
             {
-                Months = [.. Enumerable.Range(0, 24).Select(static x => Period(new DateOnly(2026, 10, 1).AddMonths(-x)))],
+                Months = [.. Enumerable.Range(0,
+                    24).Select(static x => Period(new DateOnly(2026, 10, 1).AddMonths(-x)))],
                 Month = Period(new DateOnly(2026, 10, 1)),
                 Against = Period(new DateOnly(2026, 9, 1)),
                 Total = new CategoryComparisonRow { Category = "Total", Spent = 500m, AgainstSpent = 400m },
                 Categories = [new CategoryComparisonRow { Category = "Groceries", Spent = 120m, AgainstSpent = 90m }]
             });
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<ReportsPage> cut = RenderPage("compare");
 
         // Act
         string[] rows = [.. cut.FindAll(".ft-list__row .ft-list__main .mud-typography-body2")
             .Select(static x => x.TextContent.Trim())];
+
         await cut.FindAll(".mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Against")
             .MouseDownAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .First(static x => x.TextContent.Trim() == "October 2025")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
@@ -419,9 +457,12 @@ public class ReportsPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("October 2026 against September 2026");
+
             await Assert.That(rows).IsEquivalentTo(["Total", "Groceries"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.Markup).Contains("£30.00 more, up 33%");
+
             await _reportService.Received(1).GetCategoryComparisonAsync(
                 Arg.Is<CompareCategories>(static x => x.Month == new DateOnly(2026, 10, 1)
                                                       && x.AgainstMonth == new DateOnly(2025, 10, 1)),
@@ -488,8 +529,10 @@ public class ReportsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("12 visits, last on 20 Oct 2026");
             await Assert.That(cut.Markup).Contains("1 visit, on 20 Oct 2026");
             await Assert.That(cut.Find(".ft-list__row--selected").TextContent).Contains("Corner Shop");
+
             await Assert.That(cut.FindAll("a").Any(static x =>
                 x.GetAttribute("href") == "Rules/new?place=Corner%20Shop")).IsTrue();
+
             await Assert.That(ExportButton(cut).HasAttribute("disabled")).IsFalse();
         }
     }
@@ -514,6 +557,7 @@ public class ReportsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new InflationReport
             {
@@ -555,6 +599,7 @@ public class ReportsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new InflationReport
             {
@@ -599,12 +644,15 @@ public class ReportsPageTests : ComponentTestBase
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button")
             .Single(static x => x.TextContent.Trim() == "Rename or merge").Click());
+
         dialogs.WaitForElements(".mud-dialog input");
         AngleSharp.Dom.IElement input = dialogs.Find(".mud-dialog input");
         input.Input("Local shop");
         input.Blur();
+
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .Click());
+
         cut.WaitForState(() => _placesService.ReceivedCalls().Any());
 
         // Assert
@@ -613,6 +661,7 @@ public class ReportsPageTests : ComponentTestBase
             await _placesService.Received(1).RenamePlaceAsync(
                 Arg.Is<RenamePlace>(static x => x.Place == "Corner Shop" && x.Name == "Local shop"),
                 Arg.Any<CancellationToken>());
+
             await _reportService.Received(2).GetPlacesAsync(Arg.Any<FilterTransactions>(),
                 Arg.Any<CancellationToken>());
         }
@@ -660,6 +709,7 @@ public class ReportsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _reportService.GetSpendingCalendarAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new SpendingCalendar
             {
@@ -680,6 +730,7 @@ public class ReportsPageTests : ComponentTestBase
 
         // Assert
         AngleSharp.Dom.IElement busy = cut.Find("a[aria-label^='10 October']");
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".mud-tab-active").TextContent.Trim()).IsEqualTo("Calendar");
@@ -698,7 +749,9 @@ public class ReportsPageTests : ComponentTestBase
         IRenderedComponent<ReportsPage> cut = Render<ReportsPage>(p => p
             .Add(x => x.BreakdownSlug, breakdown)
             .AddCascadingValue(_applicationState));
+
         cut.WaitForState(() => !cut.Markup.Contains("mud-progress"));
+
         return cut;
     }
 

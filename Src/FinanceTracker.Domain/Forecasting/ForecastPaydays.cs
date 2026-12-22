@@ -19,16 +19,19 @@ public static class ForecastPaydays
         ArgumentNullException.ThrowIfNull(calendar);
 
         List<DateOnly> paydays = [];
+
         if (!calendar.FollowsPay)
         {
             return paydays;
         }
 
         DateOnly next = calendar.Containing(today).End.AddDays(1);
+
         while (next <= until)
         {
             paydays.Add(next);
             DateOnly after = calendar.Containing(next).End.AddDays(1);
+
             if (after <= next)
             {
                 break;

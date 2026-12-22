@@ -187,6 +187,7 @@ public sealed class BankAccount : AggregateRoot
     public void UpdateCard(CardDetails card)
     {
         ArgumentNullException.ThrowIfNull(card);
+
         if (Kind != BankAccountKind.Card)
         {
             throw new InvalidOperationException($"Account {Id} isn't a card.");
@@ -218,6 +219,7 @@ public sealed class BankAccount : AggregateRoot
         foreach (StandingOrderDetails details in standingOrders)
         {
             StandingOrder? existing = _standingOrders.FirstOrDefault(x => x.Matches(details));
+
             if (existing is null)
             {
                 _standingOrders.Add(new StandingOrder(details));
@@ -242,6 +244,7 @@ public sealed class BankAccount : AggregateRoot
         foreach (DirectDebitDetails details in directDebits)
         {
             DirectDebit? existing = _directDebits.FirstOrDefault(x => x.ExternalId == details.ExternalId);
+
             if (existing is null)
             {
                 _directDebits.Add(new DirectDebit(details));
@@ -268,6 +271,7 @@ public sealed class BankAccount : AggregateRoot
     public void ChooseSavings(bool isSavings)
     {
         SavingsChosen = null;
+
         if (isSavings != AccountTypes.IsSavings(AccountType))
         {
             SavingsChosen = isSavings;
@@ -287,6 +291,7 @@ public sealed class BankAccount : AggregateRoot
         }
 
         IsaChosen = null;
+
         if (isIsa)
         {
             IsaChosen = true;

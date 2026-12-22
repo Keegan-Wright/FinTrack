@@ -152,6 +152,7 @@ public class DocumentFilesTests
         box.AddRange("ftyp"u8.ToArray());
         box.AddRange(Encoding.ASCII.GetBytes(brand));
         box.AddRange([0, 0, 0, 0]);
+
         foreach (string other in compatible)
         {
             box.AddRange(Encoding.ASCII.GetBytes(other));

@@ -36,8 +36,8 @@ namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Sharing;
 
 /// <summary>
 /// A joint account Sam and Alex have both connected, Sam first. Sam shares their copy with Alex. Both copies have the
-/// same supermarket shop, which Alex tagged Food on theirs. Alex also has a current account of their own. Both connect to
-/// the same bank.
+/// same supermarket shop, which Alex tagged Food on theirs. Alex also has a current account of their own. Both connect
+/// to the same bank.
 /// </summary>
 public class JointAccountsTests : InfrastructureTestBase
 {
@@ -110,6 +110,7 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             await Assert.That(shares.JointSuggestions.Select(static x => (x.YourAccountId, x.TheirAccountId)))
                 .IsEquivalentTo([(Account("alex-joint"), Account("sam-joint"))]);
+
             await Assert.That(links.Single().JointSuggestions).IsEqualTo(1);
         }
     }
@@ -131,8 +132,10 @@ public class JointAccountsTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(alexs.JointSuggestions).IsEmpty();
+
             await Assert.That(sams.JointSuggestions.Select(static x => (x.YourAccountId, x.TheirAccountId)))
                 .IsEquivalentTo([(Account("sam-joint"), Account("alex-joint"))]);
+
             await Assert.ThrowsAsync<InvalidOperationException>(MergeAsync);
         }
     }
@@ -151,19 +154,25 @@ public class JointAccountsTests : InfrastructureTestBase
         List<AccountAndTransactions> samsAccounts = await Accounts(Sam);
         Transaction asAlex = (await SeenBy(Alex)).Single(x => x.Description == "TESCO STORES");
         Transaction asSam = (await SeenBy(Sam)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(after.JointSuggestions).IsEmpty();
+
             await Assert.That(after.JointAccounts.Select(static x => (x.Name, x.ShownIsYours)))
                 .IsEquivalentTo([("Joint", false)]);
+
             await Assert.That(alexsAccounts.Select(static x => (x.AccountName, x.JointWith)))
                 .IsEquivalentTo([("Alex current", (string?)null), ("Joint", "Sam Taylor")]);
+
             await Assert.That(samsAccounts.Select(static x => (x.AccountName, x.JointWith)))
                 .IsEquivalentTo([("Joint", (string?)"Alex Smith")]);
+
             await Assert.That(asAlex.TransactionId).IsEqualTo(Transaction("shop-sam"));
             await Assert.That(asAlex.CustomTags).IsEquivalentTo(["Food"]);
             await Assert.That(asAlex.IsReadOnly).IsFalse();
             await Assert.That(asSam.CustomTags).IsEquivalentTo(["Food"]);
+
             await Assert.That(_raised.Select(static x => (x.UserId, x.Kind)))
                 .Contains((Scenario.UserMappings[Sam], NotificationKind.JointAccount));
         }
@@ -174,8 +183,10 @@ public class JointAccountsTests : InfrastructureTestBase
     {
         // Arrange, Alex budgets their copy, which merging hides behind Sam's
         BudgetMonth month = BudgetMonth.Of(DateOnly.FromDateTime(Spent));
+
         await Scenario.Do(s => s.BudgetScenario.WithBudget("joint", Alex, userId =>
             new Budget(userId, "Joint", [], [Account("alex-joint")], 1500m, month, RolloverMode.None)));
+
         await ShareSamsJointAsync();
 
         // Act
@@ -185,6 +196,7 @@ public class JointAccountsTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Budget budget = await context.Budgets.AsNoTracking().SingleAsync(CancellationToken);
         BudgetMonthOverview overview = await Budgets(Alex).GetMonthAsync(month.Year, month.Month, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(budget.AccountIds).IsEquivalentTo([Account("sam-joint")]);
@@ -200,8 +212,11 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             BankTransaction shop = await context.BankTransactions.SingleAsync(x => x.Id == Transaction("shop-alex"),
                 CancellationToken);
-            context.Documents.Add(Document.Attach(Scenario.UserMappings[Alex], shop, 0, DocumentKind.Receipt, "till.pdf",
+
+            context.Documents.Add(Document.Attach(Scenario.UserMappings[Alex], shop, 0, DocumentKind.Receipt,
+                "till.pdf",
                 "%PDF-1.7"u8));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -214,6 +229,7 @@ public class JointAccountsTests : InfrastructureTestBase
         await using FinanceTrackerContext after = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Document document = await after.Documents.AsNoTracking().SingleAsync(CancellationToken);
         Transaction seenByAlex = (await SeenBy(Alex)).Single(x => x.TransactionId == Transaction("shop-sam"));
+
         using (Assert.Multiple())
         {
             await Assert.That(document.TransactionId).IsEqualTo(Transaction("shop-sam"));
@@ -226,21 +242,26 @@ public class JointAccountsTests : InfrastructureTestBase
     {
         // Arrange, Alex's pay arrives in their copy and a line moves money to it too, this payday's record as well
         await ShareSamsJointAsync();
+
         await using (FinanceTrackerContext seeding = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             PaydayAllocation allocation = new(Scenario.UserMappings[Alex], Account("alex-joint"),
                 AllocationBasis.Pay, fixedAmount: null);
+
             allocation.ReplaceLines([
                 new AllocationLine(Guid.NewGuid(), AllocationLineKind.Remainder, TargetId: null, Name: null,
                     AllocationDestination.Account, Account("alex-joint"), AllocationAmount.Suggested, Value: null,
                     FullLimit: false)
             ]);
+
             seeding.PaydayAllocations.Add(allocation);
 
             PaydayAllocationMonth month = new(Scenario.UserMappings[Alex], new DateOnly(2026, 3, 1),
                 new DateOnly(2026, 4, 1));
+
             month.Refresh(new AllocationResult(100m,
                 [new AllocatedLine(allocation.Lines[0], Name: null, 100m, 100m, IsMissing: false)]), isExpected: false);
+
             seeding.PaydayAllocationMonths.Add(month);
             await seeding.SaveChangesAsync(CancellationToken);
         }
@@ -251,10 +272,12 @@ public class JointAccountsTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         PaydayAllocation moved = await context.PaydayAllocations.AsNoTracking().SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(moved.AccountId).IsEqualTo(Account("sam-joint"));
             await Assert.That(moved.Lines.Single().DestinationAccountId).IsEqualTo(Account("sam-joint"));
+
             await Assert.That((await context.PaydayAllocationMonths.AsNoTracking().SingleAsync(CancellationToken))
                 .Lines.Single().DestinationAccountId).IsEqualTo(Account("sam-joint"));
         }
@@ -291,6 +314,7 @@ public class JointAccountsTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(history.Points[^1].NetWorth).IsEqualTo(1_500m);
+
             await Assert.That(history.Breakdown.Select(static x => (x.Name, x.Amount)))
                 .IsEquivalentTo([("Joint", 1_000m), ("Alex current", 500m)]);
         }
@@ -307,6 +331,7 @@ public class JointAccountsTests : InfrastructureTestBase
                 Details(100m, "From Alex", labelled: true)))
             .Do(s => s.TransactionScenario.WithTransaction("in-alex", "alex-joint",
                 Details(100m, "From Alex", labelled: true)));
+
         await ShareSamsJointAsync();
 
         // Act
@@ -314,11 +339,14 @@ public class JointAccountsTests : InfrastructureTestBase
 
         // Assert
         BankTransaction outgoing = await LoadAsync("alex-out");
+
         using (Assert.Multiple())
         {
             await Assert.That(outgoing.Transfer!.PartnerTransactionId).IsEqualTo(Transaction("in-sam"));
+
             await Assert.That((await LoadAsync("in-sam")).Transfer!.PartnerTransactionId)
                 .IsEqualTo(Transaction("alex-out"));
+
             await Assert.That((await LoadAsync("in-alex")).Transfer?.PartnerTransactionId).IsNull();
         }
     }
@@ -338,12 +366,16 @@ public class JointAccountsTests : InfrastructureTestBase
         // Assert
         List<AccountAndTransactions> accounts = await Accounts(Alex);
         Transaction alexsCopy = (await SeenBy(Alex)).Single(x => x.TransactionId == Transaction("shop-alex"));
+
         using (Assert.Multiple())
         {
             await Assert.That(after.JointAccounts).IsEmpty();
+
             await Assert.That(accounts.Select(static x => x.AccountName))
                 .IsEquivalentTo(["Alex current", "Joint account", "Joint"]);
+
             await Assert.That(alexsCopy.CustomTags).IsEquivalentTo(["Food", "Groceries"]);
+
             await Assert.That(_raised.Select(static x => (x.UserId, x.Kind)))
                 .Contains((Scenario.UserMappings[Alex], NotificationKind.JointAccount));
         }
@@ -360,8 +392,10 @@ public class JointAccountsTests : InfrastructureTestBase
                 Details(100m, "From Alex", labelled: true)))
             .Do(s => s.TransactionScenario.WithTransaction("in-alex", "alex-joint",
                 Details(100m, "From Alex", labelled: true)));
+
         await ShareSamsJointAsync();
         await MergeAsync();
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares { Accounts = [] },
             CancellationToken);
 
@@ -373,6 +407,7 @@ public class JointAccountsTests : InfrastructureTestBase
         {
             await Assert.That((await LoadAsync("alex-out")).Transfer?.PartnerTransactionId)
                 .IsEqualTo(Transaction("in-alex"));
+
             await Assert.That((await LoadAsync("in-alex")).Transfer?.PartnerTransactionId)
                 .IsEqualTo(Transaction("alex-out"));
         }
@@ -392,11 +427,14 @@ public class JointAccountsTests : InfrastructureTestBase
         // Assert
         List<AccountAndTransactions> accounts = await Accounts(Alex);
         BankTransaction alexsCopy = await LoadAsync("shop-alex");
+
         using (Assert.Multiple())
         {
             await Assert.That(accounts.Select(static x => x.AccountName))
                 .IsEquivalentTo(["Alex current", "Joint account"]);
+
             await Assert.That(alexsCopy.CustomClassificationIds).IsEquivalentTo([Tag("food")]);
+
             await Assert.That((await LoadAsync("shop-sam")).CustomClassificationIds)
                 .IsEquivalentTo([Tag("groceries")]);
         }
@@ -408,8 +446,10 @@ public class JointAccountsTests : InfrastructureTestBase
         // Arrange, a coffee nobody has tagged by hand
         await ShareSamsJointAsync();
         await MergeAsync();
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("coffee-sam", "sam-joint",
             Details(-3m, "TESCO EXPRESS")));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             context.Rules.Add(new FinanceTracker.Domain.Rules.Rule(Scenario.UserMappings[Alex], "Shops", 0,
@@ -422,12 +462,14 @@ public class JointAccountsTests : InfrastructureTestBase
                     FinanceTracker.Domain.Rules.RuleAction.AddTag(
                         await context.CustomClassifications.SingleAsync(x => x.Id == Tag("food"), CancellationToken))
                 ]));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
         // Act
         await using AsyncServiceScope scope = _services.GetRequiredService<IServiceScopeFactory>()
             .CreateUserScope(Scenario.UserMappings[Alex]);
+
         await scope.ServiceProvider.GetRequiredService<IRuleApplicationService>()
             .ApplyChangesAsync(DateTime.UtcNow.AddYears(-1), CancellationToken);
 
@@ -443,10 +485,12 @@ public class JointAccountsTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             DateOnly start = DateOnly.FromDateTime(Spent).AddMonths(-2);
+
             context.Bills.AddRange(
                 Bill(Sam, "sam-joint", "Phone", "PHONE CO", start),
                 Bill(Alex, "alex-joint", "Phone", "Phone Co ", start),
                 Bill(Alex, "alex-joint", "Gym", "GYM", start));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -458,6 +502,7 @@ public class JointAccountsTests : InfrastructureTestBase
         // Assert
         List<FinanceTracker.Contracts.Bills.Bill> alexs = await Bills(Alex).GetBillsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         await Assert.That(alexs.Select(static x => (x.Name, x.SharedBy)))
             .IsEquivalentTo([("Gym", (string?)null), ("Phone", "Sam Taylor")]);
     }
@@ -490,11 +535,14 @@ public class JointAccountsTests : InfrastructureTestBase
 
         // Assert
         List<AccountAndTransactions> accounts = await Accounts(Alex);
+
         using (Assert.Multiple())
         {
             await Assert.That(after.JointSuggestions).IsEmpty();
+
             await Assert.That(after.JointAccounts.Select(static x => x.Name))
                 .IsEquivalentTo(["Joint", "Christmas", "Garden"]);
+
             await Assert.That(accounts.Count(static x => x.AccountName == "Christmas")).IsEqualTo(1);
             await Assert.That(accounts.Count(static x => x.AccountName == "Garden")).IsEqualTo(1);
         }
@@ -566,10 +614,13 @@ public class JointAccountsTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid transactionId = Transaction(transaction);
         Guid tagId = Tag(tag);
+
         BankTransaction stored = await context.BankTransactions.SingleAsync(x => x.Id == transactionId,
             CancellationToken);
+
         CustomClassification classification = await context.CustomClassifications.SingleAsync(x => x.Id == tagId,
             CancellationToken);
+
         stored.Classify(classification, stored.UserId);
         await context.SaveChangesAsync(CancellationToken);
     }
@@ -579,9 +630,11 @@ public class JointAccountsTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid accountId = Account(accountName);
         BankAccount account = context.BankAccounts.Single(x => x.Id == accountId);
+
         BalanceSnapshot balance = new(account.UserId, accountId, BalanceDay,
             new AccountBalance(current, current, BalanceDay.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)),
             BalanceSnapshotSource.Synced, isStale: false);
+
         context.BalanceSnapshots.Add(balance);
         await context.SaveChangesAsync(CancellationToken);
 
@@ -589,8 +642,10 @@ public class JointAccountsTests : InfrastructureTestBase
         List<BalanceSnapshot> theirs = await context.BalanceSnapshots
             .Where(x => x.UserId == account.UserId && x.Date == BalanceDay)
             .ToListAsync(CancellationToken);
+
         NetWorthSnapshot? total = await context.NetWorthSnapshots
             .SingleOrDefaultAsync(x => x.UserId == account.UserId && x.Date == BalanceDay, CancellationToken);
+
         if (total is not null)
         {
             context.NetWorthSnapshots.Remove(total);
@@ -617,6 +672,7 @@ public class JointAccountsTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 
@@ -637,6 +693,7 @@ public class JointAccountsTests : InfrastructureTestBase
     {
         BankAccount account = new(userId, connectionId, $"ext-{name}", "TRANSACTION", name, "GBP");
         account.UpdateIdentifier(AccountIdentifier.Create("11-22-33", "12345678", null));
+
         return account;
     };
 

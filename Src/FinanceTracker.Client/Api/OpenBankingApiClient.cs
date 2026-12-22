@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.OpenBanking;
@@ -38,7 +37,9 @@ public sealed class OpenBankingApiClient : IOpenBankingService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.OpenBanking}/connections",
             addVendor, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<bool>(cancellationToken);
     }
 
@@ -59,16 +60,32 @@ public sealed class OpenBankingApiClient : IOpenBankingService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.OpenBanking}/connections/{connectionId}/sync", change, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
+#if DEBUG
+    /// <inheritdoc/>
+    public async Task MoveTestConsentEndAsync(Guid connectionId, MoveTestConsentEnd change,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.OpenBanking}/connections/{connectionId}/test-consent-end", change, ApiJson.Options,
+            cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+    }
+
+#endif
     /// <inheritdoc/>
     public async Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId,
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.OpenBanking}/connections/{connectionId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<BankConnectionRemoved>(cancellationToken);
     }
 }

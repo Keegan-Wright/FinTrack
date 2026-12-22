@@ -45,6 +45,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainLink? link = await SharingLinks.AcceptedLinkAsync(context, UserId, linkId, cancellationToken);
+
         if (link is null)
         {
             return null;
@@ -58,6 +59,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -68,6 +70,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
         HashSet<Guid> ownAccountIds = (await context.BankAccounts.OwnedBy(UserId)
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
+
         if (request.Accounts.Any(x => !ownAccountIds.Contains(x.AccountId)))
         {
             throw new DomainRuleException("Only your own accounts can be shared.");
@@ -78,6 +81,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
 
         Dictionary<Guid, DomainShareMode> wanted =
             request.Accounts.ToDictionary(static x => x.AccountId, static x => ToDomain(x.Mode));
+
         HashSet<Guid> sharedAfter = wanted.Keys.ToHashSet();
 
         List<Share> existing = await OwnAccountShares(context, link.Id).ToListAsync(cancellationToken);
@@ -110,6 +114,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
         }
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
+
         foreach ((Guid accountId, DomainShareMode mode) in wanted)
         {
             context.Shares.Add(new Share(UserId, link.Id, ShareItemType.BankAccount, accountId, mode, now));
@@ -117,6 +122,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
 
         await ItemShares.TakeOffNoLongerSharedAsync(context, link, UserId, goingWithBefore, sharedAfter,
             cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "changed account shares in", "user link", link.Id);
 
@@ -132,6 +138,7 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -140,8 +147,10 @@ public sealed class SharingChoices : ServiceBase<SharingService>, ISharingChoice
 
         Dictionary<(ShareItemType Kind, Guid ItemId), DomainShareMode> sharedBefore =
             await ShareChanges.ChosenAsync(context, link.Id, UserId, cancellationToken);
+
         await ItemShares.ChangeAsync(context, link, UserId, request, _timeProvider.GetUtcNow().UtcDateTime,
             cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "changed item shares in", "user link", link.Id);
         await NotifySharesChangedAsync(context, link, sharedBefore, cancellationToken);

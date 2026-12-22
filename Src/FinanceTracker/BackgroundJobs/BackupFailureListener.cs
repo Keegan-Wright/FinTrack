@@ -47,6 +47,7 @@ public sealed class BackupFailureListener : IJobListener
 
         await _backupHealthService.RecordFailureAsync($"The backup failed. {Reason(jobException).Message}",
             cancellationToken);
+
         await _syncNotifier.JobChangedAsync(context.JobDetail.Key.Name);
     }
 
@@ -58,6 +59,7 @@ public sealed class BackupFailureListener : IJobListener
     private static Exception Reason(Exception exception)
     {
         Exception reason = exception;
+
         while (reason is SchedulerException && reason.InnerException is not null)
         {
             reason = reason.InnerException;

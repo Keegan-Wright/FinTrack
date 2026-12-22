@@ -36,8 +36,10 @@ public class ForwardedHeaderExtensionsTests
         {
             await Assert.That(options.ForwardedHeaders)
                 .IsEqualTo(ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+
             await Assert.That(options.KnownIPNetworks.Select(static x => x.ToString()))
                 .IsEquivalentTo(["10.255.0.0/16"]);
+
             await Assert.That(options.KnownProxies).IsEmpty();
         }
     }
@@ -57,12 +59,14 @@ public class ForwardedHeaderExtensionsTests
     private static ForwardedHeadersOptions OptionsOf(string[] args, bool addTheApps)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
         if (addTheApps)
         {
             builder.AddFinTrackForwardedHeaders();
         }
 
         using WebApplication app = builder.Build();
+
         return app.Services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value;
     }
 }

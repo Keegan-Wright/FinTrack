@@ -39,6 +39,7 @@ public class ShareTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = new Share(Guid.NewGuid(), Guid.Empty,
             ShareItemType.BankAccount, Guid.NewGuid(), ShareMode.ReadOnly, DateTime.UtcNow));
+
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = new Share(Guid.NewGuid(), Guid.NewGuid(),
             ShareItemType.BankAccount, Guid.Empty, ShareMode.ReadOnly, DateTime.UtcNow));
     }

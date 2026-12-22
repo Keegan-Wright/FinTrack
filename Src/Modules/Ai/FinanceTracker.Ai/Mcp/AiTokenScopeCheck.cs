@@ -27,6 +27,7 @@ public sealed class AiTokenScopeCheck(IDbContextFactory<FinanceTrackerAiContext>
         }
 
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         return await context.UserSettings.AnyAsync(x => x.UserId == userId && x.OptedIn, cancellationToken);
     }
 }

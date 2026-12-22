@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Rules;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
@@ -44,9 +42,11 @@ public sealed class PlacesService : ServiceBase<PlacesService>, IPlacesService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<TransactionFacts> transactions = await TransactionFacts
             .Read(context.BankTransactions.InView(view))
             .ToListAsync(cancellationToken);
+
         PlaceNamer namer = await PlaceBooks.ForUserAsync(context, UserId, cancellationToken);
 
         // Money moved to an account the user can't see wasn't spent at a place, and its description isn't theirs
@@ -73,6 +73,7 @@ public sealed class PlacesService : ServiceBase<PlacesService>, IPlacesService
 
         List<PlaceRename> renames = await context.PlaceRenames.OwnedBy(UserId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         foreach (PlaceRename rename in renames.OrderBy(static x => x.Key, StringComparer.Ordinal))
         {
             yield return new RenamedPlace { Place = rename.Key, Name = rename.Name };
@@ -119,6 +120,7 @@ public sealed class PlacesService : ServiceBase<PlacesService>, IPlacesService
         string place = PlaceNames.Key(request.BankName);
         List<PlaceRename> renames = await context.PlaceRenames.OwnedBy(UserId).ToListAsync(cancellationToken);
         PlaceRename? rename = renames.Find(x => x.Key == place);
+
         if (rename is null)
         {
             return;

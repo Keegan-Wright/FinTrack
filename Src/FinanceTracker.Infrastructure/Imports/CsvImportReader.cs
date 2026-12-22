@@ -196,6 +196,7 @@ internal static class CsvImportReader
             Amount = amount,
             Reference = reference.Length > 0 ? reference : null
         };
+
         return null;
     }
 
@@ -274,6 +275,7 @@ internal static class CsvImportReader
         }
 
         amount = Math.Abs(paidIn) - Math.Abs(paidOut);
+
         return null;
     }
 

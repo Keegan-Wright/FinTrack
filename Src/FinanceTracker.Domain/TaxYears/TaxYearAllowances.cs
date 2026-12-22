@@ -60,6 +60,7 @@ public static class TaxYearAllowances
             .Where(x => x.Amount < 0 && !x.IsPending && !isaAccountIds.Contains(x.AccountId))
             .Where(x => year.Contains(x.OccurredAt.LocalDayIn(timeZone)))
             .Sum(static x => -x.Amount);
+
         decimal fromPayday = paydayLines
             .Where(x => x.DoneOn is { } done && year.Contains(done))
             .Sum(static x => x.Given);
@@ -104,6 +105,7 @@ public static class TaxYearAllowances
     private static bool IsFromAnotherIsa(BankTransaction transaction, IReadOnlySet<Guid> isaAccountIds)
     {
         TransferInfo? transfer = transaction.Transfer;
+
         if (transfer is not { Decision: TransferDecision.Transfer, PartnerAccountId: { } partnerAccountId })
         {
             return false;

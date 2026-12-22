@@ -40,8 +40,8 @@ public sealed record OneOffBudgetResult(
     public decimal SpentDuring => Math.Max(0, Spent - PaidBefore);
 
     /// <summary>
-    /// How many days in before <see cref="GoingOver"/> can be true, so a big spend on the first days doesn't look like a
-    /// pace. A third of a short trip's days, at least 1, and never more than a month's
+    /// How many days in before <see cref="GoingOver"/> can be true, so a big spend on the first days doesn't look like
+    /// a pace. A third of a short trip's days, at least 1, and never more than a month's
     /// <see cref="BudgetMonthResult.PaceSettlesAfterDays"/>.
     /// </summary>
     public int PaceSettlesAfterDays => Math.Clamp(Days / 3, 1, BudgetMonthResult.PaceSettlesAfterDays);
@@ -55,6 +55,7 @@ public sealed record OneOffBudgetResult(
         get
         {
             decimal leftForItsDays = Math.Max(0, Total - PaidBefore);
+
             return PaidBefore + Math.Round(leftForItsDays * DaysIn / Days, 2);
         }
     }

@@ -1,4 +1,4 @@
-@* The dashboard's headline figures: money in, money out, net and total balance, and the household's income for the
+@* The dashboard's headline figures. Money in, money out, net and total balance, and the household's income for the
    range against its money out when anyone's income is given. *@
 @using FinanceTracker.Contracts.Dashboard
 <StatStrip>
@@ -73,6 +73,7 @@
     {
         decimal movedIn = Spent?.TransferredIn ?? 0;
         decimal movedOut = Math.Abs(Spent?.TransferredOut ?? 0);
+
         if (movedIn == 0 && movedOut == 0)
         {
             return null;
@@ -95,6 +96,7 @@
 
         decimal leftAfterOut = HouseholdIncome.Amount - Math.Abs(Spent?.TotalOut ?? 0);
         string whose = HouseholdIncome.IsJustYou ? "Your income" : "Household income";
+
         return $"{whose} {CurrencyFormatter.Format(HouseholdIncome.Amount)} {HouseholdIncome.Period} · " +
                $"{CurrencyFormatter.Format(leftAfterOut)} after money out";
     }

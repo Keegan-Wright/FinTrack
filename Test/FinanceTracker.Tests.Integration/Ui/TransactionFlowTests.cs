@@ -1,9 +1,9 @@
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using Microsoft.EntityFrameworkCore;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
 namespace FinanceTracker.Tests.Integration.Ui;
@@ -51,6 +51,7 @@ public class TransactionFlowTests : UiTestBase
 
         // Assert
         string text = await TextOfAsync(csv);
+
         using (Assert.Multiple())
         {
             await Assert.That(csv.SuggestedFilename).StartsWith("fintrack-transactions-");
@@ -79,6 +80,7 @@ public class TransactionFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(Dialog(page)).ToBeHiddenAsync();
         await Assertions.Expect(page.GetByText(tag, new PageGetByTextOptions { Exact = true })).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogProblems).IsEmpty();
@@ -93,8 +95,10 @@ public class TransactionFlowTests : UiTestBase
         // Arrange
         SignedInUser user = await WithCoffeeAndRentAsync();
         string tag = $"Treats {Guid.NewGuid():N}"[..14];
+
         await Scenario.Do(s => s.ClassificationScenario.WithClassification("treats", user.Username, tag))
             .Do(s => s.TransactionScenario.WithCustomClassification("coffee", "treats"));
+
         IPage page = await OpenAsync(screen, user);
         await GoToAsync(page, "/Transactions");
         await Assertions.Expect(page.GetByText("COFFEE SHOP").First).ToBeVisibleAsync();
@@ -109,8 +113,10 @@ public class TransactionFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText("Tags removed")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText(tag, new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction coffee = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings["coffee"], CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(coffee.CustomClassificationIds).IsEmpty();
@@ -141,6 +147,7 @@ public class TransactionFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByText("RENT", new PageGetByTextOptions { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Catch up with Jo").First).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogProblems).IsEmpty();
@@ -157,7 +164,9 @@ public class TransactionFlowTests : UiTestBase
         {
             await page.Locator(".ft-transaction").Filter(new LocatorFilterOptions { HasText = description })
                 .ClickAsync();
+
             await Button(page, "Add note").ClickAsync();
+
             return;
         }
 
@@ -173,7 +182,9 @@ public class TransactionFlowTests : UiTestBase
         {
             await page.Locator(".ft-transaction").Filter(new LocatorFilterOptions { HasText = description })
                 .ClickAsync();
+
             await Button(page, "Remove tags").ClickAsync();
+
             return;
         }
 
@@ -202,6 +213,7 @@ public class TransactionFlowTests : UiTestBase
 
         // Waiting for the pin to be saved, leaving the page sooner would cancel it
         ILocator pin = page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Pin to the dashboard" });
+
         await page.RunAndWaitForResponseAsync(() => pin.ClickAsync(),
             response => response.Request.Method == "PUT" && response.Url.EndsWith("/pin", StringComparison.Ordinal));
 
@@ -232,8 +244,10 @@ public class TransactionFlowTests : UiTestBase
         await TickAsync(page, screen, "COFFEE SHOP");
         await Assertions.Expect(page.GetByText("1 selected")).ToBeVisibleAsync();
         await Button(page, "Change").ClickAsync();
+
         await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Add tags", Exact = true })
             .ClickAsync();
+
         await Dialog(page).GetByLabel(tag).CheckAsync();
         List<string> dialogProblems = await AccessibilityProblemsAsync(page);
         await Button(page, "Tag 1").ClickAsync();
@@ -242,11 +256,13 @@ public class TransactionFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText("Tagged 1 transaction")).ToBeVisibleAsync();
         await Assertions.Expect(Button(page, "Select")).ToBeVisibleAsync();
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> tagged = (await context.BankTransactions
                 .Where(x => x.CustomClassificationIds.Contains(Scenario.ClassificationMappings["treats"]))
                 .ToListAsync(CancellationToken))
             .Select(static x => x.Description)
             .ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(tagged).IsEquivalentTo(["COFFEE SHOP"]);
@@ -264,6 +280,7 @@ public class TransactionFlowTests : UiTestBase
         {
             await page.Locator(".ft-transaction__open", new PageLocatorOptions { HasText = description }).First
                 .ClickAsync();
+
             return;
         }
 
@@ -276,12 +293,14 @@ public class TransactionFlowTests : UiTestBase
     private async Task<SignedInUser> WithCoffeeAndRentAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "COFFEE SHOP", IsPending = false }))
             .Do(s => s.TransactionScenario.WithTransaction("rent", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "RENT", IsPending = false }));
+
         return user;
     }
 }

@@ -42,6 +42,7 @@ public sealed class ClientErrorReporter
         }
 
         ClientError error = Build(category, message, exception);
+
         lock (_lock)
         {
             if (_sent.Count >= MaxReports || !_sent.Add(SameErrorKey(error)))
@@ -71,9 +72,11 @@ public sealed class ClientErrorReporter
     private async Task SendAsync(ClientError error)
     {
         Reporting.Value = true;
+
         try
         {
             await using AsyncServiceScope scope = _serviceProvider.CreateAsyncScope();
+
             await scope.ServiceProvider.GetRequiredService<IClientErrorsService>()
                 .ReportAsync(error, CancellationToken.None);
         }
@@ -107,6 +110,7 @@ public sealed class ClientErrorReporter
         NavigationManager navigation = _serviceProvider.GetRequiredService<NavigationManager>();
         string relative = navigation.ToBaseRelativePath(navigation.Uri);
         int queryAt = relative.IndexOfAny(['?', '#']);
+
         if (queryAt >= 0)
         {
             relative = relative[..queryAt];

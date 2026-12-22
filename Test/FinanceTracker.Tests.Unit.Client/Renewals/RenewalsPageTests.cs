@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using RenewalsPage = FinanceTracker.Client.Pages.Renewals;
+using RenewalsPage = FinanceTracker.Client.Pages.Money.Renewals;
 
 namespace FinanceTracker.Tests.Unit.Client.Renewals;
 

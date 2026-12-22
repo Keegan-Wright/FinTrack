@@ -115,7 +115,7 @@ public static class LightPalette
     public const string InfoDarken = Info;
 
     /// <summary>
-    /// The text on the light filled colour white is under 4.5:1 (WCAG AA) on: tertiary. The others keep MudBlazor's
+    /// The text on the tertiary filled colour, as white on it is under 4.5:1 (WCAG AA). The others keep MudBlazor's
     /// white.
     /// </summary>
     public const string DarkContrastText = TextPrimary;

@@ -29,6 +29,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
         await SeedAsync(Username, "mine")
             .Do(s => s.RuleScenario.WithRule("groceries", Username, TagsGroceries))
             .Do(s => s.TransactionScenario.WithTransaction("history", "mine", Details("GROCER STORE 1")));
+
         DateTime syncStartedAt = DateTime.UtcNow;
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("synced", "mine", Details("GROCER STORE 2")));
 
@@ -37,11 +38,14 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> stored = await LoadTransactionsAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsEqualTo(1);
+
             await Assert.That(stored[Scenario.TransactionMappings["synced"]].CustomClassificationIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["mine"]]);
+
             await Assert.That(stored[Scenario.TransactionMappings["history"]].CustomClassificationIds).IsEmpty();
         }
     }
@@ -55,6 +59,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("first", "mine", Details("GROCER STORE 1")))
             .Do(s => s.TransactionScenario.WithTransaction("second", "mine", Details("GROCER STORE 2")))
             .Do(s => s.TransactionScenario.WithTransaction("other", "mine", Details("CINEMA")));
+
         CapturingLogger<RuleApplicationService> logger = new();
         RuleApplicationService subject = BuildSubject(Username, logger);
         using SpanRecorder spans = new();
@@ -67,12 +72,14 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         Guid ruleId = Scenario.RuleMappings["groceries"];
+
         using (Assert.Multiple())
         {
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.Rules)).IsEqualTo(1);
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.RulesMatched)).IsEqualTo(1);
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.TransactionsConsidered)).IsEqualTo(3);
             await Assert.That(spans.Root.GetTagItem(TelemetryTags.TransactionsChanged)).IsEqualTo(2);
+
             await Assert.That(logger.Entries).Contains(x =>
                 x.Level == LogLevel.Debug && x.Message ==
                 $"Rule {ruleId} matched 2 transactions for user {Scenario.UserMappings[Username]}");
@@ -85,6 +92,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username, "mine")
             .Do(s => s.RuleScenario.WithRule("groceries", Username, TagsGroceries));
+
         RuleApplicationService subject = BuildSubject(Username);
         await subject.ApplyChangesAsync(DateTime.UtcNow, CancellationToken);
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("synced", "mine", Details("GROCER STORE")));
@@ -112,6 +120,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         TransferInfo? transfer = (await LoadTransactionsAsync())[Scenario.TransactionMappings["pending"]].Transfer;
+
         using (Assert.Multiple())
         {
             await Assert.That(transfer!.Decision).IsEqualTo(TransferDecision.Transfer);
@@ -132,6 +141,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
                 return rule;
             }))
             .Do(s => s.TransactionScenario.WithTransaction("synced", "mine", Details("GROCER STORE")));
+
         RuleApplicationService subject = BuildSubject(Username);
         await subject.ApplyChangesAsync(DateTime.MinValue, CancellationToken);
         await EnableRuleAsync(Scenario.RuleMappings["groceries"]);
@@ -149,6 +159,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username, "mine")
             .Do(s => s.TransactionScenario.WithTransaction("synced", "mine", Details("GROCER STORE")));
+
         await SeedAsync(OtherUsername, "theirs")
             .Do(s => s.RuleScenario.WithRule("groceries", OtherUsername, TagsGroceries));
 
@@ -167,6 +178,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
             .Do(s => s.RuleScenario.WithRule("groceries", Username, TagsGroceries))
             .Do(s => s.TransactionScenario.WithTransaction("reached", "mine", Details("GROCER STORE")))
             .Do(s => s.TransactionScenario.WithTransaction("untouched", "mine", Details("GROCER CAFE")));
+
         RuleApplicationService subject = BuildSubject(Username);
         await subject.ApplyChangesAsync(DateTime.MinValue, CancellationToken);
         await DisableRuleAsync(Scenario.RuleMappings["groceries"]);
@@ -176,6 +188,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> stored = await LoadTransactionsAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsEqualTo(1);
@@ -199,11 +212,14 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> stored = await LoadTransactionsAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsEqualTo(1);
+
             await Assert.That(stored[Scenario.TransactionMappings["history"]].CustomClassificationIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["mine"]]);
+
             await Assert.That(stored[Scenario.TransactionMappings["other"]].CustomClassificationIds).IsEmpty();
         }
     }
@@ -234,6 +250,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username, "mine");
+
         await SeedAsync(OtherUsername, "theirs")
             .Do(s => s.RuleScenario.WithRule("groceries", OtherUsername, TagsGroceries));
 
@@ -252,6 +269,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
                 RuleMatchMode.All, [new RuleCondition(RuleField.Place, RuleOperator.Equals, "Weekly shop")],
                 [new RuleAction(RuleActionType.AddTag, Scenario.ClassificationMappings["mine"])])))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Details("GROCER STORE 1234")));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             context.PlaceRenames.Add(new PlaceRename(Scenario.UserMappings[Username], "Grocer Store", "Weekly shop"));
@@ -263,9 +281,11 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> stored = await LoadTransactionsAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsEqualTo(1);
+
             await Assert.That(stored[Scenario.TransactionMappings["shop"]].CustomClassificationIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["mine"]]);
         }
@@ -283,6 +303,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
     private Rule TagsGroceries(Guid userId)
     {
         string prefix = userId == Scenario.UserMappings[Username] ? "mine" : "theirs";
+
         return new Rule(userId, "Groceries", 0, RuleMatchMode.All,
             [new RuleCondition(RuleField.Description, RuleOperator.Contains, "GROCER STORE")],
             [new RuleAction(RuleActionType.AddTag, Scenario.ClassificationMappings[prefix])]);
@@ -315,6 +336,7 @@ public class RuleApplicationServiceTests : InfrastructureTestBase
     private async Task<Dictionary<Guid, BankTransaction>> LoadTransactionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.ToDictionaryAsync(static x => x.Id, CancellationToken);
     }
 

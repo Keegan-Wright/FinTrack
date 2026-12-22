@@ -26,6 +26,7 @@ public static class SavingsGoalCalculator
         ArgumentNullException.ThrowIfNull(timeZone);
 
         decimal saved = Saved(goal, accountBalance, transactions, timeZone);
+
         return new SavingsGoalProgress(saved, ReachedBy(goal, saved, today), NeededPerMonth(goal, saved, today),
             OnTrack(goal, saved, today));
     }
@@ -79,6 +80,7 @@ public static class SavingsGoalCalculator
 
         List<SavedOn> history = [];
         decimal saved = goal.Saved;
+
         for (DateOnly day = from; day <= today; day = day.AddDays(1))
         {
             saved += savedOn.GetValueOrDefault(day);
@@ -106,6 +108,7 @@ public static class SavingsGoalCalculator
     private static decimal SavedBy(SavingsGoal goal, BankTransaction transaction)
     {
         decimal amount = transaction.AmountUnder(goal.TagIds);
+
         if (goal.Direction == SavingsDirection.MoneyOut)
         {
             return -amount;
@@ -172,6 +175,7 @@ public static class SavingsGoalCalculator
     public static DateOnly? ReachedBy(decimal target, decimal saved, decimal monthlyContribution, DateOnly today)
     {
         decimal toGo = target - saved;
+
         if (target <= 0 || monthlyContribution <= 0 || toGo <= 0)
         {
             return null;
@@ -179,6 +183,7 @@ public static class SavingsGoalCalculator
 
         int months = (int)Math.Ceiling(toGo / monthlyContribution);
         DateOnly firstOfMonth = new(today.Year, today.Month, 1);
+
         return firstOfMonth.AddMonths(months);
     }
 
@@ -196,12 +201,14 @@ public static class SavingsGoalCalculator
         }
 
         int months = MonthsUntil(today, DateOnly.FromDateTime(targetDate));
+
         if (months <= 0)
         {
             return null;
         }
 
         decimal toGo = Math.Max(0, goal.Target - saved);
+
         return Math.Ceiling(toGo / months * 100) / 100;
     }
 
@@ -230,6 +237,7 @@ public static class SavingsGoalCalculator
         }
 
         int months = MonthsUntil(today, DateOnly.FromDateTime(targetDate));
+
         return saved + goal.MonthlyContribution * Math.Max(months, 0) >= goal.Target;
     }
 

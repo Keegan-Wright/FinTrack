@@ -16,7 +16,8 @@
                        ToStringFunc="@(static x => PaydayAllocationText.KindName(x))">
                 @foreach (AllocationLineKind kind in Kinds)
                 {
-                    <MudSelectItem T="AllocationLineKind" Value="@kind">@PaydayAllocationText.KindName(kind)</MudSelectItem>
+                    <MudSelectItem T="AllocationLineKind"
+                                   Value="@kind">@PaydayAllocationText.KindName(kind)</MudSelectItem>
                 }
             </MudSelect>
 
@@ -76,7 +77,8 @@
                            For="@(() => _model.DestinationAccountId)"
                            ToStringFunc="@(id => NameOf(Choices.Accounts, id))"
                            HelperText="@AccountHelperText"
-                           Validation="@(Validator.ValidateValue(_model, nameof(PaydayAllocationLine.DestinationAccountId)))">
+                           Validation="@(Validator.ValidateValue(_model,
+                                                                 nameof(PaydayAllocationLine.DestinationAccountId)))">
                     @foreach (PaydayAllocationChoice account in OtherAccounts)
                     {
                         <MudSelectItem T="Guid?" Value="@account.Id">@account.Name</MudSelectItem>
@@ -302,12 +304,15 @@
     {
         _model.TargetId = targetId;
         Guid? accountId = Targets?.Find(x => x.Id == targetId)?.AccountId;
+
         bool canMoveThere = accountId is { } account && account != AccountId &&
                             Choices.Accounts.Exists(x => x.Id == account);
+
         if (canMoveThere)
         {
             _model.Destination = AllocationDestination.Account;
             _model.DestinationAccountId = accountId;
+
             return;
         }
 

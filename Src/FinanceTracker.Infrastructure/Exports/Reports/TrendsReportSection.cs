@@ -33,12 +33,14 @@ internal sealed class TrendsReportSection(CategoryTrendsReport trends) : ICompon
         if (trends.Months.Count < 2)
         {
             container.EmptyNote("Your dates only cover one month. Choose dates that cover two or more to see trends.");
+
             return;
         }
 
         if (trends.Categories.Count == 0)
         {
             container.EmptyNote("No spending matches these filters.");
+
             return;
         }
 
@@ -104,6 +106,7 @@ internal sealed class TrendsReportSection(CategoryTrendsReport trends) : ICompon
             .Select((month, index) => new AmountChartBar(ReportWords.ShortMonthName(month.Year, month.MonthNumber),
                 line.Spent[index], line.Average[index]))
             .ToList();
+
         container.Component(new AmountChart(bars, MoneyOut, "Spent"));
     }
 

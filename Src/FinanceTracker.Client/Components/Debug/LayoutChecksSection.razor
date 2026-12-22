@@ -1,0 +1,45 @@
+@* Brings up what the layout shows over every page, on the Debug page, to check how it looks in both themes. Nothing
+   is saved, a reload puts it all back *@
+@inherits ServiceComponent
+@inject AppUpdate AppUpdate
+
+<Section Title="Overlay and banners" Caption="What shows over every page, brought up to check how it looks">
+    <ChildContent>
+        <div class="ft-stack">
+            <MudText Typo="Typo.body2">
+                The loading overlay stays for @OverlaySeconds seconds, check it covers the menu and the app bar. The
+                update banner stays until you reload. The renew banner shows two connections needing renewing until
+                you put it back.
+            </MudText>
+            <div class="d-flex flex-wrap gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.HourglassTop" OnClick="@ShowOverlayAsync">
+                    Show the overlay
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Update" Disabled="@AppUpdate.Available"
+                           OnClick="@ShowUpdateBanner">
+                    Show the update banner
+                </MudButton>
+                @if (_connectionsToRenewBefore is null)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.LinkOff" OnClick="@ShowRenewBanner">
+                        Show the renew banner
+                    </MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Undo" OnClick="@PutRenewBannerBack">
+                        Put the renew banner back
+                    </MudButton>
+                }
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.ErrorOutline" OnClick="@ShowErrorBar">
+                    Show the error bar
+                </MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</Section>

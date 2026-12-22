@@ -34,6 +34,7 @@ public class McpSharingTests : McpTestBase
     {
         SignedInUser alex = await RegisterUserAsync(aiOn: true, at: Now);
         SignedInUser sam = await RegisterUserAsync(aiOn: true, at: Now);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("alex-bank", alex.Username, Bank))
             .Do(s => s.BankAccountScenario.WithAccount("alex", "alex-bank", Named("Own account")))
             .Do(s => s.BankAccountScenario.WithStandingOrders("alex", Pays("Own payee")))
@@ -50,6 +51,7 @@ public class McpSharingTests : McpTestBase
         ISharingService samSharing = ApiFor(sam).Get<ISharingService>();
         InviteOutcome sent = await samSharing.InviteAsync(new InviteToShare { Who = alex.Username }, CancellationToken);
         await ApiFor(alex).Get<ISharingService>().AcceptAsync(sent.Link!.Id, CancellationToken);
+
         Budget budget = await ApiFor(sam).Get<IBudgetsService>().AddBudgetAsync(new SaveBudget
         {
             Name = "Shared budget",
@@ -57,6 +59,7 @@ public class McpSharingTests : McpTestBase
             MonthlyLimit = 900m,
             RolloverMode = RolloverMode.None
         }, CancellationToken);
+
         await samSharing.ChangeAccountSharesAsync(sent.Link.Id, new ChangeAccountShares
         {
             Accounts =
@@ -64,6 +67,7 @@ public class McpSharingTests : McpTestBase
                 new AccountShareChoice { AccountId = Scenario.AccountMappings["shared"], Mode = ShareMode.ReadOnly }
             ]
         }, CancellationToken);
+
         await samSharing.ChangeItemSharesAsync(sent.Link.Id, new ChangeItemShares
         {
             Items =
@@ -95,8 +99,10 @@ public class McpSharingTests : McpTestBase
         using (Assert.Multiple())
         {
             await Assert.That(asAlex.GetProperty("name").GetString()).IsEqualTo("Shared budget");
+
             await Assert.That(Accounts(asAlex)).Contains("A private account").And.DoesNotContain("Hiddenmark")
                 .And.Contains(Shared);
+
             await Assert.That(Accounts(asSam)).Contains(Hidden).And.DoesNotContain("private");
         }
     }
@@ -124,6 +130,7 @@ public class McpSharingTests : McpTestBase
                 ["firstTo"] = "2026-05-31",
                 ["secondFrom"] = "2026-06-01",
                 ["secondTo"] = "2026-06-15"
+
             },
             ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
             ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
@@ -136,6 +143,7 @@ public class McpSharingTests : McpTestBase
             },
             ["draft_saved_view"] = new() { ["name"] = "Groceries", ["text"] = "grocer" }
         };
+
         List<string> givesShared = [];
 
         // Act and assert
@@ -145,8 +153,10 @@ public class McpSharingTests : McpTestBase
             {
                 string text =
                     (await CallAsync(_asAlex, tool.Name, needed.GetValueOrDefault(tool.Name, []))).GetRawText();
+
                 await Assert.That(text).DoesNotContain("Hiddenmark").And.DoesNotContain("731.19")
                     .Because($"{tool.Name} should give nothing of it");
+
                 if (text.Contains("Shared", StringComparison.Ordinal))
                 {
                     givesShared.Add(tool.Name);
@@ -166,6 +176,7 @@ public class McpSharingTests : McpTestBase
         CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: CancellationToken);
         string text = string.Concat(result.Content.OfType<TextContentBlock>().Select(static x => x.Text));
         await Assert.That(result.IsError).IsNotEqualTo(true).Because($"{tool} answered {text}");
+
         return JsonSerializer.Deserialize<JsonElement>(text);
     }
 

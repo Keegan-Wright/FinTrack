@@ -33,9 +33,11 @@ public class EnableBankingAggregatorTests : UnitTestBase
                 MaximumConsentValidity = (int)TimeSpan.FromDays(180).TotalSeconds
             }
         ]);
+
         _enableBankingApiService.StartAuthorisationAsync(Arg.Any<EnableBankingAuthorisationRequest>(),
                 Arg.Any<CancellationToken>())
             .Returns(new EnableBankingAuthorisation { Url = "https://bank.example.test/consent" });
+
         _enableBankingApiService.GetSessionAsync(SessionId, Arg.Any<CancellationToken>()).Returns(Session());
     }
 
@@ -44,6 +46,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
     {
         // Arrange
         EnableBankingAggregator configured = BuildSubject();
+
         EnableBankingAggregator notConfigured = new(_enableBankingApiService, new EnableBankingConfiguration(),
             new FixedTimeProvider(Now));
 
@@ -67,12 +70,15 @@ public class EnableBankingAggregatorTests : UnitTestBase
 
         // Assert
         EnableBankingAuthorisationRequest request = StartedAuthorisation();
+
         using (Assert.Multiple())
         {
             await Assert.That(url).IsEqualTo("https://bank.example.test/consent");
             await Assert.That(request.Aspsp).IsEqualTo(Bank);
+
             await Assert.That(request.Access.ValidUntil)
                 .IsEqualTo(new DateTimeOffset(Now.AddDays(180).AddMinutes(-5)));
+
             await Assert.That(request.Access.Balances).IsTrue();
             await Assert.That(request.Access.Transactions).IsTrue();
             await Assert.That(request.RedirectUrl).IsEqualTo(new Uri("https://localhost/callback"));
@@ -116,6 +122,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
                 Aspsp = Bank,
                 Access = new EnableBankingAccess { ValidUntil = Now.AddDays(10) }
             });
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
@@ -142,6 +149,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         // Arrange
         _enableBankingApiService.GetSessionAsync(SessionId, Arg.Any<CancellationToken>())
             .Returns(Session() with { Status = "EXPIRED" });
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act & Assert
@@ -177,6 +185,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
 
         // Assert
         AggregatorConnection connection = connections.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(connection.ProviderId).IsEqualTo("FI:Example Bank");
@@ -205,6 +214,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "CACC",
             Currency = "EUR"
         });
+
         GivenAccountDetails("uid-2", new EnableBankingAccount
         {
             Uid = "uid-2",
@@ -212,6 +222,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "CARD",
             Currency = "EUR"
         });
+
         GivenAccountDetails("uid-3", new EnableBankingAccount
         {
             Uid = "uid-3",
@@ -219,6 +230,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "CARD",
             Currency = "EUR"
         });
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
@@ -241,6 +253,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "CACC",
             Currency = "GBP"
         });
+
         GivenAccountDetails("uid-2", new EnableBankingAccount
         {
             Uid = "uid-2",
@@ -249,6 +262,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "SVGS",
             Currency = "GBP"
         });
+
         GivenAccountDetails("uid-3", new EnableBankingAccount
         {
             Uid = "uid-3",
@@ -256,6 +270,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             CashAccountType = "CARD",
             Currency = "GBP"
         });
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
@@ -283,6 +298,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             Balance("ITAV", 80m, new DateTimeOffset(Now.AddHours(-1))),
             Balance("CLBD", 100m, new DateTimeOffset(Now.AddHours(-2)))
         ]);
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
@@ -298,6 +314,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         // Arrange
         BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "hash-gone", "TRANSACTION", "Gone", "GBP",
             BankAccountKind.Account, BankAggregator.EnableBanking);
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act & Assert
@@ -312,6 +329,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         GivenTransactions(
             Transaction("ref-out", "DBIT", 12.50m, status: "BOOK", payee: "Example Shop"),
             Transaction("ref-in", "CRDT", -1000m, status: "BOOK", payer: "Example Employer"));
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
@@ -328,6 +346,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             await Assert.That(transactions[1].Amount).IsEqualTo(1000m);
             await Assert.That(transactions[1].Type).IsEqualTo(TransactionType.Credit);
             await Assert.That(transactions[1].Metadata.CounterPartyPreferredName).IsEqualTo("Example Employer");
+
             await Assert.That(transactions[1].OccurredAt).IsEqualTo(new DateTime(2026, 3, 1, 0, 0, 0,
                 DateTimeKind.Utc));
         }
@@ -358,11 +377,13 @@ public class EnableBankingAggregatorTests : UnitTestBase
             Transaction("ref-pending", "DBIT", 7m, status: "PDNG"),
             Transaction("ref-held", "DBIT", 9m, status: "HOLD"),
             Transaction("ref-rejected", "DBIT", 11m, status: "RJCT"));
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
         List<TransactionDetails> booked =
             await subject.GetTransactionsAsync(Account(), SessionId, Now.AddDays(-7), CancellationToken);
+
         List<TransactionDetails> pending =
             await subject.GetPendingTransactionsAsync(Account(), SessionId, CancellationToken);
 
@@ -372,6 +393,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
             await Assert.That(booked.Select(static x => x.ExternalId)).IsEquivalentTo(["ref-booked"]);
             await Assert.That(pending.Select(static x => x.ExternalId)).IsEquivalentTo(["ref-pending", "ref-held"]);
             await Assert.That(pending.All(static x => x.IsPending)).IsTrue();
+
             await _enableBankingApiService.Received(1).GetTransactionsAsync("uid-1", Arg.Any<DateOnly?>(),
                 Arg.Any<CancellationToken>());
         }
@@ -392,6 +414,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         using (Assert.Multiple())
         {
             await Assert.That(pending.Single().ExternalId).IsEqualTo("ref-pending");
+
             await _enableBankingApiService.Received(1).GetTransactionsAsync("uid-1",
                 DateOnly.FromDateTime(Now.AddDays(-30)), Arg.Any<CancellationToken>());
         }
@@ -405,16 +428,19 @@ public class EnableBankingAggregatorTests : UnitTestBase
             Transaction(null, "DBIT", 3m, status: "BOOK", payee: "Example Cafe"),
             Transaction(null, "DBIT", 3m, status: "BOOK", payee: "Example Cafe"),
             Transaction(null, "DBIT", 4m, status: "BOOK", payee: "Example Cafe"));
+
         EnableBankingAggregator subject = BuildSubject();
 
         // Act
         List<TransactionDetails> first =
             await subject.GetTransactionsAsync(Account(), SessionId, Now.AddDays(-7), CancellationToken);
+
         List<TransactionDetails> again =
             await subject.GetTransactionsAsync(Account(), SessionId, Now.AddDays(-7), CancellationToken);
 
         // Assert
         List<string> ids = [.. first.Select(static x => x.ExternalId)];
+
         using (Assert.Multiple())
         {
             await Assert.That(ids.Distinct().Count()).IsEqualTo(3);
@@ -433,6 +459,7 @@ public class EnableBankingAggregatorTests : UnitTestBase
         // Act
         List<StandingOrderDetails> standingOrders =
             await subject.GetStandingOrdersAsync(Account(), SessionId, CancellationToken);
+
         List<DirectDebitDetails> directDebits =
             await subject.GetDirectDebitsAsync(Account(), SessionId, CancellationToken);
 

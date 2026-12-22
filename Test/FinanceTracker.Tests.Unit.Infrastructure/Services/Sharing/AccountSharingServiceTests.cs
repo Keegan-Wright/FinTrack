@@ -45,6 +45,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
         // Act
         LinkShares saved = await Subject(Alex).ChangeAccountSharesAsync(linkId, Choose(
             ("alex-current", ShareMode.AllowChanges), ("alex-savings", ShareMode.ReadOnly)), CancellationToken);
+
         LinkShares samSees = (await Subject(Sam).GetSharesAsync(linkId, CancellationToken))!;
 
         // Assert
@@ -55,8 +56,10 @@ public class AccountSharingServiceTests : InfrastructureTestBase
                 (Account("alex-savings"), (ShareMode?)ShareMode.ReadOnly),
                 (Account("alex-birthday"), (ShareMode?)null)
             ]);
+
             await Assert.That(samSees.TheirAccounts.Select(static x => x.Mode))
                 .IsEquivalentTo([ShareMode.AllowChanges, ShareMode.ReadOnly]);
+
             await Assert.That(samSees.YourAccounts.All(static x => x.Mode is null)).IsTrue();
         }
     }
@@ -66,6 +69,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     {
         // Arrange
         Guid linkId = await SeedLinkedAsync();
+
         await Subject(Alex).ChangeAccountSharesAsync(linkId, Choose(
             ("alex-current", ShareMode.ReadOnly), ("alex-savings", ShareMode.ReadOnly)), CancellationToken);
 
@@ -79,6 +83,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
             await Assert.That(saved.YourAccounts.Where(static x => x.Mode is not null)
                     .Select(x => (x.AccountId, x.Mode)))
                 .IsEquivalentTo([(Account("alex-current"), (ShareMode?)ShareMode.AllowChanges)]);
+
             await Assert.That(await CountSharesAsync()).IsEqualTo(1);
         }
     }
@@ -113,14 +118,17 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     {
         // Arrange
         Guid linkId = await SeedLinkedAsync();
+
         await Subject(Alex).ChangeAccountSharesAsync(linkId, Choose(
             ("alex-current", ShareMode.ReadOnly), ("alex-savings", ShareMode.AllowChanges)), CancellationToken);
+
         await Subject(Sam).ChangeAccountSharesAsync(linkId, Choose(("sam-current", ShareMode.ReadOnly)),
             CancellationToken);
 
         // Act
         UserLink alexSees =
             (await Subject(Alex).GetLinksAsync(CancellationToken).ToListAsync(CancellationToken)).Single();
+
         UserLink samSees =
             (await Subject(Sam).GetLinksAsync(CancellationToken).ToListAsync(CancellationToken)).Single();
 
@@ -164,8 +172,10 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     {
         // Arrange
         Guid linkId = await SeedLinkedAsync();
+
         await Subject(Alex).ChangeAccountSharesAsync(linkId, Choose(("alex-current", ShareMode.ReadOnly)),
             CancellationToken);
+
         await Subject(Sam).ChangeAccountSharesAsync(linkId, Choose(("sam-current", ShareMode.ReadOnly)),
             CancellationToken);
 
@@ -186,6 +196,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     private async Task<Guid> SeedLinkedAsync()
     {
         await SeedUsersAndAccountsAsync();
+
         return await LinkAsync();
     }
 
@@ -204,6 +215,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     {
         InviteOutcome sent = await Subject(Alex).InviteAsync(new InviteToShare { Who = Sam }, CancellationToken);
         await Subject(Sam).AcceptAsync(sent.Link!.Id, CancellationToken);
+
         return sent.Link.Id;
     }
 
@@ -218,6 +230,7 @@ public class AccountSharingServiceTests : InfrastructureTestBase
     private async Task<int> CountSharesAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Shares.CountAsync(CancellationToken);
     }
 

@@ -53,10 +53,12 @@ internal sealed class RefusalFinder
         if (content is FunctionCallContent made)
         {
             _calls[made.CallId] = made;
+
             return null;
         }
 
         if (content is not FunctionResultContent { Result: JsonElement { ValueKind: JsonValueKind.Object } json } result
+
             || !json.TryGetProperty(ProblemProperty, out _)
             || !_calls.TryGetValue(result.CallId, out FunctionCallContent? call))
         {
@@ -64,6 +66,7 @@ internal sealed class RefusalFinder
         }
 
         string refusal = Describe(call, json);
+
         return _found.Add(refusal) ? refusal : null;
     }
 
@@ -88,6 +91,7 @@ internal sealed class RefusalFinder
         if (refusal.TryGetProperty(BanksProperty, out JsonElement banks))
         {
             List<string> own = Texts(banks);
+
             return Missing(Asked(call, BanksProperty).FindAll(x => !own.Exists(bank => NameMatch.IsBank(bank, x))),
                 "bank");
         }
@@ -100,6 +104,7 @@ internal sealed class RefusalFinder
         string label = ToolLabel.For(call.Name);
         object? name = null;
         call.Arguments?.TryGetValue("name", out name);
+
         if (refusal.TryGetProperty(NamesProperty, out _) && name is not null)
         {
             return $"Looked for {name} in {label.ToLowerInvariant()}, it isn't clear which";
@@ -129,6 +134,7 @@ internal sealed class RefusalFinder
     private static List<string> Unknown(FunctionCallContent call, string argument, List<string> own)
     {
         HashSet<string> known = own.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         return Asked(call, argument).FindAll(x => !known.Contains(x));
     }
 

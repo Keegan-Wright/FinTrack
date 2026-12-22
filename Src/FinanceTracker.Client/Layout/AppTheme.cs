@@ -5,7 +5,8 @@ namespace FinanceTracker.Client.Layout;
 
 /// <summary>
 /// The app's palettes, shape and type from <see cref="LightPalette"/>, <see cref="DarkPalette"/>,
-/// <see cref="AppShape"/> and <see cref="AppTypeface"/>, shared by <see cref="MainLayout"/> and the server's auth pages.
+/// <see cref="AppShape"/> and <see cref="AppTypeface"/>, shared by <see cref="MainLayout"/> and the server's auth
+/// pages.
 /// </summary>
 public static class AppTheme
 {

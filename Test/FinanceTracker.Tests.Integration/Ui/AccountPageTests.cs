@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// The pages someone signed out sees, on each screen: they fit, show their heading, and axe finds nothing against
+/// The pages someone signed out sees, on each screen. They fit, show their heading, and axe finds nothing against
 /// WCAG 2.1 AA. They're server rendered in the dark theme whatever the system's setting, see <c>AccountLayout</c>,
 /// so there's no light mode to check.
 /// </summary>
@@ -45,6 +45,7 @@ public class AccountPageTests : UiTestBase
 
         // Assert
         ILocator title = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 });
+
         using (Assert.Multiple())
         {
             await Assert.That((await title.InnerTextAsync()).Trim()).IsEqualTo(heading);
@@ -56,7 +57,7 @@ public class AccountPageTests : UiTestBase
 
     /// <summary>
     /// The pages saying how something went, with where to go next. They render on the server only, never run in the
-    /// browser, so each way on has to be a link: a button there does nothing.
+    /// browser, so each way on has to be a link. A button there does nothing.
     /// </summary>
     [Test]
     [Arguments("/Account/ForgotPasswordConfirmation")]
@@ -77,6 +78,7 @@ public class AccountPageTests : UiTestBase
         // Assert
         ILocator message = page.Locator(".ft-auth-message");
         await Assertions.Expect(message).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(await message.Locator("a[href]").CountAsync()).IsGreaterThan(0);
@@ -105,6 +107,7 @@ public class AccountPageTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("That reset link isn't valid");
+
         await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Account/InvalidPasswordReset");
     }
 
@@ -124,15 +127,19 @@ public class AccountPageTests : UiTestBase
         // Act
         await page.GetByLabel("New password", new PageGetByLabelOptions { Exact = true })
             .FillAsync("Another-Password-4!");
+
         await page.GetByLabel("Confirm new password").FillAsync("Another-Password-4!");
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Reset password" }).ClickAsync();
 
         // Assert
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("That reset link isn't valid");
+
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage signIn =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         await Assert.That(signIn.StatusCode).IsEqualTo(System.Net.HttpStatusCode.Redirect);
     }
 }

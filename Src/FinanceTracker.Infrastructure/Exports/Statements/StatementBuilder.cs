@@ -76,6 +76,7 @@ public sealed class StatementBuilder : IStatementBuilder
 
         List<SavingsGoal> savingsGoals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
             .ToListAsync(cancellationToken);
+
         List<Debt> debts = await _debtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken);
 
         return new Statement

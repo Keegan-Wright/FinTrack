@@ -38,6 +38,7 @@ public readonly record struct TaxYear(int StartYear)
     public static TaxYear Containing(DateOnly day)
     {
         TaxYear startingThisYear = new(day.Year);
+
         if (day >= startingThisYear.Start)
         {
             return startingThisYear;

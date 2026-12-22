@@ -1,10 +1,10 @@
 using System.Net;
+using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
-using FinanceTracker.Contracts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -21,8 +21,10 @@ public class BudgetApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         IBudgetsService service = api.Get<IBudgetsService>();
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         DateTime now = DateTime.Now;
 
         // Act
@@ -51,8 +53,10 @@ public class BudgetApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         IBudgetsService service = api.Get<IBudgetsService>();
+
         Classification holiday = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+
         DateTime now = DateTime.Now;
         DateOnly today = DateOnly.FromDateTime(now);
         SaveBudget trip = new()
@@ -87,8 +91,10 @@ public class BudgetApiTests : IntegrationTestBase
         ApiSession api = ApiFor(user);
         IBudgetsService service = api.Get<IBudgetsService>();
         ISavingsGoalsService goals = api.Get<ISavingsGoalsService>();
+
         Classification holiday = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Holiday" }, CancellationToken);
+
         DateOnly startsOn = DateOnly.FromDateTime(DateTime.Now).AddMonths(4);
         SaveBudget trip = new()
         {
@@ -137,8 +143,10 @@ public class BudgetApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         IBudgetsService service = api.Get<IBudgetsService>();
+
         Classification shopping = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         Budget groceries = await service.AddBudgetAsync(Groceries(shopping, 400m), CancellationToken);
         SaveBudget fun = Groceries(shopping, 100m);
         fun.Name = "Fun";
@@ -150,6 +158,7 @@ public class BudgetApiTests : IntegrationTestBase
         {
             FromBudgetId = funBudget.Id, ToBudgetId = groceries.Id, Amount = 25m, Note = "Food shop ran over"
         }, CancellationToken);
+
         BudgetMonthOverview moved = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
         List<BudgetMove> allMoves = await service.GetMovesAsync(CancellationToken).ToListAsync(CancellationToken);
         await service.UndoMoveAsync(move.Id, CancellationToken);
@@ -191,8 +200,10 @@ public class BudgetApiTests : IntegrationTestBase
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
         ApiSession ownerApi = ApiFor(owner);
+
         Classification shopping = await ownerApi.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Shopping" }, CancellationToken);
+
         Budget budget = await ownerApi.Get<IBudgetsService>().AddBudgetAsync(Groceries(shopping, 400m),
             CancellationToken);
 
@@ -209,19 +220,24 @@ public class BudgetApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         IClassificationService classifications = api.Get<IClassificationService>();
+
         Classification groceries = await classifications
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Groceries" }, CancellationToken);
+
         Classification household = await classifications
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Household" }, CancellationToken);
+
         IBudgetsService service = api.Get<IBudgetsService>();
         await service.AddBudgetAsync(Groceries(groceries, 400m), CancellationToken);
         DateTime now = DateTime.Now;
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main", new TransactionDetailsFaker().Generate() with
             {
                 Amount = -100m, Category = "PURCHASE", OccurredAt = DateTime.UtcNow, IsPending = false
             }));
+
         await api.Get<ITransactionsService>().SplitAsync(Scenario.TransactionMappings["shop"], new SplitTransaction
         {
             Parts =
@@ -251,20 +267,24 @@ public class BudgetApiTests : IntegrationTestBase
         ApiSession api = ApiFor(user);
         IBudgetsService service = api.Get<IBudgetsService>();
         DateTime now = DateTime.Now;
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.BankAccountScenario.WithAccount("joint", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("joint-shop", "joint", Purchase(-30m)))
             .Do(s => s.TransactionScenario.WithTransaction("main-shop", "main", Purchase(-20m)));
+
         Guid joint = Scenario.AccountMappings["joint"];
 
         // Act
         List<BudgetAccount> accounts = await service.GetAccountsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         Budget budget = await service.AddBudgetAsync(new SaveBudget
         {
             Name = "Joint account", AccountIds = [joint], MonthlyLimit = 1500m
         }, CancellationToken);
+
         BudgetMonthOverview month = await service.GetMonthAsync(now.Year, now.Month, CancellationToken);
 
         // Assert
@@ -272,6 +292,7 @@ public class BudgetApiTests : IntegrationTestBase
         {
             await Assert.That(accounts.Select(static x => x.AccountId))
                 .IsEquivalentTo([joint, Scenario.AccountMappings["main"]]);
+
             await Assert.That(budget.AccountNames.Keys).IsEquivalentTo([joint]);
             await Assert.That(month.Budgets.Single().Spent).IsEqualTo(30m);
             await Assert.That(month.Unbudgeted).IsEqualTo(20m);

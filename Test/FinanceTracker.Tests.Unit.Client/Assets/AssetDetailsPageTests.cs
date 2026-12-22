@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Assets;
@@ -10,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using AssetDetailsPage = FinanceTracker.Client.Pages.AssetDetails;
+using AssetDetailsPage = FinanceTracker.Client.Pages.Money.AssetDetails;
 
 namespace FinanceTracker.Tests.Unit.Client.Assets;
 
@@ -67,8 +66,10 @@ public class AssetDetailsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Property · valued 1 Oct 2026");
             await Assert.That(cut.Markup).Contains("+£12,500.00 since 1 Apr 2026");
             await Assert.That(cut.Markup).Contains("Reminded every 3 months, next on 1 Jan 2027");
+
             await Assert.That(cut.Markup.IndexOf("1 Oct 2026</p>", StringComparison.Ordinal))
                 .IsLessThan(cut.Markup.IndexOf("1 Apr 2026</p>", StringComparison.Ordinal));
+
             await Assert.That(cut.FindAll("button[aria-label^='Remove the value from']")).Count().IsEqualTo(2);
         }
     }
@@ -101,6 +102,7 @@ public class AssetDetailsPageTests : ComponentTestBase
                 }
             ]
         };
+
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(pension);
 
         // Act
@@ -128,6 +130,7 @@ public class AssetDetailsPageTests : ComponentTestBase
             PaydayPayments =
                 [new AssetPaydayItem { Name = "Pension top-up", Amount = 200m, On = new DateOnly(2026, 9, 1) }]
         };
+
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(pension);
 
         // Act
@@ -149,6 +152,7 @@ public class AssetDetailsPageTests : ComponentTestBase
         using CultureScope culture = new();
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(_home);
         Debt mortgage = Debt("Mortgage", 180_000m, isMortgage: true, _home.Id);
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             mortgage, Debt("Flat mortgage", 90_000m, isMortgage: true, Guid.NewGuid()),
@@ -206,8 +210,10 @@ public class AssetDetailsPageTests : ComponentTestBase
             Id = _home.Id, Name = "Home", Kind = AssetKind.Property, Value = 250_000m,
             ValuedOn = new DateOnly(2026, 4, 1), Values = [_home.Values[0]]
         };
+
         _assetsService.RemoveValueAsync(_home.Id, new DateOnly(2026, 10, 1), Arg.Any<CancellationToken>())
             .Returns(afterwards);
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<AssetDetailsPage> cut = RenderPage();
         Task removing = cut.Find("button[aria-label='Remove the value from 1 Oct 2026']").ClickAsync(new());
@@ -270,6 +276,7 @@ public class AssetDetailsPageTests : ComponentTestBase
                 ]
             }
         };
+
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(car);
 
         // Act
@@ -301,6 +308,7 @@ public class AssetDetailsPageTests : ComponentTestBase
             Values = _home.Values,
             RunningCosts = new AssetRunningCosts { Total = 1_200m, SinceTotal = 1_200m }
         };
+
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(home);
 
         // Act
@@ -322,6 +330,7 @@ public class AssetDetailsPageTests : ComponentTestBase
                 DecidedBy = TransferDecidedBy.User
             })
             .ToList();
+
         Asset car = new()
         {
             Id = _home.Id,
@@ -332,6 +341,7 @@ public class AssetDetailsPageTests : ComponentTestBase
             Values = [new AssetValue { On = new DateOnly(2026, 6, 1), Value = 7_000m }],
             RunningCosts = new AssetRunningCosts { Total = 600m, SinceTotal = 600m, Payments = payments }
         };
+
         _assetsService.GetAssetAsync(_home.Id, Arg.Any<CancellationToken>()).Returns(car);
         IRenderedComponent<AssetDetailsPage> cut = RenderPage();
         bool hidBeforeShowing = !cut.Markup.Contains("FUEL 11") && cut.Markup.Contains("FUEL 10");

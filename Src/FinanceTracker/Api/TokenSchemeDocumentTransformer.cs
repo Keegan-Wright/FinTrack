@@ -21,6 +21,7 @@ internal sealed class TokenSchemeDocumentTransformer : IOpenApiDocumentTransform
         ArgumentNullException.ThrowIfNull(document);
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+
         document.Components.SecuritySchemes[SchemeName] = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.Http,
@@ -28,6 +29,7 @@ internal sealed class TokenSchemeDocumentTransformer : IOpenApiDocumentTransform
             Description = "An API token, made on the API tokens page, sent as Authorization: Bearer ftk_... It only " +
                           "reads, and only the operations that list it."
         };
+
         return Task.CompletedTask;
     }
 }

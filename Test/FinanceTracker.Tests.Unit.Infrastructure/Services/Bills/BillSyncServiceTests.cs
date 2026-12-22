@@ -32,6 +32,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         List<BankTransaction> paying = await context.BankTransactions
             .Where(x => x.BillPayment!.BillId == bill.Id)
             .ToListAsync(CancellationToken);
@@ -41,6 +42,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
             await Assert.That(summary.Added).IsEqualTo(1);
             await Assert.That(summary.Matched).IsEqualTo(3);
             await Assert.That(bill.Source).IsEqualTo(BillSource.StandingOrder);
+
             await Assert.That(paying.Select(static x => x.Id)).IsEquivalentTo([
                 Scenario.TransactionMappings["august"], Scenario.TransactionMappings["september"],
                 Scenario.TransactionMappings["october"]
@@ -55,6 +57,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.BankAccountScenario.WithStandingOrders("main", Rent(new DateTime(2026, 9, 15))))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("LANDLORD RENT", -650m, 10, 15)));
+
         BillSyncService subject = BuildSubject();
         await subject.SyncAsync(CancellationToken);
 
@@ -63,6 +66,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary).IsEqualTo(new BillSyncSummary(0, 0, 0, 0, 0));
@@ -76,6 +80,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync()
             .Do(s => s.BankAccountScenario.WithStandingOrders("main", Rent(new DateTime(2026, 9, 15))));
+
         BillSyncService subject = BuildSubject();
         await subject.SyncAsync(CancellationToken);
         await Scenario.Do(s => s.BankAccountScenario.WithStandingOrders("main"));
@@ -86,6 +91,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.Ended).IsEqualTo(1);
@@ -109,6 +115,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.PricesChanged).IsEqualTo(1);
@@ -135,6 +142,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithBillPayment("june", "streaming"))
             .Do(s => s.TransactionScenario.WithBillPayment("july", "streaming"))
             .Do(s => s.TransactionScenario.WithBillPayment("august", "streaming"));
+
         BillSyncService subject = BuildSubject();
 
         // Act, the second sync sees the rise again
@@ -144,12 +152,15 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.PriceHistoryRebuilt).IsTrue();
+
             await Assert.That(bill.PriceChanges).IsEquivalentTo([
                 new BillPriceChange(new DateOnly(2026, 6, 12), 9.99m, 11.99m, FromPastPayments: true)
             ]);
+
             await Assert.That(bill.ExpectedOn(new DateOnly(2026, 11, 12))).IsEqualTo(11.99m);
         }
     }
@@ -166,6 +177,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.PricesChanged).IsEqualTo(0);
@@ -192,6 +204,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Bill bill = await context.Bills.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.PriceChanges).IsEmpty();
@@ -230,6 +243,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BillSuggestion suggestion = await context.BillSuggestions.SingleAsync(CancellationToken);
+
         string storedName = await context.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"BillSuggestions\"")
             .SingleAsync(CancellationToken);
@@ -255,8 +269,10 @@ public class BillSyncServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("STREAMCO", -9.99m, 8, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("STREAMCO", -9.99m, 9, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("STREAMCO", -9.99m, 10, 12)));
+
         BillSyncService subject = BuildSubject();
         await subject.SyncAsync(CancellationToken);
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             (await context.BillSuggestions.SingleAsync(CancellationToken)).Dismiss();
@@ -269,6 +285,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext verification = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         BillSuggestion suggestion = await verification.BillSuggestions.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.Suggested).IsEqualTo(0);
@@ -284,8 +301,10 @@ public class BillSyncServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("STREAMCO", -9.99m, 8, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("STREAMCO", -9.99m, 9, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("STREAMCO", -9.99m, 10, 12)));
+
         BillSyncService subject = BuildSubject();
         await subject.SyncAsync(CancellationToken);
+
         await Scenario.Do(s => s.BillScenario.WithBill("streaming", Username, "main", (userId, accountId) =>
             new Bill(userId, accountId, "Streaming", "Streamco", BillFrequency.Monthly, 9.99m,
                 new DateOnly(2026, 8, 12), BillSource.Manual)));
@@ -295,6 +314,7 @@ public class BillSyncServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.Matched).IsEqualTo(3);

@@ -66,6 +66,7 @@ internal static class YourPaydayAllocations
     public static YourPaydayAllocation Suggested()
     {
         YourPaydayAllocation setUp = SetUp();
+
         return new YourPaydayAllocation
         {
             AccountId = setUp.AccountId,

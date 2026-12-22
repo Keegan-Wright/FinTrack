@@ -5,7 +5,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
-using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
@@ -60,6 +59,7 @@ internal sealed class PaydayAllocationWorkings
     {
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(_userId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = schedule?.Calendar(today) ?? PayCalendar.CalendarMonths;
         PayPeriod period = calendar.Containing(today);
@@ -69,6 +69,7 @@ internal sealed class PaydayAllocationWorkings
 
         PaydayAllocationMonth? month = await MonthAsync(context, period, recordUse, cancellationToken);
         List<AllocationMoneyOut> moneyOut = [];
+
         if (month is not null)
         {
             moneyOut = await MoneyOutAsync(context, allocation.AccountId, period, cancellationToken);
@@ -76,6 +77,7 @@ internal sealed class PaydayAllocationWorkings
 
         AllocationResult result = PaydayAllocationCalculator.Allocate(amount.Amount, allocation.Lines, targets);
         WorkedOutPayday worked = new(period, amount, targets, moneyOut, result, month);
+
         return Rework(allocation, worked);
     }
 
@@ -94,8 +96,10 @@ internal sealed class PaydayAllocationWorkings
 
         AllocationResult result = PaydayAllocationCalculator.Allocate(worked.Amount.Amount, allocation.Lines,
             worked.Targets, month.AmountsThisMonth());
+
         month.Refresh(result, worked.Amount.IsExpected);
         month.TickOffBy(worked.MoneyOut);
+
         return worked with { Result = result };
     }
 
@@ -116,18 +120,21 @@ internal sealed class PaydayAllocationWorkings
 
         IQueryable<PaydayAllocationMonth> months = context.PaydayAllocationMonths.OwnedBy(_userId)
             .WhereEncryptedEquals(x => x.Key, PaydayAllocationMonth.KeyFor(period.Start), context);
+
         if (recordUse == PaydayRecordUse.Read)
         {
             months = months.AsNoTracking();
         }
 
         PaydayAllocationMonth? month = await months.SingleOrDefaultAsync(cancellationToken);
+
         if (month is not null)
         {
             return month;
         }
 
         month = new PaydayAllocationMonth(_userId, period.Start, period.End.AddDays(1));
+
         if (recordUse == PaydayRecordUse.Track)
         {
             context.PaydayAllocationMonths.Add(month);
@@ -149,6 +156,7 @@ internal sealed class PaydayAllocationWorkings
     {
         List<BankTransaction> settled =
             await SettledAsync(context, accountId, period.Start, period.End.AddDays(1), cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
 
         return [.. settled.Where(static x => x.Amount < 0).Select(x => new AllocationMoneyOut(x.Id, -x.Amount,
@@ -207,6 +215,7 @@ internal sealed class PaydayAllocationWorkings
         }
 
         bool seen = schedule.PayDays.Any(period.Contains);
+
         return new PaydayAmount(schedule.Amount, IsExpected: !seen);
     }
 
@@ -231,6 +240,7 @@ internal sealed class PaydayAllocationWorkings
 
         PayPeriod before = calendar.Containing(period.Start.AddDays(-1));
         decimal lastTime = await MoneyInOnAsync(context, accountId, before.Start, cancellationToken);
+
         return new PaydayAmount(lastTime, IsExpected: true);
     }
 
@@ -255,6 +265,7 @@ internal sealed class PaydayAllocationWorkings
 
         PayPeriod before = calendar.Containing(period.Start.AddDays(-1));
         decimal lastTime = await MovedInDuringAsync(context, allocation, before, cancellationToken);
+
         return new PaydayAmount(lastTime, IsExpected: true);
     }
 
@@ -290,6 +301,7 @@ internal sealed class PaydayAllocationWorkings
         DateOnly from, DateOnly until, CancellationToken cancellationToken)
     {
         List<BankTransaction> settled = await SettledAsync(context, accountId, from, until, cancellationToken);
+
         return [.. settled.Where(static x => x.Amount > 0)];
     }
 
@@ -330,6 +342,7 @@ internal sealed class PaydayAllocationWorkings
     {
         List<BankTransaction> moneyIn =
             await SettledMoneyInAsync(context, accountId, day, day.AddDays(1), cancellationToken);
+
         return moneyIn.Sum(static x => x.Amount);
     }
 
@@ -346,18 +359,22 @@ internal sealed class PaydayAllocationWorkings
         HashSet<AllocationLineKind> kinds = [.. allocation.Lines.Select(static x => x.Kind)];
 
         Dictionary<Guid, AllocationBudget> budgets = [];
+
         if (kinds.Contains(AllocationLineKind.Budget))
         {
             BudgetMonthOverview month =
                 await _budgetsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
+
             budgets = month.Budgets.ToDictionary(static x => x.BudgetId,
                 static x => new AllocationBudget(x.BudgetId, x.Name, x.Limit, x.CarriedIn));
         }
 
         Dictionary<Guid, AllocationGoal> goals = [];
+
         if (kinds.Contains(AllocationLineKind.SavingsGoal))
         {
             List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+
             goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToDictionaryAsync(
                 static x => x.Id,
                 x => new AllocationGoal(x.Id, x.Name, x.MonthlyContribution,
@@ -366,6 +383,7 @@ internal sealed class PaydayAllocationWorkings
         }
 
         Dictionary<Guid, AllocationDebt> debts = [];
+
         if (kinds.Contains(AllocationLineKind.Debt))
         {
             debts = await _debtsService.GetDebtsAsync(cancellationToken).ToDictionaryAsync(static x => x.Id,
@@ -374,12 +392,14 @@ internal sealed class PaydayAllocationWorkings
         }
 
         decimal billsDue = 0;
+
         if (kinds.Contains(AllocationLineKind.Bills))
         {
             billsDue = await BillsDueAsync(allocation.AccountId, period, cancellationToken);
         }
 
         decimal yearlyCosts = 0;
+
         if (kinds.Contains(AllocationLineKind.YearlyCosts))
         {
             yearlyCosts = (await _yearlyCostsService.GetYearlyCostsAsync(cancellationToken)).SetAsidePerMonth;
@@ -390,8 +410,8 @@ internal sealed class PaydayAllocationWorkings
 
     /// <summary>
     /// What to put aside a month in a goal for the one-off budget it saves for, null when it asks its own monthly
-    /// amount. Nothing once the budget has started, so a trip that's over doesn't go on being saved for, unless the goal
-    /// has been given a new date to save towards.
+    /// amount. Nothing once the budget has started, so a trip that's over doesn't go on being saved for, unless the
+    /// goal has been given a new date to save towards.
     /// </summary>
     /// <param name="goal">The goal.</param>
     /// <param name="oneOffs">The user's one-off budgets.</param>

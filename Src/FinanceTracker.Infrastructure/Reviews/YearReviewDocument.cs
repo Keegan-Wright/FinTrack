@@ -87,6 +87,7 @@ public sealed class YearReviewDocument : FinTrackDocument
     private List<string> SummaryNotes()
     {
         List<string> notes = [];
+
         if (_year.IsCurrent)
         {
             notes.Add($"So far, the year runs until {LongDate(_year.End)}.");
@@ -106,6 +107,7 @@ public sealed class YearReviewDocument : FinTrackDocument
         {
             decimal start = _year.NetWorth[0].NetWorth;
             decimal end = _year.NetWorth[^1].NetWorth;
+
             if (ReviewWording.NetWorthChange(start, end) is { } netWorth)
             {
                 notes.Add($"Net worth {Money(end)}. {netWorth}.");
@@ -136,6 +138,7 @@ public sealed class YearReviewDocument : FinTrackDocument
         if (_year.Months.Count == 0)
         {
             container.EmptyNote("Nothing in this year yet.");
+
             return;
         }
 
@@ -233,6 +236,7 @@ public sealed class YearReviewDocument : FinTrackDocument
             .. _year.OneOffBudgets.Select(static x =>
                 new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Left))
         ];
+
         container.Component(new OneOffBudgetsTable(rows));
     }
 

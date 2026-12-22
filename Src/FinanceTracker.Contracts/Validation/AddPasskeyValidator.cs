@@ -18,6 +18,7 @@ public class AddPasskeyValidator : AbstractValidator<AddPasskey>
     public AddPasskeyValidator()
     {
         RuleFor(x => x.CredentialJson).NotEmpty().WithMessage("The passkey wasn't made, try again");
+
         RuleFor(x => x.Name).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Give it a name")
             .MaximumLength(PasskeyNames.MaximumLength).WithMessage("Use no more than 64 characters");

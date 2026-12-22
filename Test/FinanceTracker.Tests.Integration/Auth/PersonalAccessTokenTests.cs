@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Calendar;
 using FinanceTracker.Contracts.Exports;
@@ -76,6 +75,7 @@ public class PersonalAccessTokenTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
+
             await Assert.That(await ApiFor(user).Get<ICalendarService>().GetEventsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
         }
@@ -168,10 +168,12 @@ public class PersonalAccessTokenTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         string token = await TokenForAsync(user);
         HttpResponseMessage before = await SendAsync(HttpMethod.Get, $"{ApiRoutes.Calendar}/events", token);
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             PersonalAccessToken stored = await context.PersonalAccessTokens.SingleAsync(x => x.UserId == user.UserId,
                 CancellationToken);
+
             stored.Revoke(DateTime.UtcNow);
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -254,8 +256,10 @@ public class PersonalAccessTokenTests : IntegrationTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         PersonalAccessToken stored = await context.PersonalAccessTokens.SingleAsync(x => x.UserId == user.UserId,
             CancellationToken);
+
         await Assert.That(stored.LastUsedAt).IsNotNull();
     }
 
@@ -270,6 +274,7 @@ public class PersonalAccessTokenTests : IntegrationTestBase
 
         // Assert, the columns as they're stored, as {keyId}:{ciphertext}
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> stored = await context.Database
             .SqlQuery<string>($"""
                 SELECT "SecretHash" AS "Value" FROM "PersonalAccessTokens" WHERE "UserId" = {user.UserId}
@@ -277,6 +282,7 @@ public class PersonalAccessTokenTests : IntegrationTestBase
                 SELECT "Name" AS "Value" FROM "PersonalAccessTokens" WHERE "UserId" = {user.UserId}
                 """)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(stored.Count).IsEqualTo(2);
@@ -292,9 +298,12 @@ public class PersonalAccessTokenTests : IntegrationTestBase
     {
         IssuedToken issued = PersonalAccessTokenFormat.Issue();
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         context.PersonalAccessTokens.Add(new PersonalAccessToken(user.UserId, "Placeholder script", issued.LookupId,
             issued.SecretHash, expiresAt));
+
         await context.SaveChangesAsync(CancellationToken);
+
         return issued.Token;
     }
 
@@ -314,6 +323,7 @@ public class PersonalAccessTokenTests : IntegrationTestBase
         using FinTrackClient client = CreateClient();
         using HttpRequestMessage request = new(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);
@@ -321,7 +331,9 @@ public class PersonalAccessTokenTests : IntegrationTestBase
 
         HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         await response.Content.LoadIntoBufferAsync(CancellationToken);
+
         return response;
     }
 }

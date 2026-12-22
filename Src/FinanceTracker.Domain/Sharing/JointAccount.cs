@@ -29,6 +29,7 @@ public sealed class JointAccount : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfEqual(linkId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(shownAccountId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(hiddenAccountId, Guid.Empty);
+
         if (shownAccountId == hiddenAccountId)
         {
             throw new ArgumentException("An account can't be merged with itself.", nameof(hiddenAccountId));

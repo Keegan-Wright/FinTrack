@@ -6,8 +6,8 @@ using FinanceTracker.Domain.Places;
 namespace FinanceTracker.Domain.Rules;
 
 /// <summary>
-/// A user defined rule when a transaction meets its <see cref="Conditions"/>, its <see cref="Actions"/> are applied. Rules
-/// run in <see cref="Order"/>, see <see cref="RuleEvaluator"/>.
+/// A user defined rule when a transaction meets its <see cref="Conditions"/>, its <see cref="Actions"/> are applied.
+/// Rules run in <see cref="Order"/>, see <see cref="RuleEvaluator"/>.
 /// </summary>
 public sealed class Rule : AggregateRoot
 {
@@ -140,6 +140,7 @@ public sealed class Rule : AggregateRoot
         ArgumentNullException.ThrowIfNull(conditions);
 
         List<RuleCondition> replacements = conditions.ToList();
+
         if (replacements.Count == 0)
         {
             throw new ArgumentException("A rule needs at least one condition.", nameof(conditions));
@@ -168,6 +169,7 @@ public sealed class Rule : AggregateRoot
         CheckNotes(given.Where(static x => x.Type == RuleActionType.AddNote).ToList());
 
         List<RuleAction> replacements = given.Distinct().ToList();
+
         if (replacements.Count == 0)
         {
             throw new ArgumentException("A rule needs at least one action.", nameof(actions));
@@ -315,6 +317,7 @@ public sealed class Rule : AggregateRoot
     public bool Reaches(BankTransaction transaction, PlaceBook? places = null)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return Matches(transaction, places) || transaction.WasDecidedBy(Id);
     }
 
@@ -328,6 +331,7 @@ public sealed class Rule : AggregateRoot
     {
         bool untagged = ClearFromParts(x => x.ClassificationId == classificationId,
             static x => x with { ClassificationId = null });
+
         int removed = _actions.RemoveAll(x =>
             x.Type == RuleActionType.AddTag && x.ClassificationId == classificationId);
 
@@ -375,6 +379,7 @@ public sealed class Rule : AggregateRoot
     private bool ClearFromParts(Func<RuleAction, bool> uses, Func<RuleAction, RuleAction> clear)
     {
         bool changed = false;
+
         for (int i = 0; i < _actions.Count; i++)
         {
             if (_actions[i].Type == RuleActionType.SplitPart && uses(_actions[i]))
@@ -468,6 +473,7 @@ public sealed class Rule : AggregateRoot
         ArgumentNullException.ThrowIfNull(transaction);
 
         PlaceNamer? ownersPlaces = places?.For(UserId);
+
         if (MatchMode == RuleMatchMode.Any)
         {
             return _conditions.Any(x => x.Matches(transaction, ownersPlaces));

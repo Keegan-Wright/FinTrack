@@ -19,6 +19,7 @@ public class AssetTextTests
             Name = "Shares", RemindEveryMonths = 1, UpdateDueOn = new DateOnly(2026, 12, 2),
             ValuedOn = new DateOnly(2026, 11, 2)
         };
+
         Asset never = new() { Name = "Car", RemindEveryMonths = null };
 
         // Act, Assert
@@ -36,6 +37,7 @@ public class AssetTextTests
     {
         // Arrange
         using CultureScope culture = new();
+
         List<AssetValue> values =
         [
             new() { On = new DateOnly(2026, 8, 2), Value = 250_000m },
@@ -92,6 +94,7 @@ public class AssetTextTests
         // Arrange
         using CultureScope culture = new();
         Debt first = new() { Id = Guid.NewGuid(), Name = "Mortgage", Owed = 150_000m, Forecast = new DebtForecast() };
+
         Debt second = new()
             { Id = Guid.NewGuid(), Name = "Second charge", Owed = 50_000m, Forecast = new DebtForecast() };
 
@@ -99,6 +102,7 @@ public class AssetTextTests
         using (Assert.Multiple())
         {
             await Assert.That(AssetText.EquityCaption([first])).IsEqualTo("After £150,000.00 owed on Mortgage");
+
             await Assert.That(AssetText.EquityCaption([first, second]))
                 .IsEqualTo("After £200,000.00 owed on 2 mortgages");
         }

@@ -40,6 +40,7 @@ public class AppUpdateTests : UiTestBase
             Name = "Bills",
             Exact = true
         }).ClickAsync();
+
         await WaitUntilLoadedAsync(page);
 
         // Assert
@@ -55,6 +56,7 @@ public class AppUpdateTests : UiTestBase
 
         // Assert
         await Assertions.Expect(banner).ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Bills");

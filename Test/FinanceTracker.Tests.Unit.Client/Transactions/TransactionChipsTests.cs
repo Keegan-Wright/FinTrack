@@ -35,8 +35,10 @@ public class TransactionChipsTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(chips["Streaming"].Href).IsEqualTo("Bills");
+
             await Assert.That(chips["Streaming"].Title)
                 .IsEqualTo("Pays your subscription Streaming, by your rule Streaming Co");
+
             await Assert.That(chips["Car loan"].Href).IsEqualTo($"Debts/{LoanId}");
             await Assert.That(chips["Car loan"].Title).IsEqualTo("Pays off Car loan, chosen by you");
             await Assert.That(chips["Holiday"].Href).IsEqualTo("SavingsGoals");
@@ -103,8 +105,10 @@ public class TransactionChipsTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(chips["Rent"].Href).IsNull();
+
             await Assert.That(chips["Rent"].Title)
                 .IsEqualTo("Pays Sam Taylor's subscription Rent, by Sam Taylor's rule Landlord");
+
             await Assert.That(chips["Loan"].Href).IsNull();
             await Assert.That(chips["Loan"].Title).IsEqualTo("Pays off Loan, chosen by Sam Taylor");
         }
@@ -118,6 +122,7 @@ public class TransactionChipsTests : ComponentTestBase
     {
         // Arrange
         Guid assetId = Guid.NewGuid();
+
         Transaction transaction = TransactionListTests.Transaction("PENSION CO", amount,
             asset: new TransactionAsset
             {
@@ -216,6 +221,7 @@ public class TransactionChipsTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m, splits:
         [
             new TransactionSplitPart { Amount = -60m, Tag = "Groceries" },
@@ -240,6 +246,7 @@ public class TransactionChipsTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Transaction transaction = TransactionListTests.Transaction("ELECTRICALS", -49.99m,
             returnBy: new DateOnly(2026, 11, 3), warrantyUntil: new DateOnly(2028, 10, 4));
 

@@ -52,7 +52,7 @@
                         <div class="ft-list__end">
                             <MoneyText Value="@row.Spent" Typo="Typo.body1"/>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
-                                @($"{CurrencyFormatter.Format(row.AgainstSpent)} in {TrendWords.ShortMonthName(against)}")
+                                @CurrencyFormatter.Format(row.AgainstSpent) in @TrendWords.ShortMonthName(against)
                             </MudText>
                         </div>
                     </div>

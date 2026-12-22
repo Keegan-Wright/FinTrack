@@ -22,7 +22,7 @@ public class HouseholdMemberTests
     [Arguments("", "User")]
     public void HouseholdMember_Rename_EmptyString_Throws_ArgumentException(string firstName, string lastName)
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         Assert.Throws<ArgumentException>(() =>
             householdMember.Rename(firstName, lastName));
@@ -31,7 +31,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_Rename_ValidString_DoesNotThrow()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         string newFirstName = "UpdatedFirstName";
         string newLastName = "UpdatedLastName";
@@ -49,7 +49,7 @@ public class HouseholdMemberTests
     [Test]
     public void HouseholdMember_ChangeMonthlyIncome_InvalidDecimal_Throws_ArgumentException()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         Assert.Throws<ArgumentException>(() =>
             householdMember.ChangeMonthlyIncome(-1m));
@@ -58,7 +58,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ChangeMonthlyIncome_ValidDecimal_DoesNotThrow()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         decimal newIncome = 500m;
 
@@ -70,9 +70,9 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ValidConstruction_SetsProperties()
     {
-        var userId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
 
-        var householdMember = new HouseholdMember(userId, "Jane", "Doe", 1500m);
+        HouseholdMember householdMember = new(userId, "Jane", "Doe", 1500m);
 
         using (Assert.Multiple())
         {
@@ -86,7 +86,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_NullIncome_IsValid()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", null);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", null);
 
         await Assert.That(householdMember.MonthlyIncome).IsNull();
     }
@@ -94,7 +94,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ChangeMonthlyIncome_Null_ClearsIncome()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         householdMember.ChangeMonthlyIncome(null);
 
@@ -104,7 +104,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ChangeMonthlyIncome_Zero_IsValid()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         householdMember.ChangeMonthlyIncome(0m);
 
@@ -118,7 +118,7 @@ public class HouseholdMemberTests
     [Arguments("Test", " ")]
     public void HouseholdMember_Rename_NullOrWhitespace_Throws_ArgumentException(string? firstName, string? lastName)
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         Assert.Throws<ArgumentException>(() =>
             householdMember.Rename(firstName!, lastName!));
@@ -127,7 +127,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_Rename_Invalid_KeepsExistingName()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         Assert.Throws<ArgumentException>(() =>
             householdMember.Rename("Updated", ""));
@@ -138,7 +138,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_AddPayeeName_TrimsAndIgnoresDuplicatesInAnyCase()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         householdMember.AddPayeeName("  J Smith ");
         householdMember.AddPayeeName("J Smith");
@@ -149,7 +149,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ReplaceRecognition_ReplacesNamesAndAccounts()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
         householdMember.AddPayeeName("Old Name");
         householdMember.LinkAccount(AccountIdentifier.Create("112233", "12345678", null)!);
         AccountIdentifier replacement = AccountIdentifier.Create("220040", "20589674", null)!;
@@ -166,7 +166,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_ReplaceRecognition_BlankName_ThrowsAndKeepsWhatWasThere()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
         householdMember.AddPayeeName("J Smith");
 
         Assert.Throws<ArgumentException>(() => householdMember.ReplaceRecognition(["Jane", " "], []));
@@ -177,7 +177,7 @@ public class HouseholdMemberTests
     [Test]
     public async Task HouseholdMember_LinkAccount_IgnoresAnAlreadyLinkedAccount()
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Test", "User", 100m);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Test", "User", 100m);
 
         householdMember.LinkAccount(AccountIdentifier.Create("11-22-33", "12345678", null)!);
         householdMember.LinkAccount(AccountIdentifier.Create("112233", "12345678", null)!);
@@ -199,7 +199,7 @@ public class HouseholdMemberTests
     public async Task HouseholdMember_Recognises_ByPayeeNameOrLinkedAccount(string? description, string? reference,
         bool recognised)
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Jane", "Smith", null);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Jane", "Smith", null);
         householdMember.AddPayeeName("Jane Smith");
         householdMember.AddPayeeName("J Smith");
         householdMember.LinkAccount(AccountIdentifier.Create("112233", "12345678", null)!);
@@ -212,7 +212,7 @@ public class HouseholdMemberTests
     [Arguments("112233 99999999", false)]
     public async Task HouseholdMember_Recognises_TheirOwnAccountsWhenGiven(string reference, bool recognised)
     {
-        var householdMember = new HouseholdMember(Guid.NewGuid(), "Sam", "Taylor", null);
+        HouseholdMember householdMember = new(Guid.NewGuid(), "Sam", "Taylor", null);
 
         bool result = householdMember.Recognises("Bills", reference,
             [AccountIdentifier.Create("112233", "87654321", null)!]);

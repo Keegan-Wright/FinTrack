@@ -25,6 +25,7 @@ internal sealed class LeakedThinkingFilter(IChatClient innerClient) : Delegating
         ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         List<ChatResponseUpdate> updates = [];
+
         await foreach (ChatResponseUpdate update in GetStreamingResponseAsync(messages, options, cancellationToken))
         {
             updates.Add(update);
@@ -41,10 +42,12 @@ internal sealed class LeakedThinkingFilter(IChatClient innerClient) : Delegating
         string held = string.Empty;
         bool isThinkingOver = false;
         string? messageId = null;
+
         await foreach (ChatResponseUpdate update in base.GetStreamingResponseAsync(messages, options,
                            cancellationToken))
         {
             messageId = update.MessageId ?? messageId;
+
             if (!isThinkingOver)
             {
                 held += update.Text;
@@ -74,6 +77,7 @@ internal sealed class LeakedThinkingFilter(IChatClient innerClient) : Delegating
     private static string WithoutUnfinishedThinking(string text)
     {
         int start = text.IndexOf(Start, StringComparison.Ordinal);
+
         return start < 0 ? text : text[..start];
     }
 
@@ -85,6 +89,7 @@ internal sealed class LeakedThinkingFilter(IChatClient innerClient) : Delegating
     private static void ReplaceText(ChatResponseUpdate update, string text)
     {
         update.Contents = update.Contents.Where(static x => x is not TextContent).ToList();
+
         if (text.Length > 0)
         {
             update.Contents.Insert(0, new TextContent(text));

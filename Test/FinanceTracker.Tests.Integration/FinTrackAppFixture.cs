@@ -30,7 +30,8 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
     public static readonly EncryptionConfiguration EncryptionConfiguration = TestEncryptionKeys.Keyring();
 
     /// <summary>
-    /// The test container's connection limit the app's pool of up to 100, the tests' and the background jobs', with room over.
+    /// The test container's connection limit the app's pool of up to 100, the tests' and the background jobs', with
+    /// room over.
     /// </summary>
     internal const int MaxConnections = 300;
 
@@ -124,7 +125,9 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
         }
 
         // The app only reports healthy once it has migrated and is serving requests
-        DotnetProjectResource web = builder.Resources.OfType<DotnetProjectResource>().Single(x => x.Name == FinTrackResources.Web);
+        DotnetProjectResource web =
+            builder.Resources.OfType<DotnetProjectResource>().Single(x => x.Name == FinTrackResources.Web);
+
         builder.CreateResourceBuilder(web).WithHttpHealthCheck("/health")
             // Lets each test's requests move the clock, see TestClock
             .WithEnvironment(FinTrackEnvironment.TestClock, "true")
@@ -142,13 +145,16 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
             .WithEnvironment(FinTrackEnvironment.OidcAllowHttp, "true")
             // Not the folder a locally run app keeps its documents in
             .WithEnvironment(FinTrackEnvironment.DocumentsPath, DocumentsFolder);
+
 #if FINTRACK_AI
+
         // A real Ollama only when models are being evaluated, see AiEvaluationTests
         builder.CreateResourceBuilder(web)
             .WithEnvironment("AI_ENABLED", "true")
             .WithEnvironment("MCP_ENABLED", "true")
             .WithEnvironment("CHAT_ENABLED", "true")
             .WithEnvironment("OLLAMA_ENDPOINT", EvaluationSettings.Endpoint ?? Ollama.Address);
+
 #endif
     }
 
@@ -165,6 +171,7 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
 
         // Seeding and asserting needs few connections, leaving the rest to the app
         NpgsqlConnectionStringBuilder connection = new(connectionString) { MaxPoolSize = TestMaxPoolSize };
+
         DbContextOptions<FinanceTrackerContext> options = new DbContextOptionsBuilder<FinanceTrackerContext>()
             .UseIdentitySchema()
             .UseNpgsql(connection.ConnectionString)
@@ -182,6 +189,7 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
 
         HttpResponseMessage response =
             await client.RegisterAsync(username, SignedInUser.DefaultPassword, CancellationToken.None);
+
         if (response.StatusCode != HttpStatusCode.Redirect)
         {
             throw new InvalidOperationException($"Registering the first user returned {response.StatusCode}");
@@ -196,6 +204,7 @@ public sealed class FinTrackAppFixture : AspireFixture<Projects.FinanceTracker_A
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+
         if (Directory.Exists(DocumentsFolder))
         {
             Directory.Delete(DocumentsFolder, recursive: true);

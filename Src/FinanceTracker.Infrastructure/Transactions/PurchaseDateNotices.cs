@@ -5,7 +5,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -47,11 +46,13 @@ public sealed class PurchaseDateNotices : ServiceBase<PurchaseDateNotices>, ISyn
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         List<BankTransaction> purchases;
         AccountsInView all;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             // The dates are encrypted, but a purchase without one has nulls, so only those with dates are read
             all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
             purchases = await context.BankTransactions.InView(all)
                 .Where(static x => x.ReturnBy != null || x.WarrantyUntil != null)
                 .AsNoTracking()
@@ -98,6 +99,7 @@ public sealed class PurchaseDateNotices : ServiceBase<PurchaseDateNotices>, ISyn
     private static string Link(string description, DateOnly boughtOn)
     {
         TransactionFilterLink link = new() { From = boughtOn, To = boughtOn, Text = description };
+
         return $"{TransactionNotices.TransactionsLink}{link.Write()}";
     }
 

@@ -29,6 +29,7 @@ internal static class TransactionOrder
         IReadOnlyList<TransactionSort> sorts, AccountsInView view, IReadOnlyDictionary<Guid, string> accountNames)
     {
         IOrderedEnumerable<ITransactionFacts>? ordered = null;
+
         foreach (TransactionSort sort in sorts)
         {
             ordered = sort.Column switch

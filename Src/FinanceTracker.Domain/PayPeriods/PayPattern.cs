@@ -21,6 +21,7 @@ public sealed record PayPattern(PayDayRule Rule, int Day)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(day, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(day, 31);
+
         return new PayPattern(PayDayRule.DayOfMonth, day);
     }
 
@@ -38,6 +39,7 @@ public sealed record PayPattern(PayDayRule Rule, int Day)
         }
 
         int day = Math.Min(Day, DateTime.DaysInMonth(year, month));
+
         return WorkingDays.OnOrBefore(new DateOnly(year, month, day));
     }
 
@@ -53,6 +55,7 @@ public sealed record PayPattern(PayDayRule Rule, int Day)
         }
 
         DateOnly next = payDay.AddMonths(1);
+
         return ExpectedFor(next.Year, next.Month) == payDay;
     }
 
@@ -64,6 +67,7 @@ public sealed record PayPattern(PayDayRule Rule, int Day)
     public static PayPattern? Fitting(IReadOnlyCollection<DateOnly> payDays)
     {
         ArgumentNullException.ThrowIfNull(payDays);
+
         if (payDays.Count == 0)
         {
             return null;
@@ -77,6 +81,7 @@ public sealed record PayPattern(PayDayRule Rule, int Day)
         for (int day = 1; day <= 31; day++)
         {
             PayPattern pattern = OnDay(day);
+
             if (payDays.All(pattern.Fits))
             {
                 return pattern;

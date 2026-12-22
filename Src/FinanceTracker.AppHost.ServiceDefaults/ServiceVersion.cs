@@ -28,6 +28,7 @@ public static class ServiceVersion
         }
 
         string version = informationalVersion.Split('+', 2)[0];
+
         return $"v{version}";
     }
 }

@@ -25,6 +25,7 @@ public class BillPriceHistoryTests
 
         // Assert
         BillPriceChange change = changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.On).IsEqualTo(new DateOnly(2026, 3, 1));

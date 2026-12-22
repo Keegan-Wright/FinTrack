@@ -4,7 +4,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// The app bar's bell and the notifications page, as someone with an unread notification uses them: the bell says
+/// The app bar's bell and the notifications page, as someone with an unread notification uses them. The bell says
 /// how many, goes to the page, reading them clears it, and the email settings are kept.
 /// </summary>
 [ParallelLimiter<UiParallelLimit>]
@@ -62,16 +62,19 @@ public class NotificationFlowTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Notifications/Settings");
         await WaitUntilLoadedAsync(page);
+
         ILocator syncFailures = page.GetByRole(AriaRole.Checkbox, new PageGetByRoleOptions
         {
             Name = "Email: A bank failing to sync", Exact = true
         });
+
         await Assertions.Expect(syncFailures.First).ToBeCheckedAsync();
 
         // Act, waiting for it to be saved, as the box unticks before that
         await page.RunAndWaitForResponseAsync(() => syncFailures.First.ClickAsync(),
             static response => response.Url.EndsWith("/notifications/settings", StringComparison.OrdinalIgnoreCase)
                                && response.Request.Method == "PUT");
+
         await Assertions.Expect(syncFailures.First).Not.ToBeCheckedAsync();
         await GoToAsync(page, "/Notifications/Settings");
         await WaitUntilLoadedAsync(page);

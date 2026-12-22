@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Places;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.Places;
@@ -21,6 +20,7 @@ internal static class PlaceBooks
         List<PlaceRename> renames = await context.PlaceRenames.AsNoTracking()
             .Where(x => people.Contains(x.UserId))
             .ToListAsync(cancellationToken);
+
         return new PlaceBook(renames);
     }
 
@@ -35,6 +35,7 @@ internal static class PlaceBooks
     {
         List<PlaceRename> renames = await context.PlaceRenames.OwnedBy(userId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         return new PlaceNamer(renames);
     }
 }

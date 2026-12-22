@@ -28,6 +28,7 @@ public static class ForwardedHeaderExtensions
                 TrustedProxies.Parse(builder.Configuration[FinTrackEnvironment.TrustedProxies]);
 
             builder.Services.PostConfigure<ForwardedHeadersOptions>(options => TrustOnly(options, proxies));
+
             return builder;
         }
     }
@@ -41,13 +42,16 @@ public static class ForwardedHeaderExtensions
     {
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
+
         if (proxies.Count == 0)
         {
             options.ForwardedHeaders = ForwardedHeaders.None;
+
             return;
         }
 
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
         foreach (IPNetwork proxy in proxies)
         {
             options.KnownIPNetworks.Add(proxy);

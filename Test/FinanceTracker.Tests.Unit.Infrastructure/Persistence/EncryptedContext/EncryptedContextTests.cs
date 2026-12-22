@@ -3,7 +3,6 @@ using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Persistence.EncryptedContext;
 
@@ -43,6 +42,7 @@ public sealed class EncryptedContextTests : UnitTestBase, IAsyncDisposable
         await using TestEncryptedContext context = Factory(_firstKey).CreateDbContext();
         TestNote note = await context.Notes.SingleAsync(x => x.Id == id, CancellationToken);
         string stored = await ReadRawTextAsync(id);
+
         using (Assert.Multiple())
         {
             await Assert.That(note.Text).IsEqualTo("Groceries");
@@ -58,6 +58,7 @@ public sealed class EncryptedContextTests : UnitTestBase, IAsyncDisposable
         Guid first = await AddNoteAsync("Groceries");
         Guid second = await AddNoteAsync("Rent");
         string secondValue = await ReadRawTextAsync(second);
+
         await using (TestEncryptedContext context = Factory(_firstKey).CreateDbContext())
         {
             await context.Database.ExecuteSqlAsync(
@@ -85,6 +86,7 @@ public sealed class EncryptedContextTests : UnitTestBase, IAsyncDisposable
         // Assert
         await using TestEncryptedContext context = Factory(_secondKey).CreateDbContext();
         TestNote note = await context.Notes.SingleAsync(x => x.Id == id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(reencrypted).IsEqualTo(1);
@@ -102,12 +104,14 @@ public sealed class EncryptedContextTests : UnitTestBase, IAsyncDisposable
         TestNote note = new() { Text = text };
         context.Notes.Add(note);
         await context.SaveChangesAsync(CancellationToken);
+
         return note.Id;
     }
 
     private async Task<string> ReadRawTextAsync(Guid id)
     {
         await using TestEncryptedContext context = Factory(_firstKey).CreateDbContext();
+
         return await context.Database
             .SqlQuery<string>($"SELECT \"Text\" AS \"Value\" FROM \"Notes\" WHERE \"Id\" = {id}")
             .SingleAsync(CancellationToken);

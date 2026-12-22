@@ -56,7 +56,6 @@
     <ProjectReference Include="..\FinanceTracker.AppHost.ServiceDefaults\FinanceTracker.AppHost.ServiceDefaults.csproj"/>
     <ProjectReference Include="..\FinanceTracker.Client\FinanceTracker.Client.csproj"/>
     <ProjectReference Include="..\FinanceTracker.Contracts\FinanceTracker.Contracts.csproj"/>
-    <ProjectReference Include="..\FinanceTracker.Infrastructure.Migrations\FinanceTracker.Infrastructure.Migrations.csproj"/>
     <ProjectReference Include="..\FinanceTracker.Infrastructure\FinanceTracker.Infrastructure.csproj"/>
     <ProjectReference Include="..\Generators\FinanceTracker.Generated.DependencyInjection\FinanceTracker.Generated.DependencyInjection\FinanceTracker.Generated.DependencyInjection.csproj" PrivateAssets="all" OutputItemType="Analyzer" ReferenceOutputAssembly="false"/>
 

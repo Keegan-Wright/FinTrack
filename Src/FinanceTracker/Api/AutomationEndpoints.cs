@@ -14,8 +14,9 @@ public static class AutomationEndpoints
     extension(RouteGroupBuilder api)
     {
         /// <summary>
-        /// <see cref="IAutomationService"/>: the background jobs at <see cref="ApiRoutes.AutomationJobs"/> and their runs at
-        /// <see cref="ApiRoutes.AutomationRuns"/>, admins only as they run for all users, and the user's own syncs.
+        /// <see cref="IAutomationService"/>: the background jobs at <see cref="ApiRoutes.AutomationJobs"/> and their
+        /// runs at <see cref="ApiRoutes.AutomationRuns"/>, admins only as they run for all users, and the user's own
+        /// syncs.
         /// </summary>
         public RouteGroupBuilder MapAutomationEndpoints()
         {

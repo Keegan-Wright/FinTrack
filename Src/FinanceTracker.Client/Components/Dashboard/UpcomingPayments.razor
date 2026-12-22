@@ -88,6 +88,7 @@
         }
 
         int days = payment.Due.DayNumber - Today.DayNumber;
+
         return days switch
         {
             < 0 => "due, not paid yet",

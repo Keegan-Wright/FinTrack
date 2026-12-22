@@ -14,7 +14,7 @@ using OpenTelemetry.Trace;
 namespace FinanceTracker.AppHost.ServiceDefaults;
 
 /// <summary>
-/// What every FinTrack service shares: service discovery, resilient HTTP clients, health checks and OpenTelemetry.
+/// What every FinTrack service shares. Service discovery, resilient HTTP clients, health checks and OpenTelemetry.
 /// </summary>
 public static class Extensions
 {
@@ -40,13 +40,13 @@ public static class Extensions
     private const string EntityFrameworkCoreMeterName = "Microsoft.EntityFrameworkCore";
 
     /// <summary>
-    /// The meter the .NET runtime publishes through since .NET 9: CPU, memory, garbage collection, the thread pool,
+    /// The meter the .NET runtime publishes through since .NET 9. CPU, memory, garbage collection, the thread pool,
     /// lock contention and exceptions, the <c>dotnet.*</c> metrics.
     /// </summary>
     private const string RuntimeMeterName = "System.Runtime";
 
     /// <summary>
-    /// The meter Polly, under the HTTP clients' resilience handlers, publishes through: retries, such as TrueLayer's
+    /// The meter Polly, under the HTTP clients' resilience handlers, publishes through. Retries, such as TrueLayer's
     /// 429s, and how long each attempt took, by pipeline.
     /// </summary>
     private const string PollyMeterName = "Polly";
@@ -149,6 +149,7 @@ public static class Extensions
                         .AddHttpClientInstrumentation(options => options.RecordException = true)
                         .AddNpgsql();
                 });
+
             builder.Services.AddSingleton<FinTrackMetrics>();
             builder.AddOpenTelemetryExporters();
         }

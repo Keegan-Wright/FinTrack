@@ -49,12 +49,14 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         CancellationToken cancellationToken = default)
     {
         List<Debt> debts = [];
+
         await foreach (Debt debt in debtsService.GetDebtsAsync(cancellationToken))
         {
             debts.Add(debt);
         }
 
         bool isNamed = !string.IsNullOrWhiteSpace(name);
+
         if (monthlyPayment is <= 0 || (monthlyPayment is not null && !isNamed))
         {
             return new ToolRefusal("monthlyPayment has to be more than 0 and needs a debt's name, so nothing was " +
@@ -74,6 +76,7 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         }
 
         DebtDetails? details = null;
+
         if (isNamed)
         {
             if (NameMatch.Find(debts, name!, static x => x.Name) is not { } named)
@@ -110,6 +113,7 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
     {
         ToolRefusal refusal = NameMatch.Refuse("debt", name, debts.Select(static x => x.Name));
         List<AccountInfo> accounts = await accountReader.GetAccountsAsync(cancellationToken);
+
         if (NameMatch.Find(accounts, name, static x => x.Name) is not { } account)
         {
             return refusal;
@@ -176,22 +180,27 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         CancellationToken cancellationToken)
     {
         DebtDetail detail = await debtsService.GetDebtAsync(debt.Id, cancellationToken);
+
         List<DebtPaymentFound> payments = detail.Payments
             .Take(MostPayments)
             .Select(x => new DebtPaymentFound(LocalDay.Of(timeProvider, x.PaidAt), x.Amount, x.AccountName,
                 x.Description))
             .ToList();
+
         List<DebtOwed> history = detail.History
             .TakeLast(MostMonths)
             .Select(static x => new DebtOwed(x.On, x.Owed))
             .ToList();
+
         DebtAtPayment? atAnotherPayment = null;
+
         if (monthlyPayment is not null || oneOffPayment is not null)
         {
             // A lump sum alone keeps the monthly payment as it is
             decimal monthly = monthlyPayment ?? debt.MonthlyPayment;
             decimal oneOff = oneOffPayment ?? 0m;
             DebtForecast forecast = await debtsService.ForecastAsync(debt.Id, monthly, oneOff, cancellationToken);
+
             atAnotherPayment = new DebtAtPayment(monthly, oneOff, forecast.PaidOffOn, forecast.Months,
                 forecast.Interest);
         }

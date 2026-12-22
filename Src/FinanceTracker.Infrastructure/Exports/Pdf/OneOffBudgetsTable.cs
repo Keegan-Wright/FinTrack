@@ -46,6 +46,7 @@ internal sealed class OneOffBudgetsTable(IReadOnlyList<OneOffBudgetsTableRow> ro
             table.Cell().TableCell().AlignMiddle().Component(new ProgressBar(share, colour));
             table.Cell().TableCell().AlignRight().Text(Money(row.Total));
             table.Cell().TableCell().AlignRight().Text(Money(row.Spent));
+
             table.Cell().TableCell().AlignRight().Text(Money(row.Left))
                 .FontColor(row.Left < 0 ? MoneyOut : TextPrimary);
         }

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
@@ -28,6 +27,7 @@ public sealed class TaxYearApiClient : ITaxYearService
     {
         using HttpResponseMessage response = await _http.GetAsync(WithYear(ApiRoutes.TaxYear, startYear),
             cancellationToken);
+
         return await ReadAsync(response, startYear, cancellationToken);
     }
 
@@ -37,6 +37,7 @@ public sealed class TaxYearApiClient : ITaxYearService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             WithYear($"{ApiRoutes.TaxYear}/allowances", startYear), change, ApiJson.Options, cancellationToken);
+
         return await ReadAsync(response, startYear, cancellationToken);
     }
 
@@ -45,11 +46,13 @@ public sealed class TaxYearApiClient : ITaxYearService
         int? startYear, CancellationToken cancellationToken)
     {
         string path = WithYear($"{ApiRoutes.TaxYear}/isa-assets/{assetId}", startYear);
+
         using HttpResponseMessage response = await _http.PutAsJsonAsync(path, change, ApiJson.Options,
             cancellationToken);
 
         // Only a tax year that's started is shown, so a 404 here is an asset that isn't theirs
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<TaxYearSummary>(cancellationToken);
     }
 
@@ -85,6 +88,7 @@ public sealed class TaxYearApiClient : ITaxYearService
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TaxYearSummary>(cancellationToken);
     }
 }

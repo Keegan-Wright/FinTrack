@@ -41,6 +41,7 @@ public class RecentSearchesTests
     {
         // Arrange
         RecentSearches recent = new(UserId);
+
         for (int search = 1; search <= RecentSearches.MostKept; search++)
         {
             recent.Remember($"search {search}");

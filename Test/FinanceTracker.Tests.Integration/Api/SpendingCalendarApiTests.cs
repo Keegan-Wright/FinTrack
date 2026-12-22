@@ -26,6 +26,7 @@ public class SpendingCalendarApiTests : IntegrationTestBase
 
         // Assert
         SpendingDay day = calendar.Days.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(day.Date).IsEqualTo(DateOnly.FromDateTime(LastMonth()));
@@ -53,17 +54,20 @@ public class SpendingCalendarApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "current-1", "TRANSACTION", "Current", "GBP")))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "current", Details("CORNER SHOP", -5m)))
             .Do(s => s.TransactionScenario.WithTransaction("cafe", "current", Details("BEAN CAFE", -4m)));
+
         return user;
     }
 
     private static DateTime LastMonth()
     {
         DateTime now = DateTime.UtcNow;
+
         return new DateTime(now.Year, now.Month, 10, 12, 0, 0, DateTimeKind.Utc).AddMonths(-1);
     }
 

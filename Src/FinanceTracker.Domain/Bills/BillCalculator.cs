@@ -36,6 +36,7 @@ public static class BillCalculator
             .ToDictionary(static x => x.Key, static x => x.ToList());
 
         List<BillPeriod> periods = [];
+
         foreach (DateOnly due in bill.DueDatesBetween(from, to))
         {
             List<BankTransaction> payments = byDue.GetValueOrDefault(due, []);

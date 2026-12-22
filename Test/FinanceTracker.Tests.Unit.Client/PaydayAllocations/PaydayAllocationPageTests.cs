@@ -1,8 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Planning;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
@@ -28,15 +27,20 @@ public class PaydayAllocationPageTests : ComponentTestBase
         Services.AddScoped<IValidator<PaydayAllocationLine>, PaydayAllocationLineValidator>();
         Services.AddScoped<IValidator<ChangePaydayLineAmount>, ChangePaydayLineAmountValidator>();
         Services.AddSingleton(_paydayAllocationService);
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
+
         _paydayAllocationService.GetChoicesAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.Choices());
+
         _paydayAllocationService.SaveAllocationAsync(Arg.Any<SavePaydayAllocation>(), Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
+
         _paydayAllocationService.TickLineAsync(Arg.Any<Guid>(), Arg.Any<TickPaydayLine>(),
                 Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
+
         _paydayAllocationService.ChangeLineAmountAsync(Arg.Any<Guid>(), Arg.Any<ChangePaydayLineAmount>(),
                 Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
@@ -77,12 +81,14 @@ public class PaydayAllocationPageTests : ComponentTestBase
         using CultureScope culture = new();
         YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
         AllocatedPaydayLine rest = allocation.Payday!.Lines[2];
+
         allocation.Payday.Lines[2] = new AllocatedPaydayLine
         {
             LineId = rest.LineId, Kind = rest.Kind, Destination = rest.Destination,
             DestinationAccountName = rest.DestinationAccountName, Asked = rest.Asked, Given = rest.Given,
             Progress = AllocationLineProgress.Seen, DoneOn = new DateOnly(2026, 11, 2)
         };
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
 
         // Act
@@ -93,6 +99,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         {
             await Assert.That(cut.Markup).Contains("Seen moving on 2 Nov");
             await Assert.That(cut.Markup).Contains("All moved");
+
             await Assert.That(cut.Find(".ft-allocation-line__tick input[type=checkbox]").HasAttribute("checked"))
                 .IsTrue();
         }
@@ -109,8 +116,10 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         Task changing = await RowMenu.StartAsync(cut, popovers, "Food", "Change this payday's amount");
         Field(dialogs, "Amount").Input("250");
+
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await changing;
 
         // Assert
@@ -124,16 +133,20 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Arrange
         YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
         AllocatedPaydayLine food = allocation.Payday!.Lines[1];
+
         allocation.Payday.Lines[1] = new AllocatedPaydayLine
         {
             LineId = food.LineId, Kind = food.Kind, Name = food.Name, Destination = food.Destination,
             Asked = 250m, Given = 250m, AmountThisMonth = 250m, Progress = food.Progress
         };
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
         List<string> amounts = cut.FindAll(".ft-allocation-line__amount")
             .Select(static x => x.TextContent).ToList();
+
         IReadOnlyList<(string Text, bool Disabled)> billsItems =
             await RowMenu.ItemsAsync(cut, popovers, "Bills due before next payday");
 
@@ -146,6 +159,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
             await Assert.That(billsItems.Select(static x => x.Text)).DoesNotContain("Use the line's own amount");
             await Assert.That(amounts[0]).DoesNotContain("this payday");
             await Assert.That(amounts[1]).Contains("this payday");
+
             await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocations.FoodLineId,
                 Arg.Is<ChangePaydayLineAmount>(static x => x.Amount == null), Arg.Any<CancellationToken>());
         }
@@ -163,15 +177,19 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Assert
         IReadOnlyList<string> names = cut.FindAll(".ft-allocation-line__name")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Payday 1 November · £2,400.00 to share out");
             await Assert.That(cut.Markup).Contains("Your pay into Current account");
+
             await Assert.That(names).IsEquivalentTo(["Bills due before next payday", "Food", "What's left"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.Markup).Contains("What's left · To Holiday saver");
             await Assert.That(cut.Markup).Contains("Budget · Stays in Current account");
             await Assert.That(cut.Markup).Contains("£1,600.00");
+
             await Assert.That(cut.Find("button[aria-label='Move Bills due before next payday up']")
                 .HasAttribute("disabled")).IsTrue();
         }
@@ -229,11 +247,14 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
             .ClickAsync(new MouseEventArgs());
+
         await ChooseAsync(dialogs, popovers, "What it's for", "Somewhere else");
         Field(dialogs, "Name").Input("Pension top-up");
         Field(dialogs, "Amount").Input("120");
+
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await adding;
 
         // Assert
@@ -261,6 +282,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         _ = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
             .ClickAsync(new MouseEventArgs());
+
         IReadOnlyList<string> offered = await OfferedAsync(dialogs, popovers, "What it's for");
 
         // Assert
@@ -278,6 +300,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         _ = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
             .ClickAsync(new MouseEventArgs());
+
         IReadOnlyList<string> offered = await OfferedAsync(dialogs, popovers, "What it's for");
 
         // Assert
@@ -290,6 +313,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.Suggested());
+
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
@@ -300,6 +324,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).DoesNotContain("A suggested start");
+
             await _paydayAllocationService.Received(1).SaveAllocationAsync(
                 Arg.Is<SavePaydayAllocation>(x =>
                     x.AccountId == YourPaydayAllocations.AccountId && x.Basis == AllocationBasis.Pay &&
@@ -314,6 +339,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.Suggested());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
@@ -321,11 +347,14 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         Task changing = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Where it comes from")
             .ClickAsync(new MouseEventArgs());
+
         await ChooseAsync(dialogs, popovers, "The account it arrives in", "Holiday saver");
         await ChooseAsync(dialogs, popovers, "What's shared out", "Money moved in from another account");
         await ChooseAsync(dialogs, popovers, "The account it's moved in from", "Current account");
+
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await changing;
 
         // Assert
@@ -342,8 +371,10 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation
         {
-            Lines = [new PaydayAllocationLine { Kind = AllocationLineKind.Budget, TargetId = YourPaydayAllocations.FoodId }]
+            Lines = [new PaydayAllocationLine { Kind = AllocationLineKind.Budget,
+                TargetId = YourPaydayAllocations.FoodId }]
         });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
@@ -352,9 +383,12 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Act
         Task usingIt = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Use this")
             .ClickAsync(new MouseEventArgs());
+
         await ChooseAsync(dialogs, popovers, "The account it arrives in", "Current account");
+
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
+
         await usingIt;
 
         // Assert
@@ -362,6 +396,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         {
             await Assert.That(before).Contains("Your pay hasn't been found yet");
             await Assert.That(before).Contains("Food");
+
             await _paydayAllocationService.Received(1).SaveAllocationAsync(
                 Arg.Is<SavePaydayAllocation>(x =>
                     x.AccountId == YourPaydayAllocations.AccountId &&
@@ -378,10 +413,12 @@ public class PaydayAllocationPageTests : ComponentTestBase
         YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
         AllocatedPayday payday = allocation.Payday!;
         AllocatedPaydayLine food = payday.Lines[1];
+
         payday.Lines[1] = new AllocatedPaydayLine
         {
             LineId = food.LineId, Kind = food.Kind, Name = food.Name, Asked = 300m, Given = 120m, ShortBy = 180m
         };
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation
         {
             IsSetUp = true, AccountId = allocation.AccountId, AccountName = allocation.AccountName,
@@ -409,10 +446,12 @@ public class PaydayAllocationPageTests : ComponentTestBase
     {
         // Arrange
         YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+
         allocation.Payday!.Lines[1] = new AllocatedPaydayLine
         {
             LineId = YourPaydayAllocations.FoodLineId, Kind = AllocationLineKind.Budget, IsMissing = true
         };
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
 
         // Act
@@ -428,6 +467,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Arrange
         _paydayAllocationService.SaveAllocationAsync(Arg.Any<SavePaydayAllocation>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new NotFoundException("gone"));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
@@ -447,13 +487,16 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.Suggested());
 
         // Act
         await cut.Find("button[aria-label='More actions']").ClickAsync(new MouseEventArgs());
+
         Task deleting = popovers.WaitForElements(".mud-popover-open .mud-menu-item")
             .Single(static x => x.TextContent.Trim() == "Delete allocation").ClickAsync(new MouseEventArgs());
+
         await RowMenu.ConfirmAsync(dialogs, "Delete");
         await deleting;
 
@@ -475,8 +518,10 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<MudPopoverProvider> popovers, string label, string item)
     {
         await OpenSelectAsync(dialogs, label);
+
         IElement option = popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 
@@ -487,6 +532,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<MudPopoverProvider> popovers, string label)
     {
         await OpenSelectAsync(dialogs, label);
+
         return popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
     }

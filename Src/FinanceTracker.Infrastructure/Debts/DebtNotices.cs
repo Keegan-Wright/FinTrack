@@ -47,6 +47,7 @@ public sealed class DebtNotices : ServiceBase<DebtNotices>, ISyncNotices
     {
         DateOnly today = _timeProvider.Today;
         List<VisibleItem<Debt>> debts;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -57,6 +58,7 @@ public sealed class DebtNotices : ServiceBase<DebtNotices>, ISyncNotices
         foreach (VisibleItem<Debt> visible in debts)
         {
             Debt debt = visible.Item;
+
             if (!debt.IsMortgage || debt.DealEndsOn is not { } dealEnds || !IsWithin(dealEnds, today))
             {
                 continue;
@@ -65,6 +67,7 @@ public sealed class DebtNotices : ServiceBase<DebtNotices>, ISyncNotices
             // The title says no amount, nor does the message
             string name = NoticeText.Named(debt.Name, visible.SharedBy);
             string title = $"{name}'s deal ends on {NoticeText.Day(dealEnds)}";
+
             await _notifier.NotifyWithAmountsAsync(NotificationKind.MortgageDealEnds,
                 $"mortgage-deal:{debt.Id:N}:{dealEnds:yyyyMMdd}", title, title,
                 "Look at new deals now, before it moves onto your lender's standard rate.", $"Debts/{debt.Id}",

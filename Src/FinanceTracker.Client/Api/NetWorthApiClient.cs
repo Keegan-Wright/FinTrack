@@ -25,7 +25,9 @@ public sealed class NetWorthApiClient : INetWorthService
     {
         using HttpResponseMessage response = await _http.GetAsync(WithFrom(ApiRoutes.NetWorth, from),
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NetWorthHistory>(cancellationToken);
     }
 

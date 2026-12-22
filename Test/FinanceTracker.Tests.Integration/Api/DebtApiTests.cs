@@ -21,15 +21,19 @@ public class DebtApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main",
                 Paid("CAR FINANCE", -100m, today.AddDays(-2))));
+
         IDebtsService service = ApiFor(user).Get<IDebtsService>();
 
         // Act
         Debt added = await service.AddDebtAsync(CarLoan(today.AddDays(-10)), CancellationToken);
+
         Transaction paid = await service.PayDebtAsync(Scenario.TransactionMappings["payment"],
             new PayDebt { DebtId = added.Id }, CancellationToken);
+
         DebtDetail read = await service.GetDebtAsync(added.Id, CancellationToken);
         DebtForecast payingMore = await service.ForecastAsync(added.Id, 300m, 0m, CancellationToken);
         SaveDebt renamed = CarLoan(today.AddDays(-10));
@@ -57,13 +61,16 @@ public class DebtApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+
         await SeedAccountAsync(user, "main")
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main",
                 Paid("CAR FINANCE", -100m, today.AddDays(-2))))
             .Do(s => s.TransactionScenario.WithTransaction("other", "main", Paid("CAFE", -4m, today.AddDays(-1))));
+
         ApiSession api = ApiFor(user);
         IDebtsService service = api.Get<IDebtsService>();
         Debt added = await service.AddDebtAsync(CarLoan(today.AddDays(-10)), CancellationToken);
+
         await service.PayDebtAsync(Scenario.TransactionMappings["payment"], new PayDebt { DebtId = added.Id },
             CancellationToken);
 
@@ -74,6 +81,7 @@ public class DebtApiTests : IntegrationTestBase
 
         // Assert
         Transaction payment = found.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(payment.Description).IsEqualTo("CAR FINANCE");
@@ -159,10 +167,12 @@ public class DebtApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
         ApiSession api = ApiFor(user);
+
         Asset home = await api.Get<IAssetsService>().AddAssetAsync(new NewAsset
         {
             Name = "Home", Kind = AssetKind.Property, Value = 250_000m, ValuedOn = today, RemindEveryMonths = null
         }, CancellationToken);
+
         SaveDebt mortgage = CarLoan(today);
         mortgage.Name = "Mortgage";
         mortgage.StartingBalance = 191_000m;
@@ -197,13 +207,16 @@ public class DebtApiTests : IntegrationTestBase
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string storedLender = await context.Database
             .SqlQueryRaw<string>("SELECT \"Lender\" AS \"Value\" FROM \"Debts\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedBalance = await context.Database
             .SqlQueryRaw<string>("SELECT \"StartingBalance\" AS \"Value\" FROM \"Debts\" WHERE \"Id\" = {0}",
                 added.Id)
             .SingleAsync(CancellationToken);
+
         DomainDebt loaded = await context.Debts.SingleAsync(x => x.Id == added.Id, CancellationToken);
 
         // Assert

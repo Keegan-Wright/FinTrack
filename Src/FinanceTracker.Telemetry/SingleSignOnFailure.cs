@@ -6,7 +6,7 @@ namespace FinanceTracker.Telemetry;
 public enum SingleSignOnFailure
 {
     /// <summary>
-    /// The sign in couldn't start: the provider refused this site, couldn't be reached, or its settings couldn't be
+    /// The sign in couldn't start. The provider refused this site, couldn't be reached, or its settings couldn't be
     /// read.
     /// </summary>
     NotStarted,

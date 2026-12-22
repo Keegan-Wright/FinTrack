@@ -24,6 +24,7 @@ public sealed class AccountScope : IAccountScope
 
         SharingSettings? settings = await context.SharingSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+
         bool justMe = settings is { IncludeShared: false };
 
         return await ResolveAsync(context, userId, onlyChangeable: false, justMe, cancellationToken);
@@ -33,6 +34,7 @@ public sealed class AccountScope : IAccountScope
     public Task<AccountsInView> ResolveAllAsync(FinanceTrackerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         return ResolveAsync(context, _currentUser.UserId, onlyChangeable: false, justMe: false, cancellationToken);
     }
 
@@ -41,6 +43,7 @@ public sealed class AccountScope : IAccountScope
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         return ResolveAsync(context, _currentUser.UserId, onlyChangeable: true, justMe: false, cancellationToken);
     }
 
@@ -99,6 +102,7 @@ public sealed class AccountScope : IAccountScope
                 }
 
                 owners[share.AccountId] = share.OwnerId;
+
                 if (share.Mode == ShareMode.AllowChanges)
                 {
                     changeable.Add(share.AccountId);
@@ -108,6 +112,7 @@ public sealed class AccountScope : IAccountScope
 
         List<Guid> ownIds = await context.BankAccounts.OwnedBy(userId).Select(static x => x.Id)
             .ToListAsync(cancellationToken);
+
         HashSet<Guid> ownHidden = ownIds.Intersect(hidden).ToHashSet();
         HashSet<Guid> ownShown = ownIds.Except(ownHidden).ToHashSet();
 
@@ -117,12 +122,14 @@ public sealed class AccountScope : IAccountScope
 
         // Another person's hidden copy filling in for an account here may move money to their private accounts
         Dictionary<Guid, Guid> othersAccounts = new(owners);
+
         foreach (JointCopies joint in filling.Where(x => x.HiddenOwner != userId))
         {
             othersAccounts[joint.HiddenId] = joint.HiddenOwner;
         }
 
         IReadOnlySet<Guid>? youAsMembers = null;
+
         if (justMe)
         {
             youAsMembers = await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken);
@@ -205,6 +212,7 @@ public sealed class AccountScope : IAccountScope
 
         List<Guid> ownerIds = shared.Values.Distinct().ToList();
         List<Guid> visibleIds = shared.Keys.ToList();
+
         List<Guid> withPrivate = await context.BankAccounts
             .Where(x => ownerIds.Contains(x.UserId) && !visibleIds.Contains(x.Id) && !hidden.Contains(x.Id))
             .Select(static x => x.UserId)

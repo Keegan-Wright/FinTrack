@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Services;
@@ -30,6 +29,7 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Rules}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Rule>(cancellationToken);
     }
 
@@ -38,7 +38,9 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Rules, rule, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Rule>(cancellationToken);
     }
 
@@ -47,7 +49,9 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/{id}", rule, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Rule>(cancellationToken);
     }
 
@@ -56,6 +60,7 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Rules}/order", order, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -63,9 +68,12 @@ public sealed class RulesApiClient : IRulesService
     public async Task<RulePreview> PreviewRuleAsync(Guid? id, SaveRule rule, CancellationToken cancellationToken)
     {
         string path = id is { } ruleId ? $"{ApiRoutes.Rules}/{ruleId}/preview" : $"{ApiRoutes.Rules}/preview";
+
         using HttpResponseMessage response = await _http.PostAsJsonAsync(path, rule, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<RulePreview>(cancellationToken);
     }
 
@@ -74,7 +82,9 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Rules}/{id}/apply", null, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<int>(cancellationToken);
     }
 
@@ -84,7 +94,9 @@ public sealed class RulesApiClient : IRulesService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Rules}/draft/{transactionId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SaveRule>(cancellationToken);
     }
 

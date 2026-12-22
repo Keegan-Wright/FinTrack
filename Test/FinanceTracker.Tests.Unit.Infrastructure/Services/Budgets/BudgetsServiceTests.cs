@@ -3,8 +3,8 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
-using FinanceTracker.Infrastructure.Budgets;
 using FinanceTracker.Infrastructure;
+using FinanceTracker.Infrastructure.Budgets;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
@@ -70,6 +70,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username)
             .Do(s => s.BudgetScenario.WithBudget("groceries", Username, userId => DomainGroceries(userId, January)));
+
         BudgetsService subject = BuildSubject(Username);
 
         // Act
@@ -80,6 +81,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(updated.MonthlyLimit).IsEqualTo(500m);
+
             await Assert.That(updated.Limits.Select(static x => (x.From, x.Amount))).IsEquivalentTo(
                 [(January.FirstDay, 400m), (March.FirstDay, 500m)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -105,6 +107,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
 
         // Assert
         BudgetStatus groceries = overview.Budgets.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(overview.IsCurrent).IsTrue();
@@ -117,7 +120,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetMonthAsync_PaidOnTheLastWorkingDay_RunsFromPayToPay()
     {
-        // Arrange: paid Friday 27 Feb, so March runs to the day before the next pay on Tuesday 31 March
+        // Arrange, paid Friday 27 Feb, so March runs to the day before the next pay on Tuesday 31 March
         await SeedAsync(Username)
             .Do(s => s.BudgetScenario.WithBudget("groceries", Username, userId => DomainGroceries(userId, February)))
             .Do(s => s.TransactionScenario.WithTransaction("after-pay", "main",
@@ -126,6 +129,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("before-pay", "main",
                 Spend(-20m, new DateTime(2026, 2, 26, 12, 0, 0))))
             .Do(s => s.TransactionScenario.WithCustomClassification("before-pay", "shopping"));
+
         await Scenario.Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "main",
             new DateOnly(2026, 1, 30), new DateOnly(2026, 2, 27)));
 
@@ -162,6 +166,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
 
         // Assert
         BudgetStatus groceries = overview.Budgets.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(overview.IsCurrent).IsFalse();
@@ -192,6 +197,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.BudgetScenario.WithBudget("travel", Username, userId => Named(userId, "Travel")))
             .Do(s => s.BudgetScenario.WithBudget("food", Username, userId => Named(userId, "Food")));
+
         await SeedAsync(OtherUsername, "theirs")
             .Do(s => s.BudgetScenario.WithBudget("theirs", OtherUsername));
 
@@ -209,6 +215,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await SeedAsync(OtherUsername, "theirs")
             .Do(s => s.BudgetScenario.WithBudget("theirs", OtherUsername));
 
@@ -303,12 +310,15 @@ public class BudgetsServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithAccount("spending", $"{Username}-bank"))
             .Do(s => s.TransactionScenario.WithTransaction("move", "main",
                 Spend(-200m, new DateTime(2026, 3, 5, 12, 0, 0))));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Guid moveId = Scenario.TransactionMappings["move"];
             BankTransaction move = await context.BankTransactions.SingleAsync(x => x.Id == moveId, CancellationToken);
+
             move.DecideTransfer(TransferInfo.Matched(TransferReason.OwnAccountReference, null,
                 Scenario.AccountMappings["spending"], Now));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -351,8 +361,10 @@ public class BudgetsServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.BankAccountScenario.WithAccount("old", $"{Username}-bank"))
             .Do(s => s.BudgetScenario.WithBudget("both", Username, userId =>
-                new DomainBudget(userId, "Both", [], [Scenario.AccountMappings["main"], Scenario.AccountMappings["old"]],
+                new DomainBudget(userId, "Both", [],
+                    [Scenario.AccountMappings["main"], Scenario.AccountMappings["old"]],
                     1500m, March, DomainRolloverMode.None)));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Guid oldId = Scenario.AccountMappings["old"];
@@ -401,6 +413,7 @@ public class BudgetsServiceTests : InfrastructureTestBase
     {
         DomainBudget budget = new BudgetFaker(userId).Generate();
         budget.Rename(name);
+
         return budget;
     }
 

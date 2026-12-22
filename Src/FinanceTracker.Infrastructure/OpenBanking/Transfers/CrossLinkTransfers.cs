@@ -24,9 +24,11 @@ internal static class CrossLinkTransfers
         CancellationToken cancellationToken)
     {
         List<Guid> both = [first, second];
+
         Dictionary<Guid, BankAccount> accounts = await context.BankAccounts.AsNoTracking()
             .Where(x => both.Contains(x.UserId))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
+
         List<Guid> accountIds = accounts.Keys.ToList();
 
         List<BankTransaction> paired = await context.BankTransactions
@@ -35,6 +37,7 @@ internal static class CrossLinkTransfers
             .ToListAsync(cancellationToken);
 
         TransferGroup group = await TransferGroup.ForAsync(context, first, cancellationToken);
+
         foreach (BankTransaction transaction in paired)
         {
             if (!IsUnpairable(transaction, accounts, group))

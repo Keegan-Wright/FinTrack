@@ -29,6 +29,7 @@ public class InflationWordingTests
         {
             Name = "Phone", Frequency = BillFrequency.Monthly, Before = 10.99m, Now = 12.99m
         };
+
         InflationBill varies = new()
         {
             Name = "Energy", Frequency = BillFrequency.Quarterly, Before = 92m, Now = 104m, VariesWithUse = true
@@ -38,6 +39,7 @@ public class InflationWordingTests
         using (Assert.Multiple())
         {
             await Assert.That(InflationWording.Prices(steady)).IsEqualTo("£10.99 to £12.99 a month");
+
             await Assert.That(InflationWording.Prices(varies))
                 .IsEqualTo("About £92.00 to £104.00 a quarter, varies with use");
         }
@@ -71,8 +73,10 @@ public class InflationWordingTests
         {
             await Assert.That(InflationWording.InReview(null)).IsNull();
             await Assert.That(InflationWording.InReview(new ReviewInflation())).IsNull();
+
             await Assert.That(InflationWording.InReview(both))
                 .IsEqualTo("Your bills cost 4.2% more than a year earlier, and a visit to your usual places 1% less");
+
             await Assert.That(InflationWording.InReview(new ReviewInflation { PlacesPercent = 0m }))
                 .IsEqualTo("A visit to your usual places cost the same as a year earlier");
         }

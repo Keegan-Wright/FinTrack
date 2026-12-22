@@ -16,6 +16,7 @@ public class BudgetToolsTests : AiToolTestBase
         Guid budgetId = Guid.NewGuid();
         Guid tag = Guid.NewGuid();
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
+
         budgets.GetMonthAsync(2026, 5, Arg.Any<CancellationToken>()).Returns(new BudgetMonthOverview
         {
             Month = new DateOnly(2026, 5, 1),
@@ -33,6 +34,7 @@ public class BudgetToolsTests : AiToolTestBase
                 }
             ]
         });
+
         budgets.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new Budget
@@ -44,9 +46,12 @@ public class BudgetToolsTests : AiToolTestBase
                 RolloverMode = RolloverMode.CarryUnderspend
             }
         }.ToAsyncEnumerable());
+
         IClassificationService tags = Substitute.For<IClassificationService>();
+
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { new Classification { ClassificationId = tag, Tag = "Groceries" } }.ToAsyncEnumerable());
+
         Services.AddSingleton(budgets);
         Services.AddSingleton(tags);
 
@@ -73,6 +78,7 @@ public class BudgetToolsTests : AiToolTestBase
         Guid tag = Guid.NewGuid();
         DateOnly startsOn = new(2026, 6, 1);
         IBudgetsService budgets = Substitute.For<IBudgetsService>();
+
         budgets.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new OneOffBudgetStatus
@@ -88,6 +94,7 @@ public class BudgetToolsTests : AiToolTestBase
                 SavingsGoalId = Guid.NewGuid(), SavingsGoalName = "Garden fund", Saved = 150m, SetAsidePerMonth = 150m
             }
         ]);
+
         budgets.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             new Budget
@@ -96,9 +103,12 @@ public class BudgetToolsTests : AiToolTestBase
                 OneOff = new OneOffBudget { StartsOn = startsOn, Total = 1500m, KeepsOutOfMonthly = true }
             }
         }.ToAsyncEnumerable());
+
         IClassificationService tags = Substitute.For<IClassificationService>();
+
         tags.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { new Classification { ClassificationId = tag, Tag = "Holiday" } }.ToAsyncEnumerable());
+
         Services.AddSingleton(budgets);
         Services.AddSingleton(tags);
 
@@ -108,6 +118,7 @@ public class BudgetToolsTests : AiToolTestBase
         // Assert
         JsonElement running = result.GetProperty("budgets")[0];
         JsonElement upcoming = result.GetProperty("budgets")[1];
+
         using (Assert.Multiple())
         {
             await Assert.That(result.GetProperty("link").GetString()).IsEqualTo("/Budgets");

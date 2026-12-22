@@ -26,6 +26,7 @@ internal static class SharedChosenItems
     {
         ArgumentNullException.ThrowIfNull(context);
         List<T> own = await items.Where(x => x.UserId == userId).AsNoTracking().ToListAsync(cancellationToken);
+
         var chosen = await (
                 from share in context.ChosenSharesWith(userId, itemType)
                 join item in items on share.ItemId equals item.Id
@@ -82,9 +83,11 @@ internal static class SharedChosenItems
         Dictionary<Guid, VisibleItem<T>> byId = chosen.ToDictionary(static x => x.Item.Id);
         List<Guid> ownerIds = following.Select(static x => x.UserId).Distinct().ToList();
         Dictionary<Guid, string> names = await OwnerNamesAsync(context, ownerIds, cancellationToken);
+
         foreach (T item in following)
         {
             bool canChange = view.ChangeableAccountIds.Contains(accountOf(item));
+
             if (byId.TryGetValue(item.Id, out VisibleItem<T>? already))
             {
                 canChange |= already.CanChange;
@@ -106,6 +109,7 @@ internal static class SharedChosenItems
         IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         return await context.Users.AsNoTracking()
             .Where(x => ownerIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => $"{x.FirstName} {x.LastName}".Trim(), cancellationToken);
@@ -124,6 +128,7 @@ internal static class SharedChosenItems
         Guid itemId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         return (
                 from share in context.Shares
                 join link in context.UserLinks on share.LinkId equals link.Id

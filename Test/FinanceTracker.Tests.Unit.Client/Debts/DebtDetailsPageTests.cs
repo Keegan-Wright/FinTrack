@@ -1,15 +1,14 @@
 using AngleSharp.Dom;
 using Bunit;
-using DebtDetailsPage = FinanceTracker.Client.Pages.DebtDetails;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using NSubstitute.ExceptionExtensions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using DebtDetailsPage = FinanceTracker.Client.Pages.Money.DebtDetails;
 
 namespace FinanceTracker.Tests.Unit.Client.Debts;
 
@@ -28,12 +27,15 @@ public class DebtDetailsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         ITransactionsService transactionsService = Substitute.For<ITransactionsService>();
+
         transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
 
         Services.AddSingleton(_debtsService);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<FinanceTracker.Contracts.Assets.Asset>());
+
         Services.AddSingleton(_assetsService);
         Services.AddSingleton(transactionsService);
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
@@ -44,6 +46,7 @@ public class DebtDetailsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Detail(new DebtPaymentItem
         {
             TransactionId = Guid.NewGuid(), Description = "CAR FINANCE", AccountName = "Current", Amount = 100m,
@@ -99,8 +102,10 @@ public class DebtDetailsPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Detail();
+
         _debtsService.ForecastAsync(_debt.Id, 300m, 0m, Arg.Any<CancellationToken>())
             .Returns(DebtTextTests.Paying(3, new DateOnly(2027, 2, 2), interest: 12m));
+
         IRenderedComponent<DebtDetailsPage> cut = RenderPage();
 
         // Act
@@ -117,9 +122,12 @@ public class DebtDetailsPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         Detail();
+
         _debtsService.ForecastAsync(_debt.Id, 300m, 500m, Arg.Any<CancellationToken>())
             .Returns(DebtTextTests.Paying(2, new DateOnly(2027, 1, 2)));
+
         IRenderedComponent<DebtDetailsPage> cut = RenderPage();
+
         await cut.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "And once now")
             .QuerySelector("input")!
@@ -149,6 +157,7 @@ public class DebtDetailsPageTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Deal ends 31 Jan 2027");
             await Assert.That(cut.Markup).Contains("Its deal ends soon");
             await Assert.That(cut.Markup).Contains("76.4% of Home's £250,000.00");
+
             await Assert.That(cut.Markup)
                 .Contains("Pay off £3,500.00 more to reach 75%, which can mean a better rate");
         }
@@ -187,6 +196,7 @@ public class DebtDetailsPageTests : ComponentTestBase
         using CultureScope culture = new();
         Detail();
         IRenderedComponent<DebtDetailsPage> cut = RenderPage();
+
         Detail(new DebtPaymentItem
         {
             TransactionId = Guid.NewGuid(), Description = "CAR FINANCE", AccountName = "Current", Amount = 100m,
@@ -217,6 +227,7 @@ public class DebtDetailsPageTests : ComponentTestBase
     {
         _debtsService.GetDebtAsync(mortgage.Id, Arg.Any<CancellationToken>())
             .Returns(new DebtDetail { Debt = mortgage });
+
         return Render<DebtDetailsPage>(p => p
             .Add(x => x.Id, mortgage.Id)
             .AddCascadingValue(_applicationState));

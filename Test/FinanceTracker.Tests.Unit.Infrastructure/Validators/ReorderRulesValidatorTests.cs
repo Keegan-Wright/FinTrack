@@ -28,6 +28,7 @@ public class ReorderRulesValidatorTests : UnitTestBase
 
         // Act
         ValidationResult empty = await _subject.ValidateAsync(new ReorderRules(), CancellationToken);
+
         ValidationResult twice = await _subject.ValidateAsync(new ReorderRules { RuleIds = [ruleId, ruleId] },
             CancellationToken);
 

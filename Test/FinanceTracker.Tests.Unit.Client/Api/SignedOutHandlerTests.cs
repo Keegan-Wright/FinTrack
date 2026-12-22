@@ -21,6 +21,7 @@ public class SignedOutHandlerTests : ComponentTestBase
 
         // Act
         Task<HttpResponseMessage> sending = client.GetAsync(new Uri("api/bills", UriKind.Relative), leaving.Token);
+
         using (CancellationTokenSource timeout = new(TestTimeouts.Wait))
         {
             while (Navigation.History.Count < 2)
@@ -31,6 +32,7 @@ public class SignedOutHandlerTests : ComponentTestBase
 
         // Assert, on its way to sign in, the call left waiting until the page goes
         NavigationHistory last = Navigation.History.First();
+
         using (Assert.Multiple())
         {
             await Assert.That(last.Uri)
@@ -40,6 +42,7 @@ public class SignedOutHandlerTests : ComponentTestBase
         }
 
         await leaving.CancelAsync();
+
         await Assert.ThrowsAsync<TaskCanceledException>(() => sending);
     }
 

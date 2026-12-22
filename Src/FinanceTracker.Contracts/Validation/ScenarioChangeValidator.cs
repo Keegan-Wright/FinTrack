@@ -32,14 +32,17 @@ public class ScenarioChangeValidator : AbstractValidator<ScenarioChange>
 
         RuleFor(x => x.TargetId).NotEmpty().WithMessage("Choose a bill")
             .When(static x => x.Kind == ScenarioChangeKind.CancelBill);
+
         RuleFor(x => x.TargetId).NotEmpty().WithMessage("Choose a savings goal")
             .When(static x => x.Kind == ScenarioChangeKind.MoreToGoal);
+
         RuleFor(x => x.TargetId).NotEmpty().WithMessage("Choose a debt")
             .When(static x => x.Kind == ScenarioChangeKind.MoreToDebt);
 
         RuleFor(x => x.Amount).GreaterThan(0).WithMessage("An amount must be more than 0")
             .When(static x => x.Kind is ScenarioChangeKind.MoreToGoal or ScenarioChangeKind.MoreToDebt
                 or ScenarioChangeKind.OneOffSpend or ScenarioChangeKind.NewBill or ScenarioChangeKind.TakeLoan);
+
         RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).WithMessage("Pay must be 0 or more")
             .When(static x => x.Kind == ScenarioChangeKind.ChangePay);
 

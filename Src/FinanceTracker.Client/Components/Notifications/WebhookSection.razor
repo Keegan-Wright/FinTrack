@@ -4,7 +4,7 @@
 @using FinanceTracker.Contracts.Notifications
 @using FluentValidation
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject IValidator<SetWebhook> Validator
 @inject ISnackbar Snackbar
@@ -40,7 +40,8 @@
                               Variant="Variant.Outlined" Margin="Margin.Dense"
                               InputType="@(_showSecret ? InputType.Text : InputType.Password)"
                               Adornment="Adornment.End"
-                              AdornmentIcon="@(_showSecret ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              AdornmentIcon="@(_showSecret ? Icons.Material.Outlined.VisibilityOff
+                                                           : Icons.Material.Outlined.Visibility)"
                               AdornmentAriaLabel="@(_showSecret ? "Hide the secret" : "Show the secret")"
                               OnAdornmentClick="@(() => _showSecret = !_showSecret)" Class="ft-webhook__url"/>
                 <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ReplaceSecretAsync">New secret
@@ -85,12 +86,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private readonly SetWebhook _model = new();
     private MudForm _form = null!;
     private string? _shownUrl;
@@ -125,6 +120,7 @@
     {
         _refusal = null;
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
@@ -132,7 +128,7 @@
 
         await RunAsync("Saving", "Couldn't save the webhook, try again", async () =>
         {
-            WebhookChange change = await NotificationsService.SetWebhookAsync(_model, _cts.Token);
+            WebhookChange change = await NotificationsService.SetWebhookAsync(_model, ComponentCancellation);
             if (change.Settings is null)
             {
                 _refusal = change.Refusal;
@@ -152,6 +148,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Remove the webhook?",
             "Notifications stop being posted to it, and its secret is forgotten.", yesText: "Remove",
             cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -159,7 +156,7 @@
 
         await RunAsync("Removing", "Couldn't remove the webhook, try again", async () =>
         {
-            await ChangeSettingsAsync(await NotificationsService.RemoveWebhookAsync(_cts.Token));
+            await ChangeSettingsAsync(await NotificationsService.RemoveWebhookAsync(ComponentCancellation));
             Snackbar.Add("Webhook removed", Severity.Success);
         });
     }
@@ -172,6 +169,7 @@
         bool? confirmed = await DialogService.ShowMessageBoxAsync("Make a new secret?",
             "Posts are signed with the new one straight away, so whatever receives them needs it too.",
             yesText: "Make a new secret", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
@@ -179,7 +177,7 @@
 
         await RunAsync("Making a new secret", "Couldn't make a new secret, try again", async () =>
         {
-            if (await NotificationsService.ReplaceWebhookSecretAsync(_cts.Token) is { } settings)
+            if (await NotificationsService.ReplaceWebhookSecretAsync(ComponentCancellation) is { } settings)
             {
                 _showSecret = true;
                 await ChangeSettingsAsync(settings);
@@ -195,7 +193,7 @@
     {
         await RunAsync("Sending a test post", "Couldn't send the test post, try again", async () =>
         {
-            NotificationSettings? settings = await NotificationsService.SendTestWebhookAsync(_cts.Token);
+            NotificationSettings? settings = await NotificationsService.SendTestWebhookAsync(ComponentCancellation);
             if (settings is null)
             {
                 return;
@@ -232,11 +230,12 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add(failed, Severity.Error);
         }
@@ -244,13 +243,6 @@
         {
             ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

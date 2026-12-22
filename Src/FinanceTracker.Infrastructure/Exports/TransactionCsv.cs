@@ -34,8 +34,10 @@ public static class TransactionCsv
         ArgumentNullException.ThrowIfNull(transactions);
 
         await using CsvWriter writer = CsvWriter.Create(destination, Options, leaveOpen: true);
+
         await writer.WriteRecordsAsync(transactions.Select(x => TransactionCsvRow.From(x, timeZone)),
             cancellationToken);
+
         await writer.FlushAsync(cancellationToken);
     }
 }

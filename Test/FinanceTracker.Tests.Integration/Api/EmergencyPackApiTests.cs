@@ -67,7 +67,8 @@ public class EmergencyPackApiTests : IntegrationTestBase
         using MemoryStream download = new();
 
         // Act
-        await service.WriteEmergencyPackAsync(new ExportEmergencyPack { Password = password, ConfirmPassword = password },
+        await service.WriteEmergencyPackAsync(new ExportEmergencyPack { Password = password,
+            ConfirmPassword = password },
             download, CancellationToken);
 
         EmergencyPack read = await service.GetEmergencyPackAsync(CancellationToken);

@@ -30,6 +30,7 @@ public sealed class SpanRecorder : IDisposable
                 }
             }
         };
+
         ActivitySource.AddActivityListener(_listener);
     }
 
@@ -47,6 +48,7 @@ public sealed class SpanRecorder : IDisposable
     {
         Root = TestSource.StartActivity("root")!;
         _traceId = Root.TraceId;
+
         return Root;
     }
 

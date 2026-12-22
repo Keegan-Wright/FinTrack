@@ -34,6 +34,7 @@ public class PaydayAllocationApiTests : IntegrationTestBase
                 new PaydayAllocationLine { Kind = AllocationLineKind.Remainder }
             ]
         }, CancellationToken);
+
         YourPaydayAllocation read = await service.GetAllocationAsync(CancellationToken);
         PaydayAllocationChoices choices = await service.GetChoicesAsync(CancellationToken);
         bool deleted = await service.DeleteAllocationAsync(CancellationToken);
@@ -46,8 +47,10 @@ public class PaydayAllocationApiTests : IntegrationTestBase
             await Assert.That(saved.IsSetUp).IsTrue();
             await Assert.That(read.Lines.Select(static x => x.Id)).IsEquivalentTo(saved.Lines.Select(static x => x.Id));
             await Assert.That(read.Lines[0].Name).IsEqualTo("Pension top-up");
+
             await Assert.That(read.Payday!.Lines.Select(static x => x.Given)).IsEquivalentTo([50m, 950m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(choices.Accounts.Select(static x => x.Id)).IsEquivalentTo([accountId]);
             await Assert.That(deleted).IsTrue();
             await Assert.That(deletedAgain).IsFalse();
@@ -62,6 +65,7 @@ public class PaydayAllocationApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         await SeedAccountAsync(user, "main");
         IPaydayAllocationService service = ApiFor(user).Get<IPaydayAllocationService>();
+
         YourPaydayAllocation saved = await service.SaveAllocationAsync(new SavePaydayAllocation
         {
             AccountId = Scenario.AccountMappings["main"],
@@ -77,15 +81,18 @@ public class PaydayAllocationApiTests : IntegrationTestBase
                 new PaydayAllocationLine { Kind = AllocationLineKind.Remainder }
             ]
         }, CancellationToken);
+
         Guid rentId = saved.Lines[0].Id;
 
         // Act
         await service.TickLineAsync(rentId, new TickPaydayLine { IsDone = true }, CancellationToken);
+
         YourPaydayAllocation changed = await service.ChangeLineAmountAsync(rentId,
             new ChangePaydayLineAmount { Amount = 600m }, CancellationToken);
 
         // Assert
         AllocatedPaydayLine rent = changed.Payday!.Lines[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(rent.Progress).IsEqualTo(AllocationLineProgress.ByHand);
@@ -110,6 +117,7 @@ public class PaydayAllocationApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+
             await Assert.That(() => service.TickLineAsync(Guid.NewGuid(), new TickPaydayLine { IsDone = true },
                 CancellationToken)).Throws<NotFoundException>();
         }

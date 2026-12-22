@@ -1,0 +1,58 @@
+@* Moves the user's own bank connections' consent to ending soon or ended on the Debug page, keeping the real end dates
+   in this browser to put back (IOpenBankingService) *@
+@using FinanceTracker.Contracts.OpenBanking
+@using Severity = MudBlazor.Severity
+@inherits ServiceComponent
+@inject IOpenBankingService OpenBankingService
+@inject IJSRuntime JsRuntime
+@inject TimeProvider TimeProvider
+@inject ISnackbar Snackbar
+
+<Section Title="Bank access" Caption="A connection's access ending soon or ended, for the renew banner and warnings">
+    <ChildContent>
+        <div class="ft-stack">
+            <MudText Typo="Typo.body2">
+                Ending soon moves the end to @EndingSoonDays days from now, ended to a day ago. The real end dates are
+                kept in this browser, put them back from here before syncing again or clearing its storage.
+            </MudText>
+            @if (_connections is null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Loading your connections.</MudText>
+            }
+            else if (_connections.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">You have no bank connections.</MudText>
+            }
+            else
+            {
+                <ul class="consent-states">
+                    @foreach (BankConnectionSummary connection in _connections)
+                    {
+                        <li class="consent-states__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body1">@connection.Name</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@StateText(connection)</MudText>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           OnClick="@(() => MoveAsync(connection, TimeSpan.FromDays(EndingSoonDays)))">
+                                    Ending soon
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           OnClick="@(() => MoveAsync(connection, TimeSpan.FromDays(-1)))">
+                                    Ended
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Outlined.Undo"
+                                           Disabled="@(!_kept.ContainsKey(connection.ConnectionId))"
+                                           OnClick="@(() => PutBackAsync(connection))">
+                                    Put back
+                                </MudButton>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </ChildContent>
+</Section>

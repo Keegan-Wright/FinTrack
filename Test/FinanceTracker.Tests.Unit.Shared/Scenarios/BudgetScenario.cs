@@ -25,6 +25,7 @@ public sealed class BudgetScenario : ScenarioBuilder
         Budget budget = build is null ? new BudgetFaker(userId).Generate() : build(userId);
 
         Scenario.BudgetMappings.Add(budgetName, budget.Id);
+
         return PersistAsync(context => context.Budgets.Add(budget));
     }
 }

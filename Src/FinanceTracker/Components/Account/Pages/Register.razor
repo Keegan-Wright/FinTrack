@@ -26,7 +26,7 @@
 @if (identityErrors != null)
 {
     <MudAlert Severity="MudBlazor.Severity.Error" Variant="Variant.Text" Dense="true" Class="mb-4">
-        @foreach (var error in identityErrors)
+        @foreach (IdentityError error in identityErrors)
         {
             <div>@error.Description</div>
         }
@@ -40,29 +40,35 @@
         <div class="ft-register-names">
             <MudStaticTextField For="@(() => RegisterRequest.FirstName)" @bind-Value="RegisterRequest.FirstName"
                                 Label="First name" Variant="Variant.Outlined"
-                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "given-name" }, { "aria-required", "true" } })"/>
+                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "given-name" },
+                                                                                    { "aria-required", "true" } })"/>
             <MudStaticTextField For="@(() => RegisterRequest.LastName)" @bind-Value="RegisterRequest.LastName"
                                 Label="Last name" Variant="Variant.Outlined"
-                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "family-name" }, { "aria-required", "true" } })"/>
+                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "family-name" },
+                                                                                    { "aria-required", "true" } })"/>
         </div>
         <MudStaticTextField For="@(() => RegisterRequest.Username)" @bind-Value="RegisterRequest.Username"
                             Label="Username" Variant="Variant.Outlined"
-                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "username" }, { "aria-required", "true" } })"/>
+                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "username" },
+                                                                                { "aria-required", "true" } })"/>
         <MudStaticTextField For="@(() => RegisterRequest.Email)" @bind-Value="RegisterRequest.Email"
                             Label="Email" Placeholder="name@example.com" InputType="InputType.Email"
                             Variant="Variant.Outlined"
-                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "email" }, { "aria-required", "true" } })"/>
+                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "email" },
+                                                                                { "aria-required", "true" } })"/>
         <MudStaticTextField For="@(() => RegisterRequest.Password)" @bind-Value="RegisterRequest.Password"
                             Label="Password" InputType="InputType.Password" Variant="Variant.Outlined"
                             HelperText="@PasswordRules.Hint"
                             Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.Visibility"
                             AdornmentToggledIcon="@Icons.Material.Outlined.VisibilityOff"
                             AdornmentClickFunction="ftTogglePassword" AdornmentAriaLabel="Show password"
-                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "new-password" }, { "aria-required", "true" } })"/>
+                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "new-password" },
+                                                                                { "aria-required", "true" } })"/>
         <MudStaticTextField For="@(() => RegisterRequest.ConfirmPassword)"
                             @bind-Value="RegisterRequest.ConfirmPassword"
                             Label="Confirm password" InputType="InputType.Password" Variant="Variant.Outlined"
-                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "new-password" }, { "aria-required", "true" } })"/>
+                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "new-password" },
+                                                                                { "aria-required", "true" } })"/>
         <MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
                          FormAction="FormAction.Submit">Create account
         </MudStaticButton>
@@ -72,7 +78,8 @@
 <AuthFooter>
     Already have an account?
     <MudLink
-        Href="@(NavigationManager.GetUriWithQueryParameters("Account/Login", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
+        Href="@(NavigationManager.GetUriWithQueryParameters("Account/Login",
+            new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
         Sign in
     </MudLink>
 </AuthFooter>
@@ -114,21 +121,24 @@
     /// <param name="editContext">The form's edit context.</param>
     private async Task RegisterUser(EditContext editContext)
     {
-        var validationResult = await Validator.ValidateAsync(RegisterRequest);
+        FluentValidation.Results.ValidationResult validationResult = await Validator.ValidateAsync(RegisterRequest);
+
         if (!validationResult.IsValid)
+
             return;
 
-        var user = new FinanceTrackerUser(RegisterRequest.FirstName!, RegisterRequest.LastName!,
+        FinanceTrackerUser user = new(RegisterRequest.FirstName!, RegisterRequest.LastName!,
             RegisterRequest.Email!, RegisterRequest.Username!);
 
         await UserStore.SetUserNameAsync(user, RegisterRequest.Username, CancellationToken.None);
 
-        var result = await UserManager.CreateAsync(user, RegisterRequest.Password!);
+        IdentityResult result = await UserManager.CreateAsync(user, RegisterRequest.Password!);
 
 
         if (!result.Succeeded)
         {
             identityErrors = result.Errors;
+
             return;
         }
 

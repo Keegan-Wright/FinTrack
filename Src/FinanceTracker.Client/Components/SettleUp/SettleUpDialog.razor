@@ -79,12 +79,14 @@
     protected override void OnInitialized()
     {
         SettlementDirection direction = SettlementDirection.TheyPaid;
+
         if (Person.Balance < 0 && !Person.IsLinked)
         {
             direction = SettlementDirection.YouPaid;
         }
 
         decimal? amount = null;
+
         if (Person.Balance != 0)
         {
             amount = Math.Abs(Person.Balance);
@@ -118,6 +120,7 @@
 
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);
+
         if (!_form.IsValid || !result.IsValid)
         {
             return null;

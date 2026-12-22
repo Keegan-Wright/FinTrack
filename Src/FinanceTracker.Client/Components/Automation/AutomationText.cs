@@ -17,6 +17,7 @@ public static class AutomationText
     public static string JobName(string function)
     {
         string name = function.EndsWith("Async", StringComparison.Ordinal) ? function[..^"Async".Length] : function;
+
         if (name.Length == 0)
         {
             return function;
@@ -24,6 +25,7 @@ public static class AutomationText
 
         StringBuilder words = new(name.Length + 8);
         words.Append(name[0]);
+
         for (int i = 1; i < name.Length; i++)
         {
             if (char.IsUpper(name[i]))
@@ -172,6 +174,7 @@ public static class AutomationText
         }
 
         string when = When(run.StartedAt.Value);
+
         if (run.Duration is null)
         {
             return when;

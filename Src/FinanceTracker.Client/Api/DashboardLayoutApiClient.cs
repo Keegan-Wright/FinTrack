@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Dashboard;
 using FinanceTracker.Contracts.Services;
@@ -30,7 +29,9 @@ public sealed class DashboardLayoutApiClient : IDashboardLayoutService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(ApiRoutes.DashboardLayout, layout,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<DashboardCards>(cancellationToken);
     }
 

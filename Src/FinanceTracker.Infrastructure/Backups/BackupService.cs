@@ -46,6 +46,7 @@ public sealed class BackupService : IBackupService
     {
         BackupSettingsSummary? settings = null;
         bool rejected = false;
+
         try
         {
             settings = await _backupSettingsService.GetSummaryAsync(cancellationToken);
@@ -95,6 +96,7 @@ public sealed class BackupService : IBackupService
     public async Task BackUpNowAsync(CancellationToken cancellationToken)
     {
         BackupSettingsSummary? settings;
+
         try
         {
             settings = await _backupSettingsService.GetSummaryAsync(cancellationToken);
@@ -164,6 +166,7 @@ public sealed class BackupService : IBackupService
         IScheduler scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
         ITrigger? trigger = await scheduler.GetTrigger(JobSchedules.KeyFor(JobNames.Backup), cancellationToken);
         DateTimeOffset? next = trigger?.NextFireTimeUtc;
+
         if (next is null)
         {
             return null;

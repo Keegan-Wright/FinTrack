@@ -16,6 +16,7 @@ public sealed class ScriptedChatClient(params ChatResponse[] responses) : IChatC
         CancellationToken cancellationToken = default)
     {
         Requests.Add(messages.ToList());
+
         return Task.FromResult(_responses.Dequeue());
     }
 

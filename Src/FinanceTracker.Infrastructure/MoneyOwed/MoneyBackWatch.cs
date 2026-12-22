@@ -1,6 +1,5 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.MoneyOwed;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
@@ -26,6 +25,7 @@ internal static class MoneyBackWatch
     {
         List<ExpectedMoney> all = await context.ExpectedMoney.OwnedBy(userId).ToListAsync(cancellationToken);
         List<ExpectedMoney> waiting = all.Where(static x => !x.IsBack).ToList();
+
         if (waiting.Count == 0)
         {
             return [];
@@ -76,11 +76,13 @@ internal static class MoneyBackWatch
     /// <param name="userId">The user.</param>
     /// <param name="from">The first day wanted, where the user is.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public static async Task<List<TransactionFacts>> ReadTransactionsFromAsync(FinanceTrackerContext context, Guid userId,
+    public static async Task<List<TransactionFacts>> ReadTransactionsFromAsync(FinanceTrackerContext context,
+        Guid userId,
         DateOnly from, CancellationToken cancellationToken)
     {
         DateTime fromUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
         AccountsInView view = await AccountScope.ResolveAllForAsync(context, userId, cancellationToken);
+
         return await TransactionFacts
             .Read(context.BankTransactions.InView(view)
                 .WhereEncryptedDayWithin(x => x.OccurredAt, fromUtc, null, context))

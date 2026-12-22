@@ -64,18 +64,22 @@ public abstract class AiChatTestBase : AiServiceTestBase
     protected AiChatService Chat()
     {
         IDebtsService debts = Substitute.For<IDebtsService>();
+
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
             new[] { new Debt { Name = "Car loan", Owed = 4200m, Forecast = new DebtForecast() } }.ToAsyncEnumerable());
+
         ServiceCollection services = new();
         services.AddSingleton(debts);
         services.AddSingleton(Substitute.For<IAccountReader>());
         services.AddSingleton<TimeProvider>(_time);
+
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [PageLinks.PublicUrlVariable] = "https://fintrack.example.test"
             })
             .Build());
+
         services.AddSingleton<PageLinks>();
 
         return new AiChatService(CurrentUser, Ai(), new AiModelService(CurrentUser, ContextFactory, Provider),
@@ -89,6 +93,7 @@ public abstract class AiChatTestBase : AiServiceTestBase
     protected async Task<List<AiChatUpdate>> AskAsync(AskAi ask, params object[][] rounds)
     {
         Provider.Client = new StreamingChatClient(rounds);
+
         return await Chat().AskAsync(ask, CancellationToken).ToListAsync(CancellationToken);
     }
 
@@ -98,6 +103,7 @@ public abstract class AiChatTestBase : AiServiceTestBase
     protected async Task<AiConversation> OnlyConversationAsync()
     {
         AiConversationSummary summary = (await Conversations().GetConversationsAsync(CancellationToken)).Single();
+
         return (await Conversations().GetConversationAsync(summary.Id, CancellationToken))!;
     }
 }

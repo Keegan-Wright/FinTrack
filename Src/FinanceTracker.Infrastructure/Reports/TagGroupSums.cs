@@ -7,7 +7,8 @@ using FinanceTracker.Domain.PayPeriods;
 namespace FinanceTracker.Infrastructure.Reports;
 
 /// <summary>
-/// Works out the needs, wants and savings view, see <see cref="Contracts.Services.IReportService.GetTagGroupReportAsync"/>.
+/// Works out the needs, wants and savings view, see
+/// <see cref="Contracts.Services.IReportService.GetTagGroupReportAsync"/>.
 /// </summary>
 internal static class TagGroupSums
 {
@@ -27,6 +28,7 @@ internal static class TagGroupSums
         IReadOnlyDictionary<Guid, TagGroup> groups)
     {
         IEnumerable<GroupedAmount> amounts = Parts(transaction, groups);
+
         if (transaction.CountsAsIncomeOrSpending)
         {
             return amounts;
@@ -46,9 +48,11 @@ internal static class TagGroupSums
         IReadOnlyDictionary<Guid, TagGroup> groups, PayCalendar calendar, TimeZoneInfo timeZone)
     {
         Dictionary<PayPeriod, MonthSums> byPeriod = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             PayPeriod containing = calendar.Containing(transaction.OccurredAt.LocalDayIn(timeZone));
+
             if (!byPeriod.TryGetValue(containing, out MonthSums? sums))
             {
                 sums = new MonthSums();
@@ -66,6 +70,7 @@ internal static class TagGroupSums
         List<TagGroupReportMonth> months = [];
         PayPeriod last = byPeriod.Keys.MaxBy(static x => x.Start);
         PayPeriod period = byPeriod.Keys.MinBy(static x => x.Start);
+
         while (period.Start <= last.Start)
         {
             months.Add(ToMonth(period, byPeriod.GetValueOrDefault(period) ?? new MonthSums()));
@@ -99,6 +104,7 @@ internal static class TagGroupSums
     private static TagGroup? FirstGroup(IReadOnlyCollection<Guid> tagIds, IReadOnlyDictionary<Guid, TagGroup> groups)
     {
         HashSet<TagGroup> found = tagIds.Select(x => GroupOf(x, groups)).OfType<TagGroup>().ToHashSet();
+
         foreach (TagGroup group in GroupOrder)
         {
             if (found.Contains(group))

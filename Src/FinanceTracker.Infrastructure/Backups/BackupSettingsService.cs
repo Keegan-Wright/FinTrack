@@ -30,6 +30,7 @@ public sealed class BackupSettingsService : IBackupSettingsService
     public async Task<BackupSettings?> GetAsync(CancellationToken cancellationToken)
     {
         StoredBackupSettings? stored = await FindAsync(cancellationToken);
+
         if (stored is null)
         {
             return null;
@@ -42,6 +43,7 @@ public sealed class BackupSettingsService : IBackupSettingsService
     public async Task<BackupSettingsSummary?> GetSummaryAsync(CancellationToken cancellationToken)
     {
         StoredBackupSettings? stored = await FindAsync(cancellationToken);
+
         if (stored is null)
         {
             return null;

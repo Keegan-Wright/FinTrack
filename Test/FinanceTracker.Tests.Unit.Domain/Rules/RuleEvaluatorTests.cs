@@ -19,8 +19,10 @@ public class RuleEvaluatorTests
     {
         CustomClassification entertainment = Tag("Entertainment");
         CustomClassification gaming = Tag("Gaming");
+
         Rule first = Rule("Entertainment", 0, DescriptionContains("GAME STORE"),
             RuleAction.AddTag(entertainment));
+
         Rule second = Rule("Gaming", 1, DescriptionContains("GAME"), RuleAction.AddTag(gaming));
 
         RuleOutcome outcome = RuleEvaluator.Evaluate([second, first], Transaction("GAME STORE PURCHASE"));
@@ -48,6 +50,7 @@ public class RuleEvaluatorTests
     {
         Rule notATransfer = Rule("Not", 0, DescriptionContains("STORE"),
             RuleAction.MarkNotATransfer());
+
         Rule transfer = Rule("Is", 1, DescriptionContains("GROCER"), RuleAction.MarkAsTransfer());
 
         RuleOutcome outcome = RuleEvaluator.Evaluate([transfer, notATransfer], Transaction("GROCER STORE 123"));
@@ -130,6 +133,7 @@ public class RuleEvaluatorTests
     {
         Rule rule = Rule("Transfer", 0, DescriptionContains("GROCER"), RuleAction.MarkAsTransfer(),
             RuleAction.AddTag(Tag("Shopping")));
+
         BankTransaction transaction = Transaction("GROCER STORE 123");
 
         RuleEvaluator.Evaluate([rule], transaction);
@@ -147,6 +151,7 @@ public class RuleEvaluatorTests
         // Theirs comes first in their own order, but the owner's answer wins
         Rule theirs = new(Guid.NewGuid(), "Theirs", 0, RuleMatchMode.All, [DescriptionContains("GROCER")],
             [RuleAction.MarkAsTransfer()]);
+
         Rule owners = Rule("Owner's", 7, DescriptionContains("GROCER"), RuleAction.MarkNotATransfer());
 
         RuleOutcome outcome = RuleEvaluator.Evaluate([theirs, owners], Transaction("GROCER STORE 123"));
@@ -154,6 +159,7 @@ public class RuleEvaluatorTests
         using (Assert.Multiple())
         {
             await Assert.That(outcome.Transfer).IsEqualTo(new RuleTransfer(TransferDecision.NotATransfer, owners.Id));
+
             await Assert.That(outcome.MatchedRuleIds).IsEquivalentTo([owners.Id, theirs.Id],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -166,6 +172,7 @@ public class RuleEvaluatorTests
         Rule owners = Rule("Owner's", 0, DescriptionContains("GROCER"), RuleAction.MarkAsTransfer());
         owners.StopProcessingAfterMatch(true);
         Rule ownersLater = Rule("Owner's later", 1, DescriptionContains("GROCER"), RuleAction.AddTag(Tag("Food")));
+
         Rule theirs = new(theirTag.UserId, "Theirs", 0, RuleMatchMode.All, [DescriptionContains("GROCER")],
             [RuleAction.AddTag(theirTag)]);
 
@@ -178,8 +185,10 @@ public class RuleEvaluatorTests
     public async Task Apply_RecordsTheOutcome()
     {
         CustomClassification savings = Tag("Savings");
+
         Rule rule = Rule("Investments", 0, DescriptionContains("INVEST CO"),
             RuleAction.MarkAsTransfer(), RuleAction.AddTag(savings));
+
         BankTransaction transaction = Transaction("INVEST CO 0001");
 
         bool changed = RuleEvaluator.Apply([rule], transaction, At);
@@ -187,8 +196,10 @@ public class RuleEvaluatorTests
         using (Assert.Multiple())
         {
             await Assert.That(changed).IsTrue();
+
             await Assert.That(transaction.Transfer)
                 .IsEqualTo(TransferInfo.FromRule(TransferDecision.Transfer, rule.Id, At));
+
             await Assert.That(transaction.CustomClassificationIds).IsEquivalentTo([savings.Id]);
             await Assert.That(transaction.RuleTags).IsEquivalentTo([new RuleTag(savings.Id, rule.Id)]);
             await Assert.That(transaction.CountsAsIncomeOrSpending).IsFalse();
@@ -200,6 +211,7 @@ public class RuleEvaluatorTests
     {
         Rule rule = Rule("Investments", 0, DescriptionContains("INVEST CO"),
             RuleAction.MarkAsTransfer(), RuleAction.AddTag(Tag("Savings")));
+
         BankTransaction transaction = Transaction("INVEST CO 0001");
         RuleEvaluator.Apply([rule], transaction, At);
 
@@ -225,8 +237,10 @@ public class RuleEvaluatorTests
     {
         // Arrange
         CustomClassification shopping = Tag("Shopping");
+
         Rule rule = Rule("Shopping", 0, new RuleCondition(RuleField.Place, RuleOperator.Equals, "Weekly shop"),
             RuleAction.AddTag(shopping));
+
         PlaceBook places = new([new PlaceRename(UserId, "Grocer Store", "Weekly shop")]);
 
         // Act

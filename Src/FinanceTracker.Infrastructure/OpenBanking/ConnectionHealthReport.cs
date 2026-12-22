@@ -30,6 +30,7 @@ public static class ConnectionHealthReport
                 .ToListAsync(cancellationToken))
             .Where(static x => !x.SyncPaused)
             .ToList();
+
         CountStates(connections, metrics, now);
 
         metrics.OldestSyncFound(await OldestSyncAsync(context, connections, now, cancellationToken));
@@ -37,7 +38,7 @@ public static class ConnectionHealthReport
 
     // Each connection once, in the first state that fits, worst first
     /// <summary>
-    /// Counts the connections in each state, each in the first that fits: lapsed, failing, renewal due, ok.
+    /// Counts the connections in each state, each in the first that fits. Lapsed, failing, renewal due, ok.
     /// </summary>
     /// <param name="connections">Every connection.</param>
     /// <param name="metrics">Records the counts.</param>
@@ -73,7 +74,7 @@ public static class ConnectionHealthReport
     }
 
     /// <summary>
-    /// When the connection that's waited longest last synced, of those that should be syncing: consent not lapsed,
+    /// When the connection that's waited longest last synced, of those that should be syncing. Consent not lapsed,
     /// owner not locked by an admin, and synced at least once. Null when there are none.
     /// </summary>
     /// <param name="context">The context to read through.</param>

@@ -29,7 +29,7 @@ using NotificationKind = FinanceTracker.Domain.Notifications.NotificationKind;
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Sharing;
 
 /// <summary>
-/// Nothing of Sam's reaches anyone Sam hasn't shared it with. Sam has one of everything: an account with a payment
+/// Nothing of Sam's reaches anyone Sam hasn't shared it with. Sam has one of everything. An account with a payment
 /// and a low balance, a tag, rule, bill, debt, budget, savings goal, calendar event and household member. Alex is
 /// linked with Sam, Chris is linked with no one, and neither has anything of their own.
 /// </summary>
@@ -53,6 +53,7 @@ public class LeakTests : InfrastructureTestBase
         _services = services.BuildServiceProvider();
 
         DateOnly tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+
         await Scenario.Do(s => s.UserScenario.WithUser("Alex", "Smith", "alex@example.test", Alex))
             .Do(s => s.UserScenario.WithUser("Sam", "Taylor", "sam@example.test", Sam))
             .Do(s => s.UserScenario.WithUser("Chris", "Jones", "chris@example.test", Chris))
@@ -102,6 +103,7 @@ public class LeakTests : InfrastructureTestBase
             Accounts =
                 [new AccountShareChoice { AccountId = Id(Scenario.AccountMappings, "sam-current"), Mode = Change }]
         }, CancellationToken);
+
         await Sharing(Sam).ChangeItemSharesAsync(_linkId, new ChangeItemShares
         {
             Items =
@@ -115,6 +117,7 @@ public class LeakTests : InfrastructureTestBase
                 Choice(SharedItemKind.CalendarEvent, Id(Scenario.CalendarEventMappings, "birthday"))
             ]
         }, CancellationToken);
+
         _raised.Clear();
 
         // Act and assert
@@ -122,27 +125,36 @@ public class LeakTests : InfrastructureTestBase
 
         // Alex, whom it's shared with, does see it and is told of it, so the checks above can find what leaks
         DateTime now = DateTime.UtcNow;
+
         using (Assert.Multiple())
         {
             await Assert.That(await Transactions(Alex).GetAllTransactionsAsync(new FilterTransactions(),
                 CancellationToken).ToListAsync(CancellationToken)).IsNotEmpty();
+
             await Assert.That(await Classifications(Alex).GetAllCustomClassificationsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsNotEmpty();
+
             await Assert.That(await RulesService(Alex).GetRulesAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsNotEmpty();
+
             await Assert.That(await Bills(Alex).GetBillsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsNotEmpty();
+
             await Assert.That(await Debts(Alex).GetDebtsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsNotEmpty();
+
             await Assert.That((await Budgets(Alex).GetMonthAsync(now.Year, now.Month, CancellationToken)).Budgets)
                 .IsNotEmpty();
+
             await Assert.That(await Goals(Alex).GetSavingsGoalsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsNotEmpty();
+
             await Assert.That(await Calendar(Alex).GetEventsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsNotEmpty();
         }
 
         await RunSyncNoticesAsync(Alex);
+
         await Assert.That(_raised.Select(static x => x.Kind)).Contains(NotificationKind.BillDueSoon)
             .And.Contains(NotificationKind.LowBalance).And.Contains(NotificationKind.LargeSpendSomewhereNew);
     }
@@ -153,26 +165,36 @@ public class LeakTests : InfrastructureTestBase
     private async Task AssertSeesNothingAsync(string username)
     {
         DateTime now = DateTime.UtcNow;
+
         using (Assert.Multiple())
         {
             await Assert.That(await Transactions(username).GetAllTransactionsAsync(new FilterTransactions(),
                 CancellationToken).ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await Classifications(username).GetAllCustomClassificationsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await RulesService(username).GetRulesAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await Bills(username).GetBillsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.That(await Debts(username).GetDebtsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.That((await Budgets(username).GetMonthAsync(now.Year, now.Month, CancellationToken))
                 .Budgets).IsEmpty();
+
             await Assert.That(await Goals(username).GetSavingsGoalsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await Calendar(username).GetEventsAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That(await Household(username).GetHouseholdMembersAsync(CancellationToken)
                 .ToListAsync(CancellationToken)).IsEmpty();
+
             await Assert.That((await NetWorth(username).GetNetWorthAsync(null, CancellationToken)).Breakdown)
                 .IsEmpty();
         }
@@ -190,17 +212,21 @@ public class LeakTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Domain.Notifications.NotificationSettings settings = new(Scenario.UserMappings[username]);
+
             settings.ChangeAlerts(Domain.Notifications.NotificationSettings.DefaultBudgetWarningPercent,
                 Domain.Notifications.NotificationSettings.DefaultBillReminderDays, 1m);
+
             settings.WatchBalances(new Dictionary<Guid, decimal>
             {
                 [Id(Scenario.AccountMappings, "sam-current")] = 1_000m
             });
+
             context.NotificationSettings.Add(settings);
             await context.SaveChangesAsync(CancellationToken);
         }
 
         RecordingNotifier notifier = new(CurrentUserFor(username), _raised);
+
         ISyncNotices[] notices =
         [
             new BillNotices(CurrentUserFor(username), DbContextFactory, NullLogger<BillNotices>.Instance,
@@ -212,6 +238,7 @@ public class LeakTests : InfrastructureTestBase
             new TransactionNotices(CurrentUserFor(username), DbContextFactory,
                 NullLogger<TransactionNotices>.Instance, TimeProvider.System, notifier)
         ];
+
         foreach (ISyncNotices notice in notices)
         {
             await notice.NotifyAsync(CancellationToken);

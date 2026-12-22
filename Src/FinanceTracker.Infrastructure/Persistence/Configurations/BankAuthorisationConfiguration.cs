@@ -36,6 +36,7 @@ internal sealed class BankAuthorisationConfiguration : IEntityTypeConfiguration<
             .WithOne()
             .HasForeignKey("AuthorisationId")
             .OnDelete(DeleteBehavior.Cascade);
+
         builder.Navigation(x => x.AccessTokens).HasField("_accessTokens");
 
         builder.Ignore(x => x.ActiveToken);

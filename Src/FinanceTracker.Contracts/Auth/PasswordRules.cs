@@ -1,7 +1,7 @@
 namespace FinanceTracker.Contracts.Auth;
 
 /// <summary>
-/// How long a password must be, for Identity and every form that sets one. Length only, as NIST SP 800-63B advises:
+/// How long a password must be, for Identity and every form that sets one. Length only, as NIST SP 800-63B advises,
 /// 15 characters for a password that may be the only factor, and no rules about which kinds of character.
 /// </summary>
 public static class PasswordRules

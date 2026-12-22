@@ -2,9 +2,9 @@ using System.Diagnostics;
 using FinanceTracker.Contracts;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Telemetry;
 using Microsoft.Extensions.Logging;
 
@@ -37,6 +37,7 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
         // An aggregator that doesn't give them isn't asked, so the ones stored from another are kept. No flags at all,
         // as All is a flag of its own that taking theirs out of wouldn't clear
         SyncTypes recurringPaymentsFlags = enhancedAuthenticationWindowFlags;
+
         if (!aggregator.GivesRecurringPayments)
         {
             recurringPaymentsFlags = default;
@@ -123,10 +124,12 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
         }
 
         using Activity? activity = FinTrackActivitySources.Infrastructure.StartActivity(name);
+
         try
         {
             List<T> fetched = await fetch();
             activity?.SetTag(TelemetryTags.ItemCount, fetched.Count);
+
             return fetched;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -134,6 +137,7 @@ public sealed class AccountSnapshotFetcher : IAccountSnapshotFetcher
             activity.RecordError(ex);
             tally.RecordFetchFailed();
             onError(ex);
+
             return null;
         }
     }

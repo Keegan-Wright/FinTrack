@@ -21,10 +21,12 @@ internal static class HouseholdBelonging
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         List<Guid> ids = await context.HouseholdMembers.AsNoTracking()
             .Where(x => (x.UserId == userId && x.IsSelf) || x.LinkedUserId == userId)
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken);
+
         return ids.ToHashSet();
     }
 
@@ -39,8 +41,10 @@ internal static class HouseholdBelonging
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+
         bool justMe = await context.SharingSettings.AsNoTracking()
             .AnyAsync(x => x.UserId == userId && !x.IncludeShared, cancellationToken);
+
         if (!justMe)
         {
             return null;
@@ -76,6 +80,7 @@ internal static class HouseholdBelonging
     public static bool IsInView(object item, AccountsInView view, bool isOwn)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         return !view.IsJustMe || KeepsInJustMe(item, view.YouAsMembers, isOwn);
     }
 
@@ -96,6 +101,7 @@ internal static class HouseholdBelonging
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(item);
+
         if (item.UserId != userId)
         {
             return;

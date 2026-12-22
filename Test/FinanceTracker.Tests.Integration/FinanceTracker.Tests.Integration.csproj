@@ -16,6 +16,8 @@
     <PackageReference Include="ModelContextProtocol" Condition="'$(FinTrackAi)' == 'true'"/>
     <!-- Overrides the vulnerable version WireMock.Net brings, see Directory.Packages.props -->
     <PackageReference Include="Microsoft.AspNetCore.WebUtilities"/>
+    <!-- Overrides the vulnerable version Aspire's hosting brings, see Directory.Packages.props -->
+    <PackageReference Include="YamlDotNet"/>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"/>
   </ItemGroup>
 

@@ -55,6 +55,7 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
     {
         CheckedFilters checkedFilters =
             await filterCheck.CheckAsync(new AskedFilters(tags, accountIds, banks), cancellationToken);
+
         if (checkedFilters.Refusal is { } refusal)
         {
             return refusal;
@@ -62,11 +63,15 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
 
         TransactionReader reader = new(timeProvider, (await accountReader.GetAccountsAsync(cancellationToken))
             .ToDictionary(static x => x.Id));
+
         int take = Math.Clamp(limit, 1, ToolText.MostRows);
+
         FilterTransactions filter =
             ToolFilters.For(timeProvider, from, to, checkedFilters.AccountIds, checkedFilters.Tags, text);
+
         List<TransactionFound> found = [];
         bool more = false;
+
         await foreach (Transaction transaction in transactionsService
             .GetAllTransactionsAsync(filter, cancellationToken))
         {
@@ -85,6 +90,7 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
         }
 
         List<string> tagsNamed = await filterCheck.TagsNamedAsync(text, cancellationToken);
+
         if (tagsNamed.Count > 0 && found.Count == 0)
         {
             return ToolText.TagAsText(tagsNamed);
@@ -98,7 +104,9 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
             Tags = checkedFilters.Tags ?? [],
             Text = text
         };
+
         string note = found.Count == 0 ? ToolText.NothingMatched : ToolText.FromBanks;
+
         if (tagsNamed.Count > 0)
         {
             note = $"{ToolText.AlsoATag(tagsNamed)} {note}";
@@ -132,6 +140,7 @@ public sealed class TransactionTools(ITransactionsService transactionsService, I
     private static bool IsBetween(decimal amount, decimal? least, decimal? most)
     {
         decimal size = Math.Abs(amount);
+
         return (least is null || size >= least) && (most is null || size <= most);
     }
 }

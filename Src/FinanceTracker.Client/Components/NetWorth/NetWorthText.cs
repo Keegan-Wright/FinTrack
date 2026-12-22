@@ -18,6 +18,7 @@ public static class NetWorthText
     public static IReadOnlyList<HistoryChartPoint> ChartPoints(IReadOnlyList<BalancePoint> points)
     {
         List<HistoryChartPoint> chart = [];
+
         for (int index = 0; index < points.Count; index++)
         {
             BalancePoint point = points[index];
@@ -25,6 +26,7 @@ public static class NetWorthText
 
             decimal? synced = null;
             decimal? derived = null;
+
             if (point.IsDerived)
             {
                 derived = point.Amount;
@@ -67,12 +69,14 @@ public static class NetWorthText
 
         decimal change = points[^1].NetWorth - points[0].NetWorth;
         string since = points[0].Date.ToString("d MMM", CultureInfo.CurrentCulture);
+
         if (change == 0)
         {
             return $"No change since {since}";
         }
 
         string direction = change > 0 ? "Up" : "Down";
+
         return $"{direction} {CurrencyFormatter.Format(Math.Abs(change))} since {since}";
     }
 
@@ -94,6 +98,7 @@ public static class NetWorthText
         }
 
         string direction = amount > 0 ? "Up" : "Down";
+
         return $"{direction} {CurrencyFormatter.Format(Math.Abs(amount))} this {period}";
     }
 
@@ -143,12 +148,14 @@ public static class NetWorthText
     public static string? DerivedNote(IReadOnlyList<BalancePoint> points)
     {
         BalancePoint? lastDerived = points.LastOrDefault(static x => x.IsDerived);
+
         if (lastDerived is null)
         {
             return null;
         }
 
         string synced = lastDerived.Date.AddDays(1).ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return $"The dashed line, before {synced}, is worked out from your transactions, so approximate";
     }
 

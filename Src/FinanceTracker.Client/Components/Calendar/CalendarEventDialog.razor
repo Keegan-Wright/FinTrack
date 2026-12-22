@@ -170,6 +170,7 @@
         if (Event is null)
         {
             _date = Day.ToDateTime(TimeOnly.MinValue);
+
             if (AsYearlyCost)
             {
                 _model.Recurrence = EventRecurrence.Yearly;
@@ -188,6 +189,7 @@
             SavingsGoalId = Event.SavingsGoalId,
             RollsGoalOn = Event.RollsGoalOn
         };
+
         _date = Event.Date.ToDateTime(TimeOnly.MinValue);
         _goal = Event.SavingsGoalId?.ToString() ?? NoGoal;
     }
@@ -199,6 +201,7 @@
     private void OnYearlyChanged(bool yearly)
     {
         _model.Recurrence = yearly ? EventRecurrence.Yearly : EventRecurrence.None;
+
         if (!yearly)
         {
             _model.RollsGoalOn = false;
@@ -212,6 +215,7 @@
     private void OnGoalChanged(string goal)
     {
         _goal = goal;
+
         if (goal == NoGoal)
         {
             _model.RollsGoalOn = false;
@@ -235,6 +239,7 @@
         }
 
         SavingsGoal? chosen = Goals.FirstOrDefault(x => x.Id.ToString() == goal);
+
         if (chosen is not null)
         {
             return chosen.Name;

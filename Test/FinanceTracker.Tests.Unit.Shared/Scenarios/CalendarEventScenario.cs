@@ -24,6 +24,7 @@ public sealed class CalendarEventScenario : ScenarioBuilder
         CalendarEvent calendarEvent = create(userId);
 
         Scenario.CalendarEventMappings.Add(eventName, calendarEvent.Id);
+
         return PersistAsync(context => context.CalendarEvents.Add(calendarEvent));
     }
 }

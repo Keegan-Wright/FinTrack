@@ -54,12 +54,14 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
         // As their view has them, Just me leaving out what belongs to someone else
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
+
         List<VisibleItem<CalendarEvent>> events = await SharedChosenItems.ForAsync(context, context.CalendarEvents,
             UserId, ShareItemType.CalendarEvent, view.IsJustMe, cancellationToken);
 
         Dictionary<Guid, SavingsGoalContract> goals = await _savingsGoalsService
             .GetSavingsGoalsAsync(cancellationToken)
             .ToDictionaryAsync(static x => x.Id, cancellationToken: cancellationToken);
+
         Dictionary<Guid, decimal> saved = goals.ToDictionary(static x => x.Key, static x => x.Value.Saved);
 
         IReadOnlyList<DomainYearlyCost> costs = YearlyCostCalculator.From(bills.Select(static x => x.Item),
@@ -102,6 +104,7 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
                 SavingsGoal existing = await context.SavingsGoals.OwnedBy(UserId)
                                            .SingleOrDefaultAsync(x => x.Id == goalId, cancellationToken)
                                        ?? throw new NotFoundException($"No savings goal {goalId}.");
+
                 bill.LinkSavingsGoal(existing, today);
             }
             else
@@ -123,6 +126,7 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
     private SavingsGoal NewGoalFor(DomainBill bill, DateOnly today)
     {
         decimal monthly = 0;
+
         if (bill.NextDue(today) is { } next)
         {
             monthly = YearlyCostCalculator.SetAside(bill.ExpectedOn(next), 0, today, next);
@@ -138,6 +142,7 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
         Dictionary<Guid, SavingsGoalContract> goals, bool canChange)
     {
         string? goalName = null;
+
         if (cost.SavingsGoalId is { } goalId && goals.TryGetValue(goalId, out SavingsGoalContract? goal))
         {
             goalName = goal.Name;

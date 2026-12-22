@@ -74,6 +74,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         // Their own and those shared with them, an account's bills being shared with it, as their view has them
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         List<VisibleItem<DomainBill>> running = (await SharedBills.ForAsync(context, UserId, view, cancellationToken))
             .Where(x => x.Item.StartsOn <= last && (x.Item.EndedOn is null || x.Item.EndedOn >= first))
             .OrderBy(static x => x.Item.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -86,6 +87,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         List<BillStatus> statuses = [];
         List<DomainBill> shown = [];
+
         foreach ((DomainBill bill, string? sharedBy, bool canChange) in running)
         {
             IReadOnlyList<DomainBillPeriod> periods =
@@ -98,6 +100,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             }
 
             shown.Add(bill);
+
             statuses.Add(new BillStatus
             {
                 Bill = BillMapper.ToContract(bill, AccountName(accountNames, bill.AccountId), payments, timeZone,
@@ -155,6 +158,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         VisibleItem<DomainBill> bill = await VisibleAsync(context, id, mustChange: false, cancellationToken);
+
         return await ToContractAsync(context, bill, cancellationToken);
     }
 
@@ -162,6 +166,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
     public async Task<Bill> AddBillAsync(SaveBill bill, CancellationToken cancellationToken)
     {
         Guid id;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -169,9 +174,11 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
             DomainBill added = new(UserId, bill.AccountId, bill.Name, bill.Payee,
                 BillMapper.ToDomain(bill.Frequency), bill.ExpectedAmount, bill.NextDue, DomainBillSource.Manual);
+
             added.ChangeTolerance(bill.TolerancePercent);
             added.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
             await CostOfAsync(context, added, bill.AssetId, cancellationToken);
+
             await HouseholdBelonging.BelongToAsync(context, added, UserId, bill.BelongsToHouseholdMemberId,
                 cancellationToken);
 
@@ -216,6 +223,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             updated.ChangeTolerance(bill.TolerancePercent);
             updated.ChangeEndDates(bill.TrialEndsOn, bill.ContractEndsOn);
             await CostOfAsync(context, updated, bill.AssetId, cancellationToken);
+
             await HouseholdBelonging.BelongToAsync(context, updated, UserId, bill.BelongsToHouseholdMemberId,
                 cancellationToken);
 
@@ -245,6 +253,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         DomainBill bill = await context.Bills.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "bill", cancellationToken);
+
         if (bill.SourceId is not null)
         {
             throw new NotSupportedException(
@@ -255,6 +264,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         List<BankTransaction> payments = await context.BankTransactions
             .Where(x => x.BillPayment != null && x.BillPayment.BillId == id)
             .ToListAsync(cancellationToken);
+
         foreach (BankTransaction payment in payments)
         {
             payment.RemoveDeletedBill(id);
@@ -262,6 +272,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         // Action ids are inside each rule's JSON, so every rule is checked
         List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         foreach (Rule rule in rules)
         {
             rule.RemoveBill(id);
@@ -293,11 +304,13 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         // Their own, or one on an account shared with them with changes allowed, paying one of their own bills. The
         // owner is shared that bill, so they see what it's called
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
         // Their own, or one shared with them
         VisibleItem<DomainBill>? bill = null;
+
         if (payment.BillId is { } billId)
         {
             bill = await VisibleAsync(context, billId, mustChange: false, cancellationToken);
@@ -308,6 +321,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         Logger.LogChanged(UserId, "set the bill paid by", "transaction", transactionId);
 
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
             _timeProvider.LocalTimeZone, cancellationToken);
 
@@ -328,6 +342,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
             .ToList();
 
         List<Guid> paymentIds = waiting.SelectMany(static x => x.PaymentIds).Distinct().ToList();
+
         Dictionary<Guid, BankTransaction> payments = await context.BankTransactions.OwnedBy(UserId).AsNoTracking()
             .Where(x => paymentIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -353,6 +368,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         List<DomainBillSuggestion> suggestions = await context.BillSuggestions.OwnedBy(UserId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         return suggestions.Count(static x => !x.IsDismissed);
     }
 
@@ -360,14 +376,17 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
     public async Task<Bill> ConfirmSuggestionAsync(Guid id, CancellationToken cancellationToken)
     {
         DomainBill bill;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             DomainBillSuggestion suggestion = await context.BillSuggestions.OwnedBy(UserId)
                 .SingleOrNotFoundAsync(x => x.Id == id, "bill suggestion", cancellationToken);
+
             EnsureNotDismissed(suggestion);
 
             List<Guid> paymentIds = suggestion.PaymentIds.ToList();
+
             List<BankTransaction> payments = await context.BankTransactions.OwnedBy(UserId)
                 .Where(x => paymentIds.Contains(x.Id))
                 .ToListAsync(cancellationToken);
@@ -389,6 +408,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         }
 
         await MatchHistoryAsync(bill, cancellationToken);
+
         return await GetBillAsync(bill.Id, cancellationToken);
     }
 
@@ -406,6 +426,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         List<BankTransaction> payments, CancellationToken cancellationToken)
     {
         BankTransaction? latest = payments.MaxBy(static x => x.OccurredAt);
+
         if (latest is null)
         {
             return;
@@ -414,6 +435,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         List<DomainBill> bills = await context.Bills.OwnedBy(UserId).AsNoTracking()
             .Where(x => x.AccountId == suggestion.AccountId)
             .ToListAsync(cancellationToken);
+
         if (SubscriptionDetector.BillCovering(bills, latest) is not { } covering)
         {
             return;
@@ -432,6 +454,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
 
         DomainBillSuggestion suggestion = await context.BillSuggestions.OwnedBy(UserId)
             .SingleOrNotFoundAsync(x => x.Id == id, "bill suggestion", cancellationToken);
+
         EnsureNotDismissed(suggestion);
 
         suggestion.Dismiss();
@@ -482,6 +505,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         CancellationToken cancellationToken)
     {
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         VisibleItem<DomainBill>? bill = (await SharedBills.ForAsync(context, UserId, all, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
 
@@ -529,6 +553,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         if (assetId is not { } id)
         {
             bill.CostOf(null);
+
             return;
         }
 
@@ -552,6 +577,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
     {
         List<VisibleItem<DomainAsset>> assets =
             await SharedAssets.ForAsync(context, UserId, justMe: false, cancellationToken);
+
         return assets.ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
     }
 
@@ -597,6 +623,7 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         CancellationToken cancellationToken)
     {
         bool owned = await context.BankAccounts.OwnedBy(UserId).AnyAsync(x => x.Id == accountId, cancellationToken);
+
         if (!owned)
         {
             throw new DomainRuleException("A bill can only be paid from the user's own accounts.");

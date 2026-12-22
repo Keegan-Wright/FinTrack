@@ -36,6 +36,7 @@
     private async Task<RenamePasskey?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

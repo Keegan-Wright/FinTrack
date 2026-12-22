@@ -91,6 +91,7 @@ public sealed class NotificationEmails : INotificationEmails
         }
 
         IEnumerable<string> lines = extras.Figures.Select(static x => $"{x.Label}: {x.Value}");
+
         return $"{string.Join('\n', lines)}\n\n";
     }
 

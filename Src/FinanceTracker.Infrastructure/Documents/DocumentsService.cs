@@ -1,6 +1,5 @@
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.Renewals;
@@ -15,8 +14,8 @@ using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ChangeDocumentKind = FinanceTracker.Contracts.Documents.ChangeDocumentKind;
-using DocumentedTransaction = FinanceTracker.Contracts.Documents.DocumentedTransaction;
 using DocumentContract = FinanceTracker.Contracts.Documents.Document;
+using DocumentedTransaction = FinanceTracker.Contracts.Documents.DocumentedTransaction;
 using DocumentKindContract = FinanceTracker.Contracts.Documents.DocumentKind;
 
 namespace FinanceTracker.Infrastructure.Documents;
@@ -153,6 +152,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         // The file first, so a document is never saved without one. Taken away again when the document isn't saved
         await _documentFileStore.WriteAsync(document.Id, _fileEncryptionService.Encrypt(bytes, document.Id),
             cancellationToken);
+
         try
         {
             context.Documents.Add(document);
@@ -166,6 +166,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         }
 
         Logger.LogChanged(UserId, "added a document to", "transaction", transactionId);
+
         return ToContract(document, [], canDelete: true);
     }
 
@@ -239,6 +240,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         Document document = await FindInViewAsync(context, documentId, cancellationToken);
         bool canChange = await CanChangeAsync(context, document, cancellationToken);
         Dictionary<Guid, string> names = await AddedByNamesAsync(context, [document], cancellationToken);
+
         return ToContract(document, names, canChange);
     }
 
@@ -278,6 +280,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -291,6 +294,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
         }
 
         Dictionary<Guid, string> names = await AddedByNamesAsync(context, [document], cancellationToken);
+
         return ToContract(document, names, canDelete: true);
     }
 
@@ -458,6 +462,7 @@ public sealed class DocumentsService : ServiceBase<DocumentsService>, IDocuments
     private DocumentContract ToContract(Document document, Dictionary<Guid, string> names, bool canDelete)
     {
         string? addedBy = null;
+
         if (document.UserId != UserId)
         {
             addedBy = names.GetValueOrDefault(document.UserId);

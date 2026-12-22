@@ -18,6 +18,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
     public async Task<AiModels> GetModelsAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         return await ModelsAsync(context, cancellationToken);
     }
 
@@ -26,6 +27,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
     public async Task<AiModels> ChangeModelAsync(ChangeAiModel change, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         if (change.Name is not null
             && !await context.AllowedModels.AnyAsync(x => x.Name == change.Name, cancellationToken))
         {
@@ -43,6 +45,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
 
         setting.Model = change.Name;
         await context.SaveChangesAsync(cancellationToken);
+
         return await ModelsAsync(context, cancellationToken);
     }
 
@@ -54,6 +57,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
     private async Task<AiModels> ModelsAsync(FinanceTrackerAiContext context, CancellationToken cancellationToken)
     {
         List<AiAllowedModel> allowed = await context.AllowedModels.AsNoTracking().ToListAsync(cancellationToken);
+
         if (allowed.Count == 0)
         {
             // Nothing to choose from, whether or not the AI server answers
@@ -64,12 +68,15 @@ public sealed class AiModelService(ICurrentUser currentUser,
             .SingleOrDefaultAsync(x => x.UserId == currentUser.UserId, cancellationToken);
 
         List<AiModel> models;
+
         try
         {
             IReadOnlyList<AiProviderModel> installed = await provider.GetModelsAsync(cancellationToken);
+
             AiModel[] usable = await Task.WhenAll(installed
                 .Where(x => allowed.Exists(model => model.Name == x.Name))
                 .Select(x => ModelAsync(x, cancellationToken)));
+
             models = usable.ToList();
         }
         catch (AiProviderUnavailableException)
@@ -97,6 +104,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
     private async Task<AiModel> ModelAsync(AiProviderModel model, CancellationToken cancellationToken)
     {
         AiModelAbilities abilities = await provider.GetAbilitiesAsync(model.Name, cancellationToken);
+
         return new AiModel
         {
             Name = model.Name,
@@ -116,6 +124,7 @@ public sealed class AiModelService(ICurrentUser currentUser,
     {
         AiAllowedModel? adminsDefault = allowed.Find(static x => x.IsDefault);
         AiModel? model = models.Find(x => x.Name == adminsDefault?.Name);
+
         if (model is null && models.Count > 0)
         {
             model = models[0];

@@ -14,9 +14,9 @@ using FinanceTracker.Tests.Unit.Shared.Scenarios;
 namespace FinanceTracker.Tests.Integration.Api;
 
 /// <summary>
-/// Someone signed in can't reach another user's data through the API by its id: each call by id to another user's
-/// transactions, bills, debts, goals, rules, tags, people, events, bank connections and notifications is refused, and leaves what
-/// that user has as it was. The owner has something of everything, <see cref="SeededUser"/>.
+/// Someone signed in can't reach another user's data through the API by its id. Each call by id to another user's
+/// transactions, bills, debts, goals, rules, tags, people, events, bank connections and notifications is refused, and
+/// leaves what that user has as it was. The owner has something of everything, <see cref="SeededUser"/>.
 /// </summary>
 public class CrossUserApiTests : IntegrationTestBase
 {
@@ -137,6 +137,7 @@ public class CrossUserApiTests : IntegrationTestBase
 
         // Assert
         string after = await SnapshotAsync(ApiFor(owner));
+
         using (Assert.Multiple())
         {
             await Assert.That(refused).IsTrue();
@@ -198,6 +199,7 @@ public class CrossUserApiTests : IntegrationTestBase
         try
         {
             await attempt();
+
             return false;
         }
         catch (Exception)
@@ -214,6 +216,7 @@ public class CrossUserApiTests : IntegrationTestBase
         Dictionary<string, object> lists = new()
         {
             ["transactions"] = await api.Get<ITransactionsService>()
+
                 .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken).ToListAsync(CancellationToken),
             ["accounts"] = await api.Get<ITransactionsService>()
                 .GetAccountsForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken),

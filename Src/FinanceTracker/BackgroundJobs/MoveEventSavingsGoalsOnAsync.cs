@@ -57,12 +57,14 @@ public class MoveEventSavingsGoalsOnAsync : IJob
             .Concat(saving.Select(static x => x.SavingsGoalId!.Value))
             .Distinct()
             .ToList();
+
         Dictionary<Guid, SavingsGoal> goals = await dbContext.SavingsGoals
             .Where(x => goalIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
 
         DateOnly today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
         int moved = 0;
+
         foreach (CalendarEvent calendarEvent in rolling)
         {
             if (goals.TryGetValue(calendarEvent.SavingsGoalId!.Value, out SavingsGoal? goal) &&
@@ -73,6 +75,7 @@ public class MoveEventSavingsGoalsOnAsync : IJob
         }
 
         int aimed = 0;
+
         foreach (Bill bill in saving)
         {
             if (goals.TryGetValue(bill.SavingsGoalId!.Value, out SavingsGoal? goal) && bill.AimGoal(goal, today))

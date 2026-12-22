@@ -23,6 +23,7 @@ public class TransactionBenchmarks
     public Task<List<Transaction>> Last30Days()
     {
         DateTime now = DateTime.UtcNow;
+
         return Search(new FilterTransactions { FromDate = now.AddDays(-30), ToDate = now });
     }
 

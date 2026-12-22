@@ -14,6 +14,7 @@ internal sealed class NoneAnswerOperationTransformer : IOpenApiOperationTransfor
         CancellationToken cancellationToken)
     {
         bool answered = context.Description.ActionDescriptor.EndpointMetadata.OfType<NoneAnswerMetadata>().Any();
+
         if (!answered || operation.Responses is null)
         {
             return Task.CompletedTask;
@@ -26,6 +27,7 @@ internal sealed class NoneAnswerOperationTransformer : IOpenApiOperationTransfor
 
         operation.Responses.Remove("200");
         operation.Responses["204"] = new OpenApiResponse { Description = "No Content" };
+
         return Task.CompletedTask;
     }
 

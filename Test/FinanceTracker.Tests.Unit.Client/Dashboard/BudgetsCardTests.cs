@@ -30,6 +30,7 @@ public class BudgetsCardTests : ComponentTestBase
     {
         // Arrange
         BudgetStatus untagged = Status("Untagged", spent: 0m);
+
         untagged = new BudgetStatus
         {
             BudgetId = untagged.BudgetId,
@@ -39,6 +40,7 @@ public class BudgetsCardTests : ComponentTestBase
             Available = 100m,
             Remaining = 100m
         };
+
         BudgetMonthOverview overview = new()
         {
             IsCurrent = true,

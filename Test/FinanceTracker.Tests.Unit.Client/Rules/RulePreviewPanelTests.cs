@@ -60,6 +60,7 @@ public class RulePreviewPanelTests : ComponentTestBase
                 .Select(static x => new RulePreviewChange { Description = $"GROCER STORE {x}" })
                 .ToList()
         };
+
         IRenderedComponent<RulePreviewPanel> cut = Render<RulePreviewPanel>(p => p.Add(x => x.Preview, preview));
 
         // Act

@@ -1,0 +1,476 @@
+@page "/HouseholdMembers"
+@* The people in the user's household and their incomes, the current user themselves first, and how to recognise money
+   moved to or from the others. A member can be marked as someone the user is linked with, taking their name. The user's
+   own income follows their pay, or is what they give. *@
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.HouseholdMember
+@using FinanceTracker.Contracts.Sharing
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IHouseholdMemberService HouseholdMemberService
+@inject ISharingService SharingService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Household</PageTitle>
+<PageHeader Title="Household" Subtitle="@Subtitle">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.PersonAdd"
+                   OnClick="@AddHouseholdMember">Add person
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<Section Title="People" Caption="Everyone's income counts towards the household income">
+    @if (Members is null or { Count: 0 })
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Add the people you share money with to count their income in your household's.
+        </MudText>
+    }
+    else
+    {
+        <div class="ft-list">
+            @foreach (HouseholdMember member in Ordered)
+            {
+                <div class="ft-list__row">
+                    <MudAvatar Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                        @Initials(member)
+                    </MudAvatar>
+                    <div class="ft-list__main">
+                        <MudText Typo="Typo.body2" Class="text-truncate">@member.FirstName @member.LastName</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">
+                            @Summary(member)
+                        </MudText>
+                        @if (member.LinkedUsername is { } username)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">
+                                @($"This is @{username}")
+                            </MudText>
+                        }
+                    </div>
+                    <div class="ft-list__end">
+                        @if (member.MonthlyIncome is { } monthly)
+                        {
+                            <MoneyText Value="@monthly" Typo="Typo.body1"/>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">a month</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@NoIncomeText(member)</MudText>
+                        }
+                    </div>
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                             AriaLabel="@($"Actions for {member.FirstName} {member.LastName}")">
+                        @if (member.IsYou)
+                        {
+                            <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                         OnClick="@(() => EditYourIncomeAsync(member))">Change your income
+                            </MenuAction>
+                        }
+                        else
+                        {
+                            <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                         OnClick="@(() => EditAsync(member))">Edit
+                            </MenuAction>
+                            <MenuAction Icon="@Icons.Material.Outlined.PersonSearch"
+                                         OnClick="@(() => RecognisePayments(member))">Recognise their payments
+                            </MenuAction>
+                            @if (member.LinkedUsername is { } linkedAs)
+                            {
+                                <MenuAction Icon="@Icons.Material.Outlined.LinkOff"
+                                             OnClick="@(() => LinkAsync(member, null))">
+                                    @($"Not @{linkedAs} any more")
+                                </MenuAction>
+                            }
+                            else
+                            {
+                                @foreach (UserLink person in LinkablePeople)
+                                {
+                                    <MenuAction Icon="@Icons.Material.Outlined.Link"
+                                                 OnClick="@(() => LinkAsync(member, person))">
+                                        @($"This is {person.Name}")
+                                    </MenuAction>
+                                }
+                            }
+                            <MenuAction Icon="@Icons.Material.Outlined.Delete"
+                                         OnClick="@(() => DeleteAsync(member))">Delete
+                            </MenuAction>
+                        }
+                    </MudMenu>
+                </div>
+            }
+        </div>
+        @if (Members.TrueForAll(static x => x.IsYou))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
+                Just you so far. Add the people you share money with to count their income too.
+            </MudText>
+        }
+    }
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The household, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<HouseholdMember>? Members { get; set; }
+
+    /// <summary>
+    /// The people the user is linked with, whom a member can be marked as.
+    /// </summary>
+    [PersistentState]
+    public List<UserLink>? People { get; set; }
+
+    /// <summary>
+    /// Those not already a member, so each person is at most one.
+    /// </summary>
+    private IEnumerable<UserLink> LinkablePeople => (People ?? [])
+        .Where(x => !(Members ?? []).Exists(m => m.LinkedUsername == x.Username));
+
+    /// <summary>
+    /// How many people and their income.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            if (Members is null or { Count: 0 })
+            {
+                return "The people you share money with";
+            }
+
+            return $"{PeopleText(Members.Count)} · {CombinedIncomeText}";
+        }
+    }
+
+    /// <summary>
+    /// e.g. <c>2 people</c>.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    private static string PeopleText(int count) => count == 1 ? "1 person" : $"{count} people";
+
+    /// <summary>
+    /// What the household takes home together a month.
+    /// </summary>
+    private string CombinedIncomeText
+    {
+        get
+        {
+            decimal monthly = Members?.Sum(static x => x.MonthlyIncome ?? 0) ?? 0;
+
+            return $"{CurrencyFormatter.Format(monthly)} a month combined";
+        }
+    }
+
+    /// <summary>
+    /// The user first, then everyone else by first name.
+    /// </summary>
+    private IEnumerable<HouseholdMember> Ordered => (Members ?? [])
+        .OrderByDescending(static x => x.IsYou)
+        .ThenBy(static x => x.FirstName);
+
+    /// <summary>
+    /// Where the user's own income comes from, or how a member's payments are recognised.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal static string Summary(HouseholdMember member)
+    {
+        if (!member.IsYou)
+        {
+            return RecognitionSummary(member);
+        }
+
+        return member.IncomeFollowsPay ? "You · income from your pay" : "You · income as you gave it";
+    }
+
+    /// <summary>
+    /// What shows in place of an income that isn't known, waiting on pay for the user's own that follows it.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal static string NoIncomeText(HouseholdMember member)
+    {
+        if (member.IsYou && member.IncomeFollowsPay)
+        {
+            return "No pay found yet";
+        }
+
+        return "Not set";
+    }
+
+    /// <summary>
+    /// Whether money to or from <paramref name="member"/> is recognised, labelling the income shown beside it.
+    /// </summary>
+    internal static string RecognitionSummary(HouseholdMember member)
+    {
+        List<string> parts = [];
+
+        if (member.PayeeNames.Count > 0)
+        {
+            parts.Add(member.PayeeNames.Count == 1 ? "1 name" : $"{member.PayeeNames.Count} names");
+        }
+
+        if (member.LinkedAccounts.Count > 0)
+        {
+            parts.Add(member.LinkedAccounts.Count == 1 ? "1 account" : $"{member.LinkedAccounts.Count} accounts");
+        }
+
+        return parts.Count == 0
+            ? "Income · payments not recognised"
+            : $"Income · payments recognised by {string.Join(" and ", parts)}";
+    }
+
+    /// <summary>
+    /// The member's initials.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    private static string Initials(HouseholdMember member) =>
+        $"{member.FirstName.FirstOrDefault()}{member.LastName.FirstOrDefault()}".ToUpperInvariant();
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+
+        Members = await LoadOnceAsync(Members, "Loading your household", cancellationToken =>
+            HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
+        People = await LoadOnceAsync(People, "Loading your household", cancellationToken =>
+            SharingService.GetPeopleAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+    }
+
+    /// <summary>
+    /// Marks <paramref name="member"/> as <paramref name="person"/>, taking their name, or as no one when null.
+    /// </summary>
+    internal async Task LinkAsync(HouseholdMember member, UserLink? person)
+    {
+        try
+        {
+            SetLoadingState(true, $"Updating {member.FirstName}");
+
+            HouseholdMember saved = await HouseholdMemberService.LinkHouseholdMemberAsync(member.Id,
+                new LinkHouseholdMember { LinkId = person?.Id }, PageCancellation);
+
+            Members![Members.IndexOf(member)] = saved;
+
+            Snackbar.Add(person is null
+                ? $"{saved.FirstName} is no longer marked as someone you share with"
+                : $"{saved.FirstName} {saved.LastName} is {person.Name}", Severity.Success);
+        }
+        catch (NameTakenException)
+        {
+            Snackbar.Add("Another household member already has their name, rename or delete it first",
+                Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Adds a member from the dialog.
+    /// </summary>
+    private async Task AddHouseholdMember()
+    {
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddHouseholdMemberDialog>();
+        DialogResult? dialogActionResult = await dialogRef.Result;
+
+        if (dialogActionResult is null || dialogActionResult.Canceled)
+
+            return;
+
+        try
+        {
+            SetLoadingState(true, "Making room at the table");
+
+            HouseholdMember householdMember = await HouseholdMemberService.AddHouseholdMemberAsync(
+                (AddHouseholdMember)dialogActionResult.Data!, PageCancellation);
+
+            (Members ??= []).Add(householdMember);
+            Snackbar.Add($"{householdMember.FirstName} added", Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't add them, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Changes a member in the dialog.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal async Task EditAsync(HouseholdMember member)
+    {
+        DialogParameters<AddHouseholdMemberDialog> parameters = new() { { x => x.Member, member } };
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddHouseholdMemberDialog>(null, parameters);
+        DialogResult? result = await dialogRef.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        AddHouseholdMember entered = (AddHouseholdMember)result.Data!;
+        UpdateHouseholdMember update = new()
+        {
+            FirstName = entered.FirstName,
+            LastName = entered.LastName,
+            MonthlyIncome = entered.MonthlyIncome
+        };
+
+        try
+        {
+            SetLoadingState(true, $"Updating {member.FirstName}");
+
+            HouseholdMember saved = await HouseholdMemberService.UpdateHouseholdMemberAsync(member.Id, update,
+                PageCancellation);
+
+            Members![Members.IndexOf(member)] = saved;
+            Snackbar.Add($"{saved.FirstName} updated", Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Changes how the user's own income is worked out, in the dialog.
+    /// </summary>
+    /// <param name="you">The user's own member.</param>
+    internal async Task EditYourIncomeAsync(HouseholdMember you)
+    {
+        DialogParameters<YourIncomeDialog> parameters = new() { { x => x.You, you } };
+        IDialogReference dialogRef = await DialogService.ShowAsync<YourIncomeDialog>(null, parameters);
+        DialogResult? result = await dialogRef.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Updating your income");
+
+            HouseholdMember saved = await HouseholdMemberService.UpdateOwnIncomeAsync(
+                (UpdateOwnIncome)result.Data!, PageCancellation);
+
+            Members![Members.IndexOf(you)] = saved;
+            Snackbar.Add("Your income is updated", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a member once the user confirms.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    internal async Task DeleteAsync(HouseholdMember member)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {member.FirstName} {member.LastName}?",
+            "Their income leaves your household income. Money to or from them is no longer recognised, so it counts " +
+            "as income or spending again, or goes back to review.",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, $"Removing {member.FirstName}");
+            await HouseholdMemberService.DeleteHouseholdMemberAsync(member.Id, PageCancellation);
+            Members!.Remove(member);
+            Snackbar.Add($"{member.FirstName} deleted", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete them, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Edits how money to or from a member is recognised.
+    /// </summary>
+    /// <param name="member">The member.</param>
+    private async Task RecognisePayments(HouseholdMember member)
+    {
+        DialogParameters<RecogniseHouseholdMemberDialog> dialogParameters = new() { { x => x.Member, member } };
+
+        IDialogReference dialogRef =
+            await DialogService.ShowAsync<RecogniseHouseholdMemberDialog>(null, dialogParameters);
+
+        DialogResult? dialogActionResult = await dialogRef.Result;
+
+        if (dialogActionResult is null || dialogActionResult.Canceled)
+
+            return;
+
+        try
+        {
+            SetLoadingState(true, $"Looking for {member.FirstName}'s payments");
+
+            HouseholdMemberRecognitionSaved saved = await HouseholdMemberService.UpdateRecognitionAsync(member.Id,
+                (UpdateHouseholdMemberRecognition)dialogActionResult.Data!, PageCancellation);
+
+            Members![Members.IndexOf(member)] = saved.Member;
+
+            Snackbar.Add(saved.RecognisedTransactions switch
+            {
+                0 => $"Saved, none of your payments are {member.FirstName}'s yet",
+                1 => $"Saved, 1 payment is {member.FirstName}'s and no longer counts as income or spending",
+                var count =>
+                    $"Saved, {count} payments are {member.FirstName}'s and no longer count as income or spending"
+            }, Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

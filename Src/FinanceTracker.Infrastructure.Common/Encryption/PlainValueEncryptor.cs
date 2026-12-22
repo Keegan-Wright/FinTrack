@@ -105,7 +105,8 @@ internal static partial class PlainValueEncryptor
     {
         IEnumerable<string> selected = keyColumns.Select(Quoted)
             .Concat(columns.Select(Quoted))
-            .Concat(jsonProperties.Select(static x => $"CAST({Quoted(x.ComplexType.GetContainerColumnName()!)} AS TEXT)"));
+            .Concat(jsonProperties.Select(static x =>
+                $"CAST({Quoted(x.ComplexType.GetContainerColumnName()!)} AS TEXT)"));
 
         DbConnection connection = context.Database.GetDbConnection();
         await context.Database.OpenConnectionAsync(cancellationToken);
@@ -116,6 +117,7 @@ internal static partial class PlainValueEncryptor
 
         List<PlainRow> rows = [];
         await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+
         while (await reader.ReadAsync(cancellationToken))
         {
             object[] key = keyColumns.Select((_, i) => reader.GetValue(i)).ToArray();
@@ -156,9 +158,11 @@ internal static partial class PlainValueEncryptor
             }
 
             JsonNode? node = JsonNode.Parse(row.Json[i]!);
+
             if (EncryptJson(node, jsonProperties[i], encryptionService))
             {
                 IComplexType complexType = jsonProperties[i].ComplexType;
+
                 row.Changed.Add(new PlainRowChange(complexType.GetContainerColumnName()!,
                     complexType.GetContainerColumnType(), node!.ToJsonString()));
             }
@@ -180,6 +184,7 @@ internal static partial class PlainValueEncryptor
         if (node is JsonArray items)
         {
             bool changed = false;
+
             foreach (JsonNode? item in items)
             {
                 changed |= EncryptJsonObject(item as JsonObject, complexProperty.ComplexType, encryptionService);
@@ -207,9 +212,11 @@ internal static partial class PlainValueEncryptor
         }
 
         bool changed = false;
+
         foreach (IProperty property in complexType.GetProperties().Where(RowIntegrity.IsEncrypted))
         {
             string name = property.GetJsonPropertyName() ?? property.Name;
+
             if (item[name] is JsonValue value && IsPlain(RawText(value)))
             {
                 item[name] = encryptionService.Encrypt(RawText(value));
@@ -247,9 +254,11 @@ internal static partial class PlainValueEncryptor
 
             // A JSON column with its own type, e.g. Postgres' jsonb, is given its new value as that type
             List<string> sets = [];
+
             foreach (PlainRowChange change in row.Changed)
             {
                 string parameter = AddParameter(command, change.Value);
+
                 sets.Add(change.ColumnType is null
                     ? $"{Quoted(change.Column)} = {parameter}"
                     : $"{Quoted(change.Column)} = CAST({parameter} AS {change.ColumnType})");
@@ -260,6 +269,7 @@ internal static partial class PlainValueEncryptor
 
             command.CommandText =
                 $"UPDATE {QuotedTable(entityType)} SET {string.Join(", ", sets)} WHERE {string.Join(" AND ", where)}";
+
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
@@ -277,6 +287,7 @@ internal static partial class PlainValueEncryptor
         parameter.ParameterName = $"@p{command.Parameters.Count}";
         parameter.Value = value ?? DBNull.Value;
         command.Parameters.Add(parameter);
+
         return parameter.ParameterName;
     }
 

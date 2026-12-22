@@ -22,12 +22,14 @@ internal static class ToolFilters
     {
         TimeZoneInfo timeZone = timeProvider.LocalTimeZone;
         DateTime? fromUtc = null;
+
         if (from is { } firstDay)
         {
             fromUtc = LocalDays.StartUtc(firstDay.ToDateTime(TimeOnly.MinValue), timeZone);
         }
 
         DateTime? toUtc = null;
+
         if (to is { } lastDay)
         {
             toUtc = LocalDays.EndUtc(lastDay.ToDateTime(TimeOnly.MinValue), timeZone);

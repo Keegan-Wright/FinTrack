@@ -17,6 +17,7 @@ public static class NotificationMapper
     public static ContractNotification ToContract(DomainNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
+
         return new ContractNotification
         {
             Id = notification.Id,

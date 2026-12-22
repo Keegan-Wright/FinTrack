@@ -48,6 +48,7 @@ public sealed class TokenExpiryNotices : ServiceBase<TokenExpiryNotices>, IToken
         DateTime expiredSince = ExpiredSince(now);
 
         List<(Guid Id, string Name, DateTime ExpiresAt)> tokens;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -94,6 +95,7 @@ public sealed class TokenExpiryNotices : ServiceBase<TokenExpiryNotices>, IToken
 
         int days = Math.Max(1, (int)Math.Ceiling((expiresAt - now).TotalDays));
         string dayText = days == 1 ? "a day" : $"{days} days";
+
         return _notifier.NotifyAsync(NotificationKind.ApiTokenExpiring, $"token-expiring:{tokenId:N}",
             $"API token {name} expires in {dayText}",
             $"Make a new token before {LocalDate(expiresAt)} and swap it into whatever uses {name}.", TokensLink,

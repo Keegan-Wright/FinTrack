@@ -47,6 +47,7 @@ public class ChangeEmailSectionTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".ft-profile__email .mud-chip").TextContent.Trim()).IsEqualTo("Not confirmed");
+
             await Assert.That(cut.Markup)
                 .Contains("Notifications and password reset links aren't emailed to it until you confirm it's yours.");
         }
@@ -70,6 +71,7 @@ public class ChangeEmailSectionTests : ComponentTestBase
         // Arrange
         _profileService.ChangeEmailAsync(Arg.Any<ChangeEmail>(), Arg.Any<CancellationToken>())
             .Returns(new EmailChangeLinkSent());
+
         IRenderedComponent<ChangeEmailSection> cut = RenderSection(Create());
 
         // Act
@@ -78,13 +80,16 @@ public class ChangeEmailSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("on its way", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _profileService.Received(1).ChangeEmailAsync(
                 Arg.Is<ChangeEmail>(x => x.NewEmail == "new@example.test"),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Find("[role='status']").TextContent)
                 .Contains("A link is on its way to new@example.test.");
+
             await Assert.That(_changed).IsEqualTo(0);
         }
     }
@@ -95,6 +100,7 @@ public class ChangeEmailSectionTests : ComponentTestBase
         // Arrange
         _profileService.ChangeEmailAsync(Arg.Any<ChangeEmail>(), Arg.Any<CancellationToken>())
             .Returns(new ProfileChangeMade());
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<ChangeEmailSection> cut = RenderSection(Create(mailAvailable: false));
 
@@ -113,6 +119,7 @@ public class ChangeEmailSectionTests : ComponentTestBase
         // Arrange
         _profileService.ChangeEmailAsync(Arg.Any<ChangeEmail>(), Arg.Any<CancellationToken>())
             .Returns(new ProfileChangeRefused(["Another account uses that email"]));
+
         IRenderedComponent<ChangeEmailSection> cut = RenderSection(Create());
 
         // Act
@@ -121,6 +128,7 @@ public class ChangeEmailSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Another account", StringComparison.Ordinal));
+
         await Assert.That(cut.Find(".mud-input-helper-text").TextContent)
             .Contains("Another account uses that email");
     }

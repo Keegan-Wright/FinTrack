@@ -24,9 +24,11 @@ public static class CashFlowForecaster
         ILookup<DateOnly, ForecastItem> byDay = ItemsIn(inputs, accounts).ToLookup(static x => x.On);
 
         List<ForecastDay> days = [];
+
         for (DateOnly day = inputs.Today; day <= inputs.Until; day = day.AddDays(1))
         {
             List<ForecastItem> items = [.. byDay[day]];
+
             foreach (ForecastItem item in items)
             {
                 Apply(balances, accounts, item);
@@ -48,6 +50,7 @@ public static class CashFlowForecaster
         ArgumentNullException.ThrowIfNull(inputs);
 
         DateOnly until = EndOfMonth(inputs.Today);
+
         if (inputs.NextPayday is { } payday && payday > inputs.Today)
         {
             until = payday.AddDays(-1);
@@ -85,6 +88,7 @@ public static class CashFlowForecaster
     private static IEnumerable<ForecastItem> Daily(ForecastSpread spread, DateOnly today, DateOnly until)
     {
         DateOnly from = spread.From;
+
         if (from < today)
         {
             from = today;
@@ -102,12 +106,14 @@ public static class CashFlowForecaster
         for (DateOnly day = from; day <= spread.To && day <= until; day = day.AddDays(1))
         {
             decimal share = perDay;
+
             if (day == spread.To)
             {
                 share = spread.Amount - given;
             }
 
             given += share;
+
             if (share > 0)
             {
                 yield return new ForecastItem(day, spread.AccountId, -share, spread.Name, spread.Kind);
@@ -155,6 +161,7 @@ public static class CashFlowForecaster
 
         decimal spare = lowestSpendable.SpendableBalance - inputs.Buffer;
         decimal perDay = 0;
+
         if (spare > 0)
         {
             perDay = Math.Round(spare / window.Count, 2, MidpointRounding.ToZero);
@@ -174,6 +181,7 @@ public static class CashFlowForecaster
     private static ForecastDay LowestBy(List<ForecastDay> days, Func<ForecastDay, decimal> balanceOf)
     {
         ForecastDay lowest = days[0];
+
         foreach (ForecastDay day in days)
         {
             if (balanceOf(day) < balanceOf(lowest))

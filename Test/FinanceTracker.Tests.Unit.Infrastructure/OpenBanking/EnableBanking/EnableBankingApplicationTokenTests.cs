@@ -27,6 +27,7 @@ public class EnableBankingApplicationTokenTests
         string[] parts = token.Split('.');
         using JsonDocument header = Decode(parts[0]);
         using JsonDocument claims = Decode(parts[1]);
+
         using (Assert.Multiple())
         {
             await Assert.That(parts.Length).IsEqualTo(3);
@@ -36,6 +37,7 @@ public class EnableBankingApplicationTokenTests
             await Assert.That(claims.RootElement.GetProperty("iss").GetString()).IsEqualTo("enablebanking.com");
             await Assert.That(claims.RootElement.GetProperty("aud").GetString()).IsEqualTo("api.enablebanking.com");
             await Assert.That(claims.RootElement.GetProperty("iat").GetInt64()).IsEqualTo(Now.ToUnixTimeSeconds());
+
             await Assert.That(claims.RootElement.GetProperty("exp").GetInt64())
                 .IsEqualTo(Now.AddHours(1).ToUnixTimeSeconds());
         }
@@ -94,9 +96,11 @@ public class EnableBankingApplicationTokenTests
 
         // Assert
         using JsonDocument claims = Decode(later.Split('.')[1]);
+
         using (Assert.Multiple())
         {
             await Assert.That(later).IsNotEqualTo(first);
+
             await Assert.That(claims.RootElement.GetProperty("iat").GetInt64())
                 .IsEqualTo(clock.Now.ToUnixTimeSeconds());
         }

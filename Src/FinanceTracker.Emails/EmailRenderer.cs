@@ -34,6 +34,7 @@ public sealed class EmailRenderer : IEmailRenderer
     {
         await using AsyncServiceScope scope = _serviceScopeFactory.CreateAsyncScope();
         await using HtmlRenderer renderer = new(scope.ServiceProvider, _loggerFactory);
+
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             HtmlRootComponent root =

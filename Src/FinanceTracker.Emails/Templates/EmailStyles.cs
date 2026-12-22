@@ -41,13 +41,15 @@ public static class EmailStyles
     /// The small label above the heading.
     /// </summary>
     public static string Eyebrow { get; } =
-        $"{Font} margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;";
+        $"{Font} margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; " +
+        "text-transform: uppercase;";
 
     /// <summary>
     /// The email's heading.
     /// </summary>
     public static string Heading { get; } =
-        $"{Font} margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.3; color: {LightPalette.TextPrimary};";
+        $"{Font} margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.3; " +
+        $"color: {LightPalette.TextPrimary};";
 
     /// <summary>
     /// A paragraph of the email.
@@ -93,5 +95,6 @@ public static class EmailStyles
     /// </summary>
     public static string Button { get; } =
         $"{Font} display: inline-block; padding: 12px 24px; font-size: 16px; font-weight: 600; line-height: 1.25; " +
-        $"color: {LightPalette.LightContrastText}; background-color: {LightPalette.Primary}; text-decoration: none; {Corners}";
+        $"color: {LightPalette.LightContrastText}; background-color: {LightPalette.Primary}; " +
+        $"text-decoration: none; {Corners}";
 }

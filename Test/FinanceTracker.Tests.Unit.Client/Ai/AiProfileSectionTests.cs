@@ -55,6 +55,7 @@ public class AiProfileSectionTests : ComponentTestBase
             await Assert.That(cut.Markup).Contains("Use AI");
             await Assert.That(cut.FindComponents<AiModelChoice>().Count).IsEqualTo(chat ? 1 : 0);
             await Assert.That(cut.FindComponents<AiMcpSetup>().Count).IsEqualTo(mcp ? 1 : 0);
+
             await Assert.That(cut.Markup.Contains("this install's own AI server", StringComparison.Ordinal))
                 .IsEqualTo(chat);
         }
@@ -81,6 +82,7 @@ public class AiProfileSectionTests : ComponentTestBase
     private IRenderedComponent<AiProfileSection> RenderSection(AiStatus status)
     {
         Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>()).Returns(status);
+
         return Render<AiProfileSection>();
     }
 }

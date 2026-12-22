@@ -14,6 +14,7 @@ internal sealed class SavedViewPinConfiguration : AggregateRootConfiguration<Sav
     {
         builder.ToTable("SavedViewPins");
         builder.HasIndex(x => new { x.UserId, x.SavedViewId }).IsUnique();
+
         // Goes with its view
         builder.HasOne<SavedView>()
             .WithMany()

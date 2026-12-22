@@ -74,6 +74,7 @@ public sealed class WebhookSender : IWebhookSender
 
         using HttpClient client = _httpClientFactory.CreateClient(ClientName);
         using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+
         if (!response.IsSuccessStatusCode)
         {
             throw new WebhookRejectedException(response.StatusCode);

@@ -7,7 +7,6 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Documents;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Infrastructure.Documents;
 using FinanceTracker.Infrastructure.Notifications;

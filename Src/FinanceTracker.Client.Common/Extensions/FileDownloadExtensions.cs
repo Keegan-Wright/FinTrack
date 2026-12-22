@@ -29,9 +29,11 @@ public static class FileDownloadExtensions
             ArgumentNullException.ThrowIfNull(content);
 
             using DotNetStreamReference reference = new(content, leaveOpen: true);
+
             try
             {
                 await js.InvokeVoidAsync(DownloadFunction, cancellationToken, fileName, contentType, reference);
+
                 return true;
             }
             catch (JSException)

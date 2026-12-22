@@ -88,12 +88,14 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
 
         Logger.LogSyncedBills(UserId, summary.Added, summary.Ended, summary.Matched, summary.PricesChanged,
             summary.Suggested);
+
         CurrentActivity.Tag(
             (TelemetryTags.BillsAdded, summary.Added),
             (TelemetryTags.BillsEnded, summary.Ended),
             (TelemetryTags.BillsMatched, summary.Matched),
             (TelemetryTags.BillsPricesChanged, summary.PricesChanged),
             (TelemetryTags.SubscriptionsSuggested, summary.Suggested));
+
         _metrics.BillsSynced(summary.Added, summary.Ended, summary.PricesChanged, summary.Matched, summary.Suggested);
 
         return summary;
@@ -113,13 +115,17 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
         List<BankTransaction> transactions = await LoadTransactionsAsync(context, ownerId, from, cancellationToken);
 
         int matched = BillMatcher.Match(bills, transactions, _timeProvider.LocalTimeZone, _timeProvider.UtcNow);
+
         await RebuildPriceHistoriesAsync(context, bills, transactions, _timeProvider.LocalTimeZone,
             _timeProvider.Today, cancellationToken);
+
         await ForgetPriceChangesNotPaidAsync(context, bills, transactions, _timeProvider.LocalTimeZone,
             _timeProvider.Today, cancellationToken);
+
         FollowPrices(bills, transactions, from, _timeProvider.LocalTimeZone, _timeProvider.Today);
 
         await context.SaveChangesAsync(cancellationToken);
+
         return matched;
     }
 
@@ -131,9 +137,11 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
     private static DateOnly MatchFrom(IReadOnlyList<Bill> added, DateOnly today)
     {
         DateOnly from = today.AddDays(-RecentDays);
+
         foreach (Bill bill in added)
         {
             DateOnly start = bill.StartsOn.AddDays(-BillMatcher.WindowDays);
+
             if (start < from)
             {
                 from = start;
@@ -179,6 +187,7 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
         CancellationToken cancellationToken)
     {
         List<Bill> waiting = bills.Where(static x => !x.PriceHistoryRebuilt).ToList();
+
         if (waiting.Count == 0)
         {
             return;
@@ -214,12 +223,14 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
         List<Bill> changed = bills
             .Where(static x => x.Source != BillSource.StandingOrder && x.PriceChanges.Count > 0)
             .ToList();
+
         if (changed.Count == 0)
         {
             return;
         }
 
         List<BankTransaction> payments = await PaymentsOfAsync(context, changed, transactions, cancellationToken);
+
         foreach (Bill bill in changed)
         {
             bill.ForgetPriceChangesNotPaid(
@@ -239,12 +250,14 @@ public class BillSyncService : ServiceBase<BillSyncService>, IBillSyncService
         List<BankTransaction> transactions, CancellationToken cancellationToken)
     {
         List<Guid> billIds = bills.Select(static x => x.Id).ToList();
+
         List<BankTransaction> stored = await context.BankTransactions.AsNoTracking()
             .Where(x => x.BillPayment != null && x.BillPayment.BillId != null &&
                         billIds.Contains(x.BillPayment.BillId.Value))
             .ToListAsync(cancellationToken);
 
         HashSet<Guid> loaded = transactions.Select(static x => x.Id).ToHashSet();
+
         return [.. transactions, .. stored.Where(x => !loaded.Contains(x.Id))];
     }
 

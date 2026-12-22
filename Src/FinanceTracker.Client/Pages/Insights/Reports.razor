@@ -1,0 +1,594 @@
+@page "/Reports"
+@page "/Reports/{BreakdownSlug}"
+
+@* Money in and out for the filtered transactions, over time, by account or by tag (IReportService), drilled into
+   from all time down to a day. Or each category against its average, two months side by side, needs, wants and
+   savings month by month against the user's split, where the user spends, place by place, each day shaded by
+   what was spent, or what the user pays against a year earlier. *@
+
+@using FinanceTracker.Client.Components.Reports
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.Exports
+@using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Places
+@using FinanceTracker.Contracts.Reports
+@using FinanceTracker.Contracts.Reports.Calendar
+@using FinanceTracker.Contracts.Reports.Compare
+@using FinanceTracker.Contracts.Reports.Groups
+@using FinanceTracker.Contracts.Reports.Inflation
+@using FinanceTracker.Contracts.Reports.Trends
+@using FinanceTracker.Contracts.Transactions
+@using FinanceTracker.Client.Components.Transactions
+@using Microsoft.AspNetCore.Authorization
+
+@inherits PageComponent
+@attribute [Authorize]
+
+@inject IReportService ReportService
+@inject IClassificationService ClassificationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ITransactionsService TransactionsService
+@inject IBillsService BillsService
+@inject IDebtsService DebtsService
+@inject ISavingsGoalsService SavingsGoalsService
+@inject NavigationManager NavigationManager
+@inject IExportsService ExportsService
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Reports</PageTitle>
+<PageHeader Title="Reports" Subtitle="Where your money came from and where it went">
+    <Actions>
+        <HouseholdViewSwitch/>
+    </Actions>
+    <FileActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.PictureAsPdf"
+                   Disabled="@(_loading || !HasSomethingToExport)" OnClick="@ExportAsync">
+            Export PDF
+        </MudButton>
+    </FileActions>
+    <ChildContent>
+        @* Tabs as links, each view has its own address. They scroll sideways where they don't fit *@
+        <MudTabs Elevation="0" Rounded="true" Color="Color.Transparent" SliderColor="Color.Primary"
+                 ActiveTabClass="mud-primary-text" MinimumTabWidth="0" TabPanelsClass="d-none"
+                 ActivePanelIndex="@((int)_tab)" ActivePanelIndexChanged="@OnTabChanged">
+            <MudTabPanel Text="Over time"/>
+            <MudTabPanel Text="By account"/>
+            <MudTabPanel Text="By tag"/>
+            <MudTabPanel Text="Trends"/>
+            <MudTabPanel Text="Compare"/>
+            <MudTabPanel Text="Needs and wants"/>
+            <MudTabPanel Text="Places"/>
+            <MudTabPanel Text="Calendar"/>
+            <MudTabPanel Text="Inflation"/>
+        </MudTabs>
+        <TransactionFilters AccountFilterItems="@Filters.Accounts"
+                            CategoryFilterItems="@Filters.Categories"
+                            ProviderFilterItems="@Filters.Providers"
+                            TransactionTagFilterItems="@Filters.Tags"
+                            TransactionTypeFilterItems="@Filters.Types"
+                            BillFilterItems="@Filters.Bills"
+                            DebtFilterItems="@Filters.Debts"
+                            SavingsGoalFilterItems="@Filters.SavingsGoals"
+                            Initial="@_filters"
+                            SearchTransactions="@ApplyFiltersAsync"/>
+    </ChildContent>
+</PageHeader>
+<OtherCurrenciesNote/>
+
+<LoadingFrame Loading="@_loading" Message="@LoadingMessage" MinHeight="320" Cover="false">
+    @if (!_loading)
+    {
+        if (_tab == ReportTab.Trends)
+        {
+            if (_trends is { Categories.Count: > 0 })
+            {
+                <CategoryTrendsView Report="@_trends" AverageMonthsChanged="@ChangeAverageMonthsAsync"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @TrendsEmptyText
+                    </MudText>
+                </Section>
+            }
+        }
+        else if (_tab == ReportTab.Compare)
+        {
+            if (_comparison is not null)
+            {
+                <CategoryComparisonView Report="@_comparison" MonthChanged="@ChangeCompareMonthAsync"
+                                        AgainstChanged="@ChangeAgainstMonthAsync"/>
+            }
+        }
+        else if (_tab == ReportTab.Calendar)
+        {
+            if (_spendingCalendar is not null)
+            {
+                <SpendingCalendarView Calendar="@_spendingCalendar"/>
+            }
+        }
+        else if (_tab == ReportTab.Inflation)
+        {
+            if (_inflation is not null)
+            {
+                <InflationView Report="@_inflation"/>
+            }
+        }
+        else if (_tab == ReportTab.Places)
+        {
+            if (_places is { Places.Count: > 0 })
+            {
+                <PlacesView Report="@_places" OnChanged="@(() => LoadAsync(quiet: true))"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No spending matches these filters.
+                    </MudText>
+                </Section>
+            }
+        }
+        else if (_tab == ReportTab.NeedsAndWants)
+        {
+            if (HasGroupsToShow)
+            {
+                <TagGroupView Report="@(_groups!)" OnChangeSplit="@ChangeSplitAsync"/>
+            }
+            else
+            {
+                <Section>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No transactions match these filters.
+                    </MudText>
+                </Section>
+            }
+        }
+        else if (!_subjects.Any(static x => x.TotalTransactions > 0))
+        {
+            <Section>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    No transactions match these filters.
+                </MudText>
+            </Section>
+        }
+        else if (_tab == ReportTab.OverTime)
+        {
+            <ReportDrilldown Root="@_subjects[0]"/>
+        }
+        else
+        {
+            <ReportSubjectsView Title="@(_tab == ReportTab.ByAccount ? "Accounts" : "Tags")" Subjects="@_subjects"
+                                @bind-Selected="_selected"/>
+        }
+    }
+</LoadingFrame>
+
+@code {
+
+    /// <summary>
+    /// The view in the address, <c>accounts</c>, <c>tags</c>, <c>trends</c>, <c>compare</c>, <c>groups</c>,
+    /// <c>places</c>, <c>calendar</c> or <c>inflation</c>, anything else is over time.
+    /// </summary>
+    [Parameter] public string? BreakdownSlug { get; set; }
+
+    /// <summary>
+    /// The filter bar's options, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public TransactionFilterOptions? FilterOptions { get; set; }
+
+    /// <summary>
+    /// The filter options, none until loaded.
+    /// </summary>
+    private TransactionFilterOptions Filters => FilterOptions ?? TransactionFilterOptions.None;
+
+    private ReportTab _tab;
+    private ReportTab? _loadedTab;
+    private TagGroupReport? _groups;
+    private CategoryTrendsReport? _trends;
+    private CategoryComparison? _comparison;
+    private PlacesReport? _places;
+    private SpendingCalendar? _spendingCalendar;
+    private InflationReport? _inflation;
+    private DateOnly? _compareMonth;
+    private DateOnly? _againstMonth;
+    private int _averageMonths = new TrendCategories().AverageMonths;
+    private ActiveTransactionFilters _filters = ActiveTransactionFilters.None;
+    private List<ReportNode> _subjects = [];
+    private ReportNode? _selected;
+    private bool _loading = true;
+    private CancellationTokenSource? _loadCts;
+
+    /// <summary>
+    /// What's said while the report loads.
+    /// </summary>
+    private string LoadingMessage => _tab switch
+    {
+        ReportTab.ByAccount => "Tallying up each account",
+        ReportTab.ByTag => "Sorting your spending into its tags",
+        ReportTab.Trends => "Looking for what's changed",
+        ReportTab.Compare => "Putting the months side by side",
+        ReportTab.NeedsAndWants => "Weighing up needs and wants",
+        ReportTab.Places => "Finding where you spend",
+        ReportTab.Calendar => "Shading in your days",
+        ReportTab.Inflation => "Looking back a year",
+        _ => "Crunching the numbers"
+    };
+
+    /// <summary>
+    /// The report shown, for its PDF.
+    /// </summary>
+    private ReportBreakdown ShownReport => _tab switch
+    {
+        ReportTab.ByAccount => ReportBreakdown.ByAccount,
+        ReportTab.ByTag => ReportBreakdown.ByTag,
+        ReportTab.Trends => ReportBreakdown.Trends,
+        ReportTab.Compare => ReportBreakdown.Compare,
+        ReportTab.NeedsAndWants => ReportBreakdown.NeedsAndWants,
+        ReportTab.Places => ReportBreakdown.Places,
+        ReportTab.Calendar => ReportBreakdown.Calendar,
+        ReportTab.Inflation => ReportBreakdown.Inflation,
+        _ => ReportBreakdown.OverTime
+    };
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        // Before anything's awaited, the filter bar starts with them
+        _filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(NavigationManager.Uri),
+            TimeProvider.GetLocalNow().DateTime);
+
+        await base.OnInitializedAsync();
+        FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
+    }
+
+    /// <summary>
+    /// The same breakdown and filters again, staying on the chosen subject and as far down it as the periods still
+    /// go, see <see cref="ReportDrilldown"/>. Left to a load that's already running.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        FilterOptions = await LoadFilterOptionsAsync(PageCancellation);
+        await LoadAsync(quiet: true);
+    }
+
+    /// <summary>
+    /// Loads the filter options.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<TransactionFilterOptions> LoadFilterOptionsAsync(CancellationToken cancellationToken) =>
+        TransactionFilterOptions.LoadAsync(TransactionsService, BillsService, DebtsService, SavingsGoalsService,
+            cancellationToken);
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        _tab = BreakdownSlug?.ToLowerInvariant() switch
+        {
+            "accounts" => ReportTab.ByAccount,
+            "tags" => ReportTab.ByTag,
+            "trends" => ReportTab.Trends,
+            "compare" => ReportTab.Compare,
+            "groups" => ReportTab.NeedsAndWants,
+            "places" => ReportTab.Places,
+            "calendar" => ReportTab.Calendar,
+            "inflation" => ReportTab.Inflation,
+            _ => ReportTab.OverTime
+        };
+
+        if (RendererInfo.IsInteractive && _loadedTab != _tab)
+            await LoadAsync();
+    }
+
+    /// <summary>
+    /// Goes to another view.
+    /// </summary>
+    /// <param name="index">The tab's index, see <see cref="ReportTab"/>.</param>
+    private void OnTabChanged(int index)
+    {
+        ReportTab tab = (ReportTab)index;
+
+        if (tab == _tab)
+        {
+            return;
+        }
+
+        string slug = tab switch
+        {
+            ReportTab.ByAccount => "Reports/accounts",
+            ReportTab.ByTag => "Reports/tags",
+            ReportTab.Trends => "Reports/trends",
+            ReportTab.Compare => "Reports/compare",
+            ReportTab.NeedsAndWants => "Reports/groups",
+            ReportTab.Places => "Reports/places",
+            ReportTab.Calendar => "Reports/calendar",
+            ReportTab.Inflation => "Reports/inflation",
+            _ => "Reports"
+        };
+
+        NavigationManager.NavigateTo(slug);
+    }
+
+    /// <summary>
+    /// Reloads the report with the filters chosen.
+    /// </summary>
+    /// <param name="filters">The filters.</param>
+    private async Task ApplyFiltersAsync(ActiveTransactionFilters filters)
+    {
+        _filters = filters;
+
+        // New dates may not have the months chosen
+        _compareMonth = null;
+        _againstMonth = null;
+        await LoadAsync();
+    }
+
+    /// <param name="quiet">Without the spinner, keeping the chosen subject, for a refresh.</param>
+    private async Task LoadAsync(bool quiet = false)
+    {
+        // A newer request terminates the one still running
+        if (_loadCts is not null)
+            await _loadCts.CancelAsync();
+
+        _loadCts = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
+        CancellationToken cancellationToken = _loadCts.Token;
+        ReportTab tab = _tab;
+
+        ReportNode? selected = _selected;
+
+        if (!quiet)
+        {
+            _loading = true;
+            StateHasChanged();
+        }
+
+        try
+        {
+            FilterTransactions request = _filters.ToRequest(TimeProvider.LocalTimeZone);
+
+            if (tab is ReportTab.Trends or ReportTab.Compare or ReportTab.NeedsAndWants or ReportTab.Places
+                or ReportTab.Calendar or ReportTab.Inflation)
+            {
+                await LoadViewAsync(tab, request, cancellationToken);
+                _subjects = [];
+                _selected = null;
+                _loadedTab = tab;
+                _loading = false;
+
+                return;
+            }
+
+            List<ReportNode> subjects = tab switch
+            {
+                ReportTab.ByAccount => await ReportService.GetAccountBreakdownReportAsync(request, cancellationToken)
+                    .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken),
+                ReportTab.ByTag => await ReportService.GetCategoryBreakdownReportAsync(request, cancellationToken)
+                    .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken),
+                _ => await ReportService.GetSpentInTimePeriodReportAsync(request, cancellationToken)
+                    .Select(x => ReportTree.From(x, request)).ToListAsync(cancellationToken)
+            };
+
+            if (tab == ReportTab.ByAccount)
+                subjects.AddRange(ReportTree.EmptyAccounts(subjects, Filters.Accounts, request));
+
+            _subjects = subjects
+                .Where(x => x.TotalTransactions > 0 || x.AccountId is not null)
+                .OrderBy(static x => x.TotalTransactions == 0)
+                .ThenBy(static x => x.TotalOut)
+                .ToList();
+
+            _selected = Reselect(quiet ? selected : null);
+            _loadedTab = tab;
+            _loading = false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Replaced by a newer load, which clears the spinner
+        }
+    }
+
+    /// <summary>
+    /// Loads a view that isn't a breakdown.
+    /// </summary>
+    /// <param name="tab">The view.</param>
+    /// <param name="request">The filters.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task LoadViewAsync(ReportTab tab, FilterTransactions request, CancellationToken cancellationToken)
+    {
+        switch (tab)
+        {
+            case ReportTab.Trends:
+                _trends = await ReportService.GetCategoryTrendsAsync(new TrendCategories
+                {
+                    Filters = request, AverageMonths = _averageMonths
+                }, cancellationToken);
+
+                break;
+            case ReportTab.Compare:
+                _comparison = await ReportService.GetCategoryComparisonAsync(new CompareCategories
+                {
+                    Filters = request, Month = _compareMonth, AgainstMonth = _againstMonth
+                }, cancellationToken);
+
+                break;
+            case ReportTab.Places:
+                _places = await ReportService.GetPlacesAsync(request, cancellationToken);
+                break;
+            case ReportTab.Calendar:
+                _spendingCalendar = await ReportService.GetSpendingCalendarAsync(request, cancellationToken);
+                break;
+            case ReportTab.Inflation:
+                _inflation = await ReportService.GetInflationAsync(request, cancellationToken);
+                break;
+            default:
+                _groups = await ReportService.GetTagGroupReportAsync(request, cancellationToken);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Why trends has nothing to show, too few months or no spending.
+    /// </summary>
+    private string TrendsEmptyText
+    {
+        get
+        {
+            if (_trends is { Months.Count: < 2 })
+            {
+                return "Your dates only cover one month. Choose dates that cover two or more to see trends.";
+            }
+
+            return "No spending matches these filters.";
+        }
+    }
+
+    /// <summary>
+    /// Shows trends against another average.
+    /// </summary>
+    /// <param name="months">How many months before each month its average is over.</param>
+    private async Task ChangeAverageMonthsAsync(int months)
+    {
+        _averageMonths = months;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Compares another month, against the month before it.
+    /// </summary>
+    /// <param name="month">The month, by its first day.</param>
+    private async Task ChangeCompareMonthAsync(DateOnly month)
+    {
+        _compareMonth = month;
+        _againstMonth = null;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Compares with another month.
+    /// </summary>
+    /// <param name="month">The month, by its first day.</param>
+    private async Task ChangeAgainstMonthAsync(DateOnly month)
+    {
+        _compareMonth = new DateOnly(_comparison!.Month.Year, _comparison.Month.MonthNumber, 1);
+        _againstMonth = month;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// The subject that's the same as <paramref name="previous"/>, otherwise the first with any transactions.
+    /// </summary>
+    private ReportNode? Reselect(ReportNode? previous)
+    {
+        if (previous is not null && _subjects.FirstOrDefault(x => x.IsSameAs(previous)) is { } same)
+        {
+            return same;
+        }
+
+        return _subjects.FirstOrDefault(static x => x.TotalTransactions > 0);
+    }
+
+    /// <summary>
+    /// Whether the needs and wants view has something to show. That's months, or that no tags are grouped yet.
+    /// </summary>
+    private bool HasGroupsToShow
+    {
+        get
+        {
+            if (_groups is null)
+            {
+                return false;
+            }
+
+            return !_groups.HasGroupedTags || _groups.Months.Count > 0;
+        }
+    }
+
+    /// <summary>
+    /// Whether the report shown has anything to put in a PDF.
+    /// </summary>
+    private bool HasSomethingToExport => _tab switch
+    {
+        ReportTab.Trends => _trends is { Categories.Count: > 0 },
+        ReportTab.Compare => _comparison is { Against: not null },
+        ReportTab.NeedsAndWants => _groups is { HasGroupedTags: true, Months.Count: > 0 },
+        ReportTab.Places => _places is { Places.Count: > 0 },
+        ReportTab.Calendar => _spendingCalendar is not null,
+        ReportTab.Inflation => _inflation is { CanCompare: true },
+        _ => _subjects.Any(static x => x.TotalTransactions > 0)
+    };
+
+    /// <summary>
+    /// Saves a PDF of the report shown, for the filters and choices applied.
+    /// </summary>
+    private async Task ExportAsync()
+    {
+        ReportBreakdown breakdown = ShownReport;
+        ExportReport report = new()
+        {
+            Breakdown = breakdown,
+            Filters = _filters.ToRequest(TimeProvider.LocalTimeZone),
+            AverageMonths = _averageMonths,
+            Month = _compareMonth,
+            AgainstMonth = _againstMonth
+        };
+
+        await SaveFileAsync(ExportFileNames.Report(breakdown, TimeProvider.GetLocalNow()), "application/pdf",
+            "Exporting your report",
+            (file, cancellationToken) => ExportsService.WriteReportAsync(report, file, cancellationToken),
+            "Couldn't export your report, try again");
+    }
+
+    /// <summary>
+    /// Changes the user's split in the dialog, then shows the view against it.
+    /// </summary>
+    private async Task ChangeSplitAsync()
+    {
+        if (_groups is null)
+        {
+            return;
+        }
+
+        DialogParameters<TagGroupSplitDialog> parameters = new() { { x => x.Split, _groups.Split } };
+        IDialogReference dialog = await DialogService.ShowAsync<TagGroupSplitDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Saving your split");
+
+            TagGroupSplit split = await ClassificationService.ChangeTagGroupSplitAsync((TagGroupSplit)result.Data!,
+                PageCancellation);
+
+            _groups = new TagGroupReport
+            {
+                Split = split, HasGroupedTags = _groups.HasGroupedTags, Months = _groups.Months
+            };
+
+            Snackbar.Add($"Your split is {TagGroupFigures.SplitText(split)} now", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save your split, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

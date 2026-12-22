@@ -26,12 +26,14 @@ public class PushSenderTests
 
         // Assert
         using JsonDocument message = JsonDocument.Parse(browser.Decrypt(handler.Body));
+
         using (Assert.Multiple())
         {
             await Assert.That(outcome).IsEqualTo(PushOutcome.Delivered);
             await Assert.That(handler.Request!.Method).IsEqualTo(HttpMethod.Post);
             await Assert.That(handler.Request.RequestUri).IsEqualTo(new Uri("https://push.example.test/send/1"));
             await Assert.That(message.RootElement.GetProperty("title").GetString()).IsEqualTo("FinTrack");
+
             await Assert.That(message.RootElement.GetProperty("path").GetString())
                 .IsEqualTo("Notifications/Settings");
         }
@@ -49,6 +51,7 @@ public class PushSenderTests
 
         // Assert
         HttpRequestMessage request = handler.Request!;
+
         using (Assert.Multiple())
         {
             await Assert.That(request.Content!.Headers.ContentEncoding).IsEquivalentTo(["aes128gcm"]);
@@ -86,6 +89,7 @@ public class PushSenderTests
         // Act, Assert
         PushRejectedException? rejected = await Assert.ThrowsAsync<PushRejectedException>(() =>
             Send(handler, browser, PushMessage.Test));
+
         await Assert.That(PushFailure.Describe(rejected!)).IsEqualTo("The push service answered 429, not success.");
     }
 
@@ -94,10 +98,13 @@ public class PushSenderTests
     {
         IVapidKeyStore keyStore = Substitute.For<IVapidKeyStore>();
         keyStore.GetAsync(Arg.Any<CancellationToken>()).Returns(_keys);
+
         PushSender sender = new(new HandlerClientFactory(handler), keyStore,
             new PublicAddress(new Uri("https://fintrack.example.test/")), new FixedTimeProvider(Now));
+
         PushDevice device = new(Guid.NewGuid(), "https://push.example.test/send/1", browser.PublicKeyText,
             browser.AuthSecretText, "Chrome on Android");
+
         return await sender.SendAsync(device, message, CancellationToken.None);
     }
 }

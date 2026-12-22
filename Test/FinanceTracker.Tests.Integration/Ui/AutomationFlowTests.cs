@@ -15,7 +15,7 @@ public class AutomationFlowTests : UiTestBase
     private const string MoveGoals = "Move event savings goals on";
 
     /// <summary>
-    /// Always the real clock, even when the run is on a day of its own (<c>FINTRACK_TESTS_NOW</c>): the page shows
+    /// Always the real clock, even when the run is on a day of its own (<c>FINTRACK_TESTS_NOW</c>). The page shows
     /// the scheduler's runs, which happen on the real clock, and their history looks back from now.
     /// </summary>
     protected override DateTimeOffset? DefaultClock => null;
@@ -33,8 +33,10 @@ public class AutomationFlowTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("Automation");
+
         await Assertions.Expect(page.GetByText(MoveGoals, new PageGetByTextOptions { Exact = true }))
             .ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(BrowserErrors).IsEmpty();
@@ -64,6 +66,7 @@ public class AutomationFlowTests : UiTestBase
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         bool dialogFits = await FitsOnScreenAsync(page, dialog);
         List<string> dialogProblems = await AccessibilityProblemsAsync(page);
+
         await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Run now", Exact = true })
             .ClickAsync();
 
@@ -71,8 +74,10 @@ public class AutomationFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText($"{MoveGoals} queued")).ToBeVisibleAsync();
         ILocator newestRun = page.Locator(".ft-job__history .ft-run").First;
         await Assertions.Expect(newestRun).ToContainTextAsync("Manual");
+
         await Assertions.Expect(newestRun.Locator(".ft-run-status")).ToHaveTextAsync("Done",
             new LocatorAssertionsToHaveTextOptions { Timeout = (float)TestTimeouts.Job.TotalMilliseconds });
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogFits).IsTrue();

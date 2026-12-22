@@ -17,6 +17,7 @@ public static class TokenReads
     {
         ArgumentNullException.ThrowIfNull(method);
         List<object> all = [.. metadata];
+
         if (!all.OfType<TokenReadableMetadata>().Any())
         {
             return false;

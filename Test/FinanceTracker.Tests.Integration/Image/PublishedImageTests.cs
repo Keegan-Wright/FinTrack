@@ -27,6 +27,7 @@ public class PublishedImageTests
             ViewportSize = new ViewportSize
                 { Width = Ui.ScreenSize.Desktop.Width, Height = Ui.ScreenSize.Desktop.Height }
         });
+
         IPage page = await context.NewPageAsync();
         WatchForErrors(page);
         await page.GotoAsync("Account/Register");
@@ -41,14 +42,16 @@ public class PublishedImageTests
         await page.GetByLabel("Confirm password").FillAsync("Image-Check-1234");
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create account" }).ClickAsync();
 
-        // Assert, the app runs in the browser: the dashboard, then pages through the menu without loading again
+        // Assert, the app runs in the browser. The dashboard, then pages through the menu without loading again
         await WaitUntilInteractiveAsync(page);
         await Assertions.Expect(page).ToHaveTitleAsync("FinTrack - Dashboard");
+
         foreach (string link in (string[])["Transactions", "Bills", "Reports"])
         {
             await page.Locator("#nav-drawer")
                 .GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = link, Exact = true })
                 .ClickAsync();
+
             await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync(link);
         }
 
@@ -58,6 +61,7 @@ public class PublishedImageTests
     private void WatchForErrors(IPage page)
     {
         page.PageError += (_, error) => _browserErrors.Add(error);
+
         page.Console += (_, message) =>
         {
             if (message.Type == "error" &&
@@ -66,6 +70,7 @@ public class PublishedImageTests
                 _browserErrors.Add(message.Text);
             }
         };
+
         page.Response += (_, response) =>
         {
             if (response.Status >= 400)

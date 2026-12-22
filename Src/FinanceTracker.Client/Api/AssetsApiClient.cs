@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Assets;
@@ -33,6 +32,7 @@ public sealed class AssetsApiClient : IAssetsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Assets}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
     }
 
@@ -41,7 +41,9 @@ public sealed class AssetsApiClient : IAssetsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Assets, asset, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.Asset, asset.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
     }
 
@@ -50,7 +52,9 @@ public sealed class AssetsApiClient : IAssetsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Assets}/{id}", asset, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.Asset, asset.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
     }
 
@@ -66,7 +70,9 @@ public sealed class AssetsApiClient : IAssetsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Assets}/{id}/values", value,
             ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
     }
 
@@ -74,9 +80,12 @@ public sealed class AssetsApiClient : IAssetsService
     public async Task<Asset> RemoveValueAsync(Guid id, DateOnly on, CancellationToken cancellationToken)
     {
         string day = on.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Assets}/{id}/values/{day}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Asset>(cancellationToken);
     }
 
@@ -87,7 +96,9 @@ public sealed class AssetsApiClient : IAssetsService
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Assets}/payments/{transactionId}", payment, ApiJson.Options,
                 cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 }

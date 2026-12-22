@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.YearlyCosts;
@@ -32,7 +31,9 @@ public sealed class YearlyCostsApiClient : IYearlyCostsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.YearlyCosts}/bills/{billId}/goal", goal, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YearlyCosts>(cancellationToken);
     }
 }

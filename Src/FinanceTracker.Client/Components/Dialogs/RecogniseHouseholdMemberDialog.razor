@@ -57,11 +57,13 @@
                                       Class="ft-recognise__field ft-recognise__field--short"
                                       InputMode="InputMode.numeric"
                                       For="@(() => _newAccount.SortCode)"
-                                      Validation="@(LinkedAccountValidator.ValidateValue(_newAccount, nameof(LinkedAccount.SortCode)))"/>
+                                      Validation="@(LinkedAccountValidator.ValidateValue(_newAccount,
+                                          nameof(LinkedAccount.SortCode)))"/>
                         <MudTextField @bind-Value="_newAccount.Number" Label="Account number" Immediate="true"
                                       Class="ft-recognise__field" InputMode="InputMode.numeric"
                                       For="@(() => _newAccount.Number)"
-                                      Validation="@(LinkedAccountValidator.ValidateValue(_newAccount, nameof(LinkedAccount.Number)))"
+                                      Validation="@(LinkedAccountValidator.ValidateValue(_newAccount,
+                                                                                         nameof(LinkedAccount.Number)))"
                                       OnKeyUp="@(x => OnEnter(x, AddAccountAsync))"/>
                         <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@AddAccountAsync"
                                    Disabled="@(!HasAccountInput)">Add account
@@ -96,6 +98,7 @@
     protected override void OnInitialized()
     {
         _payeeNames = Member.PayeeNames.ToList();
+
         _linkedAccounts = Member.LinkedAccounts
             .Select(static x => new LinkedAccount { SortCode = x.SortCode, Number = x.Number })
             .ToList();
@@ -107,6 +110,7 @@
     internal static string Display(LinkedAccount account)
     {
         string sortCode = Digits(account.SortCode);
+
         return sortCode.Length == 6
             ? $"{sortCode[..2]}-{sortCode[2..4]}-{sortCode[4..]} {Digits(account.Number)}"
             : $"{account.SortCode} {account.Number}";
@@ -137,12 +141,14 @@
     private Task AddPayeeName()
     {
         string payeeName = _newPayeeName.Trim();
+
         if (payeeName.Length > 0 && !_payeeNames.Contains(payeeName, StringComparer.OrdinalIgnoreCase))
         {
             _payeeNames.Add(payeeName);
         }
 
         _newPayeeName = string.Empty;
+
         return Task.CompletedTask;
     }
 
@@ -150,12 +156,14 @@
     private async Task<bool> TryAddAccountAsync()
     {
         await _accountForm.ValidateAsync();
+
         if (!_accountForm.IsValid)
         {
             return false;
         }
 
         LinkedAccount account = new() { SortCode = Digits(_newAccount.SortCode), Number = Digits(_newAccount.Number) };
+
         if (!_linkedAccounts.Any(x => Digits(x.SortCode) == account.SortCode && Digits(x.Number) == account.Number))
         {
             _linkedAccounts.Add(account);
@@ -164,6 +172,7 @@
         _newAccount.SortCode = string.Empty;
         _newAccount.Number = string.Empty;
         await _accountForm.ResetValidationAsync();
+
         return true;
     }
 
@@ -179,6 +188,7 @@
     private async Task<UpdateHouseholdMemberRecognition?> BuildResponseModel()
     {
         await AddPayeeName();
+
         if (HasAccountInput && !await TryAddAccountAsync())
         {
             return null;

@@ -5,8 +5,8 @@ namespace FinanceTracker.Infrastructure.Forecasting;
 
 /// <summary>
 /// What the user's payday allocation puts in a forecast. That's each line moving money out of the account it arrives
-/// in, to another of their accounts or somewhere FinTrack doesn't see. Lines whose money stays in the account are already
-/// counted by the bills and budgets they're for.
+/// in, to another of their accounts or somewhere FinTrack doesn't see. Lines whose money stays in the account are
+/// already counted by the bills and budgets they're for.
 /// </summary>
 internal static class ForecastPaydaySplit
 {
@@ -34,6 +34,7 @@ internal static class ForecastPaydaySplit
                      x.Given > 0 && x.Destination != AllocationDestination.StaysInAccount))
         {
             Guid? movedTo = null;
+
             if (line.Destination == AllocationDestination.Account)
             {
                 movedTo = lines.GetValueOrDefault(line.LineId)?.DestinationAccountId;

@@ -31,6 +31,7 @@ public static class SearchMatcher
     public static List<SearchResult> Pages(string query, bool isAdmin)
     {
         string trimmed = query.Trim();
+
         if (trimmed.Length == 0)
         {
             return [];
@@ -55,6 +56,7 @@ public static class SearchMatcher
     {
         ArgumentNullException.ThrowIfNull(names);
         string trimmed = query.Trim();
+
         if (trimmed.Length == 0)
         {
             return [];
@@ -85,6 +87,7 @@ public static class SearchMatcher
     {
         ArgumentNullException.ThrowIfNull(transaction);
         DateOnly day = DateOnly.FromDateTime(transaction.TransactionTime);
+
         return "Transactions" + new TransactionFilterLink
         {
             Text = transaction.Description,
@@ -151,6 +154,7 @@ public static class SearchMatcher
         }
 
         bool keyword = page.Keywords.Any(x => Rank(x, query) is not null);
+
         if (keyword)
         {
             return 3;
@@ -169,6 +173,7 @@ public static class SearchMatcher
     {
         CompareInfo compare = CultureInfo.CurrentCulture.CompareInfo;
         int at = compare.IndexOf(text, query, Loose);
+
         if (at < 0)
         {
             return null;

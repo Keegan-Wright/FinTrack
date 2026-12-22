@@ -21,8 +21,8 @@ using FinanceTracker.Infrastructure.Common.Accounts;
 using FinanceTracker.Infrastructure.Dashboard;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.NetWorth;
-using FinanceTracker.Infrastructure.PaydayAllocations;
 using FinanceTracker.Infrastructure.Notifications;
+using FinanceTracker.Infrastructure.PaydayAllocations;
 using FinanceTracker.Infrastructure.Reports;
 using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
@@ -85,6 +85,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         InviteOutcome sent = await Sharing(Sam).InviteAsync(new InviteToShare { Who = Alex }, CancellationToken);
         await Sharing(Alex).AcceptAsync(sent.Link!.Id, CancellationToken);
         _linkId = sent.Link.Id;
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-joint"), Mode = ShareMode.ReadOnly }]
@@ -104,6 +105,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-joint"), Mode = mode }]
         }, CancellationToken);
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         AccountsInView all = await Scope(Alex).ResolveAllAsync(context, CancellationToken);
 
@@ -130,6 +132,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         {
             await Assert.That(accounts.Select(static x => (x.AccountName, x.SharedBy)))
                 .IsEquivalentTo([("Alex current", (string?)null), ("Joint", "Sam Taylor")]);
+
             await Assert.That(accounts.Single(static x => x.AccountName == "Joint").Transactions!
                 .Select(static x => x.Description)).IsEquivalentTo(["Groceries"]);
         }
@@ -181,6 +184,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         // Act
         List<TransactionAccountFilter> accounts = await Transactions(Alex)
             .GetAccountsForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
+
         List<TransactionCategoryFilter> categories = await Transactions(Alex)
             .GetCategoriesForTransactionFiltersAsync(CancellationToken).ToListAsync(CancellationToken);
 
@@ -204,6 +208,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         goals.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
         IDebtsService debts = Substitute.For<IDebtsService>();
         debts.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
+
         PaydayAllocationService allocation = new(CurrentUserFor(Alex), DbContextFactory,
             NullLogger<PaydayAllocationService>.Instance, new FixedTimeProvider(Now), Scope(Alex), budgets, goals,
             debts, Substitute.For<IBillsService>(), Substitute.For<IYearlyCostsService>());
@@ -310,6 +315,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         // Arrange
         ICurrentUser alex = CurrentUserFor(Alex);
         FixedTimeProvider time = new(Now);
+
         CalendarService subject = new(alex, DbContextFactory, NullLogger<CalendarService>.Instance, time,
             new SavingsGoalsService(alex, DbContextFactory, NullLogger<SavingsGoalsService>.Instance, time),
             new DebtsService(alex, DbContextFactory, NullLogger<DebtsService>.Instance, time, Scope(Alex)),
@@ -333,6 +339,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
 
         // Act
         NetWorthHistory history = await subject.GetNetWorthAsync(null, CancellationToken);
+
         List<AccountBalanceHistory> balances = await subject.GetBalanceHistoriesAsync(null, CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -340,8 +347,10 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(history.Points.Single().NetWorth).IsEqualTo(1_500m);
+
             await Assert.That(history.Breakdown.Select(static x => (x.Name, x.Amount)))
                 .IsEquivalentTo([("Joint", 1_000m), ("Alex current", 500m)]);
+
             await Assert.That(balances.Select(static x => x.AccountId))
                 .IsEquivalentTo([Account("alex-current"), Account("sam-joint")]);
         }
@@ -352,9 +361,12 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         await Scenario.Do(s => s.BankAccountScenario.WithAccount("sam-euros", "sam-bank", (userId, connectionId) =>
             new BankAccount(userId, connectionId, "ext-euros", "TRANSACTION", "Euros", "EUR")));
+
         await AddBalanceAsync("sam-euros", 2_000m);
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts =
@@ -375,6 +387,7 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         {
             await Assert.That(history.Points.Single().NetWorth).IsEqualTo(1_500m);
             await Assert.That(history.Breakdown.Select(static x => x.Name)).IsEquivalentTo(["Joint", "Alex current"]);
+
             await Assert.That(history.InOtherCurrencies.Select(static x => (x.Name, x.Amount)))
                 .IsEquivalentTo([("Euros", 2_000m)]);
         }
@@ -406,14 +419,17 @@ public class SharedAccountsInViewTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid accountId = Account(accountName);
         BankAccount account = context.BankAccounts.Single(x => x.Id == accountId);
+
         BalanceSnapshot balance = new(account.UserId, accountId, BalanceDay,
             new AccountBalance(current, current, BalanceDay.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)),
             BalanceSnapshotSource.Synced, isStale: false);
+
         context.BalanceSnapshots.Add(balance);
 
         // Each owner's own daily total, as the snapshot job keeps it, from their own accounts only
         NetWorthSnapshot? total = context.NetWorthSnapshots.Local
             .SingleOrDefault(x => x.UserId == account.UserId && x.Date == BalanceDay);
+
         if (total is null && !context.NetWorthSnapshots.Any(x => x.UserId == account.UserId && x.Date == BalanceDay))
         {
             context.NetWorthSnapshots.Add(new NetWorthSnapshot(account.UserId, BalanceDay, [balance]));

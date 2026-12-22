@@ -18,6 +18,7 @@ public class BulkChangeApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         ApiSession api = ApiFor(user);
         await SeedAsync(user);
+
         Classification treats = await api.Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Treats" }, CancellationToken);
 
@@ -31,9 +32,11 @@ public class BulkChangeApiTests : IntegrationTestBase
         // Assert
         List<Transaction> all = await api.Get<ITransactionsService>()
             .GetAllTransactionsAsync(new FilterTransactions(), CancellationToken).ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That((changed.Changed, changed.Skipped)).IsEqualTo((2, 0));
+
             await Assert.That(all.Where(static x => x.CustomTags.Contains("Treats")).Select(static x => x.Description))
                 .IsEquivalentTo(["COFFEE ONE", "COFFEE TWO"]);
         }
@@ -79,6 +82,7 @@ public class BulkChangeApiTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
         await SeedAsync(user);
+
         Classification theirs = await ApiFor(other).Get<IClassificationService>()
             .AddCustomClassificationAsync(new AddClassifications { Tag = "Theirs" }, CancellationToken);
 

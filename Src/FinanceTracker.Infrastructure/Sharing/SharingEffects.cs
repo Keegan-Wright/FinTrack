@@ -44,6 +44,7 @@ public sealed class SharingEffects : ServiceBase<SharingService>, ISharingEffect
         CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(userId);
+
         await scope.ServiceProvider.GetRequiredService<INotifier>()
             .NotifyAsync(kind, key, title, message, SharingPath, cancellationToken);
     }
@@ -55,6 +56,7 @@ public sealed class SharingEffects : ServiceBase<SharingService>, ISharingEffect
     {
         FinanceTrackerUser user = await context.Users.AsNoTracking().SingleAsync(x => x.Id == UserId,
             cancellationToken);
+
         await NotifyAsync(link.OtherThan(UserId), kind, key, title(PersonNames.Full(user)), message,
             cancellationToken);
     }
@@ -66,6 +68,7 @@ public sealed class SharingEffects : ServiceBase<SharingService>, ISharingEffect
         foreach (IGrouping<Guid, Guid> owner in accounts.GroupBy(static x => x.OwnerId, static x => x.AccountId))
         {
             await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(owner.Key);
+
             await scope.ServiceProvider.GetRequiredService<IRuleApplicationService>()
                 .ReapplyToAccountsAsync(owner.Distinct().ToList(), cancellationToken);
         }
@@ -143,6 +146,7 @@ public sealed class SharingEffects : ServiceBase<SharingService>, ISharingEffect
         List<JointAccount> joints, CancellationToken cancellationToken)
     {
         List<Guid> accountIds = joints.SelectMany(static x => new[] { x.ShownAccountId, x.HiddenAccountId }).ToList();
+
         var owners = await context.BankAccounts.AsNoTracking()
             .Where(x => accountIds.Contains(x.Id))
             .Select(static x => new { x.Id, x.UserId })

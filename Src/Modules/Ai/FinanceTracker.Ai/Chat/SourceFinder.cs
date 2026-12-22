@@ -42,10 +42,12 @@ internal sealed class SourceFinder
         if (content is FunctionCallContent made)
         {
             _calls[made.CallId] = made;
+
             return null;
         }
 
         if (content is not FunctionResultContent { Result: JsonElement { ValueKind: JsonValueKind.Object } json } result
+
             || !_calls.TryGetValue(result.CallId, out FunctionCallContent? call)
             || PathIn(json) is not { } path)
         {
@@ -54,6 +56,7 @@ internal sealed class SourceFinder
 
         string name = ToolLabel.For(call.Name);
         string? details = SourceDetails.For(call);
+
         if (!_found.Add((name, path, details)))
         {
             return null;
@@ -83,6 +86,7 @@ internal sealed class SourceFinder
     private static bool FoundNothing(JsonElement json)
     {
         List<bool> empty = EmptyIn(json).ToList();
+
         return empty.Count > 0 && empty.TrueForAll(static x => x);
     }
 

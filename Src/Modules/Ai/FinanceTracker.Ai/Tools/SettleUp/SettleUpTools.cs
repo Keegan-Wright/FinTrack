@@ -52,6 +52,7 @@ public sealed class SettleUpTools(ISettleUpService settleUpService, PageLinks pa
             SettleUpEntryKind.TheyPaid => "they paid you",
             _ => "you paid them"
         };
+
         return new SettleUpEntryFound(what, entry.Amount, entry.On, entry.Description, entry.Note);
     }
 

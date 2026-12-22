@@ -1,6 +1,4 @@
-using BudgetsPage = FinanceTracker.Client.Pages.Budgets;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
@@ -16,6 +14,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
+using BudgetsPage = FinanceTracker.Client.Pages.Money.Budgets;
 
 namespace FinanceTracker.Tests.Unit.Client.Budgets;
 
@@ -34,12 +33,15 @@ public class BudgetsPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         IClassificationService classificationService = Substitute.For<IClassificationService>();
+
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<Classification>());
 
         ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+
         savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         Services.AddSingleton(savingsGoalsService);
         Services.AddSingleton(_budgetsService);
         Services.AddSingleton(_payPeriodsService);
@@ -51,11 +53,15 @@ public class BudgetsPageTests : ComponentTestBase
         Services.AddSingleton<IValidator<MoveBudgetMoney>>(new MoveBudgetMoneyValidator());
 
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Budget>());
+
         _budgetsService.GetOneOffBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Budget>());
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _budgetsService.GetAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<BudgetAccount>());
+
         _budgetsService.GetMonthAsync(2026, 3, Arg.Any<CancellationToken>()).Returns(Overview(3, current: true));
         _budgetsService.GetMonthAsync(2026, 2, Arg.Any<CancellationToken>()).Returns(Overview(2, current: false));
     }
@@ -84,8 +90,10 @@ public class BudgetsPageTests : ComponentTestBase
     {
         // Arrange, £2,400 in, £800 to bills and food, £1,600 to what's left
         using CultureScope culture = new();
+
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
             .Returns(YourPaydayAllocations.SetUp());
+
         IRenderedComponent<BudgetsPage> cut = RenderPage();
         string thisMonth = cut.Markup;
 
@@ -97,6 +105,7 @@ public class BudgetsPageTests : ComponentTestBase
         {
             await Assert.That(thisMonth)
                 .Contains("£2,400.00 coming in this payday, £800.00 assigned, £1,600.00 left to assign.");
+
             await Assert.That(cut.Markup).DoesNotContain("coming in this payday");
         }
     }
@@ -200,6 +209,7 @@ public class BudgetsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Use pay periods"));
+
         using (Assert.Multiple())
         {
             await _payPeriodsService.Received(1).TurnOffAsync(Arg.Any<CancellationToken>());
@@ -214,8 +224,10 @@ public class BudgetsPageTests : ComponentTestBase
         // Arrange
         PaidFromPayToPay();
         YourPay pay = YourPays.FromPayToPay();
+
         _payPeriodsService.GetIncomesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { pay.Pay! }.ToAsyncEnumerable());
+
         _payPeriodsService.ChooseAsync(Arg.Any<ChooseIncome>(), Arg.Any<CancellationToken>()).Returns(pay);
         Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -225,12 +237,14 @@ public class BudgetsPageTests : ComponentTestBase
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button")
             .Single(static x => x.TextContent.Trim() == "Choose another income").Click());
+
         await dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
 
         // Assert
         cut.WaitForAssertion(() => _payPeriodsService.Received(1).ChooseAsync(
             Arg.Is<ChooseIncome>(x => x.Key == "ACMELTD"), Arg.Any<CancellationToken>()));
+
         await Assert.That(cut.Markup).Contains("From pay to pay: ACME LTD");
     }
 
@@ -249,6 +263,7 @@ public class BudgetsPageTests : ComponentTestBase
         // Act
         await cut.InvokeAsync(() => cut.Find("[aria-label='Cover from another budget for Groceries']")
             .Click());
+
         await dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());
 
@@ -257,6 +272,7 @@ public class BudgetsPageTests : ComponentTestBase
             Arg.Is<MoveBudgetMoney>(x => x.FromBudgetId == overview.Budgets[1].BudgetId &&
                                          x.ToBudgetId == overview.Budgets[0].BudgetId && x.Amount == 30m),
             Arg.Any<CancellationToken>()));
+
         await Assert.That(snackbars.Markup).Contains("Money moved to Groceries");
     }
 
@@ -348,6 +364,7 @@ public class BudgetsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
         [
             OneOff("Spain", OneOffBudgetState.Running, new DateOnly(2026, 3, 10), new DateOnly(2026, 3, 20)),
@@ -358,7 +375,8 @@ public class BudgetsPageTests : ComponentTestBase
         IRenderedComponent<BudgetsPage> cut = RenderPage();
 
         // Assert
-        AngleSharp.Dom.IElement ended = cut.Find("details.ft-budgets-ended");
+        AngleSharp.Dom.IElement ended = cut.Find("details.one-off-budgets__ended");
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Trips and projects");
@@ -375,6 +393,7 @@ public class BudgetsPageTests : ComponentTestBase
         // Arrange
         OneOffBudgetStatus spain = OneOff("Spain", OneOffBudgetState.Running, new DateOnly(2026, 3, 10),
             new DateOnly(2026, 3, 20));
+
         List<OneOffBudgetStatus> noneLeft = [];
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([spain], noneLeft);
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
@@ -410,6 +429,7 @@ public class BudgetsPageTests : ComponentTestBase
     private void PaidFromPayToPay()
     {
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.FromPayToPay());
+
         _budgetsService.GetMonthAsync(2026, 11, Arg.Any<CancellationToken>()).Returns(new BudgetMonthOverview
         {
             Month = new DateOnly(2026, 11, 1),

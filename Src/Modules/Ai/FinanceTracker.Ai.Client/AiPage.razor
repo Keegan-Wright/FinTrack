@@ -10,7 +10,6 @@
 @inject IAiModelService ModelService
 @inject IAiConversationService ConversationService
 @inject IAiChatService ChatService
-@inject IDialogService DialogService
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
@@ -55,8 +54,8 @@ else
     <div class="ai-page">
         <div class="ai-page__list @(_listOpen ? "ai-page__list--open" : string.Empty)">
             <Section Title="Conversations">
-                <AiConversationList Conversations="@_conversations" OpenId="@_openId" OnRename="@RenameAsync"
-                                    OnDelete="@DeleteAsync" OnDeleteAll="@DeleteAllAsync"/>
+                <AiConversationList Conversations="@_conversations" OpenId="@_openId"
+                                    ConversationsChanged="@(conversations => _conversations = conversations)"/>
             </Section>
         </div>
         <Section Title="@Title">
@@ -262,11 +261,14 @@ else
     {
         await base.OnInitializedAsync();
         Status = await LoadOnceAsync(Status, "Loading AI", AiService.GetStatusAsync);
+
         Conversations = await LoadOnceAsync(Conversations, "Loading your conversations",
             ConversationService.GetConversationsAsync);
+
         _conversations = Conversations;
         _loaded = true;
         await OpenAsync();
+
         // Only in the browser, as a page drawn on the server would wait for an AI server that's down
         if (RendererInfo.IsInteractive)
         {
@@ -288,6 +290,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (firstRender)
         {
             _script = new ChatScript(JsRuntime);
@@ -318,13 +321,16 @@ else
         _openId = ChatId;
         _openModel = null;
         _think = true;
+
         if (ChatId is not { } id)
         {
             ChooseModel();
+
             return;
         }
 
         AiConversation? conversation;
+
         if (!_openedPersisted && Opened?.Id == id)
         {
             conversation = Opened;
@@ -337,6 +343,7 @@ else
 
         // Opening it again later loads it again, with whatever's been asked since
         _openedPersisted = true;
+
         // Moved on while it loaded
         if (_openId != id)
         {
@@ -347,6 +354,7 @@ else
         {
             Snackbar.Add("That conversation couldn't be opened", Severity.Warning);
             NavigationManager.NavigateTo("Ai", replace: true);
+
             return;
         }
 
@@ -364,6 +372,7 @@ else
     private async Task<AiConversation?> LoadConversationAsync(Guid id)
     {
         SetLoadingState(true, "Opening the conversation");
+
         try
         {
             return await ConversationService.GetConversationAsync(id, PageCancellation);
@@ -429,6 +438,7 @@ else
 
         using CancellationTokenSource answer = CancellationTokenSource.CreateLinkedTokenSource(PageCancellation);
         _answer = answer;
+
         try
         {
             await ReadAnswerAsync(entry, answer.Token);
@@ -466,10 +476,12 @@ else
     {
         AskAi ask = new() { ConversationId = _openId, Question = entry.Question, Model = _model, Think = _think };
         long drawn = 0;
+
         await foreach (AiChatUpdate update in ChatService.AskAsync(ask, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             entry.Apply(update);
+
             if (update.Conversation is { } conversation)
             {
                 Follow(conversation);
@@ -512,6 +524,7 @@ else
     {
         _conversations.RemoveAll(x => x.Id == conversation.Id);
         _conversations.Insert(0, conversation);
+
         if (_openId != conversation.Id)
         {
             _openId = conversation.Id;
@@ -529,102 +542,6 @@ else
     }
 
     /// <summary>
-    /// Renames a conversation.
-    /// </summary>
-    /// <param name="conversation">The conversation.</param>
-    private async Task RenameAsync(AiConversationSummary conversation)
-    {
-        DialogParameters<RenameConversationDialog> parameters = new()
-        {
-            { x => x.CurrentTitle, conversation.Title }
-        };
-        IDialogReference dialog =
-            await DialogService.ShowAsync<RenameConversationDialog>("Rename conversation", parameters);
-        DialogResult? result = await dialog.Result;
-        if (result is not { Canceled: false, Data: RenameAiConversation rename })
-        {
-            return;
-        }
-
-        await ChangeAsync("Renaming the conversation", "Couldn't rename that conversation, try again", async () =>
-        {
-            await ConversationService.RenameConversationAsync(conversation.Id, rename, PageCancellation);
-            _conversations = await ConversationService.GetConversationsAsync(PageCancellation);
-        });
-    }
-
-    /// <summary>
-    /// Deletes a conversation once the user confirms.
-    /// </summary>
-    /// <param name="conversation">The conversation.</param>
-    private async Task DeleteAsync(AiConversationSummary conversation)
-    {
-        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {conversation.Title}?",
-            "Its questions and answers are deleted for good.", yesText: "Delete", cancelText: "Cancel");
-        if (confirmed != true)
-        {
-            return;
-        }
-
-        await ChangeAsync("Deleting the conversation", "Couldn't delete that conversation, try again", async () =>
-        {
-            await ConversationService.DeleteConversationAsync(conversation.Id, PageCancellation);
-            _conversations.RemoveAll(x => x.Id == conversation.Id);
-            if (_openId == conversation.Id)
-            {
-                NavigationManager.NavigateTo("Ai", replace: true);
-            }
-        });
-    }
-
-    /// <summary>
-    /// Deletes every conversation once the user confirms.
-    /// </summary>
-    private async Task DeleteAllAsync()
-    {
-        bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete all conversations?",
-            "All your questions and answers are deleted for good.", yesText: "Delete all", cancelText: "Cancel");
-        if (confirmed != true)
-        {
-            return;
-        }
-
-        await ChangeAsync("Deleting your conversations", "Couldn't delete your conversations, try again", async () =>
-        {
-            await ConversationService.DeleteAllConversationsAsync(PageCancellation);
-            _conversations.Clear();
-            NavigationManager.NavigateTo("Ai", replace: true);
-        });
-    }
-
-    /// <summary>
-    /// Changes something behind the loading overlay.
-    /// </summary>
-    /// <param name="message">What's happening.</param>
-    /// <param name="failure">What to tell the user when it fails.</param>
-    /// <param name="change">Changes it.</param>
-    private async Task ChangeAsync(string message, string failure, Func<Task> change)
-    {
-        SetLoadingState(true, message);
-        try
-        {
-            await change();
-        }
-        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
-        {
-            // Left the page
-        }
-        catch (HttpRequestException)
-        {
-            Snackbar.Add(failure, Severity.Error);
-        }
-        finally
-        {
-            SetLoadingState(false);
-        }
-    }
-
-    /// <summary>
     /// A conversation's address.
     /// </summary>
     /// <param name="id">The conversation.</param>
@@ -634,6 +551,7 @@ else
     public async ValueTask DisposeAsync()
     {
         Dispose();
+
         if (_script is not null)
         {
             await _script.DisposeAsync();

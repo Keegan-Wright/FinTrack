@@ -3,7 +3,8 @@ using FinanceTracker.Domain.Common;
 namespace FinanceTracker.Domain.Dashboard;
 
 /// <summary>
-/// How a user arranged their dashboard, the order of its cards and those they hid. One per user. Cards are kept by name, so one the app no longer has is left out when read.
+/// How a user arranged their dashboard, the order of its cards and those they hid. One per user. Cards are kept by
+/// name, so one the app no longer has is left out when read.
 /// </summary>
 public sealed class DashboardLayout : AggregateRoot
 {
@@ -81,6 +82,7 @@ public sealed class DashboardLayout : AggregateRoot
         }
 
         HashSet<string> seen = new(StringComparer.Ordinal);
+
         foreach (string card in cards)
         {
             if (string.IsNullOrWhiteSpace(card) || card.Length > MaxCardLength)

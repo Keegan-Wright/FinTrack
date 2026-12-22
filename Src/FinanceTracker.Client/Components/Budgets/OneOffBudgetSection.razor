@@ -1,0 +1,89 @@
+@* The user's one-off budgets, for a trip or a project, running and upcoming ones first and those that have ended
+   closed until asked for. The page edits and deletes them *@
+@using FinanceTracker.Contracts.Budgets
+
+<Section Title="Trips and projects" Caption="One total each over their own days, whatever the month above">
+    @if (CurrentOneOffs.Count > 0)
+    {
+        <div class="ft-budget-list">
+            @foreach (OneOffBudgetStatus status in CurrentOneOffs)
+            {
+                @OneOffRow(status)
+            }
+        </div>
+    }
+    @if (EndedOneOffs.Count > 0)
+    {
+        <details class="one-off-budgets__ended">
+            <summary>Ended (@EndedOneOffs.Count)</summary>
+            <div class="ft-budget-list">
+                @foreach (OneOffBudgetStatus status in EndedOneOffs)
+                {
+                    @OneOffRow(status)
+                }
+            </div>
+        </details>
+    }
+</Section>
+
+@code {
+
+    /// <summary>
+    /// How the one-off budgets are doing, running ones first, then upcoming, then ended.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<OneOffBudgetStatus> Statuses { get; set; } = [];
+
+    /// <summary>
+    /// The one-off budgets themselves, for what each covers.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<Budget>? Budgets { get; set; }
+
+    /// <summary>
+    /// Today where the user is.
+    /// </summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    /// <summary>
+    /// The user's tags by id.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<Guid, string> TagNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>
+    /// Called when the user asks to change a one-off budget.
+    /// </summary>
+    [Parameter]
+    public EventCallback<OneOffBudgetStatus> OnEdit { get; set; }
+
+    /// <summary>
+    /// Called when the user asks to delete a one-off budget.
+    /// </summary>
+    [Parameter]
+    public EventCallback<OneOffBudgetStatus> OnDelete { get; set; }
+
+    /// <summary>
+    /// The one-off budgets running or still to start.
+    /// </summary>
+    private List<OneOffBudgetStatus> CurrentOneOffs =>
+        Statuses.Where(static x => x.State != OneOffBudgetState.Ended).ToList();
+
+    /// <summary>
+    /// The one-off budgets that have ended, the latest first.
+    /// </summary>
+    private List<OneOffBudgetStatus> EndedOneOffs =>
+        Statuses.Where(static x => x.State == OneOffBudgetState.Ended).ToList();
+
+    /// <summary>
+    /// A one-off budget's row.
+    /// </summary>
+    /// <param name="status">How it's doing.</param>
+    private RenderFragment OneOffRow(OneOffBudgetStatus status) =>
+        @<OneOffBudgetRow @key="status.BudgetId" Status="@status" Today="@Today" TagNames="@TagNames"
+                          Budget="@Budgets?.FirstOrDefault(x => x.Id == status.BudgetId)"
+                          OnEdit="@(() => OnEdit.InvokeAsync(status))"
+                          OnDelete="@(() => OnDelete.InvokeAsync(status))"/>;
+
+}

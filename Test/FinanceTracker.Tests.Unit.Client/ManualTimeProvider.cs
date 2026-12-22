@@ -10,6 +10,7 @@ public sealed class ManualTimeProvider : TimeProvider
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         ManualTimer timer = new(callback, state, this);
+
         lock (_timers)
         {
             _timers.Add(timer);
@@ -24,6 +25,7 @@ public sealed class ManualTimeProvider : TimeProvider
     public void Fire()
     {
         List<ManualTimer> running;
+
         lock (_timers)
         {
             running = [.. _timers];
@@ -54,6 +56,7 @@ public sealed class ManualTimeProvider : TimeProvider
         public ValueTask DisposeAsync()
         {
             Dispose();
+
             return ValueTask.CompletedTask;
         }
     }

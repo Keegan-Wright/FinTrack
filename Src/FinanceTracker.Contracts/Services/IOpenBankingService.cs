@@ -6,10 +6,11 @@ namespace FinanceTracker.Contracts.Services;
 /// Connecting the signed in user's banks through the open banking aggregators that are set up, such as TrueLayer.
 /// </summary>
 /// <remarks>
-/// Connecting is a round trip through an aggregator. Pick banks from <see cref="GetOpenBankingProvidersForClientAsync"/>,
-/// send the user to <see cref="BuildAuthUrlAsync"/>, then hand the access code they come back with to
-/// <see cref="AddVendorViaAccessCodeAsync"/>. Renewing a connection's consent is the same round trip, starting from
-/// <see cref="GetRenewalUrlAsync"/> instead. Starting one forgets any earlier one the user hadn't finished.
+/// Connecting is a round trip through an aggregator. Pick banks from
+/// <see cref="GetOpenBankingProvidersForClientAsync"/>, send the user to <see cref="BuildAuthUrlAsync"/>, then hand the
+/// access code they come back with to <see cref="AddVendorViaAccessCodeAsync"/>. Renewing a connection's consent is the
+/// same round trip, starting from <see cref="GetRenewalUrlAsync"/> instead. Starting one forgets any earlier one the
+/// user hadn't finished.
 /// </remarks>
 public interface IOpenBankingService
 {
@@ -35,7 +36,8 @@ public interface IOpenBankingService
     /// <see langword="true"/> once the banks are connected and the sync queued. Never <see langword="false"/>, failures
     /// throw.
     /// </returns>
-    /// <exception cref="HttpRequestException">The aggregator rejected the access code, or couldn't be reached.</exception>
+    /// <exception cref="HttpRequestException">The aggregator rejected the access code, or couldn't be
+    /// reached.</exception>
     /// <exception cref="InvalidOperationException">
     /// The state doesn't match the sign in the user started, or there's no sign in to finish.
     /// </exception>
@@ -82,4 +84,18 @@ public interface IOpenBankingService
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">The connection doesn't exist or the user doesn't own it.</exception>
     Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId, CancellationToken cancellationToken);
+
+#if DEBUG
+    /// <summary>
+    /// The Debug page's consent states. Moves when a connection's consent through one aggregator ends, so it shows as
+    /// ending soon or ended. The user's own connections only. Debug builds only.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="change">The aggregator and when its consent ends now.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">
+    /// The connection doesn't exist, the user doesn't own it, or it isn't authorised through that aggregator.
+    /// </exception>
+    Task MoveTestConsentEndAsync(Guid connectionId, MoveTestConsentEnd change, CancellationToken cancellationToken);
+#endif
 }

@@ -84,6 +84,7 @@
     private async Task OnDraftChangedAsync(DateRange? range)
     {
         _draft = range;
+
         if (range is { Start: not null, End: not null })
         {
             await Choose(range);

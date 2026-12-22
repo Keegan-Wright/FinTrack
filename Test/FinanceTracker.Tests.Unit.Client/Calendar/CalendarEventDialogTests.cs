@@ -38,6 +38,7 @@ public class CalendarEventDialogTests : ComponentTestBase
 
         // Assert
         SaveCalendarEvent saved = (SaveCalendarEvent)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Title).IsEqualTo("Summer trip");
@@ -65,6 +66,7 @@ public class CalendarEventDialogTests : ComponentTestBase
 
         // Assert
         SaveCalendarEvent saved = (SaveCalendarEvent)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Recurrence).IsEqualTo(EventRecurrence.Yearly);
@@ -123,6 +125,7 @@ public class CalendarEventDialogTests : ComponentTestBase
 
         // Assert
         SaveCalendarEvent saved = (SaveCalendarEvent)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.SavingsGoalId).IsEqualTo(Gifts);
@@ -157,6 +160,7 @@ public class CalendarEventDialogTests : ComponentTestBase
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

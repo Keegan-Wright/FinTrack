@@ -84,6 +84,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.ClassificationScenario.WithClassification("theirs", OtherUsername));
 
@@ -113,10 +114,12 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"))
             .Do(s => s.BillScenario.WithBill("theirs", OtherUsername, "theirs"));
+
         SaveRule rule = TagGroceries("shopping");
         rule.Actions = [new RuleAction { Type = RuleActionType.PayBill, BillId = Scenario.BillMappings["theirs"] }];
 
@@ -146,8 +149,10 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.DebtScenario.WithDebt("theirs", OtherUsername));
+
         SaveRule rule = TagGroceries("shopping");
         rule.Actions = [new RuleAction { Type = RuleActionType.PayDebt, DebtId = Scenario.DebtMappings["theirs"] }];
 
@@ -177,9 +182,11 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"));
+
         SaveRule rule = TagGroceries("shopping");
         rule.Conditions.Add(OnAccount(Scenario.AccountMappings["theirs"]));
 
@@ -195,6 +202,7 @@ public class RulesServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.RuleScenario.WithRule("second", Username, userId => Ordered(userId, "Second", 2)))
             .Do(s => s.RuleScenario.WithRule("first", Username, userId => Ordered(userId, "First", 1)));
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.RuleScenario.WithRule("theirs", OtherUsername));
 
@@ -211,6 +219,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.RuleScenario.WithRule("theirs", OtherUsername));
 
@@ -225,6 +234,7 @@ public class RulesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username)
             .Do(s => s.TransactionScenario.WithTransaction("reached", "main", Details("GROCER STORE")));
+
         RulesService subject = BuildSubject(Username);
         Rule rule = await subject.AddRuleAsync(TagGroceries("shopping"), CancellationToken);
         await BuildApplication(Username).ApplyChangesAsync(DateTime.MinValue, CancellationToken);
@@ -237,9 +247,11 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction reached = await LoadTransactionAsync("reached");
+
         using (Assert.Multiple())
         {
             await Assert.That(reached.CustomClassificationIds).IsEmpty();
+
             await Assert.That((await subject.GetRuleAsync(rule.Id, CancellationToken)).Conditions.Single().Value)
                 .IsEqualTo("CAFE");
         }
@@ -250,6 +262,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.RuleScenario.WithRule("theirs", OtherUsername));
 
@@ -264,6 +277,7 @@ public class RulesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username)
             .Do(s => s.TransactionScenario.WithTransaction("reached", "main", Details("GROCER STORE")));
+
         RulesService subject = BuildSubject(Username);
         Rule first = await subject.AddRuleAsync(TagGroceries("shopping"), CancellationToken);
         Rule second = await subject.AddRuleAsync(TagGroceries("shopping"), CancellationToken);
@@ -274,11 +288,14 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction reached = await LoadTransactionAsync("reached");
+
         using (Assert.Multiple())
         {
             await Assert.That(reached.CustomClassificationIds)
                 .IsEquivalentTo([Scenario.ClassificationMappings["shopping"]]);
+
             await Assert.That(reached.RuleTags.Single().RuleId).IsEqualTo(second.Id);
+
             await Assert.That(await subject.GetRulesAsync(CancellationToken).CountAsync(CancellationToken))
                 .IsEqualTo(1);
         }
@@ -291,6 +308,7 @@ public class RulesServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.RuleScenario.WithRule("a", Username, userId => Ordered(userId, "A", 0)))
             .Do(s => s.RuleScenario.WithRule("b", Username, userId => Ordered(userId, "B", 1)));
+
         RulesService subject = BuildSubject(Username);
 
         // Act
@@ -301,6 +319,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         List<Rule> rules = await subject.GetRulesAsync(CancellationToken).ToListAsync(CancellationToken);
+
         await Assert.That(rules.Select(static x => x.Name)).IsEquivalentTo(["B", "A"],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
@@ -333,6 +352,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(preview.Changed).IsEqualTo(1);
@@ -369,6 +389,7 @@ public class RulesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username)
             .Do(s => s.TransactionScenario.WithTransaction("reached", "main", Details("GROCER STORE")));
+
         RulesService subject = BuildSubject(Username);
         Rule rule = await subject.AddRuleAsync(TagGroceries("shopping"), CancellationToken);
         await BuildApplication(Username).ApplyChangesAsync(DateTime.MinValue, CancellationToken);
@@ -383,6 +404,7 @@ public class RulesServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(preview.Changes.Single().TagsRemoved).IsEquivalentTo(["Shopping"]);
+
             await Assert.That((await subject.GetRuleAsync(rule.Id, CancellationToken)).Conditions.Single().Value)
                 .IsEqualTo("GROCER STORE");
         }
@@ -397,6 +419,7 @@ public class RulesServiceTests : InfrastructureTestBase
             {
                 ProviderClassifications = ["Bills", "TV"]
             }));
+
         SaveRule rule = new()
         {
             Name = "Mortgage",
@@ -425,6 +448,7 @@ public class RulesServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.BillScenario.WithBill("streaming", Username, "main"))
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main", Details("GROCER STORE")));
+
         SaveRule rule = TagGroceries("shopping");
         rule.Actions = [new RuleAction { Type = RuleActionType.PayBill, BillId = Scenario.BillMappings["streaming"] }];
         string billName = await BillNameAsync("streaming");
@@ -434,6 +458,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.BillBefore).IsNull();
@@ -448,17 +473,22 @@ public class RulesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username)
             .Do(s => s.TransactionScenario.WithTransaction("fuel", "main", Details("GROCER STORE")));
+
         Guid carId;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             // Linked to the car's value by a rule since deleted, so the new rule can change it
             Domain.Assets.Asset car = new(Scenario.UserMappings[Username], "Car", Domain.Assets.AssetKind.Vehicle,
                 8_000m, new DateOnly(2026, 1, 1), null);
+
             context.Assets.Add(car);
+
             DomainRule earlier = new(Scenario.UserMappings[Username], "Car", 0, Domain.Rules.RuleMatchMode.All,
                 [new Domain.Rules.RuleCondition(Domain.Rules.RuleField.Description,
                     Domain.Rules.RuleOperator.Contains, "GROCER")],
                 [Domain.Rules.RuleAction.PayIntoAsset(car)]);
+
             BankTransaction fuel = await context.BankTransactions.SingleAsync(CancellationToken);
             Domain.Rules.RuleEvaluator.Apply([earlier], fuel, DateTime.UtcNow);
             await context.SaveChangesAsync(CancellationToken);
@@ -473,6 +503,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.AssetBefore).IsEqualTo("Car");
@@ -489,6 +520,7 @@ public class RulesServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.DebtScenario.WithDebt("loan", Username))
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main", Details("GROCER STORE")));
+
         SaveRule rule = TagGroceries("shopping");
         rule.Actions = [new RuleAction { Type = RuleActionType.PayDebt, DebtId = Scenario.DebtMappings["loan"] }];
         string debtName = await DebtNameAsync("loan");
@@ -498,6 +530,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.DebtBefore).IsNull();
@@ -513,6 +546,7 @@ public class RulesServiceTests : InfrastructureTestBase
         await SeedAsync(Username)
             .Do(s => s.DebtScenario.WithDebt("loan", Username))
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main", Details("GROCER STORE")));
+
         SaveRule paying = TagGroceries("shopping");
         paying.Actions = [new RuleAction { Type = RuleActionType.PayDebt, DebtId = Scenario.DebtMappings["loan"] }];
         RulesService subject = BuildSubject(Username);
@@ -525,6 +559,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RulePreviewChange change = preview.Changes.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(change.DebtBefore).IsEqualTo(debtName);
@@ -541,6 +576,7 @@ public class RulesServiceTests : InfrastructureTestBase
             {
                 ProviderClassifications = ["Bills", "TV"]
             }));
+
         await HideAsync("mortgage", "TV");
 
         // Act
@@ -549,6 +585,7 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RuleAction hide = draft.Actions.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(hide.Type).IsEqualTo(RuleActionType.HideClassification);
@@ -573,11 +610,13 @@ public class RulesServiceTests : InfrastructureTestBase
 
         // Assert
         RuleCondition condition = draft.Conditions.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(draft.Name).IsEqualTo("Game Store");
             await Assert.That(condition.Field).IsEqualTo(RuleField.Counterparty);
             await Assert.That(condition.Value).IsEqualTo("Game Store");
+
             await Assert.That(draft.Actions.Single().ClassificationId)
                 .IsEqualTo(Scenario.ClassificationMappings["shopping"]);
         }
@@ -609,6 +648,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"))
@@ -655,6 +695,7 @@ public class RulesServiceTests : InfrastructureTestBase
         DomainRule rule = new RuleFaker(userId).Generate();
         rule.Rename(name);
         rule.MoveTo(order);
+
         return rule;
     }
 
@@ -680,6 +721,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.BillMappings[name];
+
         return (await context.Bills.SingleAsync(x => x.Id == id, CancellationToken)).Name;
     }
 
@@ -687,6 +729,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.DebtMappings[name];
+
         return (await context.Debts.SingleAsync(x => x.Id == id, CancellationToken)).Name;
     }
 
@@ -694,6 +737,7 @@ public class RulesServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[name];
+
         return await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
     }
 

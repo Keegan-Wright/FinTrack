@@ -15,6 +15,7 @@ public class MenuActionTests : ComponentTestBase
         TaskCompletionSource answered = new();
         bool started = false;
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<MudMenu> cut = Render<MudMenu>(p => p
             .Add(x => x.Icon, Icons.Material.Filled.MoreVert)
             .Add(x => x.AriaLabel, "Actions for Rent")
@@ -35,6 +36,7 @@ public class MenuActionTests : ComponentTestBase
                 throw new InvalidOperationException("The menu is still open.");
             }
         });
+
         await Assert.That(started).IsTrue();
         answered.SetResult();
         await click;
@@ -43,10 +45,13 @@ public class MenuActionTests : ComponentTestBase
     private static RenderFragment Item(string text, Func<Task> onClick) => builder =>
     {
         builder.OpenComponent<MenuAction>(0);
+
         builder.AddComponentParameter(1, nameof(MenuAction.OnClick),
             EventCallback.Factory.Create<MouseEventArgs>(new object(), onClick));
+
         builder.AddComponentParameter(2, nameof(MenuAction.ChildContent),
             (RenderFragment)(content => content.AddContent(0, text)));
+
         builder.CloseComponent();
     };
 }

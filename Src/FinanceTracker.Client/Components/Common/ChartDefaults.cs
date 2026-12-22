@@ -121,6 +121,7 @@ public static class ChartDefaults
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
         string currency = GetIsoCurrency(culture);
+
         return $$"""
                  function (value) {
                      return new Intl.NumberFormat('{{culture.Name}}', {

@@ -122,6 +122,7 @@ public class ImportDialogTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new("en-GB");
         ImportPreview preview = Preview();
+
         Reads(new ImportPreview
         {
             Format = preview.Format,
@@ -165,7 +166,9 @@ public class ImportDialogTests : ComponentTestBase
         await OpenAsync();
 
         // Act
-        await _dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Turn them round").ClickAsync(new());
+        await _dialogs.FindAll("button").Single(static x =>
+            x.TextContent.Trim() == "Turn them round").ClickAsync(new());
+
         _dialogs.WaitForState(() => _asked.Count > 1);
 
         // Assert
@@ -297,6 +300,7 @@ public class ImportDialogTests : ComponentTestBase
     {
         // Arrange
         ImportPreview preview = Preview();
+
         Reads(new ImportPreview
         {
             Format = preview.Format,

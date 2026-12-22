@@ -6,7 +6,7 @@ using static FinanceTracker.Infrastructure.Exports.Pdf.PdfTheme;
 namespace FinanceTracker.Infrastructure.Exports.Pdf;
 
 /// <summary>
-/// A table of what came in and went out for each of <paramref name="rows"/>: its name, how many transactions, in, out
+/// A table of what came in and went out for each of <paramref name="rows"/>. Its name, how many transactions, in, out
 /// and net, the net coloured by whether it's above or below zero.
 /// </summary>
 /// <param name="nameHeader">The first column's heading, e.g. Account or Month.</param>
@@ -63,6 +63,7 @@ internal sealed class TotalsTable(string nameHeader, IReadOnlyList<TotalsTableRo
                 cell.Item().Text(row.Detail).FontSize(SmallSize).FontColor(TextSecondary);
             }
         });
+
         table.Cell().TableCell().AlignRight().Text(row.Transactions.ToString("N0", Culture));
         table.Cell().TableCell().AlignRight().Text(Money(row.MoneyIn));
         table.Cell().TableCell().AlignRight().Text(Money(row.MoneyOut));

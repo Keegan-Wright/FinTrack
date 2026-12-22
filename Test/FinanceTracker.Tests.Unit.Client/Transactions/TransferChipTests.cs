@@ -33,6 +33,7 @@ public class TransferChipTests : ComponentTestBase
         // Arrange
         TransferAction? chosen = null;
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<TransferChip> cut = Render<TransferChip>(p => p
             .Add(x => x.Transfer, Transfer())
             .Add(x => x.OnAction, (TransferAction action) => chosen = action));

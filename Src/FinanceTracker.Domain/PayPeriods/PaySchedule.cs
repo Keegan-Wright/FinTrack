@@ -98,6 +98,7 @@ public sealed class PaySchedule : AggregateRoot
     public bool IsFor(DetectedPay pay)
     {
         ArgumentNullException.ThrowIfNull(pay);
+
         return AccountId == pay.AccountId && Key == pay.Key;
     }
 
@@ -111,9 +112,11 @@ public sealed class PaySchedule : AggregateRoot
         ArgumentNullException.ThrowIfNull(detected);
 
         DetectedPay? same = detected.FirstOrDefault(IsFor);
+
         if (same is not null)
         {
             Follow(same, IsChosen);
+
             return;
         }
 

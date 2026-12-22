@@ -36,6 +36,7 @@ public class UsersServiceTests : InfrastructureTestBase
         ServiceCollection services = new();
         services.AddLogging();
         services.AddScoped(_ => DbContextFactory.CreateDbContext());
+
         services.AddIdentityCore<FinanceTrackerUser>()
             .AddRoles<FinanceTrackerRole>()
             .AddEntityFrameworkStores<FinanceTrackerContext>();
@@ -66,6 +67,7 @@ public class UsersServiceTests : InfrastructureTestBase
 
         // Assert
         FinanceTrackerUser sam = await FindAsync(Sam);
+
         using (Assert.Multiple())
         {
             await Assert.That(change).IsEqualTo(AdminChange.Changed);
@@ -215,6 +217,7 @@ public class UsersServiceTests : InfrastructureTestBase
 
         // Assert
         FinanceTrackerUser after = await FindAsync(Sam);
+
         using (Assert.Multiple())
         {
             await Assert.That(turnedOff).IsTrue();
@@ -222,6 +225,7 @@ public class UsersServiceTests : InfrastructureTestBase
             await Assert.That(after.SecurityStamp).IsNotEqualTo(stampBefore);
             await Assert.That(await UserManager.GetAuthenticatorKeyAsync(after)).IsNotEqualTo(keyBefore);
             await Assert.That(await UserManager.CountRecoveryCodesAsync(after)).IsEqualTo(0);
+
             await _securityEmails.Received(1).TwoFactorOffAsync(Arg.Is<FinanceTrackerUser>(x => x.Id == Id(Sam)),
                 TwoFactorOffCause.TurnedOffByAdmin);
         }
@@ -295,6 +299,7 @@ public class UsersServiceTests : InfrastructureTestBase
         {
             await Assert.That(removed).IsTrue();
             await Assert.That(await UserManager.GetPasskeysAsync(await FindAsync(Sam))).IsEmpty();
+
             await _securityEmails.Received(1)
                 .PasskeysRemovedByAdminAsync(Arg.Is<FinanceTrackerUser>(x => x.Id == Id(Sam)));
         }
@@ -364,10 +369,12 @@ public class UsersServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         List<PersonalAccessToken> tokens = await context.PersonalAccessTokens.ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(revoked).IsTrue();
             await Assert.That(tokens.TrueForAll(static x => x.RevokedAt != null)).IsTrue();
+
             await _securityEmails.Received(1)
                 .TokensRevokedByAdminAsync(Arg.Is<FinanceTrackerUser>(x => x.Id == Id(Sam)));
         }
@@ -384,6 +391,7 @@ public class UsersServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(revoked).IsFalse();
@@ -418,6 +426,7 @@ public class UsersServiceTests : InfrastructureTestBase
     {
         PersonalAccessToken token = new(Id(username), "Placeholder script", Guid.NewGuid().ToString("N")[..16],
             [1, 2, 3], expiresAt);
+
         if (revoked)
         {
             token.Revoke(DateTime.UtcNow);
@@ -454,6 +463,7 @@ public class UsersServiceTests : InfrastructureTestBase
     private async Task<FinanceTrackerUser> FindAsync(string username)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return (await context.Users.FindAsync([Id(username)], CancellationToken))!;
     }
 }

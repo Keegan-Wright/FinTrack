@@ -1,0 +1,265 @@
+@* The transactions as a grid, for larger screens, see TransactionList for phones. Scrolls inside the space under the
+   page header, see .ft-grid, drawing only the rows in view. Virtualised, it never shows its NoRecordsContent, so the
+   message is under it. Where it's scrolled to is under it too, in place of a pager's page numbers *@
+@using System.Globalization
+@using FinanceTracker.Contracts.Transactions
+@inject IJSRuntime JsRuntime
+
+<div class="@GridClass">
+    <MudDataGrid @ref="_grid" T="Transaction" VirtualizeServerData="@LoadGridRangeAsync"
+                 Virtualize="true"
+                 OverscanCount="@GridOverscan"
+                 SortMode="SortMode.Multiple"
+                 Filterable="false"
+                 Hideable="true"
+                 Hover="true"
+                 Dense="true"
+                 Elevation="0"
+                 Outlined="true"
+                 FixedHeader="true"
+                 RowStyleFunc="@RowPosition"
+                 Class="ft-grid ft-transactions-grid">
+        <Columns>
+            <TemplateColumn T="Transaction" Title="" Sortable="false" Hideable="false"
+                            Hidden="@(!Choosing)" HeaderClass="ft-transactions__tick">
+                <CellTemplate>
+                    <MudCheckBox T="bool" Value="@IsChosen(context.Item)" Disabled="@AllMatching"
+                                 ValueChanged="@(_ => OnToggle.InvokeAsync(context.Item))" Dense="true"
+                                 Color="Color.Primary"
+                                 aria-label="@($"Select {context.Item.Description}")"/>
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.TransactionTime" Title="Date" Sortable="true"
+                            HeaderClass="ft-transactions__date">
+                <CellTemplate>
+                    <span class="ft-money">
+                        @(context.Item.TransactionTime.ToLocalTime()
+                          .ToString("d MMM yyyy", CultureInfo.CurrentCulture))
+                    </span>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.Description" Title="Description" Sortable="true"
+                            HeaderClass="ft-transactions__description">
+                <CellTemplate>
+                    <span>@context.Item.Description</span>
+                    @if (context.Item.Pending)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+                                 Class="ml-2">Pending
+                        </MudChip>
+                    }
+                    @if (context.Item.Note is { } note)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary ft-transactions__note">
+                            @note
+                        </MudText>
+                    }
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn T="Transaction" Title="Counts as" Sortable="false"
+                            HeaderClass="ft-transactions__counts-as">
+                <CellTemplate>
+                    @if (context.Item.Transfer is { } transfer && context.Item.IsReadOnly)
+                    {
+                        <span class="mud-text-secondary">@TransferText.Label(transfer)</span>
+                    }
+                    else if (context.Item.Transfer is { } ownTransfer)
+                    {
+                        <TransferChip Transfer="@ownTransfer" SharedBy="@context.Item.SharedBy"
+                                      OnAction="@(action => Actions.DecideTransferAsync(context.Item, action))"/>
+                    }
+                    else
+                    {
+                        <span class="mud-text-secondary">@TransferText.CountsAs(context.Item)</span>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.AccountName" Title="Account" Sortable="true"
+                            HeaderClass="ft-transactions__account">
+                <CellTemplate>
+                    <span class="mud-text-secondary">@context.Item.AccountName</span>
+                    @if (context.Item.SharedBy is { } sharedBy)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Shared
+                            by @sharedBy</MudText>
+                    }
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.TransactionCategory" Title="Category" Sortable="true"
+                            HeaderClass="ft-transactions__category">
+                <CellTemplate>
+                    <span class="mud-text-secondary">@DisplayText.ToTitle(context.Item.TransactionCategory)</span>
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn Title="Tagged and linked" Sortable="false"
+                            HeaderClass="ft-transactions__tags">
+                <CellTemplate>
+                    <TransactionChipList Transaction="@context.Item"/>
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.Amount" Title="Amount" Sortable="true"
+                            HeaderClass="ft-grid__amount ft-transactions__amount" CellClass="ft-grid__amount">
+                <CellTemplate>
+                    <MoneyText Value="@context.Item.Amount" Currency="@context.Item.Currency" Signed="true"/>
+                </CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn Title="" Sortable="false" Hideable="false" CellClass="ft-grid__actions"
+                            HeaderClass="ft-transactions__actions">
+                <CellTemplate>
+                    <TransactionRowMenu Transaction="@context.Item"/>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </MudDataGrid>
+    @* Filled in by js/app.js as the grid scrolls, from each row's --ft-row, see RowStyleFunc *@
+    <div class="ft-transaction-position mud-typography mud-typography-caption mud-text-secondary"
+         data-total="@(TotalCount ?? 0)" data-culture="@CultureInfo.CurrentCulture.Name"></div>
+    @if (TotalCount == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">
+            No transactions match these filters.
+        </MudText>
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// Rows the grid draws either side of those in view, so they're there as it scrolls.
+    /// </summary>
+    private const int GridOverscan = 10;
+
+    /// <summary>
+    /// The grid, once it's drawn.
+    /// </summary>
+    private MudDataGrid<Transaction>? _grid;
+
+    /// <summary>
+    /// Loads the transactions from a position, how many and how they're sorted, newest first when there are none.
+    /// </summary>
+    [Parameter] [EditorRequired]
+    public required Func<int, int, IReadOnlyList<TransactionSort>, CancellationToken, Task<TransactionPage>> Load
+    {
+        get;
+        set;
+    }
+
+    /// <summary>
+    /// How many transactions match, null until the first page of a search has loaded.
+    /// </summary>
+    [Parameter] public int? TotalCount { get; set; }
+
+    /// <summary>
+    /// Whether the user is choosing transactions to change at once, which shows a tick on each row.
+    /// </summary>
+    [Parameter] public bool Choosing { get; set; }
+
+    /// <summary>
+    /// Whether every transaction the filters match is chosen, so none can be unticked.
+    /// </summary>
+    [Parameter] public bool AllMatching { get; set; }
+
+    /// <summary>
+    /// Whether a transaction is ticked.
+    /// </summary>
+    [Parameter] public Func<Transaction, bool> IsChosen { get; set; } = static _ => false;
+
+    /// <summary>
+    /// Called when a row's tick is ticked or unticked.
+    /// </summary>
+    [Parameter] public EventCallback<Transaction> OnToggle { get; set; }
+
+    /// <summary>
+    /// Does what the user picks from a row, from the page.
+    /// </summary>
+    [CascadingParameter] private TransactionActions Actions { get; set; } = null!;
+
+    /// <summary>
+    /// The grid's wrapper, which takes in its empty message when nothing matches.
+    /// </summary>
+    private string GridClass => TotalCount == 0 ? "ft-transactions ft-transactions--empty" : "ft-transactions";
+
+    /// <summary>
+    /// Loads the rows again, from what <see cref="Load"/> gives now. Its Virtualize fetches again but leaves drawing
+    /// what came back to whoever asked, so it's drawn again here.
+    /// </summary>
+    /// <param name="fromStart">Whether the grid goes back to its first row, as for new filters, or stays where it's
+    /// scrolled to, as after a sync.</param>
+    public async Task ReloadAsync(bool fromStart)
+    {
+        if (_grid is null)
+        {
+            return;
+        }
+
+        if (fromStart)
+        {
+            try
+            {
+                await JsRuntime.InvokeVoidAsync("ftScrollToTop", ".ft-transactions-grid .mud-table-container");
+            }
+            catch (JSException)
+            {
+                // Left where it's scrolled to, the rows still load
+            }
+        }
+
+        await _grid.ReloadServerData();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Gives a row its position among every match, from 0, for the line under the grid saying which are in view.
+    /// </summary>
+    /// <param name="transaction">The row's transaction.</param>
+    /// <param name="index">Its position.</param>
+    private static string RowPosition(Transaction transaction, int index) => $"--ft-row: {index}";
+
+    /// <summary>
+    /// The grid's sorting as the server takes it, the first sorted by first. Columns it can't sort by are left out.
+    /// </summary>
+    /// <param name="definitions">The grid's sorting.</param>
+    private static List<TransactionSort> SortsOf(IEnumerable<SortDefinition<Transaction>> definitions)
+    {
+        List<TransactionSort> sorts = [];
+
+        foreach (SortDefinition<Transaction> definition in definitions.OrderBy(static x => x.Index))
+        {
+            if (SortColumnOf(definition.SortBy) is { } column)
+            {
+                sorts.Add(new TransactionSort { Column = column, Descending = definition.Descending });
+            }
+        }
+
+        return sorts;
+    }
+
+    /// <summary>
+    /// What the server sorts by for one of the grid's columns, null for one it can't.
+    /// </summary>
+    /// <param name="property">The column's property.</param>
+    private static TransactionSortColumn? SortColumnOf(string property) => property switch
+    {
+        nameof(Transaction.TransactionTime) => TransactionSortColumn.Date,
+        nameof(Transaction.Description) => TransactionSortColumn.Description,
+        nameof(Transaction.AccountName) => TransactionSortColumn.Account,
+        nameof(Transaction.TransactionCategory) => TransactionSortColumn.Category,
+        nameof(Transaction.Amount) => TransactionSortColumn.Amount,
+        _ => null
+    };
+
+    /// <summary>
+    /// The rows the grid is about to draw, sorted as it's sorted.
+    /// </summary>
+    /// <param name="state">Where they start, how many and the grid's sorting.</param>
+    /// <param name="cancellationToken">Stops the work, e.g. when the grid scrolls on first.</param>
+    private async Task<GridData<Transaction>> LoadGridRangeAsync(GridStateVirtualize<Transaction> state,
+        CancellationToken cancellationToken)
+    {
+        TransactionPage range = await Load(state.StartIndex, state.Count, SortsOf(state.SortDefinitions),
+            cancellationToken);
+
+        return new GridData<Transaction> { Items = range.Transactions, TotalItems = range.TotalCount };
+    }
+
+}

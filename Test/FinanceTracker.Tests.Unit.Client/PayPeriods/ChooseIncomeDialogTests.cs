@@ -44,6 +44,7 @@ public class ChooseIncomeDialogTests : ComponentTestBase
 
         // Assert
         ChooseIncome chosen = (ChooseIncome)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(chosen.AccountId).IsEqualTo(_gig.AccountId);
@@ -72,10 +73,12 @@ public class ChooseIncomeDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Your pay");
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim().StartsWith($"{payer} · ", StringComparison.Ordinal));
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

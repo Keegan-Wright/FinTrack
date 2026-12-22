@@ -131,6 +131,7 @@ public class BudgetTests
             await Assert.That(() => budget.ReplaceCoverage([Guid.NewGuid()], new HashSet<Guid> { groceries }, [],
                     new HashSet<Guid>()))
                 .Throws<DomainRuleException>();
+
             await Assert.That(budget.TagIds).IsEquivalentTo([groceries]);
         }
     }
@@ -262,6 +263,7 @@ public class BudgetTests
             await Assert.That(() => budget.ReplaceCoverage([Shopping], new HashSet<Guid> { Shopping }, [Joint],
                     new HashSet<Guid> { Main }))
                 .Throws<DomainRuleException>();
+
             await Assert.That(budget.TagIds).IsEquivalentTo([Shopping]);
             await Assert.That(budget.AccountIds).IsEmpty();
         }

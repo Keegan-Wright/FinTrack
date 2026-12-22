@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Client.Api;
 
@@ -26,6 +25,7 @@ public sealed class AiModelApiClient : IAiModelService
             await _http.PutAsJsonAsync(AiRoutes.ChosenModel, change, AiJson.Options, cancellationToken);
 
         response.EnsureSuccessStatusCode();
+
         return (await response.Content.ReadFromJsonAsync<AiModels>(AiJson.Options, cancellationToken))!;
     }
 }

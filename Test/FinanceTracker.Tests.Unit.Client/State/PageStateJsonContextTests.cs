@@ -63,6 +63,7 @@ public class PageStateJsonContextTests
                 }
             ]
         };
+
         ArrayBufferWriter<byte> written = new();
 
         // Act

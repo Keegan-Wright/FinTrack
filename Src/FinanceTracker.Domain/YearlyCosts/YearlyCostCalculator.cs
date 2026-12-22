@@ -24,6 +24,7 @@ public static class YearlyCostCalculator
         ArgumentNullException.ThrowIfNull(saved);
 
         List<YearlyCost> costs = [];
+
         foreach (Bill bill in bills)
         {
             if (bill.Frequency is not (BillFrequency.Quarterly or BillFrequency.Yearly) ||
@@ -39,6 +40,7 @@ public static class YearlyCostCalculator
         foreach (CalendarEvent calendarEvent in events)
         {
             if (calendarEvent.Recurrence != EventRecurrence.Yearly ||
+
                 calendarEvent.SavingsTarget is not > 0 ||
                 calendarEvent.NextOn(today) is not { } next)
             {
@@ -63,6 +65,7 @@ public static class YearlyCostCalculator
     public static decimal SetAside(decimal amount, decimal saved, DateOnly today, DateOnly nextOn)
     {
         decimal needed = Math.Max(0, amount - saved);
+
         return Math.Round(needed / MonthsLeft(today, nextOn), 2, MidpointRounding.AwayFromZero);
     }
 
@@ -75,6 +78,7 @@ public static class YearlyCostCalculator
     public static int MonthsLeft(DateOnly today, DateOnly nextOn)
     {
         int months = (nextOn.Year - today.Year) * 12 + nextOn.Month - today.Month;
+
         if (nextOn.Day < today.Day)
         {
             months--;
@@ -90,6 +94,7 @@ public static class YearlyCostCalculator
         DateOnly nextOn, int timesAYear, Guid? goalId, IReadOnlyDictionary<Guid, decimal> saved, DateOnly today)
     {
         decimal goalSaved = 0;
+
         if (goalId is { } id && saved.TryGetValue(id, out decimal found))
         {
             goalSaved = found;

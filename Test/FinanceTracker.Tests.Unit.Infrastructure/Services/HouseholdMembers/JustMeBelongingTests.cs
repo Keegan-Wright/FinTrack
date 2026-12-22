@@ -51,11 +51,15 @@ public class JustMeBelongingTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("sams-spend", "current"));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction mine = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings["my-spend"], CancellationToken);
+
         mine.BelongTo(Scenario.HouseholdMemberMappings["you"]);
+
         BankTransaction sams = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings["sams-spend"], CancellationToken);
+
         sams.BelongTo(Scenario.HouseholdMemberMappings["sam"]);
         await context.SaveChangesAsync(CancellationToken);
     }
@@ -83,6 +87,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(bills.Count).IsEqualTo(3);
+
             await Assert.That(bills.Where(static x => !x.IsInView).Select(static x => x.Name))
                 .IsEquivalentTo(["Sam's phone"]);
         }
@@ -115,6 +120,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         AccountsInView view = await new AccountScope(CurrentUserFor(Username)).ResolveAsync(context, CancellationToken);
+
         List<Guid> ids = await context.BankTransactions.InView(view).Select(static x => x.Id)
             .ToListAsync(CancellationToken);
 
@@ -133,8 +139,10 @@ public class JustMeBelongingTests : InfrastructureTestBase
         TransactionsService service = new(CurrentUserFor(Username), DbContextFactory,
             NullLogger<TransactionsService>.Instance, new FixedTimeProvider(Now),
             new AccountScope(CurrentUserFor(Username)));
+
         List<Transaction> transactions = await service.GetAllTransactionsAsync(new FilterTransactions(),
             CancellationToken).ToListAsync(CancellationToken);
+
         Dictionary<Guid, string?> names =
             transactions.ToDictionary(static x => x.TransactionId, static x => x.BelongsToName);
 
@@ -153,6 +161,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser("other"))
             .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("theirs", "other"));
+
         SaveBill bill = new()
         {
             Name = "Gym", Payee = "GYM", AccountId = Scenario.AccountMappings["current"], ExpectedAmount = 30m,
@@ -169,6 +178,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
     {
         // Arrange
         Guid samId = Scenario.HouseholdMemberMappings["sam"];
+
         HouseholdMemberService service = new(CurrentUserFor(Username), DbContextFactory,
             NullLogger<HouseholdMemberService>.Instance, Substitute.For<ITransferMatchingService>(),
             new AccountScope(CurrentUserFor(Username)));
@@ -178,10 +188,13 @@ public class JustMeBelongingTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         DomainBill bill = await context.Bills.SingleAsync(x => x.Id == Scenario.BillMappings["sams"],
             CancellationToken);
+
         BankTransaction spend = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings["sams-spend"], CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(bill.BelongsToHouseholdMemberId).IsNull();
@@ -195,6 +208,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
         DomainBill bill = new BillFaker(userId, accountId).Generate();
         bill.Rename(name);
         bill.BelongTo(belongsTo);
+
         return bill;
     }
 
@@ -210,6 +224,7 @@ public class JustMeBelongingTests : InfrastructureTestBase
     private BillsService BuildBills()
     {
         FixedTimeProvider time = new(Now);
+
         return new BillsService(CurrentUserFor(Username), DbContextFactory, NullLogger<BillsService>.Instance,
             new BillSyncService(CurrentUserFor(Username), DbContextFactory, NullLogger<BillSyncService>.Instance,
                 time, TestMetrics.Unobserved), time, new AccountScope(CurrentUserFor(Username)));

@@ -29,6 +29,7 @@ public class RuleFlowTests : UiTestBase
         // Act
         await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "New rule", Exact = true })
             .ClickAsync();
+
         await WaitUntilLoadedAsync(page);
         await FillInAsync(page);
         List<string> problems = await AccessibilityProblemsAsync(page);
@@ -38,8 +39,10 @@ public class RuleFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByText($"{NewRule} saved")).ToBeVisibleAsync();
         await page.WaitForURLAsync("**/Rules");
+
         await Assertions.Expect(page.Locator(".ft-rule__name").Filter(new LocatorFilterOptions { HasText = NewRule }))
             .ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(problems).IsEmpty();
@@ -62,6 +65,7 @@ public class RuleFlowTests : UiTestBase
         await Button(page, "Preview").ClickAsync();
         await Assertions.Expect(page.GetByText(SeededUser.Pay).First).ToBeVisibleAsync();
         await Button(page, "Save and apply").ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions
         {
             Name = "Save and apply", Exact = true
@@ -70,6 +74,7 @@ public class RuleFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByText($"{NewRule} saved and applied, 1 transaction changed"))
             .ToBeVisibleAsync();
+
         await Assert.That(BrowserErrors).IsEmpty();
     }
 
@@ -90,12 +95,15 @@ public class RuleFlowTests : UiTestBase
         await page.GetByLabel("Text", new PageGetByLabelOptions { Exact = true }).FillAsync(SeededUser.Phone);
         await ChooseOptionAsync(page, form, "Tag", SeededUser.Tag);
         await ChooseOptionAsync(page, form, "Do", "Split off a part");
+
         await ChooseOptionAsync(page, page.Locator(".ft-rule-form__action").Nth(1), "For",
             $"{SeededUser.MemberFirstName} {SeededUser.MemberLastName}");
+
         await Assertions.Expect(page.GetByText("The parts add up to 100%")).ToBeVisibleAsync();
         List<string> problems = await AccessibilityProblemsAsync(page);
         List<string> tooWide = await WhatScrollsSidewaysAsync(page);
         await Button(page, "Save and apply").ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions
         {
             Name = "Save and apply", Exact = true
@@ -104,17 +112,22 @@ public class RuleFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByText("Phone with Sam saved and applied, 3 transactions changed"))
             .ToBeVisibleAsync();
+
         await Assertions.Expect(page.GetByText(
                 $"Split off 50% {SeededUser.Tag}, Split off 50% untagged for {SeededUser.MemberFirstName}",
                 new PageGetByTextOptions { Exact = false }).First)
             .ToBeVisibleAsync();
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<BankTransaction> phone = (await context.BankTransactions.Where(x => x.UserId == user.UserId)
             .ToListAsync(CancellationToken)).Where(static x => x.Description == SeededUser.Phone).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(phone.SelectMany(static x => x.Splits).Select(static x => x.Amount).Distinct())
                 .IsEquivalentTo([-12.50m, -12.49m]);
+
             await Assert.That(phone.SelectMany(static x => x.MembersParts())).Count().IsEqualTo(3);
             await Assert.That(problems).IsEmpty();
             await Assert.That(tooWide).IsEmpty();
@@ -168,9 +181,11 @@ public class RuleFlowTests : UiTestBase
         // Arrange
         SignedInUser user = await RegisterSeededUserAsync();
         const string second = "Runs second";
+
         await Scenario.Do(s => s.RuleScenario.WithRule(second, user.Username, userId => new Rule(userId, second, 1,
             RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, SeededUser.Pay)],
             [RuleAction.MarkNotATransfer()])));
+
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Rules");
         ILocator names = page.Locator(".ft-rule__name");
@@ -197,6 +212,7 @@ public class RuleFlowTests : UiTestBase
 
         // Act
         await ChooseFromRowMenuAsync(page, SeededUser.Rule, "Delete");
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true })
             .ClickAsync();
 
@@ -218,6 +234,7 @@ public class RuleFlowTests : UiTestBase
 
         // Act
         await Button(page, "Delete").ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true })
             .ClickAsync();
 

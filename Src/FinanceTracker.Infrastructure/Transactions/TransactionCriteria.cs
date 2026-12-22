@@ -108,6 +108,7 @@ internal sealed record TransactionCriteria(
         FinanceTrackerContext context, AccountsInView view)
     {
         ArgumentNullException.ThrowIfNull(view);
+
         if (view.WithFillingCopies(AccountIds) is { Count: > 0 } accountIds)
         {
             query = query.Where(x => accountIds.Contains(x.AccountId));
@@ -129,6 +130,7 @@ internal sealed record TransactionCriteria(
         if (ProviderIds is { Count: > 0 })
         {
             IReadOnlyList<Guid> filling = view.FillingAccountIds;
+
             query = query.Where(x =>
                 context.BankAccounts.Any(a => a.Id == x.AccountId && ProviderIds.Contains(a.ConnectionId)) ||
                 (filling.Contains(x.AccountId) && context.JointAccounts.Any(j =>

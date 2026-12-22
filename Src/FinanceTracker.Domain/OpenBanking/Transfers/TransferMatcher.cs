@@ -8,7 +8,7 @@ namespace FinanceTracker.Domain.OpenBanking.Transfers;
 /// <summary>
 /// Decides which of a user's transactions are money moved between their own accounts, or between theirs and an
 /// account shared across one of their links (see <see cref="TransferPairing"/>), recording the decision on both
-/// halves of a pair. Four steps, each only looking at what the steps before it left undecided:
+/// halves of a pair. Four steps, each only looking at what the steps before it left undecided.
 /// <list type="number">
 /// <item>The bank's reference names another of the user's accounts, a transfer, paired with its mirror in that
 /// account when there's exactly one.</item>
@@ -138,10 +138,12 @@ public static class TransferMatcher
             // is gone
             List<BankTransaction> mirrors =
                 ClosestMirrors(transaction, open.Where(x => x.AccountId == named.Id), decisions, pairing);
+
             BankTransaction? mirror = mirrors.Count == 1 ? mirrors[0] : null;
 
             decisions[transaction.Id] =
                 TransferInfo.Matched(TransferReason.OwnAccountReference, mirror?.Id, named.Id, decidedAt);
+
             if (mirror is not null)
             {
                 // The mirror is matched for the same reason, though its own reference may not name anything
@@ -183,6 +185,7 @@ public static class TransferMatcher
             }
 
             List<BankTransaction> incoming = ClosestMirrors(outgoing, open, decisions, pairing);
+
             if (incoming.Count == 0)
             {
                 continue;
@@ -248,6 +251,7 @@ public static class TransferMatcher
             // Several members recognising it, e.g. sharing a payee name, would be a guess, so like NamedAccount it
             // stops at two and only one counts. Only the transaction owner's household, each person keeps their own
             if (householdMembers
+
                     .Where(x => x.UserId == transaction.UserId &&
                                 x.Recognises(transaction.Description, transaction.Metadata.ProviderReference,
                                     membersOwnAccounts.GetValueOrDefault(x.Id)))
@@ -295,6 +299,7 @@ public static class TransferMatcher
         // their own and send both to review
         List<(BankTransaction Candidate, TimeSpan Apart)> own =
             mirrors.Where(x => x.Candidate.UserId == transaction.UserId).ToList();
+
         if (own.Count > 0)
         {
             mirrors = own;
@@ -306,6 +311,7 @@ public static class TransferMatcher
         }
 
         TimeSpan closest = mirrors.Min(static x => x.Apart);
+
         return mirrors.Where(x => x.Apart == closest).Select(static x => x.Candidate).ToList();
     }
 
@@ -376,6 +382,7 @@ public static class TransferMatcher
             }
 
             transaction.DecideTransfer(decision);
+
             if (decision.Decision == TransferDecision.Transfer)
             {
                 transfers++;

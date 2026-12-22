@@ -18,11 +18,13 @@ public static class Base32
         StringBuilder encoded = new((bytes.Length * 8 + 4) / 5);
         int buffer = 0;
         int bits = 0;
+
         foreach (byte value in bytes)
         {
             // At most 4 bits are left over, so 12 bits holds them and the new byte
             buffer = ((buffer << 8) | value) & 0xfff;
             bits += 8;
+
             while (bits >= 5)
             {
                 bits -= 5;
@@ -49,6 +51,7 @@ public static class Base32
         List<byte> bytes = new(text.Length * 5 / 8);
         int buffer = 0;
         int bits = 0;
+
         foreach (char character in text)
         {
             if (character is ' ' or '=')
@@ -57,6 +60,7 @@ public static class Base32
             }
 
             int value = Alphabet.IndexOf(char.ToUpperInvariant(character), StringComparison.Ordinal);
+
             if (value < 0)
             {
                 throw new FormatException("The text isn't base32");
@@ -65,6 +69,7 @@ public static class Base32
             // At most 7 bits are left over, so 12 bits holds them and the new character
             buffer = ((buffer << 5) | value) & 0xfff;
             bits += 5;
+
             if (bits >= 8)
             {
                 bits -= 8;

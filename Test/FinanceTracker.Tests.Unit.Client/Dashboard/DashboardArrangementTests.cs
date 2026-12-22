@@ -18,6 +18,7 @@ public class DashboardArrangementTests
         List<DashboardCard> withoutParts = Enum.GetValues<DashboardCard>()
             .Where(static x => DashboardParts.For(x).Count == 0)
             .ToList();
+
         HashSet<DashboardPart> used = DashboardParts.For(Enum.GetValues<DashboardCard>());
 
         // Assert
@@ -39,6 +40,7 @@ public class DashboardArrangementTests
         using (Assert.Multiple())
         {
             await Assert.That(arrangement.IsDefault).IsTrue();
+
             await Assert.That(arrangement.Order).IsEquivalentTo(Enum.GetValues<DashboardCard>(),
                 CollectionOrdering.Matching);
         }
@@ -59,6 +61,7 @@ public class DashboardArrangementTests
         {
             await Assert.That(arrangement.Order.Take(3)).IsEquivalentTo(
                 [DashboardCard.Budgets, DashboardCard.Summary, DashboardCard.SafeToSpend], CollectionOrdering.Matching);
+
             await Assert.That(arrangement.Order.Count).IsEqualTo(Enum.GetValues<DashboardCard>().Length);
             await Assert.That(arrangement.IsShown(DashboardCard.Summary)).IsFalse();
             await Assert.That(arrangement.IsShown(DashboardCard.SafeToSpend)).IsTrue();
@@ -100,8 +103,10 @@ public class DashboardArrangementTests
         using (Assert.Multiple())
         {
             await Assert.That(original.IsDefault).IsTrue();
+
             await Assert.That(saved.Hidden).IsEquivalentTo([DashboardCard.Summary, DashboardCard.SavingsGoals],
                 CollectionOrdering.Matching);
+
             await Assert.That(copy.Shown).DoesNotContain(DashboardCard.Summary);
         }
     }

@@ -1,7 +1,12 @@
 @* The places view on the reports page. Each place spent at in the filters' dates, the most spent first, and the chosen
-   one's months as a chart, with what the bank calls it and ways to rename it or make a rule for it. *@
+   one's months as a chart, with what the bank calls it and ways to rename it or make a rule for it. Renames and
+   resets places itself, then asks the page to load the report again. *@
 @using ApexCharts
 @using FinanceTracker.Contracts.Places
+@inherits ServiceComponent
+@inject IPlacesService PlacesService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <MudGrid Spacing="4">
     <MudItem xs="12" lg="4">
@@ -14,12 +19,14 @@
                     @foreach (PlaceSummary place in Shown)
                     {
                         bool selected = ReferenceEquals(place, _selected);
-                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" : string.Empty)}")"
+                        <div class="@($"ft-list__row ft-list__row--link {(selected ? "ft-list__row--selected" :
+                             string.Empty)}")"
                              role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
                              @onclick="@(() => Select(place))" @onkeyup="@(e => OnKeyUp(e, place))">
                             <div class="ft-list__main">
                                 <MudText Typo="Typo.body2" Class="text-truncate">@place.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@PlaceWords.Visits(place)</MudText>
+                                <MudText Typo="Typo.caption"
+                                         Class="mud-text-secondary">@PlaceWords.Visits(place)</MudText>
                             </div>
                             <div class="ft-list__end">
                                 <MoneyText Value="@place.Spent" Typo="Typo.body1"/>
@@ -53,7 +60,7 @@
                         <div class="places__actions">
                             <MudButton Variant="Variant.Outlined" Color="MudBlazor.Color.Primary"
                                        StartIcon="@Icons.Material.Outlined.Edit"
-                                       OnClick="@(() => OnRename.InvokeAsync(_selected))">
+                                       OnClick="@(() => RenameAsync(_selected))">
                                 Rename or merge
                             </MudButton>
                             <MudButton Variant="Variant.Outlined" Color="MudBlazor.Color.Primary"
@@ -85,9 +92,10 @@
                                     <MudText Typo="Typo.body2" Class="places__name-text">@bankName</MudText>
                                     @if (!string.Equals(bankName, _selected.Name, StringComparison.Ordinal))
                                     {
-                                        <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary" Size="MudBlazor.Size.Small"
+                                        <MudButton Variant="Variant.Text" Color="MudBlazor.Color.Primary"
+                                                   Size="MudBlazor.Size.Small"
                                                    StartIcon="@Icons.Material.Outlined.Undo"
-                                                   OnClick="@(() => OnReset.InvokeAsync(bankName))">
+                                                   OnClick="@(() => ResetAsync(bankName))">
                                             @PlaceWords.ResetLabel(_selected)
                                         </MudButton>
                                     }
@@ -130,14 +138,9 @@
     [Parameter, EditorRequired] public PlacesReport Report { get; set; } = null!;
 
     /// <summary>
-    /// The user asks to rename a place, or merge it into another.
+    /// Called after a place is renamed or has the bank's name again, for the page to load the report again.
     /// </summary>
-    [Parameter] public EventCallback<PlaceSummary> OnRename { get; set; }
-
-    /// <summary>
-    /// The user asks to go back to the bank's name for a place, by that name.
-    /// </summary>
-    [Parameter] public EventCallback<string> OnReset { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
 
     private string _search = string.Empty;
     private PlaceSummary? _selected;
@@ -162,6 +165,7 @@
             // The same place again after a refresh or rename, otherwise the first
             PlaceSummary? same = PlaceWords.SameAs(Report.Places, _selected);
             Select(same ?? Report.Places.FirstOrDefault());
+
             return;
         }
 
@@ -179,6 +183,7 @@
     {
         _selected = place;
         _points = [];
+
         if (place is not null)
         {
             _points = Report.Months
@@ -217,10 +222,12 @@
     {
         ApexChartOptions<TrendPoint> options = ChartDefaults.Create<TrendPoint>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode)];
+
         options.PlotOptions = new PlotOptions
         {
             Bar = new PlotOptionsBar { ColumnWidth = "60%", BorderRadius = 2 }
         };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(_points.Count, MaxAxisLabels),
@@ -230,6 +237,7 @@
         // Tilted on a phone even when only a few, as bars leave month names no room side by side
         XAxis phoneAxis = ChartDefaults.PhoneXAxis(Math.Min(_points.Count, MaxPhoneAxisLabels));
         phoneAxis.Labels.RotateAlways = true;
+
         options.Responsive =
         [
             new Responsive<TrendPoint>
@@ -238,7 +246,77 @@
                 Options = new ApexChartOptions<TrendPoint> { Xaxis = phoneAxis }
             }
         ];
+
         return options;
+    }
+
+    /// <summary>
+    /// Renames a place in the dialog, or merges it into another.
+    /// </summary>
+    /// <param name="place">The place.</param>
+    private async Task RenameAsync(PlaceSummary place)
+    {
+        DialogParameters<RenamePlaceDialog> parameters = new()
+        {
+            { x => x.Place, place },
+            { x => x.OtherNames, Report.Places.Where(x => x != place).Select(static x => x.Name).ToList() }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<RenamePlaceDialog>(null, parameters);
+        DialogResult? result = await dialog.Result;
+
+        if (result is null || result.Canceled || result.Data is not string name)
+        {
+            return;
+        }
+
+        try
+        {
+            ApplicationState.ShowLoading("Renaming the place");
+
+            await PlacesService.RenamePlaceAsync(new RenamePlace { Place = place.Name, Name = name },
+                ComponentCancellation);
+
+            Snackbar.Add($"{place.Name} is {name} now", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't rename the place, try again", Severity.Error);
+
+            return;
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Goes back to the bank's name for a place.
+    /// </summary>
+    /// <param name="bankName">The bank's name for it.</param>
+    private async Task ResetAsync(string bankName)
+    {
+        try
+        {
+            ApplicationState.ShowLoading("Going back to your bank's name");
+            await PlacesService.ResetPlaceAsync(new ResetPlace { BankName = bankName }, ComponentCancellation);
+            Snackbar.Add($"{bankName} has your bank's name again", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change the place's name, try again", Severity.Error);
+
+            return;
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+
+        await OnChanged.InvokeAsync();
     }
 
 }

@@ -17,6 +17,7 @@ public static class CurrentUserScopeExtensions
         {
             services.AddScoped<CurrentUser>();
             services.AddScoped<ICurrentUser>(static sp => sp.GetRequiredService<CurrentUser>());
+
             return services;
         }
     }
@@ -32,6 +33,7 @@ public static class CurrentUserScopeExtensions
         {
             AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<CurrentUser>().Set(userId);
+
             return scope;
         }
     }

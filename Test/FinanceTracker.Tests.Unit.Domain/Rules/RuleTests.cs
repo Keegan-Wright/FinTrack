@@ -117,6 +117,7 @@ public class RuleTests
         // Arrange
         CustomClassification shopping = Tag("Shopping");
         CustomClassification food = Tag("Food");
+
         Rule rule = Rule("Groceries", 0, DescriptionContains("GROCER"), RuleAction.AddTag(shopping),
             RuleAction.AddTag(food));
 

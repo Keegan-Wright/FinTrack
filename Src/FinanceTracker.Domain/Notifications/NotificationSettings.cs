@@ -4,9 +4,9 @@ namespace FinanceTracker.Domain.Notifications;
 
 /// <summary>
 /// Where a user's notifications go. Under the bell, by email, to their webhook when they've set one, and pushed to
-/// their devices when they've added any. A kind turned off everywhere isn't raised at all. Also when some kinds are raised, e.g. how close to a budget's limit to
-/// warn. One per user, a user without one has every kind shown and emailed and no webhook, so warnings such as a
-/// bank's consent ending reach them without setting anything up.
+/// their devices when they've added any. A kind turned off everywhere isn't raised at all. Also when some kinds are
+/// raised, e.g. how close to a budget's limit to warn. One per user, a user without one has every kind shown and
+/// emailed and no webhook, so warnings such as a bank's consent ending reach them without setting anything up.
 /// </summary>
 /// <remarks>
 /// It keeps the kinds turned off rather than on, so a kind added later reaches everyone until they turn it off.
@@ -226,6 +226,7 @@ public sealed class NotificationSettings : AggregateRoot
         ArgumentOutOfRangeException.ThrowIfGreaterThan(budgetWarningPercent, 100);
         ArgumentOutOfRangeException.ThrowIfLessThan(billReminderDays, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(billReminderDays, MostBillReminderDays);
+
         if (largeTransactionOver is { } over)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(over);
@@ -252,9 +253,11 @@ public sealed class NotificationSettings : AggregateRoot
         ArgumentNullException.ThrowIfNull(belowByAccount);
 
         List<LowBalanceAlert> alerts = [];
+
         foreach ((Guid accountId, decimal below) in belowByAccount)
         {
             LowBalanceAlert? existing = _lowBalanceAlerts.Find(x => x.AccountId == accountId);
+
             if (existing is not null && existing.Below == below)
             {
                 alerts.Add(existing);
@@ -280,12 +283,14 @@ public sealed class NotificationSettings : AggregateRoot
     public bool RecordBalance(Guid accountId, decimal available, DateTime now)
     {
         int index = _lowBalanceAlerts.FindIndex(x => x.AccountId == accountId);
+
         if (index < 0)
         {
             return false;
         }
 
         LowBalanceAlert alert = _lowBalanceAlerts[index];
+
         if (available >= alert.Below)
         {
             // Back above, so going below again is told
@@ -303,6 +308,7 @@ public sealed class NotificationSettings : AggregateRoot
         }
 
         _lowBalanceAlerts[index] = alert with { LowSince = now };
+
         return true;
     }
 
@@ -348,12 +354,14 @@ public sealed class NotificationSettings : AggregateRoot
     public bool ReplaceWebhookSecret(string secret)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
+
         if (!HasWebhook)
         {
             return false;
         }
 
         WebhookSecret = secret;
+
         return true;
     }
 

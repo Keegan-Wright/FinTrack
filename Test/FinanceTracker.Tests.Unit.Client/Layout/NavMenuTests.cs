@@ -43,16 +43,19 @@ public class NavMenuTests : ComponentTestBase
 
             await Assert.That(LinksUnder(cut, "Money"))
                 .IsEquivalentTo([
-                        "Accounts", "Transactions", "Documents", "Budgets", "SavingsGoals", "Bills", "Debts", "Assets", "Renewals",
+                        "Accounts", "Transactions", "Documents", "Budgets", "SavingsGoals", "Bills", "Debts", "Assets",
+                            "Renewals",
                         "Owed", "SettleUp", "Classifications", "Rules", "Calendar"
                     ],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
 
             await Assert.That(LinksUnder(cut, "Planning")).IsEquivalentTo(["Forecast", "PaydayAllocation"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(LinksUnder(cut, "Insights"))
                 .IsEquivalentTo(["NetWorth", "Reports", "MonthlyReview", "YearInReview", "TaxYear"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(LinksUnder(cut, "Settings"))
                 .IsEquivalentTo([
                         "ProviderSetup", "HouseholdMembers", "Sharing", NavMenu.NotificationsPath,
@@ -69,7 +72,8 @@ public class NavMenuTests : ComponentTestBase
         IRenderedComponent<NavMenu> cut = RenderMenu(transfers: 1, subscriptions: 0);
 
         // Assert
-        await Assert.That(cut.FindAll(".ft-nav__pinned a.mud-nav-link").Select(static x => x.GetAttribute("href") ?? string.Empty))
+        await Assert.That(cut.FindAll(".ft-nav__pinned a.mud-nav-link").Select(static x => x.GetAttribute("href")
+            ?? string.Empty))
             .IsEquivalentTo(["", NavMenu.TransfersReviewPath], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
@@ -87,8 +91,10 @@ public class NavMenuTests : ComponentTestBase
         {
             await Assert.That(SectionToggle(cut, NavMenu.PlanningSection).GetAttribute("aria-expanded"))
                 .IsEqualTo("false");
+
             await Assert.That(cut.FindAll("a[href='Forecast']")).IsEmpty();
             await Assert.That(cut.FindAll("a[href='Accounts']").Count).IsEqualTo(1);
+
             await Assert.That(JSInterop.Invocations["ftRememberClosedNavSections"].Single().Arguments)
                 .IsEquivalentTo(new object?[] { new[] { NavMenu.PlanningSection } });
         }
@@ -147,6 +153,7 @@ public class NavMenuTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(LinksUnder(cut, "To review")).IsEquivalentTo([NavMenu.SubscriptionsReviewPath]);
+
             await Assert
                 .That(cut.Find($"a[href='{NavMenu.SubscriptionsReviewPath}'] .ft-nav__count").TextContent.Trim())
                 .IsEqualTo("4");
@@ -163,6 +170,7 @@ public class NavMenuTests : ComponentTestBase
 
         // Assert
         IReadOnlyList<AngleSharp.Dom.IElement> count = cut.FindAll(".mud-nav-group .ft-nav__count");
+
         using (Assert.Multiple())
         {
             await Assert.That(count.Count).IsEqualTo(counts);
@@ -246,6 +254,7 @@ public class NavMenuTests : ComponentTestBase
     {
         List<string> links = [];
         bool under = false;
+
         foreach (AngleSharp.Dom.IElement element in cut.FindAll(".ft-nav__heading, a.mud-nav-link"))
         {
             if (element.ClassList.Contains("ft-nav__heading"))

@@ -4,7 +4,6 @@ using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -47,6 +46,7 @@ public sealed class MoneyOwedNotices : ServiceBase<MoneyOwedNotices>, ISyncNotic
         DateOnly today = _timeProvider.Today;
         IReadOnlyList<MoneyBack> cameBack;
         List<ExpectedMoney> late;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {

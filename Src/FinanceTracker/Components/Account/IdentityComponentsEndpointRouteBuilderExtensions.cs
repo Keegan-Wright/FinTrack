@@ -58,7 +58,8 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
 
             // The options for signing in with a passkey, asked for by the sign in page's script before the browser
             // asks for one (app.js). Identity keeps them in a cookie for the sign in to check against
-            accountGroup.MapPost("/PasskeyRequestOptions", async Task<Results<ContentHttpResult, NotFound, BadRequest>> (
+            accountGroup.MapPost("/PasskeyRequestOptions", async Task<Results<ContentHttpResult, NotFound,
+                BadRequest>> (
                 HttpContext context,
                 [FromServices] SignInManager<FinanceTrackerUser> signInManager,
                 [FromServices] SignInMethods signInMethods,

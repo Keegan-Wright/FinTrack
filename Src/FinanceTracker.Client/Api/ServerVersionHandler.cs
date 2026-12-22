@@ -19,6 +19,7 @@ public sealed class ServerVersionHandler : DelegatingHandler
         CancellationToken cancellationToken)
     {
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+
         if (response.Headers.TryGetValues(ApiHeaders.Version, out IEnumerable<string>? versions))
         {
             _update.ServerRuns(versions.FirstOrDefault());

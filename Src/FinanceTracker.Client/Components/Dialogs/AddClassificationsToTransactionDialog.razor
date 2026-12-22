@@ -15,7 +15,8 @@
                 </div>
             }
             <div class="ft-list ft-list--scroll">
-                @foreach (var classification in Classifications.Where(QuickFilter).OrderBy(static x => x.Tag))
+                @foreach (Classification classification in Classifications.Where(QuickFilter)
+                              .OrderBy(static x => x.Tag))
                 {
                     <MudCheckBox T="bool" Value="@_selected.Contains(classification.ClassificationId)"
                                  ValueChanged="@(checkedNow => ToggleAsync(classification, checkedNow))"
@@ -25,7 +26,8 @@
             <MudTextField T="IEnumerable<SelectedCustomClassification>"
                           @bind-Value="_model.Classifications"
                           For="@(() => _model.Classifications)"
-                          Validation="@(Validator.ValidateValue(_model, nameof(AddCustomClassificationsToTransaction.Classifications)))"
+                          Validation="@(Validator.ValidateValue(_model,
+                              nameof(AddCustomClassificationsToTransaction.Classifications)))"
                           Style="display: none;"/>
         </MudForm>
     </Content>
@@ -65,6 +67,7 @@
     private Func<Classification, bool> QuickFilter => x =>
     {
         if (string.IsNullOrWhiteSpace(_searchString))
+
             return true;
 
         return x.Tag != null && x.Tag.Contains(_searchString, StringComparison.OrdinalIgnoreCase);
@@ -77,6 +80,7 @@
     private async Task<AddCustomClassificationsToTransaction?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid) return null;
 
         return _model;
@@ -97,6 +101,7 @@
         _model.Classifications = _selected
             .Select(static x => new SelectedCustomClassification { ClassificationId = x })
             .ToList();
+
         await _form.ValidateAsync();
     }
 

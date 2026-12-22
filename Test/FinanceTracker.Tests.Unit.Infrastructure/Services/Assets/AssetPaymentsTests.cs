@@ -49,6 +49,7 @@ public class AssetPaymentsTests : InfrastructureTestBase
             ValuedOn = new DateOnly(2026, 8, 2),
             RemindEveryMonths = null
         }, CancellationToken);
+
         _pensionId = pension.Id;
     }
 
@@ -83,12 +84,14 @@ public class AssetPaymentsTests : InfrastructureTestBase
         {
             await Assert.That(pension.Value).IsEqualTo(40_650m);
             await Assert.That(pension.ValuedOn).IsEqualTo(new DateOnly(2026, 8, 2));
+
             await Assert.That(pension.History.Select(static x => (x.On, x.Value))).IsEquivalentTo(
                 [
                     (new DateOnly(2026, 8, 2), 40_000m), (new DateOnly(2026, 9, 1), 40_900m),
                     (new DateOnly(2026, 10, 1), 40_650m)
                 ],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(pension.Payments.Select(static x => x.Amount)).IsEquivalentTo([-250m, 900m, 500m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -118,6 +121,7 @@ public class AssetPaymentsTests : InfrastructureTestBase
         // Act
         Transaction unlinked = await Subject().PayIntoAssetAsync(Scenario.TransactionMappings["september"],
             new PayIntoAsset { AssetId = null }, CancellationToken);
+
         Asset pension = await Subject().GetAssetAsync(_pensionId, CancellationToken);
 
         // Assert
@@ -158,12 +162,15 @@ public class AssetPaymentsTests : InfrastructureTestBase
         // Arrange
         await LinkAsync("september");
         Guid ruleId;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Domain.Assets.Asset asset = await context.Assets.SingleAsync(CancellationToken);
+
             DomainRule rule = new(Scenario.UserMappings[Username], "Pension", 0, RuleMatchMode.All,
                 [new RuleCondition(RuleField.Description, RuleOperator.Contains, "PENSION")],
                 [RuleAction.PayIntoAsset(asset)]);
+
             context.Rules.Add(rule);
             await context.SaveChangesAsync(CancellationToken);
             ruleId = rule.Id;
@@ -174,9 +181,12 @@ public class AssetPaymentsTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext after = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction transaction = await after.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings["september"], CancellationToken);
+
         DomainRule saved = await after.Rules.SingleAsync(x => x.Id == ruleId, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(transaction.AssetPayment).IsNull();
@@ -190,11 +200,13 @@ public class AssetPaymentsTests : InfrastructureTestBase
     {
         // Arrange, a link from before it had a kind, then the update the AssetRunningCosts migration makes
         await LinkAsync("september");
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Database.ExecuteSqlRawAsync("""
                 UPDATE "BankTransactions" SET "AssetPayment_Kind" = NULL
                 """, CancellationToken);
+
             await context.Database.ExecuteSqlRawAsync("""
                 UPDATE "BankTransactions"
                 SET "AssetPayment_Kind" = 'Value', "IntegrityTag" = NULL
@@ -206,6 +218,7 @@ public class AssetPaymentsTests : InfrastructureTestBase
         await new FinanceTrackerContextKeyRotator(DbContextFactory,
                 NullLogger<FinanceTrackerContextKeyRotator>.Instance)
             .RotateAsync(CancellationToken);
+
         Asset pension = await Subject().GetAssetAsync(_pensionId, CancellationToken);
 
         // Assert

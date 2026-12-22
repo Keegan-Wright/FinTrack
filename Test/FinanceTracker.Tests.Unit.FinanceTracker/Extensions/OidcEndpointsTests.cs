@@ -30,6 +30,7 @@ public class OidcEndpointsTests
             .OfType<RouteEndpoint>()
             .Select(static x => x.RoutePattern.RawText)
             .ToList();
+
         await Assert.That(routes.Where(static x => x?.StartsWith("/auth/oidc", StringComparison.Ordinal) == true))
             .IsEmpty();
     }

@@ -118,6 +118,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
         }
 
         string key = MonthlyKey(ended.Start);
+
         if (!await _notifier.IsWantedAsync(NotificationKind.MonthlyReview, key, cancellationToken))
         {
             return;
@@ -137,6 +138,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
         };
 
         string link = $"{MonthlyLink}{MonthLink.Write(ended.Year, ended.Month)}";
+
         await _notifier.NotifyWithExtrasAsync(NotificationKind.MonthlyReview, key, ReviewWording.Headline(review),
             ReviewWording.HeadlineWithoutAmounts(review), MonthMessage(review), link, extras, cancellationToken);
     }
@@ -157,6 +159,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
         }
 
         string key = YearlyKey(ended.Start);
+
         if (!await _notifier.IsWantedAsync(NotificationKind.YearInReview, key, cancellationToken))
         {
             return;
@@ -177,6 +180,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
 
         string link = string.Create(CultureInfo.InvariantCulture,
             $"{YearlyLink}?year={ended.Start.Year}&taxYear={(taxYear ? "true" : "false")}");
+
         await _notifier.NotifyWithExtrasAsync(NotificationKind.YearInReview, key, ReviewWording.YearHeadline(year),
             $"{ReviewWording.YearTitle(year)} is ready", YearMessage(year), link, extras, cancellationToken);
     }
@@ -189,6 +193,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
     {
         string message = $"{ReviewWording.Money(review.MoneyIn)} came in and {ReviewWording.Money(review.MoneyOut)} " +
                          "went out.";
+
         if (review.WorthALook.Count == 1)
         {
             return $"{message} 1 thing is worth a look.";
@@ -297,6 +302,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
     }
 
@@ -307,6 +313,7 @@ public sealed class ReviewNotices : ServiceBase<ReviewNotices>, ISyncNotices
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await context.NotificationSettings.OwnedBy(UserId)
             .Select(static x => x.YearInReviewByTaxYear)
             .SingleOrDefaultAsync(cancellationToken);

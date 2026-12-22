@@ -22,6 +22,7 @@ internal static class SavingsGoalNames
     {
         List<SavingsGoal> existing = await context.SavingsGoals.OwnedBy(userId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         NameCheck.EnsureFree(existing.Select(static x => (x.Id, x.Name)), name, exceptId,
             NameTakenException.SavingsGoal);
     }

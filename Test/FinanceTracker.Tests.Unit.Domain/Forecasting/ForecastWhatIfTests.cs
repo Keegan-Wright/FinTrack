@@ -36,6 +36,7 @@ public class ForecastWhatIfTests
         // Assert
         List<decimal> pay = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.Pay)
             .OrderBy(static x => x.On).Select(static x => x.Amount)];
+
         await Assert.That(pay).IsEquivalentTo([2_000m, 2_500m]);
     }
 
@@ -48,6 +49,7 @@ public class ForecastWhatIfTests
 
         // Assert
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Select(static x => x.On)).IsEquivalentTo([Payday, Payday.AddMonths(1)]);
@@ -65,6 +67,7 @@ public class ForecastWhatIfTests
 
         // Assert
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added).Count().IsEqualTo(2);
@@ -81,6 +84,7 @@ public class ForecastWhatIfTests
 
         // Assert
         ForecastItem spend = changed.Items.Single(static x => x.Kind == ForecastItemKind.WhatIf);
+
         using (Assert.Multiple())
         {
             await Assert.That(spend.On).IsEqualTo(Today.AddDays(5));
@@ -110,10 +114,12 @@ public class ForecastWhatIfTests
 
         // Assert, the month end kept
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Select(static x => x.On))
                 .IsEquivalentTo([new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 31)]);
+
             await Assert.That(added.All(static x => x.Amount == -30m && x.Name == "Gym")).IsTrue();
         }
     }
@@ -128,6 +134,7 @@ public class ForecastWhatIfTests
 
         // Assert
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added[0].On).IsEqualTo(Today);
@@ -147,6 +154,7 @@ public class ForecastWhatIfTests
         // Assert, only what falls in the forecast's two months
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)
             .OrderBy(static x => x.On)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Select(static x => x.Amount)).IsEquivalentTo([5_000m, -250m]);
@@ -166,6 +174,7 @@ public class ForecastWhatIfTests
         // Assert
         List<ForecastItem> added = [.. changed.Items.Where(static x => x.Kind == ForecastItemKind.WhatIf)
             .OrderBy(static x => x.On)];
+
         using (Assert.Multiple())
         {
             await Assert.That(added.Select(static x => x.Amount)).IsEquivalentTo([-1_000m, -300m]);

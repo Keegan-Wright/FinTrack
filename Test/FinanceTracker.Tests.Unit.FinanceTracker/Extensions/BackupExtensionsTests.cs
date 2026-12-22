@@ -22,6 +22,7 @@ public class BackupExtensionsTests
 
         // Assert
         await using ServiceProvider services = builder.Services.BuildServiceProvider();
+
         using (Assert.Multiple())
         {
             await Assert.That(services.GetRequiredService<BackupStorageSettings>().IsEnabled).IsFalse();
@@ -50,8 +51,10 @@ public class BackupExtensionsTests
         // Arrange, a backup key ring writing with key 2, apart from the column keys
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         builder.Configuration[FinTrackEnvironment.BackupPath] = "/backups";
+
         builder.Configuration[FinTrackEnvironment.BackupEncryptionKeys] =
             TestEncryptionKeys.Serialise(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2));
+
         builder.Configuration[FinTrackEnvironment.BackupEncryptionCurrentKeyId] = "2";
 
         // Act
@@ -59,10 +62,12 @@ public class BackupExtensionsTests
 
         // Assert
         await using ServiceProvider services = builder.Services.BuildServiceProvider();
+
         using (Assert.Multiple())
         {
             await Assert.That(services.GetRequiredService<BackupStorageSettings>().Folder).IsEqualTo("/backups");
             await Assert.That(services.GetRequiredService<IBackupPasswordProtector>().CurrentKeyId).IsEqualTo(2);
+
             await Assert.That(builder.Services.Single(static x => x.ServiceType == typeof(IEncryptionKeyRotator))
                 .ImplementationType).IsEqualTo(typeof(BackupPasswordKeyRotator));
         }

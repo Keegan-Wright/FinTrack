@@ -15,6 +15,7 @@ public class EncryptionKeyRotatorRegistrationTests
 
         // Act
         Program.AddFinanceTrackerServices(services);
+
         List<Type> rotators = services
             .Where(static x => x.ServiceType == typeof(IEncryptionKeyRotator))
             .Select(static x => x.ImplementationType!)

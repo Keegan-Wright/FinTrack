@@ -31,7 +31,8 @@
 @if (SignInMethods.SingleSignOn)
 {
     <MudButton
-        Href="@(NavigationManager.GetUriWithQueryParameters("auth/oidc", new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl }))"
+        Href="@(NavigationManager.GetUriWithQueryParameters("auth/oidc",
+            new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl }))"
         Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
         StartIcon="@Icons.Material.Outlined.Key" data-enhance-nav="false">
         Sign in with single sign on
@@ -50,14 +51,16 @@
         <AuthFields>
             <MudStaticTextField For="@(() => LoginRequest.Username)" @bind-Value="LoginRequest.Username"
                                 Label="Username" Variant="Variant.Outlined"
-                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "username webauthn" }, { "aria-required", "true" } })"/>
+                                UserAttributes="@(new Dictionary<string, object?>
+                                    { { "autocomplete", "username webauthn" }, { "aria-required", "true" } })"/>
 
             <MudStaticTextField For="@(() => LoginRequest.Password)" @bind-Value="LoginRequest.Password"
                                 Label="Password" InputType="InputType.Password" Variant="Variant.Outlined"
                                 Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Outlined.Visibility"
                                 AdornmentToggledIcon="@Icons.Material.Outlined.VisibilityOff"
                                 AdornmentClickFunction="ftTogglePassword" AdornmentAriaLabel="Show password"
-                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "current-password" }, { "aria-required", "true" } })"/>
+                                UserAttributes="@(new Dictionary<string, object?>
+                                    { { "autocomplete", "current-password" }, { "aria-required", "true" } })"/>
 
             <div class="ft-login-options">
                 <MudStaticCheckBox For="@(() => LoginRequest.RememberMe)" @bind-Value="LoginRequest.RememberMe"
@@ -90,7 +93,8 @@
     <AuthFooter>
         New to FinTrack?
         <MudLink
-            Href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
+            Href="@(NavigationManager.GetUriWithQueryParameters("Account/Register",
+                new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
             Create an account
         </MudLink>
     </AuthFooter>
@@ -145,10 +149,13 @@
     {
         // The form isn't shown with password sign in off, but could still be posted
         if (!SignInMethods.Password)
+
             return;
 
         // Failures count towards account lockout (lockoutOnFailure: true)
-        var result = await SignInManager.PasswordSignInAsync(LoginRequest.Username, LoginRequest.Password, LoginRequest.RememberMe, true);
+        SignInResult result = await SignInManager.PasswordSignInAsync(LoginRequest.Username, LoginRequest.Password,
+            LoginRequest.RememberMe, true);
+
         if (result.Succeeded)
         {
             Logger.LogUserLoggedIn();
@@ -157,7 +164,8 @@
         else if (result.RequiresTwoFactor)
         {
             RedirectManager.RedirectTo("Account/LoginWith2fa",
-                new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl, ["rememberMe"] = LoginRequest.RememberMe });
+                new Dictionary<string,
+                    object?> { ["returnUrl"] = ReturnUrl, ["rememberMe"] = LoginRequest.RememberMe });
         }
         else if (result.IsLockedOut)
         {
@@ -184,6 +192,7 @@
         }
 
         SignInResult result;
+
         try
         {
             result = await SignInManager.PasskeySignInAsync(PasskeyInput.CredentialJson);
@@ -219,6 +228,7 @@
         {
             using JsonDocument credential = JsonDocument.Parse(PasskeyInput.CredentialJson);
             string? id = credential.RootElement.GetProperty("id").GetString();
+
             if (id is null)
             {
                 return null;

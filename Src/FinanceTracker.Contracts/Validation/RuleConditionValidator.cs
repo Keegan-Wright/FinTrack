@@ -8,7 +8,7 @@ using FluentValidation;
 namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
-/// Requires an operator that suits the field and values that suit both: text operators on text fields with a regular
+/// Requires an operator that suits the field and values that suit both. Text operators on text fields with a regular
 /// expression that compiles, amounts written with a <c>.</c> and a range lowest first, <c>Debit</c> or <c>Credit</c>
 /// for a type and an id for an account. Only <see cref="RuleOperator.Between"/> takes a second value.
 /// </summary>
@@ -99,6 +99,7 @@ public class RuleConditionValidator : AbstractValidator<RuleCondition>
         try
         {
             _ = new Regex(value, options);
+
             return true;
         }
         catch (ArgumentException)

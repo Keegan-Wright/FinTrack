@@ -48,7 +48,8 @@
     /// </summary>
     private async Task Submit()
     {
-        var response = await ResponseConstructor.Invoke();
+        TResponse? response = await ResponseConstructor.Invoke();
+
         if (response != null)
         {
             MudDialog.Close(DialogResult.Ok(response));

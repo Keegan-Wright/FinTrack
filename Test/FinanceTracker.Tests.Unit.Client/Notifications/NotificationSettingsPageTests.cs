@@ -1,7 +1,6 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
@@ -36,6 +35,7 @@ public class NotificationSettingsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-channels").Count == 1);
+
         await Assert.That(cut.FindAll(".mud-tab").Select(static x => x.TextContent.Trim()))
             .IsEquivalentTo(["What and where", "Alerts", "Email", "Webhook", "Push"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);

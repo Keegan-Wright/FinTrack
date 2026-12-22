@@ -1,15 +1,13 @@
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
-using FinanceTracker.Contracts.Assets;
-using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Services;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using RenewalDetailsPage = FinanceTracker.Client.Pages.RenewalDetails;
+using RenewalDetailsPage = FinanceTracker.Client.Pages.Money.RenewalDetails;
 
 namespace FinanceTracker.Tests.Unit.Client.Renewals;
 

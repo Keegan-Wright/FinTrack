@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
 using FinanceTracker.Tests.Unit.Shared;
 
@@ -134,6 +133,7 @@ public class ColumnEncryptionServiceTests : UnitTestBase
             Keys = new Dictionary<int, byte[]> { [1] = TestEncryptionKeys.Key(99) },
             CurrentKeyId = 1
         };
+
         string encrypted = new ColumnEncryptionService(otherKey).Encrypt("secret");
 
         // Act & Assert
@@ -191,6 +191,7 @@ public class ColumnEncryptionServiceTests : UnitTestBase
     {
         // Act
         string same = new ColumnEncryptionService(TestEncryptionKeys.Keyring()).KeyringFingerprint;
+
         string rotated = new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2))
             .KeyringFingerprint;
 
@@ -285,6 +286,7 @@ public class ColumnEncryptionServiceTests : UnitTestBase
         string encryptedDateTime = _subject.Encrypt(testDateTime);
 
         DateTime decryptedDateTime = _subject.Decrypt<DateTime>(encryptedDateTime);
+
         // Assert
         using (Assert.Multiple())
         {
@@ -302,7 +304,7 @@ public class ColumnEncryptionServiceTests : UnitTestBase
     public async Task EndToEnd_DateTimeOffset_KeepsOffset()
     {
         // Arrange
-        var testDateTimeOffset = new DateTimeOffset(2026, 3, 4, 5, 6, 7, 890, TimeSpan.FromHours(2));
+        DateTimeOffset testDateTimeOffset = new(2026, 3, 4, 5, 6, 7, 890, TimeSpan.FromHours(2));
 
         // Act
         DateTimeOffset decrypted = _subject.Decrypt<DateTimeOffset>(_subject.Encrypt(testDateTimeOffset));

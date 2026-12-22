@@ -223,6 +223,7 @@ public class PlaceNamesTests
     {
         CultureInfo before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = new CultureInfo("en-GB");
+
         try
         {
             return PlaceNames.Name(description);

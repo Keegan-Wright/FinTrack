@@ -73,11 +73,13 @@ internal sealed class SpendingCalendarMonth(DateOnly month, SpendingCalendar cal
         if (date < calendar.From || date > calendar.To)
         {
             cell.AlignCenter().AlignMiddle().Text(number).FontSize(SmallSize - 1).FontColor(Divider);
+
             return;
         }
 
         int level = scale.LevelOf(byDay.GetValueOrDefault(date)?.Spent ?? 0m);
         cell = cell.Background(SpendingCalendarReportSection.Shade(level));
+
         if (paydays.Contains(date))
         {
             cell = cell.Border(1.5f).BorderColor(Primary);
@@ -86,6 +88,7 @@ internal sealed class SpendingCalendarMonth(DateOnly month, SpendingCalendar cal
         TextBlockDescriptor text = cell.AlignCenter().AlignMiddle().Text(number).FontSize(SmallSize - 1);
         string colour = level == HeatmapScale.Levels ? Colors.White : TextPrimary;
         text.FontColor(colour);
+
         if (date == calendar.Today)
         {
             text.Bold().Underline();

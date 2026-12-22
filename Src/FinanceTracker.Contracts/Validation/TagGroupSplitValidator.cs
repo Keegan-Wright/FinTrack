@@ -20,6 +20,7 @@ public class TagGroupSplitValidator : AbstractValidator<TagGroupSplit>
         RuleFor(x => x.Needs).InclusiveBetween(0, 100).WithMessage("Between 0 and 100");
         RuleFor(x => x.Wants).InclusiveBetween(0, 100).WithMessage("Between 0 and 100");
         RuleFor(x => x.Savings).InclusiveBetween(0, 100).WithMessage("Between 0 and 100");
+
         RuleFor(x => x)
             .Must(static x => x.Needs + x.Wants + x.Savings == 100)
             .WithName("Split")

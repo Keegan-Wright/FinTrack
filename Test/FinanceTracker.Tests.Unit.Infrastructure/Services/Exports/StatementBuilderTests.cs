@@ -28,11 +28,15 @@ public class StatementBuilderTests : UnitTestBase
         {
             Month = new DateOnly(2026, 11, 1), Start = new DateOnly(2026, 10, 30), End = new DateOnly(2026, 11, 27)
         });
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _dashboardService.GetSpentInTimePeriod(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new SpentInTimePeriod());
+
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInCategoryReport>());
+
         _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Transaction>());
     }
@@ -56,7 +60,7 @@ public class StatementBuilderTests : UnitTestBase
     [Test]
     public async Task BuildAsync_ReadsFromTheFirstDayToTheEndOfTheLastWhereTheUserIs()
     {
-        // Arrange: in Phoenix, which has no daylight saving, a day starts at 07:00 UTC
+        // Arrange, in Phoenix, which has no daylight saving, a day starts at 07:00 UTC
         TimeZoneInfo phoenix = TimeZoneInfo.FindSystemTimeZoneById("America/Phoenix");
         DateTime from = new(2026, 10, 30, 7, 0, 0, DateTimeKind.Utc);
         DateTime until = new(2026, 11, 28, 7, 0, 0, DateTimeKind.Utc);
@@ -68,9 +72,11 @@ public class StatementBuilderTests : UnitTestBase
         using (Assert.Multiple())
         {
             await _dashboardService.Received(1).GetSpentInTimePeriod(from, until, Arg.Any<CancellationToken>());
+
             _transactionsService.Received(1).GetAllTransactionsAsync(
                 Arg.Is<FilterTransactions>(x => x.FromDate == from && x.ToDate == until.AddTicks(-1)),
                 Arg.Any<CancellationToken>());
+
             _reportService.Received(1).GetCategoryBreakdownReportAsync(
                 Arg.Is<FilterTransactions>(x => x.FromDate == from && x.ToDate == until.AddTicks(-1)),
                 Arg.Any<CancellationToken>());
@@ -151,11 +157,15 @@ public class StatementBuilderTests : UnitTestBase
         ITransactionsService? transactionsService = null, TimeZoneInfo? timeZone = null)
     {
         IBillsService billsService = Substitute.For<IBillsService>();
+
         billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview());
+
         ISavingsGoalsService savingsGoalsService = Substitute.For<ISavingsGoalsService>();
+
         savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         IDebtsService debtsService = Substitute.For<IDebtsService>();
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
 

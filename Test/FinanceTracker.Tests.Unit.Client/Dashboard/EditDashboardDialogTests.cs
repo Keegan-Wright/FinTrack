@@ -41,6 +41,7 @@ public class EditDashboardDialogTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(_dialogs.Find("button[aria-label='Move Summary up']").HasAttribute("disabled")).IsTrue();
+
             await Assert.That(_dialogs.Find("button[aria-label='Move Savings goals down']").HasAttribute("disabled"))
                 .IsTrue();
         }
@@ -56,6 +57,7 @@ public class EditDashboardDialogTests : ComponentTestBase
         // Act
         await editor.InvokeAsync(() =>
             editor.Instance.OnDropped(new MudItemDropInfo<DashboardCard>(DashboardCard.Budgets, "dashboard-cards", 0)));
+
         DashboardEdit edit = await SaveAsync();
 
         // Assert
@@ -70,6 +72,7 @@ public class EditDashboardDialogTests : ComponentTestBase
         {
             Order = [DashboardCard.Budgets], Hidden = [DashboardCard.Budgets]
         });
+
         await OpenAsync(arranged);
 
         // Act
@@ -109,6 +112,7 @@ public class EditDashboardDialogTests : ComponentTestBase
     {
         // Arrange
         Guid viewId = Guid.NewGuid();
+
         await OpenAsync(DashboardArrangement.Default,
             [new SavedView { Id = viewId, Name = "Joint bills", Link = "#tag=Bills", IsPinned = true }]);
 
@@ -129,8 +133,10 @@ public class EditDashboardDialogTests : ComponentTestBase
             { x => x.Arrangement, arrangement },
             { x => x.SavedViews, views ?? [] }
         };
+
         _dialog = await _dialogs.InvokeAsync(() => Services.GetRequiredService<IDialogService>()
             .ShowAsync<EditDashboardDialog>("Edit dashboard", parameters));
+
         _dialogs.WaitForElement(".ft-dashboard-editor");
     }
 
@@ -138,6 +144,7 @@ public class EditDashboardDialogTests : ComponentTestBase
     {
         _dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
         return (DashboardEdit)result!.Data!;
     }
 }

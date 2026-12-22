@@ -29,10 +29,12 @@ public class SettleUpNoticesTests : SettleUpTestBase
         // Assert
         SettleUpPerson sam = await Subject().GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings["in"];
+
         using (Assert.Multiple())
         {
             await Assert.That(sam.Balance).IsEqualTo(0m);
             await Assert.That(sam.Entries.Single(static x => x.SettlementId is not null).Automatic).IsTrue();
+
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.SettledUp,
                 $"settled-up:{transactionId:N}", "Sam Other settled up £20.00", "Sam Other settled up with you",
                 $"SAM OTHER on {PaidOn:d MMMM} was exactly what was owed, so you're square. If it was for " +
@@ -58,9 +60,11 @@ public class SettleUpNoticesTests : SettleUpTestBase
         // Assert
         SettleUpPerson sam = await Subject().GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
         Guid transactionId = Scenario.TransactionMappings["in"];
+
         using (Assert.Multiple())
         {
             await Assert.That(sam.Balance).IsEqualTo(20m);
+
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.SettleUpPaymentSeen,
                 $"settle-up-payment:{transactionId:N}", "£15.00 from Sam Other may settle up",
                 "A payment from Sam Other may settle up",

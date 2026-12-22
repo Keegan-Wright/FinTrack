@@ -53,7 +53,8 @@
                 </MudText>
             </div>
 
-            <MudSelect T="Guid" Label="Tags" MultiSelection="true" @bind-SelectedValues="_tagIds" Disabled="@CoverageLocked"
+            <MudSelect T="Guid" Label="Tags" MultiSelection="true" @bind-SelectedValues="_tagIds"
+                       Disabled="@CoverageLocked"
                        MultiSelectionTextFunc="@(selected => NamesText(selected, TagNames))"
                        HelperText="Spending with any of these counts">
                 @foreach ((Guid tagId, string tagName) in TagNames.OrderBy(static x => x.Value))
@@ -316,6 +317,7 @@
             OneOff = CopyOf(Budget.OneOff),
             BelongsToHouseholdMemberId = Budget.BelongsToHouseholdMemberId
         };
+
         _tagIds = tagIds;
         _accountIds = accountIds;
         _startsOn = Budget.OneOff?.StartsOn.ToDateTime(TimeOnly.MinValue);
@@ -381,12 +383,14 @@
     {
         _model.SavingsGoalId = null;
         _model.CreateSavingsGoal = false;
+
         if (!IsOneOff || !CanSaveUp)
         {
             return;
         }
 
         _model.CreateSavingsGoal = _goal == NewGoal && IsStillToStart;
+
         if (Guid.TryParse(_goal, out Guid goalId))
         {
             _model.SavingsGoalId = goalId;
@@ -401,6 +405,7 @@
     private static string NamesText(IReadOnlyList<string> selected, IReadOnlyDictionary<Guid, string> choices)
     {
         List<string> names = [];
+
         foreach (string value in selected)
         {
             if (Guid.TryParse(value, out Guid id) && choices.TryGetValue(id, out string? name))
@@ -438,6 +443,7 @@
         await _form.ValidateAsync();
         ValidationResult result = await Validator.ValidateAsync(_model);
         _errors = result.Errors;
+
         _coversError = result.Errors
             .FirstOrDefault(static x => x.PropertyName is nameof(SaveBudget.TagIds) or nameof(SaveBudget.AccountIds))
             ?.ErrorMessage;

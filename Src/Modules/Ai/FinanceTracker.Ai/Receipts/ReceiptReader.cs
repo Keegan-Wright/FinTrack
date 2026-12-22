@@ -52,24 +52,28 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
     public async Task<int> ReadUnreadAsync(CancellationToken cancellationToken)
     {
         AiStatus status = await aiService.GetStatusAsync(cancellationToken);
+
         if (status is not { ChatEnabled: true, OptedIn: true })
         {
             return 0;
         }
 
         List<UnreadReceipt> receipts = await receiptTextStore.GetUnreadReceiptsAsync(cancellationToken);
+
         if (receipts.Count == 0)
         {
             return 0;
         }
 
         AiModel? model = null;
+
         if (receipts.Exists(static x => Photos.Contains(x.ContentType)))
         {
             model = await ModelThatCanSeeAsync(cancellationToken);
         }
 
         int read = 0;
+
         foreach (UnreadReceipt receipt in receipts)
         {
             if (await ReadAsync(receipt, model, cancellationToken))
@@ -91,6 +95,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
     private async Task<bool> ReadAsync(UnreadReceipt receipt, AiModel? model, CancellationToken cancellationToken)
     {
         bool isPhoto = Photos.Contains(receipt.ContentType);
+
         if (isPhoto && model is null)
         {
             return false;
@@ -103,6 +108,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
         }
 
         string? text = null;
+
         if (receipt.ContentType == Pdf)
         {
             text = PdfText.Of(content);
@@ -114,6 +120,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
 
         // Anything else, e.g. a HEIC photo, can't be read, so it's kept as read without text and not tried again
         await receiptTextStore.SaveTextAsync(receipt.Id, text, cancellationToken);
+
         return true;
     }
 
@@ -132,6 +139,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
         CancellationToken cancellationToken)
     {
         using IDisposable inProgress = answersInProgress.Start(currentUser.UserId);
+
         List<ChatMessage> messages =
         [
             new(ChatRole.System, Instructions),
@@ -140,6 +148,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
 
         // Thinking is turned off where it can be, copying out text doesn't need it
         bool? think = model.CanThink ? false : null;
+
         using IChatClient chatClient = new ChatClientBuilder(aiProvider.CreateChatClient(model.Name, think))
             .UseOpenTelemetry(NullLoggerFactory.Instance, AiTelemetry.SourceName,
                 static openTelemetryChatClient => openTelemetryChatClient.EnableSensitiveData = false)
@@ -147,21 +156,25 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
 
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ReadTimeout);
+
         try
         {
             ChatResponse response = await chatClient.GetResponseAsync(messages, new ChatOptions(), timeout.Token);
+
             return TextOf(response.Text);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Too long, it's kept as read without text rather than tried again every time
             logger.LogReceiptNotRead(model.Name, AiFailure.Other, nameof(TimeoutException));
+
             return null;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is not AiBusyException)
         {
             AiFailure failure = aiProvider.FailureOf(ex);
             logger.LogReceiptNotRead(model.Name, failure, ex.GetType().Name);
+
             if (failure is AiFailure.Unavailable or AiFailure.ModelMissing)
             {
                 throw new AiProviderUnavailableException($"{model.Name} couldn't read receipts.", ex);
@@ -179,12 +192,14 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
     private async Task<AiModel?> ModelThatCanSeeAsync(CancellationToken cancellationToken)
     {
         AiModels models = await aiModelService.GetModelsAsync(cancellationToken);
+
         if (!models.Reachable)
         {
             throw new AiProviderUnavailableException($"{aiProvider.Kind} couldn't be reached.");
         }
 
         AiModel? model = models.Models.FirstOrDefault(x => x.Name == models.Current);
+
         if (model is not { CanSeeImages: true })
         {
             return null;
@@ -200,6 +215,7 @@ public sealed class ReceiptReader(ICurrentUser currentUser, IAiService aiService
     private static string? TextOf(string answer)
     {
         string text = answer.Trim();
+
         if (text.Length == 0 || text.Equals(NoText, StringComparison.OrdinalIgnoreCase))
         {
             return null;

@@ -13,7 +13,7 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new AddCustomClassificationsToTransaction
+        AddCustomClassificationsToTransaction testModel = new()
         {
             TransactionId = Guid.NewGuid(),
             Classifications = new[]
@@ -40,7 +40,7 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
     public async Task ValidateAsync_EmptyGuidTransactionId_ValidationError()
     {
         // Arrange
-        var testModel = new AddCustomClassificationsToTransaction
+        AddCustomClassificationsToTransaction testModel = new()
         {
             TransactionId = Guid.Empty,
             Classifications = new[]
@@ -60,8 +60,10 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert.That(result.Errors.First().PropertyName)
                 .IsEqualTo(nameof(AddCustomClassificationsToTransaction.TransactionId));
+
             await Assert.That(result.Errors.First().ErrorMessage).IsEqualTo("Invalid transaction id");
         }
     }
@@ -70,7 +72,7 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
     public async Task ValidateAsync_EmptyClassifications_ValidationError()
     {
         // Arrange
-        var testModel = new AddCustomClassificationsToTransaction
+        AddCustomClassificationsToTransaction testModel = new()
         {
             TransactionId = Guid.NewGuid(),
             Classifications = []
@@ -84,8 +86,10 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert.That(result.Errors.First().PropertyName)
                 .IsEqualTo(nameof(AddCustomClassificationsToTransaction.Classifications));
+
             await Assert.That(result.Errors.First().ErrorMessage)
                 .IsEqualTo("At least one classification must be selected");
         }
@@ -95,7 +99,7 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
     public async Task ValidateAsync_ClassificationsEmptyGuid_ValidationError()
     {
         // Arrange
-        var testModel = new AddCustomClassificationsToTransaction
+        AddCustomClassificationsToTransaction testModel = new()
         {
             TransactionId = Guid.NewGuid(),
             Classifications = new[]
@@ -123,9 +127,11 @@ public class AddCustomClassificationsToTransactionRequestValidatorTests : UnitTe
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(3);
+
             await Assert.That(result.Errors).All(x =>
                 x.PropertyName.EndsWith(nameof(SelectedCustomClassification.ClassificationId),
                     StringComparison.Ordinal));
+
             foreach (ValidationFailure validationFailure in result.Errors)
             {
                 await Assert.That(validationFailure.ErrorMessage)

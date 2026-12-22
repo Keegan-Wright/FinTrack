@@ -38,8 +38,10 @@ public class PaydayAssetTests : InfrastructureTestBase
     {
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
@@ -51,6 +53,7 @@ public class PaydayAssetTests : InfrastructureTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"));
+
         Asset pension = await Assets(Username).AddAssetAsync(Pension(), CancellationToken);
         _pensionId = pension.Id;
     }

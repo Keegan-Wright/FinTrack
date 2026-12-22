@@ -60,6 +60,7 @@ public readonly record struct BudgetMonth : IComparable<BudgetMonth>
     {
         ArgumentNullException.ThrowIfNull(timeZone);
         DateTime local = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone);
+
         return new BudgetMonth(local.Year, local.Month);
     }
 

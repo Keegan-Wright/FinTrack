@@ -25,6 +25,7 @@ public static class AssetDialogs
 
         IDialogReference dialog = await dialogService.ShowAsync<AssetDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -51,6 +52,7 @@ public static class AssetDialogs
 
         IDialogReference dialog = await dialogService.ShowAsync<AssetValueDialog>(null, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -71,6 +73,7 @@ public static class AssetDialogs
             "Its history goes too, and your net worth no longer counts it on any day. If you sold it, give it a " +
             "value of 0 instead to keep its history.",
             yesText: "Delete", cancelText: "Cancel");
+
         return confirmed == true;
     }
 }

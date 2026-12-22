@@ -87,12 +87,15 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         OpenBankingApi.GetAllCardsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingListAllCardsResponse { Results = cards.ToAsyncEnumerable() });
+
         OpenBankingApi.GetCardBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
                 new ExternalOpenBankingGetAccountBalanceResponse { Results = (balances ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetCardTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingAccountTransactionsResponse { Results = (transactions ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetCardPendingTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingAccountTransactionsResponse
@@ -100,7 +103,7 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     }
 
     /// <summary>
-    /// A card transaction as TrueLayer is assumed to send it: a positive amount, its direction in the type.
+    /// A card transaction as TrueLayer is assumed to send it. A positive amount, its direction in the type.
     /// </summary>
     protected static ExternalOpenBankingAccountTransaction CardTransaction(string id, string type, decimal amount)
     {
@@ -108,6 +111,7 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
         transaction.TransactionId = id;
         transaction.TransactionType = type;
         transaction.Amount = amount;
+
         return transaction;
     }
 
@@ -124,20 +128,25 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         OpenBankingApi.GetAllAccountsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingListAllAccountsResponse { Results = (accounts ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetAccountBalanceAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
                 new ExternalOpenBankingGetAccountBalanceResponse { Results = (balances ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetAccountStandingOrdersAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
                 new ExternalOpenBankingAccountStandingOrdersResponse
                     { Results = (standingOrders ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetAccountDirectDebitsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
                 new ExternalOpenBankingAccountDirectDebitsResponse
                     { Results = (directDebits ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetAccountTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingAccountTransactionsResponse { Results = (transactions ?? []).ToAsyncEnumerable() });
+
         OpenBankingApi.GetAccountPendingTransactionsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).Returns(_ =>
             new ExternalOpenBankingAccountTransactionsResponse
@@ -153,16 +162,22 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         OtherAggregator.GetAccountsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => (accounts ?? []).ToList());
+
         OtherAggregator.GetCardsAsync(Arg.Any<BankAuthorisation>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => new List<AggregatorCard>());
+
         OtherAggregator.GetBalancesAsync(Arg.Any<BankAccount>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => new List<AccountBalance>());
+
         OtherAggregator.GetTransactionsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(), Arg.Any<DateTime?>(),
             Arg.Any<CancellationToken>()).Returns(_ => (transactions ?? []).ToList());
+
         OtherAggregator.GetPendingTransactionsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
             Arg.Any<CancellationToken>()).Returns(_ => new List<TransactionDetails>());
+
         OtherAggregator.GetStandingOrdersAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
             Arg.Any<CancellationToken>()).Returns(_ => new List<StandingOrderDetails>());
+
         OtherAggregator.GetDirectDebitsAsync(Arg.Any<BankAccount>(), Arg.Any<string>(),
             Arg.Any<CancellationToken>()).Returns(_ => new List<DirectDebitDetails>());
     }
@@ -170,6 +185,7 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     protected async Task<List<BankAccount>> LoadAccountsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankAccounts
             .Include(x => x.StandingOrders)
             .Include(x => x.DirectDebits)
@@ -179,12 +195,14 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     protected async Task<List<BankTransaction>> LoadTransactionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.ToListAsync(CancellationToken);
     }
 
     protected async Task<List<SyncType>> LoadSyncLogTypesAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.SyncLog.Select(x => x.Type).ToListAsync(CancellationToken);
     }
 
@@ -192,6 +210,7 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.ConnectionMappings[connectionName];
+
         return await context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)
@@ -202,6 +221,7 @@ public abstract class OpenBankingTestBase : InfrastructureTestBase
     {
         OpenBankingApi.ExchangeCodeForAccessTokenAsync("new-code", CancellationToken).Returns(
             new ExternalOpenBankingAccessResponse { AccessToken = Token, RefreshToken = "refresh", ExpiresIn = 3600 });
+
         OpenBankingApi.GetProviderInformation(Token, CancellationToken).Returns(
             new ExternalOpenBankingAccountConnectionResponse
             {

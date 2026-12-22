@@ -138,6 +138,7 @@ public class BillTextTests
             Name = "Insurance", Payee = "INSURER", AccountName = "Current", Frequency = BillFrequency.Yearly,
             YearlyCost = 640m
         };
+
         Bill ended = new() { Name = "Old", Payee = "OLD", AccountName = "Current", YearlyCost = 0 };
 
         // Act & Assert

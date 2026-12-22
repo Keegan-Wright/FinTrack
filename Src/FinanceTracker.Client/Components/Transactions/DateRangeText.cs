@@ -24,6 +24,7 @@ public static class DateRangeText
 
         DateTime? start = range?.Start;
         DateTime? end = range?.End;
+
         if (start is { } from && end is { } until)
         {
             return $"{Format(from)} – {Format(until)}";

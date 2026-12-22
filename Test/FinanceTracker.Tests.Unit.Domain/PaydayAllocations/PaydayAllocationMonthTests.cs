@@ -97,6 +97,7 @@ public class PaydayAllocationMonthTests
 
         // Act, one transfer, then the second comes a sync later
         month.TickOffBy([new AllocationMoneyOut(first, 200m, PayDay, Saver)]);
+
         month.TickOffBy([
             new AllocationMoneyOut(first, 200m, PayDay, Saver),
             new AllocationMoneyOut(Guid.NewGuid(), 200m, PayDay.AddDays(1), Saver)
@@ -318,6 +319,7 @@ public class PaydayAllocationMonthTests
     {
         PaydayAllocationMonth month = new(Guid.NewGuid(), PayDay, PayDay.AddMonths(1));
         month.Refresh(Result(lines), isExpected: false);
+
         return month;
     }
 

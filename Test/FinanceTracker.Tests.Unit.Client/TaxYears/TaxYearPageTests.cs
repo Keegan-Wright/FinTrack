@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.TaxYears;
@@ -9,7 +8,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using TaxYearPage = FinanceTracker.Client.Pages.TaxYear;
+using TaxYearPage = FinanceTracker.Client.Pages.Insights.TaxYear;
 
 namespace FinanceTracker.Tests.Unit.Client.TaxYears;
 
@@ -87,16 +86,20 @@ public class TaxYearPageTests : ComponentTestBase
         // Arrange
         _taxYearService.ChangeAllowancesAsync(Arg.Any<ChangeTaxYearAllowances>(), 2026, Arg.Any<CancellationToken>())
             .Returns(TaxYearSummaries.Current());
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<TaxYearPage> cut = RenderPage();
 
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button")
             .Single(static x => x.TextContent.Trim() == "Change allowances").Click());
+
         dialogs.WaitForElements(".mud-dialog input")[1].Input("500");
+
         // Found and pressed in one go, as the dialog renders again after the input
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .Click());
+
         cut.WaitForState(() => _taxYearService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(ITaxYearService.ChangeAllowancesAsync)));
 
@@ -113,19 +116,25 @@ public class TaxYearPageTests : ComponentTestBase
         using CultureScope culture = new();
         TaxYearSummary year = TaxYearSummaries.Current();
         Guid sharesId = Guid.NewGuid();
+
         year.IsaAssets.Add(new TaxYearIsaAsset
             { AssetId = sharesId, Name = "Stocks ISA", Amount = 2_000m, PaidElsewhere = 0m });
+
         _taxYearService.GetTaxYearAsync(null, Arg.Any<CancellationToken>()).Returns(year);
+
         _taxYearService.ChangeIsaPaidElsewhereAsync(sharesId, Arg.Any<ChangeIsaPaidElsewhere>(), 2026,
             Arg.Any<CancellationToken>()).Returns(year);
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<TaxYearPage> cut = RenderPage();
 
         // Act
         await cut.InvokeAsync(() => cut.Find("button[aria-label='Paid into Stocks ISA elsewhere']").Click());
         dialogs.WaitForElement(".mud-dialog input").Input("1500");
+
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
             .Click());
+
         cut.WaitForState(() => _taxYearService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(ITaxYearService.ChangeIsaPaidElsewhereAsync)));
 
@@ -133,6 +142,7 @@ public class TaxYearPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("On Assets");
+
             await _taxYearService.Received(1).ChangeIsaPaidElsewhereAsync(sharesId,
                 Arg.Is<ChangeIsaPaidElsewhere>(static x => x.Amount == 1_500m), 2026, Arg.Any<CancellationToken>());
         }

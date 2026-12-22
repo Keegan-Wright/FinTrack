@@ -19,6 +19,8 @@
     <PackageReference Include="Aspire.Hosting.Docker" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <!-- Overrides the vulnerable version Aspire's hosting brings, see Directory.Packages.props -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" />
   </ItemGroup>
 

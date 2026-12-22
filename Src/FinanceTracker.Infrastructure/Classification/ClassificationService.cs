@@ -44,6 +44,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         List<CustomClassification> own = await context.CustomClassifications.OwnedBy(UserId)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
@@ -76,7 +77,9 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         IQueryable<Guid> shared = ChosenSharedIds(context);
+
         CustomClassification classification = await context.CustomClassifications.AsNoTracking()
             .Where(x => x.UserId == UserId || shared.Contains(x.Id))
             .SingleOrNotFoundAsync(x => x.Id == id, "tag", cancellationToken);
@@ -99,6 +102,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Tag, classification.Tag,
             cancellationToken);
+
         Logger.LogChanged(UserId, "created", "tag", newClassification.Id);
 
         return ToContract(newClassification);
@@ -146,6 +150,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await TagGroupSplits.ReadAsync(context, UserId, cancellationToken);
     }
 
@@ -155,8 +160,10 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         Domain.Classifications.TagGroupSplit? split = await context.TagGroupSplits.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (split is null)
         {
             split = new Domain.Classifications.TagGroupSplit(UserId);
@@ -181,13 +188,16 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         // Their own, or one on an account shared with them with changes allowed, tagged with their own tags or those
         // shared with them. The owner is shared their own, so they see what they're called
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == model.TransactionId, "transaction", cancellationToken);
 
         List<Guid> classificationIds = model.Classifications.Select(static x => x.ClassificationId).ToList();
         List<Guid> sharedWithThem = await TransactionTags.SharedWithAsync(context, UserId, cancellationToken);
+
         List<CustomClassification> classifications = await TransactionTags.UsableAsync(context, UserId,
             classificationIds, sharedWithThem, cancellationToken);
+
         await TransactionTags.AddAsync(context, UserId, transaction, classifications, sharedWithThem,
             _timeProvider.UtcNow, cancellationToken);
 
@@ -215,18 +225,21 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         }
 
         List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         foreach (Rule rule in rules)
         {
             rule.RemoveTag(id);
         }
 
         List<Budget> budgets = await context.Budgets.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         foreach (Budget budget in budgets)
         {
             budget.RemoveTag(id);
         }
 
         List<SavingsGoal> goals = await context.SavingsGoals.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         foreach (SavingsGoal goal in goals)
         {
             goal.RemoveTag(id);
@@ -250,6 +263,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
         IQueryable<Guid> changeable = context.ChosenSharesWith(UserId, ShareItemType.Classification)
             .Where(static x => x.Mode == ShareMode.AllowChanges)
             .Select(static x => x.ItemId);
+
         return await context.CustomClassifications
             .Where(x => x.UserId == UserId || changeable.Contains(x.Id))
             .SingleOrNotFoundAsync(x => x.Id == id, "tag", cancellationToken);
@@ -300,6 +314,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
 
         Dictionary<Guid, string> names = await SharedChosenItems.OwnerNamesAsync(context,
             shared.Select(static x => x.Tag.UserId).Distinct().ToList(), cancellationToken);
+
         return shared
             .Select(x => (x.Tag, names.GetValueOrDefault(x.Tag.UserId, string.Empty),
                 x.Mode == ShareMode.AllowChanges))
@@ -318,6 +333,7 @@ public class ClassificationService : ServiceBase<ClassificationService>, IClassi
     {
         List<CustomClassification> existing = await context.CustomClassifications.OwnedBy(ownerId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         NameCheck.EnsureFree(existing.Select(static x => (x.Id, x.Tag)), tag, exceptId, NameTakenException.Tag);
     }
 }

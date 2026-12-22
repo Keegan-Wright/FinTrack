@@ -95,6 +95,7 @@ public class EvaluationScorerTests
             Provider = "Ollama", Model = "any", Text = "£204.70, up from £12.50.", State = AiAnswerState.Complete,
             Checks = [new AiAmountCheck("£12.50", FoundIn: null)]
         };
+
         EvaluationQuestion question = new("any", "And last month?", new EvaluationExpectation([204.70m], []));
 
         // Act

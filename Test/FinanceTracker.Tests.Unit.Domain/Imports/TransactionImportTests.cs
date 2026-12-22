@@ -77,7 +77,9 @@ public class TransactionImportTests
             await Assert.That(transaction.OccurredAt).IsEqualTo(new DateTime(2026, 6, 30, 23, 0, 0, DateTimeKind.Utc));
             await Assert.That(transaction.OccurredAt.LocalDayIn(london)).IsEqualTo(summer);
             await Assert.That((transaction.Type, transaction.IsPending)).IsEqualTo((TransactionType.Debit, false));
-            await Assert.That((transaction.Currency, transaction.Metadata.ProviderReference)).IsEqualTo(("GBP", "REF1"));
+
+            await Assert.That((transaction.Currency, transaction.Metadata.ProviderReference)).IsEqualTo(("GBP",
+                "REF1"));
         }
     }
 

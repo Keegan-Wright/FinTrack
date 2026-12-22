@@ -1,9 +1,9 @@
+using System.Net;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Client.Ai;
 using FinanceTracker.Tests.Integration.Ai;
 using FinanceTracker.Tests.Integration.Http;
 using Microsoft.Playwright;
-using System.Net;
 
 namespace FinanceTracker.Tests.Integration.Ui;
 
@@ -34,12 +34,15 @@ public class AiModelTests : UiTestBase
 
         // Assert
         AiModels models = await Models(user).GetModelsAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(models.Models.Select(static x => x.Name)).IsEquivalentTo([FakeOllama.BigModel]);
             await Assert.That(models.Current).IsEqualTo(FakeOllama.BigModel);
+
             await Assert.That(await page.GetByLabel($"Allow {FakeOllama.ModelWithoutTools}").IsDisabledAsync())
                 .IsTrue();
+
             await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();
         }
@@ -71,21 +74,26 @@ public class AiModelTests : UiTestBase
         // Arrange
         await AllowAsync(FakeOllama.BigModel, FakeOllama.SmallModel, FakeOllama.BigModel);
         SignedInUser user = await RegisterUserAsync();
+
         await new AiApiClient(ApiFor(user).Get<IHttpClientFactory>())
             .ChangeOptInAsync(new ChangeAiOptIn { OptedIn = true }, CancellationToken);
+
         IPage page = await OpenAsync(screen, user);
         await GoToAsync(page, "/YourProfile");
         await WaitUntilInteractiveAsync(page);
 
         // Act
         await page.GetByLabel("Answers come from").ClickAsync();
+
         await page.Locator(".mud-popover-open .mud-list-item")
             .GetByText(FakeOllama.SmallModel, new LocatorGetByTextOptions { Exact = true })
             .ClickAsync();
+
         await Assertions.Expect(page.GetByText("Model changed")).ToBeVisibleAsync();
 
         // Assert
         AiModels models = await Models(user).GetModelsAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(models.Chosen).IsEqualTo(FakeOllama.SmallModel);
@@ -150,6 +158,7 @@ public class AiModelTests : UiTestBase
         {
             await Settings(user).SaveSettingsAsync(
                 new SaveAiModelSettings { Allowed = [allowed], Default = defaultModel }, CancellationToken);
+
             return null;
         }
         catch (HttpRequestException ex)

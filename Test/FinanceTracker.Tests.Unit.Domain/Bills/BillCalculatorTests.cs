@@ -121,8 +121,10 @@ public class BillCalculatorTests
     {
         // Arrange
         TimeZoneInfo london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
         Bill bill = new(UserId, Account.Id, "Gym", "Gymco", BillFrequency.Monthly, 30m, new DateOnly(2026, 6, 1),
             BillSource.Manual);
+
         BankTransaction payment = Paying(bill, -30m, new DateTime(2026, 6, 30, 23, 30, 0));
 
         // Act
@@ -197,6 +199,7 @@ public class BillCalculatorTests
         // Arrange, paid each month before the bill was picked up on 10 November
         Bill bill = new(UserId, Account.Id, "Mortgage", "Lender", BillFrequency.Monthly, 690.24m,
             new DateOnly(2026, 11, 10), BillSource.DirectDebit, Guid.NewGuid());
+
         BankTransaction[] payments =
         [
             Paying(bill, -690.24m, new DateTime(2026, 9, 10, 9, 0, 0)),
@@ -225,6 +228,7 @@ public class BillCalculatorTests
             TransactionMetadata.None, false));
 
         transaction.DecideBillPayment(BillPayment.Matched(bill.Id, occurredAt));
+
         return transaction;
     }
 }

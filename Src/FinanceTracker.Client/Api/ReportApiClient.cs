@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Account;
@@ -53,7 +52,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/tag-groups", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TagGroupReport>(cancellationToken);
     }
 
@@ -63,7 +64,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/category-trends",
             request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<CategoryTrendsReport>(cancellationToken);
     }
 
@@ -73,7 +76,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/category-comparison",
             request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<CategoryComparison>(cancellationToken);
     }
 
@@ -82,7 +87,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/places", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PlacesReport>(cancellationToken);
     }
 
@@ -92,7 +99,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/spending-calendar",
             request, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<SpendingCalendar>(cancellationToken);
     }
 
@@ -102,7 +111,9 @@ public sealed class ReportApiClient : IReportService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Reports}/inflation", request,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<InflationReport>(cancellationToken);
     }
 }

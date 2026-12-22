@@ -47,6 +47,7 @@ public sealed record RuleAction(
     public static RuleAction AddTag(CustomClassification classification)
     {
         ArgumentNullException.ThrowIfNull(classification);
+
         return new RuleAction(RuleActionType.AddTag, classification.Id);
     }
 
@@ -64,6 +65,7 @@ public sealed record RuleAction(
     public static RuleAction HideClassification(string bankClassification)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bankClassification);
+
         return new RuleAction(RuleActionType.HideClassification, null, bankClassification.Trim());
     }
 
@@ -74,6 +76,7 @@ public sealed record RuleAction(
     public static RuleAction PayBill(Bill bill)
     {
         ArgumentNullException.ThrowIfNull(bill);
+
         return new RuleAction(RuleActionType.PayBill, null, null, bill.Id);
     }
 
@@ -84,6 +87,7 @@ public sealed record RuleAction(
     public static RuleAction PayDebt(Debt debt)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         return new RuleAction(RuleActionType.PayDebt, null, null, null, debt.Id);
     }
 
@@ -94,6 +98,7 @@ public sealed record RuleAction(
     public static RuleAction PayIntoAsset(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         return new RuleAction(RuleActionType.PayIntoAsset, null, AssetId: asset.Id);
     }
 
@@ -104,6 +109,7 @@ public sealed record RuleAction(
     public static RuleAction AssetCost(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
+
         return new RuleAction(RuleActionType.AssetCost, null, AssetId: asset.Id);
     }
 
@@ -150,6 +156,7 @@ public sealed record RuleAction(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(note);
         string trimmed = note.Trim();
+
         if (trimmed.Length > MaxNoteLength)
         {
             throw new ArgumentException($"A note is at most {MaxNoteLength} characters.", nameof(note));

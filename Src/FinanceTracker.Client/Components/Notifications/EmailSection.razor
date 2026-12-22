@@ -1,7 +1,7 @@
 @* Where notifications are emailed, and a test to see email works, with how the last email went. Says why when they
    can't be emailed, and sends the link to confirm the address when that's why. *@
 @using FinanceTracker.Contracts.Notifications
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject IProfileService ProfileService
 @inject ISnackbar Snackbar
@@ -34,7 +34,7 @@
             </MudText>
             <div>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
-                           Disabled="@_sendingConfirmation" OnClick="@SendConfirmationAsync">
+                           OnClick="@SendConfirmationAsync">
                     Send confirmation link
                 </MudButton>
             </div>
@@ -44,7 +44,7 @@
             <MudText Typo="Typo.body2">Notifications are emailed to <strong>@Settings.EmailAddress</strong>.</MudText>
             <div class="ft-email-test">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send"
-                           Disabled="@_sendingTest" OnClick="@SendTestAsync">Send a test email
+                           OnClick="@SendTestAsync">Send a test email
                 </MudButton>
                 @if (Settings.LastEmail is { } last)
                 {
@@ -69,9 +69,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    private readonly CancellationTokenSource _cts = new();
-    private bool _sendingTest;
-    private bool _sendingConfirmation;
     private bool _confirmationSent;
 
     /// <summary>
@@ -79,18 +76,21 @@
     /// </summary>
     internal async Task SendTestAsync()
     {
-        _sendingTest = true;
         try
         {
-            NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(_cts.Token);
+            ApplicationState.ShowLoading("Sending a test email");
+            NotificationSettings? settings = await NotificationsService.SendTestEmailAsync(ComponentCancellation);
+
             if (settings is null)
             {
                 // Email stopped being possible since the page loaded, the settings again say why
-                await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(_cts.Token));
+                await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(ComponentCancellation));
+
                 return;
             }
 
             await ChangeSettingsAsync(settings);
+
             if (settings.LastEmail is { Sent: true })
             {
                 Snackbar.Add($"Test email sent to {settings.EmailAddress}", Severity.Success);
@@ -100,13 +100,13 @@
                 Snackbar.Add("Couldn't send the test email", Severity.Error);
             }
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't send the test email, try again", Severity.Error);
         }
         finally
         {
-            _sendingTest = false;
+            ApplicationState.HideLoading();
         }
     }
 
@@ -115,25 +115,27 @@
     /// </summary>
     internal async Task SendConfirmationAsync()
     {
-        _sendingConfirmation = true;
         try
         {
-            if (await ProfileService.SendEmailConfirmationAsync(_cts.Token))
+            ApplicationState.ShowLoading("Sending the link");
+
+            if (await ProfileService.SendEmailConfirmationAsync(ComponentCancellation))
             {
                 _confirmationSent = true;
+
                 return;
             }
 
             // Confirmed meanwhile, or email stopped being possible, the settings again say which
-            await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(_cts.Token));
+            await ChangeSettingsAsync(await NotificationsService.GetSettingsAsync(ComponentCancellation));
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't send the link, try again", Severity.Error);
         }
         finally
         {
-            _sendingConfirmation = false;
+            ApplicationState.HideLoading();
         }
     }
 
@@ -145,13 +147,6 @@
     {
         Settings = settings;
         await SettingsChanged.InvokeAsync(settings);
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Ai.Contracts;
 using FinanceTracker.Ai.Contracts.Reviews;
 using FinanceTracker.Client.Api;
@@ -23,6 +22,7 @@ public sealed class AiReviewSummaryApiClient : IAiReviewSummaryService
             await _http.PostAsJsonAsync(AiRoutes.ReviewSummary, write, AiJson.Options, cancellationToken);
 
         response.EnsureSuccessStatusCode();
+
         return (await response.Content.ReadFromJsonAsync<AiReviewSummary>(AiJson.Options, cancellationToken))!;
     }
 }

@@ -4,7 +4,8 @@ using FinanceTracker.Domain.PayPeriods;
 namespace FinanceTracker.Infrastructure.HouseholdMembers;
 
 /// <summary>
-/// One person in the household and what's known of their income, see <see cref="HouseholdMemberService.GetHouseholdIncomeAsync"/>.
+/// One person in the household and what's known of their income, see
+/// <see cref="HouseholdMemberService.GetHouseholdIncomeAsync"/>.
 /// </summary>
 /// <param name="HouseholdMemberId">The household member, null for a user not yet in their own household.</param>
 /// <param name="IsYou">Whether it's the user themselves.</param>

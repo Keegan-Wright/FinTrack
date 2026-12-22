@@ -17,6 +17,7 @@ internal static class ModelText
     public static string Size(AiModelSetting model)
     {
         List<string> parts = [];
+
         if (!string.IsNullOrWhiteSpace(model.ParameterSize))
         {
             parts.Add($"{model.ParameterSize} parameters");

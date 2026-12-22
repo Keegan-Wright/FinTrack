@@ -17,6 +17,7 @@ public class DebtCalculatorTests
     {
         // Arrange
         Debt debt = Loan(1000m, 0m, 100m);
+
         BankTransaction[] payments =
         [
             Paying(debt, -100m, new DateTime(2026, 1, 15)), Paying(debt, -100m, new DateTime(2026, 2, 15))
@@ -44,7 +45,7 @@ public class DebtCalculatorTests
         // Act
         DebtProgress progress = DebtCalculator.Progress(debt, null, [], TimeZoneInfo.Utc, new DateOnly(2026, 3, 1));
 
-        // Assert: 1200 + 12, then 1212 + 12.12
+        // Assert, 1200 + 12, then 1212 + 12.12
         using (Assert.Multiple())
         {
             await Assert.That(progress.Owed).IsEqualTo(1224.12m);
@@ -63,7 +64,7 @@ public class DebtCalculatorTests
         DebtProgress progress =
             DebtCalculator.Progress(debt, null, [payment], TimeZoneInfo.Utc, new DateOnly(2026, 2, 1));
 
-        // Assert: 1000 - 100, plus 1% of 900
+        // Assert, 1000 - 100, plus 1% of 900
         await Assert.That(progress.Owed).IsEqualTo(909m);
     }
 
@@ -73,6 +74,7 @@ public class DebtCalculatorTests
         // Arrange
         Debt debt = Loan(1000m, 0m, 100m);
         Debt other = Loan(500m, 0m, 50m);
+
         BankTransaction[] payments =
         [
             Paying(debt, -100m, new DateTime(2025, 12, 20)), Paying(other, -50m, new DateTime(2026, 1, 20)),
@@ -96,6 +98,7 @@ public class DebtCalculatorTests
     {
         // Arrange
         Debt debt = Loan(1000m, 0m, 100m);
+
         BankTransaction[] payments =
         [
             Paying(debt, -200m, new DateTime(2026, 1, 10)), Paying(debt, 50m, new DateTime(2026, 1, 12))
@@ -171,7 +174,7 @@ public class DebtCalculatorTests
         // Act
         DebtForecast forecast = DebtCalculator.Forecast(1000m, 12m, 500m, new DateOnly(2026, 3, 1));
 
-        // Assert: 500 left plus 5, then 5 left plus 0.05, then paid off
+        // Assert, 500 left plus 5, then 5 left plus 0.05, then paid off
         using (Assert.Multiple())
         {
             await Assert.That(forecast.Months).IsEqualTo(3);
@@ -197,7 +200,7 @@ public class DebtCalculatorTests
     [Test]
     public async Task Forecast_PaymentDoesntCoverTheInterest_IsNeverPaidOff()
     {
-        // Act: 2% a month on what's left after 150 is more than 150
+        // Act, 2% a month on what's left after 150 is more than 150
         DebtForecast forecast = DebtCalculator.Forecast(10000m, 24m, 150m, Start);
 
         // Assert
@@ -261,6 +264,7 @@ public class DebtCalculatorTests
     {
         BankTransaction transaction = Payment(amount, occurredAt);
         transaction.PayDebt(debt, transaction.UserId, At);
+
         return transaction;
     }
 

@@ -1,7 +1,7 @@
 ﻿@inherits LayoutBase
 @implements IDisposable
 
-@* The signed in app's shell: app bar, navigation, the shared loading overlay, and when the user's accounts last
+@* The signed in app's shell. App bar, navigation, the shared loading overlay, and when the user's accounts last
    synced, with a button to sync them now. Says when a sync finishes, whoever started it *@
 
 @using System.Globalization
@@ -115,7 +115,8 @@
             <div class="ft-page">
                 <CascadingValue Value="@ApplicationState.Loading">
                     <MudOverlay Visible="@ApplicationState.Loading" DarkBackground="@(_isDarkMode)"
-                                LightBackground="@(!_isDarkMode)" AutoClose="false">
+                                LightBackground="@(!_isDarkMode)" AutoClose="false"
+                                ZIndex="@LoadingOverlayZIndex">
                         <MudItem Class="d-flex flex-column align-center">
                             <MudProgressCircular Color="Color.Primary" Indeterminate="true"
                                                  aria-label="@(ApplicationState.LoadingMessage ?? "Loading")"/>
@@ -149,6 +150,12 @@
 </MudLayout>
 
 @code {
+
+    /// <summary>
+    /// Where the loading overlay sits, above the menu, the app bar and sticky page headers so it covers the whole
+    /// app, below dialogs so one a change started from stays usable. MudBlazor's own default sits under them all.
+    /// </summary>
+    private const int LoadingOverlayZIndex = 1350;
 
     private ErrorBoundary? _errorBoundary;
 
@@ -189,6 +196,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (firstRender)
         {
             await SubscribeToSyncsAsync();
@@ -205,12 +213,15 @@
     {
         AppUpdate.AvailableChanged += OnUpdateAvailable;
         SyncNotifications.PausedChanged += OnLivePausedChanged;
+
         try
         {
             _syncSubscription = await SyncNotifications.SubscribeAsync(() => InvokeAsync(OnSyncCompletedAsync),
                 _cts.Token);
+
             _syncStartSubscription = await SyncNotifications.SubscribeToSyncStartsAsync(
                 () => InvokeAsync(OnSyncStarted), _cts.Token);
+
             _notificationSubscription = await SyncNotifications.SubscribeToNotificationsAsync(
                 () => InvokeAsync(GetUnreadNotificationsAsync), _cts.Token);
         }
@@ -240,6 +251,7 @@
     {
         _livePaused = SyncNotifications.Paused;
         StateHasChanged();
+
         if (_livePaused || _cts.IsCancellationRequested)
         {
             return;
@@ -247,6 +259,7 @@
 
         DateTime? syncedBefore = BackgroundSyncTime;
         await RefreshSyncDetailsAsync();
+
         if (ApplicationState.Syncing && BackgroundSyncTime > syncedBefore)
         {
             // The sync it was showing finished while it couldn't hear
@@ -343,6 +356,7 @@
         {
             List<BankConnectionSummary> connections =
                 await OpenBankingService.GetConnectionsAsync(_cts.Token).ToListAsync(_cts.Token);
+
             ApplicationState.CountConnectionsToRenew(connections);
         }
         catch (HttpRequestException)
@@ -389,6 +403,7 @@
     {
         // Cleared when the sync notification arrives
         ApplicationState.Syncing = true;
+
         try
         {
             await AutomationService.RequestSyncAsync(_cts.Token);

@@ -1,8 +1,8 @@
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Sharing;
-using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Assets;
+using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +65,7 @@ internal static class SharedRules
             .ToListAsync(cancellationToken);
 
         List<Guid> ownerIds = shared.Select(static x => x.Rule.UserId).Distinct().ToList();
+
         Dictionary<Guid, string> names = await SharedChosenItems.OwnerNamesAsync(context, ownerIds,
             cancellationToken);
 
@@ -97,6 +98,7 @@ internal static class SharedRules
         Dictionary<Guid, string> billChoices = [];
         Dictionary<Guid, string> debtChoices = [];
         Dictionary<Guid, string> assetChoices = [];
+
         if (shared.CanChange)
         {
             tagChoices = await TagChoicesAsync(context, userId, rule, cancellationToken);
@@ -141,6 +143,7 @@ internal static class SharedRules
         DomainRule existing, SaveRule rule, CancellationToken cancellationToken)
     {
         HashSet<Guid> tags = (await TagChoicesAsync(context, userId, existing, cancellationToken)).Keys.ToHashSet();
+
         if (rule.Actions.Any(x => x.ClassificationId is { } tagId && !tags.Contains(tagId)))
         {
             throw new DomainRuleException("A shared rule can only add its owner's tags shared with you.");
@@ -148,6 +151,7 @@ internal static class SharedRules
 
         HashSet<Guid> bills = (await BillChoicesAsync(context, userId, seen, existing, cancellationToken)).Keys
             .ToHashSet();
+
         if (rule.Actions.Any(x => x.BillId is { } billId && !bills.Contains(billId)))
         {
             throw new DomainRuleException("A shared rule can only pay its owner's bills shared with you.");
@@ -155,6 +159,7 @@ internal static class SharedRules
 
         HashSet<Guid> debts = (await DebtChoicesAsync(context, userId, seen, existing, cancellationToken)).Keys
             .ToHashSet();
+
         if (rule.Actions.Any(x => x.DebtId is { } debtId && !debts.Contains(debtId)))
         {
             throw new DomainRuleException("A shared rule can only pay off its owner's debts shared with you.");
@@ -162,6 +167,7 @@ internal static class SharedRules
 
         HashSet<Guid> assets = (await AssetChoicesAsync(context, userId, existing, cancellationToken)).Keys
             .ToHashSet();
+
         if (rule.Actions.Any(x => x.AssetId is { } assetId && !assets.Contains(assetId)))
         {
             throw new DomainRuleException(
@@ -170,24 +176,28 @@ internal static class SharedRules
 
         // Its owner's household is theirs, so a split keeps who it's for
         HashSet<Guid> members = existing.Actions.Select(static x => x.HouseholdMemberId).OfType<Guid>().ToHashSet();
+
         if (rule.Actions.Any(x => x.HouseholdMemberId is { } memberId && !members.Contains(memberId)))
         {
             throw new DomainRuleException("A shared rule can only split with who it already splits with.");
         }
 
         HashSet<Guid> accounts = AccountsOf(existing).ToHashSet();
+
         List<Guid> named = rule.Conditions
             .Where(static x => x.Field == RuleField.Account)
             .Select(static x => Guid.Parse(x.Value))
             .Where(x => !accounts.Contains(x))
             .Distinct()
             .ToList();
+
         if (named.Count == 0)
         {
             return;
         }
 
         int visible = await context.BankAccounts.InView(seen).CountAsync(x => named.Contains(x.Id), cancellationToken);
+
         if (visible != named.Count)
         {
             throw new DomainRuleException("A rule can only look at the accounts you can see.");
@@ -195,7 +205,7 @@ internal static class SharedRules
     }
 
     /// <summary>
-    /// The tags <paramref name="userId"/> can give <paramref name="rule"/>, someone else's: its owner's tags they
+    /// The tags <paramref name="userId"/> can give <paramref name="rule"/>, someone else's. Its owner's tags they
     /// share with them, and those already on it.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -207,6 +217,7 @@ internal static class SharedRules
     {
         Guid ownerId = rule.UserId;
         List<Guid> onIt = rule.Actions.Select(static x => x.ClassificationId).OfType<Guid>().ToList();
+
         IQueryable<Guid> shared = context.ChosenSharesWith(userId, ShareItemType.Classification)
             .Select(static x => x.ItemId);
 
@@ -228,6 +239,7 @@ internal static class SharedRules
         AccountsInView seen, DomainRule rule, CancellationToken cancellationToken)
     {
         Guid ownerId = rule.UserId;
+
         Dictionary<Guid, string> choices = (await SharedBills.ForAsync(context, userId, seen, cancellationToken))
             .Where(x => x.Item.UserId == ownerId)
             .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
@@ -258,6 +270,7 @@ internal static class SharedRules
         AccountsInView seen, DomainRule rule, CancellationToken cancellationToken)
     {
         Guid ownerId = rule.UserId;
+
         Dictionary<Guid, string> choices = (await SharedDebts.ForAsync(context, userId, seen, cancellationToken))
             .Where(x => x.Item.UserId == ownerId)
             .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
@@ -265,6 +278,7 @@ internal static class SharedRules
         List<Guid> onIt = rule.Actions.Select(static x => x.DebtId).OfType<Guid>()
             .Where(x => !choices.ContainsKey(x))
             .ToList();
+
         foreach (var debt in await context.Debts.AsNoTracking().Where(x => onIt.Contains(x.Id))
                      .Select(static x => new { x.Id, x.Name }).ToListAsync(cancellationToken))
         {
@@ -286,6 +300,7 @@ internal static class SharedRules
         DomainRule rule, CancellationToken cancellationToken)
     {
         Guid ownerId = rule.UserId;
+
         Dictionary<Guid, string> choices = (await SharedAssets.ForAsync(context, userId, justMe: false,
                 cancellationToken))
             .Where(x => x.Item.UserId == ownerId && x.CanChange)
@@ -294,6 +309,7 @@ internal static class SharedRules
         List<Guid> onIt = rule.Actions.Select(static x => x.AssetId).OfType<Guid>()
             .Where(x => !choices.ContainsKey(x))
             .ToList();
+
         foreach (var asset in await context.Assets.AsNoTracking().Where(x => onIt.Contains(x.Id))
                      .Select(static x => new { x.Id, x.Name }).ToListAsync(cancellationToken))
         {
@@ -304,7 +320,7 @@ internal static class SharedRules
     }
 
     /// <summary>
-    /// Those of <paramref name="tagIds"/> the user sees by name: their own, and those shared with them, whether chosen
+    /// Those of <paramref name="tagIds"/> the user sees by name. Their own, and those shared with them, whether chosen
     /// or for being on a transaction of theirs.
     /// </summary>
     /// <param name="context">The context to work through.</param>
@@ -318,6 +334,7 @@ internal static class SharedRules
             .Where(x => tagIds.Contains(x.Id))
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken);
+
         List<Guid> shared = await (
                 from share in context.Shares
                 join link in context.UserLinks on share.LinkId equals link.Id
@@ -350,9 +367,11 @@ internal static class SharedRules
 
         Dictionary<Guid, string> names = [];
         HashSet<Guid> seenTags = await SeenTagIdsAsync(context, userId, tagIds, cancellationToken);
+
         Dictionary<Guid, string> tags = await context.CustomClassifications.AsNoTracking()
             .Where(x => tagIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.Tag, cancellationToken);
+
         foreach ((Guid tagId, string tag) in tags)
         {
             names[tagId] = seenTags.Contains(tagId) ? tag : PrivateTagName;
@@ -362,6 +381,7 @@ internal static class SharedRules
         {
             Dictionary<Guid, string> bills = (await SharedBills.ForAsync(context, userId, seen, cancellationToken))
                 .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
+
             foreach (Guid billId in billIds)
             {
                 names[billId] = bills.GetValueOrDefault(billId, PrivateBillName);
@@ -372,6 +392,7 @@ internal static class SharedRules
         {
             Dictionary<Guid, string> debts = (await SharedDebts.ForAsync(context, userId, seen, cancellationToken))
                 .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
+
             foreach (Guid debtId in debtIds)
             {
                 names[debtId] = debts.GetValueOrDefault(debtId, PrivateDebtName);
@@ -383,6 +404,7 @@ internal static class SharedRules
             Dictionary<Guid, string> assets = (await SharedAssets.ForAsync(context, userId, justMe: false,
                     cancellationToken))
                 .ToDictionary(static x => x.Item.Id, static x => x.Item.Name);
+
             foreach (Guid assetId in assetIds)
             {
                 names[assetId] = assets.GetValueOrDefault(assetId, PrivateAssetName);
@@ -397,6 +419,7 @@ internal static class SharedRules
         Dictionary<Guid, string> visible = await context.BankAccounts.InView(seen)
             .Where(x => accountIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+
         foreach (Guid accountId in accountIds)
         {
             names[accountId] = visible.GetValueOrDefault(accountId, PrivateAccountName);

@@ -1,5 +1,5 @@
 using FinanceTracker.Client.Components.Sharing;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.Sharing;
 
 namespace FinanceTracker.Tests.Unit.Client.Sharing;
@@ -14,7 +14,7 @@ public class SharingTests
     {
         using CultureScope culture = new();
 
-        await Assert.That(FinanceTracker.Client.Pages.Sharing.StateText(Link(state))).IsEqualTo(expected);
+        await Assert.That(FinanceTracker.Client.Pages.Settings.Sharing.StateText(Link(state))).IsEqualTo(expected);
     }
 
     [Test]
@@ -23,14 +23,14 @@ public class SharingTests
     [Arguments(3, 2, "you share 3 accounts, they share 2")]
     [Arguments(0, 1, "you share 0 accounts, they share 1")]
     public async Task SharedSummary_SaysWhatsSharedBothWays(int yours, int theirs, string expected) =>
-        await Assert.That(FinanceTracker.Client.Pages.Sharing.SharedSummary(
+        await Assert.That(FinanceTracker.Client.Pages.Settings.Sharing.SharedSummary(
             Link(LinkState.Linked) with { AccountsYouShare = yours, AccountsTheyShare = theirs })).IsEqualTo(expected);
 
     [Test]
     [Arguments(LinkState.Invited, "Withdraw")]
     [Arguments(LinkState.Linked, "End link")]
     public async Task EndText_WithdrawsAnInviteOrEndsALink(LinkState state, string expected) =>
-        await Assert.That(FinanceTracker.Client.Pages.Sharing.EndText(Link(state))).IsEqualTo(expected);
+        await Assert.That(FinanceTracker.Client.Pages.Settings.Sharing.EndText(Link(state))).IsEqualTo(expected);
 
     [Test]
     [Arguments(InviteRefusal.NoSuchUser, "No one here has the username or email sam")]
@@ -38,7 +38,7 @@ public class SharingTests
     [Arguments(InviteRefusal.AlreadyLinked, "You're already linked with them")]
     [Arguments(InviteRefusal.AlreadyInvited, "There's already an invite waiting between you")]
     public async Task RefusalText_SaysWhyItDidntGo(InviteRefusal refusal, string expected) =>
-        await Assert.That(FinanceTracker.Client.Pages.Sharing.RefusalText(refusal, "sam")).IsEqualTo(expected);
+        await Assert.That(FinanceTracker.Client.Pages.Settings.Sharing.RefusalText(refusal, "sam")).IsEqualTo(expected);
 
     [Test]
     [Arguments(0, 0, "")]
@@ -47,7 +47,7 @@ public class SharingTests
     [Arguments(0, 1, " · 1 joint account")]
     [Arguments(0, 3, " · 3 joint accounts")]
     public async Task JointSummary_SaysWhatsToMergeFirst(int suggestions, int merged, string expected) =>
-        await Assert.That(FinanceTracker.Client.Pages.Sharing.JointSummary(Link(LinkState.Linked) with
+        await Assert.That(FinanceTracker.Client.Pages.Settings.Sharing.JointSummary(Link(LinkState.Linked) with
         {
             JointSuggestions = suggestions, JointAccounts = merged
         })).IsEqualTo(expected);

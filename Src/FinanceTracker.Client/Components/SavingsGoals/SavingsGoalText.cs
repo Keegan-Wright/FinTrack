@@ -44,6 +44,7 @@ public static class SavingsGoalText
                 return $"Balance of {goal.AccountName ?? "a removed account"}";
             case SavingsGoalSource.Tags:
                 string tags = string.Join(", ", goal.TagIds.Select(tagNames.GetValueOrDefault).OfType<string>());
+
                 if (goal.Direction == SavingsDirection.MoneyOut)
                 {
                     return $"Tagged {tags} going out since {Day(goal.TrackedFrom)}";
@@ -75,6 +76,7 @@ public static class SavingsGoalText
         {
             string reaches = $"{CurrencyFormatter.Format(goal.MonthlyContribution)} a month reaches it by " +
                              Month(reachedBy.ToDateTime(TimeOnly.MinValue));
+
             return goal.OnTrack == true ? $"On track, {reaches}" : reaches;
         }
 

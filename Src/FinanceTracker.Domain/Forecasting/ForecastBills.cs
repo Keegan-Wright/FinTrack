@@ -34,6 +34,7 @@ public static class ForecastBills
             }
 
             DateOnly on = period.Due;
+
             if (on < today)
             {
                 on = today;
@@ -53,6 +54,7 @@ public static class ForecastBills
         ArgumentNullException.ThrowIfNull(payments);
 
         BankTransaction? latest = payments.MaxBy(static x => x.OccurredAt);
+
         if (latest?.Transfer is { Decision: TransferDecision.Transfer, PartnerAccountId: { } partner })
         {
             return partner;

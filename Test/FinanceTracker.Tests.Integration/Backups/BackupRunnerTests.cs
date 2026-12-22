@@ -54,8 +54,10 @@ public class BackupRunnerTests : IntegrationTestBase
         // Assert
         await using FileStream file = File.OpenRead(Path.Combine(_folder, "backups", made.Name));
         using ZipArchive zip = new(file, ZipArchiveMode.Read);
+
         ScheduledBackupManifest manifest = JsonSerializer.Deserialize<ScheduledBackupManifest>(
             Bytes(zip, "manifest.json"), JsonSerializerOptions.Web)!;
+
         string keys = Encoding.UTF8.GetString(Bytes(zip, "keys.env"));
         byte[] dump = Bytes(zip, "database.dump");
 
@@ -63,6 +65,7 @@ public class BackupRunnerTests : IntegrationTestBase
         {
             await Assert.That(zip.Entries.Select(static x => x.EncryptionMethod).Distinct())
                 .IsEquivalentTo([ZipEncryptionMethod.Aes256]);
+
             await Assert.That(() => zip.GetEntry("database.dump")!.Open("Placeholder-wrong-password"))
                 .Throws<InvalidDataException>();
 
@@ -74,8 +77,10 @@ public class BackupRunnerTests : IntegrationTestBase
             await Assert.That(manifest.Documents).IsEqualTo(1);
 
             await Assert.That(Bytes(zip, $"documents/{DocumentId:N}.document")).IsEquivalentTo(DocumentContent);
+
             await Assert.That(keys).Contains(
                 $"FINTRACK_ENCRYPTION_KEYS={FinTrackAppFixture.EncryptionConfiguration.Format()}");
+
             await Assert.That(keys).Contains($"FINTRACK_BACKUP_ENCRYPTION_KEYS={_backupKeys.Format()}");
             await Assert.That(keys).Contains("FINTRACK_BACKUP_ENCRYPTION_CURRENT_KEY_ID=2");
             await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).Count().IsEqualTo(1);
@@ -109,10 +114,12 @@ public class BackupRunnerTests : IntegrationTestBase
         // Act & Assert
         using TestMetrics metrics = new();
         using MetricCollector<double> durations = metrics.Collect<double>(FinTrackMetrics.BackupDurationName);
+
         await Assert.That(() => CreateSubject(new OtherVersionClient(), keep: 7, metrics: metrics.Metrics)
                 .RunAsync(CancellationToken))
             .Throws<BackupFailedException>()
             .WithMessageContaining("same major version");
+
         using (Assert.Multiple())
         {
             await Assert.That(Directory.GetFiles(Path.Combine(_folder, "backups"))).IsEmpty();
@@ -137,6 +144,7 @@ public class BackupRunnerTests : IntegrationTestBase
         using Stream entry = zip.GetEntry(name)!.Open(Password);
         using MemoryStream copy = new();
         entry.CopyTo(copy);
+
         return copy.ToArray();
     }
 }

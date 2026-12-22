@@ -166,6 +166,7 @@ public class InflationReportTests : InfrastructureTestBase
 
         // Assert
         InflationBill phone = report.BillPrices.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(phone.Before).IsEqualTo(20m);
@@ -194,6 +195,7 @@ public class InflationReportTests : InfrastructureTestBase
 
         // Assert
         InflationBill energy = report.BillPrices.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(energy.VariesWithUse).IsTrue();
@@ -263,6 +265,7 @@ public class InflationReportTests : InfrastructureTestBase
 
         // Assert
         InflationPlace shop = report.PlacePrices.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(shop.Name).IsEqualTo("Corner Shop");
@@ -292,6 +295,7 @@ public class InflationReportTests : InfrastructureTestBase
         {
             await Assert.That(report.TagSpending.Select(static x => (x.Tag, x.Before, x.Now))).IsEquivalentTo(
                 [("Groceries", 40m, 60m), ("Food", 40m, 30m)]);
+
             await Assert.That(report.Tags!.Before).IsEqualTo(40m);
             await Assert.That(report.Tags!.Now).IsEqualTo(60m);
         }
@@ -336,6 +340,7 @@ public class InflationReportTests : InfrastructureTestBase
     private async Task PayEachMonthAsync(string description, DateOnly first, IEnumerable<decimal> amounts)
     {
         int month = 0;
+
         foreach (decimal amount in amounts)
         {
             await SpendAsync(description, amount, first.AddMonths(month));
@@ -347,6 +352,7 @@ public class InflationReportTests : InfrastructureTestBase
     private async Task<string> SpendAsync(string description, decimal amount, DateOnly day, params string[] tags)
     {
         string name = $"transaction-{_transactions++}";
+
         TransactionDetails details = new TransactionDetailsFaker().Generate() with
         {
             Description = description,
@@ -360,6 +366,7 @@ public class InflationReportTests : InfrastructureTestBase
         };
 
         await Scenario.Do(s => s.TransactionScenario.WithTransaction(name, "main", details));
+
         return name;
     }
 

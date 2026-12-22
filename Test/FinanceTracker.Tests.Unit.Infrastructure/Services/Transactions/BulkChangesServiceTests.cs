@@ -77,6 +77,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That((changed.Changed, changed.Skipped)).IsEqualTo((2, 0));
@@ -98,6 +99,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Changed).IsEqualTo(1);
@@ -114,6 +116,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         {
             TransactionIds = [Id("coffee")], Change = BulkChange.AddTags, TagIds = [Tag("treats"), Tag("alexs")]
         }));
+
         await Assert.That((await LoadAsync())[Id("coffee")].CustomClassificationIds).IsEmpty();
     }
 
@@ -150,6 +153,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         // Assert
         List<SharingActivityLine> activity = await Sharing(Alex).GetActivityAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Changed).IsEqualTo(2);
@@ -188,6 +192,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         BankTransaction coffee = (await LoadAsync())[Id("coffee")];
+
         using (Assert.Multiple())
         {
             await Assert.That((changed.Changed, changed.Skipped)).IsEqualTo((1, 1));
@@ -204,11 +209,14 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         {
             TransactionIds = [Id("coffee"), Id("lunch")], Change = BulkChange.MarkAsTransfer
         });
+
         Dictionary<Guid, BankTransaction> marked = await LoadAsync();
+
         await ChangeAsync(Sam, new ChangeTransactions
         {
             TransactionIds = [Id("lunch")], Change = BulkChange.MarkNotATransfer
         });
+
         Dictionary<Guid, BankTransaction> unmarked = await LoadAsync();
 
         // Assert
@@ -233,6 +241,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
             TransactionIds = [Id("coffee"), Id("lunch")], Change = BulkChange.PayBill,
             BillId = Scenario.BillMappings["phone"]
         });
+
         Dictionary<Guid, BankTransaction> linked = await LoadAsync();
         await ChangeAsync(Sam, new ChangeTransactions { TransactionIds = [Id("lunch")], Change = BulkChange.PayBill });
         Dictionary<Guid, BankTransaction> unlinked = await LoadAsync();
@@ -275,6 +284,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Changed).IsEqualTo(2);
@@ -289,12 +299,15 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         // Arrange
         Guid pension;
         Guid theirs;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Asset own = new(Scenario.UserMappings[Sam], "Pension", AssetKind.Pension, 40_000m,
                 new DateOnly(2026, 1, 1), null);
+
             Asset other = new(Scenario.UserMappings[Alex], "Home", AssetKind.Property, 250_000m,
                 new DateOnly(2026, 1, 1), null);
+
             context.Assets.AddRange(own, other);
             await context.SaveChangesAsync(CancellationToken);
             pension = own.Id;
@@ -309,11 +322,13 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Changed).IsEqualTo(2);
             await Assert.That(saved[Id("coffee")].PaysIntoAsset(pension)).IsTrue();
             await Assert.That(saved[Id("lunch")].PaysIntoAsset(pension)).IsTrue();
+
             await Assert.That(() => ChangeAsync(Sam, new ChangeTransactions
             {
                 TransactionIds = [Id("coffee")], Change = BulkChange.PayIntoAsset, AssetId = theirs
@@ -326,6 +341,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
     {
         // Arrange
         Asset car = new(Scenario.UserMappings[Sam], "Car", AssetKind.Vehicle, 8_000m, new DateOnly(2026, 1, 1), null);
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             context.Assets.Add(car);
@@ -341,6 +357,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(saved[Id("coffee")].AssetPayment!.Kind).IsEqualTo(AssetLinkKind.Cost);
@@ -360,12 +377,16 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        var expected = (await context.ExpectedMoney.ToListAsync(CancellationToken))
+
+        List<(Guid TransactionId, decimal Amount, string? From)> expected =
+            (await context.ExpectedMoney.ToListAsync(CancellationToken))
             .Select(static x => (x.TransactionId, x.Amount, x.From))
             .ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That((changed.Changed, changed.Skipped)).IsEqualTo((2, 1));
+
             await Assert.That(expected).IsEquivalentTo([
                 (Id("coffee"), 3m, (string?)"Jo"),
                 (Id("lunch"), 8m, (string?)"Jo")
@@ -384,6 +405,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
         {
             Filter = new FilterTransactions(), Change = BulkChange.MarkAsTransfer
         }));
+
         await Assert.That((await LoadAsync())[Id("coffee")].Transfer).IsNull();
     }
 
@@ -403,6 +425,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
 
         // Assert
         Dictionary<Guid, BankTransaction> saved = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(changed.Changed).IsEqualTo(1);
@@ -438,6 +461,7 @@ public class BulkChangesServiceTests : InfrastructureTestBase
     private async Task<Dictionary<Guid, BankTransaction>> LoadAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.AsNoTracking().ToDictionaryAsync(static x => x.Id, CancellationToken);
     }
 

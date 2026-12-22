@@ -27,6 +27,7 @@ internal sealed class DerivedKeyring
         }
 
         _keys = [];
+
         foreach ((int id, byte[] key) in configuration.Keys)
         {
             if (key.Length != EncryptionConfiguration.KeySize)

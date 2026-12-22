@@ -66,6 +66,7 @@ public class RowFlowTests : UiTestBase
         // Assert
         await Assertions.Expect(dialog).ToBeHiddenAsync();
         await Assertions.Expect(page.GetByText(name).First).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -99,6 +100,7 @@ public class RowFlowTests : UiTestBase
         await Assertions.Expect(page.GetByText(NewName).First).ToBeVisibleAsync();
         await GoToAsync(page, path);
         await Assertions.Expect(page.GetByText(NewName).First).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -126,6 +128,7 @@ public class RowFlowTests : UiTestBase
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         bool fits = await FitsOnScreenAsync(page, dialog);
         List<string> problems = await AccessibilityProblemsAsync(page);
+
         await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true })
             .ClickAsync();
 
@@ -135,6 +138,7 @@ public class RowFlowTests : UiTestBase
         await GoToAsync(page, path);
         await WaitUntilLoadedAsync(page);
         await Assertions.Expect(row).ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -212,7 +216,7 @@ public class RowFlowTests : UiTestBase
     }
 
     /// <summary>
-    /// Fills in a new one's dialog: <paramref name="fields"/>, the first its name, the first option in each of
+    /// Fills in a new one's dialog. <paramref name="fields"/>, the first its name, the first option in each of
     /// <paramref name="selects"/> and today in each of <paramref name="dates"/>.
     /// </summary>
     /// <returns>The name it was given.</returns>
@@ -222,6 +226,7 @@ public class RowFlowTests : UiTestBase
         await Assertions.Expect(dialog).ToBeVisibleAsync();
         string name = $"Added {Guid.NewGuid():N}"[..14];
         await dialog.GetByLabel(fields[0], new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+
         foreach (string field in fields.Skip(1))
         {
             await dialog.GetByLabel(field, new LocatorGetByLabelOptions { Exact = true }).FillAsync(ValueFor(field));
@@ -263,7 +268,7 @@ public class RowFlowTests : UiTestBase
         page.Locator(".mud-snackbar").Filter(new LocatorFilterOptions { HasText = "try again" });
 
     /// <summary>
-    /// Once the server's back, the page as it was before: <paramref name="shown"/> still listed and
+    /// Once the server's back, the page as it was before. <paramref name="shown"/> still listed and
     /// <paramref name="notShown"/> not, and nothing gone wrong besides the failures asked for.
     /// </summary>
     private async Task AssertUnchangedAsync(IPage page, string path, string? shown, string? notShown)
@@ -271,6 +276,7 @@ public class RowFlowTests : UiTestBase
         await page.UnrouteAllAsync();
         await GoToAsync(page, path);
         await WaitUntilLoadedAsync(page);
+
         if (shown is not null)
         {
             await Assertions.Expect(Button(page, $"Actions for {shown}")).ToHaveCountAsync(1);

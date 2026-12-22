@@ -30,9 +30,11 @@ internal static class RowIntegrityCheck
         Func<IProperty, object?> valueOf)
     {
         string table = entityType.GetTableName() ?? entityType.Name;
+
         if (tag is null)
         {
             LoggerFor(context)?.LogRowIntegrityTagMissing(table, IdOf(entityType, valueOf));
+
             return;
         }
 
@@ -41,6 +43,7 @@ internal static class RowIntegrityCheck
             if (EncryptedContexts.Of(context).AcceptsOutdatedRowTags)
             {
                 LoggerFor(context)?.LogRowIntegrityTagOutdated(table, IdOf(entityType, valueOf));
+
                 return;
             }
 
@@ -50,6 +53,7 @@ internal static class RowIntegrityCheck
 
         byte[] content = RowIntegrity.Content(entityType, valueOf, entity);
         bool valid;
+
         try
         {
             valid = RowIntegrity.IsValid(EncryptedContexts.Of(context).EncryptionService, tag, content);

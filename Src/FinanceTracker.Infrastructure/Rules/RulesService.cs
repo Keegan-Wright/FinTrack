@@ -65,12 +65,14 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         // Then those other people share with them, which run where their owner's rules run
         List<VisibleItem<DomainRule>> shared = await SharedRules.WithAsync(context, UserId, cancellationToken);
+
         if (shared.Count == 0)
         {
             yield break;
         }
 
         AccountsInView seen = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         foreach (VisibleItem<DomainRule> rule in shared)
         {
             yield return await SharedRules.ToContractAsync(context, UserId, seen, rule, cancellationToken);
@@ -86,6 +88,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         DomainRule? rule = await context.Rules.OwnedBy(UserId)
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         if (rule is not null)
         {
             return RuleMapper.ToContract(rule);
@@ -93,6 +96,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         VisibleItem<DomainRule> shared = await SharedRuleAsync(context, id, mustChange: false, cancellationToken);
         AccountsInView seen = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         return await SharedRules.ToContractAsync(context, UserId, seen, shared, cancellationToken);
     }
 
@@ -109,6 +113,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         DomainRule newRule = new(UserId, rule.Name, (lastOrder ?? -1) + 1, RuleMapper.ToDomain(rule.MatchMode),
             ToDomainConditions(rule), ToDomainActions(rule));
+
         newRule.StopProcessingAfterMatch(rule.StopProcessing);
 
         if (!rule.IsEnabled)
@@ -127,12 +132,14 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     public async Task<Rule> UpdateRuleAsync(Guid id, SaveRule rule, CancellationToken cancellationToken)
     {
         DomainRule updated;
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         // Their own, or one shared with them with changes allowed, using only what they may
         updated = await context.Rules.SingleAsync(x => x.Id == id, cancellationToken);
         context.RecordSharedChange(UserId, updated, SharedThing.Rule, SharedChange.Changed);
+
         if (updated.UserId == UserId)
         {
             await EnsureTheUsersOwnAsync(context, rule, cancellationToken);
@@ -168,6 +175,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         // Still shared as it was, as they'll see it
         VisibleItem<DomainRule> saved = await SharedRuleAsync(context, id, mustChange: true, cancellationToken);
         AccountsInView visible = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         return await SharedRules.ToContractAsync(context, UserId, visible, saved, cancellationToken);
     }
 
@@ -205,6 +213,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         // Conditions test encrypted fields, so every transaction they can change is loaded and checked once decrypted
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         List<BankTransaction> loaded = await context.BankTransactions.ChangeableIn(changeable).AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -212,6 +221,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         // its saved self
         RuleReach reach = await RuleReach.ForAsync(context, loaded, cancellationToken);
         List<BankTransaction> transactions = loaded.Where(x => reach.Reaches(draft.UserId, x)).ToList();
+
         Func<BankTransaction, IReadOnlyList<DomainRule>> rulesFor = transaction => reach.RulesFor(transaction)
             .Where(x => x.Id != draft.Id)
             .Append(draft)
@@ -221,14 +231,19 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         List<Guid> people = reach.Rules.Select(static x => x.UserId).Append(UserId).Append(draft.UserId)
             .Distinct()
             .ToList();
+
         Dictionary<Guid, string> tagNames = await context.CustomClassifications.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Tag, cancellationToken);
+
         Dictionary<Guid, string> billNames = await context.Bills.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
+
         Dictionary<Guid, string> debtNames = await context.Debts.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
+
         Dictionary<Guid, string> memberNames = await HouseholdMemberNames.LoadAsync(context, people,
             cancellationToken);
+
         Dictionary<Guid, string> assetNames = await context.Assets.OwnedByAny(people)
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
 
@@ -236,6 +251,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         PlaceBook places = await PlaceBooks.ForAsync(context, people, cancellationToken);
 
         RulePreviewNames names = new(tagNames, billNames, debtNames, memberNames, assetNames);
+
         return RulePreviewer.Preview(transaction => reach.OutcomeFor(transaction, rulesFor(transaction), places),
             draft, transactions, names, changeable.DescriptionOf, places, _timeProvider.UtcNow);
     }
@@ -253,6 +269,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         // Their own, or one they can change on an account shared with them, which their rules now reach too
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable).AsNoTracking()
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
@@ -271,6 +288,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         {
             DomainRule rule = await context.Rules.OwnedBy(UserId)
                 .SingleOrNotFoundAsync(x => x.Id == id, "rule", cancellationToken);
+
             context.Rules.Remove(rule);
             await context.SaveChangesAsync(cancellationToken);
             Logger.LogChanged(UserId, "deleted", "rule", id);
@@ -495,6 +513,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
 
         // Any they can see, a rule only reaches the transactions they can change though
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         int seen = await context.BankAccounts.InView(all)
             .CountAsync(x => accountIds.Contains(x.Id), cancellationToken);
 
@@ -516,9 +535,11 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         CancellationToken cancellationToken)
     {
         List<DomainRule> saved = await context.Rules.OwnedBy(UserId).AsNoTracking().ToListAsync(cancellationToken);
+
         if (id is not { } ruleId || saved.Exists(x => x.Id == ruleId))
         {
             await EnsureTheUsersOwnAsync(context, rule, cancellationToken);
+
             return DraftOf(id, rule, saved);
         }
 
@@ -529,6 +550,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         DomainRule draft = shared.Item;
         Overwrite(draft, rule);
         draft.Enable();
+
         return draft;
     }
 
@@ -545,6 +567,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     {
         VisibleItem<DomainRule>? shared = (await SharedRules.WithAsync(context, UserId, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (shared is null || (mustChange && !shared.CanChange))
         {
             throw new NotFoundException($"No rule {id} the user can change was found.");
@@ -565,6 +588,7 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
     private DomainRule DraftOf(Guid? id, SaveRule rule, List<DomainRule> saved)
     {
         DomainRule draft;
+
         if (id is { } ruleId)
         {
             draft = saved.Single(x => x.Id == ruleId);
@@ -573,11 +597,13 @@ public class RulesService : ServiceBase<RulesService>, IRulesService
         else
         {
             int order = saved.Count == 0 ? 0 : saved.Max(static x => x.Order) + 1;
+
             draft = new DomainRule(UserId, rule.Name, order, RuleMapper.ToDomain(rule.MatchMode),
                 ToDomainConditions(rule), ToDomainActions(rule));
         }
 
         draft.Enable();
+
         return draft;
     }
 

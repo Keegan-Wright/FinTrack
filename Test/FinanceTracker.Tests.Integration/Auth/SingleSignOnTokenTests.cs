@@ -29,8 +29,10 @@ public class SingleSignOnTokenTests : IntegrationTestBase
 
         // Act
         Dictionary<string, StringValues> authorize = await ChallengeConfirmAsync(user);
+
         HttpResponseMessage returned =
             await SingleSignOnSteps.FinishAsync(user.Client, App.Oidc, authorize, person, CancellationToken);
+
         TokensOverview after = await tokens.GetTokensAsync(CancellationToken);
         TokenCreation? first = await tokens.CreateAsync(Create(), CancellationToken);
         TokenCreation? second = await tokens.CreateAsync(Create(), CancellationToken);
@@ -73,6 +75,7 @@ public class SingleSignOnTokenTests : IntegrationTestBase
 
         // Act
         Dictionary<string, StringValues> authorize = await ChallengeConfirmAsync(user);
+
         HttpResponseMessage returned = await SingleSignOnSteps.FinishAsync(user.Client, App.Oidc, authorize, person,
             CancellationToken, DateTimeOffset.UtcNow.AddHours(-1));
 
@@ -80,6 +83,7 @@ public class SingleSignOnTokenTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(returned.Headers.Location?.OriginalString).Contains("sso=failed");
+
             await Assert.That((await ApiFor(user).Get<ITokensService>().GetTokensAsync(CancellationToken)).Confirmed)
                 .IsFalse();
         }
@@ -93,6 +97,7 @@ public class SingleSignOnTokenTests : IntegrationTestBase
 
         // Act
         Dictionary<string, StringValues> authorize = await ChallengeConfirmAsync(user);
+
         HttpResponseMessage returned = await SingleSignOnSteps.FinishAsync(user.Client, App.Oidc, authorize,
             NewPerson(), CancellationToken);
 
@@ -100,6 +105,7 @@ public class SingleSignOnTokenTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(returned.Headers.Location?.OriginalString).Contains("sso=failed");
+
             await Assert.That((await ApiFor(user).Get<ITokensService>().GetTokensAsync(CancellationToken)).Confirmed)
                 .IsFalse();
         }
@@ -126,13 +132,17 @@ public class SingleSignOnTokenTests : IntegrationTestBase
     {
         FakeOidcUser person = NewPerson();
         FinTrackClient client = CreateClient();
+
         Dictionary<string, StringValues> authorize =
             await SingleSignOnSteps.ChallengeAsync(client, "/auth/oidc?returnUrl=%2F", CancellationToken);
+
         await SingleSignOnSteps.FinishAsync(client, App.Oidc, authorize, person, CancellationToken);
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         FinanceTrackerUser user = await context.Users.AsNoTracking()
             .SingleAsync(x => x.OpenIdConnectSubject == person.Subject, CancellationToken);
+
         return (new SignedInUser(user.UserName!, user.Id, client), person);
     }
 
@@ -146,6 +156,7 @@ public class SingleSignOnTokenTests : IntegrationTestBase
     private static FakeOidcUser NewPerson()
     {
         string username = UniqueName("sso");
+
         return new FakeOidcUser(Guid.NewGuid().ToString(), $"{username}@sso.fintrack.test", true, username);
     }
 
@@ -159,8 +170,10 @@ public class SingleSignOnTokenTests : IntegrationTestBase
         using FinTrackClient client = CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Get, $"{ApiRoutes.Calendar}/events");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         using HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         return response.StatusCode;
     }
 }

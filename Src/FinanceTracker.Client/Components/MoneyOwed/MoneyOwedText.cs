@@ -17,6 +17,7 @@ public static class MoneyOwedText
         ArgumentNullException.ThrowIfNull(owed);
 
         string money = Money(owed.Amount);
+
         if (owed.From is null)
         {
             return $"{money} back";
@@ -32,6 +33,7 @@ public static class MoneyOwedText
     public static string For(OwedMoney owed)
     {
         ArgumentNullException.ThrowIfNull(owed);
+
         return $"For {owed.Description}, {Money(owed.Paid)} on {Day(owed.PaidOn)}";
     }
 
@@ -90,6 +92,7 @@ public static class MoneyOwedText
     public static string Choice(MoneyInChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
+
         return $"{choice.Description}, {Money(choice.Amount)} on {Day(choice.On)}";
     }
 

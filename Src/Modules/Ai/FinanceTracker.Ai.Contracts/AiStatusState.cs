@@ -38,6 +38,7 @@ public sealed class AiStatusState(IAiService aiService)
         AiStatus status = await aiService.ChangeOptInAsync(new ChangeAiOptIn { OptedIn = optedIn }, cancellationToken);
         _status = Task.FromResult(status);
         Changed?.Invoke();
+
         return status;
     }
 }

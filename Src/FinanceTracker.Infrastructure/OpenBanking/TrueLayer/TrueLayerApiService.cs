@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text;
 using FinanceTracker.Generated.Attributes;
@@ -132,7 +131,7 @@ public class TrueLayerApiService : ITrueLayerApiService
     {
         using HttpClient httpClient = await BuildStandardHttpClient();
 
-        var request = new ExternalOpenBankingReauthenticationRequest
+        ExternalOpenBankingReauthenticationRequest request = new()
         {
             RefreshToken = refreshToken,
             RedirectUri = AuthRedirectUrl.ToString()
@@ -159,6 +158,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         using HttpClient httpClient = await BuildDataHttpClient(authToken);
 
         HttpResponseMessage response = await httpClient.GetAsync("v1/accounts", cancellationToken);
+
         if (!Succeeded(response, "accounts"))
         {
             return new ExternalOpenBankingListAllAccountsResponse();
@@ -195,6 +195,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         using HttpClient httpClient = await BuildDataHttpClient(authToken);
 
         HttpResponseMessage response = await httpClient.GetAsync("v1/cards", cancellationToken);
+
         if (!Succeeded(response, "cards"))
         {
             return new ExternalOpenBankingListAllCardsResponse();
@@ -345,8 +346,10 @@ public class TrueLayerApiService : ITrueLayerApiService
         StringBuilder sb = new();
 
         sb.Append(BaseAuthUrl);
+
         sb.Append(CultureInfo.CurrentCulture,
             $"?response_type=code&client_id={ClientId}");
+
         sb.Append('&');
         sb.Append(CultureInfo.CurrentCulture, $"scope={Uri.EscapeDataString(string.Join(" ", scopes))}");
         sb.Append(Uri.EscapeDataString(" "));
@@ -370,6 +373,7 @@ public class TrueLayerApiService : ITrueLayerApiService
         using HttpClient httpClient = await BuildDataHttpClient(accessToken);
 
         HttpResponseMessage response = await httpClient.GetAsync("v1/me", cancellationToken);
+
         if (!Succeeded(response, "connection information"))
         {
             return new ExternalOpenBankingAccountConnectionResponse();
@@ -452,6 +456,7 @@ public class TrueLayerApiService : ITrueLayerApiService
 
         // On the span that asked, such as a sync's fetch, so the trace leads to what TrueLayer's support can look up
         Activity.Current?.SetTag(TelemetryTags.TrueLayerTraceId, traceId);
+
         return false;
     }
 
@@ -469,7 +474,8 @@ public class TrueLayerApiService : ITrueLayerApiService
         }
 
         throw new HttpRequestException(
-            $"TrueLayer refused the {requested} request with {(int)response.StatusCode} {response.ReasonPhrase}, tl-trace-id {TraceId(response)}",
+            $"TrueLayer refused the {requested} request with {(int)response.StatusCode} {response.ReasonPhrase}, " +
+            $"tl-trace-id {TraceId(response)}",
             null, response.StatusCode);
     }
 

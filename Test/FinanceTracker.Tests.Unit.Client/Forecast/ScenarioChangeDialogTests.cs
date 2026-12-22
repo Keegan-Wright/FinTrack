@@ -35,6 +35,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
 
         // Assert
         ScenarioChange change = (ScenarioChange)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(change.Kind).IsEqualTo(ScenarioChangeKind.CancelBill);
@@ -58,6 +59,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
 
         // Assert
         ScenarioChange change = (ScenarioChange)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(change.Kind).IsEqualTo(ScenarioChangeKind.MoreToGoal);
@@ -84,6 +86,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
 
         // Assert
         ScenarioChange change = (ScenarioChange)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(change.Kind).IsEqualTo(ScenarioChangeKind.TakeLoan);
@@ -109,6 +112,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
 
         // Assert
         ScenarioChange change = (ScenarioChange)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(change.Kind).IsEqualTo(ScenarioChangeKind.NewBill);
@@ -148,6 +152,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         // Assert
         IReadOnlyList<string> offered = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         await Assert.That(offered).IsEquivalentTo(["A new bill", "Take out a loan", "A one-off spend"]);
     }
 
@@ -175,8 +180,10 @@ public class ScenarioChangeDialogTests : ComponentTestBase
     private async Task ChooseAsync(string label, string item)
     {
         await OpenSelectAsync(label);
+
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

@@ -87,6 +87,7 @@ internal static class AssetMapper
     private static List<ContractAssetValue> History(ValuedAsset valued, DateOnly today)
     {
         List<ContractAssetValue> history = [];
+
         foreach (DateOnly day in valued.ChangedOn().Where(x => x <= today))
         {
             if (valued.ValueOn(day) is { } value)

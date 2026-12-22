@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Calendar;
@@ -42,7 +41,9 @@ public sealed class CalendarApiClient : ICalendarService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(Events, calendarEvent, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, calendarEvent.Title, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<CalendarEvent>(cancellationToken);
     }
 
@@ -52,7 +53,9 @@ public sealed class CalendarApiClient : ICalendarService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{Events}/{id}", calendarEvent, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, calendarEvent.Title, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<CalendarEvent>(cancellationToken);
     }
 

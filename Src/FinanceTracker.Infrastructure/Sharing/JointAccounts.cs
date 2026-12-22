@@ -37,6 +37,7 @@ internal static class JointAccounts
             .ToListAsync(cancellationToken);
 
         List<Guid> accountIds = accounts.Select(static x => x.Id).ToList();
+
         HashSet<Guid> shared = (await context.Shares.AsNoTracking()
                 .Where(x => x.LinkId == link.Id && x.ItemType == ShareItemType.BankAccount &&
                             accountIds.Contains(x.ItemId))
@@ -76,6 +77,7 @@ internal static class JointAccounts
 
         // Transactions are only read for the pots that could be the same, by bank, name, currency and kind
         List<(BankAccount Yours, BankAccount Theirs)> candidates = [];
+
         foreach (BankAccount your in yours)
         {
             foreach (BankAccount their in theirs)
@@ -93,6 +95,7 @@ internal static class JointAccounts
 
         List<(BankAccount Yours, BankAccount Theirs)> pairs = [];
         HashSet<Guid> taken = [];
+
         foreach ((BankAccount your, BankAccount their) in candidates)
         {
             if (taken.Contains(your.Id) || taken.Contains(their.Id))
@@ -152,6 +155,7 @@ internal static class JointAccounts
 
         List<(DateOnly, decimal, string)> ours = transactions[yours.Id].ToList();
         List<(DateOnly, decimal, string)> others = transactions[theirs.Id].ToList();
+
         if (ours.Count == 0 && others.Count == 0)
         {
             return yours.Balance?.Current == theirs.Balance?.Current;
@@ -189,6 +193,7 @@ internal static class JointAccounts
         List<BankAccount> accounts, CancellationToken cancellationToken)
     {
         List<Guid> connectionIds = accounts.Select(static x => x.ConnectionId).Distinct().ToList();
+
         return await context.BankConnections.AsNoTracking()
             .Where(x => connectionIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, cancellationToken);
@@ -205,6 +210,7 @@ internal static class JointAccounts
         FinanceTrackerContext context, List<BankAccount> accounts, CancellationToken cancellationToken)
     {
         List<Guid> unnumbered = accounts.Where(static x => !x.Identifier.IsKnown).Select(static x => x.Id).ToList();
+
         if (unnumbered.Count == 0)
         {
             return Array.Empty<BankTransaction>().ToLookup(static x => x.AccountId, Key);
@@ -237,6 +243,7 @@ internal static class JointAccounts
             await SuggestionsAsync(context, link, userId, cancellationToken);
 
         List<JointAccount> merged = [];
+
         foreach ((Guid yourAccountId, Guid theirAccountId) in pairs)
         {
             if (!suggestions.Exists(x => x.Yours.Id == yourAccountId && x.Theirs.Id == theirAccountId))
@@ -266,6 +273,7 @@ internal static class JointAccounts
     {
         BankAccount shown = yours;
         BankAccount hidden = theirs;
+
         if (ConnectedFirst(theirs, yours))
         {
             shown = theirs;
@@ -280,6 +288,7 @@ internal static class JointAccounts
 
         JointAccount joint = new(userId, link.Id, shown.Id, hidden.Id, now);
         context.JointAccounts.Add(joint);
+
         return joint;
     }
 
@@ -295,6 +304,7 @@ internal static class JointAccounts
         CancellationToken cancellationToken)
     {
         foreach (Budget budget in await context.Budgets
+
                      .Where(x => x.AccountIds.Contains(hiddenId))
                      .ToListAsync(cancellationToken))
         {
@@ -341,7 +351,9 @@ internal static class JointAccounts
 
         // Standing alone again, all of its transactions are its own to show
         Guid hiddenId = joint.HiddenAccountId;
+
         foreach (BankTransaction filling in await context.BankTransactions
+
                      .Where(x => x.AccountId == hiddenId && x.FillsJointGap)
                      .ToListAsync(cancellationToken))
         {
@@ -393,11 +405,13 @@ internal static class JointAccounts
         List<BankTransaction> from = await context.BankTransactions.AsNoTracking()
             .Where(x => x.AccountId == fromAccountId)
             .ToListAsync(cancellationToken);
+
         List<BankTransaction> to = await context.BankTransactions
             .Where(x => x.AccountId == toAccountId)
             .ToListAsync(cancellationToken);
 
         List<(BankTransaction From, BankTransaction To)> pairs = SameTransactions(from, to);
+
         foreach ((BankTransaction source, BankTransaction target) in pairs)
         {
             target.TakeAnnotationsFrom(source, withSplits);
@@ -433,12 +447,14 @@ internal static class JointAccounts
         List<BankTransaction> from = await context.BankTransactions.AsNoTracking()
             .Where(x => x.AccountId == fromAccountId)
             .ToListAsync(cancellationToken);
+
         List<BankTransaction> to = await context.BankTransactions.AsNoTracking()
             .Where(x => x.AccountId == toAccountId)
             .ToListAsync(cancellationToken);
 
         Dictionary<Guid, Guid> sameTransaction = SameTransactions(from, to)
             .ToDictionary(static x => x.From.Id, static x => x.To.Id);
+
         foreach (Document document in documents)
         {
             if (document.TransactionId is { } transactionId &&
@@ -467,6 +483,7 @@ internal static class JointAccounts
             .ToDictionary(static x => x.Key, static x => new Queue<BankTransaction>(x));
 
         List<(BankTransaction From, BankTransaction To)> pairs = [];
+
         foreach (BankTransaction source in from.Where(static x => !x.IsPending).OrderBy(static x => x.OccurredAt))
         {
             if (waiting.TryGetValue(Key(source), out Queue<BankTransaction>? candidates) &&
@@ -477,6 +494,7 @@ internal static class JointAccounts
         }
 
         pairs.AddRange(OnlyOnesOfTheirDayAndAmount(from, to, pairs));
+
         return pairs;
     }
 
@@ -491,15 +509,18 @@ internal static class JointAccounts
         List<BankTransaction> from, List<BankTransaction> to, List<(BankTransaction From, BankTransaction To)> paired)
     {
         HashSet<Guid> pairedIds = paired.SelectMany(static x => new[] { x.From.Id, x.To.Id }).ToHashSet();
+
         Dictionary<(DateOnly, decimal), List<BankTransaction>> leftOnTo = to
             .Where(x => !x.IsPending && !pairedIds.Contains(x.Id))
             .GroupBy(DayAndAmount)
             .ToDictionary(static x => x.Key, static x => x.ToList());
 
         List<(BankTransaction From, BankTransaction To)> pairs = [];
+
         IEnumerable<IGrouping<(DateOnly, decimal), BankTransaction>> leftOnFrom = from
             .Where(x => !x.IsPending && !pairedIds.Contains(x.Id))
             .GroupBy(DayAndAmount);
+
         foreach (IGrouping<(DateOnly, decimal), BankTransaction> sources in leftOnFrom)
         {
             if (sources.Count() != 1 || !leftOnTo.TryGetValue(sources.Key, out List<BankTransaction>? targets) ||
@@ -543,6 +564,7 @@ internal static class JointAccounts
         List<BankTransaction> transactions, DateTime now, CancellationToken cancellationToken)
     {
         List<Guid> tagIds = transactions.SelectMany(static x => x.CustomClassificationIds).Distinct().ToList();
+
         if (tagIds.Count == 0)
         {
             return;
@@ -581,6 +603,7 @@ internal static class JointAccounts
         List<BankTransaction> hidden = await context.BankTransactions
             .Where(x => x.AccountId == hiddenAccountId && x.Transfer != null)
             .ToListAsync(cancellationToken);
+
         await ClearTransfersAsync(context, hidden, cancellationToken);
     }
 
@@ -596,6 +619,7 @@ internal static class JointAccounts
         IReadOnlyCollection<BankTransaction> hidden, CancellationToken cancellationToken)
     {
         List<Guid> hiddenIds = hidden.Where(static x => x.Transfer is not null).Select(static x => x.Id).ToList();
+
         if (hiddenIds.Count == 0)
         {
             return [];

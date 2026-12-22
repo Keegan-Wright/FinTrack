@@ -18,6 +18,7 @@ public class UpdateHouseholdMemberRecognitionValidator : AbstractValidator<Updat
     public UpdateHouseholdMemberRecognitionValidator()
     {
         RuleFor(x => x.PayeeNames).NotNull();
+
         RuleForEach(x => x.PayeeNames)
             .NotEmpty().WithMessage("A name can't be blank")
             .MaximumLength(200).WithMessage("A name can be at most 200 characters");

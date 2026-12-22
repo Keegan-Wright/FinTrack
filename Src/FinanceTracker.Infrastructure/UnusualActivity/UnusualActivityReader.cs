@@ -49,6 +49,7 @@ public sealed class UnusualActivityReader : ServiceBase<UnusualActivityReader>, 
 
         List<BankTransaction> read;
         List<Bill> endedBills;
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -70,6 +71,7 @@ public sealed class UnusualActivityReader : ServiceBase<UnusualActivityReader>, 
         List<BankTransaction> inRange = recent.Where(x => x.OccurredAt >= start).ToList();
 
         List<UnusualPayment> unusual = [];
+
         foreach (DuplicatePayment duplicate in UnusualActivityChecker.Duplicates(recent, x => x.OccurredAt >= start))
         {
             unusual.Add(Found(UnusualPaymentKind.PossibleDuplicate, duplicate.Second, timeZone) with

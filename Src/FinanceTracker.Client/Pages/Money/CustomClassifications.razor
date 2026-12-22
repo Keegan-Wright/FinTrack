@@ -1,0 +1,319 @@
+@page "/Classifications"
+@* Adds and removes the user's custom classifications, the tags they can put on transactions
+   (IClassificationService), and lists those another person shares with them, which they can use and maybe rename.
+   Each can be put in needs, wants or savings for the Reports page's needs and wants view. *@
+@using FinanceTracker.Client.Components.Classifications
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Classifications
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+
+@attribute [Authorize]
+@inject IClassificationService ClassificationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - Tags</PageTitle>
+<PageHeader Title="Tags" Subtitle="Your own labels for transactions, on top of the ones your bank sends">
+    <Actions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddClassification">New tag
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+<Section Title="@($"{Classifications?.Count ?? 0} {(Classifications?.Count == 1 ? "tag" : "tags")}")"
+         Caption="Add them to transactions, and group them as needs, wants or savings">
+    <Actions>
+        @if (Classifications is { Count: > 8 })
+        {
+            <SearchField @bind-Value="_classificationsSearchTerm" Placeholder="Search tags"/>
+        }
+    </Actions>
+    <ChildContent>
+        @if (Classifications is null or { Count: 0 })
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No tags yet. Make one for anything you want to track, like "Holiday" or "Kids".
+            </MudText>
+        }
+        else
+        {
+            List<Classification> shown = Classifications.Where(ClassificationsQuickFilter)
+                .OrderBy(static x => x.Tag).ToList();
+            if (shown.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">No tags match that search.</MudText>
+            }
+
+            <div class="ft-list">
+                @foreach (Classification classification in shown)
+                {
+                    <div class="ft-list__row">
+                        <MudIcon Icon="@Icons.Material.Outlined.Sell" Size="Size.Small" Class="mud-text-secondary"/>
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@classification.Tag</MudText>
+                            @if (classification.SharedBy is { } sharedBy)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">
+                                    Shared by @sharedBy
+                                </MudText>
+                            }
+                        </div>
+                        @if (classification.CanChange)
+                        {
+                            @* Its own box, as MudSelect's wrapper grows to fill the row *@
+                            <div class="tag-group">
+                                <MudSelect T="TagGroup?" Value="@classification.Group"
+                                           ValueChanged="@(group => ChangeGroupAsync(classification, group))"
+                                           ToStringFunc="@TagGroupText.Name" Placeholder="None" Clearable="true"
+                                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                                           FullWidth="true" aria-label="@($"Group for {classification.Tag}")">
+                                    @foreach (TagGroup group in Enum.GetValues<TagGroup>())
+                                    {
+                                        <MudSelectItem T="TagGroup?" Value="@group">
+                                            @TagGroupText.Name(group)
+                                        </MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </div>
+                        }
+                        else if (classification.Group is { } group)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@TagGroupText.Name(group)</MudText>
+                        }
+                        @if (classification.CanChange || classification.SharedBy is null)
+                        {
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+                                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                                     AriaLabel="@($"Actions for {classification.Tag}")">
+                                @if (classification.CanChange)
+                                {
+                                    <MenuAction Icon="@Icons.Material.Outlined.Edit"
+                                                 OnClick="@(() => RenameAsync(classification))">Rename
+                                    </MenuAction>
+                                }
+                                @* Only its owner can delete it, it'd come off their transactions too *@
+                                @if (classification.SharedBy is null)
+                                {
+                                    <MenuAction Icon="@Icons.Material.Outlined.Delete"
+                                                 OnClick="@(() => DeleteAsync(classification))">Delete
+                                    </MenuAction>
+                                }
+                            </MudMenu>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The user's classifications, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<Classification>? Classifications { get; set; }
+
+    private string? _classificationsSearchTerm;
+
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+
+        Classifications = await LoadOnceAsync(Classifications, "Loading classifications", cancellationToken =>
+            ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
+                .ToListAsync(cancellationToken).AsTask());
+    }
+
+
+    /// <summary>
+    /// Keeps the tags whose name contains what's searched, every tag when nothing is.
+    /// </summary>
+    private Func<Classification, bool> ClassificationsQuickFilter => x =>
+    {
+        if (string.IsNullOrWhiteSpace(_classificationsSearchTerm))
+
+            return true;
+
+        return x.Tag != null && x.Tag.Contains(_classificationsSearchTerm, StringComparison.OrdinalIgnoreCase);
+    };
+
+    /// <summary>
+    /// Adds a tag from the dialog.
+    /// </summary>
+    private async Task AddClassification()
+    {
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddClassificationDialog>();
+        DialogResult? dialogActionResult = await dialogRef.Result;
+
+        if (dialogActionResult is null || dialogActionResult.Canceled)
+
+            return;
+
+        try
+        {
+            SetLoadingState(true, "Printing a fresh label");
+
+            Classification classification = await ClassificationService.AddCustomClassificationAsync(
+                (AddClassifications)dialogActionResult.Data!, PageCancellation);
+
+            (Classifications ??= []).Add(classification);
+            Snackbar.Add($"Tag \"{classification.Tag}\" added", Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't add that tag, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Renames a tag in the dialog.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    internal async Task RenameAsync(Classification classification)
+    {
+        DialogParameters<AddClassificationDialog> parameters = new() { { x => x.Tag, classification.Tag } };
+        IDialogReference dialogRef = await DialogService.ShowAsync<AddClassificationDialog>(null, parameters);
+        DialogResult? result = await dialogRef.Result;
+
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Relabelling");
+            RenameClassification rename = new() { Tag = ((AddClassifications)result.Data!).Tag };
+
+            Classification renamed = await ClassificationService.RenameCustomClassificationAsync(
+                classification.ClassificationId, rename, PageCancellation);
+
+            // Still shared as it was, the rename only changes its name
+            Classifications![Classifications.IndexOf(classification)] = new Classification
+            {
+                Tag = renamed.Tag,
+                ClassificationId = renamed.ClassificationId,
+                SharedBy = classification.SharedBy,
+                CanChange = classification.CanChange,
+                Group = renamed.Group
+            };
+
+            Snackbar.Add($"Renamed to \"{renamed.Tag}\"", Severity.Success);
+        }
+        catch (NameTakenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't rename that tag, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Puts a tag in a group, or in none.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    /// <param name="group">The group, null for none.</param>
+    internal async Task ChangeGroupAsync(Classification classification, TagGroup? group)
+    {
+        try
+        {
+            SetLoadingState(true, "Sorting it into its group");
+
+            Classification changed = await ClassificationService.ChangeTagGroupAsync(classification.ClassificationId,
+                new ChangeTagGroup { Group = group }, PageCancellation);
+
+            // Still shared as it was, only its group changes
+            Classifications![Classifications.IndexOf(classification)] = new Classification
+            {
+                Tag = changed.Tag,
+                ClassificationId = changed.ClassificationId,
+                SharedBy = classification.SharedBy,
+                CanChange = classification.CanChange,
+                Group = changed.Group
+            };
+
+            Snackbar.Add(GroupChangedMessage(changed), Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change that tag's group, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// What's said once a tag's group is changed.
+    /// </summary>
+    /// <param name="classification">The tag as changed.</param>
+    private static string GroupChangedMessage(Classification classification)
+    {
+        if (classification.Group is not { } group)
+        {
+            return $"\"{classification.Tag}\" is in no group now";
+        }
+
+        return $"\"{classification.Tag}\" is {TagGroupText.InSentence(group)} now";
+    }
+
+    /// <summary>
+    /// Deletes a tag once the user confirms.
+    /// </summary>
+    /// <param name="classification">The tag.</param>
+    internal async Task DeleteAsync(Classification classification)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {classification.Tag}?",
+            "It comes off every transaction, and out of the rules, budgets and savings goals that use it. A rule " +
+            "left with nothing to do is turned off.",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, $"Deleting {classification.Tag}");
+
+            await ClassificationService.RemoveCustomClassificationAsync(classification.ClassificationId,
+                PageCancellation);
+
+            Classifications!.Remove(classification);
+            Snackbar.Add($"Tag \"{classification.Tag}\" deleted", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete that tag, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

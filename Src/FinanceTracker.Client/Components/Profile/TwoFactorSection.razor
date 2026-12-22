@@ -7,7 +7,7 @@
 @using FluentValidation
 @using Microsoft.JSInterop
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject IProfileService ProfileService
 @inject IValidator<EnableAuthenticator> Validator
 @inject IDialogService DialogService
@@ -70,13 +70,18 @@
                             <MudTextField T="string" @bind-Value="_enable.Code" Label="Code" Variant="Variant.Outlined"
                                           Margin="Margin.Dense" For="@(() => _enable.Code)"
                                           InputMode="InputMode.numeric"
-                                          UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code" })"
-                                          Validation="@(Validator.ValidateValue(_enable, nameof(EnableAuthenticator.Code)))"/>
+                                          UserAttributes="@(new Dictionary<string, object?>
+                                              { ["autocomplete"] = "one-time-code" })"
+                                          Validation="@(Validator.ValidateValue(_enable,
+                                                                                nameof(EnableAuthenticator.Code)))"/>
                             <MudTextField T="string" @bind-Value="_enable.Password" Label="Your password"
-                                          Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Password"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          InputType="InputType.Password"
                                           For="@(() => _enable.Password)"
-                                          UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })"
-                                          Validation="@(Validator.ValidateValue(_enable, nameof(EnableAuthenticator.Password)))"/>
+                                          UserAttributes="@(new Dictionary<string, object?>
+                                              { ["autocomplete"] = "current-password" })"
+                                          Validation="@(Validator.ValidateValue(_enable,
+                                              nameof(EnableAuthenticator.Password)))"/>
                         </div>
                     </MudForm>
                     @if (_errors.Count > 0)
@@ -138,12 +143,6 @@
 
 @code {
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private EnableAuthenticator _enable = new();
     private MudForm _form = null!;
     private TwoFactorStatus? _status;
@@ -168,9 +167,9 @@
     {
         try
         {
-            _status = await ProfileService.GetTwoFactorAsync(_cts.Token);
+            _status = await ProfileService.GetTwoFactorAsync(ComponentCancellation);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             _status = null;
         }
@@ -185,7 +184,8 @@
     {
         _errors = [];
         _enable = new EnableAuthenticator();
-        _setup = await ProfileService.GetAuthenticatorSetupAsync(_cts.Token);
+        _setup = await ProfileService.GetAuthenticatorSetupAsync(ComponentCancellation);
+
         if (_setup is null)
         {
             await ReloadAsync();
@@ -199,6 +199,7 @@
     {
         _errors = [];
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
@@ -206,7 +207,7 @@
 
         await RunAsync("Turning on two-factor sign in", "Couldn't turn on two-factor sign in, try again", async () =>
         {
-            TwoFactorChange? change = await ProfileService.EnableAuthenticatorAsync(_enable, _cts.Token);
+            TwoFactorChange? change = await ProfileService.EnableAuthenticatorAsync(_enable, ComponentCancellation);
             if (change is null)
             {
                 _errors = ["Your account has no password here"];
@@ -242,6 +243,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Make new recovery codes",
             "Your old recovery codes stop working.");
+
         if (password is null)
         {
             return;
@@ -249,7 +251,7 @@
 
         await RunAsync("Making new recovery codes", "Couldn't make new recovery codes, try again", async () =>
         {
-            TwoFactorChange? change = await ProfileService.MakeRecoveryCodesAsync(password, _cts.Token);
+            TwoFactorChange? change = await ProfileService.MakeRecoveryCodesAsync(password, ComponentCancellation);
             if (ShowRefusal(change))
             {
                 return;
@@ -267,6 +269,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Reset authenticator",
             "Two-factor sign in turns off and your app's codes stop working. Set it up again with the new key.");
+
         if (password is null)
         {
             return;
@@ -274,7 +277,7 @@
 
         await RunAsync("Resetting your authenticator", "Couldn't reset your authenticator, try again", async () =>
         {
-            TwoFactorChange? change = await ProfileService.ResetAuthenticatorAsync(password, _cts.Token);
+            TwoFactorChange? change = await ProfileService.ResetAuthenticatorAsync(password, ComponentCancellation);
             if (ShowRefusal(change))
             {
                 return;
@@ -292,6 +295,7 @@
     {
         ConfirmPassword? password = await AskForPasswordAsync("Turn off two-factor sign in",
             "Signing in will only ask for your password.");
+
         if (password is null)
         {
             return;
@@ -299,7 +303,7 @@
 
         await RunAsync("Turning off two-factor sign in", "Couldn't turn off two-factor sign in, try again", async () =>
         {
-            TwoFactorChange? change = await ProfileService.TurnOffTwoFactorAsync(password, _cts.Token);
+            TwoFactorChange? change = await ProfileService.TurnOffTwoFactorAsync(password, ComponentCancellation);
             if (ShowRefusal(change))
             {
                 return;
@@ -316,7 +320,7 @@
     internal Task ForgetBrowserAsync() => RunAsync("Forgetting this browser",
         "Couldn't forget this browser, try again", async () =>
         {
-            await ProfileService.ForgetBrowserAsync(_cts.Token);
+            await ProfileService.ForgetBrowserAsync(ComponentCancellation);
             await ReloadAsync();
             Snackbar.Add("This browser will be asked for a code next time", Severity.Success);
         });
@@ -344,7 +348,8 @@
     {
         string text = $"FinTrack recovery codes. Each one signs you in once.\n\n{string.Join('\n', _recoveryCodes)}\n";
         using MemoryStream content = new(Encoding.UTF8.GetBytes(text));
-        if (!await JsRuntime.SaveFileAsync("fintrack-recovery-codes.txt", "text/plain", content, _cts.Token))
+
+        if (!await JsRuntime.SaveFileAsync("fintrack-recovery-codes.txt", "text/plain", content, ComponentCancellation))
         {
             Snackbar.Add("Couldn't download them, copy the codes instead", Severity.Warning);
         }
@@ -371,6 +376,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ConfirmPasswordDialog>(title, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return null;
@@ -390,12 +396,14 @@
         {
             Snackbar.Add("Your account has no password here, you sign in through your identity provider",
                 Severity.Warning);
+
             return true;
         }
 
         if (change is TwoFactorChangeRefused refused)
         {
             Snackbar.Add(refused.Errors[0], Severity.Error);
+
             return true;
         }
 
@@ -419,7 +427,7 @@
     /// <summary>
     /// Loads whether it's on and the codes left.
     /// </summary>
-    private async Task ReloadAsync() => _status = await ProfileService.GetTwoFactorAsync(_cts.Token);
+    private async Task ReloadAsync() => _status = await ProfileService.GetTwoFactorAsync(ComponentCancellation);
 
     /// <summary>
     /// Runs <paramref name="change"/> under the loading overlay, saying <paramref name="failed"/> if the server fails.
@@ -430,11 +438,12 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add(failed, Severity.Error);
         }
@@ -442,13 +451,6 @@
         {
             ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

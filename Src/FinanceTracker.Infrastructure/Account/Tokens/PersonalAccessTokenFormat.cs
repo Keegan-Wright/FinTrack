@@ -38,9 +38,11 @@ public static class PersonalAccessTokenFormat
     {
         string lookupId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(LookupIdBytes));
         byte[] secret = RandomNumberGenerator.GetBytes(SecretBytes);
+
         try
         {
             string token = $"{Prefix}{lookupId}_{Base64Url.EncodeToString(secret)}";
+
             return new IssuedToken(token, lookupId, SHA256.HashData(secret));
         }
         finally
@@ -62,6 +64,7 @@ public static class PersonalAccessTokenFormat
         lookupId = null;
         secretHash = null;
         int secretStart = Prefix.Length + LookupIdLength + 1;
+
         if (token is null || token.Length <= secretStart || !token.StartsWith(Prefix, StringComparison.Ordinal) ||
             token[secretStart - 1] != '_')
         {
@@ -69,12 +72,14 @@ public static class PersonalAccessTokenFormat
         }
 
         string id = token.Substring(Prefix.Length, LookupIdLength);
+
         if (!id.All(char.IsAsciiHexDigitLower))
         {
             return false;
         }
 
         byte[] secret;
+
         try
         {
             secret = Base64Url.DecodeFromChars(token.AsSpan(secretStart));
@@ -93,6 +98,7 @@ public static class PersonalAccessTokenFormat
 
             lookupId = id;
             secretHash = SHA256.HashData(secret);
+
             return true;
         }
         finally

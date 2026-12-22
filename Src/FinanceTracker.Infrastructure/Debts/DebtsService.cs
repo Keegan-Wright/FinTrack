@@ -84,6 +84,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         List<BankTransaction> seen = await context.BankTransactions.InView(all).AsNoTracking()
             .Where(x => x.DebtPayment != null && x.DebtPayment.DebtId == id)
             .ToListAsync(cancellationToken);
+
         Dictionary<Guid, string> ruleNames = await LoadRuleNamesAsync(context, [visible.Item.UserId, UserId], seen,
             cancellationToken);
 
@@ -99,6 +100,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
             cancellationToken);
 
         Dictionary<Guid, DebtProperty> properties = await PropertiesAsync(context, [visible], cancellationToken);
+
         return new DebtDetail
         {
             Debt = ToContract(visible, figures, accountNames, properties),
@@ -117,9 +119,11 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
 
         DomainDebt added = new(UserId, debt.Name, debt.Lender, debt.StartingBalance, debt.StartedOn,
             debt.InterestRate, debt.MonthlyPayment);
+
         added.SetPayOffGoal(debt.PayOffGoal);
         await LinkAsync(context, added, debt.AccountId, cancellationToken);
         await SetMortgageAsync(context, added, debt, cancellationToken);
+
         await HouseholdBelonging.BelongToAsync(context, added, UserId, debt.BelongsToHouseholdMemberId,
             cancellationToken);
 
@@ -141,6 +145,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         VisibleItem<DomainDebt> visible = await VisibleAsync(context, all, id, mustChange: true, cancellationToken);
         DomainDebt updated = await context.Debts.SingleAsync(x => x.Id == id, cancellationToken);
         context.RecordSharedChange(UserId, updated, SharedThing.Debt, SharedChange.Changed);
+
         if (!visible.IsOwn && debt.AccountId != updated.AccountId)
         {
             throw new DomainRuleException("Only its owner can change which account a shared debt follows.");
@@ -154,6 +159,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         updated.ChangeMonthlyPayment(debt.MonthlyPayment);
         updated.SetPayOffGoal(debt.PayOffGoal);
         await SetMortgageAsync(context, updated, debt, cancellationToken);
+
         await HouseholdBelonging.BelongToAsync(context, updated, UserId, debt.BelongsToHouseholdMemberId,
             cancellationToken);
 
@@ -198,6 +204,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         List<BankTransaction> payments = await context.BankTransactions
             .Where(x => x.DebtPayment != null && x.DebtPayment.DebtId == id)
             .ToListAsync(cancellationToken);
+
         foreach (BankTransaction payment in payments)
         {
             payment.RemoveDeletedDebt(id);
@@ -206,6 +213,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         // Action ids are inside each rule's JSON, so every rule is checked
         List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
         int rulesChanged = 0;
+
         foreach (Rule rule in rules)
         {
             if (rule.RemoveDebt(id))
@@ -237,6 +245,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
 
         // Paid off today, what's left goes on as before at the new monthly payment
         decimal left = Math.Max(0, progress.Owed - oneOffPayment);
+
         return DebtMapper.ToContract(DebtCalculator.Forecast(left, visible.Item.InterestRate, monthlyPayment,
             _timeProvider.Today));
     }
@@ -251,11 +260,13 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         // Their own, or one on an account shared with them with changes allowed, paying one of their own debts or one
         // shared with them. Their own is shared with the transaction's owner, so they see what it's called
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
         // Their own, or one shared with them
         VisibleItem<DomainDebt>? debt = null;
+
         if (payment.DebtId is { } debtId)
         {
             AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
@@ -267,6 +278,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         Logger.LogChanged(UserId, "set the debt paid by", "transaction", transactionId);
 
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
             _timeProvider.LocalTimeZone, cancellationToken);
 
@@ -288,11 +300,13 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         if (accountId is not { } id)
         {
             debt.UnlinkAccount();
+
             return;
         }
 
         BankAccount? account = await context.BankAccounts.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         if (account is null)
         {
             throw new DomainRuleException("A debt can only follow the user's own accounts.");
@@ -313,6 +327,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         List<BankTransaction> payments, CancellationToken cancellationToken)
     {
         DateOnly today = _timeProvider.Today;
+
         if (debt.AccountId is not { } accountId)
         {
             return DebtCalculator.History(debt, payments, _timeProvider.LocalTimeZone, today);
@@ -330,8 +345,10 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         {
             BalanceSnapshot snapshot = ordered[i];
             bool isLast = i == ordered.Count - 1;
+
             bool endsItsMonth = isLast || ordered[i + 1].Date.Month != snapshot.Date.Month ||
                                 ordered[i + 1].Date.Year != snapshot.Date.Year;
+
             if (endsItsMonth)
             {
                 history.Add(new DebtBalance(snapshot.Date, Math.Max(0, -snapshot.Balance.Current)));
@@ -363,6 +380,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         DebtFigures figures = (await SharedDebts.FiguresAsync(context, all, [debt], cancellationToken))[debt.Item.Id];
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, all, cancellationToken);
         Dictionary<Guid, DebtProperty> properties = await PropertiesAsync(context, [debt], cancellationToken);
+
         return ToContract(debt, figures, accountNames, properties);
     }
 
@@ -378,6 +396,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         Dictionary<Guid, DebtProperty> properties, bool isInView = true)
     {
         DebtProperty? property = null;
+
         if (debt.Item.PropertyId is { } propertyId)
         {
             property = properties.GetValueOrDefault(propertyId);
@@ -402,8 +421,10 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         }
 
         DateOnly today = _timeProvider.Today;
+
         List<ValuedAsset> assets = await SharedAssets.ValuedForAsync(context, UserId, justMe: false,
             _timeProvider.LocalTimeZone, cancellationToken);
+
         return assets.ToDictionary(static x => x.Asset.Id,
             x => new DebtProperty(x.Asset.Name, x.ValueOn(today) ?? 0));
     }
@@ -423,12 +444,14 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
         if (!saved.IsMortgage)
         {
             debt.MakeNotAMortgage();
+
             return;
         }
 
         if (saved.PropertyId is not { } propertyId)
         {
             debt.MakeMortgage(saved.DealEndsOn, null);
+
             return;
         }
 
@@ -483,6 +506,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     {
         VisibleItem<DomainDebt>? debt = (await SharedDebts.ForAsync(context, UserId, all, cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (debt is null || (mustChange && !debt.CanChange))
         {
             throw new NotFoundException($"No debt {id} the user can see or change was found.");
@@ -509,6 +533,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
 
         // Names are encrypted, so they're read whole and decrypted
         List<Rule> rules = await context.Rules.OwnedByAny(people).AsNoTracking().ToListAsync(cancellationToken);
+
         return rules.ToDictionary(static x => x.Id, static x => x.Name);
     }
 

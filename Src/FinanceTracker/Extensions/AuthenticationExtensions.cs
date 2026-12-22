@@ -46,6 +46,7 @@ public static class AuthenticationExtensions
 
             // API requests with a personal access token sign in with it, everything else with the cookie
             authBuilder.AddIdentityCookies();
+
             authBuilder.AddPersonalAccessTokens(builder.Configuration.GetValue(FinTrackEnvironment.TokenFailuresPerHour,
                 TokenFailureLimiterOptions.DefaultFailuresPerHour));
 
@@ -103,6 +104,7 @@ public static class AuthenticationExtensions
         public WebApplication UseCurrentUser()
         {
             app.UseMiddleware<CurrentUserMiddleware>();
+
             return app;
         }
 
@@ -155,6 +157,7 @@ public static class AuthenticationExtensions
             });
 
             app.MapSingleSignOnConfirmation();
+
             return app;
         }
     }
@@ -259,13 +262,16 @@ public static class AuthenticationExtensions
         try
         {
             await context.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme, properties);
+
             return TypedResults.Empty;
         }
         catch (Exception exception) when (IsProviderFailure(exception))
         {
             context.RequestServices.GetRequiredService<ILogger<OidcUserLinker>>().LogOidcChallengeFailed(exception);
+
             context.RequestServices.GetRequiredService<FinTrackMetrics>()
                 .SingleSignOnFailed(SingleSignOnFailure.NotStarted);
+
             return TypedResults.Redirect(OidcFailedPath);
         }
     }
@@ -288,6 +294,7 @@ public static class AuthenticationExtensions
     internal static string LocalPath(HttpRequest request, string? returnUrl)
     {
         Uri site = new($"{request.Scheme}://{request.Host}{request.PathBase}/");
+
         return Uri.TryCreate(site, returnUrl, out Uri? target) && target.Authority == site.Authority
             ? target.PathAndQuery
             : "/";
@@ -314,6 +321,7 @@ public static class AuthenticationExtensions
             services.AddScoped<IPasswordReset, PasswordReset>();
             services.AddScoped<IUsersService, UsersService>();
             services.AddScoped<ISecurityEmails, SecurityEmails>();
+
             return services;
         }
     }

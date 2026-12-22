@@ -22,8 +22,10 @@ public class SavedViewApiTests : IntegrationTestBase
         // Act
         SavedView added = await service.AddSavedViewAsync(new SaveSavedView { Name = "Joint bills", Link = Bills },
             CancellationToken);
+
         SavedView renamed = await service.UpdateSavedViewAsync(added.Id,
             new SaveSavedView { Name = "Bills", Link = Bills }, CancellationToken);
+
         SavedView pinned = await service.PinSavedViewAsync(added.Id, pinned: true, CancellationToken);
         List<SavedView> listed = await service.GetSavedViewsAsync(CancellationToken);
         SavedView unpinned = await service.PinSavedViewAsync(added.Id, pinned: false, CancellationToken);
@@ -35,8 +37,10 @@ public class SavedViewApiTests : IntegrationTestBase
         {
             await Assert.That(renamed.Name).IsEqualTo("Bills");
             await Assert.That(pinned.IsPinned).IsTrue();
+
             await Assert.That(listed.Select(static x => (x.Name, x.Link, x.IsPinned)))
                 .IsEquivalentTo([("Bills", Bills, true)]);
+
             await Assert.That(unpinned.IsPinned).IsFalse();
             await Assert.That(deleted).IsTrue();
             await Assert.That(deletedAgain).IsFalse();
@@ -80,18 +84,23 @@ public class SavedViewApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         SavedView theirs = await ApiFor(owner).Get<ISavedViewsService>()
             .AddSavedViewAsync(new SaveSavedView { Name = "Joint bills", Link = Bills }, CancellationToken);
+
         ISavedViewsService service = ApiFor(other).Get<ISavedViewsService>();
 
         // Act & Assert
         using (Assert.Multiple())
         {
             await Assert.That(await service.GetSavedViewsAsync(CancellationToken)).IsEmpty();
+
             await Assert.ThrowsAsync<NotFoundException>(() => service.UpdateSavedViewAsync(theirs.Id,
                 new SaveSavedView { Name = "Mine", Link = Bills }, CancellationToken));
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 service.PinSavedViewAsync(theirs.Id, pinned: true, CancellationToken));
+
             await Assert.That(await service.DeleteSavedViewAsync(theirs.Id, CancellationToken)).IsFalse();
         }
     }
@@ -101,14 +110,17 @@ public class SavedViewApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         SavedView added = await ApiFor(user).Get<ISavedViewsService>()
             .AddSavedViewAsync(new SaveSavedView { Name = "Joint bills", Link = Bills }, CancellationToken);
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string storedName = await context.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"SavedViews\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedLink = await context.Database
             .SqlQueryRaw<string>("SELECT \"Link\" AS \"Value\" FROM \"SavedViews\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);

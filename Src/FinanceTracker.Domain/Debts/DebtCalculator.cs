@@ -116,12 +116,14 @@ public static class DebtCalculator
         for (int month = 1; month <= MaximumMonths; month++)
         {
             left -= monthlyPayment;
+
             if (left <= 0)
             {
                 return new DebtForecast(today.AddMonths(month), month, interest);
             }
 
             decimal added = MonthlyInterest(left, interestRate);
+
             if (added >= monthlyPayment)
             {
                 // It grows at least as fast as it's paid, so it never clears
@@ -165,9 +167,11 @@ public static class DebtCalculator
         List<DebtBalance> balances = [new(debt.StartedOn, owed)];
 
         DateOnly from = debt.StartedOn;
+
         for (int month = 1; month <= MaximumMonths; month++)
         {
             DateOnly monthEnd = debt.StartedOn.AddMonths(month);
+
             if (monthEnd > until)
             {
                 break;
@@ -181,6 +185,7 @@ public static class DebtCalculator
 
         // The payments since the last month end, with no interest yet
         decimal sinceMonthEnd = PaidBetween(paid, from, until.AddDays(1));
+
         if (until > from || sinceMonthEnd != 0)
         {
             owed = Math.Max(0, owed - sinceMonthEnd);
@@ -218,6 +223,7 @@ public static class DebtCalculator
         DateOnly until)
     {
         List<Paid> paid = [];
+
         foreach (BankTransaction payment in payments)
         {
             if (!payment.PaysDebt(debt.Id))
@@ -226,6 +232,7 @@ public static class DebtCalculator
             }
 
             DateOnly on = payment.OccurredAt.LocalDayIn(timeZone);
+
             if (on >= debt.StartedOn && on <= until)
             {
                 paid.Add(new Paid(on, -payment.Amount));
@@ -243,6 +250,7 @@ public static class DebtCalculator
     private static decimal PaidOffPercent(Debt debt, decimal owed)
     {
         decimal percent = (debt.StartingBalance - owed) / debt.StartingBalance * 100;
+
         return Math.Clamp(percent, 0, 100);
     }
 

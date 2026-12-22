@@ -73,38 +73,48 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         PayCalendar calendar =
             await PayCalendars.ForUserAsync(context, UserId, _timeProvider.Today, cancellationToken);
 
         List<PayPeriod> periods = MonthsToRead(calendar);
+
         List<AccountAndTransactions> accounts = await _accountService
             .GetAccountsAndMostRecentTransactionsAsync(0, cancellationToken)
             .ToListAsync(cancellationToken);
+
         // Money isn't converted, so an account in another currency can't be added in
         List<Guid> easyAccessIds = accounts
             .Where(static x => !AccountTypes.IsCard(x.AccountType) &&
                                AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Select(static x => x.AccountId)
             .ToList();
+
         decimal easyAccessNow = accounts
             .Where(x => easyAccessIds.Contains(x.AccountId))
             .Sum(static x => x.BalanceAfterPending);
 
         List<ITransactionFacts> transactions = await ReadAsync(context, view, periods, timeZone, cancellationToken);
+
         HealthLinks links = new(accounts.Where(static x => x.IsSavings).Select(static x => x.AccountId).ToHashSet(),
             await BillPaymentIdsAsync(context, view, cancellationToken),
             await DebtPaymentIdsAsync(context, view, cancellationToken));
+
         Dictionary<Guid, TagGroup> groups = await TagGroups.LoadAsync(context, view, cancellationToken);
+
         Dictionary<Guid, decimal> intoGoals =
             await IntoGoalsAsync(context, transactions, links, timeZone, cancellationToken);
 
         Dictionary<PayPeriod, HealthMonthSums> sums =
             HealthSums.ByPeriod(transactions, links, groups, intoGoals, calendar, timeZone);
+
         HouseholdIncome householdIncome = await _householdMemberService.GetHouseholdIncomeAsync(cancellationToken);
         decimal? knownIncome = KnownIncome(householdIncome);
         List<PayPeriod> withHistory = FromTheFirstTransaction(periods, sums);
+
         if (withHistory.Count == 0)
         {
             return new HealthFigures
@@ -118,11 +128,14 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
 
         Dictionary<PayPeriod, decimal> easyAccess =
             await EasyAccessAsync(withHistory, easyAccessIds, cancellationToken);
+
         List<HealthMonth> months =
             HealthSums.Months(withHistory, sums, easyAccess, groups.Count > 0, knownIncome ?? 0m);
+
         decimal? runwayNow = HealthSums.Runway(easyAccessNow, months[^1].SpendingAverage);
 
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+
         Dictionary<PayPeriod, Dictionary<string, decimal>> spending = CategorySpending.ByPeriod(
             transactions.Where(static x => x.CountsAsIncomeOrSpending), customTags, calendar, timeZone);
 
@@ -179,6 +192,7 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
         List<PayPeriod> periods = ReviewPeriods.Before(calendar, last, MonthsRead - 1);
         periods.Reverse();
         periods.Add(last);
+
         return periods;
     }
 
@@ -203,8 +217,10 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
             .Read(context.BankTransactions.InView(view).WhereEncryptedDayBetween(x => x.OccurredAt, from, to,
                 context))
             .ToListAsync(cancellationToken);
+
         DateOnly first = periods[0].Start;
         DateOnly last = periods[^1].End;
+
         return read
             .Where(static x => AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .Where(x => x.OccurredAt.LocalDayIn(timeZone) >= first && x.OccurredAt.LocalDayIn(timeZone) <= last)
@@ -243,6 +259,7 @@ public sealed class HealthService : ServiceBase<HealthService>, IHealthService
             .ToListAsync(cancellationToken);
 
         Dictionary<Guid, decimal> intoGoals = [];
+
         foreach (SavingsGoal goal in goals)
         {
             foreach ((Guid id, decimal amount) in SavedAmounts.IntoGoal(goal, transactions, links.SavingsAccountIds,

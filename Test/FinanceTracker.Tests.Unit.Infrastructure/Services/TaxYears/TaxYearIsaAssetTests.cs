@@ -41,7 +41,9 @@ public class TaxYearIsaAssetTests : InfrastructureTestBase
 
         Asset shares = await Assets(Username).AddAssetAsync(Asset("Stocks ISA", AssetKind.Investments, isa: true),
             CancellationToken);
+
         _sharesId = shares.Id;
+
         await Assets(Username).PayIntoAssetAsync(Scenario.TransactionMappings["to-shares"],
             new PayIntoAsset { AssetId = _sharesId }, CancellationToken);
     }
@@ -68,6 +70,7 @@ public class TaxYearIsaAssetTests : InfrastructureTestBase
         // Act
         TaxYearSummary year = await TaxYears(Username).ChangeIsaPaidElsewhereAsync(_sharesId,
             new ChangeIsaPaidElsewhere { Amount = 1_500m }, null, CancellationToken);
+
         TaxYearSummary before = await TaxYears(Username).GetTaxYearAsync(2025, CancellationToken);
         Asset shares = await Assets(Username).GetAssetAsync(_sharesId, CancellationToken);
 

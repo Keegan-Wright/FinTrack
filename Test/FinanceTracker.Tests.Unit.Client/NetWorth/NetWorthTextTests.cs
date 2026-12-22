@@ -45,6 +45,7 @@ public class NetWorthTextTests
     {
         // Arrange
         using CultureScope culture = new();
+
         NetWorthPoint[] points =
         [
             new() { Date = new DateOnly(2026, 11, 1), NetWorth = 1000m },
@@ -74,6 +75,7 @@ public class NetWorthTextTests
         {
             await Assert.That(note).IsEqualTo(
                 "The dashed line, before 2 Nov 2026, is worked out from your transactions, so approximate");
+
             await Assert.That(NetWorthText.DerivedNote([Point(1, 1m)])).IsNull();
         }
     }

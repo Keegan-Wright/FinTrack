@@ -51,6 +51,7 @@ public static class PayDetector
         ArgumentNullException.ThrowIfNull(timeZone);
 
         DateOnly from = today.AddMonths(-LookBackMonths).AddDays(-SlackDays);
+
         IEnumerable<IGrouping<(Guid AccountId, string Payer), BankTransaction>> byPayer = transactions
             .Where(IsCandidate)
             .Where(x => x.OccurredAt.LocalDayIn(timeZone) >= from)
@@ -58,10 +59,12 @@ public static class PayDetector
             .Where(static x => x.Key.Payer.Length >= MinimumKeyLength);
 
         List<DetectedPay> detected = [];
+
         foreach (IGrouping<(Guid AccountId, string Payer), BankTransaction> payments in byPayer)
         {
             List<BankTransaction>? run = LatestMonthlyRun(payments.OrderBy(static x => x.OccurredAt).ToList(),
                 timeZone);
+
             if (run is null)
             {
                 continue;
@@ -70,6 +73,7 @@ public static class PayDetector
             BankTransaction latest = run[^1];
             List<DateOnly> payDays = run.Select(x => x.OccurredAt.LocalDayIn(timeZone)).ToList();
             PayPattern pattern = PayPattern.Fitting(payDays) ?? PayPattern.OnDay(payDays[^1].Day);
+
             detected.Add(new DetectedPay(latest.AccountId, payments.Key.Payer, PayeeNames.Name(latest),
                 latest.Amount, pattern, payDays));
         }
@@ -95,6 +99,7 @@ public static class PayDetector
         for (int index = ordered.Count - 1; index >= RequiredPays - 1; index--)
         {
             List<BankTransaction> run = MonthlyRun(ordered, ordered[index], timeZone);
+
             if (run.Count >= RequiredPays)
             {
                 return run;
@@ -149,6 +154,7 @@ public static class PayDetector
             }
 
             int offBy = Math.Abs(payment.OccurredAt.LocalDayIn(timeZone).DayNumber - monthBefore.DayNumber);
+
             if (offBy < closestOffBy)
             {
                 closest = payment;

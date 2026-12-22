@@ -46,7 +46,8 @@ public static class ModelBuilderExtensions
         }
 
         /// <summary>
-        /// Gives rows an integrity tag column, see <see cref="RowIntegrity"/>. A tag covers the row's complex types too.
+        /// Gives rows an integrity tag column, see <see cref="RowIntegrity"/>. A tag covers the row's complex types
+        /// too.
         /// </summary>
         /// <param name="isTagged">Which entity classes carry a tag, each context decides its own.</param>
         public ModelBuilder UseRowIntegrity(Func<Type, bool> isTagged)

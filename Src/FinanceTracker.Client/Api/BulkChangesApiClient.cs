@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -28,7 +27,9 @@ public sealed class BulkChangesApiClient : IBulkChangesService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Transactions}/changes",
             request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<ChangedTransactions>(cancellationToken);
     }
 }

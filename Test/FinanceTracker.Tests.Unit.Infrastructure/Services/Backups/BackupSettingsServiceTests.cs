@@ -41,6 +41,7 @@ public class BackupSettingsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(await subject.GetAsync(CancellationToken)).IsEqualTo(new BackupSettings(Password, 14));
+
             await Assert.That(await subject.GetSummaryAsync(CancellationToken))
                 .IsEqualTo(new BackupSettingsSummary(14, HasPassword: true));
         }
@@ -57,6 +58,7 @@ public class BackupSettingsServiceTests : InfrastructureTestBase
 
         // Assert
         StoredBackupSettings stored = await LoadAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(stored.Password).DoesNotContain("horse");
@@ -100,9 +102,11 @@ public class BackupSettingsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.BackupSettings.CountAsync(CancellationToken)).IsEqualTo(1);
+
             await Assert.That((await subject.GetAsync(CancellationToken))!.Password)
                 .IsEqualTo("a different long passphrase");
         }
@@ -179,6 +183,7 @@ public class BackupSettingsServiceTests : InfrastructureTestBase
     private async Task<StoredBackupSettings> LoadAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BackupSettings.AsNoTracking().SingleAsync(CancellationToken);
     }
 

@@ -1,8 +1,6 @@
-using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.MoneyOwed;
-using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
@@ -61,6 +59,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
         // Assert
         BankConnectionSummary summary = await subject.GetConnectionsAsync(CancellationToken).SingleAsync(
             CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(summary.SyncPaused).IsTrue();
@@ -82,9 +81,11 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
 
         // Assert
         BankConnection connection = await LoadConnectionAsync(connectionId);
+
         using (Assert.Multiple())
         {
             await Assert.That(connection.SyncPaused).IsFalse();
+
             await _openBankingSyncScheduler.Received(1).ScheduleUserSyncAsync(Scenario.UserMappings[Username],
                 Arg.Any<CancellationToken>());
         }
@@ -110,6 +111,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
         await SeedConnectionAsync()
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main"));
+
         Guid documentId = await AttachDocumentAsync("coffee");
         GivenTrueLayerRevokes();
 
@@ -117,6 +119,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
         {
             seed.PaydayAllocations.Add(new PaydayAllocation(Scenario.UserMappings[Username],
                 Scenario.AccountMappings["main"], AllocationBasis.Pay, null));
+
             await seed.SaveChangesAsync(CancellationToken);
         }
 
@@ -126,6 +129,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(removed.NotStopped).IsEmpty();
@@ -157,6 +161,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
     {
         // Arrange
         await SeedConnectionAsync();
+
         OpenBankingApi.GetAccessTokenByRefreshTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("refused"));
 
@@ -166,6 +171,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(removed.NotStopped).IsEquivalentTo([OpenBankingAggregator.TrueLayer]);
@@ -185,6 +191,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
             .Do(s => s.TransactionScenario.WithTransaction("dismissed", "main"))
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("partner", Username));
+
         Guid userId = Scenario.UserMappings[Username];
         Guid accountId = Scenario.AccountMappings["main"];
         Guid keptAccountId = Guid.NewGuid();
@@ -194,6 +201,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
         {
             BankTransaction lent = await seed.BankTransactions.SingleAsync(
                 x => x.Id == Scenario.TransactionMappings["lent"], CancellationToken);
+
             SavingsGoal goal = new(userId, "Holiday", 0m, 50m, 1000m, null);
             goal.TrackAccount(accountId);
             UserLink link = new(userId, Scenario.UserMappings[OtherUsername], DateTime.UtcNow);
@@ -209,6 +217,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
                     new DateOnly(2026, 1, 3),
                     Scenario.TransactionMappings["settled"], null, false),
                 new DismissedSettlementPayment(userId, Scenario.TransactionMappings["dismissed"]));
+
             await seed.SaveChangesAsync(CancellationToken);
         }
 
@@ -220,6 +229,7 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
         PaydayAllocation kept = await context.PaydayAllocations.SingleAsync(CancellationToken);
         SavingsGoal trackedGoal = await context.SavingsGoals.SingleAsync(CancellationToken);
         Settlement settlement = await context.Settlements.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(kept.AccountId).IsEqualTo(keptAccountId);
@@ -284,19 +294,23 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
     private async Task<Guid> AttachDocumentAsync(string transactionName)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.SingleAsync(
             x => x.Id == Scenario.TransactionMappings[transactionName], CancellationToken);
+
         Document document = Document.Attach(transaction.UserId, transaction, 0, DocumentKind.Receipt, "receipt.pdf",
             Pdf);
 
         context.Documents.Add(document);
         await context.SaveChangesAsync(CancellationToken);
+
         return document.Id;
     }
 
     private async Task<BankConnection> LoadConnectionAsync(Guid connectionId)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankConnections.SingleAsync(x => x.Id == connectionId, CancellationToken);
     }
 

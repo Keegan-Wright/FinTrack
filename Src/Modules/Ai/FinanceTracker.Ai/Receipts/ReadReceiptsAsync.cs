@@ -39,6 +39,7 @@ public sealed class ReadReceiptsAsync(AiSettings aiSettings,
     internal async Task ReadAllAsync(CancellationToken cancellationToken)
     {
         List<Guid> userIds;
+
         await using (FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken))
         {
             userIds = await context.UserSettings.AsNoTracking()
@@ -66,9 +67,11 @@ public sealed class ReadReceiptsAsync(AiSettings aiSettings,
     {
         await using AsyncServiceScope scope = userScopeFactory.CreateUserScope(userId);
         IReceiptReader receiptReader = scope.ServiceProvider.GetRequiredService<IReceiptReader>();
+
         try
         {
             int read = await receiptReader.ReadUnreadAsync(cancellationToken);
+
             if (read > 0)
             {
                 logger.LogReceiptsRead(read, userId);
@@ -89,6 +92,7 @@ public sealed class ReadReceiptsAsync(AiSettings aiSettings,
         {
             // One user's failure, e.g. a file missing from the volume, mustn't stop everyone else's
             logger.LogReceiptsFailed(userId, ex);
+
             return true;
         }
     }

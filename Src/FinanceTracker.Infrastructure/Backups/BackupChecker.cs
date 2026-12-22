@@ -67,6 +67,7 @@ public sealed class BackupChecker : IBackupChecker
     public async Task<BackupCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
         BackupSettings? settings;
+
         try
         {
             settings = await _backupSettingsService.GetAsync(cancellationToken);
@@ -86,6 +87,7 @@ public sealed class BackupChecker : IBackupChecker
 
         BackupJobTiming timing = await TimingAsync(cancellationToken);
         FolderBackup? newest = _backupFolder.Newest();
+
         if (newest is null)
         {
             if (!timing.HasRun)
@@ -99,12 +101,14 @@ public sealed class BackupChecker : IBackupChecker
         }
 
         string? late = Lateness(newest, timing);
+
         if (late is not null)
         {
             return BackupCheckResult.Failed(newest.Name, late);
         }
 
         string? problem;
+
         try
         {
             problem = await ReadAsync(newest, settings.Password, cancellationToken);
@@ -140,24 +144,28 @@ public sealed class BackupChecker : IBackupChecker
         IScheduler scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
         TriggerKey key = JobSchedules.KeyFor(JobNames.Backup);
         ITrigger? trigger = await scheduler.GetTrigger(key, cancellationToken);
+
         if (trigger is null)
         {
             return new BackupJobTiming(HasRun: false, IsPaused: true, Interval: null);
         }
 
         bool hasRun = trigger.PreviousFireTimeUtc is not null;
+
         if (await scheduler.GetTriggerState(key, cancellationToken) == TriggerState.Paused)
         {
             return new BackupJobTiming(hasRun, IsPaused: true, Interval: null);
         }
 
         DateTimeOffset? next = trigger.NextFireTimeUtc;
+
         if (next is null)
         {
             return new BackupJobTiming(hasRun, IsPaused: false, Interval: null);
         }
 
         DateTimeOffset? afterNext = trigger.GetFireTimeAfter(next);
+
         if (afterNext is null)
         {
             return new BackupJobTiming(hasRun, IsPaused: false, Interval: null);
@@ -185,6 +193,7 @@ public sealed class BackupChecker : IBackupChecker
         }
 
         string madeAt = _timeProvider.ToLocal(newest.MadeAt).ToString("d MMM yyyy HH:mm", CultureInfo.CurrentCulture);
+
         return $"The newest backup is from {madeAt}, older than the schedule allows. A backup run was missed, e.g. " +
                "the server was off, or failed.";
     }
@@ -200,16 +209,19 @@ public sealed class BackupChecker : IBackupChecker
     {
         await using FileStream file = new(backup.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             bufferSize: 81920, useAsync: true);
+
         await using ZipArchive zip = await ZipArchive.CreateAsync(file, ZipArchiveMode.Read, leaveOpen: false,
             entryNameEncoding: null, cancellationToken);
 
         string? missing = MissingEntry(zip, backup.Name);
+
         if (missing is not null)
         {
             return missing;
         }
 
         string? unreadable = await ReadEveryEntryAsync(zip, backup.Name, password, cancellationToken);
+
         if (unreadable is not null)
         {
             return unreadable;
@@ -217,18 +229,21 @@ public sealed class BackupChecker : IBackupChecker
 
         ScheduledBackupManifest? manifest = await ReadManifestAsync(zip, password, cancellationToken);
         string? manifestProblem = ManifestProblem(manifest, zip, backup.Name);
+
         if (manifestProblem is not null)
         {
             return manifestProblem;
         }
 
         string? keysProblem = await KeysProblemAsync(zip, backup.Name, password, cancellationToken);
+
         if (keysProblem is not null)
         {
             return keysProblem;
         }
 
         int items;
+
         await using (Stream dump = await zip.GetEntry(ScheduledBackupEntries.Dump)!.OpenAsync(password,
                          cancellationToken))
         {
@@ -241,6 +256,7 @@ public sealed class BackupChecker : IBackupChecker
         }
 
         _logger.LogBackupChecked(backup.Name, items, manifest!.Documents);
+
         return null;
     }
 
@@ -278,7 +294,8 @@ public sealed class BackupChecker : IBackupChecker
         {
             if (entry.EncryptionMethod != ZipEncryptionMethod.Aes256)
             {
-                return $"{entry.FullName} in {name} isn't encrypted with AES-256, so the backup isn't one FinTrack made.";
+                return $"{entry.FullName} in {name} isn't encrypted with AES-256, " +
+                       "so the backup isn't one FinTrack made.";
             }
 
             await using Stream stream = await entry.OpenAsync(password, cancellationToken);
@@ -299,6 +316,7 @@ public sealed class BackupChecker : IBackupChecker
     {
         await using Stream stream = await zip.GetEntry(ScheduledBackupEntries.Manifest)!.OpenAsync(password,
             cancellationToken);
+
         try
         {
             return await JsonSerializer.DeserializeAsync<ScheduledBackupManifest>(stream, Json, cancellationToken);
@@ -339,6 +357,7 @@ public sealed class BackupChecker : IBackupChecker
 
         int documents = zip.Entries.Count(static x =>
             x.FullName.StartsWith(ScheduledBackupEntries.DocumentsFolder, StringComparison.Ordinal));
+
         if (documents != manifest.Documents)
         {
             return $"{name} holds {documents} documents but its manifest says {manifest.Documents}.";
@@ -361,6 +380,7 @@ public sealed class BackupChecker : IBackupChecker
 
         EncryptionConfiguration? columnKeys = Keyring(settings, ScheduledBackupEntries.ColumnKeys,
             ScheduledBackupEntries.ColumnCurrentKeyId);
+
         if (columnKeys is null)
         {
             return $"The column encryption keys in {name} are missing or unreadable, so its data couldn't be read.";
@@ -368,6 +388,7 @@ public sealed class BackupChecker : IBackupChecker
 
         EncryptionConfiguration? backupKeys = Keyring(settings, ScheduledBackupEntries.BackupKeys,
             ScheduledBackupEntries.BackupCurrentKeyId);
+
         if (backupKeys is null)
         {
             return $"The backup encryption keys in {name} are missing or unreadable.";
@@ -399,9 +420,11 @@ public sealed class BackupChecker : IBackupChecker
     {
         await using Stream stream = await zip.GetEntry(ScheduledBackupEntries.Keys)!.OpenAsync(password,
             cancellationToken);
+
         using StreamReader reader = new(stream, Encoding.UTF8);
 
         Dictionary<string, string> settings = new(StringComparer.Ordinal);
+
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             if (line.StartsWith('#'))
@@ -410,6 +433,7 @@ public sealed class BackupChecker : IBackupChecker
             }
 
             int equals = line.IndexOf('=', StringComparison.Ordinal);
+
             if (equals > 0)
             {
                 settings[line[..equals]] = line[(equals + 1)..];
@@ -429,6 +453,7 @@ public sealed class BackupChecker : IBackupChecker
         string currentKeyIdName)
     {
         if (!settings.TryGetValue(keysName, out string? keys) || string.IsNullOrWhiteSpace(keys) ||
+
             !settings.TryGetValue(currentKeyIdName, out string? currentKeyId) ||
             !int.TryParse(currentKeyId, NumberStyles.None, CultureInfo.InvariantCulture, out int current))
         {
@@ -436,6 +461,7 @@ public sealed class BackupChecker : IBackupChecker
         }
 
         EncryptionConfiguration keyring;
+
         try
         {
             keyring = EncryptionConfiguration.Parse(keys, current);

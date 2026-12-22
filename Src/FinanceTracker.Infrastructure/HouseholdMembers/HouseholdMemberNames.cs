@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Household;
-using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.HouseholdMembers;

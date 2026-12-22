@@ -33,11 +33,13 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
 
         // Assert
         ExpectMoneyBack saved = (ExpectMoneyBack)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.TransactionId).IsEqualTo(tickets.TransactionId);
             await Assert.That(saved.Amount).IsEqualTo(60m);
             await Assert.That(saved.From).IsNull();
+
             await Assert.That(saved.DueOn)
                 .IsEqualTo(DateOnly.FromDateTime(tickets.TransactionTime.ToLocalTime().Date.AddDays(14)));
         }
@@ -58,6 +60,7 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
 
         // Assert
         ExpectMoneyBack saved = (ExpectMoneyBack)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Amount).IsEqualTo(30m);

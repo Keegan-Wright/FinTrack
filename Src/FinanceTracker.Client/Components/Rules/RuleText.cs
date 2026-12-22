@@ -114,6 +114,7 @@ public static class RuleText
     public static string SplitTotalText(decimal total)
     {
         string percent = Percent(total);
+
         if (total == 100)
         {
             return $"The parts add up to {percent}";
@@ -207,6 +208,7 @@ public static class RuleText
         if (action.Type == RuleActionType.BelongTo)
         {
             string? member = null;
+
             if (action.HouseholdMemberId is { } memberId)
             {
                 member = memberNames?.GetValueOrDefault(memberId);
@@ -283,18 +285,21 @@ public static class RuleText
         IReadOnlyDictionary<Guid, string>? memberNames)
     {
         string tag = "untagged";
+
         if (action.ClassificationId is { } tagId)
         {
             tag = tagNames.GetValueOrDefault(tagId, "a deleted tag");
         }
 
         string part = $"Split off {Percent(action.Percent ?? 0)} {tag}";
+
         if (action.HouseholdMemberId is not { } memberId)
         {
             return part;
         }
 
         string? member = memberNames?.GetValueOrDefault(memberId);
+
         return $"{part} for {member ?? "someone in the household"}";
     }
 
@@ -323,6 +328,7 @@ public static class RuleText
 
         string actions = string.Join(", ",
             rule.Actions.Select(x => Describe(x, tagNames, billNames, debtNames, memberNames, assetNames)));
+
         return $"{conditions} → {actions}";
     }
 

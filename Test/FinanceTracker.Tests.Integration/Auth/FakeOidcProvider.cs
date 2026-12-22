@@ -122,6 +122,7 @@ public sealed class FakeOidcProvider : IDisposable
 
         string header = Base64Url(JsonSerializer.SerializeToUtf8Bytes(new { alg = "RS256", typ = "JWT", kid = KeyId }));
         string payload = Base64Url(JsonSerializer.SerializeToUtf8Bytes(claims));
+
         byte[] signature = _signingKey.SignData(Encoding.ASCII.GetBytes($"{header}.{payload}"),
             HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 

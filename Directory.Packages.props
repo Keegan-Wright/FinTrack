@@ -22,12 +22,12 @@
     <PackageVersion Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="11.1.0" />
-    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="Microsoft.Extensions.AI" Version="11.1.0" />
     <PackageVersion Include="Microsoft.NET.ILLink.Tasks" Version="11.0.1" />
     <PackageVersion Include="Microsoft.NET.Sdk.WebAssembly.Pack" Version="11.0.1" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
@@ -47,32 +47,34 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
-    <PackageVersion Include="OllamaSharp" Version="5.5.3" />
+    <PackageVersion Include="OllamaSharp" Version="5.5.7" />
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Resources.Container" Version="1.21.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Resources.Host" Version="1.21.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Resources.OperatingSystem" Version="1.21.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Resources.Process" Version="1.21.0-rc.1" />
-    <PackageVersion Include="OpenTelemetry.Resources.ProcessRuntime" Version="1.21.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Resources.Container" Version="1.22.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Resources.Host" Version="1.22.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Resources.OperatingSystem" Version="1.22.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Resources.Process" Version="1.22.0-rc.1" />
+    <PackageVersion Include="OpenTelemetry.Resources.ProcessRuntime" Version="1.22.0-beta.1" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Quartz" Version="4.10.0" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="bunit" Version="2.15.2" />
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.66.0" />
-    <PackageVersion Include="TUnit" Version="1.95.0" />
-    <PackageVersion Include="TUnit.Core" Version="1.95.0" />
-    <PackageVersion Include="TUnit.Aspire" Version="1.95.0" />
-    <PackageVersion Include="WireMock.Net" Version="2.36.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
+    <PackageVersion Include="TUnit" Version="1.95.9" />
+    <PackageVersion Include="TUnit.Core" Version="1.95.9" />
+    <PackageVersion Include="TUnit.Aspire" Version="1.95.9" />
+    <PackageVersion Include="WireMock.Net" Version="2.37.0" />
     <!-- For QueryHelpers in the integration tests, which don't have ASP.NET Core's shared framework -->
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />
+    <!-- Over the vulnerable 18.1.0 Aspire's hosting brings, https://github.com/advisories/GHSA-r5w3-c3gf-w53h -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Blazilla" Version="3.0.1" />
     <PackageVersion Include="Blazor-ApexCharts" Version="8.0.0" />
-    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="MudBlazor" Version="9.16.0" />
     <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.2.0" />

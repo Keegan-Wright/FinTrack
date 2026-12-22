@@ -28,6 +28,7 @@ internal sealed class BankConnectionConfiguration : AggregateRootConfiguration<B
             .WithOne()
             .HasForeignKey("ConnectionId")
             .OnDelete(DeleteBehavior.Cascade);
+
         // Its consent is theirs, so they come with it. Their tokens don't, see the remarks on BankConnection
         builder.Navigation(x => x.Authorisations).HasField("_authorisations").AutoInclude();
 

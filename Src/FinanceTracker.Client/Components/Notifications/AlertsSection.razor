@@ -5,7 +5,7 @@
 @using FinanceTracker.Contracts.Notifications
 @using FluentValidation
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject INotificationsService NotificationsService
 @inject IValidator<ChangeAlertSettings> Validator
 @inject ISnackbar Snackbar
@@ -24,7 +24,8 @@
                 <MudTextField T="int" @bind-Value="_model.BudgetWarningPercent" Label="Notify at"
                               For="@(() => _model.BudgetWarningPercent)" InputMode="InputMode.numeric"
                               Adornment="Adornment.End" AdornmentText="%" Immediate="true"
-                              Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.BudgetWarningPercent)))"/>
+                              Validation="@(Validator.ValidateValue(_model,
+                                  nameof(ChangeAlertSettings.BudgetWarningPercent)))"/>
             </div>
 
             <div class="ft-alerts__row">
@@ -37,7 +38,8 @@
                 <MudTextField T="int" @bind-Value="_model.BillReminderDays" Label="Remind me"
                               For="@(() => _model.BillReminderDays)" InputMode="InputMode.numeric"
                               Adornment="Adornment.End" AdornmentText="days before" Immediate="true"
-                              Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.BillReminderDays)))"/>
+                              Validation="@(Validator.ValidateValue(_model,
+                                                                    nameof(ChangeAlertSettings.BillReminderDays)))"/>
             </div>
 
             <div class="ft-alerts__row">
@@ -57,7 +59,8 @@
                                       For="@(() => _model.LargeTransactionOver)" InputMode="@(InputMode.@decimal)"
                                       Adornment="Adornment.Start" AdornmentText="@CurrencySymbol" Immediate="true"
                                       Required="true" RequiredError="Enter an amount"
-                                      Validation="@(Validator.ValidateValue(_model, nameof(ChangeAlertSettings.LargeTransactionOver)))"/>
+                                      Validation="@(Validator.ValidateValue(_model,
+                                          nameof(ChangeAlertSettings.LargeTransactionOver)))"/>
                     }
                 </div>
             </div>
@@ -101,7 +104,8 @@
                                           Immediate="true" Class="ft-alerts__amount"/>
                             <MudTooltip Text="Remove">
                                 <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
-                                               aria-label="@($"Remove the alert for {AccountName(threshold.AccountId)}")"
+                                               aria-label="@("Remove the alert for " +
+                                                             AccountName(threshold.AccountId))"
                                                OnClick="@(() => _model.LowBalance.Remove(threshold))"/>
                             </MudTooltip>
                         </div>
@@ -146,12 +150,6 @@
     [Parameter]
     public EventCallback<NotificationSettings> SettingsChanged { get; set; }
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private ChangeAlertSettings _model = new();
     private NotificationSettings? _shown;
     private MudForm _form = null!;
@@ -194,9 +192,11 @@
     private void OnLargeChanged(bool on)
     {
         _largeOn = on;
+
         if (on)
         {
             _model.LargeTransactionOver ??= _largeWhenOff;
+
             return;
         }
 
@@ -217,20 +217,22 @@
     internal async Task SaveAsync()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return;
         }
 
         ApplicationState.ShowLoading("Saving");
+
         try
         {
-            NotificationSettings settings = await NotificationsService.ChangeAlertsAsync(_model, _cts.Token);
+            NotificationSettings settings = await NotificationsService.ChangeAlertsAsync(_model, ComponentCancellation);
             Settings = settings;
             await SettingsChanged.InvokeAsync(settings);
             Snackbar.Add("Alerts saved", Severity.Success);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't save the alerts, try again", Severity.Error);
         }
@@ -253,6 +255,7 @@
     private static ChangeAlertSettings FromSettings(NotificationSettings settings)
     {
         List<LowBalanceThreshold> watched = [];
+
         foreach (AccountLowBalance account in settings.LowBalance)
         {
             if (account.Below is { } below)
@@ -279,6 +282,7 @@
     private static bool SameAs(ChangeAlertSettings left, ChangeAlertSettings right)
     {
         if (left.BudgetWarningPercent != right.BudgetWarningPercent
+
             || left.BillReminderDays != right.BillReminderDays
             || left.YearInReviewByTaxYear != right.YearInReviewByTaxYear
             || left.LargeTransactionOver != right.LargeTransactionOver
@@ -297,13 +301,6 @@
         }
 
         return true;
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

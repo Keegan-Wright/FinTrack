@@ -22,6 +22,7 @@ public class AccountServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -52,6 +53,7 @@ public class AccountServiceTests : InfrastructureTestBase
     {
         // Arrange, the everyday account has enough this month, the savings account's are a year and years back
         DateTime now = DateTime.UtcNow;
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("everyday", "bank"))
@@ -59,11 +61,14 @@ public class AccountServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("today", "everyday",
                 new TransactionDetailsFaker().Generate() with { Description = "Today", OccurredAt = now }))
             .Do(s => s.TransactionScenario.WithTransaction("yesterday", "everyday",
-                new TransactionDetailsFaker().Generate() with { Description = "Yesterday", OccurredAt = now.AddDays(-1) }))
+                new TransactionDetailsFaker().Generate() with { Description = "Yesterday",
+                    OccurredAt = now.AddDays(-1) }))
             .Do(s => s.TransactionScenario.WithTransaction("last year", "savings",
-                new TransactionDetailsFaker().Generate() with { Description = "Last year", OccurredAt = now.AddDays(-300) }))
+                new TransactionDetailsFaker().Generate() with { Description = "Last year",
+                    OccurredAt = now.AddDays(-300) }))
             .Do(s => s.TransactionScenario.WithTransaction("years ago", "savings",
-                new TransactionDetailsFaker().Generate() with { Description = "Years ago", OccurredAt = now.AddDays(-1000) }));
+                new TransactionDetailsFaker().Generate() with { Description = "Years ago",
+                    OccurredAt = now.AddDays(-1000) }));
 
         AccountService subject = BuildSubject(Username);
 
@@ -74,6 +79,7 @@ public class AccountServiceTests : InfrastructureTestBase
 
         // Assert
         Guid savingsId = Scenario.AccountMappings["savings"];
+
         await Assert.That(string.Join(",",
                 accounts.Single(x => x.AccountId == savingsId).Transactions!.Select(x => x.Description)))
             .IsEqualTo("Last year,Years ago");
@@ -104,6 +110,7 @@ public class AccountServiceTests : InfrastructureTestBase
     {
         // Arrange, Postgres returns rows in no set order, so a tie mustn't shuffle between loads
         DateTime now = DateTime.UtcNow.AddDays(-1);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -113,6 +120,7 @@ public class AccountServiceTests : InfrastructureTestBase
                 new TransactionDetailsFaker().Generate() with { Description = "second", OccurredAt = now }))
             .Do(s => s.TransactionScenario.WithTransaction("third", "main",
                 new TransactionDetailsFaker().Generate() with { Description = "third", OccurredAt = now }));
+
         // The summary carries no id, so its descriptions, which are the scenario names, stand in
         List<string> expected = Scenario.TransactionMappings
             .OrderByDescending(static x => x.Value)
@@ -136,6 +144,7 @@ public class AccountServiceTests : InfrastructureTestBase
     {
         // Arrange
         byte[] logo = [9, 8, 7];
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username, userId =>
                 new BankConnection(userId, "ob-bank", "Bank", "code", ["accounts"], logo, DateTime.UtcNow,
@@ -242,6 +251,7 @@ public class AccountServiceTests : InfrastructureTestBase
         {
             await Assert.That(account.Transactions!.Single(x => x.Description == "Pending").Status)
                 .IsEqualTo("Pending");
+
             await Assert.That(account.Transactions!.Single(x => x.Description == "Booked").Status)
                 .IsEqualTo("Complete");
         }
@@ -373,6 +383,7 @@ public class AccountServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithAccount("pot", "bank",
                 static (userId, connectionId) => new BankAccount(userId, connectionId, "pot-1", "TRANSACTION", "Pot",
                     "GBP")));
+
         AccountService subject = BuildSubject(Username);
 
         // Act
@@ -382,6 +393,7 @@ public class AccountServiceTests : InfrastructureTestBase
         // Assert
         AccountAndTransactions pot = (await subject.GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(pot.IsSavings).IsTrue();
@@ -431,6 +443,7 @@ public class AccountServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithAccount("isa", "bank",
                 static (userId, connectionId) => new BankAccount(userId, connectionId, "isa-1", "SAVINGS", "Cash ISA",
                     "GBP")));
+
         AccountService subject = BuildSubject(Username);
 
         // Act
@@ -440,6 +453,7 @@ public class AccountServiceTests : InfrastructureTestBase
         // Assert
         AccountAndTransactions isa = (await subject.GetAccountsAndMostRecentTransactionsAsync(0, CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         await Assert.That(isa.IsIsa).IsTrue();
     }
 

@@ -1,8 +1,8 @@
 namespace FinanceTracker.Infrastructure.Backups;
 
 /// <summary>
-/// What's in a scheduled backup's zip, and the settings in its <c>keys.env</c>, shared by what writes it and what checks
-/// it.
+/// What's in a scheduled backup's zip, and the settings in its <c>keys.env</c>, shared by what writes it and what
+/// checks it.
 /// </summary>
 public static class ScheduledBackupEntries
 {

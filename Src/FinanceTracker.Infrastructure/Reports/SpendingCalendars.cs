@@ -25,16 +25,19 @@ internal static class SpendingCalendars
     /// <param name="calendar">The user's pay periods.</param>
     /// <param name="today">Today where the user is.</param>
     /// <param name="timeZone">Where the user is.</param>
-    public static SpendingCalendar Build(FilterTransactions filters, IEnumerable<(DateOnly Day, decimal Spent)> spending,
+    public static SpendingCalendar Build(FilterTransactions filters,
+        IEnumerable<(DateOnly Day, decimal Spent)> spending,
         DateOnly? firstDay, PayCalendar calendar, DateOnly today, TimeZoneInfo timeZone)
     {
         DateOnly to = today;
+
         if (filters.ToDate is { } end)
         {
             to = ReportRange.LocalDay(end, timeZone);
         }
 
         DateOnly from = firstDay ?? to;
+
         if (filters.FromDate is { } start)
         {
             from = ReportRange.LocalDay(start, timeZone);
@@ -50,7 +53,8 @@ internal static class SpendingCalendars
             .Where(x => x.Day >= from && x.Day <= to)
             .GroupBy(static x => x.Day)
             .OrderBy(static x => x.Key)
-            .Select(static x => new SpendingDay { Date = x.Key, Spent = x.Sum(static y => y.Spent), Payments = x.Count() })
+            .Select(static x =>
+                new SpendingDay { Date = x.Key, Spent = x.Sum(static y => y.Spent), Payments = x.Count() })
             .ToList();
 
         return new SpendingCalendar
@@ -76,12 +80,14 @@ internal static class SpendingCalendars
     private static List<DateOnly> Paydays(PayCalendar calendar, DateOnly from, DateOnly to)
     {
         List<DateOnly> paydays = [];
+
         if (!calendar.FollowsPay)
         {
             return paydays;
         }
 
         PayPeriod period = calendar.Containing(from);
+
         while (period.Start <= to)
         {
             if (period.Start >= from)
@@ -90,6 +96,7 @@ internal static class SpendingCalendars
             }
 
             PayPeriod next = calendar.Containing(period.End.AddDays(1));
+
             if (next.Start <= period.Start)
             {
                 break;

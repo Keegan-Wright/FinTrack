@@ -21,9 +21,11 @@ public class DashboardCardsValidator : AbstractValidator<DashboardCards>
         RuleFor(x => x.Hidden).NotNull();
         RuleForEach(x => x.Order).IsInEnum().WithMessage("Choose a card the dashboard has");
         RuleForEach(x => x.Hidden).IsInEnum().WithMessage("Choose a card the dashboard has");
+
         RuleFor(x => x.Order)
             .Must(static x => x.Distinct().Count() == x.Count).WithMessage("Put each card in once")
             .When(static x => x.Order is not null);
+
         RuleFor(x => x.Hidden)
             .Must(static (layout, hidden) => hidden.All(layout.Order.Contains))
             .WithMessage("Only hide cards on the dashboard")

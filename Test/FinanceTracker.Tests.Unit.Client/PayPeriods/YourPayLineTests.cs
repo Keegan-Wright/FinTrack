@@ -1,11 +1,20 @@
 using Bunit;
+using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.PayPeriods;
 using FinanceTracker.Contracts.PayPeriods;
+using FinanceTracker.Contracts.Services;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
+using NSubstitute;
 
 namespace FinanceTracker.Tests.Unit.Client.PayPeriods;
 
 public class YourPayLineTests : ComponentTestBase
 {
+    private readonly IPayPeriodsService _payPeriodsService = Substitute.For<IPayPeriodsService>();
+
+    public YourPayLineTests() => Services.AddSingleton(_payPeriodsService);
+
     [Test]
     public async Task Render_NoPayYet_SaysWhenItWillAndOffersNothing()
     {
@@ -34,6 +43,7 @@ public class YourPayLineTests : ComponentTestBase
         {
             await Assert.That(cut.Markup)
                 .Contains("From pay to pay: ACME LTD · £2,400.00 into Main on the last working day of the month.");
+
             await Assert.That(Buttons(cut)).IsEquivalentTo(["Choose another income", "Use calendar months"]);
         }
     }
@@ -41,19 +51,30 @@ public class YourPayLineTests : ComponentTestBase
     [Test]
     [Arguments(false, "Use calendar months", false)]
     [Arguments(true, "Use pay periods", true)]
-    public async Task Click_Switching_RaisesWhichToUse(bool off, string button, bool expected)
+    public async Task Click_Switching_SavesWhichToUseAndHandsBackThePay(bool off, string button, bool payPeriods)
     {
         // Arrange
-        bool? chosen = null;
+        YourPay switched = YourPays.FromPayToPay(!off);
+        _payPeriodsService.TurnOnAsync(Arg.Any<CancellationToken>()).Returns(switched);
+        _payPeriodsService.TurnOffAsync(Arg.Any<CancellationToken>()).Returns(switched);
+        YourPay? handedBack = null;
+        Render<MudSnackbarProvider>();
+
         IRenderedComponent<YourPayLine> cut = Render<YourPayLine>(p => p
+            .AddCascadingValue(new ApplicationState())
             .Add(x => x.Pay, YourPays.FromPayToPay(off))
-            .Add(x => x.OnUsePayPeriods, (bool payPeriods) => chosen = payPeriods));
+            .Add(x => x.OnChanged, (YourPay pay) => handedBack = pay));
 
         // Act
         await cut.InvokeAsync(() => cut.FindAll("button").Single(x => x.TextContent.Trim() == button).Click());
 
         // Assert
-        await Assert.That(chosen).IsEqualTo(expected);
+        using (Assert.Multiple())
+        {
+            await _payPeriodsService.Received(payPeriods ? 1 : 0).TurnOnAsync(Arg.Any<CancellationToken>());
+            await _payPeriodsService.Received(payPeriods ? 0 : 1).TurnOffAsync(Arg.Any<CancellationToken>());
+            await Assert.That(handedBack).IsEqualTo(switched);
+        }
     }
 
     private IRenderedComponent<YourPayLine> Render(YourPay pay) => Render<YourPayLine>(p => p.Add(x => x.Pay, pay));

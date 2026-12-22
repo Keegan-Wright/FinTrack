@@ -49,6 +49,7 @@ public sealed class DashboardArrangement
     {
         ArgumentNullException.ThrowIfNull(saved);
         List<DashboardCard> order = saved.Order.Distinct().Where(Enum.IsDefined).ToList();
+
         foreach (DashboardCardInfo card in DashboardCardCatalogue.All)
         {
             if (!order.Contains(card.Card))
@@ -96,6 +97,7 @@ public sealed class DashboardArrangement
     public void Move(DashboardCard card, int toIndex)
     {
         int fromIndex = _order.IndexOf(card);
+
         if (fromIndex < 0)
         {
             return;

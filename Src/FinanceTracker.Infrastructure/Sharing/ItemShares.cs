@@ -28,13 +28,16 @@ internal static class ItemShares
             .Where(x => x.LinkId == link.Id && x.UserId == userId && x.Reason == ShareReason.Chosen &&
                         x.ItemType != ShareItemType.BankAccount)
             .ToDictionaryAsync(static x => (x.ItemType, x.ItemId), static x => x.Mode, cancellationToken);
+
         Dictionary<Guid, (string Name, DomainShareMode Mode)> sharedAccounts =
             await SharedAccountsAsync(context, link, userId, cancellationToken);
+
         Dictionary<(ShareItemType, Guid), Guid> accountOf = (await AccountItemsAsync(context, userId,
                 cancellationToken))
             .ToDictionary(static x => (x.ItemType, x.Id), static x => x.AccountId);
 
         List<ShareableItem> items = [];
+
         foreach ((ShareItemType itemType, Guid id, string name) in await ShareableOfAsync(context, userId,
                      cancellationToken))
         {
@@ -50,6 +53,7 @@ internal static class ItemShares
                     Mode = ShareModeMapping.ToContract(account.Mode),
                     FollowsAccount = account.Name
                 });
+
                 continue;
             }
 
@@ -78,6 +82,7 @@ internal static class ItemShares
     {
         HashSet<Guid> accountIds = (await SharedAccountsAsync(context, link, userId, cancellationToken)).Keys
             .ToHashSet();
+
         return await FollowingAccountsAsync(context, userId, accountIds, cancellationToken);
     }
 
@@ -118,6 +123,7 @@ internal static class ItemShares
     {
         HashSet<(ShareItemType ItemType, Guid Id)> after =
             await FollowingAccountsAsync(context, userId, sharedAccountIds, cancellationToken);
+
         HashSet<(ShareItemType ItemType, Guid Id)> stillShared = (await context.Shares.AsNoTracking()
                 .Where(x => x.LinkId == link.Id && x.UserId == userId && x.ItemType != ShareItemType.BankAccount)
                 .Select(static x => new { x.ItemType, x.ItemId })
@@ -150,13 +156,16 @@ internal static class ItemShares
             .Where(x => x.LinkId == link.Id && x.UserId == otherId && x.Reason == ShareReason.Chosen &&
                         x.ItemType != ShareItemType.BankAccount)
             .ToDictionaryAsync(static x => (x.ItemType, x.ItemId), static x => x.Mode, cancellationToken);
+
         Dictionary<Guid, (string Name, DomainShareMode Mode)> theirAccounts =
             await SharedAccountsAsync(context, link, otherId, cancellationToken);
+
         Dictionary<(ShareItemType, Guid), Guid> accountOf = (await AccountItemsAsync(context, otherId,
                 cancellationToken))
             .ToDictionary(static x => (x.ItemType, x.Id), static x => x.AccountId);
 
         List<(SharedItemKind Kind, string Name, DomainShareMode Mode)> shared = [];
+
         foreach ((ShareItemType itemType, Guid id, string name) in await ShareableOfAsync(context, otherId,
                      cancellationToken))
         {
@@ -188,12 +197,14 @@ internal static class ItemShares
         Dictionary<(ShareItemType, Guid), Guid> accountOf, ShareItemType itemType, Guid id)
     {
         DomainShareMode? mode = null;
+
         if (chosen.TryGetValue((itemType, id), out DomainShareMode chosenMode))
         {
             mode = chosenMode;
         }
 
         if (accountOf.TryGetValue((itemType, id), out Guid accountId) &&
+
             theirAccounts.TryGetValue(accountId, out (string Name, DomainShareMode Mode) account) &&
             mode != DomainShareMode.AllowChanges)
         {
@@ -221,6 +232,7 @@ internal static class ItemShares
         HashSet<(ShareItemType, Guid)> own = (await ShareableOfAsync(context, userId, cancellationToken))
             .Select(static x => (x.ItemType, x.Id))
             .ToHashSet();
+
         if (request.Items.Any(x => !own.Contains((ToDomain(x.Kind), x.ItemId))))
         {
             throw new DomainRuleException("Only your own things can be shared.");
@@ -229,6 +241,7 @@ internal static class ItemShares
         // What goes with an account shared here isn't chosen on its own
         HashSet<(ShareItemType ItemType, Guid Id)> followingAccounts =
             await FollowingAccountsAsync(context, link, userId, cancellationToken);
+
         Dictionary<(ShareItemType, Guid), DomainShareMode> wanted = request.Items
             .Where(x => !followingAccounts.Contains((ToDomain(x.Kind), x.ItemId)))
             .ToDictionary(static x => (ToDomain(x.Kind), x.ItemId), static x => ShareModeMapping.ToDomain(x.Mode));
@@ -246,9 +259,12 @@ internal static class ItemShares
             }
 
             context.Shares.Remove(share);
+
             bool stillOnTheirs = existing.Exists(x => x.Reason == ShareReason.OnTransaction &&
                                                       x.ItemType == share.ItemType && x.ItemId == share.ItemId);
+
             bool stillWithItsAccount = followingAccounts.Contains((share.ItemType, share.ItemId));
+
             if (!stillOnTheirs && !stillWithItsAccount)
             {
                 await AnnotationShares.TakeOffTransactionsOfAsync(context, link.OtherThan(userId), share.ItemType,

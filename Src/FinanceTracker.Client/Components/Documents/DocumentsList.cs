@@ -24,6 +24,7 @@ public static class DocumentsList
         ArgumentNullException.ThrowIfNull(kinds);
 
         IEnumerable<DocumentedTransaction> shown = documented;
+
         if (kinds.Count > 0)
         {
             shown = shown.Where(x => x.Documents.Any(document => kinds.Contains(document.Kind)));
@@ -70,6 +71,7 @@ public static class DocumentsList
         ArgumentNullException.ThrowIfNull(transaction);
 
         DateOnly? soonest = Sooner(null, transaction.ReturnBy, today);
+
         return Sooner(soonest, transaction.WarrantyUntil, today);
     }
 
@@ -169,6 +171,7 @@ public static class DocumentsList
     private static bool Mentions(DocumentedTransaction documented, string term)
     {
         CompareInfo compare = CultureInfo.CurrentCulture.CompareInfo;
+
         if (compare.IndexOf(documented.Transaction.Description, term, CompareOptions.IgnoreCase) >= 0)
         {
             return true;

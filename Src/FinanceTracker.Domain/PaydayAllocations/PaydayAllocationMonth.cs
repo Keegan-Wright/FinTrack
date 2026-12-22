@@ -98,6 +98,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
         IsExpected = isExpected;
         _lines.Clear();
         _lines.AddRange(refreshed);
+
         return changed;
     }
 
@@ -114,29 +115,35 @@ public sealed class PaydayAllocationMonth : AggregateRoot
 
         HashSet<Guid> used = [.. _lines.Where(static x => x.TransactionId is not null)
             .Select(static x => x.TransactionId!.Value)];
+
         List<AllocationMoneyOut> unused = [.. moneyOut.Where(x => !used.Contains(x.TransactionId))
             .OrderBy(static x => x.On)];
 
         bool ticked = false;
+
         for (int i = 0; i < _lines.Count; i++)
         {
             AllocationMonthLine line = _lines[i];
+
             if (line.Progress != AllocationLineProgress.Waiting || line.KeptOpen)
             {
                 continue;
             }
 
             AllocationMoneyOut? seen = unused.Find(x => TicksOff(line, x));
+
             if (seen is null)
             {
                 continue;
             }
 
             unused.Remove(seen);
+
             _lines[i] = line with
             {
                 Progress = AllocationLineProgress.Seen, TransactionId = seen.TransactionId, DoneOn = seen.On
             };
+
             ticked = true;
         }
 
@@ -153,6 +160,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     {
         int index = IndexOf(lineId);
         AllocationMonthLine line = _lines[index];
+
         if (line.Progress == AllocationLineProgress.NothingToMove)
         {
             throw new DomainRuleException("That line has no money to move");
@@ -175,6 +183,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     {
         int index = IndexOf(lineId);
         AllocationMonthLine line = _lines[index];
+
         if (line.Progress == AllocationLineProgress.NothingToMove)
         {
             throw new DomainRuleException("That line has no money to move");
@@ -197,6 +206,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     {
         int index = IndexOf(lineId);
         AllocationMonthLine line = _lines[index];
+
         if (line.Kind == AllocationLineKind.Remainder)
         {
             throw new DomainRuleException("The line taking what's left can't have an amount of its own");
@@ -220,6 +230,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     public bool MoveAccount(Guid mergedAccountId, Guid intoAccountId)
     {
         bool moved = false;
+
         for (int i = 0; i < _lines.Count; i++)
         {
             if (_lines[i].DestinationAccountId == mergedAccountId)
@@ -240,6 +251,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     {
         AllocationLine line = allocated.Line;
         AllocationMonthLine? before = _lines.Find(x => x.LineId == line.Id);
+
         AllocationMonthLine fresh = new(line.Id, line.Kind, allocated.Name, line.Destination,
             line.DestinationAccountId, allocated.Given, before?.AmountThisMonth, AllocationLineProgress.Waiting,
             TransactionId: null, DoneOn: null, KeptOpen: false, AssetOf(line));
@@ -251,6 +263,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
 
         bool sameDestination = before is not null && before.Destination == line.Destination &&
                                before.DestinationAccountId == line.DestinationAccountId;
+
         if (!sameDestination)
         {
             return fresh;
@@ -336,6 +349,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     private int IndexOf(Guid lineId)
     {
         int index = _lines.FindIndex(x => x.LineId == lineId);
+
         if (index < 0)
         {
             throw new DomainRuleException("This payday has no such line");

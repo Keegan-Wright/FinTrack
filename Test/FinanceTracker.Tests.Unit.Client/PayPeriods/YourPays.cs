@@ -13,6 +13,7 @@ internal static class YourPays
     public static YourPay NoneYet(int year, int month)
     {
         DateOnly first = new(year, month, 1);
+
         return new YourPay
         {
             CurrentPeriod = new PayPeriod { Start = first, End = first.AddMonths(1).AddDays(-1), Month = first }
@@ -28,6 +29,7 @@ internal static class YourPays
         {
             Start = new DateOnly(2026, 10, 30), End = new DateOnly(2026, 11, 29), Month = new DateOnly(2026, 11, 1)
         };
+
         if (off)
         {
             period = NoneYet(2026, 11).CurrentPeriod;

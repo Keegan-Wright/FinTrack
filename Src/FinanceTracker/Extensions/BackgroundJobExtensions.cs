@@ -82,6 +82,7 @@ public static class BackgroundJobExtensions
                 // Each run's logs carry the job and firing, exported with the scopes OpenTelemetry includes
                 quartz.AddJobLogScope();
             });
+
             builder.Services.Configure<QuartzOptions>(static options => options.Scheduling.IgnoreDuplicates = true);
             builder.Services.AddQuartzHostedService(static options => options.WaitForJobsToComplete = true);
 

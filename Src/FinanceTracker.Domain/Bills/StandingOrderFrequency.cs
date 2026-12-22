@@ -44,6 +44,7 @@ public static class StandingOrderFrequency
                     4 => BillFrequency.FourWeekly,
                     _ => null
                 };
+
             case "INTRVLMNTHDAY":
                 return Interval(parts) switch
                 {
@@ -52,6 +53,7 @@ public static class StandingOrderFrequency
                     12 => BillFrequency.Yearly,
                     _ => null
                 };
+
             default:
                 return null;
         }

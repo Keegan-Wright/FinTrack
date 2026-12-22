@@ -44,9 +44,11 @@ public static class BillPriceHistory
 
         List<BillPriceChange> changes = [];
         decimal price = paid[0].Paid;
+
         for (int index = 1; index < paid.Count; index++)
         {
             (DateOnly on, decimal amount) = paid[index];
+
             if (IsSamePrice(price, amount, tolerancePercent))
             {
                 continue;
@@ -54,6 +56,7 @@ public static class BillPriceHistory
 
             // The last payment has nothing after it to confirm the change, a sync follows that one as it happens
             bool confirmed = index + 1 < paid.Count && IsSamePrice(amount, paid[index + 1].Paid, tolerancePercent);
+
             if (!confirmed)
             {
                 continue;
@@ -77,6 +80,7 @@ public static class BillPriceHistory
         ArgumentNullException.ThrowIfNull(payments);
 
         List<(DateOnly On, decimal Paid)> paid = payments.OrderBy(static x => x.On).ToList();
+
         return paid.Count >= FewestPayments && Varies(paid, tolerancePercent);
     }
 
@@ -94,20 +98,24 @@ public static class BillPriceHistory
 
         List<(DateOnly On, decimal Paid)> paid = payments.OrderBy(static x => x.On).ToList();
         int last = paid.FindLastIndex(x => x.On <= day);
+
         if (last < 0)
         {
             return null;
         }
 
         decimal price = paid[last].Paid;
+
         if (last == 0 || last == paid.Count - 1)
         {
             return price;
         }
 
         decimal before = paid[last - 1].Paid;
+
         bool oneOff = !IsSamePrice(before, price, tolerancePercent) &&
                       IsSamePrice(before, paid[last + 1].Paid, tolerancePercent);
+
         if (oneOff)
         {
             return before;
@@ -124,6 +132,7 @@ public static class BillPriceHistory
     private static bool Varies(List<(DateOnly On, decimal Paid)> paid, decimal tolerancePercent)
     {
         int differing = 0;
+
         for (int index = 1; index < paid.Count; index++)
         {
             if (!IsSamePrice(paid[index - 1].Paid, paid[index].Paid, tolerancePercent))

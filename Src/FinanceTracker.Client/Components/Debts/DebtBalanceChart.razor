@@ -78,16 +78,18 @@ else
     /// </summary>
     private ApexChartOptions<DebtBalancePoint> CreateOptions()
     {
-        var options = ChartDefaults.Create<DebtBalancePoint>(IsDarkMode);
+        ApexChartOptions<DebtBalancePoint> options = ChartDefaults.Create<DebtBalancePoint>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Out, IsDarkMode)];
         options.Legend = new Legend { Show = false };
         options.Stroke = new Stroke { Width = 2, Curve = Curve.Straight };
         options.Fill = new Fill { Type = new List<FillType> { FillType.Gradient } };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(History.Count, MaxAxisLabels),
             Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
         };
+
         options.Responsive =
         [
             new Responsive<DebtBalancePoint>
@@ -99,6 +101,7 @@ else
                 }
             }
         ];
+
         return options;
     }
 

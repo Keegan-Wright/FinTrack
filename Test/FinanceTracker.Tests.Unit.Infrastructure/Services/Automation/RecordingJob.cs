@@ -7,13 +7,14 @@ namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Automation;
 /// </summary>
 public sealed class RecordingJob : IJob
 {
-    private static int _runs;
+    private static int RunCount;
 
-    public static int Runs => _runs;
+    public static int Runs => RunCount;
 
     public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        Interlocked.Increment(ref _runs);
+        Interlocked.Increment(ref RunCount);
+
         return ValueTask.CompletedTask;
     }
 }

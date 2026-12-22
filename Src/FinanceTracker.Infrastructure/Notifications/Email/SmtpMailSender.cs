@@ -34,6 +34,7 @@ public sealed class SmtpMailSender : IMailSender
     public async Task SendAsync(MailMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+
         if (_settings.Host is not { Length: > 0 } host)
         {
             throw new InvalidOperationException("No mail server is set up, set SMTP_HOST to send email.");
@@ -63,6 +64,7 @@ public sealed class SmtpMailSender : IMailSender
         await using SmtpClient client = new() { Timeout = (int)Timeout.TotalMilliseconds };
 
         await client.ConnectAsync(host, _settings.Port, SocketOptions(_settings.Security), cancellationToken);
+
         if (!string.IsNullOrEmpty(_settings.Username))
         {
             await client.AuthenticateAsync(_settings.Username, _settings.Password ?? "", cancellationToken);
@@ -102,6 +104,7 @@ public sealed class SmtpMailSender : IMailSender
         }
 
         mime.Body = body.ToMessageBody();
+
         return mime;
     }
 

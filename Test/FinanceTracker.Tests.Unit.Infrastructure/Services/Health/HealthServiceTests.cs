@@ -4,16 +4,16 @@ using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.SavingsGoals;
-using FinanceTracker.Domain.Common;
+using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Health;
-using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers;
@@ -40,6 +40,7 @@ public class HealthServiceTests : InfrastructureTestBase
     {
         _netWorth.GetBalanceHistoriesAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+
         _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>()).Returns(new HouseholdIncome());
     }
 
@@ -66,6 +67,7 @@ public class HealthServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(300m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("back", "saver", Money(-100m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("back-in", "current", Money(100m, 6)));
+
         await PairAsync("out", "in");
         await PairAsync("back", "back-in");
 
@@ -74,6 +76,7 @@ public class HealthServiceTests : InfrastructureTestBase
 
         // Assert
         HealthMonth june = figures.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((june.Year, june.MonthNumber)).IsEqualTo((2025, 6));
@@ -89,10 +92,12 @@ public class HealthServiceTests : InfrastructureTestBase
         // Arrange, 2000 in, but Sam's pay goes into an account the user doesn't see
         _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>())
             .Returns(new HouseholdIncome { Monthly = 4000m, IsKnown = true });
+
         await SeedAccountsAsync()
             .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(2000m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("out", "current", Money(-400m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(400m, 6)));
+
         await PairAsync("out", "in");
 
         // Act
@@ -100,6 +105,7 @@ public class HealthServiceTests : InfrastructureTestBase
 
         // Assert
         HealthMonth june = figures.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(figures.HouseholdIncome).IsEqualTo(4000m);
@@ -116,6 +122,7 @@ public class HealthServiceTests : InfrastructureTestBase
         // Arrange, the pay already in the user's accounts isn't counted twice
         _householdMembers.GetHouseholdIncomeAsync(Arg.Any<CancellationToken>())
             .Returns(new HouseholdIncome { Monthly = 1500m, IsKnown = true });
+
         await SeedAccountsAsync()
             .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(2000m, 6)));
 
@@ -136,12 +143,15 @@ public class HealthServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(300m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("back", "saver", Money(-100m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("back-in", "current", Money(100m, 6)));
+
         await LinkAsync("out", static (x, at) => x.MarkAsTransfer(at));
         await LinkAsync("in", static (x, at) => x.MarkAsTransfer(at));
         Guid current = Scenario.AccountMappings["current"];
         Guid saver = Scenario.AccountMappings["saver"];
+
         await LinkAsync("back", (x, at) =>
             x.DecideTransfer(TransferInfo.Matched(TransferReason.OwnAccountReference, null, current, at)));
+
         await LinkAsync("back-in", (x, at) =>
             x.DecideTransfer(TransferInfo.Matched(TransferReason.OwnAccountReference, null, saver, at)));
 
@@ -150,6 +160,7 @@ public class HealthServiceTests : InfrastructureTestBase
 
         // Assert
         HealthMonth june = figures.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(june.Saved).IsEqualTo(200m);
@@ -169,6 +180,7 @@ public class HealthServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("out", "current", Money(-100m, 6)))
             .Do(s => s.TransactionScenario.WithCustomClassification("out", "holiday"))
             .Do(s => s.TransactionScenario.WithTransaction("in", "saver", Money(100m, 6)));
+
         await PairAsync("out", "in");
         await AddTagGoalAsync(scenario.ClassificationMappings["holiday"]);
 
@@ -188,8 +200,10 @@ public class HealthServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("rent", "current", Money(-600m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "current", Money(-400m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("loan", "current", Money(-200m, 6)));
+
         await LinkAsync("rent", static (transaction, now) => transaction.DecideBillPayment(
             BillPayment.Matched(Guid.NewGuid(), now)));
+
         await LinkDebtAsync("loan");
 
         // Act
@@ -197,6 +211,7 @@ public class HealthServiceTests : InfrastructureTestBase
 
         // Assert, the loan payment is spending too, so flexible
         HealthMonth june = figures.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((june.Fixed, june.Flexible)).IsEqualTo((600m, 600m));
@@ -213,6 +228,7 @@ public class HealthServiceTests : InfrastructureTestBase
         TestingScenario scenario = await SeedAccountsAsync()
             .Do(s => s.TransactionScenario.WithTransaction("may", "current", Money(-900m, 5)))
             .Do(s => s.TransactionScenario.WithTransaction("june", "current", Money(-1200m, 6)));
+
         Balances(scenario, ("current", 1000m), ("saver", 2000m), ("card", -500m));
 
         // Act
@@ -220,6 +236,7 @@ public class HealthServiceTests : InfrastructureTestBase
 
         // Assert
         HealthMonth june = figures.Months[^1];
+
         using (Assert.Multiple())
         {
             await Assert.That(figures.RunwayByNeeds).IsFalse();
@@ -258,8 +275,10 @@ public class HealthServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("pay", "current", Money(1000m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("rent", "current", Money(-700m, 6)))
             .Do(s => s.TransactionScenario.WithTransaction("loan", "current", Money(-300m, 6)));
+
         await LinkAsync("rent", static (transaction, now) => transaction.DecideBillPayment(
             BillPayment.Matched(Guid.NewGuid(), now)));
+
         await LinkDebtAsync("loan");
 
         // Act
@@ -278,10 +297,12 @@ public class HealthServiceTests : InfrastructureTestBase
         // Arrange, 50 a month from December to March, then 100 a month
         TestingScenario scenario = await SeedAccountsAsync();
         DateOnly december = new(2024, 12, 1);
+
         for (int month = 0; month < 7; month++)
         {
             DateOnly when = december.AddMonths(month);
             decimal amount = month < 4 ? -50m : -100m;
+
             await scenario.TransactionScenario.WithTransaction($"meal-{month}", "current",
                 Money(amount, when.Month, when.Year, "Eating out"));
         }
@@ -319,10 +340,13 @@ public class HealthServiceTests : InfrastructureTestBase
     private async Task PairAsync(string one, string other)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction first = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings[one], CancellationToken);
+
         BankTransaction second = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings[other], CancellationToken);
+
         first.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, second.Id, second.AccountId, Today));
         second.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, first.Id, first.AccountId, Today));
         await context.SaveChangesAsync(CancellationToken);
@@ -331,8 +355,10 @@ public class HealthServiceTests : InfrastructureTestBase
     private async Task LinkAsync(string name, Action<BankTransaction, DateTime> link)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction transaction = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings[name], CancellationToken);
+
         link(transaction, Today);
         await context.SaveChangesAsync(CancellationToken);
     }
@@ -340,10 +366,13 @@ public class HealthServiceTests : InfrastructureTestBase
     private async Task LinkDebtAsync(string name)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BankTransaction transaction = await context.BankTransactions
             .SingleAsync(x => x.Id == Scenario.TransactionMappings[name], CancellationToken);
+
         context.Entry(transaction).ComplexProperty(static x => x.DebtPayment).CurrentValue =
             new DebtPayment(Guid.NewGuid(), DecisionSource.User, Today);
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -371,8 +400,10 @@ public class HealthServiceTests : InfrastructureTestBase
     {
         FixedTimeProvider time = new(Today);
         ICurrentUser user = CurrentUserFor(Username);
+
         AccountService accounts = new(user, DbContextFactory, NullLogger<AccountService>.Instance,
             new AccountScope(user));
+
         return new HealthService(user, DbContextFactory, NullLogger<HealthService>.Instance, time,
             new AccountScope(user), accounts, _netWorth, _householdMembers);
     }

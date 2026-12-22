@@ -74,6 +74,7 @@ public sealed class PaydayAllocation : AggregateRoot
         Guid? fromAccountId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
+
         if (!Enum.IsDefined(basis))
         {
             throw new ArgumentOutOfRangeException(nameof(basis), basis, "Not a basis");
@@ -85,6 +86,7 @@ public sealed class PaydayAllocation : AggregateRoot
         }
 
         bool movedInFromElsewhere = fromAccountId is { } from && from != Guid.Empty && from != accountId;
+
         if (basis == AllocationBasis.MovedIn && !movedInFromElsewhere)
         {
             throw new DomainRuleException("Choose another account the money is moved in from");
@@ -94,6 +96,7 @@ public sealed class PaydayAllocation : AggregateRoot
         Basis = basis;
         FixedAmount = null;
         FromAccountId = null;
+
         if (basis == AllocationBasis.FixedAmount)
         {
             FixedAmount = fixedAmount;
@@ -150,6 +153,7 @@ public sealed class PaydayAllocation : AggregateRoot
     public bool MoveAccount(Guid mergedAccountId, Guid intoAccountId)
     {
         bool moved = false;
+
         if (AccountId == mergedAccountId)
         {
             AccountId = intoAccountId;
@@ -182,6 +186,7 @@ public sealed class PaydayAllocation : AggregateRoot
     public bool RemoveDeletedAsset(Guid assetId)
     {
         bool removed = false;
+
         for (int i = 0; i < _lines.Count; i++)
         {
             if (_lines[i].Kind == AllocationLineKind.Elsewhere && _lines[i].TargetId == assetId)
@@ -201,6 +206,7 @@ public sealed class PaydayAllocation : AggregateRoot
     private static AllocationLine WithId(AllocationLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+
         if (line.Id != Guid.Empty)
         {
             return line;
@@ -224,6 +230,7 @@ public sealed class PaydayAllocation : AggregateRoot
 
         bool pointsAtSomething = line.Kind is AllocationLineKind.Budget or AllocationLineKind.SavingsGoal
             or AllocationLineKind.Debt;
+
         if (pointsAtSomething && line.TargetId is null)
         {
             throw new DomainRuleException("Choose what the line is for");
@@ -231,6 +238,7 @@ public sealed class PaydayAllocation : AggregateRoot
 
         // Money going elsewhere can be for an asset, e.g. a pension, but needn't be
         bool mayPointAtSomething = pointsAtSomething || line.Kind == AllocationLineKind.Elsewhere;
+
         if (!mayPointAtSomething && line.TargetId is not null)
         {
             throw new DomainRuleException("Only budget, goal, debt and elsewhere lines are for something");

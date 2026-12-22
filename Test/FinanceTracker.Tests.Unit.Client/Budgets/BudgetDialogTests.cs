@@ -40,6 +40,7 @@ public class BudgetDialogTests : ComponentTestBase
 
         // Assert
         SaveBudget saved = (SaveBudget)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Name).IsEqualTo("Groceries");
@@ -88,6 +89,7 @@ public class BudgetDialogTests : ComponentTestBase
         {
             await Assert.That(Field("Name").GetAttribute("value")).IsEqualTo("Groceries");
             await Assert.That(_dialogs.Markup).Contains("A new limit applies from this month on");
+
             await Assert.That(Field("At the end of the month").GetAttribute("value"))
                 .IsEqualTo("Carry over what's left");
         }
@@ -129,6 +131,7 @@ public class BudgetDialogTests : ComponentTestBase
 
         // Assert
         SaveBudget saved = (SaveBudget)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.TagIds).IsEmpty();
@@ -191,6 +194,7 @@ public class BudgetDialogTests : ComponentTestBase
 
         // Assert
         List<string?> labels = Labels();
+
         using (Assert.Multiple())
         {
             await Assert.That(labels).Contains("First day");
@@ -236,6 +240,7 @@ public class BudgetDialogTests : ComponentTestBase
 
         // Assert
         OneOffBudget saved = ((SaveBudget)result!.Data!).OneOff!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Total).IsEqualTo(1650m);
@@ -281,6 +286,7 @@ public class BudgetDialogTests : ComponentTestBase
 
         // Assert
         SaveBudget saved = (SaveBudget)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(markup).Contains("the total by the first day");
@@ -345,10 +351,12 @@ public class BudgetDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label);
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

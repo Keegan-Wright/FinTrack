@@ -2,8 +2,8 @@ using System.Net;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Services;
-using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Contracts.SettleUp;
+using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Tests.Integration.Http;
 using HouseholdMember = FinanceTracker.Contracts.HouseholdMember.HouseholdMember;
 
@@ -27,8 +27,10 @@ public class SettleUpApiTests : IntegrationTestBase
             On = new DateOnly(2026, 12, 1),
             Note = "Cash"
         }, CancellationToken);
+
         Guid settlementId = settled.Entries.Single().SettlementId!.Value;
         await service.RemoveSettlementAsync(settlementId, CancellationToken);
+
         SettleUpPerson afterRemoving =
             await service.GetPeopleAsync(CancellationToken).SingleAsync(CancellationToken);
 

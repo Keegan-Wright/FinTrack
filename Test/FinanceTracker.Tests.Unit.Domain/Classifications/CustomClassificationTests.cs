@@ -8,9 +8,9 @@ public class CustomClassificationTests
     [Test]
     public async Task CustomClassification_ValidConstruction_SetsProperties()
     {
-        var userId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
 
-        var classification = new CustomClassification(userId, "Groceries");
+        CustomClassification classification = new(userId, "Groceries");
 
         using (Assert.Multiple())
         {
@@ -39,7 +39,7 @@ public class CustomClassificationTests
     [Test]
     public async Task CustomClassification_Rename_ValidString_UpdatesTag()
     {
-        var classification = new CustomClassification(Guid.NewGuid(), "Groceries");
+        CustomClassification classification = new(Guid.NewGuid(), "Groceries");
 
         classification.Rename("Food");
 
@@ -52,7 +52,7 @@ public class CustomClassificationTests
     [Arguments(" ")]
     public void CustomClassification_Rename_Invalid_Throws_ArgumentException(string? tag)
     {
-        var classification = new CustomClassification(Guid.NewGuid(), "Groceries");
+        CustomClassification classification = new(Guid.NewGuid(), "Groceries");
 
         Assert.Throws<ArgumentException>(() =>
             classification.Rename(tag!));

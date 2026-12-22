@@ -42,6 +42,7 @@ public class UnusualActivityReaderTests : InfrastructureTestBase
             bill.EndByUser(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-60)));
             return bill;
         }));
+
         DateTime paid = Now.Date.AddDays(-10).AddHours(10);
         await WithPaymentAsync("first", "CORNER CAFE", -3.5m, paid);
         await WithPaymentAsync("second", "CORNER CAFE", -3.5m, paid.AddMinutes(5));
@@ -60,6 +61,7 @@ public class UnusualActivityReaderTests : InfrastructureTestBase
                 UnusualPaymentKind.EndedBillCharged, UnusualPaymentKind.PossibleDuplicate,
                 UnusualPaymentKind.BankCharge
             ], CollectionOrdering.Matching);
+
             await Assert.That(found[0].BillName).IsEqualTo("Streaming");
             await Assert.That(found[1].Amount).IsEqualTo(3.5m);
             await Assert.That(found[1].AlsoPaidOn).IsEqualTo(DateOnly.FromDateTime(paid));

@@ -30,7 +30,9 @@ public sealed record SafeToSpend(
     public static SafeToSpend From(CashFlowForecast forecast)
     {
         ArgumentNullException.ThrowIfNull(forecast);
+
         return new SafeToSpend(forecast.SafeToSpendPerDay, forecast.SpendUntil, forecast.NextPayday,
-            forecast.LowestSpendableBalance, forecast.LowestSpendableOn, forecast.GoesBelowZero, forecast.Accounts.Count > 0);
+            forecast.LowestSpendableBalance, forecast.LowestSpendableOn, forecast.GoesBelowZero,
+                forecast.Accounts.Count > 0);
     }
 }

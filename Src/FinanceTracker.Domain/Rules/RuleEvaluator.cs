@@ -6,7 +6,7 @@ using FinanceTracker.Domain.Places;
 namespace FinanceTracker.Domain.Rules;
 
 /// <summary>
-/// Runs the rules that reach a transaction over it: its owner's, and those of anyone they let change its account.
+/// Runs the rules that reach a transaction over it. Its owner's, and those of anyone they let change its account.
 /// The owner's run first, then each other person's, by person so it's always the same way. Each person's enabled rules
 /// run in their <see cref="Rule.Order"/>, each matching rule's actions stacking
 /// <list type="bullet">
@@ -28,7 +28,7 @@ public static class RuleEvaluator
     /// <summary>
     /// What <paramref name="rules"/> would do to <paramref name="transaction"/>, without changing it.
     /// </summary>
-    /// <param name="rules">The rules that reach it, which the caller works out: the owner's, and those of anyone
+    /// <param name="rules">The rules that reach it, which the caller works out. The owner's, and those of anyone
     /// allowed to change its account.</param>
     /// <param name="transaction">The transaction to check.</param>
     /// <param name="places">How everyone names places, for rules that look at the place. As the bank does when not
@@ -53,6 +53,7 @@ public static class RuleEvaluator
         // The owner's first, then each other person's. By id after order so rules sharing a position always run the
         // same way
         Guid ownerId = transaction.UserId;
+
         IEnumerable<IGrouping<Guid, Rule>> byPerson = rules
             .Where(static x => x.IsEnabled)
             .GroupBy(static x => x.UserId)
@@ -105,6 +106,7 @@ public static class RuleEvaluator
         }
 
         RuleAction? action = rule.Actions.FirstOrDefault(static x => x.Type == RuleActionType.BelongTo);
+
         if (action?.HouseholdMemberId is not { } memberId)
         {
             return null;
@@ -127,6 +129,7 @@ public static class RuleEvaluator
 
         // Only the owner's own payments are shared with their household, as when splitting by hand
         bool forSomeone = shares.Any(static x => x.HouseholdMemberId is not null);
+
         if (forSomeone && (transaction.Amount >= 0 || rule.UserId != transaction.UserId))
         {
             return null;
@@ -142,6 +145,7 @@ public static class RuleEvaluator
     private static RuleNote? NoteFrom(Rule rule)
     {
         RuleAction? action = rule.Actions.FirstOrDefault(static x => x.Type == RuleActionType.AddNote);
+
         if (action?.Note is not { } text)
         {
             return null;
@@ -163,6 +167,7 @@ public static class RuleEvaluator
         PlaceBook? places = null)
     {
         RuleOutcome outcome = Evaluate(rules, transaction, places);
+
         return transaction.ApplyRules(outcome, decidedAt);
     }
 

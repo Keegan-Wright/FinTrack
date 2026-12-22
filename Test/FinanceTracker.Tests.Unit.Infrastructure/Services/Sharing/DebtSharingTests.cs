@@ -73,17 +73,23 @@ public class DebtSharingTests : InfrastructureTestBase
             Guid samId = Scenario.UserMappings[Sam];
             DateOnly started = Today.AddMonths(-3);
             DomainDebt card = new(samId, "Credit card", "BANK", 600m, started, 0m, 50m);
+
             card.LinkAccount(await context.BankAccounts.SingleAsync(x => x.Id == Account("sam-card"),
                 CancellationToken));
+
             DomainDebt family = new(samId, "Family loan", "Mum", 1_000m, started, 0m, 100m);
             DomainDebt car = new(samId, "Car", "LENDER", 3_000m, started, 0m, 200m);
+
             car.LinkAccount(await context.BankAccounts.SingleAsync(x => x.Id == Account("sam-car"),
                 CancellationToken));
+
             context.Debts.AddRange(card, family, car);
 
             Guid paymentId = Transaction("loan-payment");
+
             BankTransaction payment = await context.BankTransactions.SingleAsync(x => x.Id == paymentId,
                 CancellationToken);
+
             payment.PayDebt(family, samId, DateTime.UtcNow);
             await context.SaveChangesAsync(CancellationToken);
 
@@ -110,10 +116,12 @@ public class DebtSharingTests : InfrastructureTestBase
 
         // Assert
         Debt card = alexs.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((card.Name, card.SharedBy, card.CanChange, card.Owed, card.AccountName))
                 .IsEqualTo(("Credit card", (string?)"Sam Taylor", false, 500m, (string?)"Card"));
+
             await Assert.That(sams.YourItems.Where(static x => x.Kind == SharedItemKind.Debt)
                     .Select(static x => (x.Name, x.FollowsAccount)))
                 .IsEquivalentTo([("Car", (string?)null), ("Credit card", "Card"), ("Family loan", null)]);
@@ -175,8 +183,10 @@ public class DebtSharingTests : InfrastructureTestBase
         {
             await Assert.That((saved.Name, saved.SharedBy, saved.CanChange))
                 .IsEqualTo(("Big card", (string?)"Sam Taylor", true));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() => Debts(Alex)
                 .UpdateDebtAsync(_cardDebtId, Save("Big card", null), CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Debts(Alex).DeleteDebtAsync(_cardDebtId, CancellationToken));
         }
@@ -209,6 +219,7 @@ public class DebtSharingTests : InfrastructureTestBase
         {
             await Assert.That(await Debts(Alex).GetDebtsAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.That((await LoadAsync("alex-coffee")).DebtPayment).IsNull();
         }
     }
@@ -242,12 +253,15 @@ public class DebtSharingTests : InfrastructureTestBase
         await ShareCardAsync(ShareMode.AllowChanges);
         Guid alexHome;
         Guid samHome;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Asset alexs = new(Scenario.UserMappings[Alex], "Alex home", AssetKind.Property, 300_000m,
                 Today.AddMonths(-1), null);
+
             Asset sams = new(Scenario.UserMappings[Sam], "Sam home", AssetKind.Property, 1_000m, Today.AddMonths(-1),
                 null);
+
             context.Assets.AddRange(alexs, sams);
             await context.SaveChangesAsync(CancellationToken);
             alexHome = alexs.Id;
@@ -258,6 +272,7 @@ public class DebtSharingTests : InfrastructureTestBase
         {
             Items = [new ItemShareChoice { Kind = SharedItemKind.Asset, ItemId = samHome, Mode = ShareMode.ReadOnly }]
         }, CancellationToken);
+
         SaveDebt onAlexs = Save("Credit card", Account("sam-card"));
         onAlexs.IsMortgage = true;
         onAlexs.PropertyId = alexHome;
@@ -310,8 +325,10 @@ public class DebtSharingTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[username];
         BankAccount account = await context.BankAccounts.FirstAsync(x => x.UserId == userId, CancellationToken);
+
         BalanceSnapshot balance = new(userId, account.Id, Today, new AccountBalance(assets, assets, DateTime.UtcNow),
             BalanceSnapshotSource.Synced, isStale: false);
+
         context.BalanceSnapshots.Add(balance);
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(userId, Today, [balance]));
         await context.SaveChangesAsync(CancellationToken);
@@ -321,6 +338,7 @@ public class DebtSharingTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

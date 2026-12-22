@@ -37,6 +37,7 @@ public static class DebtText
     public static string Terms(Debt debt)
     {
         List<string> parts = [];
+
         if (!string.IsNullOrWhiteSpace(debt.Lender))
         {
             parts.Add(debt.Lender);
@@ -67,6 +68,7 @@ public static class DebtText
         }
 
         List<string> parts = ["Mortgage"];
+
         if (debt.LoanToValue is { } loanToValue)
         {
             parts.Add($"{Percent(loanToValue.Percent)} loan to value");
@@ -118,6 +120,7 @@ public static class DebtText
     public static string LoanToValue(DebtLoanToValue loanToValue, string? propertyName)
     {
         string value = CurrencyFormatter.Format(loanToValue.PropertyValue);
+
         if (propertyName is null)
         {
             return $"{Percent(loanToValue.Percent)} of the property's {value}";
@@ -179,6 +182,7 @@ public static class DebtText
         }
 
         string payments = months == 1 ? "1 more payment" : $"{months} more payments";
+
         return $"Paid off by {Month(paidOffOn)}, {payments}";
     }
 
@@ -228,6 +232,7 @@ public static class DebtText
         decimal oneOffPayment = 0)
     {
         string paying = $"At {CurrencyFormatter.Format(monthlyPayment)} a month";
+
         if (oneOffPayment > 0)
         {
             paying = $"With {CurrencyFormatter.Format(oneOffPayment)} now and " +
@@ -240,12 +245,14 @@ public static class DebtText
         }
 
         string paidOff = $"{paying} it's paid off by {Month(paidOffOn)}";
+
         if (now.Months is not { } monthsNow)
         {
             return $"{paidOff}, when now it never is";
         }
 
         int sooner = monthsNow - months;
+
         if (sooner <= 0)
         {
             return $"{paidOff}, no sooner than now";
@@ -253,6 +260,7 @@ public static class DebtText
 
         string soonerText = sooner == 1 ? "1 month sooner" : $"{sooner} months sooner";
         decimal saved = (now.Interest ?? 0) - (payingMore.Interest ?? 0);
+
         if (saved <= 0)
         {
             return $"{paidOff}, {soonerText}";
@@ -324,6 +332,7 @@ public static class DebtText
     public static string PickerLabel(Debt debt)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         if (debt.SharedBy is { } sharedBy)
         {
             return $"{debt.Name} · {sharedBy}'s";

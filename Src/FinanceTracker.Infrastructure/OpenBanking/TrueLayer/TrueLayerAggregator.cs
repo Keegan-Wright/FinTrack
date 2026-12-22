@@ -103,7 +103,9 @@ public sealed class TrueLayerAggregator : IBankAggregator
             await _trueLayerApiService.GetProviderInformation(accessToken, cancellationToken);
 
         List<AggregatorConnection> connections = [];
+
         await foreach (ExternalOpenBankingAccountConnection connection in
+
                        (response.Results ?? throw new InvalidOperationException())
                        .WithCancellation(cancellationToken))
         {
@@ -165,6 +167,7 @@ public sealed class TrueLayerAggregator : IBankAggregator
         DateTime? from, CancellationToken cancellationToken)
     {
         ExternalOpenBankingAccountTransactionsResponse response;
+
         if (account.Kind == BankAccountKind.Card)
         {
             response = await _trueLayerApiService.GetCardTransactionsAsync(ExternalIdOf(account), accessToken, from,
@@ -184,6 +187,7 @@ public sealed class TrueLayerAggregator : IBankAggregator
         CancellationToken cancellationToken)
     {
         ExternalOpenBankingAccountTransactionsResponse response;
+
         if (account.Kind == BankAccountKind.Card)
         {
             response = await _trueLayerApiService.GetCardPendingTransactionsAsync(ExternalIdOf(account), accessToken,
@@ -240,6 +244,7 @@ public sealed class TrueLayerAggregator : IBankAggregator
         ExternalOpenBankingAccountTransactionsResponse response, bool isPending, CancellationToken cancellationToken)
     {
         List<TransactionDetails> details = [];
+
         if (response.Results is null)
         {
             return details;

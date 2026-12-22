@@ -87,6 +87,7 @@ public class SignInMethodsTests
     private static IConfiguration Configuration(string? passwordSignIn, bool singleSignOn)
     {
         Dictionary<string, string?> settings = new() { [FinTrackEnvironment.PasswordSignIn] = passwordSignIn };
+
         if (singleSignOn)
         {
             settings[FinTrackEnvironment.OidcAuthority] = "https://auth.example.com";

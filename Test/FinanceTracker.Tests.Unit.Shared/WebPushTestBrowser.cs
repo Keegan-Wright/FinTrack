@@ -58,12 +58,14 @@ public sealed class WebPushTestBrowser : IDisposable
     {
         byte[] publicKey = Base64Url.DecodeFromChars(
             "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4");
+
         ECDiffieHellman key = ECDiffieHellman.Create(new ECParameters
         {
             Curve = ECCurve.NamedCurves.nistP256,
             Q = new ECPoint { X = publicKey[1..33], Y = publicKey[33..] },
             D = Base64Url.DecodeFromChars("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94")
         });
+
         return new WebPushTestBrowser(key, Base64Url.DecodeFromChars("BTBZMqHH6r4Tts7J_aSIgg"));
     }
 
@@ -82,6 +84,7 @@ public sealed class WebPushTestBrowser : IDisposable
         int keyIdLength = body[20];
         byte[] serverPublicKey = body[21..(21 + keyIdLength)];
         byte[] record = body[(21 + keyIdLength)..];
+
         if (record.Length > recordSize)
         {
             throw new CryptographicException("More than one record.");
@@ -92,11 +95,14 @@ public sealed class WebPushTestBrowser : IDisposable
             Curve = ECCurve.NamedCurves.nistP256,
             Q = new ECPoint { X = serverPublicKey[1..33], Y = serverPublicKey[33..] }
         });
+
         byte[] sharedSecret = _key.DeriveRawSecretAgreement(server.PublicKey);
         byte[] keyInfo = [.. Encoding.ASCII.GetBytes("WebPush: info\0"), .. PublicKey, .. serverPublicKey];
         byte[] inputKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, sharedSecret, 32, AuthSecret, keyInfo);
+
         byte[] contentKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, inputKey, 16, salt,
             Encoding.ASCII.GetBytes("Content-Encoding: aes128gcm\0"));
+
         byte[] nonce = HKDF.DeriveKey(HashAlgorithmName.SHA256, inputKey, 12, salt,
             Encoding.ASCII.GetBytes("Content-Encoding: nonce\0"));
 
@@ -106,6 +112,7 @@ public sealed class WebPushTestBrowser : IDisposable
 
         // The message, then the last record's delimiter, then any zero padding
         int end = Array.FindLastIndex(padded, static x => x != 0);
+
         if (end < 0 || padded[end] != 0x02)
         {
             throw new CryptographicException("No last record delimiter.");

@@ -26,6 +26,7 @@ public class PushFlowTests : UiTestBase
         // Headless Chromium says notifications are blocked unless they're granted
         await page.Context.GrantPermissionsAsync(["notifications"]);
         await OpenPushTabAsync(page);
+
         await page.EvaluateAsync("subscription => { window.ftPushSubscribe = async () => subscription; }", new
         {
             endpoint = pushService.Url.ToString(),
@@ -43,6 +44,7 @@ public class PushFlowTests : UiTestBase
         CaughtPost post = await pushService.NextAsync(CancellationToken);
         using JsonDocument message = JsonDocument.Parse(browser.Decrypt(post.Body));
         await Assertions.Expect(page.GetByText("Last push sent")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(message.RootElement.GetProperty("title").GetString()).IsEqualTo("FinTrack");
@@ -77,6 +79,7 @@ public class PushFlowTests : UiTestBase
 
         // Assert, the page carries on loading from the server, the worker has nothing to serve it from
         await GoToAsync(page, "/Notifications/Settings");
+
         using (Assert.Multiple())
         {
             await Assert.That(state).IsEqualTo("activated");

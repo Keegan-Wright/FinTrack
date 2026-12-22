@@ -100,10 +100,11 @@ else
     /// </summary>
     private ApexChartOptions<ForecastChartPoint> CreateOptions()
     {
-        var options = ChartDefaults.Create<ForecastChartPoint>(IsDarkMode);
+        ApexChartOptions<ForecastChartPoint> options = ChartDefaults.Create<ForecastChartPoint>(IsDarkMode);
         options.Colors = [ChartDefaults.MoneyColour(MoneyFlow.Neutral, IsDarkMode)];
         options.Legend = new Legend { Show = false };
         options.Stroke = new Stroke { Width = 2, Curve = Curve.Stepline };
+
         if (ComparePoints is not null)
         {
             string primary = IsDarkMode ? DarkPalette.Primary : LightPalette.Primary;
@@ -113,11 +114,13 @@ else
         }
 
         options.Markers = new Markers { Size = 0 };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(Points.Count, MaxAxisLabels),
             Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
         };
+
         options.Annotations = new Annotations
         {
             Yaxis =
@@ -131,6 +134,7 @@ else
             ],
             Xaxis = PaydayAnnotations()
         };
+
         options.Responsive =
         [
             new Responsive<ForecastChartPoint>
@@ -142,6 +146,7 @@ else
                 }
             }
         ];
+
         return options;
     }
 
@@ -156,6 +161,7 @@ else
         }
 
         string colour = IsDarkMode ? DarkPalette.Primary : LightPalette.Primary;
+
         return
         [
             new AnnotationsXAxis

@@ -23,11 +23,13 @@ public sealed class AiBackupSection(ICurrentUser currentUser,
     public async Task<BackupSectionData> ReadAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         AiUserSetting? setting = await context.UserSettings.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == currentUser.UserId, cancellationToken);
 
 
         List<AiConversation> conversations = [];
+
         foreach (AiConversationSummary summary in
                  await conversationService.GetConversationsAsync(cancellationToken))
         {
@@ -38,6 +40,7 @@ public sealed class AiBackupSection(ICurrentUser currentUser,
         }
 
         AiBackup backup = new(setting?.OptedIn == true, setting?.Model, conversations);
+
         return new BackupSectionData(backup, Records: 1 + conversations.Count);
     }
 }

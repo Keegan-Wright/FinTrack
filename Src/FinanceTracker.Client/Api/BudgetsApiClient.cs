@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Budgets;
@@ -27,7 +26,9 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Budgets}/month/{year}/{month}", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<BudgetMonthOverview>(cancellationToken);
     }
 
@@ -44,7 +45,9 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Budgets}/one-off/status", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<List<OneOffBudgetStatus>>(cancellationToken);
     }
 
@@ -57,6 +60,7 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Budgets}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
 
@@ -65,7 +69,9 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Budgets, budget, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, budget.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
 
@@ -74,7 +80,9 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Budgets}/{id}", budget, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, budget.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Budget>(cancellationToken);
     }
 
@@ -87,7 +95,9 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Budgets}/moves", move,
             ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<BudgetMove>(cancellationToken);
     }
 
@@ -96,6 +106,7 @@ public sealed class BudgetsApiClient : IBudgetsService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Budgets}/moves/{id}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 

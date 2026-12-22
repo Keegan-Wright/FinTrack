@@ -48,6 +48,7 @@ internal static class PaydayAllocationMapper
         IReadOnlyDictionary<Guid, string> accountNames, Allocations.PaydayAllocationMonth? month)
     {
         string? destinationAccountName = null;
+
         if (line.Line.DestinationAccountId is { } accountId)
         {
             destinationAccountName = accountNames.GetValueOrDefault(accountId);

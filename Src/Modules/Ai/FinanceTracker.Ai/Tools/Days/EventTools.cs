@@ -25,6 +25,7 @@ public sealed class EventTools(ICalendarService calendarService, PageLinks pageL
         CancellationToken cancellationToken = default)
     {
         List<EventFound> events = [];
+
         await foreach (CalendarEvent calendarEvent in calendarService.GetEventsAsync(cancellationToken))
         {
             if (calendarEvent.NextOn is null && !includePast)
@@ -41,6 +42,7 @@ public sealed class EventTools(ICalendarService calendarService, PageLinks pageL
             .OrderBy(static x => x.NextOn ?? DateOnly.MaxValue)
             .ThenByDescending(static x => x.Date)
             .ToList();
+
         return new EventList(nextFirst.Take(ToolText.MostRows).ToList(), nextFirst.Count > ToolText.MostRows,
             events.Count == 0 ? ToolText.NoneKept("events") : ToolText.FromPeople,
             pageLinks.For(ToolLinks.Calendar));

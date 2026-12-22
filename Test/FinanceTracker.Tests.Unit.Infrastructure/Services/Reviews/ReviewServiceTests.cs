@@ -44,19 +44,27 @@ public class ReviewServiceTests : InfrastructureTestBase
 
         _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview());
+
         _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInTimePeriodReport>());
+
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SpentInCategoryReport>());
+
         _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<Transaction>());
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
+
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
             .Returns(new NetWorthHistory());
+
         _reportService.GetInflationAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new InflationReport { From = Month(1), To = Month(11) });
     }
@@ -97,6 +105,7 @@ public class ReviewServiceTests : InfrastructureTestBase
 
         // Assert, its whole spending though it started the month before
         ReviewOneOffBudget trip = review.OneOffBudgets.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(trip.Name).IsEqualTo("October trip");
@@ -131,6 +140,7 @@ public class ReviewServiceTests : InfrastructureTestBase
             Category("Groceries", (Month(10), -300m), (Month(9), -300m), (Month(8), -310m), (Month(7), -290m),
                 (Month(6), -300m), (Month(5), -300m), (Month(4), -300m))
         ];
+
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => categories.ToAsyncEnumerable());
 
@@ -160,6 +170,7 @@ public class ReviewServiceTests : InfrastructureTestBase
             await Assert.That(review.Biggest.Select(static x => (x.Description, x.Amount))).IsEquivalentTo(
                 [("Sample Garage", 320m), ("Sample Grocer", 80m), ("Sample Cafe", 12m)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(review.Untagged).IsEqualTo(1);
         }
     }
@@ -199,6 +210,7 @@ public class ReviewServiceTests : InfrastructureTestBase
         {
             await Assert.That(review.Budgets.Select(static x => (x.Name, x.Left)))
                 .IsEquivalentTo([("Groceries", 20m), ("Fun", -35m)]);
+
             await Assert.That(review.BudgetsLeft).IsEqualTo(-15m);
         }
     }
@@ -208,9 +220,11 @@ public class ReviewServiceTests : InfrastructureTestBase
     {
         // Arrange
         Guid goalId = Guid.NewGuid();
+
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>()).Returns(_ =>
             new[] { new SavingsGoal { Id = goalId, Name = "Holiday", Saved = 1300m, Target = 1200m } }
                 .ToAsyncEnumerable());
+
         _savingsGoalsService.GetSavingsGoalHistoryAsync(goalId, Arg.Any<CancellationToken>()).Returns(
         [
             new BalancePoint { Date = new DateOnly(2026, 9, 30), Amount = 1125.5m },
@@ -232,14 +246,17 @@ public class ReviewServiceTests : InfrastructureTestBase
         // Arrange
         Debt loan = Debt("Car loan", owed: 7750m);
         Debt cleared = Debt("Old card", owed: 0m);
+
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { loan, cleared }.ToAsyncEnumerable());
+
         _debtsService.GetDebtAsync(loan.Id, Arg.Any<CancellationToken>()).Returns(new DebtDetail
         {
             Debt = loan,
             Payments = [Payment(250m, new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc)),
                 Payment(250m, new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc))]
         });
+
         _debtsService.GetDebtAsync(cleared.Id, Arg.Any<CancellationToken>()).Returns(new DebtDetail
         {
             Debt = cleared, Payments = [Payment(90m, new DateTime(2026, 6, 15, 9, 0, 0, DateTimeKind.Utc))]
@@ -259,9 +276,11 @@ public class ReviewServiceTests : InfrastructureTestBase
         // Arrange
         Bill streaming = Bill("Streaming", startsOn: new DateOnly(2025, 1, 8),
             priceChanges: [new BillPriceChange { On = new DateOnly(2026, 10, 8), From = 10.99m, To = 12.99m }]);
+
         Bill gym = Bill("Gym", startsOn: new DateOnly(2026, 10, 2));
         Bill phone = Bill("Phone", startsOn: new DateOnly(2024, 3, 1), endedOn: new DateOnly(2026, 10, 20));
         Bill water = Bill("Water", startsOn: new DateOnly(2026, 9, 1));
+
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { streaming, gym, phone, water }.ToAsyncEnumerable());
 
@@ -358,6 +377,7 @@ public class ReviewServiceTests : InfrastructureTestBase
                 }
             ]
         };
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[] { report }.ToAsyncEnumerable());
 
@@ -419,13 +439,17 @@ public class ReviewServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("fuel", "main", Paid(-60m, 2026, 3)))
             .Do(s => s.TransactionScenario.WithTransaction("repair", "main", Paid(-400m, 2026, 9)))
             .Do(s => s.TransactionScenario.WithTransaction("last-year", "main", Paid(-300m, 2025, 12)));
+
         Guid carId;
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Asset car = new(Scenario.UserMappings[Username], "Car", AssetKind.Vehicle, 8_000m,
                 new DateOnly(2025, 1, 1), null);
+
             context.Assets.Add(car);
             List<BankTransaction> transactions = await context.BankTransactions.ToListAsync(CancellationToken);
+
             foreach (BankTransaction transaction in transactions)
             {
                 transaction.PayIntoAsset(car, transaction.UserId, Now, kind: AssetLinkKind.Cost);
@@ -480,6 +504,7 @@ public class ReviewServiceTests : InfrastructureTestBase
                 }
             ]
         };
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[] { report }.ToAsyncEnumerable());
     }

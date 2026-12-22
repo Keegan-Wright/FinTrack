@@ -37,12 +37,14 @@ public class BudgetMoveFlowTests : UiTestBase
         List<string> pageProblems = await AccessibilityProblemsAsync(page);
         List<string> pageTooWide = await WhatScrollsSidewaysAsync(page);
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Undo Fun to Groceries" }).ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Undo", Exact = true })
             .ClickAsync();
 
         // Assert
         await Assertions.Expect(page.GetByText("Fun to Groceries")).ToBeHiddenAsync();
         await Assertions.Expect(CoverButton(page)).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogProblems).IsEmpty();
@@ -59,6 +61,7 @@ public class BudgetMoveFlowTests : UiTestBase
     private async Task SeedAsync(SignedInUser user)
     {
         BudgetMonth month = BudgetMonth.Of(TodayFor(user));
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.ClassificationScenario.WithClassification("food", user.Username, "Food shop"))

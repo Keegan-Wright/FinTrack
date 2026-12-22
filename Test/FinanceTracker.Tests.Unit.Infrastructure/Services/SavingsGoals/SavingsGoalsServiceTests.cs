@@ -84,6 +84,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("holiday", Username, userId =>
                 new DomainSavingsGoal(userId, "Holiday", 0, 0, 1000, null)));
+
         SavingsGoalsService subject = BuildSubject(Username);
 
         // Act
@@ -92,6 +93,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(exception!.Message).IsEqualTo("You already have a savings goal called holiday");
@@ -107,6 +109,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("theirs", OtherUsername, userId =>
                 new DomainSavingsGoal(userId, "Holiday", 0, 0, 1000, null)));
+
         SavingsGoalsService subject = BuildSubject(Username);
 
         // Act
@@ -126,6 +129,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
                 new DomainSavingsGoal(userId, "Holiday", 0, 0, 1000, null)))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("car", Username, userId =>
                 new DomainSavingsGoal(userId, "Car", 0, 0, 1000, null)));
+
         SavingsGoalsService subject = BuildSubject(Username);
         Guid carId = Scenario.SavingsGoalMappings["car"];
 
@@ -162,6 +166,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime goalDate = new(2027, 1, 31, 0, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("holiday", Username, userId =>
                 new DomainSavingsGoal(userId, "Holiday", 250.50m, 75m, 2000m, goalDate)));
@@ -236,7 +241,9 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
             .Do(s => s.CalendarEventScenario.WithEvent("licence", Username, static userId =>
                 new Domain.Calendar.CalendarEvent(userId, "TV licence", new DateOnly(2026, 2, 1),
                     Domain.Calendar.EventRecurrence.Yearly)));
+
         Guid goalId = Scenario.SavingsGoalMappings["insurance"];
+
         await using (FinanceTrackerContext linking = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             DomainSavingsGoal goal = await linking.SavingsGoals.SingleAsync(CancellationToken);
@@ -250,6 +257,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
 
         // Assert, loading checks their integrity tags
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That((await context.Bills.SingleAsync(CancellationToken)).SavingsGoalId).IsNull();
@@ -268,6 +276,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
                 new Domain.Budgeting.Budget(userId, "Trip away", [Scenario.ClassificationMappings["holiday"]], [],
                     new Domain.Budgeting.OneOffBudgetDetails(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14),
                         new DateOnly(2026, 6, 1), 1500m, false))));
+
         await using (FinanceTrackerContext linking = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             DomainSavingsGoal goal = await linking.SavingsGoals.SingleAsync(CancellationToken);
@@ -359,6 +368,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username);
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("their-bank", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "their-bank"));
@@ -379,7 +389,9 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithCustomClassification("paid-in", "car"))
             .Do(s => s.TransactionScenario.WithTransaction("before", "savings", Moved(999m, new DateTime(2026, 1, 2))))
             .Do(s => s.TransactionScenario.WithCustomClassification("before", "car"));
+
         SavingsGoalsService subject = BuildSubject(Username);
+
         await subject.AddSavingsGoalAsync(new SaveSavingsGoal
         {
             Name = "Car",
@@ -411,7 +423,9 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("paid-out", "savings",
                 Moved(-200m, new DateTime(2026, 3, 2))))
             .Do(s => s.TransactionScenario.WithCustomClassification("paid-out", "car"));
+
         SavingsGoalsService subject = BuildSubject(Username);
+
         await subject.AddSavingsGoalAsync(new SaveSavingsGoal
         {
             Name = "Car",
@@ -446,6 +460,7 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
         // Act
         SavingsGoal updated = await subject.UpdateSavingsGoalAsync(goal.Id,
             new SaveSavingsGoal { Name = "Car", Source = SavingsGoalSource.Manual, Saved = 50m }, CancellationToken);
+
         List<SavingsGoalAccount> accounts = await subject.GetSavingsAccountsAsync(CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -485,18 +500,22 @@ public class SavingsGoalsServiceTests : InfrastructureTestBase
         await SeedAccountsAsync(Username);
         Guid savingsId = Scenario.AccountMappings["savings"];
         Guid userId = Scenario.UserMappings[Username];
+
         await Scenario.Do(s => s.SavingsGoalScenario.WithSavingsGoal("car", Username, id =>
         {
             DomainSavingsGoal goal = new(id, "Car", 0, 0, 1000, null);
             goal.TrackAccount(savingsId);
             return goal;
         }));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             context.BalanceSnapshots.Add(new BalanceSnapshot(userId, savingsId, new DateOnly(2026, 3, 13),
                 new AccountBalance(200m, 200m, DateTime.UtcNow), BalanceSnapshotSource.Derived, isStale: false));
+
             context.BalanceSnapshots.Add(new BalanceSnapshot(userId, savingsId, new DateOnly(2026, 3, 14),
                 new AccountBalance(250m, 250m, DateTime.UtcNow), BalanceSnapshotSource.Synced, isStale: false));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 

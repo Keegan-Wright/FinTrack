@@ -1,7 +1,7 @@
 @* The Backups page's link in the admin settings, only when scheduled backups are turned on. Only rendered for admins,
    so only they ask. *@
 @using FinanceTracker.Contracts.Backups
-@implements IDisposable
+@inherits ServiceComponent
 @inject IBackupService BackupService
 
 @if (_enabled)
@@ -11,7 +11,6 @@
 
 @code {
 
-    private readonly CancellationTokenSource _cts = new();
     private bool _enabled;
 
     /// <inheritdoc/>
@@ -19,20 +18,13 @@
     {
         try
         {
-            BackupStatus status = await BackupService.GetStatusAsync(_cts.Token);
+            BackupStatus status = await BackupService.GetStatusAsync(ComponentCancellation);
             _enabled = status.IsEnabled;
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             // The link stays hidden, the page is still there for anyone who knows it
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

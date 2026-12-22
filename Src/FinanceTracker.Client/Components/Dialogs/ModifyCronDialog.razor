@@ -17,7 +17,7 @@
                 </MudItem>
                 <MudItem xs="12" sm="6">
                     <MudTextField @bind-Value="_model.Expression" Label="Cron schedule (UTC)"
-                                  HelperText="Seconds, minutes, hours, day of month, month, day of week, with ? in one day field, e.g. 0 0 */4 * * ?"
+                                  HelperText="@CronHelp"
                                   For="@(() => _model.Expression)"
                                   Validation="@(Validator.ValidateValue(_model, nameof(UpdateCronJob.Expression)))"
                                   Immediate="true"></MudTextField>
@@ -44,6 +44,12 @@
 </DialogBase>
 
 @code {
+    /// <summary>
+    /// How a schedule is written, shown under its field.
+    /// </summary>
+    private const string CronHelp =
+        "Seconds, minutes, hours, day of month, month, day of week, with ? in one day field, e.g. 0 0 */4 * * ?";
+
 
     private MudForm _form = null!;
     private UpdateCronJob _model = null!;
@@ -86,6 +92,7 @@
             RetryIntervals = RetryIntervals,
             IsEnabled = IsEnabled
         };
+
         _retryIntervalsText = string.Join(", ", RetryIntervals ?? []);
     }
 
@@ -107,6 +114,7 @@
     private void SetRetryIntervals(string text)
     {
         _retryIntervalsText = text;
+
         if (TryParseIntervals(text, out int[] intervals))
         {
             _model.RetryIntervals = intervals;
@@ -133,12 +141,14 @@
     private static bool TryParseIntervals(string? text, out int[] intervals)
     {
         intervals = [];
+
         if (string.IsNullOrWhiteSpace(text))
         {
             return true;
         }
 
         List<int> parsed = [];
+
         foreach (string part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (!int.TryParse(part, NumberStyles.None, CultureInfo.CurrentCulture, out int seconds))
@@ -150,6 +160,7 @@
         }
 
         intervals = [.. parsed];
+
         return true;
     }
 
@@ -159,6 +170,7 @@
     private async Task<UpdateCronJob?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid) return null;
 
         return _model;

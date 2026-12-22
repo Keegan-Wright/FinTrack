@@ -1,8 +1,8 @@
 using ContractBillFrequency = FinanceTracker.Contracts.Bills.BillFrequency;
-using DomainBillFrequency = FinanceTracker.Domain.Bills.BillFrequency;
 using ContractScenario = FinanceTracker.Contracts.Forecasting.ForecastScenario;
 using ContractScenarioChange = FinanceTracker.Contracts.Forecasting.ScenarioChange;
 using ContractScenarioChangeKind = FinanceTracker.Contracts.Forecasting.ScenarioChangeKind;
+using DomainBillFrequency = FinanceTracker.Domain.Bills.BillFrequency;
 using DomainScenario = FinanceTracker.Domain.Forecasting.ForecastScenario;
 using DomainScenarioChange = FinanceTracker.Domain.Forecasting.ScenarioChange;
 using DomainScenarioChangeKind = FinanceTracker.Domain.Forecasting.ScenarioChangeKind;
@@ -23,6 +23,7 @@ internal static class ForecastScenarioMapper
         ArgumentNullException.ThrowIfNull(change);
 
         string? name = change.Name?.Trim();
+
         if (string.IsNullOrEmpty(name))
         {
             name = null;

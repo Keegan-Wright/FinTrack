@@ -58,8 +58,10 @@ public class DebtNoticesTests : InfrastructureTestBase
     private async Task<Debt> AddAsync(string name, DateOnly? dealEndsOn, bool isMortgage)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Debt debt = new(Scenario.UserMappings[Username], name, "Lender", 191_000m, new DateOnly(2026, 1, 1), 4m,
             1_000m);
+
         if (isMortgage)
         {
             debt.MakeMortgage(dealEndsOn, null);
@@ -67,6 +69,7 @@ public class DebtNoticesTests : InfrastructureTestBase
 
         context.Debts.Add(debt);
         await context.SaveChangesAsync(CancellationToken);
+
         return debt;
     }
 

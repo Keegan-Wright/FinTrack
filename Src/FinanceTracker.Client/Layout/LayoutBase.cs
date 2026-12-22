@@ -89,6 +89,7 @@ public class LayoutBase : LayoutComponentBase
     {
         _isDarkMode = newValue;
         StateHasChanged();
+
         return Task.CompletedTask;
     }
 

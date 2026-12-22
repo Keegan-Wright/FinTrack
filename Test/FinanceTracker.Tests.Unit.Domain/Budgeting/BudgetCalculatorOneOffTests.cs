@@ -36,6 +36,7 @@ public class BudgetCalculatorOneOffTests
     {
         // Arrange, flights booked in February
         Budget trip = Trip(countsFrom: new DateOnly(2026, 2, 1));
+
         BankTransaction[] transactions =
         [
             Tagged(-400m, new DateOnly(2026, 2, 10), Holiday.Id),

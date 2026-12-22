@@ -98,6 +98,7 @@ public class DocumentApiTests : IntegrationTestBase
             await Assert.ThrowsAsync<NotFoundException>(() => ReadAsync(theirs, added.Id));
             await Assert.ThrowsAsync<NotFoundException>(() => theirs.GetDocumentsAsync(Shop, CancellationToken));
             await Assert.ThrowsAsync<NotFoundException>(() => AddAsync(theirs, "mine.jpg", Jpeg));
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 theirs.DeleteDocumentAsync(added.Id, CancellationToken));
         }
@@ -141,6 +142,7 @@ public class DocumentApiTests : IntegrationTestBase
         await using Stream file = await zip.GetEntry("documents/till.jpg")!.OpenAsync(CancellationToken);
         using MemoryStream copy = new();
         await file.CopyToAsync(copy, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(copy.ToArray()).IsEquivalentTo(Jpeg);
@@ -159,6 +161,7 @@ public class DocumentApiTests : IntegrationTestBase
         // Act
         Document changed = await documents.ChangeDocumentKindAsync(added.Id,
             new ChangeDocumentKind { Kind = DocumentKind.Support }, CancellationToken);
+
         Document read = await documents.GetDocumentAsync(added.Id, CancellationToken);
 
         // Assert
@@ -217,6 +220,7 @@ public class DocumentApiTests : IntegrationTestBase
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
             await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/jpeg");
             await Assert.That(response.Content.Headers.ContentDisposition?.DispositionType).IsEqualTo("attachment");
+
             await Assert.That(response.Headers.TryGetValues("X-Content-Type-Options", out IEnumerable<string>? sniff) &&
                               sniff.Contains("nosniff")).IsTrue();
         }
@@ -237,6 +241,7 @@ public class DocumentApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
+
             await Assert.That(await ApiFor(user).Get<IDocumentsService>().GetDocumentsAsync(Shop, CancellationToken))
                 .IsEmpty();
         }
@@ -247,10 +252,12 @@ public class DocumentApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedShopAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
                 new TransactionDetailsFaker().Generate() with { Amount = -100m, IsPending = false }));
+
         return user;
     }
 
@@ -258,6 +265,7 @@ public class DocumentApiTests : IntegrationTestBase
         DocumentKind kind = DocumentKind.Receipt)
     {
         using MemoryStream stream = new(content);
+
         return await documents.AddDocumentAsync(Shop, kind, fileName, stream, CancellationToken);
     }
 
@@ -265,6 +273,7 @@ public class DocumentApiTests : IntegrationTestBase
     {
         using MemoryStream destination = new();
         await documents.WriteDocumentFileAsync(documentId, destination, CancellationToken);
+
         return destination.ToArray();
     }
 
@@ -272,9 +281,12 @@ public class DocumentApiTests : IntegrationTestBase
     {
         IssuedToken issued = PersonalAccessTokenFormat.Issue();
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         context.PersonalAccessTokens.Add(new PersonalAccessToken(user.UserId, "Placeholder script", issued.LookupId,
             issued.SecretHash, null));
+
         await context.SaveChangesAsync(CancellationToken);
+
         return issued.Token;
     }
 
@@ -288,9 +300,12 @@ public class DocumentApiTests : IntegrationTestBase
         using HttpRequestMessage request = new(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = content;
+
         HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         await response.Content.LoadIntoBufferAsync(CancellationToken);
+
         return response;
     }
 }

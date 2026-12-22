@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Services;
@@ -25,6 +24,7 @@ public sealed class ForecastApiClient : IForecastService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Forecast, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<CashFlowForecast>(cancellationToken);
     }
 
@@ -34,7 +34,9 @@ public sealed class ForecastApiClient : IForecastService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync($"{ApiRoutes.Forecast}/keep-at-least", change,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<CashFlowForecast>(cancellationToken);
     }
 
@@ -43,7 +45,9 @@ public sealed class ForecastApiClient : IForecastService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Forecast}/what-if", whatIf,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<WhatIfResult>(cancellationToken);
     }
 }

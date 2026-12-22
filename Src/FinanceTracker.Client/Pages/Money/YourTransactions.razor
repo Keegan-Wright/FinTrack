@@ -1,0 +1,565 @@
+@page "/Transactions"
+@* Every transaction, filterable, with custom classifications applied from here and whether each is a transfer decided.
+   A grid on larger screens, a compact list with a details dialog on phones. Each loads a page at a time from the
+   server, in the browser only, as a long history is too big to send whole. *@
+@using FinanceTracker.Client.Components.BulkChanges
+@using FinanceTracker.Client.Components.SavedViews
+@using FinanceTracker.Client.Components.Transactions
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.SavedViews
+@using FinanceTracker.Contracts.Transactions
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+@attribute [Authorize]
+@inject ITransactionsService TransactionsService
+@inject IPageLinks PageLinks
+@inject IBillsService BillsService
+@inject IDebtsService DebtsService
+@inject ISavingsGoalsService SavingsGoalsService
+@inject ISavedViewsService SavedViewsService
+@inject IBulkChangesService BulkChangesService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
+@inject IExportsService ExportsService
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Transactions</PageTitle>
+<PageHeader Title="Transactions" Subtitle="@Subtitle">
+    <Actions>
+        <HouseholdViewSwitch/>
+        @if (!_choice.Choosing)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Checklist"
+                       Disabled="@(_totalCount is null or 0)" OnClick="@_choice.Start">Select</MudButton>
+        }
+    </Actions>
+    <FileActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Download"
+                   Disabled="@_loading" OnClick="@ExportAsync">
+            Export CSV
+        </MudButton>
+    </FileActions>
+    <ChildContent>
+        <TransactionFilters @key="@_filtersKey" TransactionTagFilterItems="@Filters.Tags"
+                            AccountFilterItems="@Filters.Accounts"
+                            CategoryFilterItems="@Filters.Categories"
+                            ProviderFilterItems="@Filters.Providers"
+                            TransactionTypeFilterItems="@Filters.Types"
+                            BillFilterItems="@Filters.Bills"
+                            DebtFilterItems="@Filters.Debts"
+                            SavingsGoalFilterItems="@Filters.SavingsGoals"
+                            CurrencyFilterItems="@Filters.Currencies"
+                            Initial="@_filters"
+                            SearchTransactions="@SearchTransactionsAsync">
+            <Start>
+                <SavedTransactionViews @ref="_savedViews" Views="@Views" ViewsChanged="@(views => SavedViews = views)"
+                                       @bind-Current="_currentView" Filters="@_filters" OnOpen="@OpenViewAsync"/>
+            </Start>
+        </TransactionFilters>
+    </ChildContent>
+</PageHeader>
+
+@if (_choice.Choosing)
+{
+    <BulkChangeBar SelectedCount="@_choice.TickedCount" AllMatching="@_choice.AllMatching"
+                   TotalCount="@(_totalCount ?? 0)" SelectAllMatching="@_choice.ChooseAllMatching"
+                   Change="@BulkChangeAsync" Done="@_choice.Stop"/>
+}
+
+<TransactionActions @ref="_actions" OnChanged="@ReplaceAsync">
+    <LoadingFrame Loading="@_loading" Message="Fetching every last penny" MinHeight="320" Cover="false">
+        @* A grid stacks every column into a tall card on a phone, so phones get a compact list instead. Each loads
+           what it shows once it's shown, and the next page as it scrolls towards the end, see TransactionPages *@
+        <MudHidden Breakpoint="Breakpoint.Xs" Invert="true" HiddenChanged="@PhoneListHiddenChanged">
+            <Section>
+                <TransactionList @ref="_list" Load="@LoadListRangeAsync" OnSelect="@ShowDetailsAsync"
+                                 Choosing="@_choice.Choosing" IsChosen="@_choice.IsChosen"
+                                 OnToggle="@_choice.Toggle"/>
+            </Section>
+        </MudHidden>
+
+        <MudHidden Breakpoint="Breakpoint.Xs">
+            <TransactionGrid @ref="_grid" Load="@LoadRangeAsync" TotalCount="@_totalCount"
+                             Choosing="@_choice.Choosing" AllMatching="@_choice.AllMatching"
+                             IsChosen="@_choice.IsChosen" OnToggle="@_choice.Toggle"/>
+        </MudHidden>
+    </LoadingFrame>
+</TransactionActions>
+
+@code {
+
+    /// <summary>
+    /// The row actions, for the details dialog the phone list opens.
+    /// </summary>
+    private TransactionActions? _actions;
+
+    /// <summary>
+    /// The saved views menu, to offer a drafted view.
+    /// </summary>
+    private SavedTransactionViews? _savedViews;
+
+    /// <summary>
+    /// The saved view that's open, null for none.
+    /// </summary>
+    private SavedView? _currentView;
+
+    /// <summary>
+    /// Changed to build the filter bar again when a view opens, as it only reads its filters when it starts.
+    /// </summary>
+    private int _filtersKey;
+
+    /// <summary>
+    /// The grid, once it's shown.
+    /// </summary>
+    private TransactionGrid? _grid;
+
+    /// <summary>
+    /// The phone list, once it's shown.
+    /// </summary>
+    private TransactionList? _list;
+
+    /// <summary>
+    /// What's been fetched for the grid or the phone list, whichever is shown.
+    /// </summary>
+    private readonly TransactionPages _pages = new();
+
+    /// <summary>
+    /// The transactions chosen to change at once.
+    /// </summary>
+    private readonly TransactionChoice _choice = new();
+
+    /// <summary>
+    /// How many transactions match, null until the first page of a search has loaded.
+    /// </summary>
+    private int? _totalCount;
+
+    /// <summary>
+    /// Whether the phone list is shown rather than the grid.
+    /// </summary>
+    private bool _phoneListShown;
+
+    /// <summary>
+    /// What the list was last searched with, so a refresh after a sync shows the same.
+    /// </summary>
+    private ActiveTransactionFilters _filters = ActiveTransactionFilters.None;
+
+    private bool _loading = true;
+    private bool _draftedViewOffered;
+
+    /// <summary>
+    /// The filter bar's options, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public TransactionFilterOptions? FilterOptions { get; set; }
+
+    /// <summary>
+    /// The user's saved views and those shared with them, loaded once.
+    /// </summary>
+    [PersistentState]
+    public List<SavedView>? SavedViews { get; set; }
+
+    /// <summary>
+    /// The view a link to the page opens, e.g. from a view pinned to the dashboard. Its filters come with the link.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "view")]
+    public Guid? ViewId { get; set; }
+
+    /// <summary>
+    /// The name of a view drafted for the user, e.g. by an AI from what they asked for, see
+    /// <see cref="SaveSavedView.DraftNameParameter"/>. Its filters come with the link.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = SaveSavedView.DraftNameParameter)]
+    public string? DraftedViewName { get; set; }
+
+    /// <summary>
+    /// The filter options, none until loaded.
+    /// </summary>
+    private TransactionFilterOptions Filters => FilterOptions ?? TransactionFilterOptions.None;
+
+    /// <summary>
+    /// The saved views, none until loaded.
+    /// </summary>
+    private IReadOnlyList<SavedView> Views => SavedViews ?? [];
+
+    /// <summary>
+    /// How many transactions match.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            if (_totalCount is not { } count)
+            {
+                return "Everything in and out of your accounts";
+            }
+
+            string word = count == 1 ? "transaction" : "transactions";
+
+            return $"{count:n0} {word}";
+        }
+    }
+
+    /// <summary>
+    /// Offers to save a drafted view once the page is ready, with the filters it opened with. Taken out of the
+    /// address first, so going back or reloading doesn't offer it again.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the first render in the browser.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (_draftedViewOffered || string.IsNullOrWhiteSpace(DraftedViewName) || SavedViews is null ||
+            _savedViews is null)
+        {
+            return;
+        }
+
+        _draftedViewOffered = true;
+        string name = DraftedViewName.Trim();
+
+        NavigationManager.NavigateTo(
+            NavigationManager.GetUriWithQueryParameter(SaveSavedView.DraftNameParameter, (string?)null), replace: true);
+
+        await _savedViews.OfferDraftAsync(name);
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        // Before anything's awaited, the filter bar starts with them. Opened without any, the last month rather than
+        // years of history, which the date field's Any time brings back
+        TransactionFilterLink link = TransactionFilterLink.Read(NavigationManager.Uri);
+
+        _filters = link.IsEmpty
+            ? ActiveTransactionFilters.Recent(TimeProvider.GetLocalNow().DateTime)
+            : ActiveTransactionFilters.From(link, TimeProvider.GetLocalNow().DateTime);
+
+        await base.OnInitializedAsync();
+        FilterOptions = await LoadOnceAsync(FilterOptions, "Loading filters", LoadFilterOptionsAsync);
+        SavedViews = await LoadOnceAsync(SavedViews, "Loading views", SavedViewsService.GetSavedViewsAsync);
+
+        // A pinned view on the dashboard opens with its filters, and says which it is
+        _currentView = Views.FirstOrDefault(x => x.Id == ViewId);
+
+        // A link to the page while it's open, e.g. search's "See all", only changes the address
+        PageLinks.FollowedOnPage += OnFollowedOnPage;
+        PageCancellation.Register(() => PageLinks.FollowedOnPage -= OnFollowedOnPage);
+    }
+
+    /// <summary>
+    /// The same filters again, and their options, which a sync can add to, e.g. a new account or category. The filter
+    /// bar keeps what's chosen. Left to a search that's already running, which fetches the latest anyway.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        FilterOptions = await LoadFilterOptionsAsync(PageCancellation);
+        await ReloadAsync(fromStart: false);
+    }
+
+    /// <summary>
+    /// Opens the filters of a link to the page followed while it's open.
+    /// </summary>
+    /// <param name="address">Where the user went.</param>
+    private void OnFollowedOnPage(string address) =>
+        _ = InvokeAsync(() => OpenLinkAsync(address));
+
+    /// <summary>
+    /// Shows the transactions a link to this page filters to, and the saved view it names. Links elsewhere, and
+    /// ones without filters, are left alone.
+    /// </summary>
+    /// <param name="address">Where the user went.</param>
+    private async Task OpenLinkAsync(string address)
+    {
+        string path = NavigationManager.ToBaseRelativePath(address);
+        int end = path.IndexOfAny(['?', '#']);
+
+        if (end >= 0)
+        {
+            path = path[..end];
+        }
+
+        TransactionFilterLink link = TransactionFilterLink.Read(address);
+
+        if (!string.Equals(path, "Transactions", StringComparison.OrdinalIgnoreCase) || link.IsEmpty)
+        {
+            return;
+        }
+
+        // A saved view's link names it, e.g. from search, so the page says which it is
+        Guid? viewId = ViewIdIn(address);
+        _currentView = Views.FirstOrDefault(x => x.Id == viewId);
+        _filtersKey++;
+        await SearchTransactionsAsync(ActiveTransactionFilters.From(link, TimeProvider.GetLocalNow().DateTime));
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The saved view <paramref name="address"/> names with <c>view=</c>, if any.
+    /// </summary>
+    /// <param name="address">A link to the page.</param>
+    private static Guid? ViewIdIn(string address)
+    {
+        string? view = System.Web.HttpUtility.ParseQueryString(new Uri(address).Query)["view"];
+
+        if (Guid.TryParse(view, out Guid id))
+        {
+            return id;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Shows a view's transactions, its dates from today when it keeps to e.g. the last 3 months.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    private async Task OpenViewAsync(SavedView view)
+    {
+        _currentView = view;
+        _filtersKey++;
+        DateTime today = TimeProvider.GetLocalNow().DateTime;
+        await SearchTransactionsAsync(ActiveTransactionFilters.From(TransactionFilterLink.Read(view.Link), today));
+    }
+
+    /// <summary>
+    /// Loads the filter options.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<TransactionFilterOptions> LoadFilterOptionsAsync(CancellationToken cancellationToken) =>
+        TransactionFilterOptions.LoadAsync(TransactionsService, BillsService, DebtsService, SavingsGoalsService,
+            cancellationToken);
+
+    /// <summary>
+    /// Shows the transactions matching <paramref name="filters"/>, from the first page.
+    /// </summary>
+    /// <param name="filters">The filters.</param>
+    private async Task SearchTransactionsAsync(ActiveTransactionFilters filters)
+    {
+        // What was ticked may not match any more, so choosing starts again
+        _choice.Clear();
+        _filters = filters;
+        await ReloadAsync(fromStart: true);
+    }
+
+    /// <summary>
+    /// Loads again whichever of the grid or the phone list is shown, from what the server has now. Neither shown
+    /// yet, it loads itself once it is.
+    /// </summary>
+    /// <param name="fromStart">Whether the grid goes back to its first row, as for new filters, or stays where it's
+    /// scrolled to, as after a sync.</param>
+    private async Task ReloadAsync(bool fromStart)
+    {
+        _pages.Clear();
+        _totalCount = null;
+        await RedrawAsync(fromStart);
+    }
+
+    /// <summary>
+    /// Draws whichever of the grid or the phone list is shown again, from what's fetched.
+    /// </summary>
+    /// <param name="fromStart">Whether the grid goes back to its first row.</param>
+    private async Task RedrawAsync(bool fromStart)
+    {
+        if (_phoneListShown)
+        {
+            if (_list is not null)
+            {
+                await _list.RefreshAsync();
+            }
+
+            return;
+        }
+
+        if (_grid is not null)
+        {
+            await _grid.ReloadAsync(fromStart);
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Swaps a transaction for its new version in what's fetched, and redraws it in the grid or phone list.
+    /// </summary>
+    /// <param name="updated">As it is now.</param>
+    private async Task ReplaceAsync(Transaction updated)
+    {
+        if (_pages.Replace(updated))
+        {
+            await RedrawAsync(fromStart: false);
+        }
+    }
+
+    /// <summary>
+    /// The rows the phone list is about to draw, newest first.
+    /// </summary>
+    /// <param name="start">The first one's position, from 0.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="cancellationToken">Stops the work, e.g. when the list scrolls on first.</param>
+    private Task<TransactionPage> LoadListRangeAsync(int start, int count, CancellationToken cancellationToken) =>
+        LoadRangeAsync(start, count, [], cancellationToken);
+
+    /// <summary>
+    /// Notes whether the phone list is shown rather than the grid, e.g. on a phone or when the window narrows.
+    /// Shown, it loads itself.
+    /// </summary>
+    /// <param name="hidden">Whether it's hidden now.</param>
+    private void PhoneListHiddenChanged(bool hidden) => _phoneListShown = !hidden;
+
+    /// <summary>
+    /// Transactions from a position, from the pages fetched so far or fetching the pages they're on.
+    /// </summary>
+    /// <param name="start">The first one's position, from 0.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="sorts">How they're sorted, newest first when there are none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<TransactionPage> LoadRangeAsync(int start, int count, IReadOnlyList<TransactionSort> sorts,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource both =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, PageCancellation);
+
+        try
+        {
+            return await _pages.RangeAsync(start, count, sorts,
+                (page, token) => FetchPageAsync(page, sorts, token), both.Token);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Virtualize only lets go of a load it no longer needs quietly when it's cancelled with its own token
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page, nothing's drawn
+            return new TransactionPage();
+        }
+    }
+
+    /// <summary>
+    /// One page of the transactions matching the filters, counting how many match. The first of a search covers the
+    /// page while it loads, later ones only their own rows.
+    /// </summary>
+    /// <param name="page">The page, from 0.</param>
+    /// <param name="sorts">How they're sorted, newest first when there are none.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<TransactionPage> FetchPageAsync(int page, IReadOnlyList<TransactionSort> sorts,
+        CancellationToken cancellationToken)
+    {
+        bool first = _pages.IsEmpty;
+
+        if (first)
+        {
+            _loading = true;
+            StateHasChanged();
+        }
+
+        try
+        {
+            TransactionPageRequest request = new()
+            {
+                Filter = _filters.ToRequest(TimeProvider.LocalTimeZone),
+                Page = page,
+                PageSize = TransactionPages.PageSize,
+                Sorts = sorts
+            };
+
+            TransactionPage result = await TransactionsService.GetTransactionPageAsync(request, cancellationToken);
+
+            if (_totalCount != result.TotalCount)
+            {
+                _totalCount = result.TotalCount;
+                StateHasChanged();
+            }
+
+            return result;
+        }
+        finally
+        {
+            // Redrawing the page redraws the grid, so not for each page fetched while it scrolls
+            if (first)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Saves what the filters show as a CSV file.
+    /// </summary>
+    private async Task ExportAsync()
+    {
+        FilterTransactions filter = _filters.ToRequest(TimeProvider.LocalTimeZone);
+
+        await SaveFileAsync(ExportFileNames.Transactions(TimeProvider.GetLocalNow()), "text/csv",
+            "Exporting your transactions",
+            (file, cancellationToken) => ExportsService.WriteTransactionsCsvAsync(filter, file, cancellationToken),
+            "Couldn't export your transactions, try again");
+    }
+
+    /// <summary>
+    /// Shows everything about a transaction in the dialog, from the phone list.
+    /// </summary>
+    /// <param name="transaction">The transaction.</param>
+    private async Task ShowDetailsAsync(Transaction transaction)
+    {
+        if (_actions is not null)
+        {
+            await _actions.ShowDetailsAsync(transaction);
+        }
+    }
+
+    /// <summary>
+    /// Makes one change to every transaction chosen once the user confirms, then shows them again.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private async Task BulkChangeAsync(BulkChange change)
+    {
+        if (_actions is null)
+        {
+            return;
+        }
+
+        ChangeTransactions? asked =
+            await _actions.AskBulkChangeAsync(change, _choice.Count(_totalCount), Filters);
+
+        if (asked is null)
+        {
+            return;
+        }
+
+        ChangeTransactions request = _choice.For(asked, _filters.ToRequest(TimeProvider.LocalTimeZone));
+
+        try
+        {
+            SetLoadingState(true, "Saving");
+            ChangedTransactions changed = await BulkChangesService.ChangeAsync(request, PageCancellation);
+            Snackbar.Add(BulkChangeText.Done(change, changed), Severity.Success);
+            _choice.Stop();
+            await ReloadAsync(fromStart: false);
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That tag, bill or debt can't be used any more, choose another", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't change those, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

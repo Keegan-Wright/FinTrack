@@ -34,10 +34,12 @@ public sealed class JointAccountGapService : ServiceBase<JointAccountGapService>
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         List<Guid> changed = [];
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             Guid userId = UserId;
+
             List<JointAccount> joints = await (
                     from joint in context.JointAccounts
                     join shown in context.BankAccounts on joint.ShownAccountId equals shown.Id
@@ -47,6 +49,7 @@ public sealed class JointAccountGapService : ServiceBase<JointAccountGapService>
                 .ToListAsync(cancellationToken);
 
             DateTime now = _timeProvider.UtcNow;
+
             foreach (JointAccount joint in joints)
             {
                 changed.AddRange(await JointAccountGaps.RefreshAsync(context, joint, now, cancellationToken));

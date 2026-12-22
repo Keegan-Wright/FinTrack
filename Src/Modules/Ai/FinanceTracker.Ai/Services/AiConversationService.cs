@@ -19,6 +19,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
     public async Task<List<AiConversationSummary>> GetConversationsAsync(CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         List<ConversationEntity> conversations = await Own(context).AsNoTracking()
             .OrderByDescending(x => x.UpdatedAt)
             .ToListAsync(cancellationToken);
@@ -30,6 +31,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
     public async Task<AiConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken)
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         ConversationEntity? conversation = await Own(context).AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -66,6 +68,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
         }
 
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
         ConversationEntity? conversation = await Own(context)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -76,6 +79,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
 
         conversation.Title = title;
         await context.SaveChangesAsync(cancellationToken);
+
         return true;
     }
 
@@ -84,6 +88,7 @@ public sealed class AiConversationService(ICurrentUser currentUser,
     {
         await using FinanceTrackerAiContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
         int deleted = await Own(context).Where(x => x.Id == id).ExecuteDeleteAsync(cancellationToken);
+
         return deleted > 0;
     }
 

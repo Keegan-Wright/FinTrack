@@ -1,11 +1,13 @@
 #if DEBUG
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
+using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Client.Layout;
 using FinanceTracker.Client.Pages;
 using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.Notifications;
+using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.Renewals;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
@@ -23,6 +25,9 @@ public class DebugPageTests : ComponentTestBase
     private readonly IImportsService _importsService = Substitute.For<IImportsService>();
     private readonly IRenewalsService _renewalsService = Substitute.For<IRenewalsService>();
     private readonly ApplicationState _applicationState = new();
+    private readonly AppUpdate _appUpdate = new("1.0.0+abc");
+    private readonly INotificationsService _notificationsService = Substitute.For<INotificationsService>();
+    private readonly IOpenBankingService _openBankingService = Substitute.For<IOpenBankingService>();
 
     public DebugPageTests()
     {
@@ -31,6 +36,13 @@ public class DebugPageTests : ComponentTestBase
         Services.AddSingleton(_importsService);
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddSingleton(_renewalsService);
+        Services.AddSingleton(_appUpdate);
+        Services.AddSingleton(_notificationsService);
+        Services.AddSingleton(_openBankingService);
+
+        _openBankingService.GetConnectionsAsync(Arg.Any<CancellationToken>())
+            .Returns(AsyncEnumerable.Empty<BankConnectionSummary>());
+
         _renewalsService.GetRenewalsAsync(Arg.Any<CancellationToken>()).Returns([]);
 
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 2, 12, 0, 0,
@@ -59,8 +71,10 @@ public class DebugPageTests : ComponentTestBase
         // Arrange
         bool copied = false;
         _importsService.When(x => x.CopyHistoryBackAsync(Arg.Any<CancellationToken>())).Do(_ => copied = true);
+
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => copied ? [Copy(120), Copy(30), Import("statement.csv", 12)] : []);
+
         Render<MudSnackbarProvider>();
         IRenderedComponent<DebugPage> cut = RenderPage();
 
@@ -166,6 +180,110 @@ public class DebugPageTests : ComponentTestBase
         To = new DateOnly(2026, 5, 31),
         TransactionCount = transactions
     };
+
+    [Test]
+    public async Task Render_SaysWhatTheAppIsRunning()
+    {
+        // Act
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains(AppVersion.Full);
+            await Assert.That(cut.Markup).Contains("WebAssembly, interactive");
+            await Assert.That(cut.Markup).Contains("The same build as the server");
+        }
+    }
+
+    [Test]
+    public async Task ShowUpdateBanner_SaysAnUpdateIsAvailable()
+    {
+        // Arrange
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Act
+        await Button(cut, "Show the update banner").ClickAsync(new());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(_appUpdate.Available).IsTrue();
+            await Assert.That(Button(cut, "Show the update banner").HasAttribute("disabled")).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task RenewBanner_ShownThenPutBack_KeepsTheRealCount()
+    {
+        // Arrange
+        _applicationState.ConnectionsToRenew = 0;
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Act
+        await Button(cut, "Show the renew banner").ClickAsync(new());
+        int shown = _applicationState.ConnectionsToRenew;
+        await Button(cut, "Put the renew banner back").ClickAsync(new());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(shown).IsEqualTo(2);
+            await Assert.That(_applicationState.ConnectionsToRenew).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task SendOne_SendsTheChosenKindAndSaysHowManyWent()
+    {
+        // Arrange
+        _notificationsService.SendTestNotificationsAsync(Arg.Any<NotificationKind?>(), Arg.Any<CancellationToken>())
+            .Returns(1);
+
+        IRenderedComponent<MudSnackbarProvider> snackbar = Render<MudSnackbarProvider>();
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Act
+        await Button(cut, "Send one").ClickAsync(new());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notificationsService.Received(1)
+                .SendTestNotificationsAsync(NotificationKindText.All[0], Arg.Any<CancellationToken>());
+
+            await Assert.That(snackbar.Markup).Contains("1 test notification sent");
+        }
+    }
+
+    [Test]
+    public async Task SendOneOfEach_NoneWanted_SaysNothingWasSent()
+    {
+        // Arrange
+        IRenderedComponent<MudSnackbarProvider> snackbar = Render<MudSnackbarProvider>();
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Act
+        await Button(cut, "Send one of each").ClickAsync(new());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await _notificationsService.Received(1).SendTestNotificationsAsync(null, Arg.Any<CancellationToken>());
+            await Assert.That(snackbar.Markup).Contains("Nothing sent, that kind is turned off everywhere");
+        }
+    }
+
+    [Test]
+    public async Task Render_NoConnections_SaysSo()
+    {
+        // Act
+        IRenderedComponent<DebugPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.Markup.Contains("You have no bank connections.", StringComparison.Ordinal));
+        await Assert.That(cut.Markup).DoesNotContain("Loading your connections.");
+    }
 
     private IRenderedComponent<DebugPage> RenderPage() =>
         Render<DebugPage>(p => p.AddCascadingValue(_applicationState));

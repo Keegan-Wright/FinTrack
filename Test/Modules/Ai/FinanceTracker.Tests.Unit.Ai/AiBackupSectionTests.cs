@@ -19,6 +19,7 @@ public class AiBackupSectionTests : AiServiceTestBase
             {
                 UserId = CurrentUser.UserId, OptedIn = true, Model = "qwen3:8b"
             });
+
             context.UserSettings.Add(new AiUserSetting { UserId = Guid.NewGuid(), Model = "someone-elses" });
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -30,6 +31,7 @@ public class AiBackupSectionTests : AiServiceTestBase
 
         // Assert
         AiBackup backup = (AiBackup)data.Data;
+
         using (Assert.Multiple())
         {
             await Assert.That(backup.OptedIn).IsTrue();
@@ -47,6 +49,7 @@ public class AiBackupSectionTests : AiServiceTestBase
 
         // Assert
         AiBackup backup = (AiBackup)data.Data;
+
         using (Assert.Multiple())
         {
             await Assert.That(backup.OptedIn).IsFalse();
@@ -61,11 +64,15 @@ public class AiBackupSectionTests : AiServiceTestBase
         // Arrange
         ConversationService conversationService = new(CurrentUser, ContextFactory, TimeProvider.System);
         Guid me = CurrentUser.UserId;
+
         await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Mine?"), think: false,
             CancellationToken);
+
         CurrentUser.UserId = Guid.NewGuid();
+
         await conversationService.SaveQuestionAsync(null, new ChatMessage(ChatRole.User, "Theirs?"), think: false,
             CancellationToken);
+
         CurrentUser.UserId = me;
 
         // Act
@@ -73,6 +80,7 @@ public class AiBackupSectionTests : AiServiceTestBase
 
         // Assert
         AiConversation conversation = ((AiBackup)data.Data).Conversations.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(conversation.Exchanges.Single().Question).IsEqualTo("Mine?");

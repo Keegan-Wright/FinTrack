@@ -19,8 +19,10 @@ public class DayToolsTests : AiToolTestBase
     {
         Services.AddSingleton(_calendarService);
         Services.AddSingleton(_transactionsService);
+
         _calendarService.GetMonthItemsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<CalendarItems>());
+
         _calendarService.GetMonthItemsAsync(5, 2026, Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new CalendarItems
@@ -45,6 +47,7 @@ public class DayToolsTests : AiToolTestBase
                 Bills = [new CalendarBillItem { Name = "The day before", Amount = 1m, State = BillState.Paid }]
             }
         }.ToAsyncEnumerable());
+
         _transactionsService.GetAllTransactionsAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(_ => new[] { Transfer() }.ToAsyncEnumerable());
     }
@@ -60,10 +63,13 @@ public class DayToolsTests : AiToolTestBase
         {
             await Assert.That(Items(days)).IsEqualTo(
                 "Bill Gym,Event Birthday,SavingsGoal Holiday,Debt Car loan,Transaction To savings");
+
             JsonElement transfer = days.GetProperty("items")[4];
             await Assert.That(transfer.GetProperty("amount").GetDecimal()).IsEqualTo(-100m);
+
             await Assert.That(transfer.GetProperty("details").GetString())
                 .IsEqualTo("Transfer, not income or spending. Pending. Tagged Savings");
+
             await Assert.That(days.GetProperty("note").GetString()).Contains("never add the two");
         }
     }
@@ -77,6 +83,7 @@ public class DayToolsTests : AiToolTestBase
         // Assert
         _calendarService.Received(1).GetMonthItemsAsync(5, 2026, Arg.Any<CancellationToken>());
         _calendarService.Received(1).GetMonthItemsAsync(6, 2026, Arg.Any<CancellationToken>());
+
         _transactionsService.Received(1).GetAllTransactionsAsync(
             Arg.Is<FilterTransactions>(x => x.FromDate == Day && x.ToDate == Day.AddDays(3).AddTicks(-1)),
             Arg.Any<CancellationToken>());

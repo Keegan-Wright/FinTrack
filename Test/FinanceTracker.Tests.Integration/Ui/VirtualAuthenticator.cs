@@ -19,6 +19,7 @@ public static class VirtualAuthenticator
     public static async Task AddToAsync(IPage page, bool offerInUsernameField = false)
     {
         ArgumentNullException.ThrowIfNull(page);
+
         if (!offerInUsernameField)
         {
             await page.AddInitScriptAsync(
@@ -27,6 +28,7 @@ public static class VirtualAuthenticator
 
         ICDPSession session = await page.Context.NewCDPSessionAsync(page);
         await session.SendAsync("WebAuthn.enable");
+
         await session.SendAsync("WebAuthn.addVirtualAuthenticator", new Dictionary<string, object>
         {
             ["options"] = new Dictionary<string, object>

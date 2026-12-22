@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Notifications;
-using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.Notifications;
 
@@ -24,6 +23,7 @@ internal sealed class RecordingNotifier : INotifier
         CancellationToken cancellationToken)
     {
         _raised.Add((_currentUser.UserId, kind, title));
+
         return Task.FromResult(true);
     }
 

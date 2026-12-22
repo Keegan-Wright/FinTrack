@@ -49,12 +49,14 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         decimal expectedAmount, DateOnly startsOn, BillSource source, Guid? sourceId = null) : base(userId)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
+
         if (!Enum.IsDefined(source))
         {
             throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown bill source.");
         }
 
         bool fromSync = source is BillSource.StandingOrder or BillSource.DirectDebit;
+
         if (fromSync != sourceId is not null)
         {
             throw new ArgumentException("Only a bill from a standing order or direct debit links to its source.",
@@ -274,6 +276,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         _amounts.RemoveAll(x => x.From >= from);
         _amounts.Add(new BillAmount(from, amount));
         _amounts.Sort(static (left, right) => left.From.CompareTo(right.From));
+
         return true;
     }
 
@@ -284,6 +287,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public decimal ExpectedOn(DateOnly due)
     {
         BillAmount? amount = _amounts.LastOrDefault(x => x.From <= due);
+
         return (amount ?? _amounts[0]).Amount;
     }
 
@@ -296,6 +300,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public bool IsExpected(decimal paid, DateOnly due)
     {
         decimal expected = ExpectedOn(due);
+
         return Math.Abs(paid - expected) <= expected * TolerancePercent / 100;
     }
 
@@ -316,12 +321,14 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         decimal before = ExpectedOn(latest.Due);
+
         if (!ChangeAmount(latest.Paid, latest.Due.AddDays(1)))
         {
             return false;
         }
 
         RecordPriceChange(new BillPriceChange(latest.PaidOn ?? latest.Due, before, latest.Paid, false));
+
         return true;
     }
 
@@ -335,6 +342,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public bool FollowBankAmount(decimal amount, DateOnly from)
     {
         decimal before = ExpectedOn(from);
+
         if (!ChangeAmount(amount, from))
         {
             return false;
@@ -357,6 +365,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public bool RebuildPriceHistory(IEnumerable<BillPriceChange> changes)
     {
         ArgumentNullException.ThrowIfNull(changes);
+
         if (PriceHistoryRebuilt)
         {
             return false;
@@ -368,6 +377,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         PriceHistoryRebuilt = true;
+
         return true;
     }
 
@@ -384,9 +394,11 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         ArgumentNullException.ThrowIfNull(periods);
 
         bool forgot = false;
+
         foreach (BillPriceChange change in _priceChanges.ToList())
         {
             BillPeriod? period = periods.FirstOrDefault(x => x.PaidOn == change.On);
+
             if (period is null || IsSamePrice(period.Paid, change.To))
             {
                 continue;
@@ -409,12 +421,14 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     private void UndoAmount(BillPriceChange change, DateOnly from)
     {
         int index = _amounts.FindIndex(x => x.From == from && x.Amount == change.To);
+
         if (index < 0)
         {
             return;
         }
 
         _amounts[index] = _amounts[index] with { Amount = change.From };
+
         for (int later = _amounts.Count - 1; later > 0; later--)
         {
             if (_amounts[later].Amount == _amounts[later - 1].Amount)
@@ -460,6 +474,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public void LinkSavingsGoal(SavingsGoal goal, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         if (goal.UserId != UserId)
         {
             throw new DomainRuleException("A bill can only save in its owner's own goals.");
@@ -493,6 +508,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         AssetId = null;
+
         return true;
     }
 
@@ -507,6 +523,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     public bool AimGoal(SavingsGoal goal, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         if (goal.Id != SavingsGoalId)
         {
             throw new DomainRuleException("Only the bill's own goal can be aimed at it.");
@@ -519,12 +536,14 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
 
         decimal amount = ExpectedOn(next);
         DateTime by = next.ToDateTime(TimeOnly.MinValue);
+
         if (goal.Target == amount && goal.TargetDate == by)
         {
             return false;
         }
 
         goal.SetTarget(amount, by);
+
         return true;
     }
 
@@ -541,6 +560,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         EndedOn = on;
+
         return true;
     }
 
@@ -560,6 +580,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
 
         EndedOn ??= on;
         EndedByUser = true;
+
         return true;
     }
 
@@ -575,6 +596,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         EndedOn = null;
+
         return true;
     }
 
@@ -591,6 +613,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
 
         EndedOn = null;
         EndedByUser = false;
+
         return true;
     }
 
@@ -605,6 +628,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         for (int index = IndexOnOrBefore(from); DueAt(index) <= to; index++)
         {
             DateOnly due = DueAt(index);
+
             if (due >= from && due >= StartsOn && (EndedOn is null || due <= EndedOn))
             {
                 yield return due;
@@ -641,6 +665,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         DateOnly after = DueAt(index + 1);
 
         DateOnly nearest = before;
+
         if (after.DayNumber - day.DayNumber < day.DayNumber - before.DayNumber)
         {
             nearest = after;
@@ -652,6 +677,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
         }
 
         DateOnly first = FirstDue();
+
         if (first.DayNumber - day.DayNumber <= BillMatcher.WindowDays)
         {
             return first;
@@ -667,6 +693,7 @@ public sealed class Bill : AggregateRoot, IBelongsToHouseholdMember
     private DateOnly FirstDue()
     {
         int index = IndexOnOrBefore(StartsOn);
+
         if (DueAt(index) < StartsOn)
         {
             index++;

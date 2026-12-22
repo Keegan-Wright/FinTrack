@@ -28,6 +28,7 @@ public class UpcomingPaymentsTests : ComponentTestBase
 
         // Assert
         List<string> rows = cut.FindAll(".ft-list__row").Select(static x => x.TextContent).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(rows[0]).Contains("late");

@@ -22,6 +22,7 @@ public sealed class PageLinks(NavigationManager navigationManager) : IPageLinks
         Uri from = new(navigationManager.Uri);
         Uri to = navigationManager.ToAbsoluteUri(href);
         navigationManager.NavigateTo(href);
+
         if (SamePage(from, to))
         {
             FollowedOnPage?.Invoke(to.AbsoluteUri);

@@ -47,6 +47,7 @@ public static class BillText
     {
         ArgumentNullException.ThrowIfNull(bill);
         string summary = $"{bill.AccountName} · {FrequencyName(bill.Frequency)} · {SourceName(bill.Source)}";
+
         if (bill.AssetName is { } assetName)
         {
             return $"{summary} · Running cost of {assetName}";
@@ -62,6 +63,7 @@ public static class BillText
     public static string? YearlyCost(Bill bill)
     {
         ArgumentNullException.ThrowIfNull(bill);
+
         if (bill.Frequency == BillFrequency.Yearly || bill.YearlyCost <= 0)
         {
             return null;
@@ -84,6 +86,7 @@ public static class BillText
     {
         ArgumentNullException.ThrowIfNull(change);
         string month = change.On.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+
         return $"{CurrencyFormatter.Format(change.From)} → {CurrencyFormatter.Format(change.To)}, {month}";
     }
 
@@ -95,6 +98,7 @@ public static class BillText
     public static string Reason(TransactionBill bill)
     {
         ArgumentNullException.ThrowIfNull(bill);
+
         return bill.DecidedBy switch
         {
             TransferDecidedBy.User => $"Chosen by {Who(bill.OwnerName)}",
@@ -132,6 +136,7 @@ public static class BillText
     {
         string label = $"{bill.Name} · {bill.AccountName} · {CurrencyFormatter.Format(bill.ExpectedAmount)} " +
                        FrequencyName(bill.Frequency).ToLowerInvariant();
+
         if (bill.SharedBy is { } sharedBy)
         {
             label = $"{label} · {sharedBy}'s";
@@ -153,6 +158,7 @@ public static class BillText
     public static string Day(DateOnly day, DateOnly today)
     {
         string format = day.Year == today.Year ? "d MMM" : "d MMM yyyy";
+
         return day.ToString(format, CultureInfo.CurrentCulture);
     }
 
@@ -194,6 +200,7 @@ public static class BillText
     public static string PeriodLabel(BillPeriod period, DateOnly today)
     {
         string due = Day(period.Due, today);
+
         return period.State switch
         {
             BillState.Paid => $"Paid {Day(period.PaidOn ?? period.Due, today)}",

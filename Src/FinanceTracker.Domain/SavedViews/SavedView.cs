@@ -55,6 +55,7 @@ public sealed class SavedView : AggregateRoot
     public void Rename(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
         if (name.Length > MaxNameLength)
         {
             throw new ArgumentException($"Keep the name to {MaxNameLength} characters.", nameof(name));
@@ -71,6 +72,7 @@ public sealed class SavedView : AggregateRoot
     public void ChangeLink(string link)
     {
         ArgumentNullException.ThrowIfNull(link);
+
         if (link.Length > MaxLinkLength)
         {
             throw new ArgumentException($"Keep the filters to {MaxLinkLength} characters.", nameof(link));

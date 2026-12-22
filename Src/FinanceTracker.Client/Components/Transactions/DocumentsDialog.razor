@@ -2,6 +2,7 @@
    e.g. a policy schedule. Photos are shown small and tapped to see them whole, PDFs and HEIC photos downloaded.
    Whoever can change the transaction or renewal adds them, each saved as soon as it's picked, says what each is, and
    deletes them. *@
+@inherits ServiceComponent
 @implements IAsyncDisposable
 @using FinanceTracker.Client.Common.Extensions
 @using FinanceTracker.Contracts
@@ -127,7 +128,6 @@
 
 @code {
 
-    private readonly CancellationTokenSource _cts = new();
 
     // Addresses the photos are shown from, by document, let go of when the dialog closes
     private readonly Dictionary<Guid, string> _previews = [];
@@ -231,6 +231,7 @@
         {
             _documents = [];
             Snackbar.Add("Couldn't get the documents, try again", Severity.Error);
+
             return;
         }
 
@@ -254,13 +255,15 @@
         if (file.Size > FileUploads.MaxSize)
         {
             Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+
             return;
         }
 
         _working = "Adding it";
+
         try
         {
-            await using Stream content = file.OpenReadStream(FileUploads.MaxSize, _cts.Token);
+            await using Stream content = file.OpenReadStream(FileUploads.MaxSize, ComponentCancellation);
             Document added = await KeepAsync(file.Name, content);
             _documents?.Add(added);
             await PreviewAsync(added);
@@ -296,10 +299,10 @@
     {
         if (Transaction is null)
         {
-            return DocumentsService.GetRenewalDocumentsAsync(Renewal!.Id, _cts.Token);
+            return DocumentsService.GetRenewalDocumentsAsync(Renewal!.Id, ComponentCancellation);
         }
 
-        return DocumentsService.GetDocumentsAsync(Transaction.TransactionId, _cts.Token);
+        return DocumentsService.GetDocumentsAsync(Transaction.TransactionId, ComponentCancellation);
     }
 
     /// <summary>
@@ -311,10 +314,10 @@
     {
         if (Transaction is null)
         {
-            return DocumentsService.AddRenewalDocumentAsync(Renewal!.Id, _kind, fileName, content, _cts.Token);
+            return DocumentsService.AddRenewalDocumentAsync(Renewal!.Id, _kind, fileName, content, ComponentCancellation);
         }
 
-        return DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, fileName, content, _cts.Token);
+        return DocumentsService.AddDocumentAsync(Transaction.TransactionId, _kind, fileName, content, ComponentCancellation);
     }
 
     /// <summary>
@@ -325,11 +328,14 @@
     private async Task ChangeKindAsync(Document document, DocumentKind kind)
     {
         _working = "Saving";
+
         try
         {
             Document changed = await DocumentsService.ChangeDocumentKindAsync(document.Id,
-                new ChangeDocumentKind { Kind = kind }, _cts.Token);
+                new ChangeDocumentKind { Kind = kind }, ComponentCancellation);
+
             int index = _documents?.IndexOf(document) ?? -1;
+
             if (index >= 0)
             {
                 _documents![index] = changed;
@@ -363,15 +369,17 @@
     {
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {document.FileName}?",
             "The file is deleted for good.", yesText: "Delete", cancelText: "Cancel");
+
         if (confirmed != true)
         {
             return;
         }
 
         _working = "Deleting it";
+
         try
         {
-            await DocumentsService.DeleteDocumentAsync(document.Id, _cts.Token);
+            await DocumentsService.DeleteDocumentAsync(document.Id, ComponentCancellation);
             _documents?.Remove(document);
             await ForgetPreviewAsync(document.Id);
             Snackbar.Add("Document deleted", Severity.Success);
@@ -402,12 +410,14 @@
     private async Task DownloadAsync(Document document)
     {
         _working = "Getting it";
+
         try
         {
             using MemoryStream content = new();
-            await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
+            await DocumentsService.WriteDocumentFileAsync(document.Id, content, ComponentCancellation);
             content.Position = 0;
-            if (!await JsRuntime.SaveFileAsync(document.FileName, document.ContentType, content, _cts.Token))
+
+            if (!await JsRuntime.SaveFileAsync(document.FileName, document.ContentType, content, ComponentCancellation))
             {
                 Snackbar.Add("Your browser didn't save the file", Severity.Warning);
             }
@@ -435,6 +445,7 @@
         if (_expanded == document.Id)
         {
             _expanded = null;
+
             return;
         }
 
@@ -455,9 +466,10 @@
         try
         {
             using MemoryStream content = new();
-            await DocumentsService.WriteDocumentFileAsync(document.Id, content, _cts.Token);
+            await DocumentsService.WriteDocumentFileAsync(document.Id, content, ComponentCancellation);
             content.Position = 0;
-            if (await JsRuntime.CreateObjectUrlAsync(document.ContentType, content, _cts.Token) is { } url)
+
+            if (await JsRuntime.CreateObjectUrlAsync(document.ContentType, content, ComponentCancellation) is { } url)
             {
                 _previews[document.Id] = url;
             }
@@ -483,8 +495,8 @@
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
-        await _cts.CancelAsync();
-        _cts.Dispose();
+        Dispose();
+
         foreach (string url in _previews.Values)
         {
             await JsRuntime.RevokeObjectUrlAsync(url);

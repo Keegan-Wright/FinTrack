@@ -14,6 +14,7 @@ using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PaydayAllocations;
+using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SettleUp;
@@ -59,6 +60,7 @@ public class McpIsolationTests : McpTestBase
             ["firstTo"] = "2026-05-31",
             ["secondFrom"] = "2026-06-01",
             ["secondTo"] = "2026-06-15"
+
         },
         ["get_bills"] = new() { ["year"] = 2026, ["month"] = 6 },
         ["get_budgets"] = new() { ["year"] = 2026, ["month"] = 6 },
@@ -123,12 +125,14 @@ public class McpIsolationTests : McpTestBase
                 {
                     await Assert.That(IsOf(anns[tool], AnnsMark, AnnsAmount)).IsTrue()
                         .Because($"{tool} should give Ann's own, it gave {anns[tool]}");
+
                     await Assert.That(IsOf(bobs[tool], BobsMark, BobsAmount)).IsTrue()
                         .Because($"{tool} should give Bob's own, it gave {bobs[tool]}");
                 }
 
                 await Assert.That(IsOf(anns[tool], BobsMark, BobsAmount)).IsFalse()
                     .Because($"{tool} gave Ann what's Bob's, {anns[tool]}");
+
                 await Assert.That(IsOf(bobs[tool], AnnsMark, AnnsAmount)).IsFalse()
                     .Because($"{tool} gave Bob what's Ann's, {bobs[tool]}");
             }
@@ -142,6 +146,7 @@ public class McpIsolationTests : McpTestBase
         object accounts = new[] { Scenario.AccountMappings[$"{AnnsMark} account"] };
         object banks = new[] { $"{AnnsMark} bank" };
         object tags = new[] { $"{AnnsMark} tag" };
+
         List<(string Tool, Dictionary<string, object?> Arguments)> calls =
         [
             ("get_totals", new() { ["accountIds"] = accounts }),
@@ -166,8 +171,10 @@ public class McpIsolationTests : McpTestBase
             {
                 string text = await CallAsync(_asBob, tool, arguments);
                 JsonElement refusal = JsonSerializer.Deserialize<JsonElement>(text);
+
                 await Assert.That(refusal.TryGetProperty("problem", out _)).IsTrue()
                     .Because($"{tool} should be refused, it gave {text}");
+
                 await Assert.That(text).DoesNotContain(Written(AnnsAmount));
             }
         }
@@ -185,6 +192,7 @@ public class McpIsolationTests : McpTestBase
         {
             await Assert.That(JsonSerializer.Deserialize<JsonElement>(found).GetProperty("transactions")
                 .GetArrayLength()).IsEqualTo(0);
+
             await Assert.That(JsonSerializer.Deserialize<JsonElement>(totals).GetProperty("transactions").GetInt32())
                 .IsEqualTo(0);
         }
@@ -196,10 +204,12 @@ public class McpIsolationTests : McpTestBase
         // Arrange, signed in as Ann in the browser, with Bob's token
         string cookies = string.Join("; ", _ann.Client.Cookies.GetCookies(App.WebBaseAddress)
             .Select(static x => $"{x.Name}={x.Value}"));
+
         using HttpRequestMessage request = new(HttpMethod.Post, McpPath);
         request.Headers.Authorization = new("Bearer", await TokenForAsync(_bob, Domain.Identity.TokenScope.Ai));
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.Accept.ParseAdd("text/event-stream");
+
         request.Content = System.Net.Http.Json.JsonContent.Create(new
         {
             jsonrpc = "2.0",
@@ -211,6 +221,7 @@ public class McpIsolationTests : McpTestBase
         // Act, the client sends Ann's cookies
         using HttpResponseMessage response =
             await _ann.Client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         string body = await response.Content.ReadAsStringAsync(CancellationToken);
 
         // Assert
@@ -227,6 +238,7 @@ public class McpIsolationTests : McpTestBase
     {
         // Act, interleaved
         List<Task<(string Own, string Other, string Text)>> calls = [];
+
         for (int i = 0; i < 25; i++)
         {
             calls.Add(AsAsync(_asAnn, AnnsMark, BobsMark));
@@ -251,6 +263,7 @@ public class McpIsolationTests : McpTestBase
     private async Task<Dictionary<string, string>> CallEveryToolAsync(McpClient client)
     {
         Dictionary<string, string> answers = [];
+
         foreach (McpClientTool tool in await client.ListToolsAsync(cancellationToken: CancellationToken))
         {
             answers[tool.Name] = await CallAsync(client, tool.Name, Needed.GetValueOrDefault(tool.Name, []));
@@ -264,6 +277,7 @@ public class McpIsolationTests : McpTestBase
         CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: CancellationToken);
         string text = string.Concat(result.Content.OfType<TextContentBlock>().Select(static x => x.Text));
         await Assert.That(result.IsError).IsNotEqualTo(true).Because($"{tool} answered {text}");
+
         return text;
     }
 
@@ -287,6 +301,7 @@ public class McpIsolationTests : McpTestBase
     private async Task SeedAsync(SignedInUser user, string mark, decimal amount)
     {
         string account = $"{mark} account";
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection($"{mark} bank", user.Username, userId =>
                 new BankConnection(userId, $"ob-{mark}", $"{mark} bank", "code", ["accounts"], [1], Now.UtcDateTime,
                     Now.UtcDateTime.AddDays(80))))
@@ -334,10 +349,13 @@ public class McpIsolationTests : McpTestBase
             }));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         BalanceSnapshot snapshot = new(user.UserId, Scenario.AccountMappings[account], Today.AddDays(-1),
             new AccountBalance(amount, amount, Now.UtcDateTime), BalanceSnapshotSource.Synced, isStale: false);
+
         context.BalanceSnapshots.Add(snapshot);
         context.Assets.Add(new Asset(user.UserId, $"{mark} car", AssetKind.Vehicle, amount, Today.AddDays(-30), null));
+        context.Renewals.Add(new Renewal(user.UserId, $"{mark} insurance", RenewalKind.Insurance, Today.AddDays(30)));
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user.UserId, Today.AddDays(-1), [snapshot]));
 
         // A birth month, so the projection runs and names the user's debt paid off on the way
@@ -347,27 +365,34 @@ public class McpIsolationTests : McpTestBase
 
         PaydayAllocation allocation = new(user.UserId, Scenario.AccountMappings[account], AllocationBasis.FixedAmount,
             amount);
+
         allocation.ReplaceLines(
         [
             new AllocationLine(Guid.Empty, AllocationLineKind.Elsewhere, TargetId: null, Name: $"{mark} pension",
                 AllocationDestination.OffFinTrack, DestinationAccountId: null, AllocationAmount.Fixed, Value: 10m,
                 FullLimit: false)
         ]);
+
         context.PaydayAllocations.Add(allocation);
 
         // Descriptions are encrypted, so the payment is picked out once read
         Guid accountId = Scenario.AccountMappings[account];
+
         List<BankTransaction> payments = await context.BankTransactions.Where(x => x.AccountId == accountId)
             .ToListAsync(CancellationToken);
+
         BankTransaction shop = payments.Single(x => x.Description == $"{mark} shop");
+
         context.ExpectedMoney.Add(new ExpectedMoney(user.UserId, shop, Today.AddDays(-5), 20m, $"{mark} friend",
             Today.AddDays(10)));
 
         // Someone in the household who owes them a share of the shop
         HouseholdMember partner = new(user.UserId, mark, "Partner", monthlyIncome: null);
         context.HouseholdMembers.Add(partner);
+
         context.Settlements.Add(new Settlement(user.UserId, partner.Id, SettlementDirection.TheyPaid, 5m,
             Today.AddDays(-1), transactionId: null, note: $"{mark} cash", automatic: false));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 }

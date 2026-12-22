@@ -131,6 +131,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         // Assert
         HouseholdMember stored = (await subject.GetHouseholdMembersAsync(CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(updated.FirstName).IsEqualTo("Janet");
@@ -157,6 +158,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(exception!.Message).IsEqualTo("You already have a person called jane DOE");
@@ -320,6 +322,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Domain.Household.HouseholdMember persisted = await context.HouseholdMembers.SingleAsync(CancellationToken);
+
         Dictionary<Guid, BankTransaction> transactions =
             await context.BankTransactions.ToDictionaryAsync(x => x.Id, CancellationToken);
 
@@ -329,8 +332,10 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
             await Assert.That(saved.Member.PayeeNames).IsEquivalentTo(["J Smith"]);
             await Assert.That(saved.Member.LinkedAccounts.Single().SortCode).IsEqualTo("112233");
             await Assert.That(persisted.PayeeNames).IsEquivalentTo(["J Smith"]);
+
             await Assert.That(transactions[Scenario.TransactionMappings["by-name"]].Transfer!.PartnerHouseholdMemberId)
                 .IsEqualTo(partnerId);
+
             await Assert.That(transactions[Scenario.TransactionMappings["shopping"]].Transfer).IsNull();
         }
     }
@@ -501,6 +506,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
             .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)))
             .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("lodger", Username,
                 static userId => new Domain.Household.HouseholdMember(userId, "Alex", "Example", 800m)));
+
         SeeAccounts(shareThePartners: false);
 
         // Act
@@ -512,8 +518,10 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
             await Assert.That(income.IsKnown).IsTrue();
             await Assert.That(income.Monthly).IsEqualTo(3200m);
             await Assert.That(income.People[0].IsYou).IsTrue();
+
             await Assert.That((income.People[0].Source, income.People[0].Monthly))
                 .IsEqualTo((IncomeSource.Pay, 2400m));
+
             await Assert.That((income.People[1].Name, income.People[1].Source, income.People[1].Monthly))
                 .IsEqualTo(("Alex Example", IncomeSource.Entered, 800m));
         }
@@ -529,6 +537,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         await SeedIncomeAsync()
             .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)))
             .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username, (decimal?)given));
+
         SeeAccounts(shareThePartners: false);
 
         // Act
@@ -536,6 +545,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
 
         // Assert
         PersonIncome you = income.People.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(you.IsYou).IsTrue();
@@ -580,6 +590,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         // Arrange
         await SeedPartnerAsync()
             .Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "current", new DateOnly(2025, 6, 30)));
+
         SeeAccounts(shareThePartners: true, justMe: true);
 
         // Act
@@ -630,6 +641,7 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
     private void SeeAccounts(bool shareThePartners, bool justMe = false)
     {
         Dictionary<Guid, Guid> shared = [];
+
         if (shareThePartners)
         {
             shared[Scenario.AccountMappings["partner-current"]] = Scenario.UserMappings[PartnerUsername];
@@ -638,9 +650,12 @@ public class HouseholdMemberServiceTests : InfrastructureTestBase
         AccountsInView view = new(Scenario.UserMappings[Username],
             new HashSet<Guid> { Scenario.AccountMappings["current"] }, shared, new HashSet<Guid>(),
             new HashSet<Guid>(), new HashSet<Guid>(), new Dictionary<Guid, Guid>());
+
         _accountScope.ResolveAllAsync(Arg.Any<FinanceTrackerContext>(), Arg.Any<CancellationToken>())
             .Returns(view);
+
         AccountsInView inView = view;
+
         if (justMe)
         {
             inView = view with { SharedOwners = new Dictionary<Guid, Guid>(), IsJustMe = true };

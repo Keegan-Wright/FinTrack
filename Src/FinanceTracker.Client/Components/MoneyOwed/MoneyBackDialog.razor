@@ -51,6 +51,7 @@
         if (Owed.BackOn is not null)
         {
             _moneyIn = Owed.BackTransactionId ?? AnotherWay;
+
             return;
         }
 
@@ -80,6 +81,7 @@
     private string Name(Guid transactionId)
     {
         MoneyInChoice? choice = Choices.FirstOrDefault(x => x.TransactionId == transactionId);
+
         if (choice is null)
         {
             return AnotherWayText;
@@ -94,6 +96,7 @@
     private Task<TickOffMoneyBack?> BuildResponseModel()
     {
         Guid? transactionId = null;
+
         if (_moneyIn != AnotherWay)
         {
             transactionId = _moneyIn;

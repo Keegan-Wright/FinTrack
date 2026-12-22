@@ -10,6 +10,7 @@ public class CashflowSeriesTests
     {
         // Arrange
         using CultureScope culture = new();
+
         Transaction[] transactions =
         [
             Transaction(100m, new DateTime(2026, 8, 1, 9, 0, 0)),

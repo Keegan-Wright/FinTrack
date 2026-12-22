@@ -64,6 +64,7 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
         await workings.WorkOutAsync(context, allocation, PaydayRecordUse.Track, cancellationToken);
 
         int saved = await context.SaveChangesAsync(cancellationToken);
+
         return saved > 0;
     }
 }

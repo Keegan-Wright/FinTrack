@@ -17,8 +17,10 @@ public class ClientErrorReporterTests : ComponentTestBase
     {
         Services.AddSingleton(_clientErrorsService);
         Services.AddSingleton<ClientErrorReporter>();
+
         _clientErrorsService.ReportAsync(Arg.Do<ClientError>(_sent.Add), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
+
         Services.GetRequiredService<NavigationManager>().NavigateTo("Budgets?month=2026-11");
     }
 
@@ -36,6 +38,7 @@ public class ClientErrorReporterTests : ComponentTestBase
 
         // Assert
         ClientError sent = _sent.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(sent.Message).IsEqualTo("Budget not found");

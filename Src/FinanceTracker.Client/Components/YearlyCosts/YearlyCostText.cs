@@ -17,6 +17,7 @@ public static class YearlyCostText
     {
         ArgumentNullException.ThrowIfNull(costs);
         string amount = CurrencyFormatter.Format(costs.SetAsidePerMonth);
+
         if (costs.Costs.Count == 1)
         {
             return $"{amount} a month covers this by its date";
@@ -34,6 +35,7 @@ public static class YearlyCostText
     {
         ArgumentNullException.ThrowIfNull(cost);
         string often = cost.TimesAYear == 4 ? "Quarterly" : "Yearly";
+
         return $"Due {BillText.Day(cost.NextOn, today)} · {often}";
     }
 
@@ -44,6 +46,7 @@ public static class YearlyCostText
     public static string SetAside(YearlyCost cost)
     {
         ArgumentNullException.ThrowIfNull(cost);
+
         if (cost.SetAsidePerMonth <= 0)
         {
             return "Covered";
@@ -59,12 +62,14 @@ public static class YearlyCostText
     public static string Goal(YearlyCost cost)
     {
         ArgumentNullException.ThrowIfNull(cost);
+
         if (cost.SavingsGoalId is null)
         {
             return "No savings goal";
         }
 
         string name = cost.SavingsGoalName ?? "a goal";
+
         return $"Saving in {name}, {CurrencyFormatter.Format(cost.Saved)} so far";
     }
 }

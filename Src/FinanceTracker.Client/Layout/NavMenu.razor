@@ -181,13 +181,13 @@
                 </NavSection>
             </AuthorizeView>
 
-            @* Test data for the signed in user, debug builds only, see DebugPage *@
+            @* Checks and test data for the signed in user, debug builds only, see DebugPage *@
             @if (HasDebugPage)
             {
                 <NavSection Title="@DebugSection" Open="@IsOpen(DebugSection)"
                             OpenChanged="@(open => ChangeOpenAsync(DebugSection, open))">
                     <MudNavLink Href="Debug" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.BugReport">
-                        Test data
+                        Debug tools
                     </MudNavLink>
                 </NavSection>
             }
@@ -310,12 +310,14 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+
         if (!firstRender || !RendererInfo.IsInteractive)
         {
             return;
         }
 
         string[]? closed;
+
         try
         {
             closed = await JS.InvokeAsync<string[]>("ftClosedNavSections");
@@ -368,6 +370,7 @@
     {
         string current = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
         int query = current.IndexOfAny(['?', '#']);
+
         if (query >= 0)
         {
             current = current[..query];

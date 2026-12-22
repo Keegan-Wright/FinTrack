@@ -28,6 +28,7 @@ public sealed class ClientErrorLogger : ILogger
         Func<TState, Exception?, string> formatter)
     {
         ArgumentNullException.ThrowIfNull(formatter);
+
         if (!IsEnabled(logLevel))
         {
             return;

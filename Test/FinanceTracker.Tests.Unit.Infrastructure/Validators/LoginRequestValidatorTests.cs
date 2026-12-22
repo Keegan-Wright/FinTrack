@@ -13,7 +13,7 @@ public class LoginRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new LoginRequest()
+        LoginRequest testModel = new()
         {
             Username = "Username",
             Password = "Password"
@@ -34,7 +34,7 @@ public class LoginRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsError_ValidationError()
     {
         // Arrange
-        var testModel = new LoginRequest()
+        LoginRequest testModel = new()
         {
             Username = string.Empty,
             Password = string.Empty

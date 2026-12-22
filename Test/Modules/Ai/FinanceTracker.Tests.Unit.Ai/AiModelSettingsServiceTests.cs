@@ -65,6 +65,7 @@ public class AiModelSettingsServiceTests : AiServiceTestBase
         // Assert
         AiModelSettings settings = await SettingsService().GetSettingsAsync(CancellationToken);
         AiModelSetting allowed = settings.Models.Single(static x => x.Allowed);
+
         using (Assert.Multiple())
         {
             await Assert.That(allowed.Name).IsEqualTo(Big);
@@ -110,6 +111,7 @@ public class AiModelSettingsServiceTests : AiServiceTestBase
 
         // Assert
         AiModelSetting removed = settings.Models.Single(static x => x.Name == Big);
+
         using (Assert.Multiple())
         {
             await Assert.That(removed.Installed).IsFalse();

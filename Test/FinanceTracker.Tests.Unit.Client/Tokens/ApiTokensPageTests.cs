@@ -1,11 +1,9 @@
 using Bunit;
-using Bunit.TestDoubles;
 #if FINTRACK_AI
 using FinanceTracker.Ai.Contracts;
 #endif
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Tokens;
 using FinanceTracker.Contracts.Validation;
@@ -54,6 +52,7 @@ public class ApiTokensPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-tokens__row").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(Row(cut, "Home Assistant").TextContent).Contains("Never expires");
@@ -76,6 +75,7 @@ public class ApiTokensPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Tokens are for accounts that sign in with a password or",
             StringComparison.Ordinal));
+
         await Assert.That(cut.FindAll("button").Select(static x => x.TextContent.Trim())).DoesNotContain("New token");
     }
 
@@ -84,8 +84,10 @@ public class ApiTokensPageTests : ComponentTestBase
     {
         // Arrange
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview(), Overview(HomeAssistant));
+
         _tokensService.CreateAsync(Arg.Any<CreateToken>(), Arg.Any<CancellationToken>())
             .Returns(new TokenCreated("ftk_0123456789abcdef_placeholder"));
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ApiTokensPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("New token", StringComparison.Ordinal));
@@ -95,18 +97,23 @@ public class ApiTokensPageTests : ComponentTestBase
         AngleSharp.Dom.IElement name = dialogs.WaitForElement(".mud-dialog input:not([type='password'])");
         await name.InputAsync(new() { Value = "Home Assistant" });
         await dialogs.Find(".mud-dialog input[type='password']").ChangeAsync(new() { Value = "my-password" });
+
         await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new());
+
         await making.WaitAsync(TestTimeouts.Wait);
 
         // Assert
-        dialogs.WaitForState(() => dialogs.Markup.Contains("ftk_0123456789abcdef_placeholder", StringComparison.Ordinal));
+        dialogs.WaitForState(() =>
+            dialogs.Markup.Contains("ftk_0123456789abcdef_placeholder", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _tokensService.Received(1).CreateAsync(
                 Arg.Is<CreateToken>(x => x.Name == "Home Assistant" && x.Password == "my-password" &&
                                          x.Expiry == TokenExpiry.NinetyDays),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(dialogs.Markup).Contains("You won't see it again");
         }
     }
@@ -122,6 +129,7 @@ public class ApiTokensPageTests : ComponentTestBase
             Id = Guid.NewGuid(), Name = "Placeholder AI client", CreatedAt = Made, Expired = false,
             ForAiClients = true
         };
+
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview(aiClient, OldScript));
 
         // Act
@@ -129,6 +137,7 @@ public class ApiTokensPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-tokens__row").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(Row(cut, "Placeholder AI client").TextContent).Contains("For AI clients");
@@ -143,9 +152,12 @@ public class ApiTokensPageTests : ComponentTestBase
         // Arrange
         Services.GetRequiredService<IAiService>().GetStatusAsync(Arg.Any<CancellationToken>())
             .Returns(new AiStatus { AiEnabled = true, McpEnabled = true });
+
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview());
+
         _tokensService.CreateAsync(Arg.Any<CreateToken>(), Arg.Any<CancellationToken>())
             .Returns(new TokenCreated("ftk_0123456789abcdef_placeholder"));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ApiTokensPage> cut = RenderPage();
@@ -155,15 +167,20 @@ public class ApiTokensPageTests : ComponentTestBase
         Task making = Button(cut, "New token").ClickAsync(new());
         AngleSharp.Dom.IElement name = dialogs.WaitForElement(".mud-dialog input:not([type='password'])");
         await name.InputAsync(new() { Value = "Placeholder AI client" });
+
         await dialogs.FindAll(".mud-dialog .mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "For")
             .MouseDownAsync(new());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(static x => x.TextContent.Trim() == "AI clients (MCP)")
             .ClickAsync(new());
+
         await dialogs.Find(".mud-dialog input[type='password']").ChangeAsync(new() { Value = "my-password" });
+
         await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new());
+
         await making.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -216,8 +233,10 @@ public class ApiTokensPageTests : ComponentTestBase
     {
         // Arrange
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview());
+
         _tokensService.CreateAsync(Arg.Any<CreateToken>(), Arg.Any<CancellationToken>())
             .Returns(new TokenCreationRefused(["Your password isn't right"]));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<ApiTokensPage> cut = RenderPage();
@@ -228,8 +247,10 @@ public class ApiTokensPageTests : ComponentTestBase
         AngleSharp.Dom.IElement name = dialogs.WaitForElement(".mud-dialog input:not([type='password'])");
         await name.InputAsync(new() { Value = "Home Assistant" });
         await dialogs.Find(".mud-dialog input[type='password']").ChangeAsync(new() { Value = "wrong" });
+
         await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new());
+
         await making.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -243,6 +264,7 @@ public class ApiTokensPageTests : ComponentTestBase
         // Arrange
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>())
             .Returns(new TokensOverview { Confirmation = TokenConfirmation.SingleSignOn, Confirmed = false });
+
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
         IRenderedComponent<ApiTokensPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("sign in there again", StringComparison.Ordinal));
@@ -260,6 +282,7 @@ public class ApiTokensPageTests : ComponentTestBase
         // Arrange
         _tokensService.GetTokensAsync(Arg.Any<CancellationToken>())
             .Returns(new TokensOverview { Confirmation = TokenConfirmation.SingleSignOn, Confirmed = true });
+
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("ApiTokens?new=true");
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -270,6 +293,7 @@ public class ApiTokensPageTests : ComponentTestBase
         // Assert, and the address is left as it is, as MudBlazor closes dialogs on the first navigation after a page
         // load, so clearing it would close this one in the browser
         dialogs.WaitForState(() => dialogs.FindAll(".mud-dialog").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(dialogs.Markup).Contains("New API token");

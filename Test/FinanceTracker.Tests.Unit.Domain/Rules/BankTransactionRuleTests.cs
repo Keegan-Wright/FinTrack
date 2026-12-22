@@ -24,6 +24,7 @@ public class BankTransactionRuleTests
         CustomClassification food = Tag("Food");
         Guid ruleId = Guid.NewGuid();
         BankTransaction transaction = Transaction();
+
         transaction.ApplyRules(new RuleOutcome([new RuleTag(shopping.Id, ruleId), new RuleTag(food.Id, ruleId)], null),
             At);
 
@@ -175,6 +176,7 @@ public class BankTransactionRuleTests
         Guid tagger = Guid.NewGuid();
         Guid decider = Guid.NewGuid();
         BankTransaction transaction = Transaction();
+
         transaction.ApplyRules(new RuleOutcome([new RuleTag(Tag("Shopping").Id, tagger)],
             new RuleTransfer(TransferDecision.NotATransfer, decider)), At);
 

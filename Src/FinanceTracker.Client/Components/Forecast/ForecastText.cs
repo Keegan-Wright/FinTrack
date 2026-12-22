@@ -41,6 +41,7 @@ public static class ForecastText
     public static string BelowZero(DateOnly belowOn, DateOnly? nextPayday, DateOnly spendUntil)
     {
         string before = $"before the end of {spendUntil.ToString("MMMM", CultureInfo.CurrentCulture)}";
+
         if (nextPayday is { } payday)
         {
             before = $"before payday on {Day(payday)}";
@@ -90,6 +91,7 @@ public static class ForecastText
     public static string Detail(ForecastLine line)
     {
         string kind = Kind(line.Kind);
+
         if (line.From is not null && line.To is not null)
         {
             return $"{kind} · {line.From} to {line.To}";

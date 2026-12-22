@@ -38,11 +38,13 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DateTime startedAt = _timeProvider.UtcNow;
 
         // Amounts and dates are encrypted, so matching happens in memory. Tracked, so saving writes only the
         // transactions the matcher changed
         TransferGroup group = await TransferGroup.ForAsync(context, UserId, cancellationToken);
+
         List<BankTransaction> transactions =
             await group.Transactions(context).ToListAsync(cancellationToken);
 
@@ -55,20 +57,25 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DateTime startedAt = _timeProvider.UtcNow;
 
         TransferMatchCheckpoint? checkpoint = await context.TransferMatchCheckpoints.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         TransferGroup group = await TransferGroup.ForAsync(context, UserId, cancellationToken);
+
         if (checkpoint is null)
         {
             List<BankTransaction> everything =
                 await group.Transactions(context).ToListAsync(cancellationToken);
+
             return await MatchAndSaveAsync(context, group, everything, startedAt, recordCheckpoint: true,
                 cancellationToken);
         }
 
         DateTime since = checkpoint.MatchedFrom;
+
         List<DateTime> changed = await context.BankTransactions.OwnedBy(UserId)
             .Where(x => x.Created > since || x.Updated > since)
             .Select(static x => x.OccurredAt)
@@ -78,6 +85,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
         {
             Logger.LogNoTransferChanges(UserId);
             TagNothingMatched();
+
             return null;
         }
 
@@ -95,6 +103,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
 
         // The other half of a pair may be someone else's in the group
         TransferGroup group = await TransferGroup.ForAsync(context, UserId, cancellationToken);
+
         List<DateTime> dates = await group.Transactions(context)
             .Where(x => transactionIds.Contains(x.Id))
             .Select(static x => x.OccurredAt)
@@ -103,6 +112,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
         if (dates.Count == 0)
         {
             TagNothingMatched();
+
             return new TransferMatchSummary(0, 0, 0);
         }
 
@@ -209,11 +219,13 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogMatchedTransfers(UserId, transactions.Count, summary.Transfers, summary.ToReview, summary.Cleared);
+
         CurrentActivity.Tag(
             (TelemetryTags.TransactionsConsidered, transactions.Count),
             (TelemetryTags.Transfers, summary.Transfers),
             (TelemetryTags.TransfersToReview, summary.ToReview),
             (TelemetryTags.TransfersCleared, summary.Cleared));
+
         _metrics.TransfersMatched(summary.Transfers, summary.ToReview, summary.Cleared);
 
         return summary;
@@ -230,6 +242,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
         FinanceTrackerContext context, List<HouseholdMember> householdMembers, CancellationToken cancellationToken)
     {
         List<Guid> linkedUserIds = householdMembers.Select(static x => x.LinkedUserId).OfType<Guid>().ToList();
+
         if (linkedUserIds.Count == 0)
         {
             return [];
@@ -240,6 +253,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
             .ToListAsync(cancellationToken);
 
         Dictionary<Guid, IReadOnlyCollection<AccountIdentifier>> byMember = [];
+
         foreach (HouseholdMember member in householdMembers.Where(static x => x.LinkedUserId is not null))
         {
             byMember[member.Id] = theirs
@@ -262,6 +276,7 @@ public class TransferMatchingService : ServiceBase<TransferMatchingService>, ITr
     {
         TransferMatchCheckpoint? checkpoint = await context.TransferMatchCheckpoints.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (checkpoint is null)
         {
             context.TransferMatchCheckpoints.Add(new TransferMatchCheckpoint(UserId, startedAt));

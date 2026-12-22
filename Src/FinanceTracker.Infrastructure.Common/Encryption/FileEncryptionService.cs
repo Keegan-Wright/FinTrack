@@ -52,6 +52,7 @@ public sealed class FileEncryptionService : IFileEncryptionService
     public byte[] Decrypt(ReadOnlySpan<byte> stored, Guid fileId)
     {
         byte[] key = _keys.For(KeyIdOf(stored), What);
+
         return AesGcmPayload.Open(key, stored[HeaderSize..], AssociatedData(stored[..HeaderSize], fileId), What);
     }
 

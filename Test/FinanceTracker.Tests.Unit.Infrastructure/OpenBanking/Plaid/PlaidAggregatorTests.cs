@@ -31,8 +31,10 @@ public class PlaidAggregatorTests : UnitTestBase
     {
         _plaidApiService.CreateLinkTokenAsync(Arg.Any<PlaidLinkTokenRequest>(), Arg.Any<CancellationToken>())
             .Returns(new PlaidLinkToken { LinkToken = "link-1", HostedLinkUrl = "https://hosted.plaid.example.test" });
+
         _plaidApiService.GetItemAsync(AccessToken, Arg.Any<CancellationToken>())
             .Returns(new PlaidItem { ItemId = "item-1", InstitutionId = "ins_1" });
+
         _plaidApiService.GetAccountsAsync(AccessToken, Arg.Any<CancellationToken>()).Returns(
         [
             PlaidAccount("checking-1", "depository", "checking", available: 90, current: 100),
@@ -46,6 +48,7 @@ public class PlaidAggregatorTests : UnitTestBase
     {
         // Arrange
         PlaidAggregator configured = BuildSubject();
+
         PlaidAggregator notConfigured = new(_plaidApiService, new PlaidConfiguration(), _hybridCache,
             new FixedTimeProvider(Now));
 
@@ -84,6 +87,7 @@ public class PlaidAggregatorTests : UnitTestBase
 
         // Assert
         PlaidLinkTokenRequest request = CreatedLink();
+
         using (Assert.Multiple())
         {
             await Assert.That(url).IsEqualTo("https://hosted.plaid.example.test");
@@ -91,6 +95,7 @@ public class PlaidAggregatorTests : UnitTestBase
             await Assert.That(request.Transactions?.DaysRequested).IsEqualTo(730);
             await Assert.That(request.AccessToken).IsNull();
             await Assert.That(request.CountryCodes).IsEquivalentTo(["US", "CA"]);
+
             await Assert.That(request.HostedLink.CompletionRedirectUri)
                 .IsEqualTo($"https://localhost/callback?code={State}&state={State}");
         }
@@ -111,6 +116,7 @@ public class PlaidAggregatorTests : UnitTestBase
         PlaidAggregator subject = BuildSubject();
         await subject.GetAuthUrlAsync([PlaidAggregator.AnyBankId], ["accounts"], State, CancellationToken);
         GivenTheLinkConnected("public-1");
+
         _plaidApiService.ExchangePublicTokenAsync("public-1", Arg.Any<CancellationToken>())
             .Returns(new PlaidPublicTokenExchange { AccessToken = AccessToken, ItemId = "item-1" });
 
@@ -133,8 +139,10 @@ public class PlaidAggregatorTests : UnitTestBase
         PlaidAggregator subject = BuildSubject();
         await subject.GetAuthUrlAsync([PlaidAggregator.AnyBankId], ["accounts"], State, CancellationToken);
         GivenTheLinkConnected("public-1");
+
         _plaidApiService.ExchangePublicTokenAsync("public-1", Arg.Any<CancellationToken>())
             .Returns(new PlaidPublicTokenExchange { AccessToken = AccessToken, ItemId = "item-1" });
+
         await subject.ExchangeCodeAsync(State, CancellationToken);
 
         // Act & Assert
@@ -156,6 +164,7 @@ public class PlaidAggregatorTests : UnitTestBase
         // Arrange
         PlaidAggregator subject = BuildSubject();
         await subject.GetAuthUrlAsync([PlaidAggregator.AnyBankId], ["accounts"], State, CancellationToken);
+
         _plaidApiService.GetLinkTokenAsync("link-1", Arg.Any<CancellationToken>())
             .Returns(new PlaidLinkTokenDetails { LinkSessions = [new PlaidLinkSession { FinishedAt = Now }] });
 
@@ -176,6 +185,7 @@ public class PlaidAggregatorTests : UnitTestBase
 
         // Assert
         PlaidLinkTokenRequest request = CreatedLink();
+
         using (Assert.Multiple())
         {
             await Assert.That(tokens.AccessToken).IsEqualTo(AccessToken);
@@ -229,12 +239,14 @@ public class PlaidAggregatorTests : UnitTestBase
     {
         // Arrange
         DateTimeOffset? consentExpiration = consentEnds ? new DateTimeOffset(Now.AddDays(90)) : null;
+
         _plaidApiService.GetItemAsync(AccessToken, Arg.Any<CancellationToken>()).Returns(new PlaidItem
         {
             ItemId = "item-1",
             InstitutionId = "ins_1",
             ConsentExpirationTime = consentExpiration
         });
+
         _plaidApiService.GetInstitutionAsync("ins_1", Arg.Any<CancellationToken>()).Returns(new PlaidInstitution
         {
             InstitutionId = "ins_1",
@@ -248,11 +260,13 @@ public class PlaidAggregatorTests : UnitTestBase
 
         // Assert
         AggregatorConnection connection = connections.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(connection.ProviderId).IsEqualTo("ins_1");
             await Assert.That(connection.DisplayName).IsEqualTo("Example Bank");
             await Assert.That(connection.LogoUri).IsEqualTo("data:image/png;base64,iVBORw0K");
+
             await Assert.That(connection.ConsentExpiresAt)
                 .IsEqualTo(consentEnds ? Now.AddDays(90) : Now.AddDays(365));
         }
@@ -287,6 +301,7 @@ public class PlaidAggregatorTests : UnitTestBase
         {
             await Assert.That(accounts.Select(static x => (x.ExternalId, x.AccountType)))
                 .IsEquivalentTo([("checking-1", "TRANSACTION"), ("savings-1", "SAVINGS")]);
+
             await Assert.That(cards.Single().ExternalId).IsEqualTo("card-1");
             await Assert.That(cards.Single().AccountType).IsEqualTo("CREDIT_CARD");
             await Assert.That(cards.Single().Details.PartialNumber).IsEqualTo("1234");
@@ -305,8 +320,10 @@ public class PlaidAggregatorTests : UnitTestBase
         // Act
         AccountBalance checking = (await subject.GetBalancesAsync(Account("checking-1"), AccessToken,
             CancellationToken)).Single();
+
         AccountBalance savings = (await subject.GetBalancesAsync(Account("savings-1"), AccessToken,
             CancellationToken)).Single();
+
         AccountBalance card = (await subject.GetBalancesAsync(Account("card-1", BankAccountKind.Card), AccessToken,
             CancellationToken)).Single();
 
@@ -331,18 +348,21 @@ public class PlaidAggregatorTests : UnitTestBase
             Transaction("moved", 50m, pending: false, category: "TRANSFER_OUT"),
             Transaction("waiting", 3m, pending: true)
         ]);
+
         PlaidAggregator subject = BuildSubject();
         BankAccount account = Account("checking-1");
 
         // Act
         List<TransactionDetails> settled = await subject.GetTransactionsAsync(account, AccessToken,
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), CancellationToken);
+
         List<TransactionDetails> pending = await subject.GetPendingTransactionsAsync(account, AccessToken,
             CancellationToken);
 
         // Assert
         TransactionDetails spent = settled.Single(static x => x.ExternalId == "spent");
         TransactionDetails paidIn = settled.Single(static x => x.ExternalId == "paid-in");
+
         using (Assert.Multiple())
         {
             await Assert.That(settled.Select(static x => x.ExternalId)).IsEquivalentTo(["spent", "paid-in", "moved"]);
@@ -374,6 +394,7 @@ public class PlaidAggregatorTests : UnitTestBase
         // Act
         List<StandingOrderDetails> standingOrders = await subject.GetStandingOrdersAsync(account, AccessToken,
             CancellationToken);
+
         List<DirectDebitDetails> directDebits = await subject.GetDirectDebitsAsync(account, AccessToken,
             CancellationToken);
 

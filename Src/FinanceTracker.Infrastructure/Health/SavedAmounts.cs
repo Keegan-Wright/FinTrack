@@ -45,7 +45,8 @@ internal static class SavedAmounts
     /// <param name="transactions">The transactions.</param>
     /// <param name="savingsAccountIds">The accounts that count as savings.</param>
     /// <param name="timeZone">Where the user is.</param>
-    public static Dictionary<Guid, decimal> IntoGoal(SavingsGoal goal, IReadOnlyCollection<ITransactionFacts> transactions,
+    public static Dictionary<Guid,
+        decimal> IntoGoal(SavingsGoal goal, IReadOnlyCollection<ITransactionFacts> transactions,
         IReadOnlySet<Guid> savingsAccountIds, TimeZoneInfo timeZone)
     {
         if (goal.Source != SavingsGoalSource.Tags)
@@ -57,6 +58,7 @@ internal static class SavedAmounts
         HashSet<Guid> taggedIds = tagged.Select(static x => x.Id).ToHashSet();
 
         Dictionary<Guid, decimal> saved = [];
+
         foreach (ITransactionFacts transaction in tagged)
         {
             if (TouchesSavings(transaction, savingsAccountIds) || IsOtherHalf(goal, transaction, taggedIds))
@@ -65,6 +67,7 @@ internal static class SavedAmounts
             }
 
             decimal amount = AmountUnder(transaction, goal.TagIds);
+
             if (goal.Direction == SavingsDirection.MoneyOut)
             {
                 amount = -amount;

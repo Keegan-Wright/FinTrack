@@ -12,7 +12,7 @@
                 <MudTextField T="decimal" @bind-Value="_model.Amount" Label="Amount" For="@(() => _model.Amount)"
                               InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
                               AdornmentText="@CurrencySymbol" Immediate="true"
-                              HelperText="Safe to spend leaves this much in your spending accounts. 0 keeps nothing back"
+                              HelperText="@KeepAtLeastHelp"
                               Validation="@(Validator.ValidateValue(_model, nameof(ChangeKeepAtLeast.Amount)))"/>
             </div>
         </MudForm>
@@ -20,6 +20,12 @@
 </DialogBase>
 
 @code {
+    /// <summary>
+    /// What the amount does, shown under its field.
+    /// </summary>
+    private const string KeepAtLeastHelp =
+        "Safe to spend leaves this much in your spending accounts. 0 keeps nothing back";
+
 
     /// <summary>
     /// What's kept now.
@@ -40,6 +46,7 @@
     private async Task<ChangeKeepAtLeast?> BuildResponse()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

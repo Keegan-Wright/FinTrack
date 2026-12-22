@@ -18,6 +18,7 @@ public static class ErrorRetry
         ArgumentNullException.ThrowIfNull(context);
 
         IExceptionHandlerPathFeature? failed = context.Features.Get<IExceptionHandlerPathFeature>();
+
         if (failed is null || !HttpMethods.IsGet(context.Request.Method))
         {
             return null;

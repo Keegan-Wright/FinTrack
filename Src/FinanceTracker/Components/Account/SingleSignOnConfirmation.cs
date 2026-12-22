@@ -39,6 +39,7 @@ public sealed class SingleSignOnConfirmation : ISingleSignOnConfirmation
     {
         string now = _timeProvider.GetUtcNow().ToString("O", CultureInfo.InvariantCulture);
         IdentityResult result = await _userManager.SetAuthenticationTokenAsync(user, LoginProvider, TokenName, now);
+
         if (!result.Succeeded)
         {
             throw new AccountUpdateFailedException(result);
@@ -49,6 +50,7 @@ public sealed class SingleSignOnConfirmation : ISingleSignOnConfirmation
     public async Task<bool> IsConfirmedAsync(FinanceTrackerUser user)
     {
         string? stored = await _userManager.GetAuthenticationTokenAsync(user, LoginProvider, TokenName);
+
         if (!DateTimeOffset.TryParse(stored, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
                 out DateTimeOffset confirmedAt))
         {
@@ -68,6 +70,7 @@ public sealed class SingleSignOnConfirmation : ISingleSignOnConfirmation
 
         // Removing it saves the user, whose concurrency stamp lets only one of two racing uses through
         IdentityResult removed = await _userManager.RemoveAuthenticationTokenAsync(user, LoginProvider, TokenName);
+
         return removed.Succeeded;
     }
 }

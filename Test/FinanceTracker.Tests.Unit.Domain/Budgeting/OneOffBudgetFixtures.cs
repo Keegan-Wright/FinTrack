@@ -48,6 +48,7 @@ internal static class OneOffBudgetFixtures
     public static BankTransaction Split(DateOnly on, params (decimal Amount, CustomClassification? Tag)[] parts)
     {
         BankTransaction transaction = Import(parts.Sum(static x => x.Amount), on, false, []);
+
         transaction.Split(parts.Select(static x => new TransactionSplit(x.Amount, x.Tag?.Id, null)).ToList(),
             parts.Select(static x => x.Tag).OfType<CustomClassification>().ToList(), transaction.UserId);
 
@@ -63,6 +64,7 @@ internal static class OneOffBudgetFixtures
 
         // Tagged as a rule would, which takes the tag ids as they are
         Guid ruleId = Guid.NewGuid();
+
         transaction.ApplyRules(new RuleOutcome(tagIds.Select(x => new RuleTag(x, ruleId)).ToList(), null),
             DateTime.UtcNow);
 

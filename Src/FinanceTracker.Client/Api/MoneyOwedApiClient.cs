@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.Services;
@@ -29,7 +28,9 @@ public sealed class MoneyOwedApiClient : IMoneyOwedService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.MoneyOwed, request,
             ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<OwedMoney>(cancellationToken);
     }
 
@@ -42,6 +43,7 @@ public sealed class MoneyOwedApiClient : IMoneyOwedService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.MoneyOwed}/{id}/tick-off",
             request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -50,6 +52,7 @@ public sealed class MoneyOwedApiClient : IMoneyOwedService
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.MoneyOwed}/{id}",
             cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 }

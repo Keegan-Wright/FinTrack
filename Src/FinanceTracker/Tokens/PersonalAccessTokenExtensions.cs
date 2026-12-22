@@ -23,8 +23,10 @@ public static class PersonalAccessTokenExtensions
             int failuresPerHour = TokenFailureLimiterOptions.DefaultFailuresPerHour)
         {
             ArgumentNullException.ThrowIfNull(authentication);
+
             authentication.Services.Configure<TokenFailureLimiterOptions>(options =>
                 options.FailuresPerHour = failuresPerHour);
+
             authentication.Services.AddSingleton<ITokenFailureLimiter, TokenFailureLimiter>();
 
             authentication.Services.Configure<AuthenticationOptions>(static options =>
@@ -40,6 +42,7 @@ public static class PersonalAccessTokenExtensions
                 PersonalAccessTokenDefaults.Scheme, null);
 
             authentication.Services.AddSingleton<IAuthorizationHandler, TokenAccessHandler>();
+
             return authentication;
         }
     }

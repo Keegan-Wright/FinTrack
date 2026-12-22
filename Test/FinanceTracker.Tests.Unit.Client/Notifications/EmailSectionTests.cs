@@ -1,4 +1,5 @@
 using Bunit;
+using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
@@ -68,6 +69,7 @@ public class EmailSectionTests : ComponentTestBase
         {
             await Assert.That(cut.Find(".ft-stack").TextContent)
                 .Contains($"Confirm {Address} is your email to be notified there.");
+
             await Assert.That(cut.FindAll("button").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["Send confirmation link"]);
         }
@@ -86,6 +88,7 @@ public class EmailSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("on its way", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".ft-stack").TextContent).Contains($"A link is on its way to {Address}.");
@@ -117,6 +120,7 @@ public class EmailSectionTests : ComponentTestBase
         // Arrange
         _notificationsService.SendTestEmailAsync(Arg.Any<CancellationToken>())
             .Returns(Create(lastEmail: new DeliveryStatus { At = SentAt }));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<EmailSection> cut = RenderSection(Create());
 
@@ -126,6 +130,7 @@ public class EmailSectionTests : ComponentTestBase
         // Assert
         snackbars.WaitForState(() =>
             snackbars.Markup.Contains($"Test email sent to {Address}", StringComparison.Ordinal));
+
         await Assert.That(cut.Find(".ft-email-test").TextContent).Contains("Last email sent");
     }
 
@@ -138,6 +143,7 @@ public class EmailSectionTests : ComponentTestBase
             {
                 At = SentAt, Failure = "The mail server didn't accept FinTrack's sign in."
             }));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<EmailSection> cut = RenderSection(Create());
 
@@ -147,6 +153,7 @@ public class EmailSectionTests : ComponentTestBase
         // Assert
         snackbars.WaitForState(() =>
             snackbars.Markup.Contains("Couldn't send the test email", StringComparison.Ordinal));
+
         await Assert.That(cut.Find(".ft-email-test .mud-error-text").TextContent)
             .Contains("The mail server didn't accept FinTrack's sign in.");
     }
@@ -167,7 +174,7 @@ public class EmailSectionTests : ComponentTestBase
     }
 
     private IRenderedComponent<EmailSection> RenderSection(NotificationSettings settings) =>
-        Render<EmailSection>(p => p.Add(x => x.Settings, settings));
+        Render<EmailSection>(p => p.AddCascadingValue(new ApplicationState()).Add(x => x.Settings, settings));
 
     private static AngleSharp.Dom.IElement TestButton(IRenderedComponent<EmailSection> cut) =>
         cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Send a test email");

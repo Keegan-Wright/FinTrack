@@ -40,6 +40,7 @@ public partial class ProfileFlowTests : UiTestBase
         await Assertions.Expect(page.Locator(".mud-snackbar")).ToContainTextAsync("Password changed");
         await GoToAsync(page, "/YourProfile");
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("Your profile");
+
         using (Assert.Multiple())
         {
             await Assert.That(await SignsInAsync(user, NewPassword)).IsTrue();
@@ -82,21 +83,27 @@ public partial class ProfileFlowTests : UiTestBase
         // Act
         await page.GetByLabel("New email").FillAsync(newEmail);
         await Button(page, "Change email").ClickAsync();
+
         await Assertions.Expect(page.GetByRole(AriaRole.Status).Filter(new LocatorFilterOptions { HasText = newEmail }))
             .ToContainTextAsync("A link is on its way");
+
         string beforeOpening = await EmailOfAsync(user);
 
         CaughtMail mail = (await App.Mail.WaitForAsync(newEmail, AccountEmails.ChangeEmailSubject, CancellationToken))
             .Single();
+
         await page.GotoAsync(ChangeLink().Match(mail.Text).Groups["link"].Value);
 
         // Assert
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("Email changed");
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         var stored = await context.Users.Where(x => x.Id == user.UserId)
             .Select(static x => new { x.Email, x.EmailConfirmed })
             .SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(beforeOpening).IsEqualTo($"{user.Username}@fintrack.test");
@@ -111,6 +118,7 @@ public partial class ProfileFlowTests : UiTestBase
     {
         // Arrange, as one made by signing in through the identity provider
         SignedInUser user = await RegisterUserAsync();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Users.Where(x => x.Id == user.UserId)
@@ -122,10 +130,12 @@ public partial class ProfileFlowTests : UiTestBase
 
         // Act
         await GoToAsync(page, "/YourProfile");
+
         ProfileChange? passwordChange = await api.ChangePasswordAsync(new ChangePassword
         {
             CurrentPassword = "anything", NewPassword = NewPassword, ConfirmNewPassword = NewPassword
         }, CancellationToken);
+
         ProfileChange? emailChange = await api.ChangeEmailAsync(new ChangeEmail { NewEmail = "other@fintrack.test" },
             CancellationToken);
 
@@ -134,6 +144,7 @@ public partial class ProfileFlowTests : UiTestBase
         {
             await Assertions.Expect(page.Locator(".ft-page"))
                 .ToContainTextAsync("You sign in through your identity provider");
+
             await Assert.That(await page.GetByLabel("New email").CountAsync()).IsEqualTo(0);
             await Assert.That(passwordChange).IsNull();
             await Assert.That(emailChange).IsNull();
@@ -148,12 +159,14 @@ public partial class ProfileFlowTests : UiTestBase
         // Signing in redirects to the app, a wrong password shows the sign in page again
         using FinTrackClient client = CreateClient();
         HttpResponseMessage response = await client.LoginAsync(user.Username, password, CancellationToken);
+
         return response.StatusCode == System.Net.HttpStatusCode.Redirect;
     }
 
     private async Task<string> EmailOfAsync(SignedInUser user)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.Users.Where(x => x.Id == user.UserId).Select(static x => x.Email!)
             .SingleAsync(CancellationToken);
     }

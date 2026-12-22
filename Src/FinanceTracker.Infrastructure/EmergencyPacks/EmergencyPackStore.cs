@@ -52,7 +52,9 @@ public sealed class EmergencyPackStore : ServiceBase<EmergencyPackStore>, IEmerg
 
         DomainEmergencyPack saved = await ForUserAsync(context, cancellationToken);
         saved.ChangeNotes(pack.Notes);
-        saved.ReplaceContacts(pack.Contacts.Select(static x => new DomainPackContact(x.Name, x.Role, x.Phone, x.Email)));
+
+        saved.ReplaceContacts(pack.Contacts.Select(static x =>
+            new DomainPackContact(x.Name, x.Role, x.Phone, x.Email)));
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "saved", "emergency pack", saved.Id);

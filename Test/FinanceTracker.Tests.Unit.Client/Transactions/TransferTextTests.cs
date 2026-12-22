@@ -60,6 +60,7 @@ public class TransferTextTests
             await Assert.That(TransferText.Reason(transfer)).IsEqualTo(
                 "The same amount moved the other way on Alex Smith's account, but the bank didn't call it a " +
                 "transfer. It still counts until one of you decides.");
+
             await Assert.That(TransferText.MissingHalf(transfer))
                 .IsEqualTo("The other half is on one of Alex Smith's accounts");
         }
@@ -188,8 +189,10 @@ public class TransferTextTests
     {
         // Act
         string paired = TransferText.MissingHalf(Transfer(TransferState.NeedsReview, description: "To savings"));
+
         string ambiguous = TransferText.MissingHalf(Transfer(TransferState.NeedsReview,
             reason: TransferMatchReason.AmbiguousMirrorPair));
+
         string missing = TransferText.MissingHalf(Transfer(TransferState.NeedsReview,
             reason: TransferMatchReason.BankTransferLabel));
 

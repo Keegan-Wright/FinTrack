@@ -6,7 +6,8 @@ namespace FinanceTracker.Domain.Household;
 
 /// <summary>
 /// User defined house hold members
-/// A house hold member might pull more than their own finances into the app, this allowes other incomes to be factored in.
+/// A house hold member might pull more than their own finances into the app, this allowes other incomes to be factored
+/// in.
 /// </summary>
 public sealed class HouseholdMember : AggregateRoot
 {
@@ -94,6 +95,7 @@ public sealed class HouseholdMember : AggregateRoot
         self.IsSelf = true;
         self.IncomeFollowsPay = true;
         self.TakeUserName(firstName, lastName);
+
         return self;
     }
 
@@ -150,6 +152,7 @@ public sealed class HouseholdMember : AggregateRoot
         }
 
         MonthlyIncome = amount;
+
         return true;
     }
 
@@ -168,6 +171,7 @@ public sealed class HouseholdMember : AggregateRoot
         }
 
         IncomeFollowsPay = followsPay;
+
         if (!followsPay)
         {
             ChangeMonthlyIncome(monthlyIncome);
@@ -198,6 +202,7 @@ public sealed class HouseholdMember : AggregateRoot
     public void LinkToUser(Guid userId, string firstName, string lastName)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(userId, Guid.Empty);
+
         if (IsSelf)
         {
             throw new InvalidOperationException("The owner's own member can't be linked to another user.");
@@ -238,6 +243,7 @@ public sealed class HouseholdMember : AggregateRoot
     public void LinkAccount(AccountIdentifier account)
     {
         ArgumentNullException.ThrowIfNull(account);
+
         if (!_linkedAccounts.Contains(account))
         {
             _linkedAccounts.Add(account);
@@ -253,6 +259,7 @@ public sealed class HouseholdMember : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(payeeName);
 
         string trimmed = payeeName.Trim();
+
         if (!_payeeNames.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
         {
             _payeeNames.Add(trimmed);
@@ -273,6 +280,7 @@ public sealed class HouseholdMember : AggregateRoot
 
         List<string> names = payeeNames.ToList();
         List<AccountIdentifier> accounts = linkedAccounts.ToList();
+
         foreach (string name in names)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name, nameof(payeeNames));
@@ -317,6 +325,7 @@ public sealed class HouseholdMember : AggregateRoot
     private static bool StartsWithName(string? description, string payeeName)
     {
         ReadOnlySpan<char> text = description.AsSpan().TrimStart();
+
         return text.StartsWith(payeeName, StringComparison.OrdinalIgnoreCase) &&
                (text.Length == payeeName.Length || !char.IsLetterOrDigit(text[payeeName.Length]));
     }

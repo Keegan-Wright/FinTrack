@@ -22,10 +22,12 @@ internal static class ReviewSamples
         PreviousOut = 1950m,
         AverageIn = 2400m,
         AverageOut = 2010m,
-        WorthALook = [new ReviewHighlight { Category = "Eating out", ThisPeriod = 180m, Average = 130m, ChangePercent = 38 }],
+        WorthALook =
+            [new ReviewHighlight { Category = "Eating out", ThisPeriod = 180m, Average = 130m, ChangePercent = 38 }],
         Budgets =
         [
-            new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m, Left = 20m }
+            new ReviewBudget { BudgetId = Guid.NewGuid(), Name = "Groceries", Available = 300m, Spent = 280m,
+                Left = 20m }
         ],
         BudgetsLeft = 20m,
         OneOffBudgets =

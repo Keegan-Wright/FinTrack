@@ -56,6 +56,7 @@ public class TestHistoryTests : InfrastructureTestBase
         foreach (string account in (string[])["current", "shared", "joint", "theirs", "their joint"])
         {
             List<TransactionDetails> payments = [];
+
             for (int month = 6; month <= 12; month++)
             {
                 payments.Add(Synced($"{account}-{month}", Bill, -50m, new DateTime(2026, month, 15, 9, 0, 0,
@@ -76,6 +77,7 @@ public class TestHistoryTests : InfrastructureTestBase
 
         // Assert, seven months a step, so a copy 7, 14 and 21 months back, the last cut at two years
         List<BankTransaction> copies = await CopiesAsync("current");
+
         using (Assert.Multiple())
         {
             await Assert.That(copies.Min(static x => x.OccurredAt)).IsEqualTo(Day(2025, 1, 15));
@@ -99,6 +101,7 @@ public class TestHistoryTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.TransactionImports.CountAsync(CancellationToken)).IsEqualTo(1);
@@ -115,6 +118,7 @@ public class TestHistoryTests : InfrastructureTestBase
         // Assert, only the user's own unshared account has a copy, named to find on the Debug page
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         TransactionImport import = await context.TransactionImports.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(import.AccountId).IsEqualTo(Scenario.AccountMappings["current"]);
@@ -136,10 +140,13 @@ public class TestHistoryTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         UserLink link = new(userId, Scenario.UserMappings[OtherUsername], Now);
         context.UserLinks.Add(link);
+
         context.Shares.Add(new Share(userId, link.Id, ShareItemType.BankAccount, Scenario.AccountMappings["shared"],
             ShareMode.ReadOnly, Now));
+
         context.JointAccounts.Add(new JointAccount(userId, link.Id, Scenario.AccountMappings["joint"],
             Scenario.AccountMappings["their joint"], Now));
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -151,6 +158,7 @@ public class TestHistoryTests : InfrastructureTestBase
     {
         Guid accountId = Scenario.AccountMappings[account];
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions
             .Where(x => x.AccountId == accountId && x.ImportId != null)
             .OrderBy(static x => x.OccurredAt)

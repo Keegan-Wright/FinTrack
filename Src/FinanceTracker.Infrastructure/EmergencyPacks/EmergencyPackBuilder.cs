@@ -4,7 +4,6 @@ using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.EmergencyPacks;
 using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Accounts;
-using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;

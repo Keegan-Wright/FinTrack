@@ -60,6 +60,7 @@ public class SavedViewsServiceTests : InfrastructureTestBase
 
         // Assert
         List<SavedView> views = await Views(Sam).GetSavedViewsAsync(CancellationToken);
+
         await Assert.That(views.Select(static x => (x.Name, x.Link, x.SharedBy, x.CanChange, x.IsPinned)))
             .IsEquivalentTo([
                 ("Eating out", "#tag=Food", (string?)null, true, false),
@@ -158,11 +159,13 @@ public class SavedViewsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(deleted).IsTrue();
             await Assert.That(await Views(Alex).GetSavedViewsAsync(CancellationToken)).IsEmpty();
             await Assert.That(await context.SavedViewPins.CountAsync(CancellationToken)).IsEqualTo(0);
+
             await Assert.That(await context.Shares.CountAsync(
                 x => x.ItemType == Domain.Sharing.ShareItemType.SavedView, CancellationToken)).IsEqualTo(0);
         }
@@ -179,15 +182,20 @@ public class SavedViewsServiceTests : InfrastructureTestBase
 
         // Assert
         SavedView seen = (await Views(Alex).GetSavedViewsAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That((seen.Name, seen.Link, seen.SharedBy, seen.CanChange))
                 .IsEqualTo(("Joint bills", Bills, (string?)"Sam Taylor", false));
+
             await Assert.That((await Views(Alex).PinSavedViewAsync(view.Id, pinned: true, CancellationToken))
                 .IsPinned).IsTrue();
+
             await Assert.ThrowsAsync<NotFoundException>(() => Views(Alex).UpdateSavedViewAsync(view.Id,
                 new SaveSavedView { Name = "Mine now", Link = Bills }, CancellationToken));
+
             await Assert.That(await Views(Alex).DeleteSavedViewAsync(view.Id, CancellationToken)).IsFalse();
+
             await Assert.That((await Views(Sam).GetSavedViewsAsync(CancellationToken)).Single().IsPinned)
                 .IsFalse();
         }
@@ -207,11 +215,14 @@ public class SavedViewsServiceTests : InfrastructureTestBase
         // Assert
         List<SharingActivityLine> activity = await Sharing(Sam).GetActivityAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That((await Views(Sam).GetSavedViewsAsync(CancellationToken)).Single().Name)
                 .IsEqualTo("House bills");
-            await Assert.That(activity.Select(static x => x.What)).IsEquivalentTo(["changed the House bills saved view"]);
+
+            await Assert.That(activity.Select(static x =>
+                x.What)).IsEquivalentTo(["changed the House bills saved view"]);
         }
     }
 
@@ -238,6 +249,7 @@ public class SavedViewsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(await Views(Alex).GetSavedViewsAsync(CancellationToken)).IsEmpty();
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 Views(Alex).PinSavedViewAsync(view.Id, pinned: true, CancellationToken));
         }
@@ -253,7 +265,8 @@ public class SavedViewsServiceTests : InfrastructureTestBase
         LinkShares? shares = await Sharing(Sam).GetSharesAsync(_linkId, CancellationToken);
 
         // Assert
-        await Assert.That(shares!.YourItems.Where(static x => x.Kind == SharedItemKind.SavedView).Select(static x => x.Name))
+        await Assert.That(shares!.YourItems.Where(static x => x.Kind == SharedItemKind.SavedView).Select(static x =>
+            x.Name))
             .IsEquivalentTo(["Joint bills"]);
     }
 

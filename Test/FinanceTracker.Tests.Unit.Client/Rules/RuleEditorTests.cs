@@ -1,7 +1,6 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Money;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Classifications;
 using FinanceTracker.Contracts.Debts;
@@ -58,7 +57,9 @@ public class RuleEditorTests : ComponentTestBase
 
         _transactionsService.GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<TransactionAccountFilter>());
+
         IClassificationService classificationService = Substitute.For<IClassificationService>();
+
         classificationService.GetAllCustomClassificationsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new Classification { ClassificationId = TagId, Tag = "Shopping" } }
                 .ToAsyncEnumerable());
@@ -72,20 +73,27 @@ public class RuleEditorTests : ComponentTestBase
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Debt>());
         Services.AddSingleton(billsService);
         Services.AddSingleton(debtsService);
+
         _assetsService.GetAssetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => _assets.ToAsyncEnumerable());
+
         Services.AddSingleton(_assetsService);
         IPlacesService placesService = Substitute.For<IPlacesService>();
+
         placesService.GetKnownPlacesAsync(Arg.Any<CancellationToken>())
             .Returns(new KnownPlaces { Names = ["Bean Cafe", "Corner Shop"] });
+
         Services.AddSingleton(placesService);
         IHouseholdMemberService householdMemberService = Substitute.For<IHouseholdMemberService>();
+
         householdMemberService.GetHouseholdMembersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new HouseholdMember { Id = MemberId, FirstName = "Sam", LastName = "Taylor" } }
                 .ToAsyncEnumerable());
+
         Services.AddSingleton(householdMemberService);
 
         _rulesService.GetRuleAsync(_groceries.Id, Arg.Any<CancellationToken>()).Returns(_groceries);
+
         _rulesService.UpdateRuleAsync(_groceries.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
             .Returns(_groceries);
     }
@@ -106,6 +114,7 @@ public class RuleEditorTests : ComponentTestBase
             await _rulesService.Received(1).UpdateRuleAsync(_groceries.Id,
                 Arg.Is<SaveRule>(x => x.Name == "Groceries" && x.Actions.Single().ClassificationId == TagId),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/Rules");
         }
     }
@@ -121,12 +130,17 @@ public class RuleEditorTests : ComponentTestBase
             Name = "Mortgage",
             IsEnabled = true,
             MatchMode = RuleMatchMode.All,
-            Conditions = [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains, Value = "lender" }],
+            Conditions =
+                [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains,
+                    Value = "lender" }],
             Actions = [new RuleAction { Type = RuleActionType.PayBill, BillId = billId }]
         };
+
         _rulesService.GetRuleAsync(mortgage.Id, Arg.Any<CancellationToken>()).Returns(mortgage);
+
         _rulesService.UpdateRuleAsync(mortgage.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
             .Returns(mortgage);
+
         Render<MudPopoverProvider>();
         IRenderedComponent<RuleEditor> cut = RenderEditor(mortgage.Id);
 
@@ -154,6 +168,7 @@ public class RuleEditorTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("The parts add up to 100%");
+
             await _rulesService.Received(1).UpdateRuleAsync(_groceries.Id,
                 Arg.Is<SaveRule>(x => x.Actions.Count == 2 &&
                                       x.Actions.All(static action =>
@@ -207,6 +222,7 @@ public class RuleEditorTests : ComponentTestBase
     {
         // Arrange
         Guid missing = Guid.NewGuid();
+
         _rulesService.GetRuleAsync(missing, Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("Not found"));
 
@@ -242,6 +258,7 @@ public class RuleEditorTests : ComponentTestBase
     {
         // Arrange
         Render<MudPopoverProvider>();
+
         _rulesService.PreviewRuleAsync(_groceries.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
             .Returns(new RulePreview
             {
@@ -251,6 +268,7 @@ public class RuleEditorTests : ComponentTestBase
                     new RulePreviewChange { Description = "GROCER STORE 1", Amount = -12.5m, TagsAdded = ["Shopping"] }
                 ]
             });
+
         IRenderedComponent<RuleEditor> cut = RenderEditor(_groceries.Id);
 
         // Act
@@ -276,6 +294,7 @@ public class RuleEditorTests : ComponentTestBase
 
         // Act
         Button(cut, "Save and apply").Click();
+
         await dialogs.WaitForElements("button").Single(x => x.TextContent.Trim() == "Save and apply")
             .ClickAsync(new MouseEventArgs());
 
@@ -287,6 +306,7 @@ public class RuleEditorTests : ComponentTestBase
                 _rulesService.UpdateRuleAsync(_groceries.Id, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
                 _rulesService.ApplyRuleToExistingAsync(_groceries.Id, Arg.Any<CancellationToken>());
             });
+
             await Assert.That(Services.GetRequiredService<NavigationManager>().Uri).EndsWith("/Rules");
         }
     }
@@ -297,6 +317,7 @@ public class RuleEditorTests : ComponentTestBase
         // Arrange
         Render<MudPopoverProvider>();
         Guid transactionId = Guid.NewGuid();
+
         _rulesService.GetDraftFromTransactionAsync(transactionId, Arg.Any<CancellationToken>())
             .Returns(new SaveRule
             {
@@ -311,6 +332,7 @@ public class RuleEditorTests : ComponentTestBase
                 ],
                 Actions = [new RuleAction { Type = RuleActionType.AddTag, ClassificationId = TagId }]
             });
+
         Services.GetRequiredService<NavigationManager>().NavigateTo($"Rules/new?from={transactionId}");
 
         // Act
@@ -334,6 +356,7 @@ public class RuleEditorTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll("input").Count(x => x.GetAttribute("value") == "Corner Shop"))
                 .IsEqualTo(2);
+
             await Assert.That(cut.Markup).Contains("As named on the Places report");
         }
     }
@@ -346,15 +369,20 @@ public class RuleEditorTests : ComponentTestBase
         SaveRule drafted = new()
         {
             Name = "Corner shop",
-            Conditions = [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains, Value = "corner" }],
+            Conditions =
+                [new RuleCondition { Field = RuleField.Counterparty, Operator = RuleOperator.Contains,
+                    Value = "corner" }],
             Actions = [new RuleAction { Type = RuleActionType.AddTag, ClassificationId = TagId }]
         };
+
         _rulesService.PreviewRuleAsync(null, Arg.Any<SaveRule>(), Arg.Any<CancellationToken>())
             .Returns(new RulePreview
             {
                 Changed = 1,
-                Changes = [new RulePreviewChange { Description = "CORNER SHOP 1", Amount = -3m, TagsAdded = ["Shopping"] }]
+                Changes =
+                    [new RulePreviewChange { Description = "CORNER SHOP 1", Amount = -3m, TagsAdded = ["Shopping"] }]
             });
+
         Services.GetRequiredService<NavigationManager>()
             .NavigateTo($"Rules/new?{RuleDraftLink.Parameter}={RuleDraftLink.Write(drafted)}");
 
@@ -363,6 +391,7 @@ public class RuleEditorTests : ComponentTestBase
 
         // Assert, previewed without being asked, and nothing saved
         cut.WaitForState(() => cut.Markup.Contains("CORNER SHOP 1"));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("This rule was drafted for you");
@@ -385,6 +414,7 @@ public class RuleEditorTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).DoesNotContain("This rule was drafted for you");
+
             await _rulesService.DidNotReceive()
                 .PreviewRuleAsync(Arg.Any<Guid?>(), Arg.Any<SaveRule>(), Arg.Any<CancellationToken>());
         }
@@ -396,8 +426,10 @@ public class RuleEditorTests : ComponentTestBase
         // Arrange
         Render<MudPopoverProvider>();
         IRenderedComponent<RuleEditor> cut = RenderEditor(_groceries.Id);
+
         await cut.InvokeAsync(() => cut.FindAll("input").Single(x => x.GetAttribute("value") == "Groceries")
             .Input("Big shop"));
+
         cut.WaitForState(() => cut.FindAll("input").Any(x => x.GetAttribute("value") == "Big shop"));
 
         // Act
@@ -409,6 +441,7 @@ public class RuleEditorTests : ComponentTestBase
         {
             _transactionsService.Received(2).GetAccountsForTransactionFiltersAsync(Arg.Any<CancellationToken>());
             await _rulesService.Received(1).GetRuleAsync(_groceries.Id, Arg.Any<CancellationToken>());
+
             await _rulesService.Received(1).UpdateRuleAsync(_groceries.Id, Arg.Is<SaveRule>(x => x.Name == "Big shop"),
                 Arg.Any<CancellationToken>());
         }
@@ -438,6 +471,7 @@ public class RuleEditorTests : ComponentTestBase
             Names = new Dictionary<Guid, string> { [samsTag] = "Groceries" },
             TagChoices = new Dictionary<Guid, string> { [samsTag] = "Groceries" }
         };
+
         _rulesService.GetRuleAsync(shared.Id, Arg.Any<CancellationToken>()).Returns(shared);
 
         // Act
@@ -445,6 +479,7 @@ public class RuleEditorTests : ComponentTestBase
 
         // Assert
         List<string> buttons = cut.FindAll("button").Select(static x => x.TextContent.Trim()).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Sam Taylor's rule");
@@ -476,6 +511,7 @@ public class RuleEditorTests : ComponentTestBase
             SharedBy = "Sam Taylor",
             CanChange = false
         };
+
         _rulesService.GetRuleAsync(shared.Id, Arg.Any<CancellationToken>()).Returns(shared);
 
         // Act
@@ -483,6 +519,7 @@ public class RuleEditorTests : ComponentTestBase
 
         // Assert
         List<string> buttons = cut.FindAll("button").Select(static x => x.TextContent.Trim()).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Only Sam Taylor can change this rule");
@@ -507,6 +544,7 @@ public class RuleEditorTests : ComponentTestBase
         await cut.FindAll(".mud-input-control")
             .First(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .MouseDownAsync(new MouseEventArgs());
+
         await popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item)
             .ClickAsync(new MouseEventArgs());

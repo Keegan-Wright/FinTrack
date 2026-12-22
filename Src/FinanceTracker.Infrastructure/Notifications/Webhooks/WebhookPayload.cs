@@ -9,7 +9,8 @@ namespace FinanceTracker.Infrastructure.Notifications.Webhooks;
 /// <c>{"id":"…","event":"notification","kind":"consentEndingSoon","title":"…","message":"…","link":"https://…","raisedAt":"2026-11-07T09:00:00Z"}</c>.
 /// Whatever receives it may rely on these names, so they don't change.
 /// </summary>
-/// <param name="Id">The notification's id, the same if it's ever posted again, so a receiver can ignore repeats.</param>
+/// <param name="Id">The notification's id, the same if it's ever posted again, so a receiver can ignore
+/// repeats.</param>
 /// <param name="Event"><see cref="NotificationEvent"/>, or <see cref="TestEvent"/> for a test.</param>
 /// <param name="Kind">What it's about, null for a test.</param>
 /// <param name="Title">Its heading.</param>

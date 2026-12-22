@@ -95,6 +95,7 @@ public static class WhatIfText
         string often = change.Frequency is { } frequency
             ? BillText.FrequencyName(frequency).ToLower(CultureInfo.CurrentCulture)
             : "regularly";
+
         return $"{change.Name ?? "New bill"}, {amount} {often} from {on}";
     }
 
@@ -112,6 +113,7 @@ public static class WhatIfText
         string unit = months == 1 ? "month" : "months";
         string where = change.ArrivesInAccount == true ? "into your account" : "to the seller";
         string deposit = change.Deposit is > 0 ? $" with {CurrencyFormatter.Format(change.Deposit.Value)} down" : "";
+
         return $"{change.Name ?? "Loan"}, {amount} {where} on {on}{deposit}, " +
                $"then {repayment} a month for {months} {unit}";
     }
@@ -157,6 +159,7 @@ public static class WhatIfText
         }
 
         int months = (from.Year - to.Year) * 12 + from.Month - to.Month;
+
         if (months == 0)
         {
             return null;
@@ -165,6 +168,7 @@ public static class WhatIfText
         int count = Math.Abs(months);
         string unit = count == 1 ? "month" : "months";
         string way = months > 0 ? "sooner" : "later";
+
         return $"{count} {unit} {way}";
     }
 }

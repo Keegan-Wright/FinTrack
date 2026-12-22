@@ -19,6 +19,7 @@ public static class PendingBalance
     public static decimal PendingOut(IEnumerable<BankTransaction> transactions)
     {
         ArgumentNullException.ThrowIfNull(transactions);
+
         return -transactions.Where(static x => x.IsPending && x.Amount < 0).Sum(static x => x.Amount);
     }
 
@@ -30,6 +31,7 @@ public static class PendingBalance
     public static decimal AfterPending(AccountBalance balance, decimal pendingOut)
     {
         ArgumentNullException.ThrowIfNull(balance);
+
         return balance.Current - pendingOut;
     }
 
@@ -42,6 +44,7 @@ public static class PendingBalance
     public static decimal Watched(BankAccountKind kind, AccountBalance balance, decimal pendingOut)
     {
         ArgumentNullException.ThrowIfNull(balance);
+
         if (kind == BankAccountKind.Card)
         {
             return balance.Available;

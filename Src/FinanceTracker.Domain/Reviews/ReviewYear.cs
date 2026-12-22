@@ -23,6 +23,7 @@ public sealed record ReviewYear(DateOnly Start, DateOnly End, bool IsTaxYear)
         }
 
         TaxYear tax = new(year);
+
         return new ReviewYear(tax.Start, tax.End, IsTaxYear: true);
     }
 
@@ -34,6 +35,7 @@ public sealed record ReviewYear(DateOnly Start, DateOnly End, bool IsTaxYear)
     public static ReviewYear LastEnded(DateOnly today, bool taxYear)
     {
         ReviewYear current = Containing(today, taxYear);
+
         return Starting(current.Start.Year - 1, taxYear);
     }
 
@@ -45,6 +47,7 @@ public sealed record ReviewYear(DateOnly Start, DateOnly End, bool IsTaxYear)
     public static ReviewYear Containing(DateOnly day, bool taxYear)
     {
         ReviewYear starting = Starting(day.Year, taxYear);
+
         if (day < starting.Start)
         {
             return Starting(day.Year - 1, taxYear);

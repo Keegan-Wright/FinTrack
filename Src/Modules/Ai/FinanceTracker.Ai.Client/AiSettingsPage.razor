@@ -103,8 +103,10 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
         Settings = await LoadOnceAsync(Settings, "Loading the models",
             cancellationToken => ModelSettingsService.GetSettingsAsync(cancellationToken));
+
         FillIn(Settings);
     }
 
@@ -172,6 +174,7 @@
     private async Task SaveAsync()
     {
         SetLoadingState(true, "Saving the models");
+
         try
         {
             SaveAiModelSettings save = new() { Allowed = _allowed.ToList(), Default = _default };

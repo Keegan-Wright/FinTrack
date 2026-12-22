@@ -13,6 +13,7 @@ internal sealed class ApiRequestHeaderFilter : IEndpointFilter
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         HttpRequest request = context.HttpContext.Request;
+
         if (request.Headers.ContainsKey(ApiHeaders.Request) || PersonalAccessTokenDefaults.IsTokenRequest(request))
         {
             return next(context);

@@ -1,0 +1,577 @@
+@page "/YourData"
+@* A copy of everything FinTrack holds for the user, to keep or take elsewhere (IExportsService). The statement is a PDF
+   of one pay period. The backup is a zip of JSON and a transactions CSV, protected with a password when the user
+   asks. History from a file is brought in at the end (IImportsService), seen before anything's imported, and each
+   import listed there to undo. *@
+@using FinanceTracker.Client.Components.EmergencyPacks
+@using FinanceTracker.Client.Components.Imports
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.EmergencyPacks
+@using FinanceTracker.Contracts.Exports
+@using FinanceTracker.Contracts.Imports
+@using FinanceTracker.Contracts.PayPeriods
+@using FluentValidation
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Authorization
+@using Severity = MudBlazor.Severity
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IExportsService ExportsService
+@inject IImportsService ImportsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPayPeriodsService PayPeriodsService
+@inject TimeProvider TimeProvider
+@inject IValidator<ExportBackup> BackupValidator
+
+<PageTitle>FinTrack - Your data</PageTitle>
+<PageHeader Title="Your data" Subtitle="Take a copy of everything FinTrack holds for you, or bring in history"/>
+
+<div class="ft-stack">
+    <Section Title="Statement" Caption="@StatementCaption">
+        <ChildContent>
+            <div class="ft-your-data">
+                <MudText Typo="Typo.body2">
+                    A PDF of one pay period across all your accounts: money in and out, spending by tag, bills,
+                    budgets, savings goals and debts, then every transaction.
+                </MudText>
+
+                @if (Pay is not null && Periods is not null)
+                {
+                    <div class="ft-your-data__statement">
+                        <MudSelect T="DateOnly" Label="Pay period" @bind-Value="@_statementMonth" Dense="true"
+                                   Variant="Variant.Outlined" Class="ft-your-data__period"
+                                   HelperText="@PeriodDates(_statementMonth)">
+                            @foreach (PayPeriod period in Periods)
+                            {
+                                <MudSelectItem T="DateOnly"
+                                               Value="@period.Month">@PeriodName(period.Month)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Outlined.PictureAsPdf"
+                                   OnClick="@DownloadStatementAsync">
+                            Download statement
+                        </MudButton>
+                    </div>
+                }
+            </div>
+        </ChildContent>
+    </Section>
+
+    <Section Title="Backup" Caption="A zip of everything, to keep or to take to another tool">
+        <ChildContent>
+            <div class="ft-your-data">
+                <MudText Typo="Typo.body2">It holds, each in its own file:</MudText>
+                <ul class="ft-your-data__contents">
+                    @foreach (string item in Contents)
+                    {
+                        <li>
+                            <MudText Typo="Typo.body2" HtmlTag="span">@item</MudText>
+                        </li>
+                    }
+                </ul>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Each file is JSON, with your transactions also as a spreadsheet. Your bank connections' access and
+                    your sign in password are never in it.
+                </MudText>
+
+                <div>
+                    <MudSwitch T="bool" @bind-Value="_includeDocuments" Color="Color.Primary"
+                               Label="Include documents"/>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        The photos and PDFs kept with your transactions. They can make the backup much bigger.
+                    </MudText>
+                </div>
+
+                <MudSwitch T="bool" @bind-Value="_protectBackup" Color="Color.Primary"
+                           Label="Protect with a password"/>
+
+                @if (_protectBackup)
+                {
+                    <MudForm @ref="_backupForm" Model="@_backup">
+                        <div class="ft-your-data__password">
+                            <MudTextField T="string" @bind-Value="_backup.Password" Label="Password"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          InputType="InputType.Password" HelperText="@BackupPasswordRules.Hint"
+                                          For="@(() => _backup.Password)"
+                                          UserAttributes="@NewPassword"
+                                          Validation="@(BackupValidator.ValidateValue(_backup,
+                                                                                      nameof(ExportBackup.Password)))"/>
+                            <MudTextField T="string" @bind-Value="_backup.ConfirmPassword" Label="Confirm password"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          InputType="InputType.Password" For="@(() => _backup.ConfirmPassword)"
+                                          UserAttributes="@NewPassword"
+                                          Validation="@(BackupValidator.ValidateValue(_backup,
+                                              nameof(ExportBackup.ConfirmPassword)))"/>
+                        </div>
+                    </MudForm>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        You'll need it to open any file in the backup. It can't be recovered if you lose it, so keep
+                        it somewhere safe, e.g. a password manager.
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        The names of the files inside can still be seen, but not what's in them.
+                    </MudText>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                        The backup isn't encrypted without a password. It's your financial data in plain text, so keep
+                        it somewhere safe and don't share it.
+                    </MudAlert>
+                }
+
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Download" OnClick="@DownloadBackupAsync">
+                        Download backup
+                    </MudButton>
+                </div>
+            </div>
+        </ChildContent>
+    </Section>
+
+    @if (EmergencyPack is not null)
+    {
+        <EmergencyPackSection Pack="@EmergencyPack" PackChanged="@(x => EmergencyPack = x)"/>
+    }
+
+    <Section Title="Transactions as a spreadsheet" Caption="Just the transactions you've filtered">
+        <ChildContent>
+            <div class="ft-your-data">
+                <MudText Typo="Typo.body2">
+                    On the transactions page, filter to what you want and use Export CSV.
+                </MudText>
+                <div>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="Transactions"
+                               StartIcon="@Icons.Material.Outlined.ReceiptLong">Go to transactions
+                    </MudButton>
+                </div>
+            </div>
+        </ChildContent>
+    </Section>
+
+    <Section Title="Import transactions" Caption="Bring in history from your bank's or another app's export">
+        <ChildContent>
+            <div class="ft-your-data">
+                <MudText Typo="Typo.body2">
+                    A CSV, OFX or QIF file into one of your accounts or cards, e.g. from before you connected it.
+                    You'll see what it holds before anything's imported.
+                </MudText>
+
+                @if (ImportAccounts is { Count: 0 })
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Connect a bank first, then import into its accounts.
+                    </MudText>
+                }
+                else if (ImportAccounts is not null)
+                {
+                    <div class="ft-your-data__import">
+                        <MudSelect T="Guid?" Label="Account" @bind-Value="_importAccountId" Dense="true"
+                                   Variant="Variant.Outlined" Class="ft-your-data__period">
+                            @foreach (ImportAccount account in ImportAccounts)
+                            {
+                                <MudSelectItem T="Guid?" Value="@account.Id">
+                                    @account.Name · @account.Bank
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudFileUpload @ref="_importFile" T="IBrowserFile" Accept="@ImportText.Accept"
+                                       FilesChanged="@ChooseImportFileAsync">
+                            <CustomContent>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Outlined.UploadFile"
+                                           Disabled="@(_importAccountId is null || _readingImport)"
+                                           OnClick="@context.OpenFilePickerAsync">
+                                    @(_readingImport ? "Reading the file" : "Choose a file")
+                                </MudButton>
+                            </CustomContent>
+                        </MudFileUpload>
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Up to @FileUploads.MaxSizeText.</MudText>
+                }
+
+                @if (PastImports is { Count: > 0 })
+                {
+                    <section aria-label="Your imports">
+                        <MudText Typo="Typo.subtitle2">Your imports</MudText>
+                        <div class="ft-list">
+                            @foreach (PastImport past in PastImports)
+                            {
+                                <div class="ft-list__row">
+                                    <div class="ft-list__main">
+                                        <MudText Typo="Typo.body2" Class="text-truncate">@past.FileName</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @PastImportDetails(past)
+                                        </MudText>
+                                    </div>
+                                    <div class="ft-list__end">
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                   StartIcon="@Icons.Material.Outlined.Undo"
+                                                   OnClick="@(() => UndoImportAsync(past))">
+                                            Undo
+                                        </MudButton>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        </ChildContent>
+    </Section>
+</div>
+
+@code {
+
+    /// <summary>
+    /// What the backup holds, as listed on the page.
+    /// </summary>
+    private static readonly string[] Contents =
+    [
+        "Your accounts, and their balance and net worth history",
+        "Every transaction, with its tags, splits, transfers, and the bills, debts and goals it goes towards",
+        "Your bills, budgets, debts and savings goals",
+        "Your rules, tags and calendar events",
+        "Your household and your pay",
+        "Who to contact and what you wrote for your pack, below"
+    ];
+
+    /// <summary>
+    /// The user's pay, for today's period and whether periods run from pay day, loaded once, see
+    /// <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public YourPay? Pay { get; set; }
+
+    /// <summary>
+    /// The periods there's a statement for, newest first, back to the user's oldest transaction.
+    /// </summary>
+    [PersistentState]
+    public List<PayPeriod>? Periods { get; set; }
+
+    /// <summary>
+    /// The user's own accounts and cards that transactions can be imported into.
+    /// </summary>
+    [PersistentState]
+    public List<ImportAccount>? ImportAccounts { get; set; }
+
+    /// <summary>
+    /// The user's imports, newest first, to undo.
+    /// </summary>
+    [PersistentState]
+    public List<PastImport>? PastImports { get; set; }
+
+    /// <summary>
+    /// What the user has added to their "if something happens to me" pack.
+    /// </summary>
+    [PersistentState]
+    public EmergencyPack? EmergencyPack { get; set; }
+
+    private DateOnly _statementMonth;
+    private bool _protectBackup;
+    private bool _includeDocuments;
+    private ExportBackup _backup = new();
+    private MudForm? _backupForm;
+    private Guid? _importAccountId;
+    private bool _readingImport;
+    private MudFileUpload<IBrowserFile>? _importFile;
+
+    /// <summary>
+    /// Tells password managers the backup's fields are a new password, not the user's sign in one.
+    /// </summary>
+    private static readonly Dictionary<string, object?> NewPassword = new() { ["autocomplete"] = "new-password" };
+
+    /// <summary>
+    /// How the statement's months run.
+    /// </summary>
+    private string StatementCaption => Pay is { FollowsPay: true }
+        ? "Each pay period runs from your pay day to the day before the next"
+        : "Calendar months until your pay is picked up, then from pay day to pay day";
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Pay = await LoadOnceAsync(Pay, "Loading your data", PayPeriodsService.GetYourPayAsync);
+        Periods = await LoadOnceAsync(Periods, "Loading your data", ExportsService.GetStatementPeriodsAsync);
+        _statementMonth = FirstChoice(Periods);
+
+        ImportAccounts = await LoadOnceAsync(ImportAccounts, "Loading your data",
+            ImportsService.GetImportAccountsAsync);
+
+        _importAccountId = ImportAccounts.FirstOrDefault()?.Id;
+        PastImports = await LoadOnceAsync(PastImports, "Loading your data", ImportsService.GetImportsAsync);
+
+        EmergencyPack = await LoadOnceAsync(EmergencyPack, "Loading your data",
+            ExportsService.GetEmergencyPackAsync);
+    }
+
+    /// <summary>
+    /// The last whole period, as today's is still running, or today's when it's the only one.
+    /// </summary>
+    private static DateOnly FirstChoice(List<PayPeriod> periods)
+    {
+        if (periods.Count > 1)
+        {
+            return periods[1].Month;
+        }
+
+        return periods[0].Month;
+    }
+
+    /// <summary>
+    /// e.g. 30 Oct 2026 to 27 Nov 2026, the days the chosen period covers.
+    /// </summary>
+    private string? PeriodDates(DateOnly month)
+    {
+        PayPeriod? period = Periods?.FirstOrDefault(x => x.Month == month);
+
+        if (period is null)
+        {
+            return null;
+        }
+
+        return $"{period.Start:d MMM yyyy} to {period.End:d MMM yyyy}";
+    }
+
+    /// <summary>
+    /// e.g. November 2026, with "so far" for today's period.
+    /// </summary>
+    private string PeriodName(DateOnly month)
+    {
+        string name = month.ToString("MMMM yyyy");
+
+        if (Pay is not null && month == Pay.CurrentPeriod.Month)
+        {
+            return $"{name}, so far";
+        }
+
+        return name;
+    }
+
+    /// <summary>
+    /// Downloads the chosen month's statement.
+    /// </summary>
+    private async Task DownloadStatementAsync()
+    {
+        DateOnly month = _statementMonth;
+
+        await SaveFileAsync(ExportFileNames.Statement(month.Year, month.Month), "application/pdf",
+            "Preparing your statement",
+            (file, cancellationToken) =>
+                ExportsService.WriteStatementAsync(month.Year, month.Month, file, cancellationToken),
+            "Couldn't make your statement, try again");
+    }
+
+    /// <summary>
+    /// Downloads the backup, protected with the password when the user asked for one and it's valid.
+    /// </summary>
+    private async Task DownloadBackupAsync()
+    {
+        ExportBackup request = new() { IncludeDocuments = _includeDocuments };
+
+        if (_protectBackup)
+        {
+            await _backupForm!.ValidateAsync();
+
+            if (!_backupForm.IsValid)
+            {
+                return;
+            }
+
+            request = new ExportBackup
+            {
+                Password = _backup.Password,
+                ConfirmPassword = _backup.ConfirmPassword,
+                IncludeDocuments = _includeDocuments
+            };
+        }
+
+        bool saved = await SaveFileAsync(ExportFileNames.Backup(TimeProvider.GetLocalNow()), "application/zip",
+            "Preparing your backup",
+            (stream, cancellationToken) => ExportsService.WriteBackupAsync(request, stream, cancellationToken),
+            "Couldn't make your backup, try again");
+
+        if (saved && _protectBackup)
+        {
+            // Not kept on the page once it's done its job
+            _backup = new ExportBackup();
+        }
+    }
+
+    /// <summary>
+    /// Reads the file the user picked, checked here for size first so a big one isn't sent for nothing, then shows
+    /// what it holds.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    private async Task ChooseImportFileAsync(IBrowserFile? file)
+    {
+        ImportAccount? account = ImportAccounts?.Find(x => x.Id == _importAccountId);
+
+        if (file is null || account is null)
+        {
+            return;
+        }
+
+        if (file.Size > FileUploads.MaxSize)
+        {
+            Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+
+            return;
+        }
+
+        byte[] content;
+        _readingImport = true;
+
+        try
+        {
+            await using Stream stream = file.OpenReadStream(FileUploads.MaxSize, PageCancellation);
+            using MemoryStream copy = new();
+            await stream.CopyToAsync(copy, PageCancellation);
+            content = copy.ToArray();
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't read the file, try again", Severity.Error);
+
+            return;
+        }
+        finally
+        {
+            // Let go of, so it can be chosen again
+            _readingImport = false;
+            await ClearImportFileAsync();
+        }
+
+        // Shown now, as the dialog is waited on
+        StateHasChanged();
+
+        DialogParameters<ImportDialog> parameters = new()
+        {
+            { x => x.Account, account },
+            { x => x.FileName, file.Name },
+            { x => x.Content, content }
+        };
+
+        DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+        IDialogReference dialog = await DialogService.ShowAsync<ImportDialog>(null, parameters, options);
+        DialogResult? result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: ImportResult imported })
+        {
+            return;
+        }
+
+        Snackbar.Add(ImportText.Imported(imported), Severity.Success);
+        await ReloadImportsAsync();
+    }
+
+    /// <summary>
+    /// Lets go of the file chosen to import.
+    /// </summary>
+    private async Task ClearImportFileAsync()
+    {
+        if (_importFile is not null)
+        {
+            await _importFile.ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// Undoes an import once the user confirms, saying how many of its transactions they've added to.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private async Task UndoImportAsync(PastImport past)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Undo importing {past.FileName}?",
+            UndoWarning(past), yesText: "Undo import", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        SetLoadingState(true, "Undoing the import");
+
+        try
+        {
+            await ImportsService.UndoImportAsync(past.Id, PageCancellation);
+            Snackbar.Add("Import undone", Severity.Success);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("That import has already been undone", Severity.Warning);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't undo the import, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+
+        await ReloadImportsAsync();
+    }
+
+    /// <summary>
+    /// Loads the user's imports again after one is added or undone.
+    /// </summary>
+    private async Task ReloadImportsAsync()
+    {
+        try
+        {
+            PastImports = await ImportsService.GetImportsAsync(PageCancellation);
+        }
+        catch (Exception) when (!PageCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't load your imports, reload the page to see them", Severity.Warning);
+        }
+    }
+
+    /// <summary>
+    /// e.g. Current · 34 transactions, 1 Nov 2026 to 30 Nov 2026 · imported 16 Dec 2026.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private static string PastImportDetails(PastImport past)
+    {
+        string count = past.TransactionCount == 1 ? "1 transaction" : $"{past.TransactionCount:N0} transactions";
+        string imported = past.ImportedAt.ToLocalTime().ToString("d MMM yyyy");
+
+        return $"{past.AccountName} · {count}, {past.From:d MMM yyyy} to {past.To:d MMM yyyy} · imported {imported}";
+    }
+
+    /// <summary>
+    /// What undoing an import deletes, with how many of its transactions the user has added to.
+    /// </summary>
+    /// <param name="past">The import.</param>
+    private static string UndoWarning(PastImport past)
+    {
+        string deleted = past.TransactionCount == 1
+            ? "Its transaction is deleted."
+            : $"Its {past.TransactionCount:N0} transactions are deleted.";
+
+        if (past.ChangedCount == 0)
+        {
+            return deleted;
+        }
+
+        string changed = past.ChangedCount == 1
+            ? "1 of them has a note, tags, a split or a document you added, which go too."
+            : $"{past.ChangedCount:N0} of them have notes, tags, splits or documents you added, which go too.";
+
+        return $"{deleted} {changed}";
+    }
+
+}

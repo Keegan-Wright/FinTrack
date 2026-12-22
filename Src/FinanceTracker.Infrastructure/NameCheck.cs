@@ -26,6 +26,7 @@ public static class NameCheck
     {
         string wanted = NameBlindIndex.Normalise(name);
         bool taken = existing.Any(x => x.Id != exceptId && NameBlindIndex.Normalise(x.Name) == wanted);
+
         if (taken)
         {
             throw new NameTakenException(kind, name.Trim());

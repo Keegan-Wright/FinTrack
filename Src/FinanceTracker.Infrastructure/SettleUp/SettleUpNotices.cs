@@ -1,4 +1,3 @@
-using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Notifications;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Generated.Attributes;
@@ -44,6 +43,7 @@ public sealed class SettleUpNotices : ServiceBase<SettleUpNotices>, ISyncNotices
     {
         List<(SettleUpPersonBook Person, SettlementPayment Payment)> settled = [];
         List<(SettleUpPersonBook Person, SettlementPayment Payment)> offered = [];
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -53,10 +53,12 @@ public sealed class SettleUpNotices : ServiceBase<SettleUpNotices>, ISyncNotices
             foreach (SettleUpPersonBook person in people.Where(static x => x.Member is not null))
             {
                 IReadOnlyList<SettlementPayment> offers = person.Offers;
+
                 if (SettleUpBook.ExactMatch(person.Balance, offers) is { } exact)
                 {
                     context.Settlements.Add(new Settlement(UserId, person.Member!.Id, exact.Direction, exact.Amount,
                         exact.On, exact.TransactionId, null, automatic: true));
+
                     settled.Add((person, exact));
                     continue;
                 }
@@ -92,6 +94,7 @@ public sealed class SettleUpNotices : ServiceBase<SettleUpNotices>, ISyncNotices
     {
         string title = $"{person.Name} settled up {NoticeText.Money(payment.Amount)}";
         string summary = $"{person.Name} settled up with you";
+
         if (payment.Direction == SettlementDirection.YouPaid)
         {
             title = $"You settled up {NoticeText.Money(payment.Amount)} with {person.Name}";
@@ -116,6 +119,7 @@ public sealed class SettleUpNotices : ServiceBase<SettleUpNotices>, ISyncNotices
         string title = $"{NoticeText.Money(payment.Amount)} from {person.Name} may settle up";
         string summary = $"A payment from {person.Name} may settle up";
         string owed = $"{person.Name} owes you {NoticeText.Money(person.Balance)}";
+
         if (payment.Direction == SettlementDirection.YouPaid)
         {
             title = $"{NoticeText.Money(payment.Amount)} to {person.Name} may settle up";

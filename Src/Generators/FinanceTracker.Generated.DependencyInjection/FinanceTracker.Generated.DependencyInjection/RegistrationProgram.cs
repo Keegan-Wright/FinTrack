@@ -37,6 +37,7 @@ internal sealed class RegistrationProgram
     {
         // Skip if there is no Service Destination MSBuildProperty, not code in need of processing.
         if (!options.GlobalOptions.TryGetValue(
+
                 $"build_property.{SourceGeneratorConstants.ServiceDestinationProperty}", out string? destination) ||
             string.IsNullOrWhiteSpace(destination))
         {
@@ -44,6 +45,7 @@ internal sealed class RegistrationProgram
         }
 
         INamedTypeSymbol? program = compilation.GetTypeByMetadataName($"{compilation.AssemblyName}.Program");
+
         return program is null ? null : new RegistrationProgram(program, destination.Trim());
     }
 

@@ -1,4 +1,4 @@
-@* One report subject (everything, an account or a tag) drilled into by period: the period's totals, a chart of the
+@* One report subject (everything, an account or a tag) drilled into by period. The period's totals, a chart of the
    periods within it, and the same as a list. A bar or a row goes a level deeper, the trail above goes back. *@
 @using System.Globalization
 @using ApexCharts
@@ -21,8 +21,8 @@
             <nav class="ft-trail" aria-label="Report period">
                 @for (var i = 0; i < _path.Count; i++)
                 {
-                    var index = i;
-                    var node = _path[i];
+                    int index = i;
+                    ReportNode node = _path[i];
                     if (index < _path.Count - 1)
                     {
                         <button type="button" class="ft-trail__link"
@@ -52,7 +52,7 @@
                     else if (_dayTransactions is not null)
                     {
                         <div class="ft-list ft-list--scroll">
-                            @foreach (var transaction in _dayTransactions)
+                            @foreach (Transaction transaction in _dayTransactions)
                             {
                                 <div class="ft-list__row">
                                     <div class="ft-list__main">
@@ -71,7 +71,8 @@
                                         </MudText>
                                     </div>
                                     <div class="ft-list__end">
-                                        <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency" Signed="true"
+                                        <MoneyText Value="@transaction.Amount" Currency="@transaction.Currency"
+                                                   Signed="true"
                                                    Typo="Typo.body1"/>
                                     </div>
                                 </div>
@@ -103,7 +104,7 @@
                 </LoadingFrame>
 
                 <div class="ft-list ft-list--scroll mt-4">
-                    @foreach (var child in Current.Children.Where(static x => x.TotalTransactions > 0))
+                    @foreach (ReportNode child in Current.Children.Where(static x => x.TotalTransactions > 0))
                     {
                         <div class="@($"ft-list__row {(child.CanDrillInto ? "ft-list__row--link" : string.Empty)}")"
                              role="@(child.CanDrillInto ? "button" : null)"
@@ -183,6 +184,7 @@
     private static string RowCaption(ReportNode child)
     {
         string count = child.TotalTransactions == 1 ? "1 transaction" : $"{child.TotalTransactions:n0} transactions";
+
         if (child.Dates is null)
         {
             return count;
@@ -199,6 +201,7 @@
         get
         {
             string caption = string.Empty;
+
             if (Current.ChildPeriod is not null)
             {
                 caption = $"Money in and out by {Current.ChildPeriod}, pick a bar or a row to see inside it";
@@ -226,6 +229,7 @@
             _root = Root;
             FollowPathInto(Root);
             OnPathChanged();
+
             return;
         }
 
@@ -240,6 +244,7 @@
                 _path.Add(Current.Children.First(static x => x.TotalTransactions > 0));
 
             OnPathChanged();
+
             return;
         }
 
@@ -253,9 +258,11 @@
     private void FollowPathInto(ReportNode root)
     {
         List<ReportNode> path = [root];
+
         foreach (ReportNode period in _path.Skip(1))
         {
             ReportNode? same = path[^1].ChildLike(period);
+
             if (same is null)
             {
                 break;
@@ -275,6 +282,7 @@
     private void DrillInto(ReportNode node)
     {
         if (!node.CanDrillInto)
+
             return;
 
         _path.Add(node);
@@ -320,7 +328,8 @@
         try
         {
             // Left out of the reports that don't count transfers, so the day's list leaves them out too
-            List<Transaction> transactions = await TransactionsService.GetAllTransactionsAsync(request, cancellationToken)
+            List<Transaction> transactions =
+                await TransactionsService.GetAllTransactionsAsync(request, cancellationToken)
                 .Where(x => Root.IncludesTransfers || x.CountsAsIncomeOrSpending)
                 .OrderBy(static x => x.TransactionTime)
                 .ToListAsync(cancellationToken);
@@ -340,12 +349,14 @@
     /// <param name="transaction">The transaction.</param>
     private static string TransactionDetail(Transaction transaction)
     {
-        var parts = new List<string>
+        List<string> parts = new()
         {
             transaction.TransactionTime.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture),
             DisplayText.ToTitle(transaction.TransactionCategory)
         };
+
         parts.AddRange(transaction.Tags);
+
         return string.Join(" · ", parts.Where(static x => !string.IsNullOrWhiteSpace(x)).Distinct());
     }
 
@@ -383,6 +394,7 @@
     private void RebuildOptionsIfNeeded()
     {
         if (ReferenceEquals(_optionsFor, Current) && _optionsDarkMode == IsDarkMode)
+
             return;
 
         _optionsFor = Current;
@@ -396,17 +408,21 @@
     /// </summary>
     private ApexChartOptions<ReportNode> CreateOptions()
     {
-        var points = Current.Children.Count;
-        var options = ChartDefaults.Create<ReportNode>(IsDarkMode);
+        int points = Current.Children.Count;
+        ApexChartOptions<ReportNode> options = ChartDefaults.Create<ReportNode>(IsDarkMode);
         options.Colors = ChartDefaults.InOutAndNeutral(IsDarkMode);
         options.PlotOptions = new PlotOptions { Bar = new PlotOptionsBar { ColumnWidth = "70%", BorderRadius = 2 } };
         options.Stroke = new Stroke { Width = new List<double> { 0, 0, 2 }, Curve = Curve.Smooth };
-        options.States = new States { Active = new StatesActive { Filter = new StatesFilter { Type = StatesFilterType.none } } };
+
+        options.States =
+            new States { Active = new StatesActive { Filter = new StatesFilter { Type = StatesFilterType.none } } };
+
         options.Xaxis = new XAxis
         {
             TickAmount = Math.Min(points, MaxAxisLabels),
             Labels = new XAxisLabels { Rotate = 0, HideOverlappingLabels = true }
         };
+
         options.Responsive =
         [
             new Responsive<ReportNode>
@@ -420,6 +436,7 @@
                 }
             }
         ];
+
         return options;
     }
 
@@ -428,6 +445,7 @@
     /// </summary>
     /// <param name="total">The total.</param>
     private string PerDay(decimal total) =>
-        Current.Days > 1 ? $"{CurrencyFormatter.Format(Math.Abs(total) / Current.Days)} a day on average" : string.Empty;
+        Current.Days > 1 ? $"{CurrencyFormatter.Format(Math.Abs(total) / Current.Days)} a day on average"
+            : string.Empty;
 
 }

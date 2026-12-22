@@ -16,6 +16,7 @@ public static class CultureExtensions
         public WebApplicationBuilder UseConfiguredCulture()
         {
             string? culture = builder.Configuration[FinTrackEnvironment.Culture];
+
             if (!string.IsNullOrEmpty(culture))
             {
                 CultureInfo cultureInfo = new(culture);

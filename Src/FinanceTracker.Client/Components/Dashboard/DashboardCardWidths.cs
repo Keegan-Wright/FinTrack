@@ -21,6 +21,7 @@ public static class DashboardCardWidths
         List<int> large = Fill(cards.Select(static x => DashboardCardCatalogue.For(x).Large).ToList());
 
         Dictionary<DashboardCard, DashboardCardWidth> widths = [];
+
         for (int index = 0; index < cards.Count; index++)
         {
             widths[cards[index]] = new DashboardCardWidth(medium[index], large[index]);
@@ -43,6 +44,7 @@ public static class DashboardCardWidths
         for (int index = 0; index < filled.Count; index++)
         {
             bool fitsInRow = usedInRow + filled[index] <= Columns;
+
             if (usedInRow > 0 && !fitsInRow)
             {
                 // This card starts the next row, so the one before it widens to the end of its row
@@ -51,6 +53,7 @@ public static class DashboardCardWidths
             }
 
             usedInRow += filled[index];
+
             if (usedInRow == Columns)
             {
                 // The row's full, the next card starts a new one

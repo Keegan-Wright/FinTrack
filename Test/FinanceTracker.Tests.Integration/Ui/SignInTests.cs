@@ -18,10 +18,13 @@ public partial class SignInTests : UiTestBase
 
         // Act
         await page.GetByLabel("Username").FillAsync(user.Username);
+
         await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true })
             .FillAsync(SignedInUser.DefaultPassword);
+
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Sign in", Exact = true })
             .ClickAsync();
+
         await WaitUntilInteractiveAsync(page);
 
         // Assert

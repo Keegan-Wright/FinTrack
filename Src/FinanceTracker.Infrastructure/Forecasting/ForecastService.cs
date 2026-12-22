@@ -3,7 +3,6 @@ using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Money;
-using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Bills;
@@ -17,7 +16,6 @@ using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Bills;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -105,10 +103,12 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
 
         List<SavingsGoal> goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
             .ToListAsync(cancellationToken);
+
         List<ContractDebt> debts = await _debtsService.GetDebtsAsync(cancellationToken)
             .ToListAsync(cancellationToken);
 
         HashSet<Guid> followed = [.. inputs.Accounts.Select(static x => x.Id)];
+
         WhatIfContext context = new(MonthlyDays(gathered.Paydays, inputs.Today, inputs.Until),
             gathered.SpendingAccountId,
             goals.ToDictionary(static x => x.Id, x => new WhatIfTarget(x.Name, Followed(x.AccountId, followed))),
@@ -166,6 +166,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         items.AddRange(PayItems(schedule, view, paydays));
         items.AddRange(await BillItemsAsync(context, view, today, until, billIds, cancellationToken));
         items.AddRange(await BankListedItemsAsync(context, view, today, until, billIds, cancellationToken));
+
         items.AddRange(ForecastPaydaySplit.Items(
             await _paydayAllocationService.GetAllocationAsync(cancellationToken), paydays, today));
 
@@ -174,6 +175,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         List<ForecastSpread> spreads =
             await BudgetSpreadsAsync(calendar.Containing(today), view, spendingAccountId, today, until,
                 cancellationToken);
+
         spreads.AddRange(await OneOffSpreadsAsync(view, spendingAccountId, until, cancellationToken));
 
         decimal keepAtLeast = await context.ForecastSettings.OwnedBy(UserId).AsNoTracking()
@@ -183,6 +185,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         DateOnly? nextPayday = paydays.Count > 0 ? paydays[0] : null;
 
         ForecastInputs inputs = new(today, until, nextPayday, followed, items, spreads, keepAtLeast);
+
         return new ForecastGathered(inputs, paydays, spendingAccountId, billIds);
     }
 
@@ -202,6 +205,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         }
 
         List<DateOnly> firsts = [];
+
         for (DateOnly first = new DateOnly(today.Year, today.Month, 1).AddMonths(1); first <= until;
              first = first.AddMonths(1))
         {
@@ -234,6 +238,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     private static WhatIfSummary Summary(ForecastInputs inputs, DomainForecast forecast)
     {
         ForecastDay lowestAhead = forecast.Days[0];
+
         foreach (ForecastDay day in forecast.Days)
         {
             if (day.SpendableBalance < lowestAhead.SpendableBalance)
@@ -265,6 +270,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         foreach (SavingsGoal goal in goals.Where(static x => x.Target > 0 && !x.CoversNothing))
         {
             decimal more = MoreEachMonth(changes, ScenarioChangeKind.MoreToGoal, goal.Id);
+
             yield return new WhatIfGoal
             {
                 GoalId = goal.Id,
@@ -289,6 +295,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         foreach (ContractDebt debt in debts.Where(static x => x.Owed > 0))
         {
             decimal more = MoreEachMonth(changes, ScenarioChangeKind.MoreToDebt, debt.Id);
+
             DebtForecast after = DebtCalculator.Forecast(debt.Owed, debt.InterestRate, debt.MonthlyPayment + more,
                 today);
 
@@ -414,11 +421,13 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
 
         List<ForecastItem> items = [];
+
         foreach (Bill bill in bills.Select(static x => x.Item))
         {
             billIds.Add(bill.Id);
             List<BankTransaction> paid = [.. payments[bill.Id]];
             IReadOnlyList<BillPeriod> periods = BillCalculator.Periods(bill, paid, from, until, timeZone, today);
+
             items.AddRange(ForecastBills.Due(bill.Name, view.ShownAs(bill.AccountId), periods, today,
                 ForecastItemKind.Bill, MovedTo(paid, view), bill.Id));
         }
@@ -477,6 +486,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         List<ForecastItem> items = [];
+
         foreach (BankAccount account in accounts)
         {
             Guid accountId = view.ShownAs(account.Id);
@@ -484,6 +494,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             foreach (StandingOrder standingOrder in account.StandingOrders.Where(x => !billed.Contains(x.Id)))
             {
                 billIds.Add(standingOrder.Id);
+
                 items.AddRange(AsBill(BillSeeder.FromStandingOrder(account, standingOrder), accountId,
                     ForecastItemKind.StandingOrder, today, until, timeZone, standingOrder.Id));
             }
@@ -491,6 +502,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             foreach (DirectDebit directDebit in account.DirectDebits.Where(x => !billed.Contains(x.Id)))
             {
                 billIds.Add(directDebit.Id);
+
                 items.AddRange(AsBill(BillSeeder.FromDirectDebit(account, directDebit), accountId,
                     ForecastItemKind.DirectDebit, today, until, timeZone, directDebit.Id));
             }
@@ -519,6 +531,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         }
 
         IReadOnlyList<BillPeriod> periods = BillCalculator.Periods(bill, [], today, until, timeZone, today);
+
         return ForecastBills.Due(bill.Name, accountId, periods, today, kind, movedTo: null, sourceId);
     }
 
@@ -552,6 +565,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
         {
             BudgetMonthOverview overview =
                 await _budgetsService.GetMonthAsync(month.Year, month.Month, cancellationToken);
+
             if (overview.Start > until)
             {
                 break;
@@ -607,6 +621,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
                 .Where(static x => x.State != OneOffBudgetState.Ended && !x.CoversNothing && x.Remaining > 0)
                 .Where(x => x.StartsOn <= until)
         ];
+
         if (ahead.Count == 0)
         {
             return [];
@@ -616,6 +631,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
             .ToDictionaryAsync(static x => x.Id, cancellationToken: cancellationToken);
 
         List<ForecastSpread> spreads = [];
+
         foreach (OneOffBudgetStatus status in ahead)
         {
             if (BudgetAccount(budgets.GetValueOrDefault(status.BudgetId), view, spendingAccountId) is { } accountId)
@@ -654,6 +670,7 @@ public class ForecastService : ServiceBase<ForecastService>, IForecastService
     {
         AccountAndTransactions? spending = accounts.FirstOrDefault(static x =>
             !x.IsSavings && !AccountTypes.IsCard(x.AccountType));
+
         return spending?.AccountId;
     }
 }

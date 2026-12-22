@@ -52,6 +52,7 @@ public class AiConversationServiceTests : AiServiceTestBase
         // Assert
         AiConversationSummary conversation =
             (await Conversations().GetConversationsAsync(CancellationToken)).Single();
+
         await Assert.That(conversation.Title).IsEqualTo(new string('a', 60));
     }
 
@@ -66,6 +67,7 @@ public class AiConversationServiceTests : AiServiceTestBase
 
         // Assert
         AiConversation? conversation = await Conversations().GetConversationAsync(id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(found).IsTrue();
@@ -101,6 +103,7 @@ public class AiConversationServiceTests : AiServiceTestBase
         // Assert
         CurrentUser.UserId = owner;
         AiConversation? conversation = await Conversations().GetConversationAsync(id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(renamed).IsFalse();
@@ -120,6 +123,7 @@ public class AiConversationServiceTests : AiServiceTestBase
 
         // Assert
         await using FinanceTrackerAiContext context = ContextFactory.CreateDbContext();
+
         using (Assert.Multiple())
         {
             await Assert.That(deleted).IsTrue();
@@ -135,9 +139,11 @@ public class AiConversationServiceTests : AiServiceTestBase
 
         // Act
         await using FinanceTrackerAiContext context = ContextFactory.CreateDbContext();
+
         string title = await context.Database
             .SqlQueryRaw<string>("SELECT \"Title\" AS \"Value\" FROM \"Conversations\"")
             .SingleAsync(CancellationToken);
+
         string content = await context.Database
             .SqlQueryRaw<string>("SELECT \"Content\" AS \"Value\" FROM \"Messages\"")
             .SingleAsync(CancellationToken);
@@ -156,9 +162,11 @@ public class AiConversationServiceTests : AiServiceTestBase
         // Arrange
         await StartAsync(Question);
         Guid thief = Guid.NewGuid();
+
         await using (FinanceTrackerAiContext context = ContextFactory.CreateDbContext())
         {
             await context.Messages.ExecuteDeleteAsync(CancellationToken);
+
             await context.Conversations.ExecuteUpdateAsync(x => x.SetProperty(y => y.UserId, thief),
                 CancellationToken);
         }
@@ -173,8 +181,10 @@ public class AiConversationServiceTests : AiServiceTestBase
     private async Task<Guid> StartAsync(string question)
     {
         ConversationService conversationService = new(CurrentUser, ContextFactory, TimeProvider.System);
+
         AiConversationSummary conversation = await conversationService.SaveQuestionAsync(null,
             new ChatMessage(ChatRole.User, question), think: false, CancellationToken);
+
         return conversation.Id;
     }
 

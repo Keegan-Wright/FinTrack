@@ -35,6 +35,7 @@ public class PageHeaderTests : ComponentTestBase
         {
             await Assert.That(cut.Find(".ft-page-header__text").TextContent)
                 .Contains("Everything synced from your banks");
+
             await Assert.That(cut.FindAll(".ft-page-header__actions #sync")).HasSingleItem();
             await Assert.That(cut.FindAll(".ft-page-header > #filters")).HasSingleItem();
         }
@@ -51,6 +52,7 @@ public class PageHeaderTests : ComponentTestBase
 
         // Assert
         IElement[] children = cut.Find(".ft-page-header__actions").Children.ToArray();
+
         using (Assert.Multiple())
         {
             await Assert.That(children).Count().IsEqualTo(3);

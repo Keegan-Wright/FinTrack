@@ -28,6 +28,7 @@ public sealed class Share : AggregateRoot
     {
         ArgumentOutOfRangeException.ThrowIfEqual(linkId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(itemId, Guid.Empty);
+
         if (reason == ShareReason.OnTransaction && mode != ShareMode.ReadOnly)
         {
             throw new ArgumentException("What's shared for being on a transaction is read only.", nameof(mode));

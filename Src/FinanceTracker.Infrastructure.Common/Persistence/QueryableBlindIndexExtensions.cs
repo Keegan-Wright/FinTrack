@@ -160,7 +160,9 @@ public static class QueryableBlindIndexExtensions
         Expression<Func<TEntity, string>> encryptedProperty)
     {
         string source = ((MemberExpression)encryptedProperty.Body).Member.Name;
+
         ParameterExpression entity = Expression.Parameter(typeof(TEntity), "x");
+
         Expression blindIndex = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(string)], entity,
             Expression.Constant(EntityTypeBuilderExtensions.BlindIndexPropertyName(source)));
 

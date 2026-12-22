@@ -36,8 +36,10 @@ public sealed class StubOllama : HttpMessageHandler
     {
         Uri endpoint = new("http://ollama.example.test:11434/");
         IHttpClientFactory factory = Substitute.For<IHttpClientFactory>();
+
         factory.CreateClient(OllamaProvider.ClientName)
             .Returns(_ => new HttpClient(this, disposeHandler: false) { BaseAddress = endpoint });
+
         return new OllamaProvider(factory, new OllamaSettings(endpoint, contextLength),
             NullLogger<OllamaProvider>.Instance);
     }
@@ -51,12 +53,14 @@ public sealed class StubOllama : HttpMessageHandler
         }
 
         string body = string.Empty;
+
         if (request.Content is not null)
         {
             body = await request.Content.ReadAsStringAsync(cancellationToken);
         }
 
         Requests.Add(body);
+
         return _answers[request.RequestUri!.AbsolutePath](body);
     }
 }

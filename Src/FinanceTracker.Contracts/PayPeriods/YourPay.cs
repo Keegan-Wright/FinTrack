@@ -26,7 +26,7 @@ public class YourPay
     public bool IsOff { get; init; }
 
     /// <summary>
-    /// Whether periods run from pay to pay: there's a pay and they aren't turned off.
+    /// Whether periods run from pay to pay. There's a pay and they aren't turned off.
     /// </summary>
     [Description("Whether periods run from pay to pay")]
     public bool FollowsPay { get; init; }

@@ -51,6 +51,7 @@
     private async Task<ChangeIsaPaidElsewhere?> BuildResponse()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

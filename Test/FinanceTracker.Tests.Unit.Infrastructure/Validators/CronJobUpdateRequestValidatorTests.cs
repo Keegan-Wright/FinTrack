@@ -13,7 +13,7 @@ public class CronJobUpdateRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new UpdateCronJob
+        UpdateCronJob testModel = new()
         {
             Function = "SyncAllOpenBankingDetailsAsync",
             Description = "Description",
@@ -42,7 +42,7 @@ public class CronJobUpdateRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_NoRetryIntervals_ValidationSuccess()
     {
         // Arrange
-        var testModel = new UpdateCronJob
+        UpdateCronJob testModel = new()
         {
             Function = "SyncAllOpenBankingDetailsAsync",
             Description = "Description",
@@ -65,7 +65,7 @@ public class CronJobUpdateRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_NotAQuartzCron_IsAnError(string expression, string because)
     {
         // Arrange
-        var testModel = new UpdateCronJob
+        UpdateCronJob testModel = new()
         {
             Function = "SyncAllOpenBankingDetailsAsync",
             Description = "Description",
@@ -86,7 +86,7 @@ public class CronJobUpdateRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsError_ValidationError()
     {
         // Arrange
-        var testModel = new UpdateCronJob()
+        UpdateCronJob testModel = new()
         {
             Description = string.Empty,
             Expression = string.Empty,

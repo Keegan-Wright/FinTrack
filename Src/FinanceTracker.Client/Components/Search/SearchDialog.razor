@@ -212,11 +212,13 @@
         try
         {
             await Task.Delay(TypingPause, cancellationToken);
+
             TransactionPage page = await TransactionsService.GetTransactionPageAsync(new TransactionPageRequest
             {
                 Filter = new FilterTransactions { SearchTerm = query },
                 PageSize = MostTransactions
             }, cancellationToken);
+
             _transactions = page.Transactions.ToList();
             _totalTransactions = page.TotalCount;
         }
@@ -330,11 +332,13 @@
                 .Select(x => new SearchOption(RecentGroup, x, null, Icons.Material.Outlined.History,
                     () => SearchAgainAsync(x)))
                 .ToList();
+
             return;
         }
 
         string query = _query.Trim();
         List<SearchOption> options = [];
+
         foreach (SearchResult page in SearchMatcher.Pages(query, _isAdmin))
         {
             options.Add(ToOption("Pages", page));
@@ -399,6 +403,7 @@
     private async Task<List<ISearchAction>> AvailableActionsAsync()
     {
         List<ISearchAction> available = [];
+
         foreach (ISearchAction action in SearchActions)
         {
             if (await action.IsAvailableAsync())

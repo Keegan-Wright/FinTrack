@@ -13,7 +13,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ValidationSuccess()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -38,7 +38,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_UsernameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = string.Empty,
             Password = "Placeholder-Password",
@@ -56,6 +56,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.Username))
                     .ErrorMessage).IsEqualTo("Username is required");
@@ -66,7 +67,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_PasswordEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = string.Empty,
@@ -84,6 +85,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(2);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.Password))
                     .ErrorMessage).IsEqualTo("Password is required");
@@ -94,7 +96,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_EmailEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -112,6 +114,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(2);
+
             await Assert
                 .That(result.Errors.First(x =>
                         x.PropertyName == nameof(RegisterRequest.Email) && x.ErrorMessage == "Email is required")
@@ -123,7 +126,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_EmailInvalid_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -141,6 +144,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.Email))
                     .ErrorMessage).IsEqualTo("Invalid email address");
@@ -151,7 +155,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_FirstNameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -169,6 +173,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.FirstName))
                     .ErrorMessage).IsEqualTo("First name is required");
@@ -179,7 +184,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_LastNameEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -197,6 +202,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.LastName))
                     .ErrorMessage).IsEqualTo("Last name is required");
@@ -207,7 +213,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ConfirmPasswordEmpty_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -225,6 +231,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(2);
+
             await Assert
                 .That(result.Errors.First(x =>
                         x.PropertyName == nameof(RegisterRequest.ConfirmPassword) &&
@@ -237,7 +244,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ConfirmPasswordMismatch_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = "Placeholder-Password",
@@ -255,6 +262,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
         {
             await Assert.That(result.IsValid).IsFalse();
             await Assert.That(result.Errors).Count().IsEqualTo(1);
+
             await Assert
                 .That(result.Errors.First(x => x.PropertyName == nameof(RegisterRequest.ConfirmPassword))
                     .ErrorMessage).IsEqualTo("Passwords do not match");
@@ -265,7 +273,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     public async Task ValidateAsync_ContainsErrors_ValidationError()
     {
         // Arrange
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = string.Empty,
             Password = string.Empty,
@@ -293,7 +301,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     {
         // Arrange
         string password = new('a', length);
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = password,
@@ -321,7 +329,7 @@ public class RegisterRequestValidatorTests : UnitTestBase
     {
         // Arrange
         string password = new('a', length);
-        var testModel = new RegisterRequest()
+        RegisterRequest testModel = new()
         {
             Username = "Username",
             Password = password,

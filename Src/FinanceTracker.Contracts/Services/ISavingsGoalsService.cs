@@ -29,7 +29,7 @@ public interface ISavingsGoalsService
     IAsyncEnumerable<SavingsGoalAccount> GetSavingsAccountsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// What one of the user's goals had saved at the end of each day: its account's closing balances, or for a tag
+    /// What one of the user's goals had saved at the end of each day. Its account's closing balances, or for a tag
     /// goal its running total from the day it tracks from. Empty for a goal the user types in.
     /// </summary>
     /// <exception cref="NotFoundException">The user has no goal with <paramref name="id"/>.</exception>

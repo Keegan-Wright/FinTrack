@@ -59,6 +59,7 @@
         }
 
         Debt? debt = Debts.FirstOrDefault(x => x.Id == debtId);
+
         if (debt is null)
         {
             return string.Empty;
@@ -73,6 +74,7 @@
     private Task<PayDebt?> BuildResponseModel()
     {
         Guid? debtId = null;
+
         if (_debtId != Guid.Empty)
         {
             debtId = _debtId;

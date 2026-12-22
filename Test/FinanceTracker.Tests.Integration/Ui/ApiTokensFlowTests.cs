@@ -40,12 +40,15 @@ public class ApiTokensFlowTests : UiTestBase
 
         // Then revoke it
         await Button(page, "Revoke Placeholder script").ClickAsync();
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke", Exact = true })
             .ClickAsync();
+
         await Assertions.Expect(page.Locator(".ft-tokens__row")).ToHaveCountAsync(0);
 
         // Assert
         HttpStatusCode after = await ReadWithAsync(token);
+
         using (Assert.Multiple())
         {
             await Assert.That(before).IsEqualTo(HttpStatusCode.OK);
@@ -66,8 +69,10 @@ public class ApiTokensFlowTests : UiTestBase
         using FinTrackClient client = CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Get, $"{ApiRoutes.Calendar}/events");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         using HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         return response.StatusCode;
     }
 }

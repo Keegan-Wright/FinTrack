@@ -16,10 +16,12 @@ public class SavedViewToolsTests : AiToolTestBase
     public SavedViewToolsTests()
     {
         Services.AddSingleton(_transactionsService);
+
         _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { "Eating out", "Takeaways" }
                 .Select(static x => new TransactionTagFilter { Tag = x })
                 .ToAsyncEnumerable());
+
         HasAccounts(Current);
     }
 
@@ -38,6 +40,7 @@ public class SavedViewToolsTests : AiToolTestBase
         // Assert
         string link = drafted.GetProperty("link").GetString()!;
         TransactionFilterLink filters = TransactionFilterLink.Read($"https://example.test{link}");
+
         using (Assert.Multiple())
         {
             await Assert.That(link).StartsWith("/Transactions?saveAs=Eating%20out%20%26%20takeaways#");

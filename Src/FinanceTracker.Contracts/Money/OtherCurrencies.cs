@@ -41,12 +41,14 @@ public static class OtherCurrencies
         }
 
         string listed = currencies[^1];
+
         if (currencies.Count > 1)
         {
             listed = $"{string.Join(", ", currencies.Take(currencies.Count - 1))} and {currencies[^1]}";
         }
 
         string? appCurrency = AppCurrency.CodeFor(culture);
+
         if (appCurrency is null)
         {
             return $"Money in {listed} isn't counted, as it isn't converted.";

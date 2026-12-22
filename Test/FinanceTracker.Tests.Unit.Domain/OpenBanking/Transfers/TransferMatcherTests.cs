@@ -37,8 +37,10 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.OwnAccountReference, incoming.Id, _savings.Id, DecidedAt));
+
             await Assert.That(incoming.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.OwnAccountReference, outgoing.Id, _current.Id, DecidedAt));
+
             await Assert.That(outgoing.CountsAsIncomeOrSpending).IsFalse();
             await Assert.That(incoming.CountsAsIncomeOrSpending).IsFalse();
             await Assert.That(summary).IsEqualTo(new TransferMatchSummary(2, 0, 0));
@@ -77,8 +79,10 @@ public class TransferMatcherTests
     {
         // A pot reporting the same sort code and number as its parent
         BankAccount pot = Account("Pot", "222222", "22222222");
+
         BankTransaction outgoing = Transaction(_current, -50m, Monday, labelled: true,
             reference: "222222 22222222");
+
         BankTransaction incoming = Transaction(pot, 50m, Monday.AddHours(1));
 
         TransferMatcher.Match([_current, _savings, pot], [], [outgoing, incoming], DecidedAt);
@@ -87,6 +91,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, incoming.Id, pot.Id, DecidedAt));
+
             await Assert.That(incoming.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, outgoing.Id, _current.Id, DecidedAt));
         }
@@ -116,6 +121,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, incoming.Id, _savings.Id, DecidedAt));
+
             await Assert.That(incoming.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, outgoing.Id, _current.Id, DecidedAt));
         }
@@ -133,6 +139,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.ToReview(TransferReason.MirrorPair, incoming.Id, _savings.Id, DecidedAt));
+
             await Assert.That(outgoing.CountsAsIncomeOrSpending).IsTrue();
             await Assert.That(incoming.CountsAsIncomeOrSpending).IsTrue();
         }
@@ -204,6 +211,7 @@ public class TransferMatcherTests
         Match(outgoing, first, second);
 
         TransferInfo ambiguous = TransferInfo.ToReview(TransferReason.AmbiguousMirrorPair, null, null, DecidedAt);
+
         using (Assert.Multiple())
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(ambiguous);
@@ -255,6 +263,7 @@ public class TransferMatcherTests
         {
             await Assert.That(pot.Transfer).IsEqualTo(
                 TransferInfo.ToReview(TransferReason.BankTransferLabel, null, null, DecidedAt));
+
             await Assert.That(pot.CountsAsIncomeOrSpending).IsTrue();
         }
     }
@@ -324,6 +333,7 @@ public class TransferMatcherTests
         using (Assert.Multiple())
         {
             await Assert.That(summary).IsEqualTo(new TransferMatchSummary(0, 0, 0));
+
             await Assert.That(new[] { outgoing.Transfer, incoming.Transfer, labelled.Transfer })
                 .IsEquivalentTo(before);
         }
@@ -436,6 +446,7 @@ public class TransferMatcherTests
         {
             await Assert.That(payment.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, repayment.Id, _card.Id, DecidedAt));
+
             await Assert.That(repayment.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, payment.Id, _current.Id, DecidedAt));
         }
@@ -469,6 +480,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, incoming.Id, theirJoint.Id, DecidedAt));
+
             await Assert.That(incoming.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, outgoing.Id, _current.Id, DecidedAt));
         }
@@ -507,6 +519,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, intoPot.Id, _savings.Id, DecidedAt));
+
             await Assert.That(theirOutgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, intoTheirPot.Id, theirPot.Id, DecidedAt));
         }
@@ -527,6 +540,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.ToReview(TransferReason.BankTransferLabel, null, null, DecidedAt));
+
             await Assert.That(incoming.Transfer).IsNull();
         }
     }
@@ -547,6 +561,7 @@ public class TransferMatcherTests
         {
             await Assert.That(outgoing.Transfer).IsEqualTo(
                 TransferInfo.Matched(TransferReason.MirrorPair, intoSavings.Id, _savings.Id, DecidedAt));
+
             await Assert.That(intoTheirs.Transfer).IsNull();
         }
     }
@@ -602,6 +617,7 @@ public class TransferMatcherTests
     {
         BankAccount account = new(owner ?? UserId, Guid.NewGuid(), $"ext-{name}", "TRANSACTION", name, "GBP");
         account.UpdateIdentifier(AccountIdentifier.Create(sortCode, number, null));
+
         return account;
     }
 
@@ -609,6 +625,7 @@ public class TransferMatcherTests
     {
         HouseholdMember member = new(UserId, "Jane", "Smith", null);
         member.LinkAccount(AccountIdentifier.Create(sortCode, number, null)!);
+
         foreach (string payeeName in payeeNames)
         {
             member.AddPayeeName(payeeName);

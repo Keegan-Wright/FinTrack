@@ -19,6 +19,7 @@ public sealed record DocumentStorageSettings(string Folder)
         }
 
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
         return new DocumentStorageSettings(Path.Combine(appData, "FinTrack", "documents"));
     }
 }

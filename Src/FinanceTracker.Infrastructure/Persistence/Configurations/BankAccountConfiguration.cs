@@ -70,12 +70,14 @@ internal sealed class BankAccountConfiguration : AggregateRootConfiguration<Bank
             .WithOne()
             .HasForeignKey("AccountId")
             .OnDelete(DeleteBehavior.Cascade);
+
         builder.Navigation(x => x.StandingOrders).HasField("_standingOrders");
 
         builder.HasMany(x => x.DirectDebits)
             .WithOne()
             .HasForeignKey("AccountId")
             .OnDelete(DeleteBehavior.Cascade);
+
         builder.Navigation(x => x.DirectDebits).HasField("_directDebits");
     }
 }

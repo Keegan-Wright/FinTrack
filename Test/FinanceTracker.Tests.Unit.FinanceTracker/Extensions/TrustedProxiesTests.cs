@@ -21,6 +21,7 @@ public class TrustedProxiesTests
         {
             await Assert.That(networks.Select(static x => x.ToString()))
                 .IsEquivalentTo(["172.18.0.0/16", "10.0.0.5/32", "fd00::/8"]);
+
             await Assert.That(networks[0].Contains(IPAddress.Parse("172.18.4.2"))).IsTrue();
             await Assert.That(networks[1].Contains(IPAddress.Parse("10.0.0.6"))).IsFalse();
         }

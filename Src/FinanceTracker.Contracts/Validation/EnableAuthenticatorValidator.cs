@@ -20,6 +20,7 @@ public class EnableAuthenticatorValidator : AbstractValidator<EnableAuthenticato
         RuleFor(x => x.Code)
             .Must(static x => TwoFactorCodes.IsCode(x))
             .WithMessage("Enter the 6 digit code from your app");
+
         RuleFor(x => x.Password).NotEmpty().WithMessage("Enter your password");
     }
 }

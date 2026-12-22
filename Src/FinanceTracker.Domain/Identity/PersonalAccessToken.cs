@@ -110,6 +110,7 @@ public sealed class PersonalAccessToken : AggregateRoot
         }
 
         LastUsedAt = now;
+
         return true;
     }
 }

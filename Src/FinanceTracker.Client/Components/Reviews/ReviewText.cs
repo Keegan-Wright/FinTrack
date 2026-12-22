@@ -35,6 +35,7 @@ public static class ReviewText
     public static string FollowedCount(IReadOnlyCollection<ReviewPaydayLine> lines)
     {
         int followed = lines.Count(static x => x.Progress != AllocationLineProgress.Waiting);
+
         return $"{followed} of {lines.Count} lines followed";
     }
 

@@ -24,6 +24,7 @@ internal static class SourceData
         List<AiSourceFact> facts = [];
         List<AiSourceTable> tables = [];
         Read(result, string.Empty, facts, tables);
+
         return new AiSourceData(facts, tables);
     }
 
@@ -44,6 +45,7 @@ internal static class SourceData
             }
 
             string label = Label(prefix, property.Name);
+
             if (property.Value.ValueKind == JsonValueKind.Object)
             {
                 Read(property.Value, label, facts, tables);
@@ -82,7 +84,9 @@ internal static class SourceData
             .Distinct()
             .Where(static x => !LeftOut.Contains(x))
             .ToList();
+
         List<IReadOnlyList<string>> rows = [];
+
         foreach (JsonElement row in json.EnumerateArray())
         {
             rows.Add(names.ConvertAll(name => Cell(row, name)));
@@ -135,6 +139,7 @@ internal static class SourceData
     private static string Number(string name, JsonElement json)
     {
         decimal number = json.GetDecimal();
+
         if (ToolNumbers.IsCount(name))
         {
             return number.ToString("N0", CultureInfo.CurrentCulture);
@@ -162,6 +167,7 @@ internal static class SourceData
     private static string Label(string prefix, string name)
     {
         StringBuilder words = new();
+
         foreach (char letter in name)
         {
             if (char.IsUpper(letter) && words.Length > 0)
@@ -178,6 +184,7 @@ internal static class SourceData
         }
 
         words[0] = char.ToUpperInvariant(words[0]);
+
         return words.ToString();
     }
 }

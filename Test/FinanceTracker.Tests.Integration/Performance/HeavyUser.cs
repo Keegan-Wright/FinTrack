@@ -64,6 +64,7 @@ public static class HeavyUser
     {
         await SeededUser.SeedAsync(scenario, username, now);
         List<string> accounts = await AddAccountsAsync(scenario, now);
+
         foreach (string tag in Shops.Select(x => x.Tag).Append(UntaggedTag).Distinct())
         {
             await scenario.Do(s => s.ClassificationScenario.WithClassification(tag, username, tag));
@@ -71,6 +72,7 @@ public static class HeavyUser
 
         int days = PerformanceSettings.SessionYears * 365;
         List<TaggedTransaction>[] histories = Histories(accounts.Count, now, days);
+
         for (int account = 0; account < accounts.Count; account++)
         {
             // In batches, so one save doesn't hold thousands of encrypted rows
@@ -84,6 +86,7 @@ public static class HeavyUser
         DateOnly today = DateOnly.FromDateTime(now);
         await AddBudgetsAsync(scenario, username, today);
         await AddRulesAsync(scenario, username);
+
         await PerformanceUser.AddBalancesAsync(contexts, scenario.UserMappings[username],
             accounts.Select(x => scenario.AccountMappings[x]).ToList(), today, days);
     }
@@ -95,17 +98,21 @@ public static class HeavyUser
     private static async Task<List<string>> AddAccountsAsync(TestingScenario scenario, DateTime now)
     {
         List<string> accounts = [SeededUser.Current, SeededUser.Savings];
+
         for (int i = accounts.Count; i < PerformanceSettings.SessionAccounts; i++)
         {
             bool isCard = i % 2 == 0;
+
             string name = isCard
                 ? string.Create(CultureInfo.InvariantCulture, $"Card {i}")
                 : string.Create(CultureInfo.InvariantCulture, $"Saver {i}");
+
             await scenario.Do(s => s.BankAccountScenario.WithAccount(name, "bank", (userId, connectionId) =>
                     new BankAccount(userId, connectionId, $"acc-{Guid.NewGuid():N}",
                         isCard ? "CREDIT_CARD" : "SAVINGS", name, "GBP",
                         isCard ? BankAccountKind.Card : BankAccountKind.Account)))
                 .Do(s => s.BankAccountScenario.WithBalance(name, new AccountBalance(900m + i, 900m + i, now)));
+
             accounts.Add(name);
         }
 
@@ -119,9 +126,13 @@ public static class HeavyUser
     private static List<TaggedTransaction>[] Histories(int accountCount, DateTime now, int days)
     {
         Random random = new(26);
-        List<TaggedTransaction>[] histories = Enumerable.Range(0, accountCount).Select(_ => new List<TaggedTransaction>())
+
+        List<TaggedTransaction>[] histories =
+            Enumerable.Range(0, accountCount).Select(_ => new List<TaggedTransaction>())
             .ToArray();
+
         int count = PerformanceSettings.SessionTransactions;
+
         for (int i = 0; i < count; i++)
         {
             int account = i % 2 == 0 ? 0 : 1 + random.Next(accountCount - 1);
@@ -132,8 +143,10 @@ public static class HeavyUser
         for (int month = 0; month < days / 30; month++)
         {
             DateTime paidAt = now.AddMonths(-month - 1);
+
             TransactionDetails pay = new(string.Create(CultureInfo.InvariantCulture, $"tx-pay-{month}"), Pay,
                 TransactionType.Credit, "CREDIT", 2400m, "GBP", paidAt, false, [], TransactionMetadata.None, false);
+
             histories[0].Add(new TaggedTransaction(pay, null));
         }
 
@@ -148,9 +161,11 @@ public static class HeavyUser
         (string shop, string tag) = Shops[random.Next(Shops.Length)];
         decimal amount = Math.Round((decimal)(random.NextDouble() * 120) + 1, 2);
         string description = string.Create(CultureInfo.InvariantCulture, $"{shop} {random.Next(999)}");
+
         TransactionDetails details = new(string.Create(CultureInfo.InvariantCulture, $"tx-heavy-{index}"),
             description, TransactionType.Debit, "PURCHASE", -amount, "GBP", occurredAt, false, [],
             TransactionMetadata.None, false);
+
         return new TaggedTransaction(details, random.Next(3) == 0 ? null : tag);
     }
 
@@ -163,6 +178,7 @@ public static class HeavyUser
         {
             string name = $"{tag} budget";
             Guid tagId = scenario.ClassificationMappings[tag];
+
             await scenario.Do(s => s.BudgetScenario.WithBudget(name, username, userId => new Budget(userId, name,
                 [tagId], [], limit, BudgetMonth.Of(today.AddYears(-2)), rollover)));
         }
@@ -179,6 +195,7 @@ public static class HeavyUser
             string name = $"Tag {shop}";
             Guid tagId = scenario.ClassificationMappings[tag];
             int ruleOrder = order;
+
             await scenario.Do(s => s.RuleScenario.WithRule(name, username, userId => new Rule(userId, name,
                 ruleOrder, RuleMatchMode.All, [new RuleCondition(RuleField.Description, RuleOperator.Contains, shop)],
                 [new RuleAction(RuleActionType.AddTag, tagId)])));

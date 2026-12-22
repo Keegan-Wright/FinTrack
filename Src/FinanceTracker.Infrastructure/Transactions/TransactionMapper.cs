@@ -1,15 +1,14 @@
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Common;
-using FinanceTracker.Domain.Assets;
-using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Domain.Debts;
-using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Sharing;
+using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Debts;
 using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Rules;
@@ -116,6 +115,7 @@ internal sealed class TransactionMapper
     {
         ArgumentNullException.ThrowIfNull(view);
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+
         return await LoadAsync(context, view, customTags, transactions, timeZone, cancellationToken);
     }
 
@@ -233,6 +233,7 @@ internal sealed class TransactionMapper
         }
 
         Dictionary<Guid, string> names = await HouseholdMemberNames.LoadAsync(context, owners, cancellationToken);
+
         foreach (Guid you in await HouseholdBelonging.YouAsMembersAsync(context, userId, cancellationToken))
         {
             names[you] = "You";
@@ -306,6 +307,7 @@ internal sealed class TransactionMapper
         Guid userId, List<Guid> userIds, CancellationToken cancellationToken)
     {
         List<Guid> others = userIds.Where(x => x != userId).Distinct().ToList();
+
         if (others.Count == 0)
         {
             return [];
@@ -345,6 +347,7 @@ internal sealed class TransactionMapper
         List<Guid> owners, IReadOnlyCollection<BankTransaction> transactions, CancellationToken cancellationToken)
     {
         if (!transactions.Any(static x => x.RuleTags.Count > 0 || x.Transfer?.RuleId is not null ||
+
                                           x.BillPayment?.RuleId is not null ||
                                           x.DebtPayment?.RuleId is not null ||
                                           x.AssetPayment?.RuleId is not null ||
@@ -379,6 +382,7 @@ internal sealed class TransactionMapper
 
         // Names are encrypted, so they're read whole and decrypted
         IQueryable<Guid> shared = context.SharedWith(userId, ShareItemType.Bill);
+
         List<Bill> bills = await context.Bills.OwnedByAnyOrShared(owners, shared).AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -420,6 +424,7 @@ internal sealed class TransactionMapper
 
         // Names are encrypted, so they're read whole and decrypted
         IQueryable<Guid> shared = context.SharedWith(userId, ShareItemType.Debt);
+
         List<Debt> debts = await context.Debts.OwnedByAnyOrShared(owners, shared).AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -445,6 +450,7 @@ internal sealed class TransactionMapper
 
         // Names are encrypted, so they're read whole and decrypted
         IQueryable<Guid> shared = context.SharedWith(userId, ShareItemType.Asset);
+
         List<Asset> assets = await context.Assets.OwnedByAnyOrShared(owners, shared).AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -576,7 +582,8 @@ internal sealed class TransactionMapper
         Tag = split.TagId is { } tagId ? _customTags.GetValueOrDefault(tagId) : null,
         Note = split.Note,
         HouseholdMemberId = split.HouseholdMemberId,
-        HouseholdMember = split.HouseholdMemberId is { } memberId ? _householdMemberNames.GetValueOrDefault(memberId) : null
+        HouseholdMember =
+            split.HouseholdMemberId is { } memberId ? _householdMemberNames.GetValueOrDefault(memberId) : null
     };
 
     /// <summary>
@@ -723,6 +730,7 @@ internal sealed class TransactionMapper
         }
 
         Debt? debt = payment.DebtId is { } debtId ? _debts.GetValueOrDefault(debtId) : null;
+
         return new TransactionDebt
         {
             DebtId = payment.DebtId,
@@ -745,6 +753,7 @@ internal sealed class TransactionMapper
         }
 
         Asset? asset = payment.AssetId is { } assetId ? _assets.GetValueOrDefault(assetId) : null;
+
         return new TransactionAsset
         {
             AssetId = payment.AssetId,

@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// What the app bar does beside the navigation: signing out from the account menu, and switching between light and
+/// What the app bar does beside the navigation. Signing out from the account menu, and switching between light and
 /// dark mode.
 /// </summary>
 [ParallelLimiter<UiParallelLimit>]
@@ -49,6 +49,7 @@ public class AppBarTests : UiTestBase
         await Button(otherTab, "Account").ClickAsync();
         await Button(otherTab, "Sign out").ClickAsync();
         await otherTab.WaitForURLAsync("**/Account/Login**");
+
         await page.Locator("#nav-drawer")
             .GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Bills", Exact = true })
             .ClickAsync();
@@ -58,16 +59,20 @@ public class AppBarTests : UiTestBase
 
         // Act, signing in again
         await page.GetByLabel("Username").FillAsync(user.Username);
+
         await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true })
             .FillAsync(SignedInUser.DefaultPassword);
+
         await Button(page, "Sign in").ClickAsync();
         await WaitUntilInteractiveAsync(page);
 
         // Assert, back on the page they went to, the server only refusing while they were signed out
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("Bills");
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Bills");
+
             await Assert.That(BrowserErrors.Where(static x => !x.StartsWith("401 from", StringComparison.Ordinal)))
                 .IsEmpty();
         }
@@ -92,6 +97,7 @@ public class AppBarTests : UiTestBase
         string themeColour = startDark ? LightPalette.AppbarBackground : DarkPalette.AppbarBackground;
         await page.WaitForFunctionAsync($"expected => {MoneyInScript} === expected", moneyIn);
         await page.WaitForFunctionAsync($"expected => {ThemeColourScript} === expected", themeColour);
+
         using (Assert.Multiple())
         {
             await Assert.That(await page.EvaluateAsync<string>($"() => {MoneyInScript}")).IsEqualTo(moneyIn);

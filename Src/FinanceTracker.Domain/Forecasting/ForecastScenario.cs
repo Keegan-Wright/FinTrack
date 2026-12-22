@@ -59,6 +59,7 @@ public sealed class ForecastScenario : AggregateRoot
         ArgumentNullException.ThrowIfNull(changes);
 
         string trimmed = name?.Trim() ?? string.Empty;
+
         if (trimmed.Length == 0)
         {
             throw new DomainRuleException("A what if needs a name");
@@ -70,6 +71,7 @@ public sealed class ForecastScenario : AggregateRoot
         }
 
         List<ScenarioChange> replacing = [.. changes];
+
         if (replacing.Count == 0)
         {
             throw new DomainRuleException("A what if needs at least one change");

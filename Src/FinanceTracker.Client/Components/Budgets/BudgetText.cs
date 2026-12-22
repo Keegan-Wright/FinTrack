@@ -38,6 +38,7 @@ public static class BudgetText
     public static string Pace(decimal spent, decimal expectedByNow)
     {
         decimal ahead = spent - expectedByNow;
+
         if (ahead <= 0)
         {
             return "On pace";
@@ -118,6 +119,7 @@ public static class BudgetText
     public static string MoveDetail(BudgetMove move)
     {
         List<string> parts = [move.MovedAt.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)];
+
         if (move.Note is { } note)
         {
             parts.Add(note);
@@ -167,6 +169,7 @@ public static class BudgetText
     public static string? Covers(Budget budget, IReadOnlyDictionary<Guid, string> ownTagNames)
     {
         IReadOnlyDictionary<Guid, string> tagNames = ownTagNames;
+
         if (budget.SharedBy is not null)
         {
             tagNames = budget.TagNames;
@@ -278,6 +281,7 @@ public static class BudgetText
     public static string? SharedText(BudgetStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);
+
         return SharedText(status.SharedBy, status.IsHousehold);
     }
 

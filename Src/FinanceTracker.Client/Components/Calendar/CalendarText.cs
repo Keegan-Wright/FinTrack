@@ -49,6 +49,7 @@ public static class CalendarText
     public static string BillEnd(CalendarBillEndItem end)
     {
         ArgumentNullException.ThrowIfNull(end);
+
         return end.Kind == CalendarBillEnd.TrialEnds ? "Free trial ends" : "Contract ends";
     }
 
@@ -60,6 +61,7 @@ public static class CalendarText
     public static string DebtDate(CalendarDebtItem debt)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         if (debt.Kind == CalendarDebtDate.DealEnds)
         {
             return "Mortgage deal ends";
@@ -85,6 +87,7 @@ public static class CalendarText
     public static string DebtIcon(CalendarDebtItem debt)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         if (debt.Kind == CalendarDebtDate.DealEnds)
         {
             return Icons.Material.Outlined.House;
@@ -101,6 +104,7 @@ public static class CalendarText
     public static Color DebtColor(CalendarDebtItem debt)
     {
         ArgumentNullException.ThrowIfNull(debt);
+
         if (debt.Kind == CalendarDebtDate.DealEnds)
         {
             return Color.Info;
@@ -123,6 +127,7 @@ public static class CalendarText
     {
         ArgumentNullException.ThrowIfNull(purchase);
         string what = purchase.Kind == CalendarPurchaseDate.ReturnBy ? "Last day to return it" : "Warranty ends";
+
         return $"{what}, bought {PurchaseDatesText.Day(purchase.BoughtOn)}";
     }
 
@@ -165,6 +170,7 @@ public static class CalendarText
         {
             From = purchase.BoughtOn, To = purchase.BoughtOn, Text = purchase.Description
         };
+
         return $"Transactions{link.Write()}";
     }
 

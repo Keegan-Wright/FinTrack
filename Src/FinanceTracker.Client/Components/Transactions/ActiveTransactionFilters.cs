@@ -60,6 +60,7 @@ public sealed record ActiveTransactionFilters(
     public static ActiveTransactionFilters From(TransactionFilterLink link, DateTime today)
     {
         ArgumentNullException.ThrowIfNull(link);
+
         return None with
         {
             ProviderIds = link.ProviderIds,
@@ -84,6 +85,7 @@ public sealed record ActiveTransactionFilters(
         string? period = null;
         DateOnly? from = null;
         DateOnly? to = null;
+
         if (DateRange is PresetDateRange preset)
         {
             period = preset.Period;
@@ -95,6 +97,7 @@ public sealed record ActiveTransactionFilters(
         }
 
         string? text = null;
+
         if (!string.IsNullOrWhiteSpace(SearchTerm))
         {
             text = SearchTerm.Trim();
@@ -178,6 +181,7 @@ public sealed record ActiveTransactionFilters(
     private static DateRange? DatesOf(TransactionFilterLink link, DateTime today)
     {
         PresetDateRange? preset = DateRangePresets.Find(link.Period, today);
+
         if (preset is not null)
         {
             return preset;

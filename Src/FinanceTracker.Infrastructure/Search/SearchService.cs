@@ -82,7 +82,8 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
             names.Add(Name(SearchNameKind.Account, account.AccountId, account.Name));
         }
 
-        await foreach (Contracts.Classifications.Classification tag in _classificationService.GetAllCustomClassificationsAsync(cancellationToken))
+        await foreach (Contracts.Classifications.Classification tag in
+                       _classificationService.GetAllCustomClassificationsAsync(cancellationToken))
         {
             if (!string.IsNullOrWhiteSpace(tag.Tag))
             {
@@ -129,7 +130,8 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
 
         foreach (SavedView view in await _savedViewsService.GetSavedViewsAsync(cancellationToken))
         {
-            names.Add(new SearchName { Kind = SearchNameKind.SavedView, Id = view.Id, Name = view.Name, Link = view.Link });
+            names.Add(new SearchName { Kind = SearchNameKind.SavedView, Id = view.Id, Name = view.Name,
+                Link = view.Link });
         }
 
         await foreach (Asset asset in _assetsService.GetAssetsAsync(cancellationToken))
@@ -138,7 +140,8 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
         }
 
         // Only by file name, not the text read from receipts
-        foreach (DocumentedTransaction documented in await _documentsService.GetDocumentedTransactionsAsync(cancellationToken))
+        foreach (DocumentedTransaction documented in
+                 await _documentsService.GetDocumentedTransactionsAsync(cancellationToken))
         {
             foreach (Document document in documented.Documents)
             {
@@ -160,8 +163,10 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         RecentSearches? recent = await context.RecentSearches.AsNoTracking()
             .SingleOrDefaultAsync(x => x.UserId == UserId, cancellationToken);
+
         if (recent is null)
         {
             return [];
@@ -174,10 +179,13 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
     public async Task<List<string>> RememberSearchAsync(RememberSearch request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         RecentSearches? recent = await context.RecentSearches
             .SingleOrDefaultAsync(x => x.UserId == UserId, cancellationToken);
+
         if (recent is null)
         {
             recent = new RecentSearches(UserId);
@@ -186,6 +194,7 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
 
         recent.Remember(request.Search);
         await context.SaveChangesAsync(cancellationToken);
+
         return recent.Searches.ToList();
     }
 
@@ -194,6 +203,7 @@ public class SearchService : ServiceBase<SearchService>, ISearchService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         await context.RecentSearches
             .Where(x => x.UserId == UserId)
             .ExecuteDeleteAsync(cancellationToken);

@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Dashboard;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

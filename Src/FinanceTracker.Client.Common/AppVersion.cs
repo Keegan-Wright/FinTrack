@@ -35,6 +35,7 @@ public static class AppVersion
     {
         string[] parts = informationalVersion.Split('+', 2);
         string version = $"v{parts[0]}";
+
         return parts.Length == 2 && parts[1].Length > 0
             ? $"{version} · {parts[1][..Math.Min(ShortCommitLength, parts[1].Length)]}"
             : version;

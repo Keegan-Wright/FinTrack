@@ -27,18 +27,23 @@ internal sealed class RuleReader(RuleNames names)
     {
         string field = FieldName(condition.Field);
         string comparison = OperatorName(condition.Operator);
+
         switch (condition.Field)
         {
             case RuleField.Amount:
                 return new RuleConditionFound(field, comparison, null, Amount(condition.Value),
                     Amount(condition.SecondValue));
+
             case RuleField.Type:
                 bool isIn = string.Equals(condition.Value, "Credit", StringComparison.OrdinalIgnoreCase);
+
                 return new RuleConditionFound(field, comparison, isIn ? "money in" : "money out", null, null);
             case RuleField.Account:
                 Guid? account = Guid.TryParse(condition.Value, out Guid id) ? id : null;
+
                 return new RuleConditionFound(field, comparison,
                     NameOf(rule, names.Accounts, account) ?? "a removed account", null, null);
+
             default:
                 return new RuleConditionFound(field, comparison, condition.Value, null, null);
         }
@@ -73,6 +78,7 @@ internal sealed class RuleReader(RuleNames names)
     private string DescribePart(Rule rule, RuleAction action)
     {
         string part = $"Splits off {action.Percent?.ToString("0.##", CultureInfo.InvariantCulture)}%";
+
         if (action.ClassificationId is not null)
         {
             part += $", tagged {NameOf(rule, names.Tags, action.ClassificationId) ?? "with a deleted tag"}";

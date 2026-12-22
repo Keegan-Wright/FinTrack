@@ -20,6 +20,7 @@ internal sealed class InflationReportSection(InflationReport report) : IComponen
         if (!report.CanCompare)
         {
             container.EmptyNote(InflationWording.NotEnoughHistory(report));
+
             return;
         }
 
@@ -61,6 +62,7 @@ internal sealed class InflationReportSection(InflationReport report) : IComponen
     private List<(string Name, string Detail, InflationFigure Figure)> Headlines()
     {
         List<(string Name, string Detail, InflationFigure Figure)> headlines = [];
+
         if (report.Bills is { } bills)
         {
             headlines.Add(("Bills", $"{InflationWording.Amounts(bills)} a year", bills));
@@ -88,6 +90,7 @@ internal sealed class InflationReportSection(InflationReport report) : IComponen
         if (report.BillPrices.Count == 0)
         {
             container.EmptyNote(InflationWording.NoBills);
+
             return;
         }
 
@@ -104,6 +107,7 @@ internal sealed class InflationReportSection(InflationReport report) : IComponen
         if (report.PlacePrices.Count == 0)
         {
             container.EmptyNote(InflationWording.NoPlaces);
+
             return;
         }
 
@@ -120,6 +124,7 @@ internal sealed class InflationReportSection(InflationReport report) : IComponen
         if (report.TagSpending.Count == 0)
         {
             container.EmptyNote(InflationWording.NoTags);
+
             return;
         }
 

@@ -84,7 +84,7 @@
         else
         {
             <div class="ft-list">
-                @foreach (var transaction in Account.Transactions.OrderByDescending(static x => x.Time))
+                @foreach (AccountTransaction transaction in Account.Transactions.OrderByDescending(static x => x.Time))
                 {
                     <div class="ft-list__row">
                         <div class="ft-list__main">
@@ -135,10 +135,12 @@
     internal async Task ChangeSavingsAsync(bool isSavings)
     {
         ApplicationState?.ShowLoading("Saving that");
+
         try
         {
             await AccountService.ChangeSavingsAsync(Account.AccountId,
                 new ChangeAccountSavings { IsSavings = isSavings }, CancellationToken.None);
+
             _isSavings = isSavings;
             string message = isSavings ? "counts as savings now" : "doesn't count as savings now";
             Snackbar.Add($"{Account.AccountName} {message}", Severity.Success);
@@ -160,10 +162,12 @@
     internal async Task ChangeIsaAsync(bool isIsa)
     {
         ApplicationState?.ShowLoading("Saving that");
+
         try
         {
             await AccountService.ChangeIsaAsync(Account.AccountId, new ChangeAccountIsa { IsIsa = isIsa },
                 CancellationToken.None);
+
             _isIsa = isIsa;
             string message = isIsa ? "is an ISA now" : "isn't an ISA now";
             Snackbar.Add($"{Account.AccountName} {message}", Severity.Success);
@@ -184,6 +188,7 @@
     internal static string TypeCaption(AccountAndTransactions account)
     {
         string type = DisplayText.ToTitle(account.AccountType);
+
         if (string.IsNullOrWhiteSpace(account.CardEnding))
         {
             return type;

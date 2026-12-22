@@ -1,8 +1,7 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Accounts;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Money;
 using FinanceTracker.Contracts.Account;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
@@ -23,10 +22,13 @@ public class YourAccountsTests : ComponentTestBase
         AddBunitPersistentComponentState();
         Services.AddSingleton(_accountService);
         Services.AddSingleton(_netWorthService);
+
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0,
             DateTimeKind.Utc)));
+
         _netWorthService.GetBalanceHistoriesAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<AccountBalanceHistory>());
+
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -35,9 +37,11 @@ public class YourAccountsTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { Account(100m) }.ToAsyncEnumerable(),
                 _ => new[] { Account(250m) }.ToAsyncEnumerable());
+
         IRenderedComponent<YourAccounts> cut = Render<YourAccounts>(p => p.AddCascadingValue(_applicationState));
         cut.WaitForState(() => cut.Markup.Contains("£100.00"));
 
@@ -55,6 +59,7 @@ public class YourAccountsTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Accounts(Account(50m, "Savings", "Bank one"), Account(900m, "Joint", "Bank two"),
             Account(100m, "Current", "Bank one"));
 
@@ -63,11 +68,14 @@ public class YourAccountsTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-provider").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(Headers(cut)).IsEquivalentTo(["Bank two", "Bank one"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.FindAll(".ft-provider")[1].TextContent).Contains("2 accounts · £150.00");
+
             await Assert.That(AccountsUnder(cut, 1)).IsEquivalentTo(["Current", "Savings"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -78,6 +86,7 @@ public class YourAccountsTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         Accounts(Account(100m, "Current", "Bank one"), Account(40m, "Travel", "Bank one", currency: "EUR"),
             Account(900m, "Joint", "Bank two"));
 
@@ -86,6 +95,7 @@ public class YourAccountsTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-provider").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("3 accounts · £1,000.00 · EUR 40.00 in total");
@@ -112,6 +122,7 @@ public class YourAccountsTests : ComponentTestBase
         {
             await Assert.That(HeaderOf(again, "Bank one").GetAttribute("aria-expanded"))
                 .IsEqualTo("false");
+
             await Assert.That(AccountsUnder(again, 1)).IsEmpty();
             await Assert.That(AccountsUnder(again, 0)).IsEquivalentTo(["Joint"]);
         }
@@ -131,6 +142,7 @@ public class YourAccountsTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Joint with Sam Taylor");
+
             await Assert.That(cut.FindAll(".mud-typography-caption").Count(static x =>
                 x.TextContent.Trim() == "Shared by Sam Taylor")).IsEqualTo(1);
         }
@@ -192,12 +204,15 @@ public class YourAccountsTests : ComponentTestBase
     {
         // Arrange
         AccountAndTransactions pot = Account(100m, name: "Pot", canChangeSavings: true);
+
         _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { pot }.ToAsyncEnumerable());
+
         IRenderedComponent<YourAccounts> cut = RenderPage();
 
         // Act
-        await cut.Find("input[aria-label='Pot is a savings account']").ChangeAsync(new ChangeEventArgs { Value = true });
+        await cut.Find("input[aria-label='Pot is a savings account']").ChangeAsync(new ChangeEventArgs { Value =
+            true });
 
         // Assert
         await _accountService.Received(1).ChangeSavingsAsync(pot.AccountId,
@@ -209,8 +224,10 @@ public class YourAccountsTests : ComponentTestBase
     {
         // Arrange
         AccountAndTransactions isa = Account(100m, name: "Cash ISA", canChangeSavings: true);
+
         _accountService.GetAccountsAndMostRecentTransactionsAsync(5, Arg.Any<CancellationToken>())
             .Returns(_ => new[] { isa }.ToAsyncEnumerable());
+
         IRenderedComponent<YourAccounts> cut = RenderPage();
 
         // Act

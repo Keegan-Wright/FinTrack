@@ -54,8 +54,10 @@ public class SyncHealthTests : InfrastructureTestBase
         {
             await Assert.That(logger.Entries.Select(x => x.Level))
                 .IsEquivalentTo([LogLevel.Warning, LogLevel.Information]);
+
             await Assert.That(logger.Entries[0].Message).Contains($"Connection {ConnectionId}")
                 .And.Contains("started failing to sync");
+
             await Assert.That(logger.Entries[1].Message).Contains("syncs again");
         }
     }
@@ -85,6 +87,7 @@ public class SyncHealthTests : InfrastructureTestBase
 
         // Assert, a new event, keyed by when it started failing again
         List<string> keys = _notifier.ReceivedCalls().Select(static x => (string)x.GetArguments()[1]!).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(keys).Count().IsEqualTo(2);
@@ -92,6 +95,7 @@ public class SyncHealthTests : InfrastructureTestBase
         }
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await Assert.That((await context.BankConnections.SingleAsync(CancellationToken)).SyncFailingSince)
             .IsEqualTo(Now.AddHours(8));
     }
@@ -104,10 +108,12 @@ public class SyncHealthTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await _notifier.DidNotReceiveWithAnyArgs().NotifyAsync(default, default!, default!, default!, default,
                 default);
+
             await Assert.That((await context.BankConnections.SingleAsync(CancellationToken)).SyncFailingSince)
                 .IsNull();
         }
@@ -122,6 +128,7 @@ public class SyncHealthTests : InfrastructureTestBase
     private async Task<string> NameAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return (await context.BankConnections.SingleAsync(CancellationToken)).Name;
     }
 }

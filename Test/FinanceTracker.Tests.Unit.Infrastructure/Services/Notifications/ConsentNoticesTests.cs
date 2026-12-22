@@ -44,6 +44,7 @@ public class ConsentNoticesTests : InfrastructureTestBase
     {
         // Arrange
         await EndsAtAsync(Now.AddDays(5));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             (await context.BankConnections.SingleAsync(CancellationToken)).PauseSync();
@@ -164,6 +165,7 @@ public class ConsentNoticesTests : InfrastructureTestBase
     private async Task<string> NameAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return (await context.BankConnections.SingleAsync(CancellationToken)).Name;
     }
 }

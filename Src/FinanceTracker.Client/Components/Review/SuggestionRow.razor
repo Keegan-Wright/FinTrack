@@ -1,4 +1,4 @@
-@* A subscription suggested from repeat payments: who to, how often and how much, the payments behind it, and the
+@* A subscription suggested from repeat payments. Who to, how often and how much, the payments behind it, and the
    user's choice. *@
 @using System.Globalization
 @using FinanceTracker.Client.Components.Bills
@@ -60,6 +60,7 @@
         get
         {
             string summary = $"{Suggestion.AccountName} · {BillText.FrequencyName(Suggestion.Frequency)}";
+
             if (Suggestion.NextDue is { } nextDue)
             {
                 summary += $" · next due {BillText.Day(nextDue, Today)}";
@@ -75,6 +76,7 @@
     private static string PaymentText(SuggestedPayment payment)
     {
         string day = payment.OccurredAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return $"{day} · {payment.Description}";
     }
 

@@ -27,6 +27,7 @@ public sealed class SharingViews : ServiceBase<SharingService>, ISharingViews
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await ViewAsync(context, cancellationToken);
     }
 
@@ -34,11 +35,13 @@ public sealed class SharingViews : ServiceBase<SharingService>, ISharingViews
     public async Task<SharingView> ChangeViewAsync(ChangeSharingView request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         SharingSettings? settings =
             await context.SharingSettings.OwnedBy(UserId).SingleOrDefaultAsync(cancellationToken);
+
         if (settings is null)
         {
             settings = new SharingSettings(UserId);

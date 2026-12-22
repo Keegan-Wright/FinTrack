@@ -24,6 +24,7 @@ public static class WebhookSignature
     public static string NewSecret()
     {
         byte[] secret = RandomNumberGenerator.GetBytes(SecretBytes);
+
         try
         {
             return Base64Url.EncodeToString(secret);
@@ -48,6 +49,7 @@ public static class WebhookSignature
         body.CopyTo(signed.AsSpan(prefix.Length));
 
         byte[] key = Encoding.UTF8.GetBytes(secret);
+
         try
         {
             return "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(key, signed));

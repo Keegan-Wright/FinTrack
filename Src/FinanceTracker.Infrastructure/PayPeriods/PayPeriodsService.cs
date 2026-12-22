@@ -39,6 +39,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
 
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return await ToYourPayAsync(context, schedule, cancellationToken);
     }
 
@@ -76,6 +77,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
                              ?? throw new DomainRuleException("Nothing coming in like pay matches that income");
 
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).SingleOrDefaultAsync(cancellationToken);
+
         if (schedule is null)
         {
             schedule = new PaySchedule(UserId, chosen);
@@ -85,6 +87,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
         schedule.Choose(chosen);
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "chose", "pay");
+
         return await ToYourPayAsync(context, schedule, cancellationToken);
     }
 
@@ -95,6 +98,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).SingleOrDefaultAsync(cancellationToken);
+
         if (schedule is not null)
         {
             schedule.TurnOff();
@@ -117,6 +121,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
         schedule.TurnOn();
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "turned on", "pay periods");
+
         return await ToYourPayAsync(context, schedule, cancellationToken);
     }
 
@@ -139,6 +144,7 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
         }
 
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, cancellationToken);
+
         return new YourPay
         {
             Pay = ToIncome(schedule.AccountId, schedule.Key, schedule.Name, schedule.Amount, schedule.Pattern,

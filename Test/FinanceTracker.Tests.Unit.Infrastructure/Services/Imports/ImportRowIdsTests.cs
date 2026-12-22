@@ -21,6 +21,7 @@ public class ImportRowIdsTests
         {
             await Assert.That(secondIds.Take(2)).IsEquivalentTo(firstIds.Skip(1));
             await Assert.That(firstIds[1]).IsNotEqualTo(firstIds[2]);
+
             await Assert.That(firstIds).All().Satisfy(static x => x.StartsWith(ImportRowIds.Prefix,
                 StringComparison.Ordinal), static x => x.IsTrue());
         }

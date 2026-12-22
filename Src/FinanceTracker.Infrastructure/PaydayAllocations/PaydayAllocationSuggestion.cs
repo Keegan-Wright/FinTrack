@@ -32,6 +32,7 @@ internal static class PaydayAllocationSuggestion
         ArgumentNullException.ThrowIfNull(inView);
 
         List<AllocationLine> lines = [];
+
         if (hasBills)
         {
             lines.Add(Line(AllocationLineKind.Bills, targetId: null, accountTo: null));
@@ -41,6 +42,7 @@ internal static class PaydayAllocationSuggestion
         IEnumerable<Budget> ownBudgets = budgets
             .Where(static x => x.SharedBy is null && !x.IsHousehold)
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase);
+
         foreach (Budget budget in ownBudgets)
         {
             lines.Add(Line(AllocationLineKind.Budget, budget.Id, MovedTo(OnlyAccount(budget), accountId, inView)));
@@ -49,6 +51,7 @@ internal static class PaydayAllocationSuggestion
         IEnumerable<Debt> debtsBeingPaid = debts
             .Where(static x => x.SharedBy is null && x.MonthlyPayment > 0 && x.Owed > 0)
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase);
+
         foreach (Debt debt in debtsBeingPaid)
         {
             lines.Add(Line(AllocationLineKind.Debt, debt.Id, MovedTo(debt.AccountId, accountId, inView)));
@@ -64,12 +67,14 @@ internal static class PaydayAllocationSuggestion
             .Where(static x => x.SharedBy is null && !IsReached(x))
             .Where(x => x.MonthlyContribution > 0 || savedForOneOffs.Contains(x.Id))
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase);
+
         foreach (SavingsGoal goal in goalsBeingSaved)
         {
             lines.Add(Line(AllocationLineKind.SavingsGoal, goal.Id, MovedTo(goal.AccountId, accountId, inView)));
         }
 
         lines.Add(Line(AllocationLineKind.Remainder, targetId: null, accountTo: null));
+
         return lines;
     }
 
@@ -80,6 +85,7 @@ internal static class PaydayAllocationSuggestion
     public static Guid? OnlyAccount(Budget budget)
     {
         ArgumentNullException.ThrowIfNull(budget);
+
         if (budget.AccountIds.Count != 1)
         {
             return null;
@@ -95,6 +101,7 @@ internal static class PaydayAllocationSuggestion
     public static bool IsReached(SavingsGoal goal)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         return goal.Target > 0 && goal.Saved >= goal.Target;
     }
 
@@ -123,6 +130,7 @@ internal static class PaydayAllocationSuggestion
     private static AllocationLine Line(AllocationLineKind kind, Guid? targetId, Guid? accountTo)
     {
         AllocationDestination destination = AllocationDestination.StaysInAccount;
+
         if (accountTo is not null)
         {
             destination = AllocationDestination.Account;

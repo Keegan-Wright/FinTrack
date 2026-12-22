@@ -27,6 +27,7 @@ public class TabBarTests : UiTestBase
         // Assert, once the bar has slid along
         await page.WaitForTimeoutAsync(1000);
         ILocator chosen = page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = tab, Exact = true });
+
         using (Assert.Multiple())
         {
             await Assert.That(await TabInViewAsync(page, chosen)).IsGreaterThan(0);
@@ -42,6 +43,7 @@ public class TabBarTests : UiTestBase
         IPage page = await OpenAsync(ScreenSize.Phone, user);
         await GoToAsync(page, "/Notifications/Settings");
         await WaitUntilLoadedAsync(page);
+
         await page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "What and where", Exact = true })
             .FocusAsync();
 

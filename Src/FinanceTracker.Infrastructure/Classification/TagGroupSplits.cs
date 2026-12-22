@@ -1,4 +1,3 @@
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using ContractSplit = FinanceTracker.Contracts.Classifications.TagGroupSplit;
 using DomainSplit = FinanceTracker.Domain.Classifications.TagGroupSplit;
@@ -21,6 +20,7 @@ internal static class TagGroupSplits
     {
         DomainSplit? split = await context.TagGroupSplits.OwnedBy(userId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         return ToContract(split ?? new DomainSplit(userId));
     }
 

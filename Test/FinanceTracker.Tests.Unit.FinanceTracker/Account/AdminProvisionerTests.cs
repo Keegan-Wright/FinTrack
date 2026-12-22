@@ -29,9 +29,11 @@ public class AdminProvisionerTests : InfrastructureTestBase
         ServiceCollection services = new();
         services.AddFakeLogging();
         services.AddScoped(_ => DbContextFactory.CreateDbContext());
+
         services.AddIdentityCore<FinanceTrackerUser>()
             .AddRoles<FinanceTrackerRole>()
             .AddEntityFrameworkStores<FinanceTrackerContext>();
+
         services.AddScoped<AdminProvisioner>();
 
         _services = services.BuildServiceProvider();
@@ -65,6 +67,7 @@ public class AdminProvisionerTests : InfrastructureTestBase
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser("first"))
             .Do(s => s.UserScenario.WithUser("second"));
+
         FinanceTrackerUser second = await FindUserAsync("second");
 
         // Act
@@ -115,6 +118,7 @@ public class AdminProvisionerTests : InfrastructureTestBase
         // Assert
         RoleManager<FinanceTrackerRole> roles =
             _scope.ServiceProvider.GetRequiredService<RoleManager<FinanceTrackerRole>>();
+
         using (Assert.Multiple())
         {
             await Assert.That(await roles.RoleExistsAsync(FinTrackRoles.Admin)).IsTrue();

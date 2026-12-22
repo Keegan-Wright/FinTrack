@@ -62,6 +62,7 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
 
         // Every account shared with them, so another person's half shows when it's on one they can see
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, toReview,
             _timeProvider.LocalTimeZone, cancellationToken);
 
@@ -123,8 +124,10 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
             AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
             BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
                 .SingleOrNotFoundAsync(x => x.Id == id, "transaction", cancellationToken);
+
             ownerId = transaction.UserId;
 
             BankTransaction? partner = await TransferDecisions.PartnerAsync(context, transaction, cancellationToken);
@@ -168,6 +171,7 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         List<BankTransaction> transactions = await context.BankTransactions.InView(view).AsNoTracking()
             .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
@@ -188,6 +192,7 @@ public class TransfersService : ServiceBase<TransfersService>, ITransfersService
 
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, transactions,
             _timeProvider.LocalTimeZone, cancellationToken);
+
         return transactions.Select(mapper.ToContract).ToList();
     }
 }

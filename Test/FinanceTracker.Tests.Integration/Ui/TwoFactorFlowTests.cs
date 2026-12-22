@@ -37,19 +37,24 @@ public class TwoFactorFlowTests : UiTestBase
         IPage signIn = await OpenAsync(screen);
         await signIn.GotoAsync("/Account/Login");
         await signIn.GetByLabel("Username").FillAsync(user.Username);
+
         await signIn.GetByLabel("Password", new PageGetByLabelOptions { Exact = true })
             .FillAsync(SignedInUser.DefaultPassword);
+
         await Button(signIn, "Sign in").ClickAsync();
         await signIn.WaitForURLAsync("**/Account/LoginWith2fa**");
         List<string> codePageProblems = await AccessibilityProblemsAsync(signIn);
+
         // The next step's code, as the one used to turn it on is taken
         await signIn.GetByLabel("Code", new PageGetByLabelOptions { Exact = true })
             .FillAsync(AuthenticatorApp.Code(key, stepsFromNow: 1));
+
         await Button(signIn, "Sign in").ClickAsync();
 
         // Assert
         await signIn.WaitForURLAsync(url => !url.Contains("/Account/", StringComparison.OrdinalIgnoreCase));
         await Assertions.Expect(page.GetByText("also asks for a code from your app")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(setupProblems).IsEmpty();

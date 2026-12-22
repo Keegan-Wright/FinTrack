@@ -93,6 +93,7 @@
         get
         {
             string spending = Figures!.RunwayByNeeds ? "needs" : "spending";
+
             return $"{CurrencyFormatter.Format(Figures.EasyAccessNow)} to hand, {spending} " +
                    $"{CurrencyFormatter.Format(Last.SpendingAverage)} a month";
         }
@@ -129,6 +130,7 @@
         if (figures.RunwayWithIncome is { } months)
         {
             string coming = figures.IncomeIsJustYou ? "your income" : "household income";
+
             return $"{Months(months)} with {coming} coming in";
         }
 
@@ -155,6 +157,7 @@
         }
 
         string saved = $"{CurrencyFormatter.Format(month.Saved)} saved of";
+
         if (month.Income <= month.MoneyIn)
         {
             return $"{saved} {CurrencyFormatter.Format(month.MoneyIn)} in";
@@ -211,6 +214,7 @@
     internal static string PeriodName(HealthMonth month)
     {
         DateOnly first = new(month.Year, month.MonthNumber, 1);
+
         if (month.Start == first && month.End == first.AddMonths(1).AddDays(-1))
         {
             return first.ToString("MMMM yyyy", CultureInfo.CurrentCulture);

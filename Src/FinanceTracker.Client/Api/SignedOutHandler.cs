@@ -21,6 +21,7 @@ public sealed class SignedOutHandler : DelegatingHandler
         CancellationToken cancellationToken)
     {
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+
         if (response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;

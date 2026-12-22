@@ -14,7 +14,8 @@ internal sealed class ShareConfiguration : AggregateRootConfiguration<Share>
     {
         builder.ToTable("Shares");
 
-        // Removed with the link's row, as when either user is deleted. Ending a link removes them too, see SharingService
+        // Removed with the link's row, as when either user is deleted. Ending a link removes them too, see
+        // SharingService
         builder.HasOne<UserLink>()
             .WithMany()
             .HasForeignKey(x => x.LinkId)

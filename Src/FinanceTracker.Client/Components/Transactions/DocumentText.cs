@@ -52,6 +52,7 @@ public static class DocumentText
         List<string> labels = kinds.Distinct().Order().Select(Label).ToList();
         string first = labels[0];
         List<string> rest = labels.Skip(1).Select(static x => x.ToLower(CultureInfo.CurrentCulture)).ToList();
+
         return string.Join(", ", [first, .. rest]);
     }
 
@@ -110,6 +111,7 @@ public static class DocumentText
 
         string added = document.AddedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
         string details = $"{Label(document.Kind)}, {Size(document.Size)}, added {added}";
+
         if (document.AddedBy is { } addedBy)
         {
             return $"{details} by {addedBy}";
@@ -126,12 +128,14 @@ public static class DocumentText
     {
         const double kilobyte = 1024;
         const double megabyte = kilobyte * 1024;
+
         if (bytes >= megabyte)
         {
             return (bytes / megabyte).ToString("0.#", CultureInfo.CurrentCulture) + " MB";
         }
 
         double kilobytes = Math.Max(1, Math.Round(bytes / kilobyte));
+
         return kilobytes.ToString("0", CultureInfo.CurrentCulture) + " KB";
     }
 
@@ -142,6 +146,7 @@ public static class DocumentText
     public static bool Previewable(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
+
         return document.ContentType is "image/jpeg" or "image/png" or "image/webp";
     }
 
@@ -152,6 +157,7 @@ public static class DocumentText
     public static string Icon(Document document)
     {
         ArgumentNullException.ThrowIfNull(document);
+
         if (document.ContentType == "application/pdf")
         {
             return MudBlazor.Icons.Material.Outlined.PictureAsPdf;

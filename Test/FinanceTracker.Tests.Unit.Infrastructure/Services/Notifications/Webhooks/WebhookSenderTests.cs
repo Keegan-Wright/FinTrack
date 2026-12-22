@@ -28,6 +28,7 @@ public class WebhookSenderTests
         // Assert
         using JsonDocument body = JsonDocument.Parse(handler.Body);
         JsonElement root = body.RootElement;
+
         using (Assert.Multiple())
         {
             await Assert.That(handler.Request!.Method).IsEqualTo(HttpMethod.Post);
@@ -37,8 +38,10 @@ public class WebhookSenderTests
             await Assert.That(root.GetProperty("kind").GetString()).IsEqualTo("consentEnded");
             await Assert.That(root.GetProperty("title").GetString()).IsEqualTo("Bank access has ended");
             await Assert.That(root.GetProperty("message").GetString()).IsEqualTo("FinTrack can no longer sync Bank.");
+
             await Assert.That(root.GetProperty("link").GetString())
                 .IsEqualTo("https://fintrack.example.test/ProviderSetup");
+
             await Assert.That(Header(handler, WebhookSender.EventHeader)).IsEqualTo("notification");
             await Assert.That(Header(handler, WebhookSender.DeliveryHeader)).IsEqualTo(Ended.Id.ToString());
         }
@@ -69,13 +72,16 @@ public class WebhookSenderTests
 
         // Assert, as a receiver would check it
         string timestamp = Header(handler, WebhookSender.TimestampHeader);
+
         using (Assert.Multiple())
         {
             await Assert.That(timestamp)
                 .IsEqualTo(new DateTimeOffset(Now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+
             await Assert.That(Header(handler, WebhookSender.SignatureHeader))
                 .IsEqualTo(WebhookSignature.Sign(Secret, long.Parse(timestamp, CultureInfo.InvariantCulture),
                     handler.Body));
+
             await Assert.That(Header(handler, WebhookSender.EventHeader)).IsEqualTo("test");
         }
     }
@@ -89,6 +95,7 @@ public class WebhookSenderTests
         // Act, Assert
         WebhookRejectedException? rejected = await Assert.ThrowsAsync<WebhookRejectedException>(() =>
             Send(handler, WebhookPayload.Test(Now, PublicAddress.Unknown)));
+
         await Assert.That(WebhookFailure.Describe(rejected!)).IsEqualTo("The webhook answered 404, not success.");
     }
 

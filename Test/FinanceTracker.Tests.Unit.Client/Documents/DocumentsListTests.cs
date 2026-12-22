@@ -48,6 +48,7 @@ public class DocumentsListTests
         // Arrange
         DocumentedTransaction kettle = Documented("KETTLE",
             documents: [Kept("till.jpg", DocumentKind.Receipt, text: "Kettle 39.99\nDescaler 10.00")]);
+
         DocumentedTransaction sofa = Documented("SOFA", documents: [Kept("claim.pdf", DocumentKind.Warranty)]);
 
         // Act
@@ -62,8 +63,10 @@ public class DocumentsListTests
     {
         // Arrange
         DocumentedTransaction warranty = Documented("SOFA", warrantyUntil: new DateOnly(2028, 1, 1));
+
         DocumentedTransaction returnable = Documented("KETTLE", returnBy: Today,
             warrantyUntil: new DateOnly(2027, 11, 4));
+
         DocumentedTransaction ended = Documented("TOASTER", returnBy: Today.AddDays(-1));
 
         // Act
@@ -105,6 +108,7 @@ public class DocumentsListTests
         bool isReadOnly = false)
     {
         documents ??= [];
+
         return new DocumentedTransaction
         {
             Transaction = TransactionListTests.Transaction(description, -49.99m, returnBy: returnBy,

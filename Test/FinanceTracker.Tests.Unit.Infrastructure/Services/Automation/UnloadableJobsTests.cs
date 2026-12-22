@@ -24,6 +24,7 @@ public class UnloadableJobsTests : UnitTestBase
         // Arrange
         string database = Path.Combine(Path.GetTempPath(), $"quartz-{Guid.NewGuid()}.db");
         string schedulerName = $"unloadable-{Guid.NewGuid()}";
+
         try
         {
             await using (ServiceProvider withModule = Start(database, schedulerName, withModule: true))
@@ -67,6 +68,7 @@ public class UnloadableJobsTests : UnitTestBase
         ServiceCollection services = new();
         services.AddLogging();
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = scheduler };
+
         services.AddQuartz(properties, quartz =>
         {
             quartz.UsePersistentStore(store =>
@@ -82,6 +84,7 @@ public class UnloadableJobsTests : UnitTestBase
                     "0 0 */4 * * ?", 0, []));
             }
         });
+
         return services.BuildServiceProvider();
     }
 

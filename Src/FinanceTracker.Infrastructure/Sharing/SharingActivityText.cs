@@ -18,6 +18,7 @@ internal static class SharingActivityText
         IReadOnlyDictionary<Guid, string> names)
     {
         string verb = Verb(change);
+
         if (thingIds.Count > 1)
         {
             return $"{verb} {thingIds.Count} of your {Plural(thing)}";

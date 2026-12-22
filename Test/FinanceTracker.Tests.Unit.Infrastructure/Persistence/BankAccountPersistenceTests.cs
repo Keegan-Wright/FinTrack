@@ -38,12 +38,14 @@ public class BankAccountPersistenceTests : InfrastructureTestBase
         // Arrange
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username));
+
         CardDetails details = new("VISA", "CREDIT", "1234", null, null);
 
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankAccount card = new(Scenario.UserMappings[Username], Scenario.ConnectionMappings["bank"], "card-1",
                 "CREDIT_CARD", "Card", "GBP", BankAccountKind.Card);
+
             card.UpdateCard(details);
             context.BankAccounts.Add(card);
             await context.SaveChangesAsync(CancellationToken);

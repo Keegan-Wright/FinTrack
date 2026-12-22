@@ -15,10 +15,12 @@ public class ForecastApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "main-1", "TRANSACTION", "Main", "GBP")))
             .Do(s => s.BankAccountScenario.WithBalance("main", new AccountBalance(500m, 500m, DateTime.UtcNow)));
+
         IForecastService service = ApiFor(user).Get<IForecastService>();
 
         // Act
@@ -44,6 +46,7 @@ public class ForecastApiTests : IntegrationTestBase
         // Act
         CashFlowForecast changed =
             await service.ChangeKeepAtLeastAsync(new ChangeKeepAtLeast { Amount = 75m }, CancellationToken);
+
         HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
             service.ChangeKeepAtLeastAsync(new ChangeKeepAtLeast { Amount = -1m }, CancellationToken));
 
@@ -61,10 +64,12 @@ public class ForecastApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "main-1", "TRANSACTION", "Main", "GBP")))
             .Do(s => s.BankAccountScenario.WithBalance("main", new AccountBalance(500m, 500m, DateTime.UtcNow)));
+
         IForecastService service = ApiFor(user).Get<IForecastService>();
         DateOnly today = (await service.GetForecastAsync(CancellationToken)).Days[0].Date;
 
@@ -73,6 +78,7 @@ public class ForecastApiTests : IntegrationTestBase
         {
             Changes = [new ScenarioChange { Kind = ScenarioChangeKind.OneOffSpend, Amount = 200m, On = today }]
         }, CancellationToken);
+
         HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
             service.WhatIfAsync(new TryWhatIf
             {
@@ -114,10 +120,13 @@ public class ForecastApiTests : IntegrationTestBase
         ForecastScenario added = await service.AddScenarioAsync(save, CancellationToken);
         save.Name = "New sofa";
         ForecastScenario renamed = await service.UpdateScenarioAsync(added.Id, save, CancellationToken);
+
         List<ForecastScenario> listed = await service.GetScenariosAsync(CancellationToken)
             .ToListAsync(CancellationToken);
+
         NotFoundException? notTheirs = await Assert.ThrowsAsync<NotFoundException>(() =>
             theirs.DeleteScenarioAsync(added.Id, CancellationToken));
+
         await service.DeleteScenarioAsync(added.Id, CancellationToken);
 
         // Assert
@@ -126,6 +135,7 @@ public class ForecastApiTests : IntegrationTestBase
             await Assert.That(renamed.Name).IsEqualTo("New sofa");
             await Assert.That(listed.Single().Changes.Single().Amount).IsEqualTo(800m);
             await Assert.That(notTheirs).IsNotNull();
+
             await Assert.That(await service.GetScenariosAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
         }

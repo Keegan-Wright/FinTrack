@@ -84,6 +84,7 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
     {
         ChatClientBuilder builder = new ChatClientBuilder((IChatClient)CreateClient(model))
             .ConfigureOptions(options => AddSettings(options, think));
+
         if (think == false)
         {
             // Told not to think, Ollama leaves any thinking in the answer
@@ -118,6 +119,7 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
     private void AddSettings(ChatOptions options, bool? think)
     {
         options.AddOllamaOption(OllamaOption.NumCtx, settings.ContextLength);
+
         if (think is { } value)
         {
             options.AddOllamaOption(OllamaOption.Think, value);
@@ -158,6 +160,7 @@ public sealed partial class OllamaProvider(IHttpClientFactory httpClientFactory,
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(LookupTimeout);
         using OllamaApiClient client = CreateClient(model: string.Empty);
+
         try
         {
             return await ask(client, timeout.Token);

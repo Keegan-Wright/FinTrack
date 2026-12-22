@@ -78,6 +78,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
     public async Task TearDownAsync()
     {
         await _services.DisposeAsync();
+
         if (Directory.Exists(_folder))
         {
             Directory.Delete(_folder, recursive: true);
@@ -116,6 +117,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Act
         Transaction transaction = await Transactions(Alex).GetTransactionAsync(Transaction("kettle"),
             CancellationToken);
+
         Transaction listed = await Transactions(Alex).GetAllTransactionsAsync(new FilterTransactions(),
                 CancellationToken)
             .SingleAsync(x => x.TransactionId == Transaction("kettle"), CancellationToken);
@@ -126,6 +128,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
             await Assert.That(transaction.DocumentKinds)
                 .IsEquivalentTo([DocumentKind.Receipt, DocumentKind.Warranty],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(listed.DocumentKinds)
                 .IsEquivalentTo([DocumentKind.Receipt, DocumentKind.Warranty],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -138,6 +141,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Arrange
         Document till = await AddAsync(Alex, "kettle", "till.jpg", Jpeg);
         Document claim = await AddAsync(Alex, "kettle", "claim.pdf", Pdf, DocumentKind.Warranty);
+
         await Transactions(Alex).ChangePurchaseDatesAsync(Transaction("toaster"),
             new ChangePurchaseDates { WarrantyUntil = new DateOnly(2030, 1, 1) }, CancellationToken);
 
@@ -148,11 +152,14 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Assert
         DocumentedTransaction kettle = documented.Single(x => x.Transaction.TransactionId == Transaction("kettle"));
         DocumentedTransaction toaster = documented.Single(x => x.Transaction.TransactionId == Transaction("toaster"));
+
         using (Assert.Multiple())
         {
             await Assert.That(documented.Count).IsEqualTo(2);
+
             await Assert.That(kettle.Documents.Select(static x => x.Id))
                 .IsEquivalentTo([till.Id, claim.Id], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(kettle.Documents.All(static x => x.CanDelete)).IsTrue();
             await Assert.That(toaster.Documents).IsEmpty();
             await Assert.That(toaster.Transaction.WarrantyUntil).IsEqualTo(new DateOnly(2030, 1, 1));
@@ -172,6 +179,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
 
         // Assert
         Document seen = documented.Single().Documents.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(seen.CanDelete).IsFalse();
@@ -213,6 +221,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Act & Assert
         await Assert.ThrowsAsync<DomainRuleException>(() =>
             AddAsync(Alex, "kettle", "photo.jpg", "<svg onload=alert(1)>"u8.ToArray()));
+
         await Assert.That(_store.List()).IsEmpty();
         await Assert.That(await Documents(Alex).GetDocumentsAsync(Transaction("kettle"), CancellationToken)).IsEmpty();
     }
@@ -268,9 +277,12 @@ public class DocumentsServiceTests : InfrastructureTestBase
         {
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 Documents(Jo).GetDocumentsAsync(Transaction("kettle"), CancellationToken));
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 Documents(Jo).GetDocumentAsync(added.Id, CancellationToken));
+
             await Assert.ThrowsAsync<NotFoundException>(() => ReadFileAsync(Jo, added.Id));
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 Documents(Jo).DeleteDocumentAsync(added.Id, CancellationToken));
         }
@@ -287,6 +299,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Act
         Document changed = await Documents(Alex).ChangeDocumentKindAsync(added.Id,
             new ChangeDocumentKind { Kind = DocumentKind.Support }, CancellationToken);
+
         List<Document> seen = await Documents(Alex).GetDocumentsAsync(Transaction("kettle"), CancellationToken);
 
         // Assert
@@ -321,6 +334,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(_store.List()).IsEmpty();
+
             await Assert.That(await Documents(Alex).GetDocumentsAsync(Transaction("kettle"), CancellationToken))
                 .IsEmpty();
         }
@@ -344,8 +358,10 @@ public class DocumentsServiceTests : InfrastructureTestBase
             await Assert.That(seen.Single().CanDelete).IsFalse();
             await Assert.That(read).IsEquivalentTo(Pdf);
             await Assert.ThrowsAsync<NotFoundException>(() => AddAsync(Alex, "sofa", "mine.jpg", Jpeg));
+
             await Assert.ThrowsAsync<NotFoundException>(() =>
                 Documents(Alex).DeleteDocumentAsync(added.Id, CancellationToken));
+
             await Assert.ThrowsAsync<NotFoundException>(() => Documents(Alex).ChangeDocumentKindAsync(added.Id,
                 new ChangeDocumentKind { Kind = DocumentKind.Other }, CancellationToken));
         }
@@ -385,6 +401,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         // Assert
         byte[] stored = await _store.ReadAsync(added.Id, CancellationToken);
         FileEncryptionService onlyNewKey = new(TestEncryptionKeys.Keyring(currentKeyId: 2));
+
         using (Assert.Multiple())
         {
             await Assert.That(first).IsEqualTo(1);
@@ -426,6 +443,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
 
         // Assert
         Document shown = await Documents(Alex).GetDocumentAsync(till.Id, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(file).IsEquivalentTo(Jpeg);
@@ -482,9 +500,11 @@ public class DocumentsServiceTests : InfrastructureTestBase
         List<Transaction> sam = await Transactions(Sam)
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "VELVET" }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<Transaction> alex = await Transactions(Alex)
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "velvet" }, CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<Transaction> jo = await Transactions(Jo)
             .GetAllTransactionsAsync(new FilterTransactions { SearchTerm = "velvet" }, CancellationToken)
             .ToListAsync(CancellationToken);
@@ -502,6 +522,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
         DocumentKind kind = DocumentKind.Receipt)
     {
         using MemoryStream stream = new(content);
+
         return await Documents(username).AddDocumentAsync(Transaction(transaction), kind, fileName, stream,
             CancellationToken);
     }
@@ -510,6 +531,7 @@ public class DocumentsServiceTests : InfrastructureTestBase
     {
         using MemoryStream destination = new();
         await Documents(username).WriteDocumentFileAsync(documentId, destination, CancellationToken);
+
         return destination.ToArray();
     }
 

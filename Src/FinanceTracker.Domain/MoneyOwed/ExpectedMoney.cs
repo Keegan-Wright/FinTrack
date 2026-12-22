@@ -123,6 +123,7 @@ public sealed class ExpectedMoney : AggregateRoot
         }
 
         string? trimmed = string.IsNullOrWhiteSpace(from) ? null : from.Trim();
+
         if (trimmed?.Length > MaxFromLength)
         {
             throw new DomainRuleException($"Who it's from can't be longer than {MaxFromLength} characters.");

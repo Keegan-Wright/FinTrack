@@ -10,6 +10,7 @@ public class SafeToSpendCardTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         SafeToSpend forecast = new(24m, new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 25), 212m,
             new DateOnly(2026, 12, 21), GoesBelowZero: false, HasAccounts: true);
 
@@ -33,6 +34,7 @@ public class SafeToSpendCardTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         SafeToSpend forecast = new(10m, new DateOnly(2026, 12, 31), null, 300m, new DateOnly(2026, 12, 4),
             GoesBelowZero: false, HasAccounts: true);
 
@@ -48,6 +50,7 @@ public class SafeToSpendCardTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         SafeToSpend forecast = new(0m, new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 25), -150m,
             new DateOnly(2026, 12, 21), GoesBelowZero: true, HasAccounts: true);
 

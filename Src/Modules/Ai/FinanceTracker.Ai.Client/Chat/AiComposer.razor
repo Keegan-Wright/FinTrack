@@ -137,6 +137,7 @@
     private async Task SendAsync()
     {
         string question = (_question ?? string.Empty).Trim();
+
         if (question.Length == 0 || Answering)
         {
             return;

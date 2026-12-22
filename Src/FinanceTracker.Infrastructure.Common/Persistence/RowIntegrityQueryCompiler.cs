@@ -62,6 +62,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     public override Func<QueryContext, TResult> CreateCompiledQuery<TResult>(Expression query)
     {
         Func<QueryContext, TResult> compiled = base.CreateCompiledQuery<TResult>(query);
+
         return queryContext => Checked(() => compiled(queryContext));
     }
 
@@ -69,6 +70,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     public override Func<QueryContext, TResult> CreateCompiledAsyncQuery<TResult>(Expression query)
     {
         Func<QueryContext, TResult> compiled = base.CreateCompiledAsyncQuery<TResult>(query);
+
         return queryContext => Checked(() => compiled(queryContext));
     }
 
@@ -80,6 +82,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     private TResult Checked<TResult>(Func<TResult> run)
     {
         DbContext context = _currentContext.Context;
+
         if (context is not IEncryptedContext encryptedContext)
         {
             return run();
@@ -87,6 +90,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
 
         PendingRowIntegrityChecks pending = encryptedContext.PendingRowIntegrityChecks;
         TResult result;
+
         try
         {
             result = run();
@@ -103,6 +107,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
         }
 
         pending.VerifyAll(context);
+
         return result;
     }
 
@@ -151,9 +156,11 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     {
         PendingRowIntegrityChecks pending = EncryptedContexts.Of(context).PendingRowIntegrityChecks;
         using IEnumerator<T> rows = source.GetEnumerator();
+
         while (true)
         {
             T current;
+
             try
             {
                 if (!rows.MoveNext())
@@ -196,9 +203,11 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     {
         PendingRowIntegrityChecks pending = EncryptedContexts.Of(context).PendingRowIntegrityChecks;
         await using IAsyncEnumerator<T> rows = source.GetAsyncEnumerator(cancellationToken);
+
         while (true)
         {
             T current;
+
             try
             {
                 if (!await rows.MoveNextAsync())
@@ -230,6 +239,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
     {
         PendingRowIntegrityChecks pending = EncryptedContexts.Of(context).PendingRowIntegrityChecks;
         T result;
+
         try
         {
             result = await task;
@@ -241,6 +251,7 @@ internal sealed class RowIntegrityQueryCompiler : QueryCompiler
         }
 
         pending.VerifyAll(context);
+
         return result;
     }
 }

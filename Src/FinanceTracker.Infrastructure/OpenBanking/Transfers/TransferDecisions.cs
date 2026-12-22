@@ -1,6 +1,5 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using FinanceTracker.Infrastructure.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -83,10 +82,12 @@ internal static class TransferDecisions
         if (ownerId == userId)
         {
             await transferMatchingService.MatchAroundAsync(affected, cancellationToken);
+
             return;
         }
 
         await using AsyncServiceScope scope = serviceScopeFactory.CreateUserScope(ownerId);
+
         await scope.ServiceProvider.GetRequiredService<ITransferMatchingService>()
             .MatchAroundAsync(affected, cancellationToken);
     }

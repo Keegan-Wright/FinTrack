@@ -29,8 +29,10 @@ public sealed class ClientErrorsService : ServiceBase<ClientErrorsService>, ICli
     public Task ReportAsync(ClientError error, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(error);
+
         Logger.LogBrowserError(UserId, error.Page, error.Category, error.ExceptionType, error.Message,
             error.StackTrace);
+
         return Task.CompletedTask;
     }
 }

@@ -57,6 +57,7 @@ public class OpenBankingExtensionsTests
         // Arrange
         using RateLimiter limiter = OpenBankingExtensions.CreateDataRateLimiter(
             new TrueLayerThrottlingOptions { MaxConcurrentCalls = 1, MaxCallsPerSecond = 100 })!;
+
         limiter.AttemptAcquire().Dispose();
 
         // Act
@@ -147,6 +148,7 @@ public class OpenBankingExtensionsTests
         // Arrange
         StubTrueLayerHandler trueLayer =
             new(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)));
+
         await using ServiceProvider services = BuildServices(clientName, trueLayer);
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>().CreateClient(clientName);
         using CancellationTokenSource cancellation = new();
@@ -169,8 +171,10 @@ public class OpenBankingExtensionsTests
         // Arrange
         TaskCompletionSource<HttpResponseMessage> trueLayerAnswers = new();
         StubTrueLayerHandler trueLayer = new(_ => trueLayerAnswers.Task);
+
         await using ServiceProvider services =
             BuildServices(TrueLayerApiService.DataHttpClientName, trueLayer, maxConcurrentCalls: 2);
+
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>()
             .CreateClient(TrueLayerApiService.DataHttpClientName);
 
@@ -196,8 +200,10 @@ public class OpenBankingExtensionsTests
         // Arrange, a limit is set so it would hold the third call up if it applied
         TaskCompletionSource<HttpResponseMessage> trueLayerAnswers = new();
         StubTrueLayerHandler trueLayer = new(_ => trueLayerAnswers.Task);
+
         await using ServiceProvider services =
             BuildServices(TrueLayerApiService.StandardHttpClientName, trueLayer, maxConcurrentCalls: 2);
+
         using HttpClient client = services.GetRequiredService<IHttpClientFactory>()
             .CreateClient(TrueLayerApiService.StandardHttpClientName);
 
@@ -216,9 +222,11 @@ public class OpenBankingExtensionsTests
     {
         // Arrange
         string keyPath = Path.GetTempFileName();
+
         try
         {
             await File.WriteAllTextAsync(keyPath, "-----BEGIN PRIVATE KEY-----");
+
             IConfiguration configuration = Configuration(new Dictionary<string, string?>
             {
                 [FinTrackEnvironment.EnableBankingApplicationId] = "application",
@@ -317,6 +325,7 @@ public class OpenBankingExtensionsTests
             await Assert.That(plaid.IsConfigured).IsTrue();
             await Assert.That(plaid.BaseUrl).IsEqualTo(new Uri("https://plaid.example.test"));
             await Assert.That(plaid.Countries).IsEquivalentTo(["US", "GB"]);
+
             await Assert.That(plaid.AuthRedirectUrl)
                 .IsEqualTo(new Uri("https://fintrack.example.com/ProviderSetup"));
         }
@@ -372,6 +381,7 @@ public class OpenBankingExtensionsTests
         int? maxConcurrentCalls = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
+
         if (maxConcurrentCalls is not null)
         {
             builder.Configuration[$"{TrueLayerThrottlingOptions.SectionName}:" +

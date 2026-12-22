@@ -16,6 +16,7 @@ public class PlaidApiServiceTests : UnitTestBase
     {
         // Arrange
         string? body = null;
+
         RecordingHandler handler = new(request =>
         {
             body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
@@ -25,6 +26,7 @@ public class PlaidApiServiceTests : UnitTestBase
                  "expiration": "2026-03-02T13:00:00Z", "request_id": "r"}
                 """);
         });
+
         PlaidApiService subject = BuildSubject(handler);
 
         // Act
@@ -42,18 +44,23 @@ public class PlaidApiServiceTests : UnitTestBase
         HttpRequestMessage request = handler.Requests.Single();
         using JsonDocument sent = JsonDocument.Parse(body!);
         JsonElement root = sent.RootElement;
+
         using (Assert.Multiple())
         {
             await Assert.That(request.Method).IsEqualTo(HttpMethod.Post);
             await Assert.That(request.RequestUri!.ToString()).IsEqualTo("https://plaid.example.test/link/token/create");
             await Assert.That(request.Headers.GetValues("PLAID-CLIENT-ID").Single()).IsEqualTo("client");
             await Assert.That(request.Headers.GetValues("PLAID-SECRET").Single()).IsEqualTo("secret");
+
             await Assert.That(request.Headers.GetValues("Plaid-Version").Single())
                 .IsEqualTo(PlaidApiService.ApiVersion);
+
             await Assert.That(root.GetProperty("client_name").GetString()).IsEqualTo("FinTrack");
             await Assert.That(root.GetProperty("user").GetProperty("client_user_id").GetString()).IsEqualTo("user");
+
             await Assert.That(root.GetProperty("hosted_link").GetProperty("completion_redirect_uri").GetString())
                 .IsEqualTo("https://localhost/callback");
+
             await Assert.That(root.TryGetProperty("access_token", out _)).IsFalse();
             await Assert.That(link.LinkToken).IsEqualTo("link-1");
             await Assert.That(link.HostedLinkUrl).IsEqualTo("https://hosted.plaid.example.test/link-1");
@@ -65,6 +72,7 @@ public class PlaidApiServiceTests : UnitTestBase
     {
         // Arrange
         List<JsonElement> sent = [];
+
         RecordingHandler handler = new(request =>
         {
             using JsonDocument document = JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter()
@@ -81,6 +89,7 @@ public class PlaidApiServiceTests : UnitTestBase
 
             return Json($$"""{"transactions": [{{Transaction("t-3")}}], "total_transactions": 3}""");
         });
+
         PlaidApiService subject = BuildSubject(handler);
 
         // Act
@@ -91,10 +100,13 @@ public class PlaidApiServiceTests : UnitTestBase
         using (Assert.Multiple())
         {
             await Assert.That(transactions.Select(static x => x.TransactionId)).IsEquivalentTo(["t-1", "t-2", "t-3"]);
+
             await Assert.That(sent.Select(static x => x.GetProperty("options").GetProperty("offset").GetInt32()))
                 .IsEquivalentTo([0, 2]);
+
             await Assert.That(sent[0].GetProperty("start_date").GetString()).IsEqualTo("2026-01-01");
             await Assert.That(sent[0].GetProperty("end_date").GetString()).IsEqualTo("2026-03-02");
+
             await Assert.That(sent[0].GetProperty("options").GetProperty("account_ids")[0].GetString())
                 .IsEqualTo("account-1");
         }
@@ -110,11 +122,13 @@ public class PlaidApiServiceTests : UnitTestBase
                 {"error_type": "ITEM_ERROR", "error_code": "ITEM_LOGIN_REQUIRED", "error_message": "m"}
                 """, Encoding.UTF8, "application/json")
         });
+
         PlaidApiService subject = BuildSubject(handler);
 
         // Act & Assert
         HttpRequestException? exception = await Assert.That(() => subject.GetItemAsync("access-1", CancellationToken))
             .Throws<HttpRequestException>();
+
         await Assert.That(exception!.Message).Contains("ITEM_LOGIN_REQUIRED");
     }
 
@@ -135,6 +149,7 @@ public class PlaidApiServiceTests : UnitTestBase
     {
         // Arrange
         string? body = null;
+
         RecordingHandler handler = new(request =>
         {
             body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
@@ -146,6 +161,7 @@ public class PlaidApiServiceTests : UnitTestBase
 
         // Assert
         HttpRequestMessage request = handler.Requests.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(request.RequestUri!.ToString()).IsEqualTo("https://plaid.example.test/item/remove");

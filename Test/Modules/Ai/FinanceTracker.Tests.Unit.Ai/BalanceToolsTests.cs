@@ -18,6 +18,7 @@ public class BalanceToolsTests : AiToolTestBase
     {
         Services.AddSingleton(_netWorthService);
         HasAccounts(Current, Other);
+
         _netWorthService.GetBalanceHistoriesAsync(null, Arg.Any<CancellationToken>()).Returns(_ => new[]
         {
             new AccountBalanceHistory
@@ -100,8 +101,10 @@ public class BalanceToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(history.GetProperty("balances").GetArrayLength()).IsEqualTo(50);
+
             await Assert.That(history.GetProperty("balances")[0].GetProperty("date").GetString())
                 .IsEqualTo("2026-06-15");
+
             await Assert.That(history.GetProperty("moreThanShown").GetBoolean()).IsTrue();
         }
     }

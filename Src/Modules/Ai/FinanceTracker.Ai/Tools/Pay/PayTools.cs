@@ -33,6 +33,7 @@ public sealed class PayTools(IPayPeriodsService payPeriodsService, IHouseholdMem
     {
         YourPay yourPay = await payPeriodsService.GetYourPayAsync(cancellationToken);
         List<PayFound> incomes = [];
+
         await foreach (Income income in payPeriodsService.GetIncomesAsync(cancellationToken))
         {
             incomes.Add(ToFound(income));
@@ -42,6 +43,7 @@ public sealed class PayTools(IPayPeriodsService payPeriodsService, IHouseholdMem
         DateOnly? nextPayOn = yourPay.FollowsPay ? yourPay.CurrentPeriod.End.AddDays(1) : null;
         bool nothingFound = pay is null && incomes.Count == 0;
         HouseholdIncome household = await householdMemberService.GetHouseholdIncomeAsync(cancellationToken);
+
         return new PaySummary(pay, yourPay.FollowsPay, yourPay.CurrentPeriod.Start, yourPay.CurrentPeriod.End,
             nextPayOn, incomes, nothingFound ? NoPay : ToolText.FromBanks, pageLinks.For(ToolLinks.Budgets))
         {
@@ -57,6 +59,7 @@ public sealed class PayTools(IPayPeriodsService payPeriodsService, IHouseholdMem
     private static EarnerFound ToFound(PersonIncome person)
     {
         string name = "You";
+
         if (!person.IsYou)
         {
             name = person.Name ?? "Someone in the household";
@@ -85,6 +88,7 @@ public sealed class PayTools(IPayPeriodsService payPeriodsService, IHouseholdMem
         string paidOn = income.Kind == PayDayKind.LastWorkingDay
             ? "The month's last working day"
             : $"Day {income.Day} of the month, or the working day before";
+
         return new PayFound(income.Name, income.AccountName, income.Amount, paidOn, income.LastPaidOn);
     }
 }

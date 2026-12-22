@@ -1,5 +1,4 @@
 using System.Net;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Api;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Api;
@@ -50,6 +49,7 @@ public class ServerVersionHandlerTests
     private static HttpClient ClientAnswering(AppUpdate update, HttpStatusCode status, string? version)
     {
         AnsweringHandler server = new(status);
+
         if (version is not null)
         {
             server.Headers[ApiHeaders.Version] = version;

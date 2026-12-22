@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using FinanceTracker.Contracts.Reports.Category;
-using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Reports.Calendar;
+using FinanceTracker.Contracts.Reports.Category;
+using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Trends;
 using FinanceTracker.Contracts.Transactions;
 
@@ -82,6 +82,7 @@ public class ReportBenchmarks
     private static FilterTransactions ThisYear()
     {
         DateTime now = DateTime.UtcNow;
+
         return new FilterTransactions
         {
             FromDate = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc), ToDate = now

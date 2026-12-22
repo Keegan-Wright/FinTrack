@@ -1,0 +1,22 @@
+.consent-states {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The name over its buttons on a phone, beside them from tablet width */
+.consent-states__row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+@media (min-width: 600px) {
+    .consent-states__row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}

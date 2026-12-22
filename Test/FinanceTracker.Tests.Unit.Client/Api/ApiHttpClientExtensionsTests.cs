@@ -79,6 +79,7 @@ public class ApiHttpClientExtensionsTests
     private static HttpResponseMessage Answer(HttpStatusCode status, string? body)
     {
         HttpResponseMessage response = new(status) { RequestMessage = new HttpRequestMessage(HttpMethod.Put, Path) };
+
         if (body is not null)
         {
             response.Content = new StringContent(body, Encoding.UTF8, "application/problem+json");

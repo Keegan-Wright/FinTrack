@@ -6,7 +6,7 @@ using static FinanceTracker.Infrastructure.Exports.Pdf.PdfTheme;
 namespace FinanceTracker.Infrastructure.Exports.Pdf;
 
 /// <summary>
-/// What every FinTrack PDF shares: A4 in the app's font and colours, a header with FinTrack, the document's title and
+/// What every FinTrack PDF shares. A4 in the app's font and colours, a header with FinTrack, the document's title and
 /// what it covers, and a footer with the day it was made and its page numbers. A document adds its content.
 /// </summary>
 public abstract class FinTrackDocument : IDocument

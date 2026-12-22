@@ -57,6 +57,7 @@ public class ReportApiTests : IntegrationTestBase
 
         // Assert
         Dictionary<Guid, int> counts = report.ToDictionary(static x => x.AccountId, static x => x.TotalTransactions);
+
         using (Assert.Multiple())
         {
             await Assert.That(counts[Scenario.AccountMappings["current"]]).IsEqualTo(2);
@@ -77,6 +78,7 @@ public class ReportApiTests : IntegrationTestBase
 
         // Assert
         SpentInCategoryReport shopping = report.Single(static x => x.Category == "Shopping");
+
         using (Assert.Multiple())
         {
             await Assert.That(shopping.TotalTransactions).IsEqualTo(2);
@@ -91,15 +93,19 @@ public class ReportApiTests : IntegrationTestBase
         SignedInUser user = await SeedAsync();
         ApiSession api = ApiFor(user);
         IClassificationService tags = api.Get<IClassificationService>();
+
         Classification food = await tags.AddCustomClassificationAsync(new AddClassifications { Tag = "Food" },
             CancellationToken);
+
         await tags.ChangeTagGroupAsync(food.ClassificationId, new ChangeTagGroup { Group = TagGroup.Need },
             CancellationToken);
+
         await tags.AddCustomClassificationsToTransactionAsync(new AddCustomClassificationsToTransaction
         {
             TransactionId = Scenario.TransactionMappings["shop"],
             Classifications = [new SelectedCustomClassification { ClassificationId = food.ClassificationId }]
         }, CancellationToken);
+
         await tags.ChangeTagGroupSplitAsync(new TagGroupSplit { Needs = 60, Wants = 20, Savings = 20 },
             CancellationToken);
 
@@ -108,6 +114,7 @@ public class ReportApiTests : IntegrationTestBase
 
         // Assert
         TagGroupReportMonth october = report.Months.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(report.HasGroupedTags).IsTrue();
@@ -138,10 +145,12 @@ public class ReportApiTests : IntegrationTestBase
 
         // Assert, only September is before October in the dates
         CategoryTrendLine shopping = report.Categories.Single(static x => x.Category == "Shopping");
+
         using (Assert.Multiple())
         {
             await Assert.That(report.Months.Select(static x => x.MonthNumber)).IsEquivalentTo([9, 10],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(shopping.Spent[^1]).IsEqualTo(65.5m);
             await Assert.That(shopping.Average[^1]).IsEqualTo(9m);
         }
@@ -176,6 +185,7 @@ public class ReportApiTests : IntegrationTestBase
 
         // Assert
         CategoryComparisonRow shopping = comparison.Categories.Single(static x => x.Category == "Shopping");
+
         using (Assert.Multiple())
         {
             await Assert.That((shopping.Spent, shopping.AgainstSpent)).IsEqualTo((65.5m, 9m));
@@ -202,6 +212,7 @@ public class ReportApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank"))
             .Do(s => s.BankAccountScenario.WithAccount("card", "bank"))
@@ -212,6 +223,7 @@ public class ReportApiTests : IntegrationTestBase
                 Details("ONLINE SHOP", -20m, 10, 20, "Shopping")))
             .Do(s => s.TransactionScenario.WithTransaction("before", "current",
                 Details("CORNER SHOP", -9m, 9, 28, "Shopping")));
+
         return user;
     }
 
@@ -219,6 +231,7 @@ public class ReportApiTests : IntegrationTestBase
         params string[] classifications)
     {
         TransactionType type = TransactionType.Debit;
+
         if (amount > 0)
         {
             type = TransactionType.Credit;

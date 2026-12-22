@@ -43,6 +43,7 @@ public class PruneReadNotificationsAsync : IJob
         await using FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         DateTime before = _timeProvider.UtcNow - NotificationRetention.ReadKeptFor;
+
         int pruned = await dbContext.Notifications
             .Where(x => (x.ReadAt != null && x.ReadAt < before) || (!x.InApp && x.Created < before))
             .ExecuteDeleteAsync(cancellationToken);
@@ -51,6 +52,7 @@ public class PruneReadNotificationsAsync : IJob
 
         // What others changed of a user's is kept as long
         DateTime activityBefore = _timeProvider.UtcNow - SharingActivity.KeptFor;
+
         int prunedActivity = await dbContext.SharingActivities
             .Where(x => x.At < activityBefore)
             .ExecuteDeleteAsync(cancellationToken);

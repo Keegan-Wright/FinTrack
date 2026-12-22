@@ -42,6 +42,7 @@ internal sealed record InflationPeriods(
         DateOnly today)
     {
         DateOnly last = ReportRange.Last(filters, calendar, timeZone, today).End;
+
         if (filters.ToDate is { } to)
         {
             last = ReportRange.LocalDay(to, timeZone);
@@ -68,6 +69,7 @@ internal sealed record InflationPeriods(
 
         // With only an end chosen, the year up to it
         DateOnly from = last.AddYears(-1).AddDays(1);
+
         if (filters.FromDate is { } chosen)
         {
             from = ReportRange.LocalDay(chosen, timeZone);
@@ -79,6 +81,7 @@ internal sealed record InflationPeriods(
         }
 
         DateOnly earlierFrom = from.AddYears(-1);
+
         return new InflationPeriods(from, last, earlierFrom, last.AddYears(-1), Reaches(historyFrom, earlierFrom),
             MonthsCompared: null);
     }
@@ -96,6 +99,7 @@ internal sealed record InflationPeriods(
         DateOnly earlierTo = calendar.Named(lastMonth.Year - 1, lastMonth.Month).End;
 
         InflationPeriods periods = Months(MostMonths);
+
         for (int months = MostMonths - 1; months > 0 && !periods.HasHistory; months--)
         {
             periods = Months(months);
@@ -108,6 +112,7 @@ internal sealed record InflationPeriods(
             DateOnly first = new DateOnly(lastMonth.Year, lastMonth.Month, 1).AddMonths(1 - count);
             DateOnly from = calendar.Named(first.Year, first.Month).Start;
             DateOnly earlierFrom = calendar.Named(first.Year - 1, first.Month).Start;
+
             return new InflationPeriods(from, last, earlierFrom, earlierTo, Reaches(historyFrom, earlierFrom), count);
         }
     }

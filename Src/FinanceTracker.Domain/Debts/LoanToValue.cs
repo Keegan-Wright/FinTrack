@@ -33,6 +33,7 @@ public sealed record LoanToValue(decimal Percent, int? NextBand, decimal? ToNext
 
         // A loan exactly at a band is in it, so the next one down is the highest below
         int? nextBand = null;
+
         foreach (int band in Bands)
         {
             if (band < percent)
@@ -48,6 +49,7 @@ public sealed record LoanToValue(decimal Percent, int? NextBand, decimal? ToNext
 
         // Rounded up to the penny, so paying it does reach the band
         decimal toNext = Math.Ceiling((left - value * next / 100) * 100) / 100;
+
         return new LoanToValue(Math.Round(percent, 2), next, toNext);
     }
 }

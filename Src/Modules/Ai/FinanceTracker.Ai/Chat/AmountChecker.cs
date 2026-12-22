@@ -26,6 +26,7 @@ internal static class AmountChecker
     {
         List<(decimal Amount, string Source)> given = Given(contents);
         List<AiAmountCheck> checks = [];
+
         foreach (string written in AmountsIn(answer))
         {
             if (!decimal.TryParse(written, NumberStyles.Currency, CultureInfo.CurrentCulture, out decimal amount))
@@ -35,7 +36,9 @@ internal static class AmountChecker
 
             bool isWhole = !written.Contains(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator,
                 StringComparison.Ordinal);
+
             string? foundIn = given.Find(x => IsSame(x.Amount, Math.Abs(amount), isWhole)).Source;
+
             // Finding a zero says nothing, there's one wherever nothing matched
             if (amount != 0 || foundIn is null)
             {
@@ -55,6 +58,7 @@ internal static class AmountChecker
     private static bool IsSame(decimal given, decimal written, bool isWhole)
     {
         int places = isWhole ? 0 : 2;
+
         return Math.Round(given, places, MidpointRounding.AwayFromZero) == written;
     }
 
@@ -69,9 +73,11 @@ internal static class AmountChecker
         string group = Regex.Escape(format.NumberGroupSeparator);
         string point = Regex.Escape(format.NumberDecimalSeparator);
         string whole = $@"\d{{1,3}}(?:{group}\d{{3}})+|\d+";
+
         // Not part of a longer number or a date, and not a percentage
         string pattern = $@"(?<![\d.,])(?:{symbol}\s?(?:{whole})(?:{point}\d{{2}})?|(?:{whole}){point}\d{{2}})" +
                          @"(?!\d|[.,]\d|\s?%)";
+
         try
         {
             return Regex.Matches(answer, pattern, RegexOptions.CultureInvariant, MatchTimeout)
@@ -93,6 +99,7 @@ internal static class AmountChecker
     {
         Dictionary<string, string> calls = [];
         List<(decimal Amount, string Source)> given = [];
+
         foreach (AIContent content in contents)
         {
             if (content is FunctionCallContent call)

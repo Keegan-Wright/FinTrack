@@ -51,6 +51,7 @@ public class BackupAdminNoticesTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(_toldAs).IsEquivalentTo([Id(Admin), Id(OtherAdmin)]);
+
             await _notifier.Received(2).NotifyAsync(NotificationKind.BackupFailed, "backup-failed:20261214030005",
                 "Backups need attention",
                 Arg.Is<string>(x => x.StartsWith("pg_restore couldn't read the dump.", StringComparison.Ordinal)),
@@ -63,6 +64,7 @@ public class BackupAdminNoticesTests : InfrastructureTestBase
     {
         // Arrange, the first admin's notification throws
         int calls = 0;
+
         _notifier.NotifyAsync(default, default!, default!, default!, default, default).ReturnsForAnyArgs(_ =>
         {
             calls++;
@@ -84,6 +86,7 @@ public class BackupAdminNoticesTests : InfrastructureTestBase
     private BackupAdminNotices CreateSubject()
     {
         IUserScopeFactory userScopeFactory = Substitute.For<IUserScopeFactory>();
+
         userScopeFactory.CreateUserScope(Arg.Any<Guid>()).Returns(call =>
         {
             _toldAs.Add(call.Arg<Guid>());

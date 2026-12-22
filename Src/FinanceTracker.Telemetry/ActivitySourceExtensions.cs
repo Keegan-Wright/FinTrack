@@ -18,6 +18,7 @@ public static class ActivitySourceExtensions
         {
             Activity? activity = source.StartActivity(name);
             activity?.SetTag(TelemetryTags.UserId, userId.ToString());
+
             return activity;
         }
     }

@@ -37,13 +37,15 @@ public static class SingleSignOnConfirmationExtensions
     {
         /// <summary>
         /// <c>/auth/oidc/confirm</c> sends the signed in user to sign in at the provider again, asking it with
-        /// <c>prompt=login</c> not to rely on its session. <c>/auth/oidc/confirmed</c> checks the provider signed in the same person just now,
-        /// records it, and goes back to the return address, with <c>sso=failed</c> when it didn't.
+        /// <c>prompt=login</c> not to rely on its session. <c>/auth/oidc/confirmed</c> checks the provider signed in
+        /// the same person just now, records it, and goes back to the return address, with <c>sso=failed</c> when it
+        /// didn't.
         /// </summary>
         public WebApplication MapSingleSignOnConfirmation()
         {
             app.MapGet("/auth/oidc/confirm", ConfirmAsync).RequireAuthorization();
             app.MapGet("/auth/oidc/confirmed", ConfirmedAsync).RequireAuthorization();
+
             return app;
         }
     }
@@ -56,6 +58,7 @@ public static class SingleSignOnConfirmationExtensions
     {
         string back = AuthenticationExtensions.LocalPath(context.Request, returnUrl);
         FinanceTrackerUser? user = await userManager.GetUserAsync(context.User);
+
         if (user?.OpenIdConnectSubject is null)
         {
             return TypedResults.Redirect(Failed(back));
@@ -68,16 +71,19 @@ public static class SingleSignOnConfirmationExtensions
             RedirectUri = $"/auth/oidc/confirmed?returnUrl={Uri.EscapeDataString(back)}",
             Prompt = OpenIdConnectPrompt.Login
         };
+
         properties.Items[UserItem] = user.Id.ToString();
 
         try
         {
             await context.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme, properties);
+
             return TypedResults.Empty;
         }
         catch (Exception exception) when (AuthenticationExtensions.IsProviderFailure(exception))
         {
             logger.LogSingleSignOnNotConfirmed(user.Id, "the provider couldn't be reached");
+
             return TypedResults.Redirect(Failed(back));
         }
     }
@@ -94,20 +100,24 @@ public static class SingleSignOnConfirmationExtensions
         await context.SignOutAsync(IdentityConstants.ExternalScheme);
 
         FinanceTrackerUser? user = await userManager.GetUserAsync(context.User);
+
         if (user is null)
         {
             return TypedResults.Redirect(Failed(back));
         }
 
         string? refusal = RefusalOf(external, user, timeProvider.GetUtcNow());
+
         if (refusal is not null)
         {
             logger.LogSingleSignOnNotConfirmed(user.Id, refusal);
+
             return TypedResults.Redirect(Failed(back));
         }
 
         await confirmation.RecordAsync(user);
         logger.LogSingleSignOnConfirmed(user.Id);
+
         return TypedResults.Redirect(back);
     }
 
@@ -134,12 +144,14 @@ public static class SingleSignOnConfirmationExtensions
         }
 
         string? authTime = external.Principal?.FindFirst("auth_time")?.Value;
+
         if (!long.TryParse(authTime, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds))
         {
             return "the provider didn't say when they signed in";
         }
 
         TimeSpan age = now - DateTimeOffset.FromUnixTimeSeconds(seconds);
+
         if (age > FreshFor || age < -FreshFor)
         {
             return "the provider used an earlier sign in";

@@ -44,6 +44,7 @@ public static class EvaluationUser
         IDbContextFactory<FinanceTrackerContext> contexts)
     {
         DateOnly today = DateOnly.FromDateTime(Now.UtcDateTime);
+
         await scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", username,
                 userId => Bank(userId, "Northbank", Now.UtcDateTime.AddDays(80))))
             .Do(s => s.BankConnectionScenario.WithConnection("other bank", username,
@@ -99,8 +100,10 @@ public static class EvaluationUser
         AddNetWorth(context, user, account, new DateOnly(2026, 6, 14), 1366.84m);
         // Not in the net worth, whose answer an earlier run has to be comparable with
         Guid savings = scenario.AccountMappings[Savings];
+
         context.BalanceSnapshots.AddRange(Balance(user, savings, new DateOnly(2026, 3, 31), 2100m),
             Balance(user, savings, new DateOnly(2026, 4, 30), 2300m));
+
         await context.SaveChangesAsync();
     }
 
@@ -144,6 +147,7 @@ public static class EvaluationUser
         [
             Balance(user, account, day, amount)
         ];
+
         context.BalanceSnapshots.AddRange(balances);
         context.NetWorthSnapshots.Add(new NetWorthSnapshot(user, day, balances));
     }

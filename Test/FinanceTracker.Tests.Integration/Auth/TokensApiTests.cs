@@ -31,8 +31,10 @@ public class TokensApiTests : IntegrationTestBase
         // Assert
         HttpResponseMessage read = await ReadWithAsync(created.Token);
         TokensOverview listed = await tokens.GetTokensAsync(CancellationToken);
+
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.TokenCreatedSubject, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(created.Token).StartsWith("ftk_");
@@ -85,8 +87,10 @@ public class TokensApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         ITokensService tokens = ApiFor(user).Get<ITokensService>();
+
         TokenCreated created =
             (TokenCreated)(await tokens.CreateAsync(Create(SignedInUser.DefaultPassword), CancellationToken))!;
+
         Guid id = (await tokens.GetTokensAsync(CancellationToken)).Tokens.Single().Id;
 
         // Act
@@ -94,8 +98,10 @@ public class TokensApiTests : IntegrationTestBase
 
         // Assert
         HttpResponseMessage read = await ReadWithAsync(created.Token);
+
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.TokenRevokedSubject, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(revoked).IsTrue();
@@ -111,8 +117,10 @@ public class TokensApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         TokenCreated created = (TokenCreated)(await ApiFor(owner).Get<ITokensService>()
             .CreateAsync(Create(SignedInUser.DefaultPassword), CancellationToken))!;
+
         Guid id = (await ApiFor(owner).Get<ITokensService>().GetTokensAsync(CancellationToken)).Tokens.Single().Id;
 
         // Act
@@ -131,6 +139,7 @@ public class TokensApiTests : IntegrationTestBase
     {
         // Arrange, a password taken away and never linked to the identity provider, so it can't sign in
         SignedInUser user = await RegisterUserAsync();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Users.Where(x => x.Id == user.UserId)
@@ -155,6 +164,7 @@ public class TokensApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         TokenCreated created = (TokenCreated)(await ApiFor(user).Get<ITokensService>()
             .CreateAsync(Create(SignedInUser.DefaultPassword), CancellationToken))!;
 
@@ -171,8 +181,10 @@ public class TokensApiTests : IntegrationTestBase
         // Arrange
         SignedInUser admin = await RegisterAdminAsync();
         SignedInUser user = await RegisterUserAsync();
+
         TokenCreated created = (TokenCreated)(await ApiFor(user).Get<ITokensService>()
             .CreateAsync(Create(SignedInUser.DefaultPassword), CancellationToken))!;
+
         int countBefore = (await ApiFor(admin).Get<IUsersService>().GetUsersAsync(CancellationToken)
             .SingleAsync(x => x.Id == user.UserId, CancellationToken)).TokenCount;
 
@@ -182,12 +194,15 @@ public class TokensApiTests : IntegrationTestBase
         // Assert
         IReadOnlyList<CaughtMail> mail =
             await App.Mail.WaitForAsync(EmailOf(user), AccountEmails.TokenRevokedSubject, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(countBefore).IsEqualTo(1);
             await Assert.That(revoked).IsTrue();
+
             await Assert.That((await ReadWithAsync(created.Token)).StatusCode)
                 .IsEqualTo(HttpStatusCode.Unauthorized);
+
             await Assert.That(mail.Single().Text).Contains("Your FinTrack admin revoked all your API tokens");
         }
     }
@@ -206,9 +221,12 @@ public class TokensApiTests : IntegrationTestBase
         using FinTrackClient client = CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Get, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
         HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
+
         await response.Content.LoadIntoBufferAsync(CancellationToken);
+
         return response;
     }
 

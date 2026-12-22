@@ -63,23 +63,28 @@
     private async Task ForecastAsync()
     {
         _error = null;
+
         if (_monthlyPayment <= 0)
         {
             _error = "Enter more than 0 a month";
+
             return;
         }
 
         if (_oneOffPayment < 0)
         {
             _error = "The lump sum can't be below 0";
+
             return;
         }
 
         ApplicationState.ShowLoading("Working it out");
+
         try
         {
             DebtForecast forecast = await DebtsService.ForecastAsync(Debt.Id, _monthlyPayment, _oneOffPayment,
                 CancellationToken.None);
+
             _result = DebtText.Compare(Debt.Forecast, forecast, _monthlyPayment, _oneOffPayment);
         }
         catch (Exception)

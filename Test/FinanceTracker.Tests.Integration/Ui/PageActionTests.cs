@@ -26,6 +26,7 @@ public class PageActionTests : UiTestBase
 
         // Act, end it
         await ChooseFromRowMenuAsync(page, SeededUser.Bill, "End");
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "End", Exact = true })
             .ClickAsync();
 
@@ -40,10 +41,12 @@ public class PageActionTests : UiTestBase
         // Assert, running again, so it can be ended again
         await Assertions.Expect(bill).Not.ToContainTextAsync("Ended");
         await Button(page, $"Actions for {SeededUser.Bill}").ClickAsync();
+
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions
         {
             Name = "End", Exact = true
         })).ToBeVisibleAsync();
+
         await Assert.That(BrowserErrors).IsEmpty();
     }
 
@@ -73,6 +76,7 @@ public class PageActionTests : UiTestBase
 
         // Assert
         await page.WaitForURLAsync("**/ProviderSetup");
+
         using (Assert.Multiple())
         {
             await Assert.That(problems).IsEmpty();
@@ -118,10 +122,13 @@ public class PageActionTests : UiTestBase
         // Act
         await ChooseFromRowMenuAsync(page, $"{SeededUser.MemberFirstName} {SeededUser.MemberLastName}",
             "Recognise their payments");
+
         ILocator dialog = Dialog(page);
         await dialog.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(payeeName);
+
         await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add name", Exact = true })
             .ClickAsync();
+
         bool fits = await FitsOnScreenAsync(page, dialog);
         List<string> problems = await AccessibilityProblemsAsync(page);
         await Button(page, "OK").ClickAsync();
@@ -129,9 +136,12 @@ public class PageActionTests : UiTestBase
         // Assert, saved, and there when it's opened again
         await Assertions.Expect(page.GetByText($"Saved, none of your payments are {SeededUser.MemberFirstName}'s yet"))
             .ToBeVisibleAsync();
+
         await ChooseFromRowMenuAsync(page, $"{SeededUser.MemberFirstName} {SeededUser.MemberLastName}",
             "Recognise their payments");
+
         await Assertions.Expect(Dialog(page)).ToContainTextAsync(payeeName);
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -161,6 +171,7 @@ public class PageActionTests : UiTestBase
 
         // Act, delete it
         await ChooseFromRowMenuAsync(page, renamed, "Delete");
+
         await Dialog(page).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true })
             .ClickAsync();
 
@@ -177,12 +188,14 @@ public class PageActionTests : UiTestBase
         // Arrange, paid on the last working day of each of the last three months, which they follow
         SignedInUser user = await RegisterSeededUserAsync();
         DateOnly today = TodayFor(user);
+
         DateOnly[] payDays =
         [
             .. Enumerable.Range(1, 3)
                 .Select(x => new DateOnly(today.Year, today.Month, 1).AddMonths(-x))
                 .Select(static x => WorkingDays.LastIn(x.Year, x.Month))
         ];
+
         foreach (DateOnly payDay in payDays)
         {
             await Scenario.Do(s => s.TransactionScenario.WithTransaction($"pay-{payDay}", SeededUser.Current,
@@ -209,6 +222,7 @@ public class PageActionTests : UiTestBase
 
         // Assert
         await Assertions.Expect(Button(page, "Use calendar months")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(fits).IsTrue();
@@ -218,7 +232,7 @@ public class PageActionTests : UiTestBase
     }
 
     /// <summary>
-    /// Only opened and cancelled: saving changes a schedule every test shares, which the API tests cover.
+    /// Only opened and cancelled. Saving changes a schedule every test shares, which the API tests cover.
     /// </summary>
     [Test]
     public async Task EditSchedule_OnAPhone_FitsAndIsAccessible()
@@ -258,8 +272,10 @@ public class PageActionTests : UiTestBase
         // Act, the savings account, then a level deeper each time until there are only transactions
         await page.GetByRole(AriaRole.Button).Filter(new LocatorFilterOptions { HasText = SeededUser.Savings })
             .First.ClickAsync();
+
         // The drilldown's rows that go deeper, each with a chevron, which the accounts beside them don't have
         ILocator deeper = page.Locator(".ft-list__row--link[role=button]:has(.mud-icon-root)");
+
         for (int level = 0; level < 4 && await deeper.CountAsync() > 0; level++)
         {
             await deeper.First.ClickAsync();
@@ -273,6 +289,7 @@ public class PageActionTests : UiTestBase
         ILocator trail = page.Locator(".ft-trail__link");
         await trail.First.ClickAsync();
         await Assertions.Expect(trail).ToHaveCountAsync(0);
+
         using (Assert.Multiple())
         {
             await Assert.That(problems).IsEmpty();

@@ -30,6 +30,7 @@ public static class RateLimitingExtensions
         {
             int signIns = builder.Configuration.GetValue(FinTrackEnvironment.SignInsPerMinute,
                 DefaultSignInsPerMinute);
+
             int invites = builder.Configuration.GetValue(FinTrackEnvironment.InvitesPerHour, DefaultInvitesPerHour);
 
             builder.Services.AddRateLimiter(options =>
@@ -38,6 +39,7 @@ public static class RateLimitingExtensions
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                     Partition(context, signIns, invites));
             });
+
             return builder;
         }
     }
@@ -63,6 +65,7 @@ public static class RateLimitingExtensions
         if (action == RateLimitedAction.Invite)
         {
             string user = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? address;
+
             return RateLimitPartition.GetFixedWindowLimiter($"invite:{user}", _ =>
                 Window(invites, TimeSpan.FromHours(1)));
         }

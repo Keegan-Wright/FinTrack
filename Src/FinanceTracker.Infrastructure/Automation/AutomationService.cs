@@ -57,6 +57,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         IScheduler scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
+
         foreach (ICronTrigger schedule in await SchedulesAsync(scheduler, cancellationToken))
         {
             yield return await ToCronAsync(scheduler, schedule, cancellationToken);
@@ -79,8 +80,10 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         // Jobs with no schedule, like a user's sync now, whether or not they've run yet
         HashSet<JobKey> scheduled = schedules.Select(static x => x.JobKey).ToHashSet();
         List<JobKey> jobs = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup(), cancellationToken);
+
         IEnumerable<JobKey> unscheduled = jobs.Where(x => !scheduled.Contains(x))
             .OrderBy(static x => x.Name, StringComparer.Ordinal);
+
         foreach (JobKey job in unscheduled)
         {
             yield return await SummariseAsync(scheduler, job, cron: null, schedule: null, cancellationToken);
@@ -105,6 +108,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
             Take = pageSize,
             IncludeTotalCount = true
         };
+
         PagedResult<ExecutionHistoryEntry> history =
             await _executionHistoryStore.QueryExecutions(query, cancellationToken);
 
@@ -115,6 +119,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         if (await RunningAsync(scheduler, job, cancellationToken) is { } running)
         {
             total++;
+
             if (page == 0)
             {
                 runs.Insert(0, running);
@@ -128,6 +133,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
     public async Task<bool> UpdateJobSettingsAsync(UpdateCronJob request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         if (!JobSchedules.IsReadable(request.Expression))
         {
             throw new ArgumentException($"Quartz can't read the cron expression {request.Expression}",
@@ -136,6 +142,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
 
         IScheduler scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
         TriggerKey key = JobSchedules.KeyFor(request.Function);
+
         if (await scheduler.GetTrigger(key, cancellationToken) is null)
         {
             throw new NotFoundException($"{request.Function} has no schedule");
@@ -143,6 +150,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
 
         ITrigger schedule = JobSchedules.Build(request.Function, request.Description, request.Expression,
             request.Retries, request.RetryIntervals);
+
         await scheduler.RescheduleJob(key, schedule, cancellationToken);
 
         if (request.IsEnabled)
@@ -155,6 +163,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         }
 
         Logger.LogJobSettingsChanged(UserId, request.Function, request.IsEnabled, request.Expression);
+
         return true;
     }
 
@@ -162,12 +171,14 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
     public async Task RunNowAsync(string function, CancellationToken cancellationToken)
     {
         IScheduler scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
+
         if (await scheduler.GetTrigger(JobSchedules.KeyFor(function), cancellationToken) is null)
         {
             throw new NotFoundException($"{function} has no schedule");
         }
 
         JobKey job = new(function);
+
         if (await RunningAsync(scheduler, job, cancellationToken) is not null)
         {
             throw new JobAlreadyRunningException(function);
@@ -207,6 +218,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
             Job = job,
             Take = SuccessRateLookBack
         };
+
         PagedResult<ExecutionHistoryEntry> latest =
             await _executionHistoryStore.QueryExecutions(query, cancellationToken);
 
@@ -218,6 +230,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
             .ToList();
 
         int? successRate = null;
+
         if (finished.Count > 0)
         {
             int succeeded = finished.Count(static x => x.Succeeded);
@@ -225,6 +238,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
         }
 
         AutomationRun? lastRun = await RunningAsync(scheduler, job, cancellationToken);
+
         if (lastRun is null && latest.Items.Count > 0)
         {
             lastRun = ToRun(latest.Items[0]);
@@ -268,12 +282,14 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
 
             DateTime startedAt = (trigger.PreviousFireTimeUtc ?? _timeProvider.GetUtcNow()).UtcDateTime;
             AutomationRunStatus status = AutomationRunStatus.Running;
+
             if (trigger.RetryAttempt > 0)
             {
                 status = AutomationRunStatus.Retrying;
             }
 
             bool manual = trigger.Key.Group != JobSchedules.ScheduleGroup;
+
             return new AutomationRun(trigger.Key.ToString(), job.Name, status, manual,
                 _timeProvider.ToLocal(startedAt), _timeProvider.ToLocal(startedAt), null, trigger.RetryAttempt,
                 null);
@@ -289,6 +305,7 @@ public class AutomationService : ServiceBase<AutomationService>, IAutomationServ
     private AutomationRun ToRun(ExecutionHistoryEntry entry)
     {
         DateTime firedAt = _timeProvider.ToLocal(entry.FiredAtUtc.UtcDateTime);
+
         return new AutomationRun(entry.EntryId ?? entry.FireInstanceId ?? firedAt.ToString("O"), entry.JobName,
             StatusOf(entry), entry.Manual, firedAt, firedAt, entry.Duration, entry.RetryAttempt,
             entry.ExceptionMessage);

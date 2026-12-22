@@ -167,6 +167,7 @@
             string direction = Transaction.Amount < 0 ? "out" : "in";
             string day = Transaction.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
             string amount = CurrencyFormatter.Format(Math.Abs(Transaction.Amount), Transaction.Currency);
+
             return $"{amount} {direction} on {day}.";
         }
     }
@@ -200,6 +201,7 @@
         }
 
         HouseholdMember? member = Members.FirstOrDefault(x => x.Id == householdMemberId);
+
         if (member is null)
         {
             return string.Empty;

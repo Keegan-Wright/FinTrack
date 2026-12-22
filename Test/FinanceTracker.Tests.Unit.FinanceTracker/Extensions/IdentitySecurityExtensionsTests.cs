@@ -8,8 +8,8 @@ using FinanceTracker.Infrastructure.Notifications;
 using FinanceTracker.Telemetry;
 using FinanceTracker.Tests.Unit.Shared;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Options;
 
 namespace FinanceTracker.Tests.Unit.FinanceTracker.Extensions;
@@ -32,6 +32,7 @@ public class IdentitySecurityExtensionsTests : InfrastructureTestBase
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_metrics.Metrics);
         services.AddScoped(_ => DbContextFactory.CreateDbContext());
+
         services.AddIdentityCore<FinanceTrackerUser>()
             .AddEntityFrameworkStores<FinanceTrackerContext>()
             .AddFinTrackSecurity(new PublicAddress(new Uri("https://money.example.test/")));
@@ -59,8 +60,10 @@ public class IdentitySecurityExtensionsTests : InfrastructureTestBase
         {
             await Assert.That(options.Tokens.ProviderMap.Keys)
                 .IsEquivalentTo([TokenOptions.DefaultProvider, TokenOptions.DefaultAuthenticatorProvider]);
+
             await Assert.That(options.Tokens.ProviderMap[TokenOptions.DefaultAuthenticatorProvider].ProviderType)
                 .IsEqualTo(typeof(TotpAuthenticatorTokenProvider));
+
             await Assert.That(options.Tokens.ProviderMap[TokenOptions.DefaultProvider].ProviderType)
                 .IsEqualTo(typeof(DataProtectorTokenProvider<FinanceTrackerUser>));
         }
@@ -82,6 +85,7 @@ public class IdentitySecurityExtensionsTests : InfrastructureTestBase
             await Assert.That(hash[0]).IsEqualTo((byte)0x01);
             // 2 is HMAC-SHA512, Identity's KeyDerivationPrf
             await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(1))).IsEqualTo(2u);
+
             await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(hash.AsSpan(5)))
                 .IsEqualTo((uint)IdentitySecurityExtensions.PasswordHashIterations);
         }
@@ -133,6 +137,7 @@ public class IdentitySecurityExtensionsTests : InfrastructureTestBase
             await Assert.That(options.ServerDomain).IsEqualTo("money.example.test");
             await Assert.That(options.UserVerificationRequirement).IsEqualTo("required");
             await Assert.That(options.ResidentKeyRequirement).IsEqualTo("required");
+
             await Assert.That(_services.GetRequiredService<IOptions<IdentityOptions>>().Value.Stores.SchemaVersion)
                 .IsEqualTo(FinanceTrackerContext.IdentitySchemaVersion);
         }

@@ -4,7 +4,6 @@ using FinanceTracker.Ai;
 #endif
 using FinanceTracker.Api;
 using FinanceTracker.AppHost.ServiceDefaults;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Common.Extensions;
 using FinanceTracker.Client.Common.Modules;
@@ -15,7 +14,6 @@ using FinanceTracker.Contracts.Api;
 using FinanceTracker.Extensions;
 using FinanceTracker.WebApp;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MudBlazor.Services;
 
 namespace FinanceTracker;
 
@@ -43,6 +41,7 @@ public partial class Program
             .AddInteractiveWebAssemblyComponents()
             .AddAuthenticationStateSerialization(options =>
                 options.SerializationCallback = BrowserAuthenticationState.SerializeAsync);
+
         builder.Services.AddPageStateJson();
 
         builder.Services.AddSignalR();
@@ -120,6 +119,7 @@ public partial class Program
         app.UseAntiforgery();
         app.MapStaticAssets();
         app.MapWebAppManifest();
+
         app.MapRazorComponents<App>()
             .AddInteractiveWebAssemblyRenderMode()
             .AddAdditionalAssemblies(RoutedAssemblies.All);

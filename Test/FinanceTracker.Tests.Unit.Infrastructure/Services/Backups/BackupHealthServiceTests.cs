@@ -32,10 +32,12 @@ public class BackupHealthServiceTests : InfrastructureTestBase
 
         // Assert
         BackupHealth? health = await CreateSubject(Monday).GetAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(health!.FailingSince).IsEqualTo(Monday);
             await Assert.That(health.Problem).IsEqualTo("The backup failed. Disk full.");
+
             await _notices.Received(1).NotifyAsync(Monday, "The backup failed. Disk full.",
                 Arg.Any<CancellationToken>());
         }
@@ -52,10 +54,12 @@ public class BackupHealthServiceTests : InfrastructureTestBase
 
         // Assert, the same start, so the notification's key is the same and admins aren't told twice
         BackupHealth? health = await CreateSubject(Tuesday).GetAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(health!.FailingSince).IsEqualTo(Monday);
             await Assert.That(health.Problem).IsEqualTo("The backup failed. Still full.");
+
             await _notices.Received(1).NotifyAsync(Monday, "The backup failed. Still full.",
                 Arg.Any<CancellationToken>());
         }
@@ -95,10 +99,12 @@ public class BackupHealthServiceTests : InfrastructureTestBase
 
         // Assert
         BackupHealth? health = await CreateSubject(Monday).GetAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(health).IsEqualTo(new BackupHealth(Monday, "pg_restore couldn't read the dump.", Monday,
                 Backup, CheckPassed: false));
+
             await _notices.Received(1).NotifyAsync(Monday, "pg_restore couldn't read the dump.",
                 Arg.Any<CancellationToken>());
         }
@@ -115,6 +121,7 @@ public class BackupHealthServiceTests : InfrastructureTestBase
 
         // Assert
         BackupHealth? health = await CreateSubject(Tuesday).GetAsync(CancellationToken);
+
         await Assert.That(health).IsEqualTo(new BackupHealth(Monday, "The backup failed. Disk full.", Tuesday, null,
             CheckPassed: false));
     }
@@ -205,6 +212,7 @@ public class BackupHealthServiceTests : InfrastructureTestBase
         // Arrange
         _backupFolder.Newest().Returns(new FolderBackup(Backup,
             Path.Combine(Path.GetTempPath(), $"gone-{Guid.NewGuid():N}.zip"), Monday));
+
         using MetricCollector<long> size = _metrics.Collect<long>(FinTrackMetrics.BackupNewestSizeName);
 
         // Act

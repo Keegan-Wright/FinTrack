@@ -97,7 +97,7 @@
                     <dt>Tags</dt>
                     <dd>
                         <div class="ft-chips">
-                            @foreach (var tag in OwnTags)
+                            @foreach (string tag in OwnTags)
                             {
                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@tag</MudChip>
                             }
@@ -248,7 +248,7 @@
                                    Class="ft-details__action" OnClick="@UnsplitAsync">Remove split
                         </MudButton>
                     }
-                    @foreach (var action in TransferText.Actions(Shown.Transfer))
+                    @foreach (TransferAction action in TransferText.Actions(Shown.Transfer))
                     {
                         <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@TransferText.ActionIcon(action)"
                                    Class="ft-details__action" OnClick="@(() => DecideAsync(action))">
@@ -281,7 +281,8 @@
                     }
                     @if (DocumentText.Offered(Shown))
                     {
-                        <MudButton Variant="Variant.Text" FullWidth="true" StartIcon="@Icons.Material.Outlined.Description"
+                        <MudButton Variant="Variant.Text" FullWidth="true"
+                                   StartIcon="@Icons.Material.Outlined.Description"
                                    Class="ft-details__action" OnClick="@ShowDocumentsAsync">
                             @DocumentText.ActionLabel(Shown)
                         </MudButton>
@@ -382,6 +383,7 @@
         }
 
         Transaction? updated = await change(classification);
+
         return updated ?? _changed;
     }
 

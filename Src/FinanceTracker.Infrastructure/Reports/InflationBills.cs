@@ -51,6 +51,7 @@ internal sealed record InflationBills(
         }
 
         InflationFigure? headline = null;
+
         if (compared.Count > 0)
         {
             headline = new InflationFigure
@@ -77,14 +78,17 @@ internal sealed record InflationBills(
     private static InflationBill Compare(BillPaymentHistory history, InflationPeriods periods)
     {
         decimal tolerance = history.Bill.TolerancePercent;
+
         List<(DateOnly On, decimal Paid)> recent = history.Payments
             .Where(x => x.On >= periods.EarlierFrom)
             .ToList();
+
         bool varies = BillPriceHistory.VariesWithUse(recent, tolerance);
 
         // First paid by the end of the earlier period, so there's always a price
         decimal before = BillPriceHistory.PriceOn(history.Payments, periods.EarlierTo, tolerance)!.Value;
         decimal now = BillPriceHistory.PriceOn(history.Payments, periods.To, tolerance)!.Value;
+
         if (varies)
         {
             before = Average(recent, periods.EarlierFrom, periods.EarlierTo) ?? before;
@@ -113,6 +117,7 @@ internal sealed record InflationBills(
             .Where(x => x.On >= from && x.On <= to)
             .Select(static x => x.Paid)
             .ToList();
+
         if (paid.Count == 0)
         {
             return null;
@@ -147,6 +152,7 @@ internal sealed record InflationBills(
         }
 
         DateOnly? missedAgain = bill.NextDue(missed.AddDays(1));
+
         return missedAgain?.AddDays(BillMatcher.WindowDays) < day;
     }
 

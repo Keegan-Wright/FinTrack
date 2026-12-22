@@ -102,7 +102,7 @@ public class Budget
     public Dictionary<Guid, string> TagNames { get; init; } = [];
 
     /// <summary>
-    /// For one someone else shares with changes allowed, the tags it can cover: its owner's tags shared with the user,
+    /// For one someone else shares with changes allowed, the tags it can cover. Its owner's tags shared with the user,
     /// and those it already covers, by id.
     /// </summary>
     [Description("The tags a shared budget the user can edit can cover, by id")]

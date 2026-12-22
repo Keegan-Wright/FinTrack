@@ -56,6 +56,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         string? code = Decode(Code);
+
         if (code is null || UserId is null || Email is null
             || await UserManager.FindByIdAsync(UserId) is not { } user)
         {
@@ -64,12 +65,14 @@ else
 
         IdentityResult result = await UserManager.ChangeEmailAsync(user, Email, code);
         _changed = result.Succeeded;
+
         if (!_changed)
         {
             return;
         }
 
         Logger.LogEmailChanged(user.Id);
+
         if (UserManager.GetUserId(HttpContext.User) == UserId)
         {
             // The change signs out everywhere else, this browser signs in again to stay signed in

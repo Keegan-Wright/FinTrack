@@ -12,10 +12,10 @@ public class BankAccountTests
     [Test]
     public async Task BankAccount_ValidConstruction_SetsProperties()
     {
-        var userId = Guid.NewGuid();
-        var connectionId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        Guid connectionId = Guid.NewGuid();
 
-        var account = new BankAccount(userId, connectionId, "acc-1", "TRANSACTION", "Main", "GBP");
+        BankAccount account = new(userId, connectionId, "acc-1", "TRANSACTION", "Main", "GBP");
 
         using (Assert.Multiple())
         {
@@ -37,7 +37,7 @@ public class BankAccountTests
     public async Task Link_AnotherAggregator_KeepsAnIdWithEach()
     {
         // Arrange
-        var account = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
 
         // Act
         account.Link(BankAggregator.EnableBanking, "eb-uid");
@@ -112,7 +112,7 @@ public class BankAccountTests
     [Test]
     public async Task BankAccount_UpdateBalance_KeepsACardsCreditLimit()
     {
-        var card = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
+        BankAccount card = new(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
             BankAccountKind.Card);
 
         card.UpdateBalance(2700m, -300m, Now, 3000m);
@@ -123,9 +123,10 @@ public class BankAccountTests
     [Test]
     public async Task BankAccount_UpdateCard_SetsACardsDetails()
     {
-        var card = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
+        BankAccount card = new(Guid.NewGuid(), Guid.NewGuid(), "card-1", "CREDIT_CARD", "Card", "GBP",
             BankAccountKind.Card);
-        var details = new CardDetails("VISA", "CREDIT", "1234", "A N Other", Now.AddYears(3));
+
+        CardDetails details = new("VISA", "CREDIT", "1234", "A N Other", Now.AddYears(3));
 
         card.UpdateCard(details);
 
@@ -139,7 +140,7 @@ public class BankAccountTests
     [Test]
     public async Task BankAccount_New_HasAnUnknownIdentifierAndNoCard()
     {
-        var account = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
 
         using (Assert.Multiple())
         {
@@ -151,7 +152,7 @@ public class BankAccountTests
     [Test]
     public async Task BankAccount_UpdateIdentifier_Nothing_IsUnknown()
     {
-        var account = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
         account.UpdateIdentifier(AccountIdentifier.Create("123456", "12345678", null));
 
         account.UpdateIdentifier(null);
@@ -162,7 +163,7 @@ public class BankAccountTests
     [Test]
     public void BankAccount_UpdateCard_OnAnAccount_Throws_InvalidOperationException()
     {
-        var account = new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
+        BankAccount account = new(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Main", "GBP");
 
         Assert.Throws<InvalidOperationException>(() =>
             account.UpdateCard(new CardDetails("VISA", "CREDIT", "1234", null, null)));

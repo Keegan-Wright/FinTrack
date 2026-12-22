@@ -27,6 +27,7 @@ public static class AiModuleHostExtensions
             builder.Services.AddScoped<ISearchAction, AskAiSearchAction>();
 
             builder.Services.ConfigureHttpJsonOptions(options => AiJson.AddGenerated(options.SerializerOptions));
+
             return builder;
         }
     }

@@ -24,6 +24,7 @@ public static class TrustedProxies
         }
 
         List<IPNetwork> networks = [];
+
         foreach (string entry in value.Split(',',
                      StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -48,6 +49,7 @@ public static class TrustedProxies
         if (IPAddress.TryParse(entry, out IPAddress? address))
         {
             int bits = address.GetAddressBytes().Length * 8;
+
             return new IPNetwork(address, bits);
         }
 

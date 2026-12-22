@@ -26,7 +26,8 @@
     <AuthFields>
         <MudStaticTextField @bind-Value="Input.Code" For="@(() => Input.Code)" Label="Code" Variant="Variant.Outlined"
                             InputMode="InputMode.numeric"
-                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "one-time-code" }, { "aria-required", "true" } })"/>
+                            UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "one-time-code" },
+                                                                                { "aria-required", "true" } })"/>
 
         <MudStaticCheckBox For="@(() => Input.RememberMachine)" @bind-Value="Input.RememberMachine"
                            Color="Color.Primary">Remember this device for 14 days
@@ -41,7 +42,8 @@
 <AuthFooter>
     Can't use your app?
     <MudLink
-        Href="@(NavigationManager.GetUriWithQueryParameters("Account/LoginWithRecoveryCode", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
+        Href="@(NavigationManager.GetUriWithQueryParameters("Account/LoginWithRecoveryCode",
+            new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">
         Use a recovery code
     </MudLink>
 </AuthFooter>
@@ -73,6 +75,7 @@
 
         // Without the first step, or once it's run out, they start again
         _user = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+
         if (!SignInMethods.Password || _user is null)
         {
             RedirectManager.RedirectTo("Account/Login");
@@ -86,6 +89,7 @@
     {
         SignInResult result = await SignInManager.TwoFactorAuthenticatorSignInAsync(
             TwoFactorCodes.CleanInput(Input.Code), RememberMe, Input.RememberMachine);
+
         if (result.Succeeded)
         {
             Logger.LogUserLoggedIn();

@@ -50,6 +50,7 @@ public class BalanceNoticesTests : InfrastructureTestBase
         // Arrange, £150 with £60 pending out, and an overdraft making £1,150 available
         using CultureScope culture = new();
         await WatchAsync(100m);
+
         await Scenario.Do(s => s.BankAccountScenario.WithBalance(Account, new AccountBalance(1150m, 150m, Now)))
             .Do(s => s.TransactionScenario.WithTransaction("pending", Account,
                 new TransactionDetailsFaker().Generate() with { IsPending = true, Amount = -60m }));
@@ -68,9 +69,11 @@ public class BalanceNoticesTests : InfrastructureTestBase
     {
         // Arrange, £80 of credit left on a card owing £920
         using CultureScope culture = new();
+
         await Scenario.Do(s => s.BankAccountScenario.WithAccount("card", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "card-1", "CREDIT_CARD", "Card", "GBP", BankAccountKind.Card)))
             .Do(s => s.BankAccountScenario.WithBalance("card", new AccountBalance(80m, -920m, Now, 1000m)));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             NotificationSettings settings = new(Scenario.UserMappings[Username]);
@@ -100,7 +103,8 @@ public class BalanceNoticesTests : InfrastructureTestBase
         await NotifyAsync(Now.AddHours(4));
 
         // Assert
-        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance, Arg.Any<string>(), Arg.Any<string>(),
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance, Arg.Any<string>(),
+            Arg.Any<string>(),
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -124,6 +128,7 @@ public class BalanceNoticesTests : InfrastructureTestBase
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance,
                 $"low-balance:{AccountId:N}:{Now:yyyyMMddHHmmss}", Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.LowBalance,
                 $"low-balance:{AccountId:N}:{Now.AddDays(2):yyyyMMddHHmmss}", Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
@@ -143,10 +148,13 @@ public class BalanceNoticesTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         NotificationSettings settings = await context.NotificationSettings.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
-            await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+            await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+                default!, default,
                 default);
+
             await Assert.That(settings.LowBalanceAlerts.Single().LowSince).IsNull();
         }
     }
@@ -161,7 +169,8 @@ public class BalanceNoticesTests : InfrastructureTestBase
         await NotifyAsync(Now);
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 

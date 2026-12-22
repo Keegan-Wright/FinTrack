@@ -141,7 +141,7 @@ public interface ITransactionsService
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Each tag the user can filter by, once: provider classifications found on their transactions and all their
+    /// Each tag the user can filter by, once. Provider classifications found on their transactions and all their
     /// custom classifications.
     /// </summary>
     IAsyncEnumerable<TransactionTagFilter> GetTagsForTransactionFiltersAsync(

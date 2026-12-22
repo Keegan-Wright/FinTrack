@@ -80,6 +80,7 @@ public static class BulkChangeText
     public static string Done(BulkChange change, ChangedTransactions changed)
     {
         ArgumentNullException.ThrowIfNull(changed);
+
         string done = change switch
         {
             BulkChange.AddTags => $"Tagged {Count(changed.Changed)}",

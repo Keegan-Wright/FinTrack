@@ -1,0 +1,267 @@
+@page "/Automation"
+@* The background jobs (IAutomationService). How each is doing, its runs, running a scheduled job now and editing its
+   schedule and retries. The jobs run for every user, so only admins can see them. Keeps up as jobs start and finish,
+   through the sync hub and by checking every few seconds while one runs. *@
+@using FinanceTracker.Client.Components.Automation
+@using FinanceTracker.Client.Components.Dialogs
+@using FinanceTracker.Contracts.Auth
+@using FinanceTracker.Contracts.Automation
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize(Roles = FinTrackRoles.Admin)]
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IAutomationService AutomationService
+@inject ISyncNotifications SyncNotifications
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Automation</PageTitle>
+<PageHeader Title="Automation" Subtitle="Background jobs that run for every user, admins only"/>
+
+<div class="ft-stack">
+    @if (Jobs is { Count: 0 })
+    {
+        <Section>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">No jobs scheduled.</MudText>
+        </Section>
+    }
+    else
+    {
+        @foreach (AutomationJobSummary job in Jobs ?? [])
+        {
+            <AutomationJob @key="job.Function" Job="@job" Refresh="@_refreshes"
+                           ShowRuns="@_showingRuns.Contains(job.Function)"
+                           ShowRunsChanged="@(show => SetShowRuns(job.Function, show))"
+                           OnEdit="@(() => EditCronItem(job.Schedule!))"
+                           OnRunNow="@(() => RunNowAsync(job))"/>
+        }
+    }
+</div>
+
+@code {
+
+    /// <summary>
+    /// How often the page checks on the jobs while one is running.
+    /// </summary>
+    public static readonly TimeSpan RunningCheckInterval = TimeSpan.FromSeconds(5);
+
+    // The jobs whose runs are open, and a count that tells them to load their runs again
+    private readonly HashSet<string> _showingRuns = [];
+    private int _refreshes;
+    private bool _refreshing;
+
+    /// <summary>
+    /// How each background job is doing, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<AutomationJobSummary>? Jobs { get; set; }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Jobs = await LoadOnceAsync(Jobs, "Loading jobs", LoadJobsAsync);
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // Only once interactive, a prerender has no connection to the hub. Leaving the page stops both.
+        _ = CheckWhileRunningAsync();
+        await SubscribeToJobsAsync();
+    }
+
+    // Without the hub the page still catches up on running jobs, just not on ones that start elsewhere
+    /// <summary>
+    /// Listens for jobs starting and finishing, to refresh as they do.
+    /// </summary>
+    private async Task SubscribeToJobsAsync()
+    {
+        try
+        {
+            IDisposable subscription = await SyncNotifications.SubscribeToJobsAsync(
+                _ => InvokeAsync(RefreshAsync), PageCancellation);
+
+            PageCancellation.Register(subscription.Dispose);
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't connect for live updates, refresh to try again", Severity.Warning);
+        }
+    }
+
+    /// <summary>
+    /// Loads the jobs.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<List<AutomationJobSummary>> LoadJobsAsync(CancellationToken cancellationToken) =>
+        AutomationService.GetJobSummariesAsync(cancellationToken).ToListAsync(cancellationToken).AsTask();
+
+    /// <summary>
+    /// Whether any job is running or waiting to retry.
+    /// </summary>
+    private bool AnyRunning => Jobs?.Any(static x => x.LastRun?.Status is AutomationRunStatus.Running
+        or AutomationRunStatus.Retrying) == true;
+
+    // A running job is checked on until it's done, so a missed message doesn't leave it reading as running
+    /// <summary>
+    /// Refreshes on a timer while a job runs, until the user leaves.
+    /// </summary>
+    private async Task CheckWhileRunningAsync()
+    {
+        using PeriodicTimer timer = new(RunningCheckInterval, TimeProvider);
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(PageCancellation))
+            {
+                if (AnyRunning)
+                {
+                    await InvokeAsync(RefreshAsync);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page
+        }
+    }
+
+    /// <summary>
+    /// Loads the jobs again without the loading overlay, and the open runs with them.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        if (_refreshing)
+        {
+            return;
+        }
+
+        _refreshing = true;
+
+        try
+        {
+            Jobs = await LoadJobsAsync(PageCancellation);
+            _refreshes++;
+        }
+        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // Kept as it was, the next change or check tries again
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Shows or hides a job's runs.
+    /// </summary>
+    /// <param name="function">The job.</param>
+    /// <param name="show">Whether to show them.</param>
+    private void SetShowRuns(string function, bool show)
+    {
+        if (show)
+        {
+            _showingRuns.Add(function);
+        }
+        else
+        {
+            _showingRuns.Remove(function);
+        }
+    }
+
+    /// <summary>
+    /// Runs a job now once the user confirms.
+    /// </summary>
+    /// <param name="job">The job.</param>
+    private async Task RunNowAsync(AutomationJobSummary job)
+    {
+        string name = AutomationText.JobName(job.Function);
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Run {name} now?",
+            "It runs for every user, on top of its schedule.", yesText: "Run now", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await AutomationService.RunNowAsync(job.Function, PageCancellation);
+            Snackbar.Add($"{name} queued", Severity.Success);
+            _showingRuns.Add(job.Function);
+        }
+        catch (JobAlreadyRunningException)
+        {
+            Snackbar.Add($"{name} is already running", Severity.Warning);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add($"Couldn't run {name}, try again", Severity.Error);
+        }
+
+        await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Edits a job's schedule in the dialog.
+    /// </summary>
+    /// <param name="job">The job's schedule.</param>
+    private async Task EditCronItem(AutomationCron job)
+    {
+        DialogParameters<ModifyCronDialog> dialogParameters = new()
+        {
+            { x => x.Function, job.Function },
+            { x => x.Description, job.Description },
+            { x => x.Expression, job.Expression },
+            { x => x.Retries, job.Retries },
+            { x => x.RetryIntervals, job.RetryIntervals },
+            { x => x.IsEnabled, job.IsEnabled }
+        };
+
+        IDialogReference dialogRef = await DialogService.ShowAsync<ModifyCronDialog>(null, dialogParameters);
+        DialogResult? dialogActionResult = await dialogRef.Result;
+
+        if (dialogActionResult is null || dialogActionResult.Canceled)
+
+            return;
+
+        try
+        {
+            SetLoadingState(true, "Updating job");
+            UpdateCronJob cronJobUpdateRequest = (UpdateCronJob)dialogActionResult.Data!;
+            await AutomationService.UpdateJobSettingsAsync(cronJobUpdateRequest, PageCancellation);
+            Snackbar.Add("Job updated", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't update the job, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+            Jobs = await LoadJobsAsync(PageCancellation);
+        }
+    }
+
+}

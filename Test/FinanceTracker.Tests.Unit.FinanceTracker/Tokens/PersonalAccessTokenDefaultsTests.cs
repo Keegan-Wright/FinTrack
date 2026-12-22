@@ -19,6 +19,7 @@ public class PersonalAccessTokenDefaultsTests
         // Arrange
         DefaultHttpContext context = new();
         context.Request.Path = path;
+
         if (authorization is not null)
         {
             context.Request.Headers.Authorization = authorization;

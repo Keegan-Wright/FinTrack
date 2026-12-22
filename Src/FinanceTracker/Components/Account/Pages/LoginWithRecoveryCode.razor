@@ -37,7 +37,8 @@ else
         <AuthFields>
             <MudStaticTextField @bind-Value="Input.RecoveryCode" For="@(() => Input.RecoveryCode)"
                                 Label="Recovery code" Variant="Variant.Outlined"
-                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "off" }, { "aria-required", "true" } })"/>
+                                UserAttributes="@(new Dictionary<string, object?> { { "autocomplete", "off" },
+                                                                                    { "aria-required", "true" } })"/>
 
             <MudStaticButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
                              FormAction="FormAction.Submit">Sign in
@@ -74,6 +75,7 @@ else
 
         // Without the first step, or once it's run out, they start again
         _user = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+
         if (!SignInMethods.Password || _user is null)
         {
             RedirectManager.RedirectTo("Account/Login");
@@ -87,24 +89,29 @@ else
     {
         string code = Input.RecoveryCode.Replace(" ", string.Empty, StringComparison.Ordinal);
         SignInResult result = await SignInManager.TwoFactorRecoveryCodeSignInAsync(code);
+
         if (result.IsLockedOut)
         {
             Logger.LogUserLockedOut();
             RedirectManager.RedirectTo(Lockout.PathFor(_user));
+
             return;
         }
 
         if (!result.Succeeded)
         {
             _errorMessage = "That recovery code isn't right, or has been used.";
+
             return;
         }
 
         Logger.LogUserLoggedIn();
         int left = await SignInManager.UserManager.CountRecoveryCodesAsync(_user!);
+
         if (left > FewCodesLeft)
         {
             RedirectManager.RedirectTo(ReturnUrl);
+
             return;
         }
 

@@ -32,8 +32,8 @@ internal static class RowIntegrity
 
     /// <summary>
     /// The version of what a tag covers, at the start of every tag. A row tagged in an older version is tagged again
-    /// at startup by <see cref="Encryption.ContextEncryptionKeyRotator{TContext}"/>, and refused if one turns up after that. Version 2 covers
-    /// complex types.
+    /// at startup by <see cref="Encryption.ContextEncryptionKeyRotator{TContext}"/>, and refused if one turns up after
+    /// that. Version 2 covers complex types.
     /// </summary>
     public const string FormatVersion = "v2";
 
@@ -136,6 +136,7 @@ internal static class RowIntegrity
         using MemoryStream content = new();
         Write(content, FormatVersion);
         Write(content, entityType.GetTableName() ?? entityType.Name);
+
         foreach (IProperty property in Covered(entityType))
         {
             WriteField(content, property.Name, valueOf(property));
@@ -150,6 +151,7 @@ internal static class RowIntegrity
 
         byte[] copied = content.ToArray();
         CryptographicOperations.ZeroMemory(content.GetBuffer());
+
         return copied;
     }
 
@@ -189,10 +191,12 @@ internal static class RowIntegrity
         if (!complexProperty.IsCollection)
         {
             WriteComplexValue(content, path, complexProperty.ComplexType, value);
+
             return;
         }
 
         int index = 0;
+
         foreach (object? item in (IEnumerable)value)
         {
             if (item is not null)
@@ -233,6 +237,7 @@ internal static class RowIntegrity
     private static void WriteField(MemoryStream content, string name, object? value)
     {
         string? text = PlainText.From(value);
+
         if (string.IsNullOrEmpty(text))
         {
             return;

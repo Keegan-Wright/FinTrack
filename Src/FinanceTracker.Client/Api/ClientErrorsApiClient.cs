@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Diagnostics;
 using FinanceTracker.Contracts.Services;
@@ -25,6 +24,7 @@ public sealed class ClientErrorsApiClient : IClientErrorsService
     {
         using HttpResponseMessage response =
             await _http.PostAsJsonAsync(ApiRoutes.ClientErrors, error, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 }

@@ -1,0 +1,585 @@
+@page "/Rules/new"
+@page "/Rules/{Id:guid}"
+@* Makes a rule or edits one (IRulesService), optionally starting from a transaction (?from={transactionId}) or a
+   place on the Places report (?place={name}). A new
+   or edited rule reaches the transactions that arrive from the next sync, unless the user previews it and applies it
+   to the ones they have. A rule someone else shares with changes allowed can be edited with their tags shared with
+   the user, but only its owner deletes it or applies it to past transactions. *@
+@using FinanceTracker.Client.Components.Bills
+@using FinanceTracker.Client.Components.Rules
+@using FinanceTracker.Contracts.Bills
+@using FinanceTracker.Contracts.Classifications
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.HouseholdMember
+@using FinanceTracker.Contracts.Places
+@using FinanceTracker.Contracts.Rules
+@using FinanceTracker.Contracts.Transactions
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IRulesService RulesService
+@inject ITransactionsService TransactionsService
+@inject IClassificationService ClassificationService
+@inject IBillsService BillsService
+@inject IDebtsService DebtsService
+@inject IAssetsService AssetsService
+@inject IHouseholdMemberService HouseholdMemberService
+@inject IPlacesService PlacesService
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<PageTitle>FinTrack - @Title</PageTitle>
+<PageHeader Title="@Title" Subtitle="@Subtitle">
+    <Actions>
+        <MudButton Href="Rules" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ArrowBack">
+            All rules
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (Draft is null)
+{
+    <Section>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            That rule doesn't exist any more.
+            <MudLink Href="Rules" Typo="Typo.body2">Back to your rules</MudLink>
+        </MudText>
+    </Section>
+}
+else
+{
+    <div class="ft-stack">
+        @if (IsDrafted)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                This rule was drafted for you. Check it and what it changes below, nothing's kept until you save it.
+            </MudAlert>
+        }
+        <RuleForm @ref="_form" Model="@Draft"
+                  AccountNames="@RuleChoiceNames.Accounts(Accounts, Shared)"
+                  TagNames="@RuleChoiceNames.Tags(Tags, Shared)"
+                  BillNames="@RuleChoiceNames.Bills(BillList, Shared)"
+                  DebtNames="@RuleChoiceNames.Debts(DebtList, Shared)"
+                  AssetNames="@RuleChoiceNames.Assets(AssetList, Shared)"
+                  MemberNames="@RuleChoiceNames.Members(Members, Shared)"
+                  BelongsToNames="@RuleChoiceNames.BelongsTo(Members, Shared)"
+                  PlaceNames="@(Places?.Names.ToList() ?? [])"/>
+
+        @if (Shared is { CanChange: false } seeOnly)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                Only @seeOnly.SharedBy can change this rule.
+            </MudAlert>
+        }
+        else
+        {
+            <RulePreviewPanel Preview="@_preview" Busy="@_previewing" CanApply="@(Draft.IsEnabled && Shared is null)"
+                              OnPreview="@PreviewAsync" OnApply="@SaveAndApplyAsync"/>
+
+            <div class="ft-rule-editor__actions">
+                @if (Id is not null && Shared is null)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete"
+                               OnClick="@DeleteAsync">Delete
+                    </MudButton>
+                }
+                <span class="ft-rule-editor__spacer"></span>
+                <MudButton Href="Rules" Variant="Variant.Text">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@SaveAsync">Save</MudButton>
+            </div>
+        }
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The rule to edit, null for a new one.
+    /// </summary>
+    [Parameter] public Guid? Id { get; set; }
+
+    /// <summary>
+    /// A transaction to start a new rule from, see <see cref="IRulesService.GetDraftFromTransactionAsync"/>.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public Guid? From { get; set; }
+
+    /// <summary>
+    /// The place a new rule starts from, as the Places report names it.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "place")]
+    public string? Place { get; set; }
+
+    /// <summary>
+    /// A drafted rule a new one starts from, see <see cref="RuleDraftLink"/>.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = RuleDraftLink.Parameter)]
+    public string? DraftedRule { get; set; }
+
+    /// <summary>
+    /// Whether the new rule was drafted for the user, e.g. by an AI from what they asked for.
+    /// </summary>
+    private bool IsDrafted => Id is null && From is null && RuleDraftLink.Read(DraftedRule) is not null;
+
+    /// <summary>
+    /// What's being edited, null when the rule asked for doesn't exist.
+    /// </summary>
+    [PersistentState]
+    public SaveRule? Draft { get; set; }
+
+    /// <summary>
+    /// The rule as it was loaded when someone else shares it with the user, with the names it uses and the tags they
+    /// can give it. Null for their own, or a new one.
+    /// </summary>
+    [PersistentState]
+    public Rule? Shared { get; set; }
+
+    /// <summary>
+    /// The user's accounts.
+    /// </summary>
+    [PersistentState]
+    public List<TransactionAccountFilter>? Accounts { get; set; }
+
+    /// <summary>
+    /// The user's tags.
+    /// </summary>
+    [PersistentState]
+    public List<Classification>? Tags { get; set; }
+
+    /// <summary>
+    /// The user's bills, for actions that pay one.
+    /// </summary>
+    [PersistentState]
+    public List<Bill>? BillList { get; set; }
+
+    /// <summary>
+    /// The user's debts, for actions that pay one off.
+    /// </summary>
+    [PersistentState]
+    public List<Debt>? DebtList { get; set; }
+
+    /// <summary>
+    /// The user's assets, for actions that pay into one.
+    /// </summary>
+    [PersistentState]
+    public List<Asset>? AssetList { get; set; }
+
+    /// <summary>
+    /// The places the user's transactions were at, for a condition on the place.
+    /// </summary>
+    [PersistentState]
+    public KnownPlaces? Places { get; set; }
+
+    /// <summary>
+    /// The user's household members, for who a split part is for.
+    /// </summary>
+    [PersistentState]
+    public List<HouseholdMember>? Members { get; set; }
+
+    private RuleForm? _form;
+    private RulePreview? _preview;
+    private bool _previewing;
+    private bool _draftPreviewed;
+
+    /// <summary>
+    /// The page's title, a new rule or the rule's name.
+    /// </summary>
+    private string Title
+    {
+        get
+        {
+            if (Id is null)
+            {
+                return "New rule";
+            }
+
+            if (Shared is { } shared)
+            {
+                return $"{shared.SharedBy}'s rule";
+            }
+
+            return "Edit rule";
+        }
+    }
+
+    /// <summary>
+    /// The line under the title.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            if (Id is null)
+            {
+                return "Applies to transactions from the next sync, the ones you have already are left as they are";
+            }
+
+            if (Shared is not null)
+            {
+                return "It runs on the accounts its owner can change. Saving checks again what it already reached";
+            }
+
+            return "Saving checks again the transactions this rule already reached, taking back " +
+                   "what it no longer gives";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+
+        Accounts = await LoadOnceAsync(Accounts, "Loading the rule", cancellationToken =>
+            TransactionsService.GetAccountsForTransactionFiltersAsync(cancellationToken)
+                .ToListAsync(cancellationToken).AsTask());
+
+        Tags = await LoadOnceAsync(Tags, "Loading the rule", cancellationToken =>
+            // Only their own, tags shared with them are for their transactions, not rules, budgets or goals yet
+            ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(cancellationToken).AsTask());
+
+        BillList = await LoadOnceAsync(BillList, "Loading the rule", cancellationToken =>
+            // Only their own, as with tags
+            BillsService.GetBillsAsync(cancellationToken)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(cancellationToken).AsTask());
+
+        DebtList = await LoadOnceAsync(DebtList, "Loading the rule", cancellationToken =>
+            // Only their own, as with tags and bills
+            DebtsService.GetDebtsAsync(cancellationToken)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(cancellationToken).AsTask());
+
+        AssetList = await LoadOnceAsync(AssetList, "Loading the rule", cancellationToken =>
+            // Only their own, as with tags, bills and debts
+            AssetsService.GetAssetsAsync(cancellationToken)
+                .Where(static x => x.SharedBy is null)
+                .ToListAsync(cancellationToken).AsTask());
+
+        Places = await LoadOnceAsync(Places, "Loading the rule", PlacesService.GetKnownPlacesAsync);
+
+        Members = await LoadOnceAsync(Members, "Loading the rule", cancellationToken =>
+            HouseholdMemberService.GetHouseholdMembersAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
+
+        if (Draft is null)
+        {
+            Draft = await LoadDraftAsync();
+        }
+    }
+
+    /// <summary>
+    /// Previews a drafted rule once its form is drawn, so the user sees what it would change before deciding to keep
+    /// it. The first render can come before the rule is loaded, so it waits for one with the form.
+    /// </summary>
+    /// <param name="firstRender">Whether this is the first render in the browser.</param>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (_draftPreviewed || !IsDrafted || _form is null)
+        {
+            return;
+        }
+
+        _draftPreviewed = true;
+        await PreviewAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// New accounts and bills from the sync to choose from. Never the rule being edited, that's the user's.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Accounts = await TransactionsService.GetAccountsForTransactionFiltersAsync(PageCancellation)
+            .ToListAsync(PageCancellation);
+
+        BillList = await BillsService.GetBillsAsync(PageCancellation)
+            .Where(static x => x.SharedBy is null)
+            .ToListAsync(PageCancellation);
+    }
+
+    /// <summary>
+    /// A blank rule, or the one asked for as it's saved. Null when it doesn't exist or isn't the user's.
+    /// </summary>
+    private async Task<SaveRule?> LoadDraftAsync()
+    {
+        if (Id is not { } id)
+        {
+            return await NewDraftAsync();
+        }
+
+        try
+        {
+            SetLoadingState(true, "Loading the rule");
+            Rule rule = await RulesService.GetRuleAsync(id, PageCancellation);
+
+            if (rule.SharedBy is not null)
+            {
+                Shared = rule;
+            }
+
+            return RuleDrafts.From(rule);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// A blank rule, or one matching the transaction it was started from. Blank when that transaction has gone.
+    /// </summary>
+    private async Task<SaveRule> NewDraftAsync()
+    {
+        if (From is not { } transactionId)
+        {
+            if (RuleDraftLink.Read(DraftedRule) is { } drafted)
+            {
+                return drafted;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Place))
+            {
+                return RuleDrafts.ForPlace(Place);
+            }
+
+            return RuleDrafts.New();
+        }
+
+        try
+        {
+            SetLoadingState(true, "Loading the transaction");
+
+            return await RulesService.GetDraftFromTransactionAsync(transactionId, PageCancellation);
+        }
+        catch (InvalidOperationException)
+        {
+            return RuleDrafts.New();
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Saves the rule once it's valid.
+    /// </summary>
+    internal async Task SaveAsync()
+    {
+        bool valid = await ValidateAsync();
+
+        if (!valid)
+        {
+            return;
+        }
+
+        Rule? saved = await SaveDraftAsync();
+
+        if (saved is null)
+        {
+            return;
+        }
+
+        Snackbar.Add($"{saved.Name} saved", Severity.Success);
+        NavigationManager.NavigateTo("Rules");
+    }
+
+    /// <summary>
+    /// Previews the rule once it's valid.
+    /// </summary>
+    internal async Task PreviewAsync()
+    {
+        bool valid = await ValidateAsync();
+
+        if (!valid)
+        {
+            return;
+        }
+
+        try
+        {
+            _previewing = true;
+            _preview = await RulesService.PreviewRuleAsync(Id, Draft!, PageCancellation);
+        }
+        catch (InvalidOperationException)
+        {
+            Snackbar.Add("A tag or account in this rule isn't yours any more, choose another", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't preview the rule, try again", Severity.Error);
+        }
+        finally
+        {
+            _previewing = false;
+        }
+    }
+
+    /// <summary>
+    /// Saves the rule, then applies it to the user's existing transactions once they've agreed.
+    /// </summary>
+    internal async Task SaveAndApplyAsync()
+    {
+        bool valid = await ValidateAsync();
+
+        if (!valid)
+        {
+            return;
+        }
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Save and apply {Draft!.Name}?", ApplyWarning(),
+            yesText: "Save and apply", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        Rule? saved = await SaveDraftAsync();
+
+        if (saved is null)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Applying it to your transactions");
+            int changed = await RulesService.ApplyRuleToExistingAsync(saved.Id, PageCancellation);
+            Snackbar.Add(AppliedText(saved.Name, changed), Severity.Success);
+            NavigationManager.NavigateTo("Rules");
+        }
+        catch (Exception)
+        {
+            // Saved by now, so trying again happens from the rule itself
+            Snackbar.Add($"{saved.Name} is saved but couldn't be applied, try again", Severity.Error);
+            NavigationManager.NavigateTo($"Rules/{saved.Id}");
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// Validates the form.
+    /// </summary>
+    /// <returns>Whether it's valid.</returns>
+    private async Task<bool> ValidateAsync()
+    {
+        if (Draft is null || _form is null)
+        {
+            return false;
+        }
+
+        return await _form.ValidateAsync();
+    }
+
+    /// <summary>
+    /// Adds or updates the rule.
+    /// </summary>
+    /// <returns>The rule as saved, null when it couldn't be, the user has been told why.</returns>
+    private async Task<Rule?> SaveDraftAsync()
+    {
+        try
+        {
+            SetLoadingState(true, "Saving the rule");
+
+            if (Id is { } id)
+            {
+                return await RulesService.UpdateRuleAsync(id, Draft!, PageCancellation);
+            }
+
+            return await RulesService.AddRuleAsync(Draft!, PageCancellation);
+        }
+        catch (InvalidOperationException)
+        {
+            Snackbar.Add("A tag or account in this rule isn't yours any more, choose another", Severity.Error);
+
+            return null;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save the rule, try again", Severity.Error);
+
+            return null;
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+    /// <summary>
+    /// What applying it would change, from the preview when there is one.
+    /// </summary>
+    private string ApplyWarning()
+    {
+        if (_preview is null)
+        {
+            return "Every transaction it matches changes, however old. Preview it first to see which.";
+        }
+
+        return _preview.Changed == 1
+            ? "When you last previewed it, 1 transaction would change."
+            : $"When you last previewed it, {_preview.Changed:n0} transactions would change.";
+    }
+
+    /// <summary>
+    /// e.g. <c>Groceries saved and applied, 3 transactions changed</c>.
+    /// </summary>
+    /// <param name="name">The rule's name.</param>
+    /// <param name="changed">How many transactions changed.</param>
+    internal static string AppliedText(string name, int changed) => changed switch
+    {
+        0 => $"{name} saved, none of your transactions needed changing",
+        1 => $"{name} saved and applied, 1 transaction changed",
+        _ => $"{name} saved and applied, {changed:n0} transactions changed"
+    };
+
+    /// <summary>
+    /// Deletes the rule once the user confirms.
+    /// </summary>
+    internal async Task DeleteAsync()
+    {
+        if (Id is not { } id || Draft is null)
+        {
+            return;
+        }
+
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {Draft.Name}?",
+            "The tags and transfer answers it gave are taken back.", yesText: "Delete", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true, "Deleting the rule");
+            await RulesService.DeleteRuleAsync(id, PageCancellation);
+            Snackbar.Add($"{Draft.Name} deleted", Severity.Success);
+            NavigationManager.NavigateTo("Rules");
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't delete the rule, try again", Severity.Error);
+        }
+        finally
+        {
+            SetLoadingState(false);
+        }
+    }
+
+}

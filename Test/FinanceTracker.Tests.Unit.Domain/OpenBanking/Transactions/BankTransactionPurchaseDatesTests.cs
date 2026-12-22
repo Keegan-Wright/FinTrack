@@ -137,7 +137,8 @@ public class BankTransactionPurchaseDatesTests
     }
 
     private static BankTransaction Transaction(decimal amount) =>
-        BankTransaction.Import(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Current", "GBP"),
+        BankTransaction.Import(new BankAccount(Guid.NewGuid(), Guid.NewGuid(), "acc-1", "TRANSACTION", "Current",
+            "GBP"),
             new TransactionDetails(Guid.NewGuid().ToString(), "SHOP",
                 amount < 0 ? TransactionType.Debit : TransactionType.Credit, "PURCHASE", amount, "GBP", OccurredAt,
                 false, [], TransactionMetadata.None, false));

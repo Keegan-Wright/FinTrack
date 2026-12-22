@@ -26,6 +26,7 @@ public sealed class HealthTools(IHealthService healthService, PageLinks pageLink
     public async Task<HealthSummary> GetHealthAsync(CancellationToken cancellationToken = default)
     {
         HealthFigures figures = await healthService.GetHealthAsync(cancellationToken);
+
         List<HealthMonthFound> months = figures.Months
             .Reverse()
             .Select(static x => new HealthMonthFound(

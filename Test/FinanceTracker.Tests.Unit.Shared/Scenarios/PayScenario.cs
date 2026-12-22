@@ -24,6 +24,7 @@ public sealed class PayScenario : ScenarioBuilder
     {
         DetectedPay pay = new(Scenario.AccountMappings[accountName], "ACMELTD", "ACME LTD", 2400m,
             PayPattern.LastWorkingDay, payDays);
+
         PaySchedule schedule = new(Scenario.UserMappings[username], pay);
 
         return PersistAsync(context => context.PaySchedules.Add(schedule));

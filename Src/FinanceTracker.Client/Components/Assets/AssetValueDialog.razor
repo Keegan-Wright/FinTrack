@@ -7,7 +7,8 @@
 @using FluentValidation.Results
 @inject IValidator<SetAssetValue> Validator
 
-<DialogBase TResponse="SetAssetValue" Title="@($"Update {Asset.Name}'s value")" ResponseConstructor="BuildResponseModel">
+<DialogBase TResponse="SetAssetValue" Title="@($"Update {Asset.Name}'s value")"
+            ResponseConstructor="BuildResponseModel">
     <Content>
         <MudForm @ref="_form" Model="@_model" class="ft-asset-value-form">
             <MudText Typo="Typo.body2" Class="mud-text-secondary">

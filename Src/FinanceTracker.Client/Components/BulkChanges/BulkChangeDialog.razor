@@ -34,7 +34,8 @@
             }
             else if (Change == BulkChange.PayBill)
             {
-                <MudSelect T="Guid" Label="Pays" @bind-Value="_billId" ToStringFunc="@(id => NameOf(Bills, id, "No bill"))"
+                <MudSelect T="Guid" Label="Pays" @bind-Value="_billId"
+                           ToStringFunc="@(id => NameOf(Bills, id, "No bill"))"
                            HelperText="Matching leaves them alone from now on">
                     <MudSelectItem T="Guid" Value="@Guid.Empty">No bill</MudSelectItem>
                     @foreach (TransactionLinkFilter bill in Bills)

@@ -45,6 +45,7 @@ internal sealed class JointGapBalances
         CancellationToken cancellationToken)
     {
         List<JointAccount> joints = await JointAccountGaps.InViewAsync(context, view, cancellationToken);
+
         if (joints.Count == 0)
         {
             return new JointGapBalances([], view, Array.Empty<BalanceSnapshot>().ToLookup(static x => x.AccountId),
@@ -55,6 +56,7 @@ internal sealed class JointGapBalances
             joints.Select(static x => x.ShownAccountId), cancellationToken);
 
         List<Guid> accountIds = joints.SelectMany(static x => new[] { x.ShownAccountId, x.HiddenAccountId }).ToList();
+
         List<BalanceSnapshot> snapshots = await context.BalanceSnapshots.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId))
             .ToListAsync(cancellationToken);
@@ -77,6 +79,7 @@ internal sealed class JointGapBalances
                      x.BalanceFromHiddenOn(day) && !_otherCurrencies.Contains(x.ShownAccountId)))
         {
             if (Counted(joint.ShownAccountId, day, lastOwn,
+
                     ownTotalHasIt: _view.OwnAccountIds.Contains(joint.ShownAccountId))
                 is { } shown)
             {
@@ -84,6 +87,7 @@ internal sealed class JointGapBalances
             }
 
             if (Counted(joint.HiddenAccountId, day, lastOwn,
+
                     ownTotalHasIt: _view.HiddenAccountIds.Contains(joint.HiddenAccountId))
                 is { } hidden)
             {
@@ -93,7 +97,7 @@ internal sealed class JointGapBalances
     }
 
     /// <summary>
-    /// The balance <paramref name="accountId"/> shows on <paramref name="day"/>: the hidden copy's when it's the shown
+    /// The balance <paramref name="accountId"/> shows on <paramref name="day"/>. The hidden copy's when it's the shown
     /// copy of a joint account in a gap that day, otherwise <paramref name="balance"/>.
     /// </summary>
     /// <param name="accountId">The account.</param>
@@ -102,12 +106,14 @@ internal sealed class JointGapBalances
     public decimal BalanceOn(Guid accountId, DateOnly day, decimal balance)
     {
         JointAccount? joint = _joints.Find(x => x.ShownAccountId == accountId && x.BalanceFromHiddenOn(day));
+
         if (joint is null)
         {
             return balance;
         }
 
         BalanceSnapshot? hidden = LatestBy(joint.HiddenAccountId, day);
+
         if (hidden is null)
         {
             return balance;
@@ -125,6 +131,7 @@ internal sealed class JointGapBalances
     public List<BalancePoint> History(Guid accountId, List<BalancePoint> points)
     {
         JointAccount? joint = _joints.Find(x => x.ShownAccountId == accountId);
+
         if (joint is null)
         {
             return points;
@@ -141,7 +148,7 @@ internal sealed class JointGapBalances
     }
 
     /// <summary>
-    /// The balance of <paramref name="accountId"/> counted for <paramref name="day"/>: as of <paramref
+    /// The balance of <paramref name="accountId"/> counted for <paramref name="day"/>. As of <paramref
     /// name="lastOwn"/>'s day when it's in the user's own total, otherwise its latest by <paramref name="day"/>.
     /// </summary>
     /// <param name="accountId">The account.</param>

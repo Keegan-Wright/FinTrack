@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Contracts.Services;
@@ -7,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using NetWorthPage = FinanceTracker.Client.Pages.NetWorth;
+using NetWorthPage = FinanceTracker.Client.Pages.Insights.NetWorth;
 
 namespace FinanceTracker.Tests.Unit.Client.NetWorth;
 
@@ -54,6 +53,7 @@ public class NetWorthPageTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new("en-GB");
         NetWorthHistory history = History();
+
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(
             new NetWorthHistory
             {

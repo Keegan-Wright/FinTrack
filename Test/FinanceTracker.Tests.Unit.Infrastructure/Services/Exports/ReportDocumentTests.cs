@@ -72,6 +72,7 @@ public class ReportDocumentTests
         };
 
         int count = breakdown == ReportBreakdown.OverTime ? 1 : subjects;
+
         List<ReportRow> rows = Enumerable.Range(0, count)
             .Select(x => Subject(names[x % names.Length], scale: 1m / (x + 1)))
             .ToList();
@@ -89,6 +90,7 @@ public class ReportDocumentTests
     private static ReportRow Subject(string name, decimal scale)
     {
         List<ReportRow> years = [Year(2025, 6, scale), Year(2026, 1, scale)];
+
         return new ReportRow
         {
             Title = name,
@@ -121,8 +123,10 @@ public class ReportDocumentTests
     private static ReportRow Month(int year, int number, bool fromFirstMonth, decimal scale)
     {
         DateOnly named = new(year, number, 1);
+
         ReportRow empty = new()
             { Title = named.ToString("MMMM yyyy", British), Label = named.ToString("MMM", British) };
+
         if (!fromFirstMonth || named > new DateOnly(2026, 11, 1))
         {
             return empty;

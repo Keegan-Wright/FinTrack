@@ -47,8 +47,10 @@ dotnet_style_qualification_for_event = false:suggestion
 
 # Types: use keywords instead of BCL types, and explicit types rather than var, which is left for anonymous types
 csharp_style_var_for_built_in_types = false:warning
-csharp_style_var_when_type_is_apparent = false:none
+csharp_style_var_when_type_is_apparent = false:warning
 csharp_style_var_elsewhere = false:warning
+# The build only enforces a style rule with a diagnostic severity, the :warning above is for the IDE
+dotnet_diagnostic.IDE0008.severity = warning
 dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
 dotnet_style_predefined_type_for_member_access = true:suggestion
 

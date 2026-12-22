@@ -49,6 +49,7 @@ public class DebtDialogTests : ComponentTestBase
 
         // Assert
         SaveDebt saved = (SaveDebt)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Name).IsEqualTo("Car loan");
@@ -94,6 +95,7 @@ public class DebtDialogTests : ComponentTestBase
 
         // Assert
         SaveDebt saved = (SaveDebt)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.Name).IsEqualTo(debt.Name);
@@ -120,6 +122,7 @@ public class DebtDialogTests : ComponentTestBase
 
         // Assert
         SaveDebt saved = (SaveDebt)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.IsMortgage).IsTrue();
@@ -141,6 +144,7 @@ public class DebtDialogTests : ComponentTestBase
 
         // Assert
         SaveDebt saved = (SaveDebt)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.IsMortgage).IsTrue();
@@ -154,6 +158,7 @@ public class DebtDialogTests : ComponentTestBase
     {
         // Arrange
         await OpenAsync(DebtTextTests.Mortgage(new DateOnly(2027, 3, 1), null, Home.Id));
+
         _dialogs.FindAll(".mud-switch")
             .Single(x => x.TextContent.Trim() == "It's a mortgage")
             .QuerySelector("input")!
@@ -165,6 +170,7 @@ public class DebtDialogTests : ComponentTestBase
 
         // Assert
         SaveDebt saved = (SaveDebt)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.IsMortgage).IsFalse();
@@ -216,6 +222,7 @@ public class DebtDialogTests : ComponentTestBase
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
@@ -31,6 +30,7 @@ public sealed class PushApiClient : IPushService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Push, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PushSettings>(cancellationToken);
     }
 
@@ -39,7 +39,9 @@ public sealed class PushApiClient : IPushService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(Devices, device, ApiJson.Options,
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PushDeviceAdded>(cancellationToken);
     }
 
@@ -47,12 +49,14 @@ public sealed class PushApiClient : IPushService
     public async Task<PushSettings?> RemoveDeviceAsync(Guid id, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{Devices}/{id}", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PushSettings>(cancellationToken);
     }
 
@@ -62,7 +66,9 @@ public sealed class PushApiClient : IPushService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Push}/lock-screen", lockScreen, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PushSettings>(cancellationToken);
     }
 
@@ -70,12 +76,14 @@ public sealed class PushApiClient : IPushService
     public async Task<PushSettings?> SendTestAsync(CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsync($"{ApiRoutes.Push}/test", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PushSettings>(cancellationToken);
     }
 }

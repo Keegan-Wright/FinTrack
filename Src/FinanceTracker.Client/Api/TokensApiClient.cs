@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Tokens;
@@ -26,6 +25,7 @@ public sealed class TokensApiClient : ITokensService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Tokens, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TokensOverview>(cancellationToken);
     }
 
@@ -34,12 +34,14 @@ public sealed class TokensApiClient : ITokensService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Tokens, request, ApiJson.Options,
             cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TokenCreation>(cancellationToken);
     }
 
@@ -47,12 +49,14 @@ public sealed class TokensApiClient : ITokensService
     public async Task<bool> RevokeAsync(Guid id, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.DeleteAsync($"{ApiRoutes.Tokens}/{id}", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }
 
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 }

@@ -4,9 +4,9 @@ using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.YearlyCosts;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using BudgetLimit = FinanceTracker.Contracts.Budgets.BudgetLimit;
-using OneOffBudgetState = FinanceTracker.Contracts.Budgets.OneOffBudgetState;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
+using OneOffBudgetState = FinanceTracker.Contracts.Budgets.OneOffBudgetState;
 using RolloverMode = FinanceTracker.Contracts.Budgets.RolloverMode;
 
 namespace FinanceTracker.Infrastructure.Budgets;

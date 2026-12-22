@@ -5,7 +5,7 @@ namespace FinanceTracker.Components;
 
 /// <summary>
 /// The server's culture and local time zone, which <c>App.razor</c> hands to .NET in the browser before it starts.
-/// The server's time is the app's time: a day, a month or "today" means the same in the browser as on the server,
+/// The server's time is the app's time. A day, a month or "today" means the same in the browser as on the server,
 /// whichever time zone the browser is in.
 /// </summary>
 internal static class BrowserRuntime

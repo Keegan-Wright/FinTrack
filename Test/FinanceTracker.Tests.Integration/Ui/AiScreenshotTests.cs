@@ -44,10 +44,12 @@ public class AiScreenshotTests : UiTestBase
         DateOnly from = thisMonth.AddMonths(-1);
         DateOnly to = thisMonth.AddDays(-1);
         decimal spent = await SpentAsync(user, from, to);
+
         App.Ollama.AnswerWithTool(Question, "get_totals", new
         {
             from, to, tags = new[] { Tag }
         }, $"You spent **£{spent:N2}** on {Tag} between {from:d MMMM} and {to:d MMMM yyyy}.");
+
         IPage page = await OpenAsync(screen, user, false);
         await GoToAsync(page, "/Ai");
 
@@ -93,7 +95,9 @@ public class AiScreenshotTests : UiTestBase
             ToDate = to.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
             Tags = [Tag]
         };
+
         decimal spent = 0;
+
         await foreach (SpentInTimePeriodReport report in ApiFor(user).Get<IReportService>()
                            .GetSpentInTimePeriodReportAsync(filter, CancellationToken))
         {
@@ -107,7 +111,10 @@ public class AiScreenshotTests : UiTestBase
     {
         await page.EvaluateAsync("() => document.querySelectorAll('.mud-snackbar').forEach(x => x.remove())");
         await page.WaitForTimeoutAsync(1000);
-        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
+
+        string file =
+            Path.Combine(RepositoryFolder.Root(), ImagesFolder, $"{name}-{screen.Name.ToLowerInvariant()}.png");
+
         await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
         await Assert.That(File.Exists(file)).IsTrue();
     }

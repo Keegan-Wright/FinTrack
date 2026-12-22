@@ -3,8 +3,8 @@ using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common.Encryption;
-using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.Persistence;
 using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.AspNetCore.Identity;
@@ -36,15 +36,19 @@ public class RowIntegrityTests : InfrastructureTestBase
     {
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string?> tags = await context.BankTransactions
             .Select(static x => EF.Property<string?>(x, RowIntegrity.TagProperty))
             .ToListAsync(CancellationToken);
+
         List<BankTransaction> loaded = await context.BankTransactions.ToListAsync(CancellationToken);
 
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(tags.All(static x => x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true)).IsTrue();
+            await Assert.That(tags.All(static x =>
+                x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true)).IsTrue();
+
             await Assert.That(loaded).Count().IsEqualTo(2);
         }
     }
@@ -107,6 +111,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Arrange, the balance lives in a type the account owns, stored in its row
         await Scenario.Do(s => s.BankAccountScenario.WithBalance("main"))
             .Do(s => s.BankAccountScenario.WithBalance("savings"));
+
         await SqlAsync("""
             UPDATE "BankAccounts" SET "Balance_Current" =
                 (SELECT "Balance_Current" FROM "BankAccounts" AS other WHERE other."Id" <> "BankAccounts"."Id")
@@ -127,6 +132,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Arrange, low balance alerts are stored as JSON in each user's settings row
         await AddSettingsAsync(Username, 100m);
         await AddSettingsAsync(OtherUsername, 5000m);
+
         await SqlAsync("""
             UPDATE "NotificationSettings" SET "LowBalanceAlerts" =
                 (SELECT "LowBalanceAlerts" FROM "NotificationSettings" AS other
@@ -149,10 +155,12 @@ public class RowIntegrityTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             NotificationSettings settings = new(Scenario.UserMappings[Username]);
+
             settings.WatchBalances(new Dictionary<Guid, decimal>
             {
                 [Scenario.AccountMappings["main"]] = 100m, [Scenario.AccountMappings["savings"]] = 5000m
             });
+
             context.NotificationSettings.Add(settings);
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -182,6 +190,7 @@ public class RowIntegrityTests : InfrastructureTestBase
                 UserId = Scenario.UserMappings[Username], LoginProvider = "[AspNetUserStore]",
                 Name = "AuthenticatorKey", Value = "PLACEHOLDERKEY"
             });
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -214,6 +223,7 @@ public class RowIntegrityTests : InfrastructureTestBase
                     Transports = [], AttestationObject = [9], ClientDataJson = [10]
                 }
             });
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -252,6 +262,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         {
             BankTransaction transaction = await context.BankTransactions
                 .SingleAsync(x => x.Id == Scenario.TransactionMappings["rent"], CancellationToken);
+
             context.Entry(transaction).Property(nameof(BankTransaction.Description)).CurrentValue = "RENT";
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -283,6 +294,7 @@ public class RowIntegrityTests : InfrastructureTestBase
     {
         // Arrange, one table written before tags, and key 2 made current
         await SqlAsync("""UPDATE "BankConnections" SET "IntegrityTag" = NULL""");
+
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
 
@@ -294,13 +306,20 @@ public class RowIntegrityTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await rotated.CreateDbContextAsync(CancellationToken);
         List<string?> connectionTags = await TagsAsync(context, "BankConnections");
         List<string?> transactionTags = await TagsAsync(context, "BankTransactions");
+
         IDbContextFactory<FinanceTrackerContext> onlyNewKey =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2)));
+
         await using FinanceTrackerContext newKeyContext = await onlyNewKey.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
-            await Assert.That(connectionTags.All(static x => x?.StartsWith(RowIntegrity.TagPrefix(2), StringComparison.Ordinal) == true)).IsTrue();
-            await Assert.That(transactionTags.All(static x => x?.StartsWith(RowIntegrity.TagPrefix(2), StringComparison.Ordinal) == true)).IsTrue();
+            await Assert.That(connectionTags.All(static x =>
+                x?.StartsWith(RowIntegrity.TagPrefix(2), StringComparison.Ordinal) == true)).IsTrue();
+
+            await Assert.That(transactionTags.All(static x =>
+                x?.StartsWith(RowIntegrity.TagPrefix(2), StringComparison.Ordinal) == true)).IsTrue();
+
             await Assert.That(await newKeyContext.BankConnections.CountAsync(CancellationToken)).IsEqualTo(1);
         }
     }
@@ -311,8 +330,10 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Arrange, a balance stored in the account's row, alerts stored as JSON, and key 2 made current
         await Scenario.Do(s => s.BankAccountScenario.WithBalance("main"));
         await AddSettingsAsync(Username, 100m);
+
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
+
         FinanceTrackerContextKeyRotator rotator = Rotator(rotated);
 
         // Act
@@ -322,11 +343,14 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Assert, they load under the new key alone, and nothing stays stale, e.g. the account without a card
         IDbContextFactory<FinanceTrackerContext> onlyNewKey =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2)));
+
         await using FinanceTrackerContext context = await onlyNewKey.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(again).IsEqualTo(0);
             await Assert.That(await context.BankAccounts.CountAsync(CancellationToken)).IsEqualTo(2);
+
             await Assert.That((await context.NotificationSettings.SingleAsync(CancellationToken)).LowBalanceAlerts)
                 .Count().IsEqualTo(1);
         }
@@ -343,6 +367,7 @@ public class RowIntegrityTests : InfrastructureTestBase
                 UserId = Scenario.UserMappings[Username], LoginProvider = "[AspNetUserStore]",
                 Name = "AuthenticatorKey", Value = "PLACEHOLDERKEY"
             });
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -353,9 +378,13 @@ public class RowIntegrityTests : InfrastructureTestBase
             .RotateAsync(CancellationToken);
 
         // Assert
-        await using FinanceTrackerContext assertContext = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        await using FinanceTrackerContext assertContext =
+            await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string?> tags = await TagsAsync(assertContext, "AspNetUserTokens");
-        await Assert.That(tags.All(static x => x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true)).IsTrue();
+
+        await Assert.That(tags.All(static x =>
+            x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true)).IsTrue();
     }
 
     [Test]
@@ -371,6 +400,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         {
             await Assert.That(ColumnEncryptionService.IsRowTagValid(ColumnEncryptionService.ComputeRowTag(content),
                 content)).IsTrue();
+
             await Assert.That(ColumnEncryptionService.IsRowTagValid(forged, content)).IsFalse();
             await Assert.That(ColumnEncryptionService.IsRowTagValid(relabelled, content)).IsFalse();
             await Assert.That(ColumnEncryptionService.IsRowTagValid("not a tag", content)).IsFalse();
@@ -388,6 +418,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Arrange, the data is JSON, which EF fills in only after the row's been read, and still decrypts
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
         await AddPasskeyAsync(OtherUsername, 2, "Placeholder phone");
+
         await SqlAsync("""
             UPDATE "AspNetUserPasskeys" SET "Data" =
                 (SELECT "Data" FROM "AspNetUserPasskeys" AS other
@@ -397,6 +428,7 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Act, Assert
         RowIntegrityException? refused =
             await Assert.ThrowsAsync<RowIntegrityException>(() => LoadPasskeysAsync(howLoaded));
+
         await Assert.That(refused!.Table).IsEqualTo("AspNetUserPasskeys");
     }
 
@@ -406,11 +438,13 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Arrange
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
         await AddPasskeyAsync(OtherUsername, 2, "Placeholder phone");
+
         await SqlAsync("""
             UPDATE "AspNetUserPasskeys" SET "Data" =
                 (SELECT "Data" FROM "AspNetUserPasskeys" AS other
                  WHERE other."CredentialId" <> "AspNetUserPasskeys"."CredentialId")
             """);
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 
         // Act
@@ -462,8 +496,10 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Act
         await Rotator(DbContextFactory)
             .RotateAsync(CancellationToken);
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         List<string?> tags = await TagsAsync(context, "AspNetUserPasskeys");
+
         await SqlAsync("""
             UPDATE "AspNetUserPasskeys" SET "Data" =
                 (SELECT "Data" FROM "AspNetUserPasskeys" AS other
@@ -473,8 +509,10 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(tags.All(static x => x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true))
+            await Assert.That(tags.All(static x =>
+                x?.StartsWith(RowIntegrity.TagPrefix(1), StringComparison.Ordinal) == true))
                 .IsTrue();
+
             await Assert.ThrowsAsync<RowIntegrityException>(() => LoadPasskeysAsync(LoadAll));
         }
     }
@@ -484,8 +522,10 @@ public class RowIntegrityTests : InfrastructureTestBase
     {
         // Arrange, key 2 made current
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
+
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
+
         FinanceTrackerContextKeyRotator rotator = Rotator(rotated);
 
         // Act
@@ -495,8 +535,10 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Assert, it loads under the new key alone
         IDbContextFactory<FinanceTrackerContext> onlyNewKey =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2)));
+
         await using FinanceTrackerContext context = await onlyNewKey.CreateDbContextAsync(CancellationToken);
         IdentityUserPasskey<Guid> passkey = await context.UserPasskeys.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(again).IsEqualTo(0);
@@ -510,8 +552,10 @@ public class RowIntegrityTests : InfrastructureTestBase
     {
         // Arrange, key 2 made current and the passkey renamed, which EF may save as an update to the name alone
         await AddPasskeyAsync(Username, 1, "Placeholder laptop");
+
         IDbContextFactory<FinanceTrackerContext> rotated =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2, 1, 2)));
+
         await using (FinanceTrackerContext context = await rotated.CreateDbContextAsync(CancellationToken))
         {
             IdentityUserPasskey<Guid> passkey = await context.UserPasskeys.SingleAsync(CancellationToken);
@@ -526,16 +570,22 @@ public class RowIntegrityTests : InfrastructureTestBase
         // Assert, nothing left under key 1, and it loads under key 2 alone
         await using FinanceTrackerContext assertContext = await rotated.CreateDbContextAsync(CancellationToken);
 #pragma warning disable EF1002 // Test SQL with no input
+
         string json = await assertContext.Database
             .SqlQueryRaw<string>("""SELECT CAST("Data" AS TEXT) AS "Value" FROM "AspNetUserPasskeys" """)
             .SingleAsync(CancellationToken);
+
 #pragma warning restore EF1002
+
         IDbContextFactory<FinanceTrackerContext> onlyNewKey =
             CreateDbContextFactory(new ColumnEncryptionService(TestEncryptionKeys.Keyring(currentKeyId: 2)));
+
         await using FinanceTrackerContext newKeyContext = await onlyNewKey.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(json).DoesNotContain("\":\"1:");
+
             await Assert.That((await newKeyContext.UserPasskeys.SingleAsync(CancellationToken)).Data.Name)
                 .IsEqualTo("Renamed laptop");
         }
@@ -571,6 +621,7 @@ public class RowIntegrityTests : InfrastructureTestBase
     private async Task<List<IdentityUserPasskey<Guid>>> LoadPasskeysAsync(string howLoaded)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         if (howLoaded == LoadAllUntracked)
         {
             return await context.UserPasskeys.AsNoTracking().ToListAsync(CancellationToken);
@@ -579,12 +630,14 @@ public class RowIntegrityTests : InfrastructureTestBase
         if (howLoaded == LoadSingle)
         {
             Guid userId = Scenario.UserMappings[Username];
+
             return [await context.UserPasskeys.SingleAsync(x => x.UserId == userId, CancellationToken)];
         }
 
         if (howLoaded == LoadStreamed)
         {
             List<IdentityUserPasskey<Guid>> streamed = [];
+
             await foreach (IdentityUserPasskey<Guid> passkey in context.UserPasskeys.AsNoTracking().AsAsyncEnumerable()
                                .WithCancellation(CancellationToken))
             {
@@ -605,6 +658,7 @@ public class RowIntegrityTests : InfrastructureTestBase
     private async Task AddPasskeyAsync(string username, byte credentialId, string name)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         context.UserPasskeys.Add(new IdentityUserPasskey<Guid>
         {
             CredentialId = [credentialId], UserId = Scenario.UserMappings[username],
@@ -614,6 +668,7 @@ public class RowIntegrityTests : InfrastructureTestBase
                 Transports = [], AttestationObject = [9], ClientDataJson = [10]
             }
         });
+
         await context.SaveChangesAsync(CancellationToken);
     }
 
@@ -637,12 +692,14 @@ public class RowIntegrityTests : InfrastructureTestBase
     private async Task<List<BankConnection>> LoadConnectionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankConnections.ToListAsync(CancellationToken);
     }
 
     private async Task<List<BankTransaction>> LoadTransactionsAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.ToListAsync(CancellationToken);
     }
 

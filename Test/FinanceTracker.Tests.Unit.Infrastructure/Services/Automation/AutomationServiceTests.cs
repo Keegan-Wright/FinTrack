@@ -47,10 +47,12 @@ public class AutomationServiceTests : InfrastructureTestBase
 
         // Assert
         AutomationCron sync = jobs.Single(x => x.Function == JobNames.SyncAll);
+
         using (Assert.Multiple())
         {
             await Assert.That(jobs.Select(static x => x.Function))
                 .IsEquivalentTo([JobNames.MonitorTokens, JobNames.SyncAll], CollectionOrdering.Matching);
+
             await Assert.That(sync.Description).IsEqualTo($"{JobNames.SyncAll} description");
             await Assert.That(sync.Expression).IsEqualTo("0 */5 * * * ?");
             await Assert.That(sync.Retries).IsEqualTo(3);
@@ -94,6 +96,7 @@ public class AutomationServiceTests : InfrastructureTestBase
         // Assert
         AutomationCron saved = (await BuildSubject().GetJobsAsync(CancellationToken).ToListAsync(CancellationToken))
             .Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(updated).IsTrue();
@@ -216,7 +219,7 @@ public class AutomationServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetJobSummariesAsync_ForAScheduledJob_GivesItsNextRunLastRunAndSuccessRate()
     {
-        // Arrange: hourly, the latest failure retried and then done
+        // Arrange, hourly, the latest failure retried and then done
         IScheduler scheduler = await SchedulerAsync();
         await ScheduleAsync(scheduler, JobNames.SyncAll, "0 0 * * * ?", retries: 1, intervals: [10]);
         await RanAsync(scheduler, JobNames.SyncAll, Now.AddHours(-3), succeeded: true);
@@ -264,7 +267,7 @@ public class AutomationServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetJobSummariesAsync_ListsTheJobsRunByHandAfterTheScheduledOnes_RunOrNot()
     {
-        // Arrange: a user's sync has run, the token monitor has no schedule and has never run
+        // Arrange, a user's sync has run, the token monitor has no schedule and has never run
         IScheduler scheduler = await SchedulerAsync();
         await ScheduleAsync(scheduler, JobNames.SyncAll, "0 0 * * * ?", retries: 0, intervals: []);
         await RanAsync(scheduler, JobNames.SyncUser, Now.AddMinutes(-5), succeeded: true, manual: true);
@@ -276,11 +279,13 @@ public class AutomationServiceTests : InfrastructureTestBase
         // Assert
         AutomationJobSummary userSync = summaries.Single(x => x.Function == JobNames.SyncUser);
         AutomationJobSummary neverRun = summaries.Single(x => x.Function == JobNames.MonitorTokens);
+
         using (Assert.Multiple())
         {
             await Assert.That(summaries.Select(static x => x.Function))
                 .IsEquivalentTo([JobNames.SyncAll, JobNames.MonitorTokens, JobNames.MoveGoalsOn, JobNames.SyncUser],
                     CollectionOrdering.Matching);
+
             await Assert.That(userSync.Schedule).IsNull();
             await Assert.That(userSync.LastRun!.IsManual).IsTrue();
             await Assert.That(neverRun.Schedule).IsNull();
@@ -307,8 +312,10 @@ public class AutomationServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(first.Total).IsEqualTo(3);
+
             await Assert.That(first.Runs.Select(static x => x.DueAt))
                 .IsEquivalentTo([Now.AddHours(-1), Now.AddHours(-2)], CollectionOrdering.Matching);
+
             await Assert.That(first.Runs[0].IsManual).IsTrue();
             await Assert.That(second.Runs.Single().DueAt).IsEqualTo(Now.AddHours(-3));
         }
@@ -323,6 +330,7 @@ public class AutomationServiceTests : InfrastructureTestBase
     {
         // Arrange
         IScheduler scheduler = await SchedulerAsync();
+
         await RanAsync(scheduler, JobNames.SyncAll, Now.AddHours(-1), succeeded, retryScheduled: retryScheduled,
             error: succeeded ? null : "The bank didn't answer");
 
@@ -385,6 +393,7 @@ public class AutomationServiceTests : InfrastructureTestBase
 
         // Assert
         AutomationRun run = await WaitForRunAsync(JobNames.SyncAll);
+
         using (Assert.Multiple())
         {
             await Assert.That(run.IsManual).IsTrue();
@@ -411,6 +420,7 @@ public class AutomationServiceTests : InfrastructureTestBase
             // Act & Assert
             JobAlreadyRunningException? exception = await Assert.ThrowsAsync<JobAlreadyRunningException>(() =>
                 subject.RunNowAsync(JobNames.MoveGoalsOn, CancellationToken));
+
             AutomationRunPage page = await subject.GetRunsAsync(JobNames.MoveGoalsOn, 0, 10, CancellationToken);
 
             using (Assert.Multiple())
@@ -466,6 +476,7 @@ public class AutomationServiceTests : InfrastructureTestBase
         services.AddQuartzExecutionHistory(static options => options.Retention = TimeSpan.FromDays(3650));
         // A scheduler of its own for each test, as the tests run side by side
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = $"tests-{Guid.NewGuid()}" };
+
         services.AddQuartz(properties, quartz =>
         {
             foreach (string function in new[] { JobNames.SyncAll, JobNames.SyncUser, JobNames.MonitorTokens })
@@ -477,6 +488,7 @@ public class AutomationServiceTests : InfrastructureTestBase
         });
 
         _quartz = services.BuildServiceProvider();
+
         return await _quartz.GetRequiredService<ISchedulerFactory>().GetScheduler(CancellationToken);
     }
 
@@ -513,6 +525,7 @@ public class AutomationServiceTests : InfrastructureTestBase
         while (true)
         {
             AutomationRunPage page = await BuildSubject().GetRunsAsync(function, 0, 10, timeout.Token);
+
             if (page.Runs.FirstOrDefault(static x => x.Status != AutomationRunStatus.Running) is { } run)
             {
                 return run;

@@ -21,20 +21,26 @@ public class DeclaredScheduleTests : UnitTestBase
         // Arrange
         string database = Path.Combine(Path.GetTempPath(), $"quartz-{Guid.NewGuid()}.db");
         string scheduler = $"declared-{Guid.NewGuid()}";
+
         try
         {
             await using (ServiceProvider first = Start(database, scheduler))
             {
                 IScheduler started = await StartedAsync(first);
+
                 await started.RescheduleJob(JobSchedules.KeyFor(Function),
                     JobSchedules.Build(Function, "Changed", "0 0 */2 * * ?", 0, []), CancellationToken);
+
                 await started.Shutdown(waitForJobsToComplete: true, CancellationToken);
             }
 
             // Act
             await using ServiceProvider second = Start(database, scheduler);
             IScheduler restarted = await StartedAsync(second);
-            var schedule = (ICronTrigger?)await restarted.GetTrigger(JobSchedules.KeyFor(Function), CancellationToken);
+
+            ICronTrigger? schedule =
+                (ICronTrigger?)await restarted.GetTrigger(JobSchedules.KeyFor(Function), CancellationToken);
+
             await restarted.Shutdown(waitForJobsToComplete: true, CancellationToken);
 
             // Assert
@@ -58,6 +64,7 @@ public class DeclaredScheduleTests : UnitTestBase
         ServiceCollection services = new();
         services.AddLogging();
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = scheduler };
+
         services.AddQuartz(properties, quartz =>
         {
             quartz.UsePersistentStore(store =>
@@ -69,7 +76,9 @@ public class DeclaredScheduleTests : UnitTestBase
             quartz.AddTrigger(static trigger => JobSchedules.Configure(trigger, Function, "Starting",
                 "0 0 */4 * * ?", 1, [10]));
         });
+
         services.Configure<QuartzOptions>(static options => options.Scheduling.IgnoreDuplicates = true);
+
         return services.BuildServiceProvider();
     }
 
@@ -77,6 +86,7 @@ public class DeclaredScheduleTests : UnitTestBase
     {
         IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler(CancellationToken);
         await scheduler.Start(CancellationToken);
+
         return scheduler;
     }
 }

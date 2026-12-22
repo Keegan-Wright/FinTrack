@@ -29,6 +29,7 @@ internal static class TagGroups
             .ToListAsync(cancellationToken);
 
         Dictionary<Guid, TagGroup> groups = [];
+
         foreach (CustomClassification tag in tags)
         {
             if (tag.Group is { } group)

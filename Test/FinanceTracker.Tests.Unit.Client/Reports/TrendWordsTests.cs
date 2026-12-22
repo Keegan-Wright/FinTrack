@@ -1,7 +1,6 @@
 using FinanceTracker.Client.Components.Reports;
 using FinanceTracker.Contracts.Reports.Compare;
 using FinanceTracker.Contracts.Reports.Trends;
-using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Client.Reports;
 

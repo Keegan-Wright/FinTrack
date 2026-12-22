@@ -47,7 +47,8 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BillLate, LateKey(due), "Rent hasn't been paid", "Rent hasn't been paid",
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BillLate, LateKey(due),
+            "Rent hasn't been paid", "Rent hasn't been paid",
             $"£800.00 was due from Everyday on {due:d MMMM}.", BillNotices.BillsLink, Arg.Any<CancellationToken>());
     }
 
@@ -69,8 +70,10 @@ public class BillNoticesTests : InfrastructureTestBase
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BillChanged,
                 $"bill-changed:{BillId:N}:{due:yyyyMMdd}", "Rent was £850.00", "Rent was a different amount",
                 $"£800.00 was expected for {due:d MMMM}.", BillNotices.BillsLink, Arg.Any<CancellationToken>());
+
             await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BillLate, Arg.Any<string>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
+                    Arg.Any<CancellationToken>());
         }
     }
 
@@ -86,7 +89,8 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceive().NotifyWithAmountsAsync(Arg.Is<NotificationKind>(x => x != NotificationKind.BillDueSoon),
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(Arg.Is<NotificationKind>(x =>
+            x != NotificationKind.BillDueSoon),
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
     }
@@ -102,7 +106,8 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 
@@ -117,7 +122,8 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync(addedToday);
 
         // Assert
-        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BillLate, Arg.Any<string>(), Arg.Any<string>(),
+        await _notifier.DidNotReceive().NotifyWithAmountsAsync(NotificationKind.BillLate, Arg.Any<string>(),
+            Arg.Any<string>(),
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
@@ -134,8 +140,10 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BillDueSoon, $"bill-due:{BillId:N}:{due:yyyyMMdd}",
-            "Rent is due in 2 days", "Rent is due in 2 days", $"£800.00 goes out from Everyday on {due:d MMMM}.", BillNotices.BillsLink,
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.BillDueSoon,
+            $"bill-due:{BillId:N}:{due:yyyyMMdd}",
+            "Rent is due in 2 days", "Rent is due in 2 days", $"£800.00 goes out from Everyday on {due:d MMMM}.",
+                BillNotices.BillsLink,
             Arg.Any<CancellationToken>());
     }
 
@@ -169,7 +177,8 @@ public class BillNoticesTests : InfrastructureTestBase
         await NotifyAsync();
 
         // Assert
-        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!, default!, default,
+        await _notifier.DidNotReceiveWithAnyArgs().NotifyWithAmountsAsync(default, default!, default!, default!,
+            default!, default,
             default);
     }
 
@@ -228,6 +237,7 @@ public class BillNoticesTests : InfrastructureTestBase
         using CultureScope culture = new();
         DateOnly trialEnds = Today.AddDays(BillNotices.TrialDays);
         DateOnly contractEnds = Today.AddDays(BillNotices.ContractDays);
+
         await Scenario.Do(s => s.BillScenario.WithBill(Bill, Username, Account, (userId, accountId) =>
         {
             Bill bill = new(userId, accountId, "Rent", "LANDLORD", BillFrequency.Monthly, 800m, Today.AddDays(20),
@@ -247,6 +257,7 @@ public class BillNoticesTests : InfrastructureTestBase
                 "Rent's free trial ends in 2 days",
                 "Then it costs £800.00. Cancel before then if you don't want it.", BillNotices.BillsLink,
                 Arg.Any<CancellationToken>());
+
             await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.ContractEnds,
                 $"bill-contract:{BillId:N}:{contractEnds:yyyyMMdd}", $"Rent's contract ends on {contractEnds:d MMMM}",
                 $"Rent's contract ends on {contractEnds:d MMMM}", "Shop around before it rolls onto a new rate.",

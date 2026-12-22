@@ -43,6 +43,7 @@
         get
         {
             int needingTags = Overview?.Budgets.Count(static x => x.CoversNothing) ?? 0;
+
             if (needingTags == 0)
             {
                 return "This month, nearest their limit first";

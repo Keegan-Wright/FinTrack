@@ -65,6 +65,7 @@ public class RuleSharingTests : InfrastructureTestBase
         InviteOutcome sent = await Sharing(Sam).InviteAsync(new InviteToShare { Who = Alex }, CancellationToken);
         await Sharing(Alex).AcceptAsync(sent.Link!.Id, CancellationToken);
         _linkId = sent.Link.Id;
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-joint"), Mode = ShareMode.AllowChanges }]
@@ -90,12 +91,15 @@ public class RuleSharingTests : InfrastructureTestBase
         // Assert
         List<Rule> alexs = await Rules(Alex).GetRulesAsync(CancellationToken).ToListAsync(CancellationToken);
         Rule shared = alexs[^1];
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.YourItems.Where(static x => x.Kind == SharedItemKind.Rule)
                 .Select(static x => (x.Name, x.Mode))).IsEquivalentTo([("Shops", (ShareMode?)ShareMode.ReadOnly)]);
+
             await Assert.That(alexs.Select(static x => x.SharedBy)).IsEquivalentTo([null, "Sam Taylor"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(shared.Id).IsEqualTo(_shopsId);
             await Assert.That(shared.CanChange).IsFalse();
             await Assert.That(shared.Names[Tag("groceries")]).IsEqualTo("Groceries");
@@ -108,10 +112,12 @@ public class RuleSharingTests : InfrastructureTestBase
     {
         // Arrange
         SaveRule onPrivate = Shops("groceries");
+
         onPrivate.Conditions.Add(new RuleCondition
         {
             Field = RuleField.Account, Operator = RuleOperator.Equals, Value = Account("sam-private").ToString()
         });
+
         await Rules(Sam).UpdateRuleAsync(_shopsId, onPrivate, CancellationToken);
 
         // Act
@@ -129,6 +135,7 @@ public class RuleSharingTests : InfrastructureTestBase
         await Scenario.Do(s => s.BillScenario.WithBill("gift", Sam, "sam-private", (userId, accountId) =>
             new Domain.Bills.Bill(userId, accountId, "Gift", "GIFT SHOP", Domain.Bills.BillFrequency.Monthly, 20m,
                 DateOnly.FromDateTime(DateTime.UtcNow), Domain.Bills.BillSource.Manual)));
+
         SaveRule more = Shops("groceries");
         more.Actions.Add(new RuleAction { Type = RuleActionType.AddTag, ClassificationId = Tag("secret") });
         more.Actions.Add(new RuleAction { Type = RuleActionType.PayBill, BillId = Scenario.BillMappings["gift"] });
@@ -139,6 +146,7 @@ public class RuleSharingTests : InfrastructureTestBase
 
         // Assert, Groceries is shared so keeps its name
         Rule shared = await Rules(Alex).GetRuleAsync(_shopsId, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(shared.Names[Tag("groceries")]).IsEqualTo("Groceries");
@@ -173,6 +181,7 @@ public class RuleSharingTests : InfrastructureTestBase
 
         // Assert
         Rule asSam = (await Rules(Sam).GetRulesAsync(CancellationToken).ToListAsync(CancellationToken)).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(saved.SharedBy).IsEqualTo("Sam Taylor");
@@ -260,6 +269,7 @@ public class RuleSharingTests : InfrastructureTestBase
         {
             await Assert.That(await Rules(Alex).GetRulesAsync(CancellationToken).ToListAsync(CancellationToken))
                 .IsEmpty();
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Rules(Alex).GetRuleAsync(_shopsId, CancellationToken));
         }
@@ -299,6 +309,7 @@ public class RuleSharingTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Transaction(transaction);
+
         return await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id, CancellationToken);
     }
 

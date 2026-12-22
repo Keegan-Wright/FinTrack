@@ -100,8 +100,10 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
     {
         // Arrange
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         ValueComparer comparer =
             context.Model.FindEntityType(entityType)!.FindProperty(propertyName)!.GetValueComparer();
+
         List<string> original = ["a", "b"];
 
         // Act
@@ -116,6 +118,7 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
             await Assert.That(comparer.Equals(new List<string> { "a", "b" }, new List<string> { "a", "b" })).IsTrue();
             await Assert.That(comparer.Equals(null, null)).IsTrue();
             await Assert.That(comparer.Equals(original, null)).IsFalse();
+
             await Assert.That(comparer.GetHashCode(new List<string> { "a", "b" }))
                 .IsEqualTo(comparer.GetHashCode(new List<string> { "a", "b" }));
         }
@@ -127,8 +130,10 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
     {
         // Arrange
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         ValueComparer comparer = context.Model.FindEntityType(typeof(BankConnection))!
             .FindProperty(nameof(BankConnection.Logo))!.GetValueComparer();
+
         byte[] original = [1, 2];
 
         // Act
@@ -143,6 +148,7 @@ public class EncryptionModelConfigurationTests : InfrastructureTestBase
             await Assert.That(comparer.Equals(new byte[] { 1, 2 }, new byte[] { 1, 2 })).IsTrue();
             await Assert.That(comparer.Equals(null, null)).IsTrue();
             await Assert.That(comparer.Equals(original, null)).IsFalse();
+
             await Assert.That(comparer.GetHashCode(new byte[] { 1, 2 }))
                 .IsEqualTo(comparer.GetHashCode(new byte[] { 1, 2 }));
         }

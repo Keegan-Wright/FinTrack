@@ -26,12 +26,16 @@ public class AssetApiTests : IntegrationTestBase
 
         // Act
         Asset added = await service.AddAssetAsync(Home(today.AddDays(-30)), CancellationToken);
+
         Asset valued = await service.SetValueAsync(added.Id, new SetAssetValue { On = today, Value = 262_500m },
             CancellationToken);
+
         NetWorthHistory netWorth = await api.Get<INetWorthService>().GetNetWorthAsync(null, CancellationToken);
         Asset removed = await service.RemoveValueAsync(added.Id, today, CancellationToken);
+
         Asset updated = await service.UpdateAssetAsync(added.Id,
             new SaveAsset { Name = "Flat", Kind = AssetKind.Property, RemindEveryMonths = 6 }, CancellationToken);
+
         await service.DeleteAssetAsync(added.Id, CancellationToken);
         List<Asset> afterDelete = await service.GetAssetsAsync(CancellationToken).ToListAsync(CancellationToken);
 
@@ -54,18 +58,21 @@ public class AssetApiTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("main-bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "main-bank"))
             .Do(s => s.TransactionScenario.WithTransaction("payment", "main",
                 new TransactionDetails(Guid.NewGuid().ToString(), "HOME IMPROVEMENTS", TransactionType.Debit,
                     "PURCHASE", -5_000m, "GBP", today.AddDays(-2).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
                     false, [], TransactionMetadata.None, false)));
+
         IAssetsService service = ApiFor(user).Get<IAssetsService>();
         Asset added = await service.AddAssetAsync(Home(today.AddDays(-30)), CancellationToken);
 
         // Act
         Transaction linked = await service.PayIntoAssetAsync(Scenario.TransactionMappings["payment"],
             new PayIntoAsset { AssetId = added.Id }, CancellationToken);
+
         Asset read = await service.GetAssetAsync(added.Id, CancellationToken);
 
         // Assert
@@ -131,6 +138,7 @@ public class AssetApiTests : IntegrationTestBase
         // Arrange
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         Asset theirs = await ApiFor(owner).Get<IAssetsService>()
             .AddAssetAsync(Home(new DateOnly(2026, 1, 1)), CancellationToken);
 
@@ -144,17 +152,21 @@ public class AssetApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         Asset added = await ApiFor(user).Get<IAssetsService>()
             .AddAssetAsync(Home(new DateOnly(2026, 1, 1)), CancellationToken);
 
         // Act
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         string storedName = await context.Database
             .SqlQueryRaw<string>("SELECT \"Name\" AS \"Value\" FROM \"Assets\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         string storedValues = await context.Database
             .SqlQueryRaw<string>("SELECT \"Values\"::text AS \"Value\" FROM \"Assets\" WHERE \"Id\" = {0}", added.Id)
             .SingleAsync(CancellationToken);
+
         DomainAsset loaded = await context.Assets.SingleAsync(x => x.Id == added.Id, CancellationToken);
 
         // Assert

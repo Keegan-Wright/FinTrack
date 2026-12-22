@@ -15,8 +15,10 @@ public class ChatToolCallingTests : AiToolTestBase
     {
         // Arrange
         IDebtsService debtsService = Substitute.For<IDebtsService>();
+
         debtsService.GetDebtsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { Debt("Car loan", 4200m) }.ToAsyncEnumerable());
+
         Services.AddSingleton(debtsService);
         await using ServiceProvider provider = Services.BuildServiceProvider();
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
@@ -24,9 +26,11 @@ public class ChatToolCallingTests : AiToolTestBase
         ScriptedChatClient model = new(
             new ChatResponse(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", "get_debts")])),
             new ChatResponse(new ChatMessage(ChatRole.Assistant, "You owe 4,200 on the car loan.")));
+
         using IChatClient chat = new ChatClientBuilder(model)
             .UseFunctionInvocation()
             .Build(scope.ServiceProvider);
+
         ChatOptions options = new() { Tools = [.. Tools.Functions] };
 
         // Act
@@ -37,6 +41,7 @@ public class ChatToolCallingTests : AiToolTestBase
             .SelectMany(x => x.Contents)
             .OfType<FunctionResultContent>()
             .Single();
+
         await Assert.That(result.CallId).IsEqualTo("call-1");
         await Assert.That(result.Result?.ToString()).Contains("Car loan");
         await Assert.That(response.Text).IsEqualTo("You owe 4,200 on the car loan.");
@@ -49,12 +54,15 @@ public class ChatToolCallingTests : AiToolTestBase
         using CultureScope culture = new("en-GB");
         await using ServiceProvider provider = Services.BuildServiceProvider();
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
+
         ScriptedChatClient model = new(
             new ChatResponse(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", "get_today")])),
             new ChatResponse(new ChatMessage(ChatRole.Assistant, "This week started on Monday.")));
+
         using IChatClient chat = new ChatClientBuilder(model)
             .UseFunctionInvocation()
             .Build(scope.ServiceProvider);
+
         ChatOptions options = new() { Tools = [.. Tools.Functions] };
 
         // Act
@@ -65,6 +73,7 @@ public class ChatToolCallingTests : AiToolTestBase
             .SelectMany(x => x.Contents)
             .OfType<FunctionResultContent>()
             .Single();
+
         using JsonDocument today = JsonDocument.Parse(result.Result!.ToString()!);
         await Assert.That(today.RootElement.GetProperty("weekStart").GetString()).IsEqualTo("2026-06-15");
     }

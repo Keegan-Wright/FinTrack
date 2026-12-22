@@ -168,6 +168,7 @@
     private async ValueTask<ItemsProviderResult<Transaction>> ProvideAsync(ItemsProviderRequest request)
     {
         TransactionPage page = await Load(request.StartIndex, request.Count, request.CancellationToken);
+
         if (_totalCount != page.TotalCount)
         {
             _totalCount = page.TotalCount;
@@ -184,6 +185,7 @@
     {
         string where = $"{transaction.AccountName} · " +
                        transaction.TransactionTime.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
         return transaction.Pending ? $"{where} · Pending" : where;
     }
 

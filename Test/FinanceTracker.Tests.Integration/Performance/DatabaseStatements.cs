@@ -28,6 +28,7 @@ public static class DatabaseStatements
         CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context = await contexts.CreateDbContextAsync(cancellationToken);
+
         await context.Database.ExecuteSqlRawAsync("create extension if not exists pg_stat_statements",
             cancellationToken);
     }
@@ -59,6 +60,7 @@ public static class DatabaseStatements
         command.CommandText = ReadSql;
         await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
         await reader.ReadAsync(cancellationToken);
+
         return new DatabaseUsage(reader.GetInt64(0), TimeSpan.FromMilliseconds(reader.GetDouble(1)));
     }
 }

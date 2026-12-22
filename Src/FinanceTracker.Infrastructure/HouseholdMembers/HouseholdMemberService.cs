@@ -49,10 +49,12 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         // Just me is the user's own income. Otherwise every account they can see counts, as a linked person's pay
         // is household income whether or not its account shows in their view
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         List<HouseholdEarner> earners;
+
         if (view.IsJustMe)
         {
             earners = [(await EarnersAsync(context, view, cancellationToken))[0]];
@@ -96,20 +98,24 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         List<Domain.Household.HouseholdMember> members = await context.HouseholdMembers.OwnedBy(UserId)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         List<Guid> payees =
         [
             UserId,
             .. members.Where(static x => x.LinkedUserId is not null).Select(static x => x.LinkedUserId!.Value)
         ];
+
         List<PaySchedule> schedules = await context.PaySchedules.OwnedByAny(payees).AsNoTracking()
             .ToListAsync(cancellationToken);
 
         List<HouseholdEarner> earners =
             [You(members.SingleOrDefault(static x => x.IsSelf), PayOf(schedules, UserId, everything))];
+
         foreach (Domain.Household.HouseholdMember member in members.Where(static x => !x.IsSelf)
                      .OrderBy(static x => x.FirstName).ThenBy(static x => x.LastName))
         {
             PaySchedule? pay = null;
+
             if (member.LinkedUserId is { } linkedUserId)
             {
                 pay = PayOf(schedules, linkedUserId, everything);
@@ -136,6 +142,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         }
 
         PaySchedule? followed = self.IncomeFollowsPay ? ownPay : null;
+
         return new HouseholdEarner(self.Id, true, FullName(self.FirstName, self.LastName), followed,
             self.MonthlyIncome);
     }
@@ -152,9 +159,11 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         List<Domain.Household.HouseholdMember> members = await context.HouseholdMembers.OwnedBy(UserId)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         Dictionary<Guid, string> usernames = await UsernamesAsync(context, members, cancellationToken);
 
         foreach (Domain.Household.HouseholdMember householdMember in members.OrderByDescending(static x => x.IsSelf))
@@ -169,14 +178,18 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         await EnsureNameIsFreeAsync(context, categoryToAdd.FirstName, categoryToAdd.LastName, null,
             cancellationToken);
+
         Domain.Household.HouseholdMember householdMember = new(UserId, categoryToAdd.FirstName,
             categoryToAdd.LastName, categoryToAdd.MonthlyIncome);
 
         context.HouseholdMembers.Add(householdMember);
+
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Person,
             FullName(categoryToAdd.FirstName, categoryToAdd.LastName), cancellationToken);
+
         Logger.LogChanged(UserId, "created", "household member", householdMember.Id);
 
         return ToContract(householdMember, await UsernamesAsync(context, [householdMember], cancellationToken));
@@ -197,8 +210,10 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         await EnsureNameIsFreeAsync(context, request.FirstName, request.LastName, id, cancellationToken);
         householdMember.Rename(request.FirstName, request.LastName);
         householdMember.ChangeMonthlyIncome(request.MonthlyIncome);
+
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Person,
             FullName(request.FirstName, request.LastName), cancellationToken);
+
         Logger.LogChanged(UserId, "updated", "household member", id);
 
         return ToContract(householdMember, await UsernamesAsync(context, [householdMember], cancellationToken));
@@ -209,6 +224,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -216,11 +232,13 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
             .SingleOrNotFoundAsync(static x => x.IsSelf, "household member", cancellationToken);
 
         self.ChooseOwnIncome(request.MonthlyIncome, request.FollowsPay);
+
         if (request.FollowsPay)
         {
             // Filled in straight away when their pay is already known
             PaySchedule? pay = await context.PaySchedules.OwnedBy(UserId).AsNoTracking()
                 .SingleOrDefaultAsync(cancellationToken);
+
             if (pay is not null)
             {
                 self.FollowPay(pay.Amount);
@@ -229,6 +247,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "changed their own income for", "household member", self.Id);
+
         return ToContract(self, []);
     }
 
@@ -242,6 +261,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         Domain.Household.HouseholdMember householdMember =
             await context.HouseholdMembers.OwnedBy(UserId)
                 .SingleOrNotFoundAsync(x => x.Id == id, "household member", cancellationToken);
+
         RefuseForSelf(householdMember, "Money moved to your own accounts is already recognised.");
 
         householdMember.ReplaceRecognition(request.PayeeNames, request.LinkedAccounts.Select(static x =>
@@ -270,6 +290,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         Domain.Household.HouseholdMember? householdMember = await context.HouseholdMembers.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -283,6 +304,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         // A rule's parts for them become the user's own
         List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
+
         foreach (Rule rule in rules)
         {
             rule.RemoveHouseholdMember(id);
@@ -295,6 +317,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         // Their transactions were transfers because of them, so count again or go back to review
         await _transferMatchingService.MatchAsync(cancellationToken);
+
         return true;
     }
 
@@ -332,6 +355,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         List<BankTransaction> transactions = await context.BankTransactions.OwnedBy(UserId)
             .Where(x => x.BelongsToHouseholdMemberId == householdMemberId)
             .ToListAsync(cancellationToken);
+
         foreach (BankTransaction transaction in transactions)
         {
             transaction.ForgetBelonging();
@@ -351,6 +375,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         List<Domain.Household.HouseholdMember> existing = await context.HouseholdMembers.OwnedBy(UserId)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         NameCheck.EnsureFree(existing.Select(static x => (x.Id, FullName(x.FirstName, x.LastName))),
             FullName(firstName, lastName), exceptId, NameTakenException.Person);
     }
@@ -382,12 +407,14 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         Domain.Household.HouseholdMember householdMember =
             await context.HouseholdMembers.OwnedBy(UserId)
                 .SingleOrNotFoundAsync(x => x.Id == id, "household member", cancellationToken);
+
         RefuseForSelf(householdMember, "You can't be linked to someone else.");
 
         if (request.LinkId is not { } linkId)
@@ -398,14 +425,18 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
             // Money to or from their accounts is no longer theirs unless the owner's own recognition says so
             await _transferMatchingService.MatchAsync(cancellationToken);
+
             return ToContract(householdMember, []);
         }
 
         // Someone they're linked with, taking their name
         Guid userId = UserId;
+
         Domain.Sharing.UserLink link = await SharingLinks.AcceptedLinkAsync(context, userId, linkId, cancellationToken)
                                        ?? throw new NotFoundException($"No accepted link {linkId} was found.");
+
         Guid personId = link.OtherThan(userId);
+
         FinanceTrackerUser person = await context.Users.AsNoTracking().SingleAsync(x => x.Id == personId,
             cancellationToken);
 
@@ -424,6 +455,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Person, FullName(firstName, lastName),
             cancellationToken);
+
         Logger.LogChanged(UserId, "linked", "household member", id);
 
         // Money to or from any of their accounts is theirs now, applied to the transactions already there
@@ -443,6 +475,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
         List<Domain.Household.HouseholdMember> members, CancellationToken cancellationToken)
     {
         List<Guid> userIds = members.Select(static x => x.LinkedUserId).OfType<Guid>().ToList();
+
         return await context.Users.AsNoTracking()
             .Where(x => userIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.UserName ?? string.Empty, cancellationToken);

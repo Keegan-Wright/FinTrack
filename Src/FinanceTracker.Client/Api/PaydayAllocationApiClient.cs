@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
@@ -26,6 +25,7 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.PaydayAllocation, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
     }
 
@@ -34,7 +34,9 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.PaydayAllocation}/choices", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<PaydayAllocationChoices>(cancellationToken);
     }
 
@@ -44,7 +46,9 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(ApiRoutes.PaydayAllocation, allocation,
             ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
     }
 
@@ -58,7 +62,9 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.PaydayAllocation}/lines/{lineId}/tick", tick, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
     }
 
@@ -68,7 +74,9 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(
             $"{ApiRoutes.PaydayAllocation}/lines/{lineId}/amount", change, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
     }
 }

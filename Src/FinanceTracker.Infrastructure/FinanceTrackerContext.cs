@@ -3,13 +3,15 @@ using FinanceTracker.Domain.Bills;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Calendar;
 using FinanceTracker.Domain.Classifications;
+using FinanceTracker.Domain.Dashboard;
 using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Documents;
 using FinanceTracker.Domain.EmergencyPacks;
-using FinanceTracker.Domain.Imports;
 using FinanceTracker.Domain.Forecasting;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.Identity;
+using FinanceTracker.Domain.Imports;
+using FinanceTracker.Domain.MoneyOwed;
 using FinanceTracker.Domain.NetWorth;
 using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Domain.Notifications;
@@ -18,15 +20,13 @@ using FinanceTracker.Domain.OpenBanking.Balances;
 using FinanceTracker.Domain.OpenBanking.Connections;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
-using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.PaydayAllocations;
-using FinanceTracker.Domain.MoneyOwed;
+using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Renewals;
 using FinanceTracker.Domain.Rules;
-using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.SavedViews;
-using FinanceTracker.Domain.Dashboard;
+using FinanceTracker.Domain.SavingsGoals;
 using FinanceTracker.Domain.Search;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
@@ -42,7 +42,6 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Query.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -414,6 +413,7 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     {
         Version? version = this.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()
             ?.ApplicationServiceProvider?.GetService<IOptions<IdentityOptions>>()?.Value.Stores.SchemaVersion;
+
         if (version != IdentitySchemaVersion)
         {
             throw new InvalidOperationException(
@@ -431,6 +431,7 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     {
         DbContextOptionsBuilder<FinanceTrackerContext> builder =
             new DbContextOptionsBuilder<FinanceTrackerContext>().UseIdentitySchema();
+
         builder.UseNpgsql("DesignTimeConnectionString", npgsqlDbContextOptionsBuilder =>
         {
             npgsqlDbContextOptionsBuilder.MigrationsAssembly("FinanceTracker.Infrastructure.Migrations");

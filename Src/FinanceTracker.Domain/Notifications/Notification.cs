@@ -5,8 +5,8 @@ namespace FinanceTracker.Domain.Notifications;
 
 /// <summary>
 /// Something FinTrack tells the user about, shown under the app bar's bell and emailed if SMTP setup, see
-/// <see cref="NotificationSettings"/>. Raised once: <see cref="Key"/> says which event it is, so the same one isn't raised
-/// again on the next run of whatever noticed it.
+/// <see cref="NotificationSettings"/>. Raised once: <see cref="Key"/> says which event it is, so the same one isn't
+/// raised again on the next run of whatever noticed it.
 /// </summary>
 public sealed class Notification : AggregateRoot
 {

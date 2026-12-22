@@ -16,6 +16,7 @@ internal sealed class TokenSecurityOperationTransformer : IOpenApiOperationTrans
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(context);
+
         if (!IsTokenRead(context) || context.Document is null)
         {
             return Task.CompletedTask;
@@ -23,6 +24,7 @@ internal sealed class TokenSecurityOperationTransformer : IOpenApiOperationTrans
 
         OpenApiSecuritySchemeReference scheme = new(TokenSchemeDocumentTransformer.SchemeName, context.Document);
         operation.Security = [new OpenApiSecurityRequirement { [scheme] = [] }];
+
         return Task.CompletedTask;
     }
 

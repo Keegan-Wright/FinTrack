@@ -1,6 +1,5 @@
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Household;
-using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.SettleUp;
 using FinanceTracker.Domain.Sharing;
@@ -32,33 +31,41 @@ internal static class SettleUpReader
         List<HouseholdMember> members = await context.HouseholdMembers.OwnedBy(userId).AsNoTracking()
             .Where(static x => !x.IsSelf)
             .ToListAsync(cancellationToken);
+
         HashSet<Guid> linkedTo = await LinkedUsersAsync(context, userId, cancellationToken);
 
         // The other side, linked users' members who are the user
         List<HouseholdMember> theirMembersForMe = await context.HouseholdMembers.AsNoTracking()
             .Where(x => x.LinkedUserId == userId)
             .ToListAsync(cancellationToken);
+
         theirMembersForMe = theirMembersForMe.Where(x => linkedTo.Contains(x.UserId)).ToList();
 
         List<Guid> ownMemberIds = members.ConvertAll(static x => x.Id);
+
         Dictionary<Guid, List<SettleUpEntry>> own =
             await EntriesAsync(context, userId, ownMemberIds, timeZone, cancellationToken);
+
         Dictionary<Guid, List<SettlementPayment>> payments =
             await PaymentsAsync(context, userId, ownMemberIds, timeZone, today, cancellationToken);
 
         Dictionary<Guid, List<SettleUpEntry>> theirs = [];
+
         foreach (IGrouping<Guid, HouseholdMember> byOwner in theirMembersForMe.GroupBy(static x => x.UserId))
         {
             Dictionary<Guid, List<SettleUpEntry>> ofOwner = await EntriesAsync(context, byOwner.Key,
                 byOwner.Select(static x => x.Id).ToList(), timeZone, cancellationToken);
+
             theirs[byOwner.Key] = ofOwner.Values.SelectMany(static x => x).Select(static x => x.Mirrored()).ToList();
         }
 
         List<SettleUpPersonBook> people = [];
+
         foreach (HouseholdMember member in members)
         {
             bool linked = member.LinkedUserId is { } otherId && linkedTo.Contains(otherId);
             List<SettleUpEntry> entries = [.. own.GetValueOrDefault(member.Id, [])];
+
             if (linked)
             {
                 entries.AddRange(theirs.GetValueOrDefault(member.LinkedUserId!.Value, []));
@@ -72,13 +79,16 @@ internal static class SettleUpReader
         HashSet<Guid> covered = members.Where(x => x.LinkedUserId is { } id && linkedTo.Contains(id))
             .Select(static x => x.LinkedUserId!.Value)
             .ToHashSet();
+
         List<Guid> onlyTheirs = theirs.Keys.Where(x => !covered.Contains(x)).ToList();
+
         if (onlyTheirs.Count > 0)
         {
             Dictionary<Guid, string> names = (await context.Users.AsNoTracking()
                     .Where(x => onlyTheirs.Contains(x.Id))
                     .ToListAsync(cancellationToken))
                 .ToDictionary(static x => x.Id, PersonNames.Full);
+
             foreach (Guid otherId in onlyTheirs)
             {
                 people.Add(new SettleUpPersonBook(null, names.GetValueOrDefault(otherId, "Someone"), true,
@@ -102,6 +112,7 @@ internal static class SettleUpReader
             .Where(x => (x.FirstOfPair == userId || x.SecondOfPair == userId) &&
                         x.Status == UserLinkStatus.Accepted)
             .ToListAsync(cancellationToken);
+
         return links.Select(x => x.OtherThan(userId)).ToHashSet();
     }
 
@@ -119,12 +130,14 @@ internal static class SettleUpReader
     {
         Dictionary<Guid, List<SettleUpEntry>> entries = memberIds.ToDictionary(static x => x, static _ =>
             new List<SettleUpEntry>());
+
         if (memberIds.Count == 0)
         {
             return entries;
         }
 
         List<Guid> accountIds = await AccountsOutsideJointAsync(context, ownerId, cancellationToken);
+
         List<BankTransaction> shared = await context.BankTransactions.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId) && x.Splits.Any(s => s.HouseholdMemberId != null))
             .ToListAsync(cancellationToken);
@@ -132,6 +145,7 @@ internal static class SettleUpReader
         foreach (BankTransaction transaction in shared)
         {
             DateOnly day = transaction.OccurredAt.LocalDayIn(timeZone);
+
             foreach (TransactionSplit part in transaction.MembersParts())
             {
                 if (entries.TryGetValue(part.HouseholdMemberId!.Value, out List<SettleUpEntry>? ofMember))
@@ -145,11 +159,13 @@ internal static class SettleUpReader
         List<Settlement> settlements = await context.Settlements.OwnedBy(ownerId).AsNoTracking()
             .Where(x => memberIds.Contains(x.HouseholdMemberId))
             .ToListAsync(cancellationToken);
+
         foreach (Settlement settlement in settlements)
         {
             SettleUpEntryKind kind = settlement.Direction == SettlementDirection.TheyPaid
                 ? SettleUpEntryKind.TheyPaid
                 : SettleUpEntryKind.YouPaid;
+
             entries[settlement.HouseholdMemberId].Add(new SettleUpEntry(kind, settlement.Amount,
                 settlement.SettledOn, null, settlement.Note, settlement.TransactionId, settlement.Id, false,
                 settlement.Automatic));
@@ -208,9 +224,11 @@ internal static class SettleUpReader
         List<Guid?> settled = await context.Settlements.OwnedBy(userId)
             .Select(static x => x.TransactionId)
             .ToListAsync(cancellationToken);
+
         List<Guid?> moneyBack = await context.ExpectedMoney.OwnedBy(userId)
             .Select(static x => x.BackTransactionId)
             .ToListAsync(cancellationToken);
+
         List<Guid> dismissed = await context.DismissedSettlementPayments.OwnedBy(userId)
             .Select(static x => x.TransactionId)
             .ToListAsync(cancellationToken);
@@ -230,9 +248,11 @@ internal static class SettleUpReader
         List<Guid> own = await context.BankAccounts.OwnedBy(ownerId)
             .Select(static x => x.Id)
             .ToListAsync(cancellationToken);
+
         List<JointAccount> joint = await context.JointAccounts.AsNoTracking()
             .Where(x => own.Contains(x.ShownAccountId) || own.Contains(x.HiddenAccountId))
             .ToListAsync(cancellationToken);
+
         HashSet<Guid> inJoint = joint.SelectMany(static x => new[] { x.ShownAccountId, x.HiddenAccountId })
             .ToHashSet();
 
@@ -249,6 +269,7 @@ internal static class SettleUpReader
         SettlementDirection direction = transaction.Amount > 0
             ? SettlementDirection.TheyPaid
             : SettlementDirection.YouPaid;
+
         return new SettlementPayment(transaction.Id, Math.Abs(transaction.Amount),
             transaction.OccurredAt.LocalDayIn(timeZone), transaction.Description, direction);
     }

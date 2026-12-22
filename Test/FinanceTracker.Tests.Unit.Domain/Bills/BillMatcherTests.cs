@@ -37,6 +37,7 @@ public class BillMatcherTests
     {
         // Arrange
         Bill bill = Streaming();
+
         BankTransaction payment = Payment("CARD PAYMENT 1234", -10.99m, new DateTime(2026, 2, 10),
             new TransactionMetadata(null, null, "Netflix", null, null));
 
@@ -58,6 +59,7 @@ public class BillMatcherTests
     {
         // Arrange
         Bill bill = Streaming();
+
         BankTransaction payment = Payment(description, (decimal)amount, new DateTime(year, month, day),
             account: account == "acc-1" ? Account : Other);
 
@@ -73,6 +75,7 @@ public class BillMatcherTests
     {
         // Arrange
         Bill bill = Streaming();
+
         BankTransaction payment = Payment("BANK TRANSFER", -10.99m, new DateTime(2026, 2, 10),
             new TransactionMetadata(null, null, null, "Netflix", null));
 
@@ -106,6 +109,7 @@ public class BillMatcherTests
     {
         // Arrange
         TimeZoneInfo london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
         Bill bill = new(UserId, Account.Id, "Gym", "Gymco", BillFrequency.Monthly, 30m, new DateOnly(2026, 6, 1),
             BillSource.Manual);
 

@@ -1,0 +1,114 @@
+@* A grid row's actions. *@
+@using FinanceTracker.Client.Components.Assets
+@using FinanceTracker.Contracts.Transactions
+
+<MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
+         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+         AriaLabel="@($"Actions for {Transaction.Description}")">
+    @* Another person's transaction they haven't let the user change, so only its details *@
+    @if (!Transaction.IsReadOnly)
+    {
+        @* A split transaction's tags are its parts' *@
+        @if (Transaction.Splits.Count == 0)
+        {
+            <MenuAction Icon="@Icons.Material.Outlined.Sell"
+                        OnClick="@(() => Actions.AddClassificationsAsync(Transaction))">Add tags
+            </MenuAction>
+            @if (Transaction.CustomTags.Count > 0)
+            {
+                <MenuAction Icon="@Icons.Material.Outlined.LabelOff"
+                            OnClick="@(() => Actions.RemoveClassificationsAsync(Transaction))">
+                    Remove tags
+                </MenuAction>
+            }
+        }
+
+        <MenuAction Icon="@Icons.Material.Outlined.StickyNote2"
+                    OnClick="@(() => Actions.EditNoteAsync(Transaction))">
+            @NoteText.ActionLabel(Transaction.Note)
+        </MenuAction>
+        <MenuAction Icon="@Icons.Material.Outlined.CallSplit"
+                    Disabled="@Transaction.Pending"
+                    OnClick="@(() => Actions.SplitAsync(Transaction))">
+            @SplitText.ActionLabel(Transaction)
+        </MenuAction>
+        @if (Transaction.Splits.Count > 0)
+        {
+            <MenuAction Icon="@Icons.Material.Outlined.MergeType"
+                        OnClick="@(() => Actions.UnsplitAsync(Transaction))">Remove split
+            </MenuAction>
+        }
+
+        @foreach (TransferAction action in TransferText.Actions(Transaction.Transfer))
+        {
+            <MenuAction Icon="@TransferText.ActionIcon(action)"
+                        OnClick="@(() => Actions.DecideTransferAsync(Transaction, action))">
+                @TransferText.ActionLabel(action)
+            </MenuAction>
+        }
+
+        <MenuAction Icon="@Icons.Material.Outlined.EventRepeat"
+                    OnClick="@(() => Actions.PayBillAsync(Transaction))">Pays a bill
+        </MenuAction>
+        <MenuAction Icon="@Icons.Material.Outlined.CreditScore"
+                    OnClick="@(() => Actions.PayDebtAsync(Transaction))">Pays off a debt
+        </MenuAction>
+        <MenuAction Icon="@Icons.Material.Outlined.Home"
+                    OnClick="@(() => Actions.PayIntoAssetAsync(Transaction))">
+            @AssetText.ActionLabel(Transaction.Amount)
+        </MenuAction>
+        @if (InterestText.Offered(Transaction))
+        {
+            <MenuAction Icon="@Icons.Material.Outlined.Percent"
+                        OnClick="@(() => Actions.ChangeInterestAsync(Transaction))">
+                @InterestText.ActionLabel(Transaction)
+            </MenuAction>
+        }
+        @if (PurchaseDatesText.Offered(Transaction))
+        {
+            <MenuAction Icon="@Icons.Material.Outlined.AssignmentReturn"
+                        OnClick="@(() => Actions.ChangePurchaseDatesAsync(Transaction))">
+                @PurchaseDatesText.ActionLabel(Transaction)
+            </MenuAction>
+        }
+        @* Their rules run on any account they can change, a shared one too *@
+        <MenuAction Icon="@Icons.Material.Outlined.Rule"
+                    OnClick="@(() => Actions.CreateRuleFrom(Transaction))">
+            Create rule from this
+        </MenuAction>
+    }
+    @* Anyone who sees it sees its documents, only who can change it adds them *@
+    @if (DocumentText.Offered(Transaction))
+    {
+        <MenuAction Icon="@Icons.Material.Outlined.Description"
+                    OnClick="@(() => Actions.ShowDocumentsAsync(Transaction))">
+            @DocumentText.ActionLabel(Transaction)
+        </MenuAction>
+    }
+    @* The user's own expectation, so a transaction they can't change can have one *@
+    @if (Transaction.Amount < 0)
+    {
+        <MenuAction Icon="@Icons.Material.Outlined.CurrencyExchange"
+                    OnClick="@(() => Actions.ExpectMoneyBackAsync(Transaction))">
+            Expecting money back
+        </MenuAction>
+    }
+    <MenuAction Icon="@Icons.Material.Outlined.Info"
+                OnClick="@(() => Actions.ShowDetailsAsync(Transaction))">
+        Details and bank classifications
+    </MenuAction>
+</MudMenu>
+
+@code {
+
+    /// <summary>
+    /// The row's transaction.
+    /// </summary>
+    [Parameter] [EditorRequired] public required Transaction Transaction { get; set; }
+
+    /// <summary>
+    /// Does what the user picks, from the page.
+    /// </summary>
+    [CascadingParameter] private TransactionActions Actions { get; set; } = null!;
+
+}

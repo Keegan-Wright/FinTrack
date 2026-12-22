@@ -19,6 +19,7 @@ public class ChangeTaxYearAllowancesValidator : AbstractValidator<ChangeTaxYearA
     {
         RuleFor(x => x.IsaAllowance)
             .GreaterThanOrEqualTo(0).WithMessage("The ISA allowance must be 0 or more");
+
         RuleFor(x => x.SavingsAllowance)
             .GreaterThanOrEqualTo(0).WithMessage("The savings allowance must be 0 or more");
     }

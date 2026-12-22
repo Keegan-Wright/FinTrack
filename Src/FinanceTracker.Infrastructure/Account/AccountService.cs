@@ -119,6 +119,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
         BankAccount account = await context.BankAccounts
             .Where(x => x.UserId == UserId)
             .SingleOrNotFoundAsync(x => x.Id == accountId, "account", cancellationToken);
+
         account.ChooseSavings(request.IsSavings);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -134,6 +135,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
         BankAccount account = await context.BankAccounts
             .Where(x => x.UserId == UserId)
             .SingleOrNotFoundAsync(x => x.Id == accountId, "account", cancellationToken);
+
         account.ChooseIsa(request.IsIsa);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -169,10 +171,12 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
         }
 
         DateTime now = context.TimeProvider.GetUtcNow().UtcDateTime;
+
         foreach (int days in LookBackDays)
         {
             ILookup<Guid, BankTransaction> recent =
                 await TransactionsInViewAsync(context, view, now.AddDays(-days), cancellationToken);
+
             if (accounts.All(account => recent[account.Id].Count() >= count))
             {
                 return recent;
@@ -197,6 +201,7 @@ public class AccountService : ServiceBase<AccountService>, IAccountService
             .WhereEncryptedDayWithin(x => x.OccurredAt, from, null, context)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         return transactions.ToLookup(x => view.ShownAs(x.AccountId));
     }
 }

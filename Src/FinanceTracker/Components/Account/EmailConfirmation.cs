@@ -40,6 +40,7 @@ public sealed class EmailConfirmation : IEmailConfirmation
     public async Task<bool> SendAsync(FinanceTrackerUser user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
+
         if (!_mailSender.IsAvailable || string.IsNullOrWhiteSpace(user.Email)
                                      || await _userManager.IsEmailConfirmedAsync(user))
         {
@@ -47,6 +48,7 @@ public sealed class EmailConfirmation : IEmailConfirmation
         }
 
         string code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+
         Uri link = _accountUrls.Create(PagePath, new Dictionary<string, string?>
         {
             ["userId"] = user.Id.ToString(),
@@ -55,6 +57,7 @@ public sealed class EmailConfirmation : IEmailConfirmation
 
         // Straight to the mail server rather than through Identity's email sender, which can't be cancelled
         await _mailSender.SendAsync(await _accountEmails.ConfirmEmailAsync(user.Email, link), cancellationToken);
+
         return true;
     }
 }

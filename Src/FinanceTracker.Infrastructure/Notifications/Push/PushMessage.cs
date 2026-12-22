@@ -50,7 +50,8 @@ public sealed class PushMessage
 
         if (titleWithoutAmounts is null || showAmounts)
         {
-            return new PushMessage { Title = notification.Title, Body = notification.Message, Path = notification.Link };
+            return new PushMessage { Title = notification.Title, Body = notification.Message,
+                Path = notification.Link };
         }
 
         return new PushMessage { Title = titleWithoutAmounts, Body = AmountsHiddenBody, Path = notification.Link };

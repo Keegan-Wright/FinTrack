@@ -26,6 +26,7 @@ public class NotFoundTests : UiTestBase
 
         // Assert, at the address asked for
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("Page not found");
+
         using (Assert.Multiple())
         {
             await Assert.That(response?.Status).IsEqualTo(404);
@@ -96,6 +97,7 @@ public class NotFoundTests : UiTestBase
 
         // Assert
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToHaveTextAsync("Page not found");
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo(Missing);

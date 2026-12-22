@@ -19,6 +19,7 @@ public class RenamePlaceValidator : AbstractValidator<RenamePlace>
     public RenamePlaceValidator()
     {
         RuleFor(x => x.Place).Must(HasLetterOrDigit).WithMessage("Choose a place");
+
         RuleFor(x => x.Name).Must(HasLetterOrDigit).WithMessage("Enter a name with letters or numbers in")
             .MaximumLength(RenamePlace.MaxNameLength)
             .WithMessage($"Use {RenamePlace.MaxNameLength} characters or fewer");

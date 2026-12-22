@@ -36,8 +36,10 @@ public class SyncRefreshTests : UiTestBase
         // Arrange, a bank with an account and a payment the app hasn't seen yet
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
+
         ExternalOpenBankingAccount account = new ExternalOpenBankingAccountFaker().Generate();
         ExternalOpenBankingAccountTransaction payment = new ExternalOpenBankingAccountTransactionFaker().Generate();
         payment.Description = Synced;
@@ -57,6 +59,7 @@ public class SyncRefreshTests : UiTestBase
         {
             Timeout = (float)TestTimeouts.Job.TotalMilliseconds
         });
+
         await Assert.That(BrowserErrors).IsEmpty();
     }
 
@@ -66,8 +69,10 @@ public class SyncRefreshTests : UiTestBase
         // Arrange, the page live, through a connection the test can drop
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
+
         ExternalOpenBankingAccount account = new ExternalOpenBankingAccountFaker().Generate();
         ExternalOpenBankingAccountTransaction payment = new ExternalOpenBankingAccountTransactionFaker().Generate();
         payment.Description = Synced;
@@ -75,17 +80,21 @@ public class SyncRefreshTests : UiTestBase
 
         IPage page = await OpenAsync(ScreenSize.Desktop, user);
         IWebSocketRoute? hub = null;
+
         await page.RouteWebSocketAsync("**/hubs/sync**", socket =>
         {
             socket.ConnectToServer();
             hub = socket;
         });
+
         await GoToAsync(page, "/Transactions");
         await WaitUntilLoadedAsync(page);
+
         ILocator paused = page.GetByRole(AriaRole.Status).Filter(new LocatorFilterOptions
         {
             HasText = "Live updates paused"
         });
+
         // The layout connects once it's rendered in the browser
         using (CancellationTokenSource connecting = new(TestTimeouts.Wait))
         {
@@ -116,10 +125,12 @@ public class SyncRefreshTests : UiTestBase
         {
             Timeout = (float)(KeepTryingRetryPolicy.Longest + TestTimeouts.Wait).TotalMilliseconds
         };
+
         await Assertions.Expect(paused).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions
         {
             Timeout = backInTime.Timeout
         });
+
         await Assertions.Expect(page.GetByText(Synced).First).ToBeVisibleAsync(backInTime);
     }
 
@@ -130,6 +141,7 @@ public class SyncRefreshTests : UiTestBase
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
+
         while (await automation.GetLastSyncTimeAsync(timeout.Token) is null)
         {
             await Task.Delay(250, timeout.Token);

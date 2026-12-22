@@ -46,6 +46,7 @@ public class TaxYearServiceTests : InfrastructureTestBase
             ]))
             .Do(s => s.TransactionScenario.WithTransaction("bonus", "saver",
                 Details("CREDIT", 7.66m, new DateTime(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc))));
+
         await Accounts(Username).ChangeIsaAsync(Scenario.AccountMappings["isa"], new ChangeAccountIsa { IsIsa = true },
             CancellationToken);
     }
@@ -113,6 +114,7 @@ public class TaxYearServiceTests : InfrastructureTestBase
         // Act
         Transaction bonus = await Transactions(Username).ChangeInterestAsync(Scenario.TransactionMappings["bonus"],
             new ChangeTransactionInterest { IsInterest = true }, CancellationToken);
+
         TaxYearSummary year = await TaxYears(Username).GetTaxYearAsync(null, CancellationToken);
 
         // Assert
@@ -129,6 +131,7 @@ public class TaxYearServiceTests : InfrastructureTestBase
         // Act
         await Accounts(Username).ChangeIsaAsync(Scenario.AccountMappings["isa"],
             new ChangeAccountIsa { IsIsa = false }, CancellationToken);
+
         TaxYearSummary year = await TaxYears(Username).GetTaxYearAsync(null, CancellationToken);
 
         // Assert
@@ -146,6 +149,7 @@ public class TaxYearServiceTests : InfrastructureTestBase
         // Act
         TaxYearSummary changed = await TaxYears(Username).ChangeAllowancesAsync(
             new ChangeTaxYearAllowances { IsaAllowance = 25_000m, SavingsAllowance = 500m }, null, CancellationToken);
+
         TaxYearSummary again = await TaxYears(Username).GetTaxYearAsync(2025, CancellationToken);
 
         // Assert
@@ -164,6 +168,7 @@ public class TaxYearServiceTests : InfrastructureTestBase
         // Act
         await TaxYears(Username).ChangeAllowancesAsync(
             new ChangeTaxYearAllowances { IsaAllowance = 25_000m, SavingsAllowance = 500m }, null, CancellationToken);
+
         TaxYearSummary changed = await TaxYears(Username).ChangeAllowancesAsync(
             new ChangeTaxYearAllowances { IsaAllowance = 20_000m, SavingsAllowance = 0m }, null, CancellationToken);
 

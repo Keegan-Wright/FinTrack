@@ -38,7 +38,8 @@
                     <MudTextField T="string" @bind-Value="_model.Password" Label="Your password"
                                   InputType="InputType.Password" For="@(() => _model.Password)"
                                   HelperText="To check it's you" Required="true" RequiredError="Enter your password"
-                                  UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "current-password" })"/>
+                                  UserAttributes="@(new Dictionary<string, object?>
+                                      { ["autocomplete"] = "current-password" })"/>
                 }
             </div>
         </MudForm>
@@ -68,6 +69,7 @@
     private async Task<CreateToken?> BuildResponseModel()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

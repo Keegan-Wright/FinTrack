@@ -1,0 +1,187 @@
+@page "/Accounts"
+@* Each connected account with its balance and newest transactions (IAccountService), grouped by bank. A bank's
+   accounts can be closed, and stay closed while the user moves around the app. *@
+@using System.Globalization
+@using FinanceTracker.Client.Components.Accounts
+@using FinanceTracker.Contracts.Account
+@using FinanceTracker.Contracts.Money
+@using FinanceTracker.Contracts.NetWorth
+@using Microsoft.AspNetCore.Authorization
+@inherits PageComponent
+
+@attribute [Authorize]
+@inject IAccountService AccountService
+@inject INetWorthService NetWorthService
+@inject TimeProvider TimeProvider
+
+<PageTitle>FinTrack - Accounts</PageTitle>
+<PageHeader Title="Accounts" Subtitle="@Subtitle">
+    <Actions>
+        <HouseholdViewSwitch/>
+        <MudButton Href="ProviderSetup" Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.Add">Connect a bank
+        </MudButton>
+    </Actions>
+</PageHeader>
+
+@if (Accounts is { Count: 0 })
+{
+    <Section>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            No accounts yet. Connect a bank and they'll show up here after the first sync.
+        </MudText>
+    </Section>
+}
+else
+{
+    <div class="ft-stack">
+        @foreach (ProviderGroup group in Groups)
+        {
+            <ProviderAccounts @key="group.Name" Name="@group.Name" Logo="@group.Logo" Accounts="@group.Accounts"
+                              HistoryOf="@HistoryOf" Expanded="@IsExpanded(group.Name)"
+                              ExpandedChanged="@(expanded => SetExpanded(group.Name, expanded))"/>
+        }
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// The user's accounts, loaded once, see <see cref="PageComponent.LoadOnceAsync{T}"/>.
+    /// </summary>
+    [PersistentState]
+    public List<AccountAndTransactions>? Accounts { get; set; }
+
+    /// <summary>
+    /// How many accounts and their total.
+    /// </summary>
+    private string Subtitle
+    {
+        get
+        {
+            if (Accounts is null or { Count: 0 })
+            {
+                return "Your connected accounts";
+            }
+
+            string word = Accounts.Count == 1 ? "account" : "accounts";
+            string total = AccountTotals.Text(Accounts);
+
+            return $"{Accounts.Count} {word} · {total} in total";
+        }
+    }
+
+    /// <summary>
+    /// Each account's closing balances over the last 90 days, loaded once.
+    /// </summary>
+    [PersistentState]
+    public List<AccountBalanceHistory>? Histories { get; set; }
+
+    /// <summary>
+    /// The shared UI state, which keeps which banks are folded.
+    /// </summary>
+    [CascadingParameter] private ApplicationState AppState { get; set; } = null!;
+
+    private Dictionary<Guid, IReadOnlyList<BalancePoint>> _historyByAccount = [];
+
+    /// <summary>
+    /// The accounts by bank, the banks with the most in them first and each bank's accounts the same way.
+    /// </summary>
+    private List<ProviderGroup> Groups => (Accounts ?? [])
+        .GroupBy(static x => x.ProviderName, StringComparer.Ordinal)
+        .Select(static x => new ProviderGroup(x.Key, x.First().Logo,
+            x.OrderByDescending(static y => y.AccountBalance).ToList()))
+        .OrderByDescending(static x => x.Accounts
+            .Where(static y => AppCurrency.IsApps(y.Currency, CultureInfo.CurrentCulture))
+            .Sum(static y => y.AccountBalance))
+        .ToList();
+
+    /// <summary>
+    /// Whether a bank's accounts show.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private bool IsExpanded(string provider) => !AppState.CollapsedProviders.Contains(provider);
+
+    /// <summary>
+    /// Shows or folds a bank's accounts.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    /// <param name="expanded">Whether they show.</param>
+    private void SetExpanded(string provider, bool expanded)
+    {
+        if (expanded)
+        {
+            AppState.CollapsedProviders.Remove(provider);
+
+            return;
+        }
+
+        AppState.CollapsedProviders.Add(provider);
+    }
+
+    private List<AccountBalanceHistory>? _historiesFrom;
+
+    /// <inheritdoc/>
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Accounts = await LoadOnceAsync(Accounts, "Loading your accounts", LoadAccountsAsync);
+        Histories = await LoadOnceAsync(Histories, "Loading your accounts", LoadHistoriesAsync);
+    }
+
+    /// <summary>
+    /// The balances, latest transactions and charts again, with what the sync brought in.
+    /// </summary>
+    protected override async Task OnSyncedAsync()
+    {
+        Accounts = await LoadAccountsAsync(PageCancellation);
+        Histories = await LoadHistoriesAsync(PageCancellation);
+        IndexHistories();
+    }
+
+    /// <summary>
+    /// Loads the accounts, each with its newest transactions.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<List<AccountAndTransactions>> LoadAccountsAsync(CancellationToken cancellationToken) =>
+        AccountService.GetAccountsAndMostRecentTransactionsAsync(5, cancellationToken)
+            .ToListAsync(cancellationToken).AsTask();
+
+    /// <summary>
+    /// Loads each account's balance history.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private Task<List<AccountBalanceHistory>> LoadHistoriesAsync(CancellationToken cancellationToken) =>
+        NetWorthService.GetBalanceHistoriesAsync(
+                DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime).AddDays(-90), cancellationToken)
+            .ToListAsync(cancellationToken).AsTask();
+
+    /// <summary>
+    /// Looked up by account once per load, and the same lists kept so the charts only redraw when they change.
+    /// </summary>
+    protected override void OnParametersSet() => IndexHistories();
+
+    /// <summary>
+    /// Indexes the histories by account, once each time they load.
+    /// </summary>
+    private void IndexHistories()
+    {
+        if (Histories is null || ReferenceEquals(Histories, _historiesFrom))
+        {
+            return;
+        }
+
+        _historiesFrom = Histories;
+
+        _historyByAccount = Histories.ToDictionary(static x => x.AccountId,
+            static x => (IReadOnlyList<BalancePoint>)x.Points);
+    }
+
+    /// <summary>
+    /// An account's balance history, null when it has none.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    private IReadOnlyList<BalancePoint>? HistoryOf(AccountAndTransactions account) =>
+        _historyByAccount.GetValueOrDefault(account.AccountId);
+
+}

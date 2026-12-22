@@ -93,6 +93,7 @@ public class SettleUpBookTests
             Entry(SettleUpEntryKind.TheyPaid, 20m, Day.AddDays(2)),
             Entry(SettleUpEntryKind.YouShared, 30m, Day.AddDays(9))
         ];
+
         SettlementPayment before = Payment(10m, Day.AddDays(5), SettlementDirection.TheyPaid);
         SettlementPayment after = Payment(10m, Day.AddDays(9), SettlementDirection.TheyPaid);
 

@@ -101,6 +101,7 @@ public abstract class IntegrationTestBase
     {
         ApiSession session = new(user.Client);
         _apiSessions.Add(session);
+
         return session;
     }
 
@@ -117,8 +118,10 @@ public abstract class IntegrationTestBase
 
         FinTrackClient client = CreateClient();
         SetClock(client, user.ClockOffset);
+
         HttpResponseMessage response =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         if (response.StatusCode != HttpStatusCode.Redirect)
         {
             throw new InvalidOperationException($"Signing {user.Username} back in returned {response.StatusCode}");
@@ -142,6 +145,7 @@ public abstract class IntegrationTestBase
         at ??= DefaultClock;
         FinTrackClient client = CreateClient();
         TimeSpan offset = TimeSpan.Zero;
+
         if (at is { } moment)
         {
             offset = TimeSpan.FromSeconds(Math.Round((moment - DateTimeOffset.UtcNow).TotalSeconds));
@@ -151,17 +155,21 @@ public abstract class IntegrationTestBase
         HttpResponseMessage response =
             await client.RegisterAsync(username, SignedInUser.DefaultPassword, firstName, lastName,
                 CancellationToken);
+
         if (response.StatusCode != HttpStatusCode.Redirect)
         {
             throw new InvalidOperationException(
-                $"Registering {username} returned {response.StatusCode}: {await response.Content.ReadAsStringAsync(CancellationToken)}");
+                $"Registering {username} returned {response.StatusCode}: " +
+                $"{await response.Content.ReadAsStringAsync(CancellationToken)}");
         }
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Guid userId = await context.Users.Where(x => x.UserName == username).Select(x => x.Id)
             .SingleAsync(CancellationToken);
 
         Scenario.UserMappings[username] = userId;
+
         if (confirmEmail)
         {
             await context.Users.Where(x => x.Id == userId)

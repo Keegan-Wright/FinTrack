@@ -24,7 +24,7 @@ namespace FinanceTracker.Infrastructure.OpenBanking;
 /// <inheritdoc cref="IOpenBankingService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IOpenBankingService>]
-public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingService
+public partial class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingService
 {
     /// <summary>
     /// How long consent lasts.
@@ -114,6 +114,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     {
         List<OpenBankingProvider> providers = [];
         List<HttpRequestException> failures = [];
+
         foreach (BankAggregator kind in _bankAggregators.Configured)
         {
             try
@@ -136,6 +137,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         }
 
         foreach (OpenBankingProvider provider in providers.OrderByDescending(static x => x.StandsForAnyBank)
+
                      .ThenBy(static x => x.DisplayName)
                      .ThenBy(static x => x.Aggregator))
         {
@@ -201,6 +203,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
 
         // What happened to each, logged once saved
         List<(Guid Id, string Action)> connected = [];
+
         await using (FinanceTrackerContext context =
                      await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
         {
@@ -212,12 +215,14 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                     externalConnection, cancellationToken);
 
                 DateTime consentExpiresAt = ConsentExpiresAt(externalConnection);
+
                 if (connection is null)
                 {
                     connection = new BankConnection(UserId, externalConnection.ProviderId,
                         externalConnection.DisplayName, addVendor.AccessCode, scopes,
                         await aggregator.GetLogoAsync(externalConnection.LogoUri, cancellationToken),
                         _timeProvider.UtcNow, consentExpiresAt, aggregator.Kind);
+
                     context.BankConnections.Add(connection);
                     connected.Add((connection.Id, "connected"));
                 }
@@ -227,6 +232,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
                     // through another aggregator authorises it there too
                     connection.Authorise(aggregator.Kind, externalConnection.ProviderId, addVendor.AccessCode,
                         scopes, _timeProvider.UtcNow, consentExpiresAt);
+
                     connected.Add((connection.Id, "reconnected"));
                 }
 
@@ -267,6 +273,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             await RecurringPaymentsUpdatedAtAsync(context, connections, cancellationToken);
 
         DateTime now = _timeProvider.UtcNow;
+
         foreach (BankConnection connection in connections.OrderBy(static x => x.Name))
         {
             yield return new BankConnectionSummary
@@ -369,11 +376,13 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
             .SingleOrNotFoundAsync(x => x.Id == connectionId, "connection", cancellationToken);
 
         BankAggregator kind = aggregator.ToDomain();
+
         BankAuthorisation authorisation = connection.AuthorisationThrough(kind)
                                           ?? throw new NotFoundException(
                                               $"No authorisation through {kind} the user can see was found.");
 
         string state = NewState();
+
         string url = await _bankAggregators.For(kind)
             .GetRenewalUrlAsync(authorisation.RefreshTokenForRenewal(), state, cancellationToken);
 
@@ -456,6 +465,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         CancellationToken cancellationToken)
     {
         List<OpenBankingAggregator> notStopped = [];
+
         foreach (BankAuthorisation authorisation in connection.Authorisations)
         {
             if (!await TryRevokeAsync(connection, authorisation, cancellationToken))
@@ -486,11 +496,13 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
         {
             await _bankAggregators.For(authorisation.Aggregator)
                 .RevokeAsync(authorisation.RefreshTokenForRenewal(), cancellationToken);
+
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logger.LogConnectionRevokeFailed(ex, authorisation.Aggregator.ToString(), connection.Id, UserId);
+
             return false;
         }
     }
@@ -511,7 +523,9 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
 
         await RunRemovalStepAsync("Sync bills", () => _billSyncService.SyncAsync(cancellationToken),
             cancellationToken);
+
         await RunRemovalStepAsync("Sync pay", () => _paySyncService.SyncAsync(cancellationToken), cancellationToken);
+
         await RunRemovalStepAsync("Refresh payday allocation",
             () => _paydayAllocationSyncService.RefreshAsync(cancellationToken), cancellationToken);
     }
@@ -581,6 +595,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
     private DateTime ConsentExpiresAt(AggregatorConnection externalConnection)
     {
         DateTime reported = externalConnection.ConsentExpiresAt;
+
         if (reported > _timeProvider.UtcNow)
         {
             return reported;
@@ -634,6 +649,7 @@ public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingS
 
         bool theirs = await context.BankConnections.OwnedBy(UserId)
             .AnyAsync(x => x.Id == connectionId, cancellationToken);
+
         if (!theirs)
         {
             throw new NotFoundException("No connection the user can see or change was found.");

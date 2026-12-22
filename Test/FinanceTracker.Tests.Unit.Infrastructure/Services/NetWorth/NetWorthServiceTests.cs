@@ -1,7 +1,7 @@
 using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Domain.Assets;
-using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Common;
+using FinanceTracker.Domain.Debts;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Balances;
@@ -30,6 +30,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username);
+
         await AddBalancesAsync("current",
             (new DateOnly(2025, 12, 31), 1000m, false),
             (new DateOnly(2026, 2, 28), 1500m, true),
@@ -54,6 +55,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username);
+
         await AddBalancesAsync("current", (new DateOnly(2026, 3, 9), 900m, true),
             (new DateOnly(2026, 3, 10), 1000m, false));
 
@@ -65,6 +67,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
         {
             await Assert.That(history.Points.Select(static x => x.IsDerived)).IsEquivalentTo([true, false],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(history.ChangeThisMonth).IsNull();
         }
     }
@@ -93,6 +96,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
         await SeedAccountsAsync(Username)
             .Do(s => s.DebtScenario.WithDebt("loan", Username, userId =>
                 new Debt(userId, "Car loan", null, 900m, new DateOnly(2026, 1, 1), 0m, 100m)));
+
         await AddBalancesAsync("current", (new DateOnly(2026, 3, 10), 500m, false));
         await AddBalancesAsync("card", (new DateOnly(2026, 3, 10), -40m, false));
 
@@ -113,9 +117,11 @@ public class NetWorthServiceTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         await SeedAccountsAsync(Username)
             .Do(s => s.BankAccountScenario.WithAccount("euros", "bank", (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "acc-euros", "TRANSACTION", "Euros", "EUR")));
+
         await AddBalancesAsync("current", (new DateOnly(2026, 3, 10), 500m, false));
         await AddBalancesAsync("euros", (new DateOnly(2026, 3, 10), 300m, false));
 
@@ -126,6 +132,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
         using (Assert.Multiple())
         {
             await Assert.That(history.Breakdown.Select(static x => x.Name)).IsEquivalentTo(["Current"]);
+
             await Assert.That(history.InOtherCurrencies.Select(static x => (x.Name, x.Amount, x.Currency)))
                 .IsEquivalentTo([("Euros", 300m, (string?)"EUR")]);
         }
@@ -171,9 +178,12 @@ public class NetWorthServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username);
+
         await AddBalancesAsync("current", (new DateOnly(2026, 3, 1), 1000m, false),
             (new DateOnly(2026, 3, 10), 1200m, false));
-        await AddAssetAsync(Username, "Home", (new DateOnly(2026, 3, 5), 50_000m), (new DateOnly(2026, 3, 12), 51_000m));
+
+        await AddAssetAsync(Username, "Home", (new DateOnly(2026, 3, 5), 50_000m),
+            (new DateOnly(2026, 3, 12), 51_000m));
 
         // Act
         NetWorthHistory history = await BuildSubject(Username).GetNetWorthAsync(null, CancellationToken);
@@ -187,7 +197,9 @@ public class NetWorthServiceTests : InfrastructureTestBase
                     (new DateOnly(2026, 3, 10), 51_200m, 51_200m), (new DateOnly(2026, 3, 12), 52_200m, 52_200m)
                 ],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(history.ChangeThisMonth).IsNull();
+
             await Assert.That(history.Breakdown.Select(static x => (x.Name, x.Kind, x.Amount))).Contains(
                 ("Home", NetWorthItemKind.Asset, 51_000m));
         }
@@ -232,6 +244,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountsAsync(Username);
+
         await AddBalancesAsync("current", (new DateOnly(2026, 3, 1), 10m, true),
             (new DateOnly(2026, 3, 9), 90m, false), (new DateOnly(2026, 3, 10), 100m, false));
 
@@ -242,9 +255,11 @@ public class NetWorthServiceTests : InfrastructureTestBase
 
         // Assert
         AccountBalanceHistory current = histories.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(current.AccountId).IsEqualTo(Scenario.AccountMappings["current"]);
+
             await Assert.That(current.Points.Select(static x => x.Amount)).IsEquivalentTo([90m, 100m],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -476,9 +491,11 @@ public class NetWorthServiceTests : InfrastructureTestBase
         foreach ((DateOnly day, decimal current, bool derived) in days)
         {
             BalanceSnapshotSource source = derived ? BalanceSnapshotSource.Derived : BalanceSnapshotSource.Synced;
+
             BalanceSnapshot balance = new(account.UserId, accountId, day,
                 new AccountBalance(current, current, day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)), source,
                 isStale: false);
+
             context.BalanceSnapshots.Add(balance);
 
             if (context.NetWorthSnapshots.Local.All(x => x.Date != day) &&
@@ -503,6 +520,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
         BalanceSnapshot balance = new(account.UserId, accountId, day,
             new AccountBalance(current, current, day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)),
             BalanceSnapshotSource.Synced, isStale: false);
+
         context.BalanceSnapshots.Add(balance);
         context.NetWorthSnapshots.Add(new DomainNetWorthSnapshot(account.UserId, day, [balance], owed));
 
@@ -515,6 +533,7 @@ public class NetWorthServiceTests : InfrastructureTestBase
     private Debt OwnedBy(Debt debt, string householdMemberName)
     {
         debt.BelongTo(Scenario.HouseholdMemberMappings[householdMemberName]);
+
         return debt;
     }
 
@@ -537,8 +556,10 @@ public class NetWorthServiceTests : InfrastructureTestBase
     private async Task AddAssetAsync(string username, string name, params (DateOnly On, decimal Value)[] values)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         Asset asset = new(Scenario.UserMappings[username], name, AssetKind.Property, values[0].Value, values[0].On,
             remindEveryMonths: null);
+
         foreach ((DateOnly on, decimal value) in values.Skip(1))
         {
             asset.SetValue(on, value);

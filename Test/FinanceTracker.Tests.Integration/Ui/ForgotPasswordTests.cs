@@ -21,6 +21,7 @@ public partial class ForgotPasswordTests : UiTestBase
     {
         // Arrange
         string email = $"{UniqueName()}@fintrack.test";
+
         if (hasAnAccount)
         {
             SignedInUser user = await RegisterUserAsync();
@@ -38,6 +39,7 @@ public partial class ForgotPasswordTests : UiTestBase
         // Assert
         ILocator heading = page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 });
         await Assertions.Expect(heading).ToHaveTextAsync("Check your email");
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/Account/ForgotPasswordConfirmation");
@@ -61,20 +63,24 @@ public partial class ForgotPasswordTests : UiTestBase
         // Act
         CaughtMail mail = (await App.Mail.WaitForAsync(email, AccountEmails.ResetPasswordSubject, CancellationToken))
             .Single();
+
         string link = ResetLink().Match(mail.Text).Groups["link"].Value;
 
         await page.GotoAsync(link);
         await page.GetByLabel("New password", new PageGetByLabelOptions { Exact = true }).FillAsync(newPassword);
         await page.GetByLabel("Confirm new password").FillAsync(newPassword);
         await Button(page, "Reset password").ClickAsync();
+
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("Password reset");
 
         await page.GotoAsync("/Account/Login");
         await page.GetByLabel("Username").FillAsync(user.Username);
         await page.GetByLabel("Password", new PageGetByLabelOptions { Exact = true }).FillAsync(newPassword);
+
         await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Sign in", Exact = true })
             .ClickAsync();
+
         await WaitUntilInteractiveAsync(page);
 
         // Assert
@@ -91,6 +97,7 @@ public partial class ForgotPasswordTests : UiTestBase
         // Arrange, as one made by signing in through the identity provider, whose password is the provider's
         SignedInUser user = await RegisterUserAsync();
         string email = $"{user.Username}@fintrack.test";
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Users.Where(x => x.Id == user.UserId)
@@ -103,6 +110,7 @@ public partial class ForgotPasswordTests : UiTestBase
         // Act
         await page.GetByLabel("Email").FillAsync(email);
         await Button(page, "Send reset link").ClickAsync();
+
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("Check your email");
 

@@ -13,6 +13,7 @@ public class MoneyOwedToolsTests : AiToolTestBase
     public MoneyOwedToolsTests()
     {
         Services.AddSingleton(_moneyOwedService);
+
         _moneyOwedService.GetOwedAsync(Arg.Any<CancellationToken>()).Returns(new[]
         {
             Owed("CONCERT TICKETS", 30m, from: "A friend", isLate: true),
@@ -32,9 +33,11 @@ public class MoneyOwedToolsTests : AiToolTestBase
         {
             await Assert.That(owed.GetProperty("stillToCome").GetDecimal()).IsEqualTo(42m);
             await Assert.That(owed.GetProperty("late").GetInt32()).IsEqualTo(1);
+
             await Assert.That(owed.GetProperty("owed").EnumerateArray()
                     .Select(static x => x.GetProperty("payment").GetString()!))
                 .IsEquivalentTo(["CONCERT TICKETS", "TRAIN FARE"]);
+
             await Assert.That(owed.GetProperty("link").GetString()).IsEqualTo("/Owed");
         }
     }
@@ -47,6 +50,7 @@ public class MoneyOwedToolsTests : AiToolTestBase
 
         // Assert
         JsonElement back = owed.GetProperty("owed")[2];
+
         using (Assert.Multiple())
         {
             await Assert.That(back.GetProperty("backOn").GetString()).IsEqualTo("2026-06-01");

@@ -56,6 +56,7 @@ public sealed class TokensService : ITokensService
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
         await using FinanceTrackerContext context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+
         List<PersonalAccessToken> tokens = await context.PersonalAccessTokens.AsNoTracking()
             .Where(x => x.UserId == user.Id && x.RevokedAt == null)
             .OrderByDescending(static x => x.Created)
@@ -77,6 +78,7 @@ public sealed class TokensService : ITokensService
 
         bool confirmed = confirmation == TokenConfirmation.SingleSignOn &&
                          await _singleSignOnConfirmation.IsConfirmedAsync(user);
+
         return new TokensOverview { Confirmation = confirmation, Confirmed = confirmed, Tokens = summaries };
     }
 
@@ -86,12 +88,14 @@ public sealed class TokensService : ITokensService
         ArgumentNullException.ThrowIfNull(request);
         FinanceTrackerUser user = await UserAsync();
         TokenConfirmation? confirmation = await ConfirmationForAsync(user);
+
         if (confirmation is null)
         {
             return null;
         }
 
         string? refusal = await RefusalAsync(user, confirmation.Value, request.Password);
+
         if (refusal is not null)
         {
             return new TokenCreationRefused([refusal]);
@@ -99,6 +103,7 @@ public sealed class TokensService : ITokensService
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
         IssuedToken issued = PersonalAccessTokenFormat.Issue();
+
         PersonalAccessToken token = new(user.Id, request.Name, issued.LookupId, issued.SecretHash,
             ExpiresAt(request.Expiry, now), ScopeFor(request));
 
@@ -110,6 +115,7 @@ public sealed class TokensService : ITokensService
 
         _logger.LogTokenCreated(user.Id, token.Id);
         await _securityEmails.TokenCreatedAsync(user, token.Name);
+
         return new TokenCreated(issued.Token);
     }
 
@@ -118,8 +124,10 @@ public sealed class TokensService : ITokensService
     {
         FinanceTrackerUser user = await UserAsync();
         await using FinanceTrackerContext context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+
         PersonalAccessToken? token = await context.PersonalAccessTokens
             .SingleOrDefaultAsync(x => x.Id == id && x.UserId == user.Id && x.RevokedAt == null, cancellationToken);
+
         if (token is null)
         {
             return false;
@@ -129,6 +137,7 @@ public sealed class TokensService : ITokensService
         await context.SaveChangesAsync(cancellationToken);
         _logger.LogTokenRevoked(user.Id, token.Id);
         await _securityEmails.TokenRevokedAsync(user, token.Name);
+
         return true;
     }
 
@@ -139,9 +148,11 @@ public sealed class TokensService : ITokensService
     private static TokenScope ScopeFor(CreateToken request)
     {
 #if FINTRACK_AI
+
         return request.ForAiClients ? TokenScope.Ai : TokenScope.Read;
 #else
         ArgumentNullException.ThrowIfNull(request);
+
         return TokenScope.Read;
 #endif
     }

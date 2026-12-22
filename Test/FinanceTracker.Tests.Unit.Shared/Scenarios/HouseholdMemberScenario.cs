@@ -30,6 +30,7 @@ public sealed class HouseholdMemberScenario : ScenarioBuilder
         HouseholdMember householdMember = create?.Invoke(userId) ?? new HouseholdMemberFaker(userId).Generate();
 
         Scenario.HouseholdMemberMappings.Add(householdMemberName, householdMember.Id);
+
         return PersistAsync(context => context.HouseholdMembers.Add(householdMember));
     }
 
@@ -43,12 +44,14 @@ public sealed class HouseholdMemberScenario : ScenarioBuilder
     public Task<TestingScenario> WithSelf(string householdMemberName, string username, decimal? ownIncome = null)
     {
         HouseholdMember self = HouseholdMember.ForSelf(Scenario.UserMappings[username], "Alex", "Example");
+
         if (ownIncome is { } income)
         {
             self.ChooseOwnIncome(income, followsPay: false);
         }
 
         Scenario.HouseholdMemberMappings.Add(householdMemberName, self.Id);
+
         return PersistAsync(context => context.HouseholdMembers.Add(self));
     }
 
@@ -78,6 +81,7 @@ public sealed class HouseholdMemberScenario : ScenarioBuilder
     private Task<HouseholdMember> LoadAsync(FinanceTrackerContext context, string householdMemberName)
     {
         Guid householdMemberId = Scenario.HouseholdMemberMappings[householdMemberName];
+
         return context.HouseholdMembers.SingleAsync(x => x.Id == householdMemberId, Scenario.CancellationToken);
     }
 }

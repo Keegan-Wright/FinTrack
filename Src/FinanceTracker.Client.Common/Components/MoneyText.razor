@@ -1,6 +1,7 @@
 @* An amount of money in tabular figures, so amounts line up. With Signed set money in shows green and money out
    red, in the MoneyColours the charts and PDFs use. *@
-<MudText Typo="Typo" Color="@ResolvedColor" Inline="Inline" Class="@CssClass">@CurrencyFormatter.Format(Value, Currency)</MudText>
+<MudText Typo="Typo" Color="@ResolvedColor" Inline="Inline" Class="@CssClass">@CurrencyFormatter.Format(Value,
+         Currency)</MudText>
 
 @code {
 
@@ -68,6 +69,7 @@
         get
         {
             string?[] classes = ["ft-money", SignClass, Class];
+
             return string.Join(" ", classes.Where(static x => x is not null));
         }
     }

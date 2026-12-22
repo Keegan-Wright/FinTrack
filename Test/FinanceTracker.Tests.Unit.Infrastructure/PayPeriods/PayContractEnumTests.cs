@@ -14,6 +14,7 @@ public class PayContractEnumTests : UnitTestBase
         {
             await Assert.That(Enum.GetNames<Contracts.PayPeriods.PayDayKind>())
                 .IsEquivalentTo(Enum.GetNames<Domain.PayPeriods.PayDayRule>());
+
             await Assert.That(Enum.GetValues<Contracts.PayPeriods.PayDayKind>().Select(static x => (int)x))
                 .IsEquivalentTo(Enum.GetValues<Domain.PayPeriods.PayDayRule>().Select(static x => (int)x));
         }

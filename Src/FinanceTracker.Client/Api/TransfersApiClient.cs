@@ -28,7 +28,9 @@ public sealed class TransfersApiClient : ITransfersService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Transfers}/review/count", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<int>(cancellationToken);
     }
 
@@ -56,6 +58,7 @@ public sealed class TransfersApiClient : ITransfersService
         using HttpRequestMessage request = new(method, path);
         using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<Transaction>>(cancellationToken);
     }
 }

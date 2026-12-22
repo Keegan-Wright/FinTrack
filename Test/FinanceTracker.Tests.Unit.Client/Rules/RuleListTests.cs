@@ -25,6 +25,7 @@ public class RuleListTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll(".ft-rule__name").Select(static x => x.TextContent))
                 .IsEquivalentTo(["First", "Second", "Third"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(cut.FindAll(".ft-rule__position").Select(static x => x.TextContent))
                 .IsEquivalentTo(["1", "2", "3"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }

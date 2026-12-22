@@ -34,6 +34,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
 
         // Assert
         SavePaydayAllocation source = (SavePaydayAllocation)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(source.AccountId).IsEqualTo(YourPaydayAllocations.SaverId);
@@ -56,6 +57,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         // Assert
         IReadOnlyList<string> offered = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         await Assert.That(offered).IsEquivalentTo(["Current account"]);
     }
 
@@ -98,8 +100,10 @@ public class AllocationSourceDialogTests : ComponentTestBase
     private async Task ChooseAsync(string label, string item)
     {
         await OpenSelectAsync(label);
+
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

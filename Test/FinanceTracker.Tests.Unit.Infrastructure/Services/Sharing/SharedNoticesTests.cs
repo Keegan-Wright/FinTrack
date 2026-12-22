@@ -61,10 +61,12 @@ public class SharedNoticesTests : InfrastructureTestBase
         InviteOutcome sent = await Sharing(Sam).InviteAsync(new InviteToShare { Who = Alex }, CancellationToken);
         await Sharing(Alex).AcceptAsync(sent.Link!.Id, CancellationToken);
         _linkId = sent.Link.Id;
+
         await Sharing(Sam).ChangeAccountSharesAsync(_linkId, new ChangeAccountShares
         {
             Accounts = [new AccountShareChoice { AccountId = Account("sam-joint"), Mode = ShareMode.ReadOnly }]
         }, CancellationToken);
+
         _raised.Clear();
     }
 
@@ -76,6 +78,7 @@ public class SharedNoticesTests : InfrastructureTestBase
     {
         // Arrange
         DateOnly tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+
         await Scenario.Do(s => s.BillScenario.WithBill("rent", Sam, "sam-joint", (userId, accountId) =>
             new Bill(userId, accountId, "Rent", "LANDLORD", BillFrequency.Monthly, 800m, tomorrow,
                 BillSource.Manual)));
@@ -99,8 +102,10 @@ public class SharedNoticesTests : InfrastructureTestBase
         // Arrange, due a week ago, from Sam's Current, which Alex can't see
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(40);
         DateOnly due = today.AddDays(-7);
+
         await Scenario.Do(s => s.BillScenario.WithBill("rent", Sam, "sam-current", (userId, accountId) =>
             new Bill(userId, accountId, "Rent", "LANDLORD", BillFrequency.Monthly, 800m, due, BillSource.Manual)));
+
         if (paid)
         {
             await Scenario.Do(s => s.TransactionScenario.WithTransaction("payment", "sam-current",
@@ -118,6 +123,7 @@ public class SharedNoticesTests : InfrastructureTestBase
                 }
             ]
         }, CancellationToken);
+
         _raised.Clear();
 
         // Act
@@ -133,8 +139,10 @@ public class SharedNoticesTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         await Scenario.Do(s => s.BankAccountScenario.WithBalance("sam-joint",
             new AccountBalance(40m, 40m, DateTime.UtcNow)));
+
         await WithAlexsSettingsAsync(x =>
             x.WatchBalances(new Dictionary<Guid, decimal> { [Account("sam-joint")] = 100m }));
 
@@ -154,8 +162,10 @@ public class SharedNoticesTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("sofa", "sam-joint",
             Details(-750m, "SOFA SHOP", DateTime.UtcNow.AddHours(-2))));
+
         await WithAlexsSettingsAsync(x => x.ChangeAlerts(NotificationSettings.DefaultBudgetWarningPercent,
             NotificationSettings.DefaultBillReminderDays, 500m));
 
@@ -176,10 +186,12 @@ public class SharedNoticesTests : InfrastructureTestBase
         // Act
         await ShareTagAsync(ShareMode.ReadOnly);
         await ShareTagAsync(ShareMode.ReadOnly);
+
         await Sharing(Sam).ChangeItemSharesAsync(_linkId, new ChangeItemShares
         {
             Items = []
         }, CancellationToken);
+
         await Sharing(Sam).EndAsync(_linkId, CancellationToken);
 
         // Assert, saving the same again says nothing
@@ -219,7 +231,9 @@ public class SharedNoticesTests : InfrastructureTestBase
         {
             Metadata = new TransactionMetadata("112233 87654321", null, null, null, null)
         };
+
         await Scenario.Do(s => s.TransactionScenario.WithTransaction("to-sam", "alex-everyday", toSam));
+
         HouseholdMember partner = await Household(Alex).AddHouseholdMemberAsync(new AddHouseholdMember
         {
             FirstName = "My", LastName = "Partner", MonthlyIncome = 0m
@@ -228,9 +242,12 @@ public class SharedNoticesTests : InfrastructureTestBase
         // Act
         await Household(Alex).LinkHouseholdMemberAsync(partner.Id, new LinkHouseholdMember { LinkId = _linkId },
             CancellationToken);
+
         Guid? whileLinked = await HouseholdMemberOfAsync("to-sam");
+
         await Household(Alex).LinkHouseholdMemberAsync(partner.Id, new LinkHouseholdMember { LinkId = null },
             CancellationToken);
+
         Guid? afterwards = await HouseholdMemberOfAsync("to-sam");
 
         // Assert
@@ -245,8 +262,10 @@ public class SharedNoticesTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[transaction];
+
         BankTransaction found = await context.BankTransactions.AsNoTracking().SingleAsync(x => x.Id == id,
             CancellationToken);
+
         return found.Transfer?.PartnerHouseholdMemberId;
     }
 

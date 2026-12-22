@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Profile;
 using FinanceTracker.Contracts.Services;
@@ -26,6 +25,7 @@ public sealed class ProfileApiClient : IProfileService
     {
         using HttpResponseMessage response = await _http.GetAsync(ApiRoutes.Profile, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<ProfileDetails>(cancellationToken);
     }
 
@@ -34,12 +34,14 @@ public sealed class ProfileApiClient : IProfileService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Profile}/email/confirmation", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return false;
         }
 
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -84,6 +86,7 @@ public sealed class ProfileApiClient : IProfileService
     {
         using HttpResponseMessage response =
             await _http.DeleteAsync($"{ApiRoutes.Profile}/two-factor/browser", cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 
@@ -96,12 +99,14 @@ public sealed class ProfileApiClient : IProfileService
     private async Task<T?> GetOrNullAsync<T>(string uri, CancellationToken cancellationToken) where T : class
     {
         using HttpResponseMessage response = await _http.GetAsync(uri, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<T>(cancellationToken);
     }
 
@@ -117,12 +122,14 @@ public sealed class ProfileApiClient : IProfileService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(uri, request, ApiJson.Options,
             cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<TwoFactorChange>(cancellationToken);
     }
 
@@ -137,12 +144,14 @@ public sealed class ProfileApiClient : IProfileService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(uri, change, ApiJson.Options,
             cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<ProfileChange>(cancellationToken);
     }
 }

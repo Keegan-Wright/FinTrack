@@ -16,7 +16,7 @@ namespace FinanceTracker.Infrastructure.Notifications;
 /// <inheritdoc cref="INotificationsService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<INotificationsService>]
-public sealed class NotificationsService : ServiceBase<NotificationsService>, INotificationsService
+public sealed partial class NotificationsService : ServiceBase<NotificationsService>, INotificationsService
 {
     /// <summary>
     /// The most a page of notifications holds.
@@ -29,6 +29,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
     private readonly IWebhookSender _webhookSender;
     private readonly WebhookSettings _webhookSettings;
     private readonly PublicAddress _publicAddress;
+    private readonly INotifier _notifier;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
@@ -39,12 +40,15 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
     /// <param name="webhookSender">Posts to webhooks.</param>
     /// <param name="webhookSettings">The webhooks' settings.</param>
     /// <param name="publicAddress">The app's address as people reach it.</param>
+    /// <param name="notifier">Raises the Debug page's test notifications, debug builds only.</param>
     public NotificationsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<NotificationsService> logger,
         TimeProvider timeProvider, IMailSender mailSender, INotificationEmails notificationEmails,
-        IWebhookSender webhookSender, WebhookSettings webhookSettings, PublicAddress publicAddress)
+        IWebhookSender webhookSender, WebhookSettings webhookSettings, PublicAddress publicAddress,
+        INotifier notifier)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
+        _notifier = notifier;
         _timeProvider = timeProvider;
         _mailSender = mailSender;
         _notificationEmails = notificationEmails;
@@ -61,6 +65,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         await foreach (Domain.Notifications.Notification notification in context.Notifications.OwnedBy(UserId)
+
                            .Where(static x => x.InApp)
                            .OrderByDescending(static x => x.Created)
                            .Take(Math.Clamp(take, 1, MostAtOnce))
@@ -76,6 +81,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await context.Notifications.OwnedBy(UserId).CountAsync(static x => x.InApp && x.ReadAt == null,
             cancellationToken);
     }
@@ -88,6 +94,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         Domain.Notifications.Notification? notification = await context.Notifications.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
         if (notification is null)
         {
             return false;
@@ -95,6 +102,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         notification.MarkRead(_timeProvider.UtcNow);
         await context.SaveChangesAsync(cancellationToken);
+
         return true;
     }
 
@@ -105,7 +113,9 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DateTime now = _timeProvider.UtcNow;
+
         await foreach (Domain.Notifications.Notification notification in context.Notifications.OwnedBy(UserId)
+
                            .Where(static x => x.InApp && x.ReadAt == null)
                            .AsAsyncEnumerable()
                            .WithCancellation(cancellationToken))
@@ -124,6 +134,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         DomainNotificationSettings settings = await FindSettingsAsync(context, cancellationToken)
                                               ?? new DomainNotificationSettings(UserId);
+
         return await ToContractAsync(context, settings, cancellationToken);
     }
 
@@ -132,6 +143,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -142,6 +154,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         stored.PushOnly(settings.Pushed.Select(NotificationMapper.ToDomain));
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "changed", "notification settings");
+
         return await ToContractAsync(context, stored, cancellationToken);
     }
 
@@ -177,12 +190,14 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         UserEmail email = await EmailAsync(context, cancellationToken);
+
         if (email is not { Address: { } address, IsConfirmed: true })
         {
             return null;
         }
 
         string? failure = null;
+
         try
         {
             await _mailSender.SendAsync(await _notificationEmails.TestAsync(address), cancellationToken);
@@ -196,6 +211,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         DomainNotificationSettings stored = await FindOrAddSettingsAsync(context, cancellationToken);
         stored.RecordEmail(_timeProvider.UtcNow, failure);
         await context.SaveChangesAsync(cancellationToken);
+
         return await ToContractAsync(context, stored, cancellationToken);
     }
 
@@ -205,6 +221,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         ArgumentNullException.ThrowIfNull(webhook);
 
         Uri url = new(webhook.Url.Trim(), UriKind.Absolute);
+
         if (WebhookAddresses.RefusalFor(url, _webhookSettings) is { } refusal)
         {
             return new WebhookChange { Refusal = refusal };
@@ -217,6 +234,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         stored.SetWebhook(url.ToString(), WebhookSignature.NewSecret());
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "set", "webhook");
+
         return new WebhookChange { Settings = await ToContractAsync(context, stored, cancellationToken) };
     }
 
@@ -227,6 +245,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainNotificationSettings? stored = await FindSettingsAsync(context, cancellationToken);
+
         if (stored is null)
         {
             return await ToContractAsync(context, new DomainNotificationSettings(UserId), cancellationToken);
@@ -235,6 +254,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         stored.RemoveWebhook();
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "removed", "webhook");
+
         return await ToContractAsync(context, stored, cancellationToken);
     }
 
@@ -245,6 +265,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainNotificationSettings? stored = await FindSettingsAsync(context, cancellationToken);
+
         if (stored is null || !stored.ReplaceWebhookSecret(WebhookSignature.NewSecret()))
         {
             return null;
@@ -252,6 +273,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChangedTheir(UserId, "replaced", "webhook secret");
+
         return await ToContractAsync(context, stored, cancellationToken);
     }
 
@@ -262,12 +284,14 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainNotificationSettings? stored = await FindSettingsAsync(context, cancellationToken);
+
         if (stored is not { HasWebhook: true })
         {
             return null;
         }
 
         string? failure = null;
+
         try
         {
             await _webhookSender.SendAsync(stored.WebhookUrl!, stored.WebhookSecret!,
@@ -281,6 +305,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         stored.RecordWebhook(_timeProvider.UtcNow, failure);
         await context.SaveChangesAsync(cancellationToken);
+
         return await ToContractAsync(context, stored, cancellationToken);
     }
 
@@ -302,6 +327,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         CancellationToken cancellationToken)
     {
         DomainNotificationSettings? stored = await FindSettingsAsync(context, cancellationToken);
+
         if (stored is not null)
         {
             return stored;
@@ -309,6 +335,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
 
         stored = new DomainNotificationSettings(UserId);
         context.NotificationSettings.Add(stored);
+
         return stored;
     }
 
@@ -322,10 +349,12 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         IEnumerable<LowBalanceThreshold> thresholds, CancellationToken cancellationToken)
     {
         AccountsInView all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
         HashSet<Guid> theirs = (await context.BankAccounts.InView(all).Select(static x => x.Id)
             .ToListAsync(cancellationToken)).ToHashSet();
 
         Dictionary<Guid, decimal> belowByAccount = [];
+
         foreach (LowBalanceThreshold threshold in thresholds)
         {
             if (theirs.Contains(threshold.AccountId))
@@ -350,6 +379,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
             settings.LowBalanceAlerts.ToDictionary(static x => x.AccountId, static x => x.Below);
 
         AccountsInView all = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
         List<(Guid Id, string Name)> accounts = (await all.LabelsAsync(context, cancellationToken))
             .Select(static x => (x.Key, x.Value))
             .ToList();
@@ -390,6 +420,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         UserEmail? email = await context.Users.Where(x => x.Id == UserId)
             .Select(static x => new UserEmail(x.Email, x.EmailConfirmed))
             .SingleOrDefaultAsync(cancellationToken);
+
         if (email is null || string.IsNullOrWhiteSpace(email.Address))
         {
             return new UserEmail(null, false);
@@ -408,6 +439,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
         DomainNotificationSettings settings, CancellationToken cancellationToken)
     {
         UserEmail email = await EmailAsync(context, cancellationToken);
+
         return new NotificationSettings
         {
             InApp = settings.InApp.Select(NotificationMapper.ToContract).ToList(),

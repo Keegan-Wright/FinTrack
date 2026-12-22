@@ -100,6 +100,7 @@ public class DashboardLayoutFlowTests : UiTestBase
     {
         IReadOnlyList<string> titles = await page.Locator(".ft-section__heading > .mud-typography-subtitle1")
             .AllInnerTextsAsync();
+
         return titles.Select(static x => x.Trim()).ToList();
     }
 }

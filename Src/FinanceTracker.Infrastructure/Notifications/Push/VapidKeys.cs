@@ -20,6 +20,7 @@ public sealed class VapidKeys
     {
         ArgumentNullException.ThrowIfNull(publicKey);
         ArgumentNullException.ThrowIfNull(privateKey);
+
         if (publicKey.Length != 65 || publicKey[0] != 0x04)
         {
             throw new ArgumentException("The public key should be an uncompressed P-256 point.", nameof(publicKey));
@@ -56,6 +57,7 @@ public sealed class VapidKeys
     {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ECParameters parameters = key.ExportParameters(includePrivateParameters: true);
+
         return new VapidKeys([0x04, .. parameters.Q.X!, .. parameters.Q.Y!], parameters.D!);
     }
 

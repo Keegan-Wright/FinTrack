@@ -35,6 +35,7 @@ public class DashboardLayoutTests
         {
             await Assert.That(layout.Order).IsEquivalentTo(["Budgets", "Summary", "NetWorth"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(layout.Hidden).IsEquivalentTo(["NetWorth"]);
         }
     }
@@ -54,6 +55,7 @@ public class DashboardLayoutTests
         {
             await Assert.That(layout.Order).IsEquivalentTo(["Summary", "Budgets"],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(layout.Hidden).IsEmpty();
         }
     }

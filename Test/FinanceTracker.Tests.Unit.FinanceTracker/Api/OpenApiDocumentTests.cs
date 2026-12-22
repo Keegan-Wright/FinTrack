@@ -147,11 +147,13 @@ public class OpenApiDocumentTests
     private static async Task<WebApplication> StartAppAsync()
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+
         builder.Host.UseDefaultServiceProvider(static options =>
         {
             options.ValidateOnBuild = false;
             options.ValidateScopes = false;
         });
+
         Program.AddFinanceTrackerServices(builder.Services);
         Program.AddFinanceTrackerValidators(builder.Services);
         Program.AddFinanceTrackerExternalServices(builder.Services);
@@ -170,6 +172,7 @@ public class OpenApiDocumentTests
         app.MapFinTrackOpenApi();
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
+
         return app;
     }
 

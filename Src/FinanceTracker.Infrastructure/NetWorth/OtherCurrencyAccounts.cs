@@ -32,6 +32,7 @@ internal static class OtherCurrencyAccounts
         CancellationToken cancellationToken)
     {
         List<Guid> ids = accountIds.Distinct().ToList();
+
         if (ids.Count == 0)
         {
             return [];

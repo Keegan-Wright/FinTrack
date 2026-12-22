@@ -50,6 +50,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         {
             await Assert.That(days.Count).IsEqualTo(expectedDays);
             await Assert.That(days.First().Date).IsEqualTo(new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc));
+
             await Assert.That(days.Last().Date)
                 .IsEqualTo(new DateTime(year, month, expectedDays, 0, 0, 0, DateTimeKind.Utc));
         }
@@ -60,6 +61,7 @@ public class CalendarServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime occurredAt = new(2026, 5, 15, 12, 30, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -93,6 +95,7 @@ public class CalendarServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime occurredAt = new(2026, 5, 15, 12, 30, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
@@ -156,6 +159,7 @@ public class CalendarServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime goalDate = new(2026, 5, 20, 0, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("holiday", Username, userId =>
                 new SavingsGoal(userId, "Holiday", 0, 0, 1000, goalDate)))
@@ -203,8 +207,10 @@ public class CalendarServiceTests : InfrastructureTestBase
         {
             await Assert.That(days.Where(x => x.Bills.Any()).Select(x => x.Date.Day)).IsEquivalentTo([4, 11, 18, 25]);
             await Assert.That(days.Single(x => x.Date.Day == 4).Bills.Single().State).IsEqualTo(BillState.Late);
+
             await Assert.That(days.Single(x => x.Date.Day == 18).Bills.Single().State)
                 .IsEqualTo(BillState.Upcoming);
+
             await Assert.That(days.Single(x => x.Date.Day == 25).Bills.Single().Amount).IsEqualTo(5m);
         }
     }
@@ -214,6 +220,7 @@ public class CalendarServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime date = new(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc);
+
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("other-bank", OtherUsername))
@@ -264,13 +271,16 @@ public class CalendarServiceTests : InfrastructureTestBase
 
         // Act
         CalendarEvent added = await subject.AddEventAsync(Birthday(), CancellationToken);
+
         List<CalendarItems> march = await subject.GetMonthItemsAsync(3, 2027, CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<CalendarItems> marchBefore = await subject.GetMonthItemsAsync(3, 2025, CancellationToken)
             .ToListAsync(CancellationToken);
 
         // Assert
         CalendarEventItem onTheDay = march.Single(x => x.Date.Day == 14).Events.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(added.NextOn).IsEqualTo(new DateOnly(2027, 3, 14));
@@ -299,6 +309,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         SavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(added.SavingsGoalId).IsEqualTo(goal.Id);
@@ -317,6 +328,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("theirs", OtherUsername));
+
         CalendarService subject = BuildSubject();
         SaveCalendarEvent birthday = Birthday();
         birthday.SavingsGoalId = Scenario.SavingsGoalMappings["theirs"];
@@ -333,6 +345,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("gifts", Username, userId =>
                 new SavingsGoal(userId, "Gifts", 40m, 0m, 100m, null)));
+
         CalendarService subject = BuildSubject();
         SaveCalendarEvent birthday = Birthday();
         birthday.SavingsTarget = 100m;
@@ -345,6 +358,7 @@ public class CalendarServiceTests : InfrastructureTestBase
 
         // Assert
         CalendarEventItem item = march.Single(x => x.Date.Day == 14).Events.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(item.SavingsGoalName).IsEqualTo("Gifts");
@@ -360,6 +374,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         await Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("birthday", Username, userId =>
                 new SavingsGoal(userId, "Birthday", 0, 0, 50, null)));
+
         CalendarService subject = BuildSubject();
         SaveCalendarEvent birthday = Birthday();
         birthday.SavingsTarget = 100m;
@@ -370,6 +385,7 @@ public class CalendarServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.CalendarEvents.CountAsync(CancellationToken)).IsEqualTo(0);
@@ -418,6 +434,7 @@ public class CalendarServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(await context.CalendarEvents.CountAsync(CancellationToken)).IsEqualTo(0);
@@ -433,6 +450,7 @@ public class CalendarServiceTests : InfrastructureTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.CalendarEventScenario.WithEvent("theirs", OtherUsername, userId =>
                 new DomainCalendarEvent(userId, "Trip", new DateOnly(2026, 8, 1), DomainEventRecurrence.None)));
+
         CalendarService subject = BuildSubject();
         Guid theirs = Scenario.CalendarEventMappings["theirs"];
 
@@ -441,6 +459,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 subject.UpdateEventAsync(theirs, Birthday(), CancellationToken));
+
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 subject.DeleteEventAsync(theirs, CancellationToken));
         }
@@ -460,6 +479,7 @@ public class CalendarServiceTests : InfrastructureTestBase
             .Do(s => s.CalendarEventScenario.WithEvent("anniversary", Username, userId =>
                 new DomainCalendarEvent(userId, "Anniversary", new DateOnly(2020, 3, 1),
                     DomainEventRecurrence.Yearly)));
+
         CalendarService subject = BuildSubject();
 
         // Act
@@ -482,6 +502,7 @@ public class CalendarServiceTests : InfrastructureTestBase
                 debt.SetPayOffGoal(new DateOnly(2026, 9, 30));
                 return debt;
             }));
+
         CalendarService subject = BuildSubject();
 
         // Act
@@ -491,6 +512,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         // Assert
         CalendarDebtItem paidOff = september.Single(x => x.Date.Day == 18).Debts.Single();
         CalendarDebtItem goal = september.Single(x => x.Date.Day == 30).Debts.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(september.Sum(x => x.Debts.Count())).IsEqualTo(2);
@@ -512,6 +534,7 @@ public class CalendarServiceTests : InfrastructureTestBase
                 debt.MakeMortgage(new DateOnly(2026, 10, 31), property: null);
                 return debt;
             }));
+
         CalendarService subject = BuildSubject();
 
         // Act
@@ -520,6 +543,7 @@ public class CalendarServiceTests : InfrastructureTestBase
 
         // Assert
         CalendarDebtItem dealEnds = october.Single(x => x.Date.Day == 31).Debts.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(dealEnds.Name).IsEqualTo("Mortgage");
@@ -541,10 +565,12 @@ public class CalendarServiceTests : InfrastructureTestBase
                     Description = "ELECTRICALS", Amount = -49.99m, Type = TransactionType.Debit,
                     OccurredAt = new DateTime(2026, 5, 2, 12, 0, 0, DateTimeKind.Utc)
                 }));
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             BankTransaction kettle = await context.BankTransactions
                 .SingleAsync(x => x.Id == Scenario.TransactionMappings["kettle"], CancellationToken);
+
             kettle.ChangePurchaseDates(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30), TimeZoneInfo.Utc);
             await context.SaveChangesAsync(CancellationToken);
         }
@@ -558,6 +584,7 @@ public class CalendarServiceTests : InfrastructureTestBase
         // Assert
         CalendarPurchaseItem returnBy = june.Single(x => x.Date.Day == 1).PurchaseDates.Single();
         CalendarPurchaseItem warranty = june.Single(x => x.Date.Day == 30).PurchaseDates.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(returnBy.Kind).IsEqualTo(CalendarPurchaseDate.ReturnBy);
@@ -580,6 +607,7 @@ public class CalendarServiceTests : InfrastructureTestBase
     {
         FixedTimeProvider timeProvider = new(new DateTime(2026, 5, 18, 12, 0, 0, DateTimeKind.Utc));
         ICurrentUser currentUser = CurrentUserFor(Username);
+
         return new CalendarService(currentUser, DbContextFactory, NullLogger<CalendarService>.Instance, timeProvider,
             new SavingsGoalsService(currentUser, DbContextFactory, NullLogger<SavingsGoalsService>.Instance,
                 timeProvider),

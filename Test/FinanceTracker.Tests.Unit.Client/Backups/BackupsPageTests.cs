@@ -1,8 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Admin;
 using FinanceTracker.Contracts.Automation;
 using FinanceTracker.Contracts.Backups;
 using FinanceTracker.Contracts.Services;
@@ -31,12 +30,14 @@ public class BackupsPageTests : ComponentTestBase
         AddAuthorization().SetAuthorized("admin").SetRoles("Admin");
         Services.AddSingleton(_backupService);
         Services.AddSingleton(_syncNotifications);
+
         _syncNotifications.SubscribeToJobsAsync(Arg.Any<Func<string, Task>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _onJobChanged = call.Arg<Func<string, Task>>();
                 return Substitute.For<IDisposable>();
             });
+
         Services.AddScoped<IValidator<SaveBackupSettings>, SaveBackupSettingsValidator>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
@@ -53,6 +54,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Scheduled backups are off", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("BACKUP_PATH");
@@ -71,6 +73,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".mud-alert").TextContent).Contains("won't run until a password is saved");
@@ -91,6 +94,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".mud-alert").TextContent).Contains("changed outside FinTrack");
@@ -110,6 +114,7 @@ public class BackupsPageTests : ComponentTestBase
                 new BackupFile("fintrack-backup-20261210-030000.zip", new DateTime(2026, 12, 10, 3, 0, 0), 1024)
             ]
         };
+
         _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(status);
 
         // Act
@@ -117,10 +122,12 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-backups__name").Count == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.FindAll(".ft-backups__name").Select(static x => x.TextContent.Trim()))
                 .IsEquivalentTo(["fintrack-backup-20261211-030000.zip", "fintrack-backup-20261210-030000.zip"]);
+
             await Assert.That(cut.Markup).Contains("2 of up to 7 kept");
         }
     }
@@ -136,6 +143,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Next backup Saturday 12 Dec 03:00", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(Labels(cut)).DoesNotContain("How often");
@@ -159,6 +167,7 @@ public class BackupsPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() =>
             cut.Markup.Contains("Paused, so backups only run when asked to", StringComparison.Ordinal));
+
         await Assert.That(cut.Markup).DoesNotContain("Next backup");
     }
 
@@ -193,6 +202,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Enter a password", StringComparison.Ordinal));
+
         await _backupService.DidNotReceive()
             .SaveSettingsAsync(Arg.Any<SaveBackupSettings>(), Arg.Any<CancellationToken>());
     }
@@ -203,6 +213,7 @@ public class BackupsPageTests : ComponentTestBase
         // Arrange
         _backupService.GetStatusAsync(Arg.Any<CancellationToken>())
             .Returns(Status() with { HasPassword = false }, Status());
+
         IRenderedComponent<BackupsPage> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll("button").Count > 0);
 
@@ -213,11 +224,13 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 0);
+
         using (Assert.Multiple())
         {
             await _backupService.Received(1).SaveSettingsAsync(
                 Arg.Is<SaveBackupSettings>(x => x.Password == Password && x.ConfirmPassword == Password),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(Labels(cut)).Contains("New password");
         }
     }
@@ -246,8 +259,10 @@ public class BackupsPageTests : ComponentTestBase
     {
         // Arrange
         _backupService.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(Status());
+
         _backupService.BackUpNowAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new JobAlreadyRunningException(BackupJobs.Backup));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<BackupsPage> cut = RenderPage();
@@ -293,11 +308,13 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-backups__check").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".ft-backups__check").TextContent)
                 .IsEqualTo(
                     "Last checked 13 Dec 2026 05:00. fintrack-backup-20261213-030000.zip could be restored from.");
+
             await Assert.That(cut.FindAll(".mud-alert")).IsEmpty();
         }
     }
@@ -319,6 +336,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Find(".mud-alert").TextContent).Contains("since 13 Dec 2026 05:00");
@@ -354,6 +372,7 @@ public class BackupsPageTests : ComponentTestBase
             LastCheckedBackup = "fintrack-backup-20261213-030000.zip",
             LastCheckPassed = true
         });
+
         IRenderedComponent<BackupsPage> cut = RenderPage();
         cut.WaitForState(() => _onJobChanged is not null);
 
@@ -363,6 +382,7 @@ public class BackupsPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("fintrack-backup-20261213-030000.zip could be restored from",
             StringComparison.Ordinal));
+
         await _backupService.Received(2).GetStatusAsync(Arg.Any<CancellationToken>());
     }
 
@@ -374,6 +394,7 @@ public class BackupsPageTests : ComponentTestBase
         {
             Backups = [new BackupFile("fintrack-backup-20261213-030000.zip", new DateTime(2026, 12, 13, 3, 0, 0), 2048)]
         });
+
         IRenderedComponent<BackupsPage> cut = RenderPage();
         cut.WaitForState(() => _onJobChanged is not null);
 
@@ -382,6 +403,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-backups__name").Count == 1);
+
         await Assert.That(cut.Find(".ft-backups__name").TextContent.Trim())
             .IsEqualTo("fintrack-backup-20261213-030000.zip");
     }
@@ -436,6 +458,7 @@ public class BackupsPageTests : ComponentTestBase
     private static IElement Field(IRenderedComponent<BackupsPage> cut, string label)
     {
         string id = cut.FindAll("label").Single(x => x.TextContent.Trim() == label).GetAttribute("for")!;
+
         return cut.Find($"#{id}");
     }
 

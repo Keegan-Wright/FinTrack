@@ -8,7 +8,6 @@ using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +54,7 @@ public sealed class MoneyOwedService : ServiceBase<MoneyOwedService>, IMoneyOwed
 
         IEnumerable<ExpectedMoney> waiting = all.Where(static x => !x.IsBack).OrderBy(static x => x.DueOn);
         IEnumerable<ExpectedMoney> back = all.Where(static x => x.IsBack).OrderByDescending(static x => x.BackOn);
+
         foreach (ExpectedMoney expected in waiting.Concat(back))
         {
             yield return ToContract(expected, today, backDescriptions);
@@ -70,11 +70,13 @@ public sealed class MoneyOwedService : ServiceBase<MoneyOwedService>, IMoneyOwed
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await AccountScope.ResolveAllForAsync(context, UserId, cancellationToken);
+
         BankTransaction payment = await context.BankTransactions.InView(view).AsNoTracking()
                                       .SingleOrDefaultAsync(x => x.Id == request.TransactionId, cancellationToken)
                                   ?? throw new NotFoundException("No payment the user can see was found.");
 
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+
         ExpectedMoney expected = await MoneyExpectations.ExpectAsync(context, UserId, payment, request.Amount,
             request.From, request.DueOn, timeZone, cancellationToken);
 
@@ -83,6 +85,7 @@ public sealed class MoneyOwedService : ServiceBase<MoneyOwedService>, IMoneyOwed
 
         // It may already have come in, e.g. a refund marked after it arrived
         await MoneyBackWatch.TickOffWhatCameAsync(context, UserId, timeZone, cancellationToken);
+
         Dictionary<Guid, string> backDescriptions = await BackDescriptionsAsync(context, [expected],
             cancellationToken);
 
@@ -129,9 +132,11 @@ public sealed class MoneyOwedService : ServiceBase<MoneyOwedService>, IMoneyOwed
         if (request.TransactionId is { } moneyInId)
         {
             IReadOnlyList<ITransactionFacts> choices = await ChoicesForAsync(context, expected, cancellationToken);
+
             ITransactionFacts moneyIn = choices.FirstOrDefault(x => x.Id == moneyInId)
                                         ?? throw new DomainRuleException(
                                             "That money in can't have brought this back.");
+
             expected.CameBack(moneyIn.Id, moneyIn.OccurredAt.LocalDayIn(_timeProvider.LocalTimeZone));
         }
         else

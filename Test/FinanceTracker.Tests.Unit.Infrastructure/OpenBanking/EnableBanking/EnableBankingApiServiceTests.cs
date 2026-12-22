@@ -22,6 +22,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
             {"aspsps": [{"name": "Example Bank", "country": "FI", "logo": "https://logos.example.test/bank.png",
               "psu_types": ["personal"], "auth_methods": [], "maximum_consent_validity": 15552000, "beta": false}]}
             """));
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -29,10 +30,12 @@ public class EnableBankingApiServiceTests : UnitTestBase
 
         // Assert
         HttpRequestMessage request = handler.Requests.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(request.RequestUri!.ToString())
                 .IsEqualTo("https://api.example.test/aspsps?psu_type=personal&service=AIS&country=FI");
+
             await Assert.That(request.Headers.Authorization!.Scheme).IsEqualTo("Bearer");
             await Assert.That(request.Headers.Authorization.Parameter).IsEqualTo(ApplicationToken);
             await Assert.That(banks.Single().Name).IsEqualTo("Example Bank");
@@ -45,6 +48,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
     {
         // Arrange
         string? body = null;
+
         RecordingHandler handler = new(request =>
         {
             body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
@@ -53,6 +57,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
                 {"url": "https://bank.example.test/consent", "authorization_id": "id", "psu_id_hash": "h"}
                 """);
         });
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -73,11 +78,14 @@ public class EnableBankingApiServiceTests : UnitTestBase
         // Assert
         using JsonDocument sent = JsonDocument.Parse(body!);
         JsonElement root = sent.RootElement;
+
         using (Assert.Multiple())
         {
             await Assert.That(handler.Requests.Single().RequestUri!.AbsolutePath).IsEqualTo("/auth");
+
             await Assert.That(root.GetProperty("access").GetProperty("valid_until").GetDateTimeOffset())
                 .IsEqualTo(new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero));
+
             await Assert.That(root.GetProperty("aspsp").GetProperty("name").GetString()).IsEqualTo("Example Bank");
             await Assert.That(root.GetProperty("redirect_url").GetString()).IsEqualTo("https://localhost/callback");
             await Assert.That(root.GetProperty("psu_type").GetString()).IsEqualTo("personal");
@@ -97,6 +105,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
                "account_id": {"iban": "FI0000000000000001"}, "name": "Everyday", "cash_account_type": "CACC",
                "currency": "EUR"}]}
             """));
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -107,8 +116,10 @@ public class EnableBankingApiServiceTests : UnitTestBase
         {
             await Assert.That(handler.Requests.Single().RequestUri!.AbsolutePath).IsEqualTo("/sessions");
             await Assert.That(session.SessionId).IsEqualTo("session-1");
+
             await Assert.That(session.Access.ValidUntil)
                 .IsEqualTo(new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero));
+
             await Assert.That(session.Accounts.Single().AccountId!.Iban).IsEqualTo("FI0000000000000001");
             await Assert.That(session.Accounts.Single().CashAccountType).IsEqualTo("CACC");
         }
@@ -122,6 +133,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
             {"balances": [{"name": "Booked", "balance_type": "CLBD",
               "balance_amount": {"currency": "EUR", "amount": "1234.56"}, "reference_date": "2026-03-01"}]}
             """));
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -132,6 +144,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
         {
             await Assert.That(handler.Requests.Single().RequestUri!.AbsolutePath)
                 .IsEqualTo("/accounts/uid-1/balances");
+
             await Assert.That(balances.Single().BalanceAmount.Amount).IsEqualTo(1234.56m);
             await Assert.That(balances.Single().ReferenceDate).IsEqualTo(new DateOnly(2026, 3, 1));
         }
@@ -156,6 +169,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
                   "credit_debit_indicator": "DBIT", "status": "BOOK"}], "continuation_key": "next"}
                 """);
         });
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -167,6 +181,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
         {
             await Assert.That(handler.Requests.Count).IsEqualTo(2);
             await Assert.That(handler.Requests[0].RequestUri!.Query).IsEqualTo("?date_from=2026-02-01");
+
             await Assert.That(transactions.Select(static x => x.TransactionAmount.Amount))
                 .IsEquivalentTo([1.00m, 2.00m]);
         }
@@ -195,6 +210,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
             Content = new StringContent("""{"message": "Session expired", "code": 422, "error": "EXPIRED_SESSION"}""",
                 Encoding.UTF8, "application/json")
         });
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act
@@ -218,6 +234,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
         {
             Content = new StringContent("<html>Bad gateway</html>", Encoding.UTF8, "text/html")
         });
+
         EnableBankingApiService subject = BuildSubject(handler);
 
         // Act & Assert
@@ -235,6 +252,7 @@ public class EnableBankingApiServiceTests : UnitTestBase
 
         // Assert
         HttpRequestMessage request = handler.Requests.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(request.Method).IsEqualTo(HttpMethod.Delete);

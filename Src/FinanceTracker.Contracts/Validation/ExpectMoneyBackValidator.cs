@@ -19,9 +19,12 @@ public class ExpectMoneyBackValidator : AbstractValidator<ExpectMoneyBack>
     public ExpectMoneyBackValidator()
     {
         RuleFor(x => x.TransactionId).NotEmpty().WithMessage("Choose a payment");
+
         RuleFor(x => x.Amount).NotNull().WithMessage("Enter how much you expect back")
             .GreaterThan(0).WithMessage("Enter more than nothing");
+
         RuleFor(x => x.DueOn).NotNull().WithMessage("Choose when it should be back by");
+
         RuleFor(x => x.From).MaximumLength(ExpectMoneyBack.MaxFromLength)
             .WithMessage($"Use {ExpectMoneyBack.MaxFromLength} characters or fewer");
     }

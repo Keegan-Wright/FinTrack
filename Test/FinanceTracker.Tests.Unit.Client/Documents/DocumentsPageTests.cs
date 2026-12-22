@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
-using DocumentsPage = FinanceTracker.Client.Pages.Documents;
+using DocumentsPage = FinanceTracker.Client.Pages.Money.Documents;
 
 namespace FinanceTracker.Tests.Unit.Client.Documents;
 
@@ -49,6 +49,7 @@ public class DocumentsPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Show(DocumentsListTests.Documented("OLD KETTLE",
                 documents: [DocumentsListTests.Kept("till.jpg", DocumentKind.Receipt)]),
             DocumentsListTests.Documented("SOFA", warrantyUntil: new DateOnly(2028, 1, 1)));
@@ -59,6 +60,7 @@ public class DocumentsPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Still covered", StringComparison.Ordinal));
         List<string> sections = cut.FindAll(".ft-list").Select(static x => x.TextContent).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(sections[0]).Contains("SOFA").And.Contains("Warranty to");
@@ -77,6 +79,7 @@ public class DocumentsPageTests : ComponentTestBase
                 documents: [DocumentsListTests.Kept("claim.pdf", DocumentKind.Warranty)]),
             DocumentsListTests.Documented("LAPTOP",
                 documents: [DocumentsListTests.Kept("chat.pdf", DocumentKind.Other)]));
+
         IRenderedComponent<DocumentsPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
 
@@ -86,6 +89,7 @@ public class DocumentsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => !cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("SOFA");
@@ -101,6 +105,7 @@ public class DocumentsPageTests : ComponentTestBase
                 documents: [DocumentsListTests.Kept("till.jpg", DocumentKind.Receipt)]),
             DocumentsListTests.Documented("SOFA",
                 documents: [DocumentsListTests.Kept("claim.pdf", DocumentKind.Warranty)]));
+
         IRenderedComponent<DocumentsPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
         await KindChip(cut, "Warranty").ClickAsync(new());
@@ -120,6 +125,7 @@ public class DocumentsPageTests : ComponentTestBase
         // Arrange
         Show(DocumentsListTests.Documented("KETTLE",
             documents: [DocumentsListTests.Kept("till.jpg", DocumentKind.Receipt)]));
+
         IRenderedComponent<DocumentsPage> cut = RenderPage();
         cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
 
@@ -137,12 +143,16 @@ public class DocumentsPageTests : ComponentTestBase
         // Arrange
         DocumentedTransaction kettle = DocumentsListTests.Documented("KETTLE",
             documents: [DocumentsListTests.Kept("till.jpg", DocumentKind.Receipt)]);
+
         Show(kettle);
+
         _documentsService.GetDocumentsAsync(kettle.Transaction.TransactionId, Arg.Any<CancellationToken>())
             .Returns(kettle.Documents);
+
         _documentsService.ChangeDocumentKindAsync(kettle.Documents[0].Id, Arg.Any<ChangeDocumentKind>(),
                 Arg.Any<CancellationToken>())
             .Returns(DocumentsListTests.Kept("till.jpg", DocumentKind.Warranty));
+
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudSnackbarProvider>();
@@ -156,8 +166,10 @@ public class DocumentsPageTests : ComponentTestBase
 
         // Assert, once on opening and once after the change
         const string listed = nameof(IDocumentsService.GetDocumentedTransactionsAsync);
+
         cut.WaitForState(() =>
             _documentsService.ReceivedCalls().Count(static x => x.GetMethodInfo().Name == listed) == 2);
+
         await Assert.That(dialogs.Markup).Contains("Warranty, 2 KB");
     }
 

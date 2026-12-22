@@ -37,8 +37,10 @@ public static class AiModuleExtensions
         {
             builder.Services.AddDbContextFactory<FinanceTrackerAiContext>(options =>
                 FinanceTrackerAiContextOptions.Configure(options, connectionString));
+
             builder.Services.TryAddEnumerable(ServiceDescriptor
                 .Singleton<IEncryptionKeyRotator, FinanceTrackerAiContextKeyRotator>());
+
             builder.Services.AddScoped<IAiService, AiService>();
             OllamaSettings ollamaSettings = OllamaSettings.From(builder.Configuration);
             builder.Services.AddSingleton(AiSettings.From(builder.Configuration, ollamaSettings));
@@ -49,6 +51,7 @@ public static class AiModuleExtensions
             builder.Services.AddScoped<IAiChatService, AiChatService>();
             builder.Services.AddScoped<IAiReviewSummaryService, AiReviewSummaryService>();
             builder.Services.AddScoped<IReceiptReader, ReceiptReader>();
+
             // Quartz merges this with the app's own AddQuartz, the schedules are declared the same way
             builder.Services.AddQuartz(static quartz =>
             {
@@ -62,11 +65,14 @@ public static class AiModuleExtensions
                         job.Expression, job.Retries, job.RetryIntervals));
                 }
             });
+
             builder.Services.AddScoped<IConversationService, ConversationService>();
             builder.Services.AddSingleton<IAnswersInProgress, AnswersInProgress>();
+
             builder.Services.AddOpenTelemetry()
                 .WithTracing(static tracing => tracing.AddSource(AiTelemetry.SourceName))
                 .WithMetrics(static metrics => metrics.AddMeter(AiTelemetry.SourceName));
+
             builder.Services.AddScoped<IBackupSection, AiBackupSection>();
 
             AiTools tools = new();
@@ -75,6 +81,7 @@ public static class AiModuleExtensions
             builder.Services.AddScoped<IFilterCheck, FilterCheck>();
             builder.Services.AddFinTrackMcp(tools);
             builder.Services.AddSingleton<ITokenScopeCheck, AiTokenScopeCheck>();
+
             return builder;
         }
     }
@@ -88,7 +95,9 @@ public static class AiModuleExtensions
         public async Task MigrateAiDatabaseAsync()
         {
             await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+
             await using (FinanceTrackerAiContext db = await scope.ServiceProvider
+
                              .GetRequiredService<IDbContextFactory<FinanceTrackerAiContext>>()
                              .CreateDbContextAsync())
             {

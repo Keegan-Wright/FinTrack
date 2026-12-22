@@ -14,14 +14,14 @@ public class SpentInCategoryReportMonthlyBreakdown : SharedReport
     public required int MonthNumber { get; init; }
 
     /// <summary>
-    /// The period's first day: the pay day when the user's months run from pay to pay, otherwise the month's first
+    /// The period's first day. The pay day when the user's months run from pay to pay, otherwise the month's first
     /// day.
     /// </summary>
     [Description("The first day of the period the month covers, the pay day or the month's first day")]
     public DateOnly Start { get; init; }
 
     /// <summary>
-    /// The period's last day, inclusive: the day before the next pay, otherwise the month's last day.
+    /// The period's last day, inclusive. The day before the next pay, otherwise the month's last day.
     /// </summary>
     [Description("The last day of the period the month covers, inclusive")]
     public DateOnly End { get; init; }

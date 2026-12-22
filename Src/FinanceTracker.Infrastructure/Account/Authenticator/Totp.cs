@@ -32,6 +32,7 @@ public static class Totp
         BinaryPrimitives.WriteInt64BigEndian(counter, step);
         Span<byte> hash = stackalloc byte[HMACSHA256.HashSizeInBytes];
         int truncated;
+
         try
         {
             HMACSHA256.HashData(key, counter, hash);
@@ -46,6 +47,7 @@ public static class Totp
         }
 
         int modulus = (int)Math.Pow(10, digits);
+
         return (truncated % modulus).ToString("D" + digits, CultureInfo.InvariantCulture);
     }
 
@@ -60,6 +62,7 @@ public static class Totp
     public static long? MatchingStep(ReadOnlySpan<byte> key, string code, long currentStep)
     {
         ArgumentNullException.ThrowIfNull(code);
+
         if (code.Length != AuthenticatorSettings.Digits || !code.All(char.IsAsciiDigit))
         {
             return null;
@@ -67,11 +70,13 @@ public static class Totp
 
         byte[] typed = Encoding.ASCII.GetBytes(code);
         long? matched = null;
+
         for (long step = currentStep - AuthenticatorSettings.AllowedDriftSteps;
              step <= currentStep + AuthenticatorSettings.AllowedDriftSteps;
              step++)
         {
             byte[] expected = Encoding.ASCII.GetBytes(Code(key, step));
+
             if (CryptographicOperations.FixedTimeEquals(expected, typed))
             {
                 matched = step;

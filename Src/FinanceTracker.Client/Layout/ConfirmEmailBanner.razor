@@ -1,7 +1,7 @@
 @* Above every page while the user's email isn't confirmed and a link can be sent to confirm it, e.g. once a mail
    server is added after they registered. Nothing is emailed until they ask here. *@
 @using FinanceTracker.Contracts.Profile
-@implements IDisposable
+@inherits ServiceComponent
 @inject IProfileService ProfileService
 @inject ISnackbar Snackbar
 
@@ -15,7 +15,7 @@
         {
             <text>Confirm your email to get notifications and password resets by email.</text>
             <MudLink Color="Color.Inherit" Underline="Underline.Always" Class="ft-confirm-banner__send"
-                     Disabled="@_sending" OnClick="@SendAsync">Send confirmation link
+                     OnClick="@SendAsync">Send confirmation link
             </MudLink>
         }
     </MudAlert>
@@ -35,8 +35,6 @@
     [Parameter]
     public EventCallback NothingToConfirm { get; set; }
 
-    private readonly CancellationTokenSource _cts = new();
-    private bool _sending;
     private bool _sent;
 
     /// <summary>
@@ -44,32 +42,27 @@
     /// </summary>
     internal async Task SendAsync()
     {
-        _sending = true;
         try
         {
-            if (await ProfileService.SendEmailConfirmationAsync(_cts.Token))
+            ApplicationState.ShowLoading("Sending the link");
+
+            if (await ProfileService.SendEmailConfirmationAsync(ComponentCancellation))
             {
                 _sent = true;
+
                 return;
             }
 
             await NothingToConfirm.InvokeAsync();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add("Couldn't send the link, try again", Severity.Error);
         }
         finally
         {
-            _sending = false;
+            ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

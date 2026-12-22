@@ -47,6 +47,7 @@ public static class PersonalAccessTokenDefaults
     public static bool IsTokenRequest(HttpRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         if (TokenFrom(request) is null)
         {
             return false;
@@ -64,12 +65,14 @@ public static class PersonalAccessTokenDefaults
     {
         ArgumentNullException.ThrowIfNull(request);
         string? header = request.Headers.Authorization;
+
         if (header is null || !header.StartsWith(Bearer, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
         string token = header[Bearer.Length..].Trim();
+
         if (!token.StartsWith(PersonalAccessTokenFormat.Prefix, StringComparison.Ordinal))
         {
             return null;

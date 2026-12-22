@@ -45,6 +45,7 @@ public class SubscriptionDetectorTests
     {
         // Arrange
         TransactionMetadata metadata = new(null, null, "Spotify", null, null);
+
         List<BankTransaction> payments =
         [
             Card("CARD 1", -11.99m, 8, 1, metadata), Card("CARD 2", -11.99m, 9, 1, metadata),

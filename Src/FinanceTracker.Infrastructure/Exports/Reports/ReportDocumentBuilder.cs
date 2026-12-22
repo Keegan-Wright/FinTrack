@@ -49,6 +49,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
         ArgumentNullException.ThrowIfNull(report);
 
         FilterTransactions filters = report.Filters;
+
         ReportContent content = report.Breakdown switch
         {
             ReportBreakdown.Trends => await TrendsAsync(report, cancellationToken),
@@ -87,6 +88,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
         CancellationToken cancellationToken)
     {
         List<ReportRow> subjects = await SubjectsAsync(breakdown, filters, cancellationToken);
+
         return Partial(breakdown) with
         {
             Subjects = subjects
@@ -105,6 +107,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     {
         CategoryTrendsReport trends = await _reportService.GetCategoryTrendsAsync(
             new TrendCategories { Filters = report.Filters, AverageMonths = report.AverageMonths }, cancellationToken);
+
         return Covering(Partial(ReportBreakdown.Trends) with { Trends = trends }, trends.Months);
     }
 
@@ -121,6 +124,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
             Month = report.Month,
             AgainstMonth = report.AgainstMonth
         }, cancellationToken);
+
         return Covering(Partial(ReportBreakdown.Compare) with { Comparison = comparison }, comparison.Months);
     }
 
@@ -133,6 +137,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     {
         TagGroupReport groups = await _reportService.GetTagGroupReportAsync(filters, cancellationToken);
         ReportContent content = Partial(ReportBreakdown.NeedsAndWants) with { Groups = groups };
+
         if (groups.Months.Count == 0)
         {
             return content;
@@ -149,6 +154,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     private async Task<ReportContent> PlacesAsync(FilterTransactions filters, CancellationToken cancellationToken)
     {
         PlacesReport places = await _reportService.GetPlacesAsync(filters, cancellationToken);
+
         return Covering(Partial(ReportBreakdown.Places) with { Places = places }, places.Months);
     }
 
@@ -160,6 +166,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     private async Task<ReportContent> CalendarAsync(FilterTransactions filters, CancellationToken cancellationToken)
     {
         SpendingCalendar calendar = await _reportService.GetSpendingCalendarAsync(filters, cancellationToken);
+
         return Partial(ReportBreakdown.Calendar) with { Calendar = calendar, From = calendar.From, To = calendar.To };
     }
 
@@ -171,6 +178,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
     private async Task<ReportContent> InflationAsync(FilterTransactions filters, CancellationToken cancellationToken)
     {
         InflationReport inflation = await _reportService.GetInflationAsync(filters, cancellationToken);
+
         return Partial(ReportBreakdown.Inflation) with
         {
             Inflation = inflation, From = inflation.From, To = inflation.To
@@ -243,6 +251,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
                 .Where(x => accountIds.Contains(x.AccountId))
                 .Select(static x => x.AccountName)
                 .ToListAsync(cancellationToken);
+
             described.Add(Named("Accounts", names));
         }
 
@@ -252,6 +261,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
                 .Where(x => providerIds.Contains(x.ProviderId))
                 .Select(static x => x.ProviderName)
                 .ToListAsync(cancellationToken);
+
             described.Add(Named("Banks", names));
         }
 
@@ -276,6 +286,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
                 .Where(x => billIds.Contains(x.Id))
                 .Select(static x => x.Name)
                 .ToListAsync(cancellationToken);
+
             described.Add(Named("Bills", names));
         }
 
@@ -285,6 +296,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
                 .Where(x => debtIds.Contains(x.Id))
                 .Select(static x => x.Name)
                 .ToListAsync(cancellationToken);
+
             described.Add(Named("Debts", names));
         }
 
@@ -294,6 +306,7 @@ public sealed class ReportDocumentBuilder : IReportDocumentBuilder
                 .Where(x => goalIds.Contains(x.Id))
                 .Select(static x => x.Name)
                 .ToListAsync(cancellationToken);
+
             described.Add(Named("Savings goals", names));
         }
 

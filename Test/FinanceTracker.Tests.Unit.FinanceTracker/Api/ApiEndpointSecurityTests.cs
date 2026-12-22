@@ -107,7 +107,9 @@ public class ApiEndpointSecurityTests
                 AiRoutes.Chat, AiRoutes.ReviewSummary, AiRoutes.Conversations,
                 $"{AiRoutes.Conversations}/{{id:guid}}"
             ]);
+
             await Assert.That(ai.All(NeedsSignIn)).IsTrue();
+
             await Assert.That(ai.Where(NeedsAnAdmin).Select(Route).Distinct())
                 .IsEquivalentTo([AiRoutes.ModelSettings]);
         }
@@ -130,6 +132,7 @@ public class ApiEndpointSecurityTests
         {
             await Assert.That(mcp).IsNotEmpty();
             await Assert.That(mcp.All(NeedsSignIn)).IsTrue();
+
             await Assert.That(mcp.All(static x =>
                 x.Metadata.GetMetadata<TokenScopeMetadata>()?.Scope == TokenScope.Ai)).IsTrue();
         }
@@ -151,6 +154,7 @@ public class ApiEndpointSecurityTests
             options.ValidateOnBuild = false;
             options.ValidateScopes = false;
         });
+
         Program.AddFinanceTrackerServices(builder.Services);
         Program.AddFinanceTrackerValidators(builder.Services);
         Program.AddFinanceTrackerExternalServices(builder.Services);
@@ -187,6 +191,7 @@ public class ApiEndpointSecurityTests
     {
         bool byAttribute = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
             .Any(static x => x.Roles == FinTrackRoles.Admin);
+
         bool byPolicy = endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>()
             .SelectMany(static x => x.Requirements)
             .OfType<RolesAuthorizationRequirement>()

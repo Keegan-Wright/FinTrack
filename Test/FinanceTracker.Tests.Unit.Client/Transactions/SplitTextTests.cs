@@ -45,6 +45,7 @@ public class SplitTextTests
     {
         // Arrange
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m);
+
         SplitPartDraft[] parts =
         [
             new() { Amount = (decimal)first },
@@ -91,6 +92,7 @@ public class SplitTextTests
     {
         // Arrange
         Guid tagId = Guid.NewGuid();
+
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m, splits:
         [
             new TransactionSplitPart { Amount = -60m, TagId = tagId, Tag = "Groceries" },
@@ -110,6 +112,7 @@ public class SplitTextTests
     {
         // Arrange
         using CultureScope culture = new();
+
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m, splits:
         [
             new TransactionSplitPart { Amount = -60m, Tag = "Groceries" },
@@ -126,6 +129,7 @@ public class SplitTextTests
         // Arrange
         Classification groceries = new() { ClassificationId = Guid.NewGuid(), Tag = "Groceries" };
         Guid theirs = Guid.NewGuid();
+
         Transaction transaction = TransactionListTests.Transaction("Supermarket", -100m, sharedBy: "Sam Taylor",
             splits:
             [

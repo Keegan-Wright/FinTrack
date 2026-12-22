@@ -17,6 +17,7 @@ internal sealed class TransactionReader(TimeProvider timeProvider, IReadOnlyDict
     public TransactionFound Read(Transaction transaction)
     {
         bool isTransfer = !transaction.CountsAsIncomeOrSpending;
+
         return new TransactionFound(LocalDay.Of(timeProvider, transaction.TransactionTime), transaction.Description,
             transaction.Amount, transaction.Currency, transaction.AccountName, transaction.Tags.ToList(),
             transaction.Pending, isTransfer)

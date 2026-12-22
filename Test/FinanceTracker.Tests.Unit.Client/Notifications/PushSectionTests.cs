@@ -1,5 +1,4 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Notifications;
 using FinanceTracker.Contracts.Notifications;
@@ -17,12 +16,14 @@ public class PushSectionTests : ComponentTestBase
 
     private static readonly PushDevice Phone = new()
     {
-        Id = Guid.CreateVersion7(), Name = "Chrome on Android", Added = new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc)
+        Id = Guid.CreateVersion7(), Name = "Chrome on Android",
+            Added = new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc)
     };
 
     private static readonly PushDevice Laptop = new()
     {
-        Id = Guid.CreateVersion7(), Name = "Firefox on Linux", Added = new DateTime(2026, 11, 19, 9, 0, 0, DateTimeKind.Utc)
+        Id = Guid.CreateVersion7(), Name = "Firefox on Linux",
+            Added = new DateTime(2026, 11, 19, 9, 0, 0, DateTimeKind.Utc)
     };
 
     private static readonly AddPushDevice Subscription = new()
@@ -52,6 +53,7 @@ public class PushSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-push__row").Count == 1);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Turn on for this device");
@@ -112,8 +114,10 @@ public class PushSectionTests : ComponentTestBase
     {
         // Arrange
         _pushService.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(Settings());
+
         _pushService.AddDeviceAsync(Arg.Any<AddPushDevice>(), Arg.Any<CancellationToken>())
             .Returns(new PushDeviceAdded { DeviceId = Phone.Id, Settings = Settings(Phone) });
+
         JSInterop.Setup<AddPushDevice?>("ftPushSubscribe", PublicKey).SetResult(Subscription);
         JSInterop.SetupVoid("ftRememberPushDevice", Phone.Id.ToString()).SetVoidResult();
         IRenderedComponent<PushSection> cut = RenderSection();
@@ -124,10 +128,12 @@ public class PushSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Turn off for this device", StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _pushService.Received(1).AddDeviceAsync(
                 Arg.Is<AddPushDevice>(x => x.Endpoint == Subscription.Endpoint), Arg.Any<CancellationToken>());
+
             await Assert.That(JSInterop.VerifyInvoke("ftRememberPushDevice").Arguments.Single())
                 .IsEqualTo(Phone.Id.ToString());
         }
@@ -156,8 +162,10 @@ public class PushSectionTests : ComponentTestBase
     {
         // Arrange, e.g. the browser's storage is off
         _pushService.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(Settings());
+
         _pushService.AddDeviceAsync(Arg.Any<AddPushDevice>(), Arg.Any<CancellationToken>())
             .Returns(new PushDeviceAdded { DeviceId = Phone.Id, Settings = Settings(Phone) });
+
         JSInterop.Setup<AddPushDevice?>("ftPushSubscribe", PublicKey).SetResult(Subscription);
         JSInterop.SetupVoid("ftRememberPushDevice", Phone.Id.ToString()).SetException(new JSException("SecurityError"));
         IRenderedComponent<PushSection> cut = RenderSection();
@@ -209,6 +217,7 @@ public class PushSectionTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-push__row").Count == 0);
+
         using (Assert.Multiple())
         {
             await _pushService.Received(1).RemoveDeviceAsync(Phone.Id, Arg.Any<CancellationToken>());
@@ -226,6 +235,7 @@ public class PushSectionTests : ComponentTestBase
             Id = Laptop.Id, Name = Laptop.Name, Added = Laptop.Added,
             LastPush = new DeliveryStatus { At = Laptop.Added, Failure = "FinTrack couldn't reach the push service." }
         };
+
         _pushService.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(Settings(Laptop));
         _pushService.SendTestAsync(Arg.Any<CancellationToken>()).Returns(Settings(failed));
         IRenderedComponent<PushSection> cut = RenderSection();
@@ -244,8 +254,10 @@ public class PushSectionTests : ComponentTestBase
     {
         // Arrange, hidden as they start
         _pushService.GetSettingsAsync(Arg.Any<CancellationToken>()).Returns(Settings(Phone));
+
         _pushService.ChangeLockScreenAsync(Arg.Any<ChangeLockScreen>(), Arg.Any<CancellationToken>())
             .Returns(new PushSettings { PublicKey = PublicKey, Devices = [Phone], ShowAmountsOnLockScreen = true });
+
         IRenderedComponent<PushSection> cut = RenderSection();
         cut.WaitForState(() => cut.Markup.Contains("Hide amounts on the lock screen", StringComparison.Ordinal));
         AngleSharp.Dom.IElement toggle = cut.Find(".mud-switch input");
@@ -265,6 +277,7 @@ public class PushSectionTests : ComponentTestBase
     private IRenderedComponent<PushSection> RenderSection()
     {
         Render<MudPopoverProvider>();
+
         return Render<PushSection>(p => p.AddCascadingValue(new ApplicationState()));
     }
 

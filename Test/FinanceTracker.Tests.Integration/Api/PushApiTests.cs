@@ -28,6 +28,7 @@ public class PushApiTests : IntegrationTestBase
         // Assert, read as the browser would
         CaughtPost post = await pushService.NextAsync(CancellationToken);
         using JsonDocument message = JsonDocument.Parse(browser.Decrypt(post.Body));
+
         using (Assert.Multiple())
         {
             await Assert.That(message.RootElement.GetProperty("title").GetString()).IsEqualTo("FinTrack");
@@ -71,6 +72,7 @@ public class PushApiTests : IntegrationTestBase
         // Assert
         PushSettings firsts = await ApiFor(first).Get<IPushService>().GetSettingsAsync(CancellationToken);
         PushSettings seconds = await ApiFor(second).Get<IPushService>().GetSettingsAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(firsts.Devices).IsEmpty();
@@ -86,6 +88,7 @@ public class PushApiTests : IntegrationTestBase
         using WebPushTestBrowser browser = new();
         SignedInUser owner = await RegisterUserAsync();
         SignedInUser other = await RegisterUserAsync();
+
         PushDeviceAdded added = await ApiFor(owner).Get<IPushService>()
             .AddDeviceAsync(Subscription(pushService, browser), CancellationToken);
 
@@ -97,6 +100,7 @@ public class PushApiTests : IntegrationTestBase
         using (Assert.Multiple())
         {
             await Assert.That(removed).IsNull();
+
             await Assert.That((await ApiFor(owner).Get<IPushService>().GetSettingsAsync(CancellationToken)).Devices)
                 .Count().IsEqualTo(1);
         }

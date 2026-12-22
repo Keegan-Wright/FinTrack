@@ -1,5 +1,4 @@
 using FinanceTracker.Domain.Forecasting;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceTracker.Infrastructure.Forecasting;
@@ -20,6 +19,7 @@ internal static class ForecastSettingsFor
     {
         ForecastSettings? settings = await context.ForecastSettings.OwnedBy(userId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (settings is not null)
         {
             return settings;
@@ -27,6 +27,7 @@ internal static class ForecastSettingsFor
 
         settings = new ForecastSettings(userId);
         context.ForecastSettings.Add(settings);
+
         return settings;
     }
 }

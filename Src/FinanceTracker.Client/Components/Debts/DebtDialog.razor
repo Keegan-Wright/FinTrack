@@ -131,6 +131,7 @@
         if (Debt is null)
         {
             _startedOn = Today.ToDateTime(TimeOnly.MinValue);
+
             return;
         }
 
@@ -149,6 +150,7 @@
             PropertyId = Debt.PropertyId,
             BelongsToHouseholdMemberId = Debt.BelongsToHouseholdMemberId
         };
+
         _dealEndsOn = Debt.DealEndsOn?.ToDateTime(TimeOnly.MinValue);
         _startedOn = Debt.StartedOn.ToDateTime(TimeOnly.MinValue);
         _payOffGoal = Debt.PayOffGoal?.ToDateTime(TimeOnly.MinValue);
@@ -198,6 +200,7 @@
         }
 
         Asset? property = Properties.FirstOrDefault(x => x.Id == propertyId);
+
         if (property is not null)
         {
             return AssetText.PickerLabel(property);
@@ -219,6 +222,7 @@
         }
 
         TransactionAccountFilter? account = Accounts.FirstOrDefault(x => x.AccountId == accountId);
+
         if (account is not null)
         {
             return account.AccountName;
@@ -244,6 +248,7 @@
         _model.StartedOn = _startedOn is { } startedOn ? DateOnly.FromDateTime(startedOn) : default;
         _model.PayOffGoal = _payOffGoal is { } payOffGoal ? DateOnly.FromDateTime(payOffGoal) : null;
         _model.DealEndsOn = null;
+
         if (_model.IsMortgage && _dealEndsOn is { } dealEndsOn)
         {
             _model.DealEndsOn = DateOnly.FromDateTime(dealEndsOn);

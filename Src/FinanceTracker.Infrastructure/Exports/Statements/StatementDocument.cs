@@ -99,6 +99,7 @@ public sealed class StatementDocument : FinTrackDocument
 
         decimal movedIn = _statement.Totals.TransferredIn;
         decimal movedOut = -_statement.Totals.TransferredOut;
+
         if (movedIn != 0 || movedOut != 0)
         {
             yield return $"Not counted: {Money(movedIn)} moved in and {Money(movedOut)} moved out between your own " +
@@ -118,13 +119,16 @@ public sealed class StatementDocument : FinTrackDocument
     private void ComposeTags(IContainer container)
     {
         decimal untagged = _statement.Untagged;
+
         if (_statement.Tags.Count == 0 && untagged == 0)
         {
             container.EmptyNote("Nothing was spent in this period.");
+
             return;
         }
 
         decimal most = MostSpentOnOneLine(untagged);
+
         container.Column(column =>
         {
             column.Spacing(5);
@@ -166,9 +170,11 @@ public sealed class StatementDocument : FinTrackDocument
             .SelectMany(static x => x.Periods.Select(period => (x.Bill, period)))
             .OrderBy(static x => x.period.Due)
             .ToList();
+
         if (due.Count == 0)
         {
             container.EmptyNote("No bills were due in this period.");
+
             return;
         }
 
@@ -213,6 +219,7 @@ public sealed class StatementDocument : FinTrackDocument
         if (_statement.Budgets.Budgets.Count == 0)
         {
             container.EmptyNote("You have no budgets.");
+
             return;
         }
 
@@ -260,6 +267,7 @@ public sealed class StatementDocument : FinTrackDocument
             .. _statement.OneOffBudgets.Select(static x =>
                 new OneOffBudgetsTableRow(x.Name, x.StartsOn, x.EndsOn, x.Total, x.Spent, x.Remaining))
         ];
+
         container.Component(new OneOffBudgetsTable(rows));
     }
 
@@ -311,6 +319,7 @@ public sealed class StatementDocument : FinTrackDocument
         if (_statement.Transactions.Count == 0)
         {
             container.EmptyNote("No transactions in this period.");
+
             return;
         }
 
@@ -354,6 +363,7 @@ public sealed class StatementDocument : FinTrackDocument
     private string BillsCaption()
     {
         BillMonthOverview bills = _statement.Bills;
+
         return $"{Money(Math.Abs(bills.Paid))} paid of {Money(Math.Abs(bills.Due))} due";
     }
 
@@ -434,6 +444,7 @@ public sealed class StatementDocument : FinTrackDocument
     {
         List<string> notes = [];
         string tags = string.Join(", ", transaction.Tags);
+
         if (tags.Length > 0)
         {
             notes.Add(tags);
@@ -479,6 +490,7 @@ public sealed class StatementDocument : FinTrackDocument
     private DateOnly LocalDay(Transaction transaction)
     {
         DateTime utc = DateTime.SpecifyKind(transaction.TransactionTime, DateTimeKind.Utc);
+
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, _timeZone));
     }
 }

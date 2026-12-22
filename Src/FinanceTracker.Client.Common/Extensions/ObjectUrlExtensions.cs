@@ -33,6 +33,7 @@ public static class ObjectUrlExtensions
             ArgumentNullException.ThrowIfNull(content);
 
             using DotNetStreamReference reference = new(content, leaveOpen: true);
+
             try
             {
                 return await js.InvokeAsync<string>(CreateFunction, cancellationToken, contentType, reference);

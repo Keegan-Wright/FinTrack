@@ -62,6 +62,7 @@ public class RequestTimeProviderTests
     {
         // Arrange
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+
         if (setting is not null)
         {
             builder.Configuration[FinTrackEnvironment.TestClock] = setting;
@@ -78,6 +79,7 @@ public class RequestTimeProviderTests
     private static RequestTimeProvider ClockFor(string? cookie)
     {
         DefaultHttpContext context = new();
+
         if (cookie is not null)
         {
             context.Request.Headers.Cookie = $"{TestClock.Cookie}={cookie}";

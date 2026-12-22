@@ -60,7 +60,7 @@ public static class FinanceTrackerContextExtensions
     extension<T>(IQueryable<T> query) where T : class, IUserOwned, IBelongsToAccount
     {
         /// <summary>
-        /// Restricts to what belongs to the accounts the user can change in <paramref name="view"/>: their own, and
+        /// Restricts to what belongs to the accounts the user can change in <paramref name="view"/>. Their own, and
         /// those shared with changes allowed. Whichever view is passed, a shared account that only lets them see it is
         /// left out.
         /// </summary>
@@ -77,7 +77,7 @@ public static class FinanceTrackerContextExtensions
         }
 
         /// <summary>
-        /// Restricts to what belongs to the accounts <paramref name="view"/> covers: the user's own, their copies of
+        /// Restricts to what belongs to the accounts <paramref name="view"/> covers. The user's own, their copies of
         /// joint accounts aside, and those shared with them. For reading only, changes go through
         /// <see cref="OwnedBy"/>.
         /// </summary>
@@ -88,6 +88,7 @@ public static class FinanceTrackerContextExtensions
             Guid userId = view.UserId;
             IReadOnlyList<Guid> shared = view.SharedAccountIds;
             List<Guid> hidden = view.HiddenAccountIds.ToList();
+
             return query.Where(x =>
                 (x.UserId == userId && !hidden.Contains(x.AccountId)) || shared.Contains(x.AccountId));
         }
@@ -106,10 +107,12 @@ public static class FinanceTrackerContextExtensions
             Guid userId = view.UserId;
             List<Guid> changeable = view.ChangeableSharedAccountIds();
             List<Guid> hidden = view.HiddenAccountIds.ToList();
+
             List<Guid> filling = view.FillingAccounts
                 .Where(x => view.OwnAccountIds.Contains(x.Value) || view.ChangeableAccountIds.Contains(x.Value))
                 .Select(static x => x.Key)
                 .ToList();
+
             return query.Where(x =>
                 (x.UserId == userId && !hidden.Contains(x.AccountId)) || changeable.Contains(x.AccountId) ||
                 (x.FillsJointGap && filling.Contains(x.AccountId)));
@@ -129,6 +132,7 @@ public static class FinanceTrackerContextExtensions
             IReadOnlyList<Guid> shared = view.SharedAccountIds;
             List<Guid> hidden = view.HiddenAccountIds.ToList();
             IReadOnlyList<Guid> filling = view.FillingAccountIds;
+
             IQueryable<BankTransaction> inView = query.Where(x =>
                 (x.UserId == userId && !hidden.Contains(x.AccountId)) || shared.Contains(x.AccountId) ||
                 (x.FillsJointGap && filling.Contains(x.AccountId)));
@@ -148,7 +152,7 @@ public static class FinanceTrackerContextExtensions
     extension(IQueryable<BankAccount> accounts)
     {
         /// <summary>
-        /// The accounts <paramref name="view"/> covers: the user's own, their copies of joint accounts aside, and those
+        /// The accounts <paramref name="view"/> covers. The user's own, their copies of joint accounts aside, and those
         /// shared with them. For reading only.
         /// </summary>
         /// <param name="view">The accounts the user sees.</param>
@@ -158,6 +162,7 @@ public static class FinanceTrackerContextExtensions
             Guid userId = view.UserId;
             IReadOnlyList<Guid> shared = view.SharedAccountIds;
             List<Guid> hidden = view.HiddenAccountIds.ToList();
+
             return accounts.Where(x => (x.UserId == userId && !hidden.Contains(x.Id)) || shared.Contains(x.Id));
         }
     }

@@ -69,6 +69,7 @@ public static class SharingText
         ArgumentNullException.ThrowIfNull(shares);
         List<string> parts = [];
         int accounts = shares.YourAccounts.Count(static x => x.Mode is not null);
+
         if (accounts > 0)
         {
             parts.Add(CountText(accounts, "account"));
@@ -106,6 +107,7 @@ public static class SharingText
     public static string SuggestionText(JointAccountSuggestion suggestion)
     {
         ArgumentNullException.ThrowIfNull(suggestion);
+
         return $"The same account as their {suggestion.TheirAccountName}";
     }
 
@@ -117,6 +119,7 @@ public static class SharingText
     public static string MergedText(MergedJointAccount joint, string name)
     {
         ArgumentNullException.ThrowIfNull(joint);
+
         if (joint.ShownIsYours)
         {
             return "Counted once, from your connection";
@@ -132,6 +135,7 @@ public static class SharingText
     public static string MergeDoneText(IReadOnlyList<JointAccountSuggestion> suggestions)
     {
         ArgumentNullException.ThrowIfNull(suggestions);
+
         if (suggestions.Count == 1)
         {
             return $"Merged {suggestions[0].YourAccountName}, it's counted once now";
@@ -150,6 +154,7 @@ public static class SharingText
     private static void AddCount(List<string> parts, LinkShares shares, SharedItemKind kind, string what)
     {
         int count = shares.YourItems.Count(x => x.Kind == kind && x.Mode is not null);
+
         if (count > 0)
         {
             parts.Add(CountText(count, what));

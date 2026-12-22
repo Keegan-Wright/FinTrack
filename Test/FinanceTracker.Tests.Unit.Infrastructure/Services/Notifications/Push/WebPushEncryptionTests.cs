@@ -23,14 +23,17 @@ public class WebPushEncryptionTests
     {
         // Arrange, the RFC's server key pair and salt
         using WebPushTestBrowser browser = WebPushTestBrowser.RfcExample();
+
         byte[] serverPublicKey = Base64Url.DecodeFromChars(
             "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8");
+
         using ECDiffieHellman serverKey = ECDiffieHellman.Create(new ECParameters
         {
             Curve = ECCurve.NamedCurves.nistP256,
             Q = new ECPoint { X = serverPublicKey[1..33], Y = serverPublicKey[33..] },
             D = Base64Url.DecodeFromChars("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")
         });
+
         byte[] salt = Base64Url.DecodeFromChars("DGv6ra1nlYgDCS1FRnbzlw");
 
         // Act

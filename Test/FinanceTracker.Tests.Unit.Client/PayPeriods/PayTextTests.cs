@@ -49,6 +49,7 @@ public class PayTextTests
         {
             await Assert.That(PayText.Period(new DateOnly(2026, 10, 30), new DateOnly(2026, 11, 29)))
                 .IsEqualTo("30 Oct – 29 Nov");
+
             await Assert.That(PayText.Period(new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 28)))
                 .IsEqualTo("31 Dec 2026 – 28 Jan 2027");
         }

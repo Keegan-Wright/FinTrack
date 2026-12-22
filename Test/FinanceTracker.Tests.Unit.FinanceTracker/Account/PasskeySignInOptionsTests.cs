@@ -27,6 +27,7 @@ public class PasskeySignInOptionsTests
         builder.Services.AddIdentityCore<FinanceTrackerUser>().AddSignInManager();
         await using WebApplication app = builder.Build();
         app.MapAdditionalIdentityEndpoints();
+
         RouteEndpoint endpoint = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(static x => x.Endpoints)
             .OfType<RouteEndpoint>()

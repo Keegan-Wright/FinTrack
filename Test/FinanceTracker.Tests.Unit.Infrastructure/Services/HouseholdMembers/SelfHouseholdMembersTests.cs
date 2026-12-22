@@ -29,6 +29,7 @@ public class SelfHouseholdMembersTests : InfrastructureTestBase
         // Assert
         List<HouseholdMember> members = await MembersAsync();
         HouseholdMember alex = members.Single(x => x.UserId == Scenario.UserMappings[Username]);
+
         using (Assert.Multiple())
         {
             await Assert.That(members).Count().IsEqualTo(2);
@@ -65,6 +66,7 @@ public class SelfHouseholdMembersTests : InfrastructureTestBase
 
         // Assert
         HouseholdMember self = (await MembersAsync()).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(self.Id).IsEqualTo(Scenario.HouseholdMemberMappings["by-hand"]);
@@ -93,6 +95,7 @@ public class SelfHouseholdMembersTests : InfrastructureTestBase
     private async Task<List<HouseholdMember>> MembersAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.HouseholdMembers.AsNoTracking().ToListAsync(CancellationToken);
     }
 

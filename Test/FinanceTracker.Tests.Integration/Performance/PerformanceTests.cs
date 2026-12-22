@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.Http.Json;
 using FinanceTracker.Client.Api;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Tests.Integration.Http;
@@ -50,13 +49,17 @@ public class PerformanceTests : UiTestBase
         await using PerformanceImage? image = PerformanceSettings.Image is { } imageName
             ? await PerformanceImage.StartAsync(imageName, App, CancellationToken)
             : null;
+
         IPage page = await OpenAsync(ScreenSize.Desktop, user, address: image?.Address);
         ICDPSession cdp = await page.Context.NewCDPSessionAsync(page);
+
         await cdp.SendAsync("Emulation.setCPUThrottlingRate",
             new Dictionary<string, object> { ["rate"] = PerformanceSettings.CpuSlowdown });
+
         foreach ((string name, string path) in Pages)
         {
             pages.Add(await TimePageAsync(page, name, path));
+
             if (PerformanceSettings.Profile)
             {
                 string file = Path.Combine(folder, $"performance-{stamp}-{name.Replace(' ', '-')}.cpuprofile");
@@ -66,8 +69,10 @@ public class PerformanceTests : UiTestBase
 
         // Assert, only that everything was timed, what it took is for the report
         await File.WriteAllTextAsync(Path.Combine(folder, $"performance-{stamp}.md"),
-            PerformanceReport.Write(results, pages, profiles, PerformanceSettings.Transactions, PerformanceSettings.Runs,
+            PerformanceReport.Write(results, pages, profiles, PerformanceSettings.Transactions,
+                PerformanceSettings.Runs,
                 PerformanceSettings.CpuSlowdown, PerformanceSettings.Image));
+
         await Assert.That(results).Count().IsEqualTo(Calls(NowFor(user)).Count);
         await Assert.That(pages).Count().IsEqualTo(Pages.Count);
     }
@@ -100,6 +105,7 @@ public class PerformanceTests : UiTestBase
         object everything = new { };
         object thisMonth = new { fromDate = monthStart, toDate = now };
         object thisYear = new { fromDate = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc), toDate = now };
+
         return
         [
             Get("Dashboard", "This month's totals", $"{ApiRoutes.Dashboard}/spent?from={from}&to={to}"),
@@ -141,16 +147,20 @@ public class PerformanceTests : UiTestBase
     {
         List<TimeSpan> times = [];
         long bytes = 0;
+
         for (int run = 0; run <= PerformanceSettings.Runs; run++)
         {
             Stopwatch watch = Stopwatch.StartNew();
+
             using HttpResponseMessage response = call.Body is null
                 ? await http.GetAsync(call.Path, CancellationToken)
                 : await http.PostAsJsonAsync(call.Path, call.Body, CancellationToken);
+
             byte[] content = await response.Content.ReadAsByteArrayAsync(CancellationToken);
             watch.Stop();
             response.EnsureSuccessStatusCode();
             bytes = content.LongLength;
+
             // The first warms up
             if (run > 0)
             {
@@ -170,6 +180,7 @@ public class PerformanceTests : UiTestBase
         List<TimeSpan> shown = [];
         List<TimeSpan> interactive = [];
         List<TimeSpan> loaded = [];
+
         for (int run = 0; run <= PerformanceSettings.Runs; run++)
         {
             await page.GotoAsync(path);
@@ -178,6 +189,7 @@ public class PerformanceTests : UiTestBase
             await WaitUntilLoadedAsync(page);
             TimeSpan loadedAt = await BrowserClockAsync(page);
             TimeSpan shownAt = TimeSpan.FromMilliseconds(await page.EvaluateAsync<double>(FirstPaintScript));
+
             // The first warms up
             if (run > 0)
             {
@@ -200,6 +212,7 @@ public class PerformanceTests : UiTestBase
         await page.GotoAsync(path);
         await WaitUntilInteractiveAsync(page);
         await WaitUntilLoadedAsync(page);
+
         return await BrowserProfile.StopAsync(cdp, name, file);
     }
 

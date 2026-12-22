@@ -25,8 +25,10 @@ public static class EmailBrand
     {
         using Stream stream = typeof(EmailBrand).Assembly.GetManifestResourceStream("Email.logo.png")
                               ?? throw new InvalidOperationException("The email logo isn't embedded.");
+
         using MemoryStream copy = new();
         stream.CopyTo(copy);
+
         return new MailImage(LogoContentId, "fintrack.png", "image/png", copy.ToArray());
     }
 }

@@ -11,10 +11,10 @@ using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
+using FinanceTracker.Domain.Assets;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Reviews;
-using FinanceTracker.Domain.Assets;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Assets;
@@ -92,6 +92,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
         Dictionary<DateOnly, SpentInTimePeriodReportMonthlyBreakdown> money =
             await MoneyByPeriodAsync(earlier[AveragePeriods - 1].Start, period.End, timeZone, cancellationToken);
+
         List<CategoryTrend> trends = await TrendsAsync(period, earlier, timeZone, cancellationToken);
 
         List<Transaction> spending = await _transactionsService
@@ -100,6 +101,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
             .ToListAsync(cancellationToken);
 
         DateOnly last = Earliest(period.End, today);
+
         NetWorthHistory netWorth = await _netWorthService.GetNetWorthAsync(period.Start.AddDays(-1),
             cancellationToken);
 
@@ -194,14 +196,18 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
         List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
+
         List<AssetCostPayment> costs = await AssetCosts.LoadAsync(context, [.. assets.Select(static x => x.Item.Id)],
             cancellationToken);
+
         ILookup<Guid, AssetCostPayment> byAsset = costs.ToLookup(static x => x.AssetId);
 
         List<ReviewAssetCost> found = [];
+
         foreach (VisibleItem<Asset> asset in assets)
         {
             decimal total = AssetCosts.TotalBetween(byAsset[asset.Item.Id], first, last, timeZone);
+
             if (total != 0)
             {
                 found.Add(new ReviewAssetCost { AssetId = asset.Item.Id, Name = asset.Item.Name, Total = total });
@@ -222,6 +228,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
     private async Task<ReviewInflation?> InflationAsync(FilterTransactions inYear, CancellationToken cancellationToken)
     {
         InflationReport inflation = await _reportService.GetInflationAsync(inYear, cancellationToken);
+
         if (!inflation.CanCompare)
         {
             return null;
@@ -242,6 +249,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
     }
 
@@ -276,6 +284,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
         Dictionary<string, decimal> thisPeriod = SpentIn(categories, period);
         List<IReadOnlyDictionary<string, decimal>> before = [.. earlier.Select(x => SpentIn(categories, x))];
+
         return [.. CategoryTrends.From(thisPeriod, before)];
     }
 
@@ -285,6 +294,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
     private static Dictionary<string, decimal> SpentIn(List<SpentInCategoryReport> categories, PayPeriod period)
     {
         Dictionary<string, decimal> spent = [];
+
         foreach (SpentInCategoryReport category in categories)
         {
             decimal amount = -category.YearlyBreakdown
@@ -328,10 +338,12 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         List<ReviewGoal> goals = [];
+
         await foreach (SavingsGoal goal in _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken))
         {
             List<BalancePoint> history = await _savingsGoalsService.GetSavingsGoalHistoryAsync(goal.Id,
                 cancellationToken);
+
             decimal before = ReviewFigures.AmountAt(history, period.Start.AddDays(-1)) ?? 0;
             decimal after = ReviewFigures.AmountAt(history, last) ?? goal.Saved;
 
@@ -356,9 +368,11 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         List<ReviewDebt> debts = [];
+
         await foreach (Debt debt in _debtsService.GetDebtsAsync(cancellationToken))
         {
             decimal paid = await PaidOffAsync(debt.Id, period.Start, period.End, timeZone, cancellationToken);
+
             if (paid == 0 && debt.Owed <= 0)
             {
                 continue;
@@ -380,6 +394,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         DebtDetail detail = await _debtsService.GetDebtAsync(debtId, cancellationToken);
+
         return detail.Payments
             .Where(x => IsBetween(LocalDay(x.PaidAt, timeZone), first, last))
             .Sum(static x => x.Amount);
@@ -392,6 +407,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         List<ReviewBillChange> changes = [];
+
         await foreach (Bill bill in _billsService.GetBillsAsync(cancellationToken))
         {
             if (period.Contains(bill.StartsOn))
@@ -465,11 +481,13 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
         DateOnly today = _timeProvider.Today;
         List<ReviewMonthTotal> months = [];
+
         for (DateOnly month = new(range.Start.Year, range.Start.Month, 1);
              month <= range.End && month <= today;
              month = month.AddMonths(1))
         {
             DateOnly first = month;
+
             List<SpentInTimePeriodReportDailyBreakdown> inMonth =
                 [.. days.Where(x => x.Date.Year == first.Year && x.Date.Month == first.Month)];
 
@@ -490,6 +508,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
     private static DateOnly? BiggestMonth(List<ReviewMonthTotal> months)
     {
         ReviewMonthTotal? biggest = months.Where(static x => x.MoneyOut > 0).MaxBy(static x => x.MoneyOut);
+
         return biggest?.Month;
     }
 
@@ -509,10 +528,12 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         }
 
         FilterTransactions paid = new() { FromDate = inYear.FromDate, ToDate = inYear.ToDate, BillIds = subscriptions };
+
         List<Transaction> payments = await _transactionsService.GetAllTransactionsAsync(paid, cancellationToken)
             .Where(static x => decimal.IsNegative(x.Amount) &&
                                AppCurrency.IsApps(x.Currency, CultureInfo.CurrentCulture))
             .ToListAsync(cancellationToken);
+
         return -payments.Sum(static x => x.Amount);
     }
 
@@ -523,9 +544,11 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         DateOnly last)
     {
         List<ReviewNetWorthPoint> points = [];
+
         foreach (ReviewMonthTotal month in months)
         {
             DateOnly end = Earliest(month.Month.AddMonths(1).AddDays(-1), last);
+
             if (ReviewFigures.NetWorthAt(netWorth.Points, end) is { } value)
             {
                 points.Add(new ReviewNetWorthPoint { Date = end, NetWorth = value });
@@ -542,6 +565,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         List<string> reached = [];
+
         await foreach (SavingsGoal goal in _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken))
         {
             if (goal.Target <= 0)
@@ -551,8 +575,10 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
             List<BalancePoint> history = await _savingsGoalsService.GetSavingsGoalHistoryAsync(goal.Id,
                 cancellationToken);
+
             decimal before = ReviewFigures.AmountAt(history, range.Start.AddDays(-1)) ?? 0;
             decimal after = ReviewFigures.AmountAt(history, last) ?? goal.Saved;
+
             if (before < goal.Target && after >= goal.Target)
             {
                 reached.Add(goal.Name);
@@ -569,6 +595,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
         CancellationToken cancellationToken)
     {
         List<string> cleared = [];
+
         await foreach (Debt debt in _debtsService.GetDebtsAsync(cancellationToken))
         {
             if (debt.Owed > 0)
@@ -578,6 +605,7 @@ public sealed class ReviewService : ServiceBase<ReviewService>, IReviewService
 
             DebtDetail detail = await _debtsService.GetDebtAsync(debt.Id, cancellationToken);
             DateTime? lastPaid = detail.Payments.Select(static x => (DateTime?)x.PaidAt).Max();
+
             if (lastPaid is { } paidAt && range.Contains(LocalDay(paidAt, timeZone)))
             {
                 cleared.Add(debt.Name);

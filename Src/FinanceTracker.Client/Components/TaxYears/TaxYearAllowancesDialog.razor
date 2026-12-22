@@ -57,6 +57,7 @@
     private async Task<ChangeTaxYearAllowances?> BuildResponse()
     {
         await _form.ValidateAsync();
+
         if (!_form.IsValid)
         {
             return null;

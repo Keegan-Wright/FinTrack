@@ -2,7 +2,6 @@ using FinanceTracker.Client.Components.Rules;
 using FinanceTracker.Contracts.Assets;
 using FinanceTracker.Contracts.Rules;
 using FinanceTracker.Contracts.Transactions;
-using FinanceTracker.Tests.Unit.Shared;
 
 namespace FinanceTracker.Tests.Unit.Client.Rules;
 
@@ -45,6 +44,7 @@ public class RuleTextTests
         // Act
         string known = RuleText.Describe(Condition(RuleField.Account, RuleOperator.Equals, AccountId.ToString()),
             AccountNames);
+
         string removed = RuleText.Describe(Condition(RuleField.Account, RuleOperator.Equals,
             Guid.NewGuid().ToString()), AccountNames);
 
@@ -67,6 +67,7 @@ public class RuleTextTests
         // Act
         string tagged = RuleText.Describe(
             new RuleAction { Type = RuleActionType.SplitPart, Percent = 33.33m, ClassificationId = TagId }, TagNames);
+
         string forSam = RuleText.Describe(
             new RuleAction { Type = RuleActionType.SplitPart, Percent = 50, HouseholdMemberId = memberId }, TagNames,
             memberNames: memberNames);
@@ -125,6 +126,7 @@ public class RuleTextTests
         // Act
         string known = RuleText.Describe(new RuleAction { Type = RuleActionType.PayDebt, DebtId = debtId },
             new Dictionary<Guid, string>(), debtNames: debtNames);
+
         string deleted = RuleText.Describe(new RuleAction { Type = RuleActionType.PayDebt, DebtId = Guid.NewGuid() },
             new Dictionary<Guid, string>(), debtNames: debtNames);
 
@@ -146,6 +148,7 @@ public class RuleTextTests
         // Act
         string known = RuleText.Describe(new RuleAction { Type = RuleActionType.PayIntoAsset, AssetId = assetId },
             new Dictionary<Guid, string>(), assetNames: assetNames);
+
         string deleted = RuleText.Describe(
             new RuleAction { Type = RuleActionType.PayIntoAsset, AssetId = Guid.NewGuid() },
             new Dictionary<Guid, string>(), assetNames: assetNames);
@@ -168,6 +171,7 @@ public class RuleTextTests
         // Act
         string known = RuleText.Describe(new RuleAction { Type = RuleActionType.AssetCost, AssetId = assetId },
             new Dictionary<Guid, string>(), assetNames: assetNames);
+
         string deleted = RuleText.Describe(
             new RuleAction { Type = RuleActionType.AssetCost, AssetId = Guid.NewGuid() },
             new Dictionary<Guid, string>(), assetNames: assetNames);
@@ -191,6 +195,7 @@ public class RuleTextTests
         // Act
         string known = RuleText.Describe(new RuleAction { Type = RuleActionType.PayBill, BillId = billId },
             new Dictionary<Guid, string>(), billNames);
+
         string deleted = RuleText.Describe(new RuleAction { Type = RuleActionType.PayBill, BillId = Guid.NewGuid() },
             new Dictionary<Guid, string>(), billNames);
 
@@ -208,9 +213,12 @@ public class RuleTextTests
         // Act
         string tag = RuleText.Describe(new RuleAction { Type = RuleActionType.AddTag, ClassificationId = TagId },
             TagNames);
+
         string deleted = RuleText.Describe(
             new RuleAction { Type = RuleActionType.AddTag, ClassificationId = Guid.NewGuid() }, TagNames);
+
         string transfer = RuleText.Describe(new RuleAction { Type = RuleActionType.MarkAsTransfer }, TagNames);
+
         string hide = RuleText.Describe(
             new RuleAction { Type = RuleActionType.HideClassification, BankClassification = "TV" }, TagNames);
 

@@ -81,4 +81,22 @@ public interface INotificationsService
     /// </summary>
     /// <returns>The settings with how it went, null when they have no webhook.</returns>
     Task<NotificationSettings?> SendTestWebhookAsync(CancellationToken cancellationToken);
+
+#if DEBUG
+    /// <summary>
+    /// The Debug page's test notifications. Raises one of <paramref name="kind"/>, or one of each kind, wherever the
+    /// user wants that kind, under the bell, by email, to their webhook and pushed. Debug builds only.
+    /// </summary>
+    /// <param name="kind">The kind to raise, null for one of each.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many were raised, kinds turned off everywhere aren't.</returns>
+    Task<int> SendTestNotificationsAsync(NotificationKind? kind, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes the Debug page's test notifications. Debug builds only.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>How many were deleted.</returns>
+    Task<int> RemoveTestNotificationsAsync(CancellationToken cancellationToken);
+#endif
 }

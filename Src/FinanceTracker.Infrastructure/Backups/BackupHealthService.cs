@@ -51,6 +51,7 @@ public sealed class BackupHealthService : IBackupHealthService
 
         StoredBackupHealth? stored = await context.BackupHealth.AsNoTracking()
             .SingleOrDefaultAsync(static x => x.Id == StoredBackupHealth.OnlyId, cancellationToken);
+
         if (stored is null)
         {
             return null;
@@ -93,6 +94,7 @@ public sealed class BackupHealthService : IBackupHealthService
             await context.SaveChangesAsync(cancellationToken);
             _metrics.BackupHealthFound(true);
             await _backupAdminNotices.NotifyAsync(failingSince, stored.Problem!, cancellationToken);
+
             return;
         }
 
@@ -114,12 +116,14 @@ public sealed class BackupHealthService : IBackupHealthService
         _metrics.BackupHealthFound(health?.FailingSince is not null);
 
         FolderBackup? newest = _backupFolder.Newest();
+
         if (newest is null)
         {
             return;
         }
 
         FileInfo file = new(newest.Path);
+
         if (!file.Exists)
         {
             // Removed since the folder was read, the next backup reports one
@@ -140,6 +144,7 @@ public sealed class BackupHealthService : IBackupHealthService
     {
         StoredBackupHealth? stored = await context.BackupHealth
             .SingleOrDefaultAsync(static x => x.Id == StoredBackupHealth.OnlyId, cancellationToken);
+
         if (stored is not null)
         {
             return stored;
@@ -147,6 +152,7 @@ public sealed class BackupHealthService : IBackupHealthService
 
         stored = new StoredBackupHealth();
         context.BackupHealth.Add(stored);
+
         return stored;
     }
 
@@ -162,6 +168,7 @@ public sealed class BackupHealthService : IBackupHealthService
 
         stored.Problem = problem.Length > ProblemLength ? problem[..ProblemLength] : problem;
         stored.FailingSince ??= _timeProvider.UtcNow;
+
         return stored.FailingSince.Value;
     }
 }

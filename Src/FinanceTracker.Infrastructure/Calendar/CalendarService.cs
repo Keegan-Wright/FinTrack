@@ -62,6 +62,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         int daysInMonth = DateTime.DaysInMonth(year, month);
         DateTime startDate = new(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
         DateTime endDate = startDate.AddMonths(1);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -69,6 +70,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         // blind index, then filtered exactly once decrypted.
         // The calendar is income and spending, so transfers are left out like the dashboard's totals
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<CalendarTransactionItem> transactionItems = (await context.BankTransactions.InView(view)
                 .WhereEncryptedDayBetween(x => x.OccurredAt, startDate, endDate, context)
                 .Where(static x => x.Transfer == null || x.Transfer.Decision != TransferDecision.Transfer)
@@ -151,11 +153,14 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         // Their own and those shared with them
         List<VisibleItem<DomainCalendarEvent>> calendarEvents = await VisibleEventsAsync(context, justMe: false,
             cancellationToken);
+
         Dictionary<Guid, string> goalNames = await LoadGoalNamesAsync(context,
             calendarEvents.Select(static x => x.Item).ToList(), cancellationToken);
+
         DateOnly today = _timeProvider.Today;
 
         // Dates and titles are encrypted, so they're ordered once decrypted
@@ -178,14 +183,19 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DomainCalendarEvent added = new(UserId, calendarEvent.Title, calendarEvent.Date,
             CalendarEventMapper.ToDomain(calendarEvent.Recurrence));
+
         DomainSavingsGoal? goal = await ApplyAsync(context, added, calendarEvent, cancellationToken);
 
         context.CalendarEvents.Add(added);
+
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, calendarEvent.Title,
             cancellationToken);
+
         Logger.LogChanged(UserId, "created", "calendar event", added.Id);
+
         return CalendarEventMapper.ToContract(added, goal?.Name, _timeProvider.Today);
     }
 
@@ -199,6 +209,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         // Their own, or one shared with them with changes allowed, whose savings stay its owner's to set
         VisibleItem<DomainCalendarEvent> visible = await VisibleEventAsync(context, id, mustChange: true,
             cancellationToken);
+
         DomainCalendarEvent updated = await context.CalendarEvents.SingleAsync(x => x.Id == id, cancellationToken);
         context.RecordSharedChange(UserId, updated, SharedThing.CalendarEvent, SharedChange.Changed);
 
@@ -208,7 +219,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         // After rescheduling, which stops a one-off event moving its goal on, so that isn't counted as a change
         updated.EnsureSavingsAreUnchangedFor(UserId, calendarEvent.SavingsTarget, calendarEvent.SavingsGoalId,
             calendarEvent.CreateSavingsGoal, calendarEvent.RollsGoalOn);
+
         string? goalName;
+
         if (visible.IsOwn)
         {
             DomainSavingsGoal? goal = await ApplyAsync(context, updated, calendarEvent, cancellationToken);
@@ -222,7 +235,9 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.SavingsGoal, calendarEvent.Title,
             cancellationToken);
+
         Logger.LogChanged(UserId, "updated", "calendar event", id);
+
         return CalendarEventMapper.ToContract(updated, goalName, _timeProvider.Today, visible.SharedBy,
             visible.CanChange);
     }
@@ -232,6 +247,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         DomainCalendarEvent calendarEvent = await FindEventAsync(context, id, cancellationToken);
 
         context.CalendarEvents.Remove(calendarEvent);
@@ -267,14 +283,17 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         target.SetSavingsTarget(calendarEvent.SavingsTarget);
 
         DomainSavingsGoal? goal = await GoalForAsync(context, target, calendarEvent, cancellationToken);
+
         if (goal is null)
         {
             target.UnlinkSavingsGoal();
+
             return null;
         }
 
         target.LinkSavingsGoal(goal);
         target.SetRollsGoalOn(calendarEvent.RollsGoalOn);
+
         return goal;
     }
 
@@ -294,9 +313,12 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         {
             await SavingsGoalNames.EnsureFreeAsync(context, UserId, target.Title, null, cancellationToken);
             DateOnly targetDate = target.NextOn(_timeProvider.Today) ?? target.Date;
+
             DomainSavingsGoal created = new(UserId, target.Title, 0, 0, calendarEvent.SavingsTarget ?? 0,
                 targetDate.ToDateTime(TimeOnly.MinValue));
+
             context.SavingsGoals.Add(created);
+
             return created;
         }
 
@@ -327,6 +349,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
             cancellationToken);
 
         Dictionary<DateOnly, List<CalendarEventItem>> byDay = [];
+
         if (calendarEvents.Count == 0)
         {
             return byDay;
@@ -334,12 +357,14 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
 
         Dictionary<Guid, ContractSavingsGoal> goals = await LoadGoalsAsync(
             calendarEvents.Select(static x => x.Item).ToList(), cancellationToken);
+
         for (DateOnly day = first; day <= last; day = day.AddDays(1))
         {
             foreach ((DomainCalendarEvent calendarEvent, string? sharedBy, _) in calendarEvents
                          .Where(x => x.Item.OccursOn(day)))
             {
                 ContractSavingsGoal? goal = null;
+
                 if (calendarEvent.SavingsGoalId is { } goalId)
                 {
                     goal = goals.GetValueOrDefault(goalId);
@@ -367,6 +392,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
 
         List<ContractSavingsGoal> goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken)
             .ToListAsync(cancellationToken);
+
         return goals.ToDictionary(static x => x.Id);
     }
 
@@ -381,6 +407,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         List<DomainCalendarEvent> calendarEvents, CancellationToken cancellationToken)
     {
         List<Guid> goalIds = calendarEvents.Select(static x => x.SavingsGoalId).OfType<Guid>().ToList();
+
         return await context.SavingsGoals.AsNoTracking()
             .Where(x => goalIds.Contains(x.Id))
             .ToDictionaryAsync(static x => x.Id, static x => x.Name, cancellationToken);
@@ -411,6 +438,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         VisibleItem<DomainCalendarEvent>? found = (await VisibleEventsAsync(context, justMe: false,
                 cancellationToken))
             .SingleOrDefault(x => x.Item.Id == id);
+
         if (found is null || (mustChange && !found.CanChange))
         {
             throw new NotFoundException($"No event {id} the user can see or change was found.");
@@ -547,6 +575,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
             .ToListAsync(cancellationToken);
 
         Dictionary<DateOnly, List<CalendarPurchaseItem>> byDay = [];
+
         foreach (BankTransaction purchase in purchases)
         {
             if (purchase.ReturnBy is { } returnBy && returnBy >= first && returnBy <= last)
@@ -642,6 +671,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
         DateOnly last)
     {
         Dictionary<DateOnly, List<CalendarBillEndItem>> byDay = [];
+
         foreach (Bill bill in bills.Where(static x => !x.HasEnded))
         {
             if (bill.TrialEndsOn is { } trialEnds && trialEnds >= first && trialEnds <= last)
@@ -671,6 +701,7 @@ public class CalendarService : ServiceBase<CalendarService>, ICalendarService
     private static CalendarBillItem ToItem(Bill bill, BillPeriod period)
     {
         decimal amount = period.Expected;
+
         if (period.PaymentIds.Count > 0)
         {
             amount = period.Paid;

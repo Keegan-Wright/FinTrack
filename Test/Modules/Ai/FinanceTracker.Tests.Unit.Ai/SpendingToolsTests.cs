@@ -22,11 +22,14 @@ public class SpendingToolsTests : AiToolTestBase
     {
         Services.AddSingleton(_reportService);
         Services.AddSingleton(_transactionsService);
+
         _transactionsService.GetTagsForTransactionFiltersAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { "Eating out", "Takeaways", "Restaurants" }
                 .Select(static x => new TransactionTagFilter { Tag = x })
                 .ToAsyncEnumerable());
+
         HasAccounts(Current);
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
     }
@@ -41,11 +44,14 @@ public class SpendingToolsTests : AiToolTestBase
 
         // Assert
         _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
+
         using (Assert.Multiple())
         {
             await Assert.That(refusal.GetProperty("problem").GetString()).Contains("no tag called Food,");
+
             await Assert.That(refusal.GetProperty("tags").EnumerateArray().Select(static x => x.GetString()!))
                 .IsEquivalentTo(["Eating out", "Takeaways", "Restaurants"]);
+
             await Assert.That(refusal.TryGetProperty("moneyOut", out _)).IsFalse();
             await Assert.That(refusal.TryGetProperty("link", out _)).IsFalse();
         }
@@ -74,6 +80,7 @@ public class SpendingToolsTests : AiToolTestBase
         // Assert
         _reportService.Received(1).GetSpentInTimePeriodReportAsync(
             Arg.Is<FilterTransactions>(x => x.Tags!.Single() == "Eating out"), Arg.Any<CancellationToken>());
+
         await Assert.That(totals.GetProperty("tags")[0].GetString()).IsEqualTo("Eating out");
     }
 
@@ -104,7 +111,8 @@ public class SpendingToolsTests : AiToolTestBase
     {
         // Arrange
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new SpentInTimePeriodReport { TotalIn = 2000m, TotalOut = -750.5m, TotalTransactions = 12 } }
+            .Returns(new[] { new SpentInTimePeriodReport { TotalIn = 2000m, TotalOut = -750.5m,
+                TotalTransactions = 12 } }
                 .ToAsyncEnumerable());
 
         // Act
@@ -128,6 +136,7 @@ public class SpendingToolsTests : AiToolTestBase
         AccountInfo elsewhere = Account("Current", "Other Bank");
         HasAccounts(Current, savings, elsewhere);
         List<FilterTransactions> filters = [];
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Do<FilterTransactions>(filters.Add),
                 Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
@@ -139,6 +148,7 @@ public class SpendingToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(filters).IsNotEmpty();
+
             foreach (FilterTransactions filter in filters)
             {
                 await Assert.That(filter.AccountIds!).IsEquivalentTo([Current.Id, savings.Id]);
@@ -164,6 +174,7 @@ public class SpendingToolsTests : AiToolTestBase
         {
             await Assert.That(totals.GetProperty("onAccounts")[0].GetString())
                 .IsEqualTo("Current (Example Bank, shared by Jane Doe)");
+
             await Assert.That(totals.GetProperty("text").GetString()).IsEqualTo("Grocer");
         }
     }
@@ -180,6 +191,7 @@ public class SpendingToolsTests : AiToolTestBase
 
         // Assert
         _reportService.DidNotReceiveWithAnyArgs().GetSpentInTimePeriodReportAsync(null!, CancellationToken.None);
+
         using (Assert.Multiple())
         {
             await Assert.That(refusal.GetProperty("problem").GetString()).Contains($"a bank called {bank},");
@@ -198,7 +210,9 @@ public class SpendingToolsTests : AiToolTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(refusal.GetProperty("problem").GetString()).Contains("Takeaways is one of the user's tags");
+            await Assert.That(refusal.GetProperty("problem").GetString())
+                .Contains("Takeaways is one of the user's tags");
+
             await Assert.That(refusal.TryGetProperty("moneyOut", out _)).IsFalse();
         }
     }
@@ -282,6 +296,7 @@ public class SpendingToolsTests : AiToolTestBase
     {
         // Arrange
         FilterTransactions? filter = null;
+
         _reportService.GetSpentInTimePeriodReportAsync(Arg.Do<FilterTransactions>(x => filter = x),
                 Arg.Any<CancellationToken>())
             .Returns(AsyncEnumerable.Empty<SpentInTimePeriodReport>());
@@ -306,6 +321,7 @@ public class SpendingToolsTests : AiToolTestBase
         // Arrange
         _reportService.GetCategoryBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new[] { new SpentInCategoryReport { Category = "Groceries" } }.ToAsyncEnumerable());
+
         _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(new[] { new SpentInAccountReport { AccountName = "Current" } }.ToAsyncEnumerable());
 
@@ -317,6 +333,7 @@ public class SpendingToolsTests : AiToolTestBase
         using (Assert.Multiple())
         {
             await Assert.That(byTag.GetProperty("note").GetString()).Contains("Never add them up");
+
             await Assert.That(byAccount.GetProperty("note").GetString())
                 .Contains("transfers between the user's accounts");
         }
@@ -341,6 +358,7 @@ public class SpendingToolsTests : AiToolTestBase
         List<string> names = breakdown.GetProperty("groups").EnumerateArray()
             .Select(x => x.GetProperty("name").GetString()!)
             .ToList();
+
         await Assert.That(names).IsEquivalentTo(["Takeaways", "Groceries", "Salary"], CollectionOrdering.Matching);
         await Assert.That(breakdown.GetProperty("link").GetString()).IsEqualTo("/Reports/tags");
     }
@@ -351,6 +369,7 @@ public class SpendingToolsTests : AiToolTestBase
         // Arrange
         IEnumerable<SpentInAccountReport> accounts = Enumerable.Range(1, 60)
             .Select(x => new SpentInAccountReport { AccountName = $"Account {x}", TotalOut = -x });
+
         _reportService.GetAccountBreakdownReportAsync(Arg.Any<FilterTransactions>(), Arg.Any<CancellationToken>())
             .Returns(accounts.ToAsyncEnumerable());
 
@@ -369,6 +388,7 @@ public class SpendingToolsTests : AiToolTestBase
         _reportService.GetSpentInTimePeriodReportAsync(
                 Arg.Is<FilterTransactions>(x => x.FromDate!.Value.Year == 2025), Arg.Any<CancellationToken>())
             .Returns(new[] { new SpentInTimePeriodReport { TotalIn = 1000m, TotalOut = -400m } }.ToAsyncEnumerable());
+
         _reportService.GetSpentInTimePeriodReportAsync(
                 Arg.Is<FilterTransactions>(x => x.FromDate!.Value.Year == 2026), Arg.Any<CancellationToken>())
             .Returns(new[] { new SpentInTimePeriodReport { TotalIn = 1100m, TotalOut = -550m } }.ToAsyncEnumerable());

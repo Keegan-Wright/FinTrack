@@ -52,6 +52,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
 
         // Counted per link and per person sharing, accounts apart from the other things they chose to share
         List<Guid> linkIds = links.Select(static x => x.Id).ToList();
+
         var shareCounts = await context.Shares.AsNoTracking()
             .Where(x => linkIds.Contains(x.LinkId) && x.Reason == ShareReason.Chosen)
             .GroupBy(static x => new { x.LinkId, x.UserId, IsAccount = x.ItemType == ShareItemType.BankAccount })
@@ -59,6 +60,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
             .ToListAsync(cancellationToken);
 
         List<Guid> otherIds = links.Select(x => x.OtherThan(UserId)).ToList();
+
         Dictionary<Guid, FinanceTrackerUser> others = await context.Users
             .Where(x => otherIds.Contains(x.Id))
             .AsNoTracking()
@@ -73,6 +75,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         {
             Guid otherId = link.OtherThan(UserId);
             int suggestions = 0;
+
             if (link.Status == UserLinkStatus.Accepted)
             {
                 suggestions = (await JointAccounts.SuggestionsAsync(context, link, UserId, cancellationToken)).Count;
@@ -123,6 +126,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
     public async Task<InviteOutcome> InviteAsync(InviteToShare request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -140,12 +144,14 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
 
         // Their one link, whoever invited whom, opened again when it was declined, withdrawn or ended
         DomainLink? link = await PairsLinkAsync(context, invitee.Id, cancellationToken);
+
         if (link is { IsLive: true })
         {
             return InviteOutcome.Refused(RefusalFor(link));
         }
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
+
         if (link is null)
         {
             link = new DomainLink(UserId, invitee.Id, now);
@@ -176,6 +182,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         Logger.LogChanged(UserId, "invited", "user link", link.Id);
 
         FinanceTrackerUser inviter = await context.Users.SingleAsync(x => x.Id == UserId, cancellationToken);
+
         await _sharingEffects.NotifyAsync(invitee.Id, NotificationKind.SharingInvite, RoundKey("sharing-invite", link),
             $"{PersonNames.Full(inviter)} wants to share with you",
             "Accept on the Sharing page to link with them. Nothing is shared until each of you chooses what to share.",
@@ -191,6 +198,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainLink? link = await InviteWaitingFor(context, id, cancellationToken);
+
         if (link is null)
         {
             return false;
@@ -201,6 +209,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         Logger.LogChanged(UserId, "accepted", "user link", link.Id);
 
         FinanceTrackerUser invitee = await context.Users.SingleAsync(x => x.Id == UserId, cancellationToken);
+
         await _sharingEffects.NotifyAsync(link.InvitedBy, NotificationKind.SharingAccepted,
             RoundKey("sharing-accepted", link), $"{PersonNames.Full(invitee)} accepted your invite to share",
             "You're linked. Choose what to share with them on the Sharing page.", cancellationToken);
@@ -215,6 +224,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         DomainLink? link = await InviteWaitingFor(context, id, cancellationToken);
+
         if (link is null)
         {
             return false;
@@ -227,6 +237,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         await _sharingEffects.NotifyOtherAsync(context, link, RoundKey("sharing-declined", link),
             person => $"{person} declined your invite to share", "Nothing is shared between you.",
             cancellationToken, NotificationKind.SharingChanged);
+
         return true;
     }
 
@@ -258,10 +269,12 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         // A household member either of them said is the other is a plain name again, kept as it is
         Guid inviterId = link.UserId;
         Guid inviteeId = link.InviteeId;
+
         List<HouseholdMember> linkedMembers = await context.HouseholdMembers
             .Where(x => (x.UserId == inviterId && x.LinkedUserId == inviteeId) ||
                         (x.UserId == inviteeId && x.LinkedUserId == inviterId))
             .ToListAsync(cancellationToken);
+
         foreach (HouseholdMember member in linkedMembers)
         {
             member.UnlinkUser();
@@ -285,6 +298,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
 
         await _sharingEffects.RerunRulesAsync(changeable, cancellationToken);
         await NotifyEndedAsync(context, link, wasLinked, cancellationToken);
+
         return true;
     }
 
@@ -318,6 +332,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
                 "Nothing of theirs is shared with you now, and nothing of yours with them. Joint accounts you'd " +
                 "merged are split, each of you keeping your own copy.",
                 cancellationToken, NotificationKind.SharingChanged);
+
             return;
         }
 
@@ -338,6 +353,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
     {
         // Identity stores names and emails upper cased for lookups
         string normalised = who.Trim().ToUpperInvariant();
+
         List<FinanceTrackerUser> named = await context.Users
             .Where(x => x.NormalizedUserName == normalised || x.NormalizedEmail == normalised)
             .ToListAsync(cancellationToken);
@@ -356,6 +372,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
         CancellationToken cancellationToken)
     {
         (Guid first, Guid second) = DomainLink.PairOf(UserId, otherId);
+
         return await context.UserLinks
             .SingleOrDefaultAsync(x => x.FirstOfPair == first && x.SecondOfPair == second, cancellationToken);
     }
@@ -377,6 +394,7 @@ public sealed class SharingLinks : ServiceBase<SharingService>, ISharingLinks
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         return await LiveLinksOf(context, UserId)
             .FirstOrDefaultAsync(x => x.UserId == otherId || x.InviteeId == otherId, cancellationToken);
     }

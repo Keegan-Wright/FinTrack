@@ -1,4 +1,3 @@
-using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Infrastructure.Imports;
 using FinanceTracker.Tests.Unit.Shared;
 

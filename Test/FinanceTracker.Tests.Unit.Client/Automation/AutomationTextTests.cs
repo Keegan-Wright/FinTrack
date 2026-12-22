@@ -64,8 +64,10 @@ public class AutomationTextTests
         {
             await Assert.That(AutomationText.SuccessRate(Job(successRate: 95, recentRuns: 20)))
                 .IsEqualTo("95% of the last 20 runs");
+
             await Assert.That(AutomationText.SuccessRate(Job(successRate: 100, recentRuns: 1)))
                 .IsEqualTo("100% of the last run");
+
             await Assert.That(AutomationText.SuccessRate(Job())).IsEqualTo("No finished runs yet");
         }
     }
@@ -89,8 +91,10 @@ public class AutomationTextTests
         // Arrange
         using CultureScope culture = new();
         DateTime due = new(2026, 11, 3, 14, 0, 0);
+
         AutomationRun finished = Run(AutomationRunStatus.Done, due, startedAt: due.AddSeconds(2),
             duration: TimeSpan.FromSeconds(4.5));
+
         AutomationRun waiting = Run(AutomationRunStatus.Waiting, due);
 
         // Act & Assert
@@ -119,6 +123,7 @@ public class AutomationTextTests
         int recentRuns = 0)
     {
         AutomationCron? schedule = null;
+
         if (scheduled)
         {
             schedule = new AutomationCron(function, $"{function} description", "0 */15 * * * ?", 2, [30, 60], enabled);

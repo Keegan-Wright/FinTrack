@@ -38,6 +38,7 @@ internal sealed record BillPaymentHistory(
 
         HashSet<Guid> counted = [];
         List<BillPaymentHistory> histories = [];
+
         foreach (Bill bill in bills)
         {
             List<ITransactionFacts> paying = linked[bill.Id].ToList();
@@ -45,6 +46,7 @@ internal sealed record BillPaymentHistory(
             IEnumerable<UnlinkedPayment> candidates = open[bill.AccountId]
                 .Where(x => !counted.Contains(x.Id) && IsPaidTo(bill, x, links[x.Id]))
                 .Select(x => new UnlinkedPayment(x.Id, x.OccurredAt.LocalDayIn(timeZone), -x.Amount));
+
             IReadOnlyList<UnlinkedPayment> earlier = BillEarlierPayments.Find(bill, candidates);
             counted.UnionWith(earlier.Select(static x => x.TransactionId));
 

@@ -44,6 +44,7 @@ public static class BillSeeder
             {
                 sources.Add(standingOrder.Id);
                 Bill? bill = bySource.GetValueOrDefault(standingOrder.Id);
+
                 if (bill is null)
                 {
                     AddIfRunning(added, FromStandingOrder(account, standingOrder));
@@ -58,6 +59,7 @@ public static class BillSeeder
             {
                 sources.Add(directDebit.Id);
                 Bill? bill = bySource.GetValueOrDefault(directDebit.Id);
+
                 if (bill is null)
                 {
                     AddIfRunning(added, FromDirectDebit(account, directDebit));
@@ -70,6 +72,7 @@ public static class BillSeeder
         }
 
         int ended = 0;
+
         foreach (Bill bill in bySource.Values)
         {
             if (!sources.Contains(bill.SourceId!.Value) && bill.End(today))
@@ -101,6 +104,7 @@ public static class BillSeeder
         }
 
         DateOnly startsOn = Known(standingOrder.FirstPaymentDate) ?? next.Value;
+
         if (startsOn > next)
         {
             startsOn = next.Value;
@@ -162,12 +166,14 @@ public static class BillSeeder
     private static void Refresh(Bill bill, StandingOrder standingOrder, DateOnly today)
     {
         DateOnly? next = Known(standingOrder.NextPaymentDate);
+
         if (next is not null)
         {
             BillFrequency frequency = StandingOrderFrequency.Parse(standingOrder.Frequency) ?? bill.Frequency;
             bill.Reschedule(frequency, next.Value);
 
             decimal amount = Math.Abs(standingOrder.NextPaymentAmount);
+
             if (amount > 0)
             {
                 bill.FollowBankAmount(amount, next.Value);
@@ -177,6 +183,7 @@ public static class BillSeeder
         if (IsInactive(standingOrder.Status))
         {
             bill.End(today);
+
             return;
         }
 
@@ -198,6 +205,7 @@ public static class BillSeeder
         if (IsInactive(directDebit.Status))
         {
             bill.End(today);
+
             return;
         }
 
@@ -210,6 +218,7 @@ public static class BillSeeder
     private static bool EndOnFinalPayment(Bill bill, StandingOrder standingOrder)
     {
         DateOnly? final = Known(standingOrder.FinalPaymentDate);
+
         if (final is null)
         {
             return false;

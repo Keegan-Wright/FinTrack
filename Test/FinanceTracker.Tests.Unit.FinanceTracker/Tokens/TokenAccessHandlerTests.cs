@@ -124,12 +124,14 @@ public class TokenAccessHandlerTests
         TokenAccessRequirement requirement = new();
         AuthorizationHandlerContext context = new([requirement], user, request);
         await _subject.HandleAsync(context);
+
         return context.HasSucceeded;
     }
 
     private static ClaimsPrincipal User(bool token, string scope = "Read")
     {
         List<Claim> claims = [new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())];
+
         if (token)
         {
             claims.Add(new Claim(PersonalAccessTokenDefaults.ScopeClaim, scope));
@@ -143,6 +145,7 @@ public class TokenAccessHandlerTests
         DefaultHttpContext context = new();
         context.Request.Method = method;
         context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(metadata), "test"));
+
         return context;
     }
 }

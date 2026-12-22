@@ -25,6 +25,7 @@ public class TwoFactorSignInTests : IntegrationTestBase
 
         // Assert
         TwoFactorStatus? status = await profile.GetTwoFactorAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(codes.Count).IsEqualTo(10);
@@ -47,12 +48,15 @@ public class TwoFactorSignInTests : IntegrationTestBase
 
         // Assert, the columns as they're stored
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<string> stored = await context.Database
             .SqlQuery<string>($"""
                 SELECT "Value" AS "Value" FROM "AspNetUserTokens" WHERE "UserId" = {user.UserId}
                 """)
             .ToListAsync(CancellationToken);
+
         string plainKey = key.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+
         using (Assert.Multiple())
         {
             // The key, the recovery codes and the step of the last code used
@@ -74,6 +78,7 @@ public class TwoFactorSignInTests : IntegrationTestBase
         TwoFactorChange? wrongPassword = await profile.EnableAuthenticatorAsync(
             new EnableAuthenticator { Code = AuthenticatorApp.Code(setup.SharedKey), Password = "not-the-password" },
             CancellationToken);
+
         TwoFactorChange? wrongCode = await profile.EnableAuthenticatorAsync(
             new EnableAuthenticator
             {
@@ -86,6 +91,7 @@ public class TwoFactorSignInTests : IntegrationTestBase
         {
             await Assert.That(((TwoFactorChangeRefused)wrongPassword!).Errors)
                 .IsEquivalentTo(["Your password isn't right"]);
+
             await Assert.That(wrongCode).IsTypeOf<TwoFactorChangeRefused>();
             await Assert.That((await profile.GetTwoFactorAsync(CancellationToken))!.Enabled).IsFalse();
         }
@@ -104,7 +110,9 @@ public class TwoFactorSignInTests : IntegrationTestBase
         // Act
         HttpResponseMessage password =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         bool signedInAfterPassword = client.IsSignedIn;
+
         HttpResponseMessage code = await client.SubmitFormAsync(password.Headers.Location!.OriginalString,
             new Dictionary<string, string> { ["Input.Code"] = AuthenticatorApp.Code(key, stepsFromNow: 1) },
             CancellationToken);
@@ -127,6 +135,7 @@ public class TwoFactorSignInTests : IntegrationTestBase
         IProfileService profile = ApiFor(user).Get<IProfileService>();
         string key = (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
         string code = AuthenticatorApp.Code(key);
+
         await profile.EnableAuthenticatorAsync(
             new EnableAuthenticator { Code = code, Password = SignedInUser.DefaultPassword }, CancellationToken);
 
@@ -201,12 +210,15 @@ public class TwoFactorSignInTests : IntegrationTestBase
         string key = (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
         await TurnOnAsync(profile, key);
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage password =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         string codePage = password.Headers.Location!.OriginalString;
 
         // Act, five wrong codes, as many as wrong passwords allowed
         HttpResponseMessage last = password;
+
         for (int attempt = 0; attempt < 5; attempt++)
         {
             last = await client.SubmitFormAsync(codePage,
@@ -235,8 +247,10 @@ public class TwoFactorSignInTests : IntegrationTestBase
 
         // Assert
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage signIn =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(change).IsTypeOf<TwoFactorChangeMade>();
@@ -250,6 +264,7 @@ public class TwoFactorSignInTests : IntegrationTestBase
     {
         // Arrange, as one made by signing in through the identity provider
         SignedInUser user = await RegisterUserAsync();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Users.Where(x => x.Id == user.UserId)
@@ -271,9 +286,11 @@ public class TwoFactorSignInTests : IntegrationTestBase
     private async Task<IReadOnlyList<string>> TurnOnAsync(IProfileService profile, string? key = null)
     {
         key ??= (await profile.GetAuthenticatorSetupAsync(CancellationToken))!.SharedKey;
+
         TwoFactorChange? change = await profile.EnableAuthenticatorAsync(
             new EnableAuthenticator { Code = AuthenticatorApp.Code(key), Password = SignedInUser.DefaultPassword },
             CancellationToken);
+
         return ((RecoveryCodesMade)change!).RecoveryCodes;
     }
 
@@ -284,10 +301,13 @@ public class TwoFactorSignInTests : IntegrationTestBase
     private async Task<bool> SignInWithCodeAsync(SignedInUser user, string code)
     {
         using FinTrackClient client = CreateClient();
+
         HttpResponseMessage password =
             await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         await client.SubmitFormAsync(password.Headers.Location!.OriginalString,
             new Dictionary<string, string> { ["Input.Code"] = code }, CancellationToken);
+
         return client.IsSignedIn;
     }
 
@@ -299,8 +319,10 @@ public class TwoFactorSignInTests : IntegrationTestBase
     {
         using FinTrackClient client = CreateClient();
         await client.LoginAsync(user.Username, SignedInUser.DefaultPassword, CancellationToken);
+
         await client.SubmitFormAsync("/Account/LoginWithRecoveryCode",
             new Dictionary<string, string> { ["Input.RecoveryCode"] = recoveryCode }, CancellationToken);
+
         return client.IsSignedIn;
     }
 }

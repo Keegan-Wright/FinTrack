@@ -1,7 +1,9 @@
 @page "/Debug"
-@* Test data for the signed in user only. The test history copies the user's own history
- back for testing reports that compare years (IImportsService). Test renewals add a few renewals due at different
- times, for the renewals page, its reminders and the calendar (IRenewalsService). *@
+@* Checks and test data for the signed in user only. What the app is running, the layout's overlay and banners, test
+ notifications and bank access states come first (the sections in Components/Debug). The test history copies the user's own history back for
+ testing reports that compare years (IImportsService). Test renewals add a few renewals due at different times, for
+ the renewals page, its reminders and the calendar (IRenewalsService). *@
+@using FinanceTracker.Client.Components.Debug
 @using FinanceTracker.Contracts.Imports
 @using FinanceTracker.Contracts.Renewals
 @using Microsoft.AspNetCore.Authorization
@@ -14,10 +16,15 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>FinTrack - Test data</PageTitle>
-<PageHeader Title="Test data" Subtitle="For your own accounts only, in debug builds only"/>
+<PageTitle>FinTrack - Debug tools</PageTitle>
+<PageHeader Title="Debug tools" Subtitle="Checks and test data for your own accounts only, in debug builds only"/>
 
 <div class="ft-stack">
+    <AppDiagnosticsSection/>
+    <LayoutChecksSection/>
+    <TestNotificationsSection/>
+    <ConsentStatesSection/>
+
     <Section Title="Test history" Caption="Your history copied back two years, for reports that compare years">
         <ChildContent>
             <div class="ft-stack">
@@ -131,6 +138,7 @@
         get
         {
             List<PastImport> copies = Copies;
+
             if (copies.Count == 0)
             {
                 return "No copies yet.";
@@ -138,6 +146,7 @@
 
             int transactions = copies.Sum(static x => x.TransactionCount);
             string accounts = copies.Count == 1 ? "1 account" : $"{copies.Count} accounts";
+
             return $"{transactions:n0} copied transactions in {accounts}.";
         }
     }

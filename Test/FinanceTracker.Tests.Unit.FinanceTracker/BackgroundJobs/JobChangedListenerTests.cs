@@ -30,9 +30,10 @@ public class JobChangedListenerTests
     [Test]
     public async Task RegisteredAsTheAppDoes_AFailingJob_StillTellsAdminsItStartedAndFinished()
     {
-        // Arrange: registered with no matchers, as AddBackgroundJobs does, for every job
+        // Arrange, registered with no matchers, as AddBackgroundJobs does, for every job
         TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int changes = 0;
+
         _syncNotifier.JobChangedAsync("failing").Returns(_ =>
         {
             if (Interlocked.Increment(ref changes) == 2)
@@ -47,11 +48,13 @@ public class JobChangedListenerTests
         services.AddLogging();
         services.AddSingleton(_syncNotifier);
         NameValueCollection properties = new() { ["quartz.scheduler.instanceName"] = $"listener-{Guid.NewGuid()}" };
+
         services.AddQuartz(properties, static quartz =>
         {
             quartz.AddJob<FailingJob>(static job => job.WithIdentity("failing").StoreDurably());
             quartz.AddJobListener<JobChangedListener>([]);
         });
+
         await using ServiceProvider provider = services.BuildServiceProvider();
         IScheduler scheduler = await provider.GetRequiredService<ISchedulerFactory>().GetScheduler();
         await scheduler.Start();

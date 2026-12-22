@@ -56,6 +56,7 @@
     {
         base.OnInitialized();
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+
         if (HttpContext is not null)
         {
             _retryPath = ErrorRetry.PathFor(HttpContext);

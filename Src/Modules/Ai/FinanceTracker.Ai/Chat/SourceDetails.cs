@@ -39,6 +39,7 @@ internal static class SourceDetails
         List<string> parts = [];
         AddFilters(parts, call.Name, arguments);
         AddPeriods(parts, call.Name, arguments);
+
         if (parts.Count == 0)
         {
             return null;
@@ -83,6 +84,7 @@ internal static class SourceDetails
         if (FilterTools.Contains(tool))
         {
             parts.AddRange(Texts(arguments, "tags"));
+
             if (Text(arguments, "text") is { } text)
             {
                 parts.Add($"\"{text}\"");
@@ -93,6 +95,7 @@ internal static class SourceDetails
         {
             parts.AddRange(Texts(arguments, "banks"));
             int count = Texts(arguments, "accountIds").Count;
+
             if (count > 0)
             {
                 parts.Add(count == 1 ? "1 account" : $"{count} accounts");
@@ -231,6 +234,7 @@ internal static class SourceDetails
     private static Dictionary<string, JsonElement> Arguments(FunctionCallContent call)
     {
         Dictionary<string, JsonElement> arguments = [];
+
         foreach ((string name, object? value) in call.Arguments ?? new Dictionary<string, object?>())
         {
             arguments[name] = JsonSerializer.SerializeToElement(value, AIJsonUtilities.DefaultOptions);
@@ -253,6 +257,7 @@ internal static class SourceDetails
         }
 
         string text = value.ToString();
+
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 

@@ -113,6 +113,20 @@ html {
     overflow-y: auto;
 }
 
+/* Budgets as rows, divided rather than boxed, monthly ones and one-offs alike */
+.ft-budget-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.ft-budget-list > .ft-budget {
+    padding: 12px 0;
+}
+
+.ft-budget-list > .ft-budget + .ft-budget {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
 /* For dashboard lists sitting side by side */
 .ft-list--short {
     max-height: 400px;

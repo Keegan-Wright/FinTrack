@@ -3,7 +3,6 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Assets;
-using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
@@ -11,14 +10,12 @@ using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
-using FinanceTracker.Infrastructure.Common.Persistence;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using AllocationBasis = FinanceTracker.Domain.PaydayAllocations.AllocationBasis;
 using ContractBasis = FinanceTracker.Contracts.PaydayAllocations.AllocationBasis;
 using ContractLineKind = FinanceTracker.Contracts.PaydayAllocations.AllocationLineKind;
-using AllocationBasis = FinanceTracker.Domain.PaydayAllocations.AllocationBasis;
-using AllocationLineKind = FinanceTracker.Domain.PaydayAllocations.AllocationLineKind;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
 
 namespace FinanceTracker.Infrastructure.PaydayAllocations;
@@ -70,6 +67,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         PaydayAllocation? allocation = await context.PaydayAllocations.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+
         if (allocation is null)
         {
             return await SuggestAsync(context, cancellationToken);
@@ -77,6 +75,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         WorkedOutPayday worked =
             await Workings().WorkOutAsync(context, allocation, PaydayRecordUse.Read, cancellationToken);
+
         return await ToYourAsync(context, allocation, worked, cancellationToken);
     }
 
@@ -102,7 +101,8 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         return new PaydayAllocationChoices
         {
-            Accounts = ByName(accountNames.Select(static x => new PaydayAllocationChoice { Id = x.Key, Name = x.Value })),
+            Accounts =
+                ByName(accountNames.Select(static x => new PaydayAllocationChoice { Id = x.Key, Name = x.Value })),
             Budgets = ByName(budgets.Select(static x => new PaydayAllocationChoice
                 { Id = x.Id, Name = x.Name, AccountId = PaydayAllocationSuggestion.OnlyAccount(x) })),
             SavingsGoals = ByName(goals.Select(static x => new PaydayAllocationChoice
@@ -125,6 +125,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         PaydayAllocation? saved = await context.PaydayAllocations.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         await EnsureTheUserSeesAsync(context, allocation, saved, cancellationToken);
         List<AllocationLine> lines = [.. allocation.Lines.Select(PaydayAllocationMapper.ToDomain)];
 
@@ -132,6 +133,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         {
             saved = new PaydayAllocation(UserId, allocation.AccountId, (AllocationBasis)allocation.Basis,
                 allocation.FixedAmount, allocation.FromAccountId);
+
             context.PaydayAllocations.Add(saved);
         }
         else
@@ -161,6 +163,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         PaydayAllocation? allocation = await context.PaydayAllocations.OwnedBy(UserId)
             .SingleOrDefaultAsync(cancellationToken);
+
         if (allocation is null)
         {
             return false;
@@ -222,10 +225,12 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         CancellationToken cancellationToken)
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
 
         Guid? accountId = null;
+
         if (schedule is { IsOff: false } && view.Contains(schedule.AccountId))
         {
             accountId = schedule.AccountId;
@@ -233,6 +238,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         List<Contracts.Budgets.Budget> budgets =
             await _budgetsService.GetBudgetsAsync(cancellationToken).ToListAsync(cancellationToken);
+
         List<Contracts.SavingsGoals.SavingsGoal> goals =
             await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToListAsync(cancellationToken);
 
@@ -298,6 +304,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         PaydayAllocation? saved, CancellationToken cancellationToken)
     {
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         if (!view.Contains(allocation.AccountId))
         {
             throw new NotFoundException("You have no account with that id");
@@ -344,6 +351,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     {
         List<VisibleItem<Asset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
+
         return [.. assets.Where(static x => x.CanChange)];
     }
 
@@ -394,12 +402,14 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         List<Guid> wanted = [.. lines.Where(x => x.Kind == kind && x.TargetId is not null)
             .Select(static x => x.TargetId!.Value)
             .Where(x => !alreadySaved.Contains(x))];
+
         if (wanted.Count == 0)
         {
             return;
         }
 
         HashSet<Guid> visible = await visibleIds().ToHashSetAsync(cancellationToken: cancellationToken);
+
         if (!wanted.All(visible.Contains))
         {
             throw new NotFoundException($"You have no {what} with that id");

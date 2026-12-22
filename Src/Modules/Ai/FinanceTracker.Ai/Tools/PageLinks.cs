@@ -22,6 +22,7 @@ public sealed class PageLinks(IConfiguration configuration)
     public string For(string path)
     {
         string? publicUrl = configuration[PublicUrlVariable];
+
         if (string.IsNullOrWhiteSpace(publicUrl))
         {
             return path;
@@ -47,6 +48,7 @@ public sealed class PageLinks(IConfiguration configuration)
         int end = link.IndexOfAny(['#', '?']);
         string page = end < 0 ? link : link[..end];
         string? path = ToolLinks.All.FirstOrDefault(x => page.EndsWith(x, StringComparison.Ordinal));
+
         if (path is null)
         {
             return null;

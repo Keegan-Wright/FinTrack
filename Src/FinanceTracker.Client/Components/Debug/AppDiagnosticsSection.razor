@@ -1,0 +1,39 @@
+@* What this tab is running, on the Debug page. Read only, apart from loading the AI module to see whether it can *@
+@inherits ServiceComponent
+@inject AppUpdate AppUpdate
+
+<Section Title="This app" Caption="What this tab is running, for checking a build behaves as it should">
+    <ChildContent>
+        <div class="ft-stack">
+            <dl class="app-diagnostics">
+                <dt>Version</dt>
+                <dd>@AppVersion.Full</dd>
+                <dt>Running</dt>
+                <dd>@RunningText</dd>
+                <dt>Built with</dt>
+                <dd>@BuiltWithText</dd>
+                <dt>Culture</dt>
+                <dd>@CultureText</dd>
+                <dt>Time zone</dt>
+                <dd>@TimeZoneText</dd>
+                <dt>Updates</dt>
+                <dd>@(AppUpdate.Available ? "The server runs a newer build" : "The same build as the server")</dd>
+                @if (AiModuleBuiltIn)
+                {
+                    <dt>AI module</dt>
+                    <dd>@_aiModuleText</dd>
+                }
+            </dl>
+            @if (AiModuleBuiltIn)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Extension" OnClick="@LoadAiModuleAsync">
+                        Load the AI module
+                    </MudButton>
+                </div>
+            }
+        </div>
+    </ChildContent>
+</Section>
+

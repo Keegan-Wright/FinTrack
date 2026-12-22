@@ -38,12 +38,14 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         Dictionary<Guid, string> sharedBy = await view.SharedByAsync(context, cancellationToken);
         Dictionary<Guid, string> jointWith = await view.JointWithAsync(context, cancellationToken);
+
         List<BankAccount> accounts = await context.BankAccounts.InView(view)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         // A shared account's bank is its owner's connection
         List<Guid> connectionIds = accounts.Select(static x => x.ConnectionId).Distinct().ToList();
+
         Dictionary<Guid, string> banks = await context.BankConnections
             .Where(x => connectionIds.Contains(x.Id))
             .AsNoTracking()
@@ -90,6 +92,7 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         // Their own copy of a joint account is included, though the other person's is the one shown
         List<BankAccount> accounts = await context.BankAccounts.OwnedBy(UserId)
             .Include(static x => x.StandingOrders)
@@ -99,6 +102,7 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
             .ToListAsync(cancellationToken);
 
         List<RegularPayment> payments = [];
+
         foreach (BankAccount account in accounts)
         {
             Guid shownId = view.ShownAs(account.Id);
@@ -117,6 +121,7 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
     private static RegularPayment FromStandingOrder(Guid accountId, StandingOrder standingOrder)
     {
         DateTime? nextOn = DateOrNull(standingOrder.NextPaymentDate);
+
         return new RegularPayment
         {
             AccountId = accountId,
@@ -140,6 +145,7 @@ public class AccountReader : ServiceBase<AccountReader>, IAccountReader
     private static RegularPayment FromDirectDebit(Guid accountId, DirectDebit directDebit)
     {
         DateTime? lastPaidOn = DateOrNull(directDebit.PreviousPaymentDate);
+
         return new RegularPayment
         {
             AccountId = accountId,

@@ -19,6 +19,7 @@ public class ForecastViewsTests
         {
             await Assert.That(ForecastViews.BalanceOn(day, ForecastViews.Spending)).IsEqualTo(70m);
             await Assert.That(ForecastViews.BalanceOn(day, ForecastViews.Everything)).IsEqualTo(5_170m);
+
             await Assert.That(ForecastViews.BalanceOn(day, ForecastViews.Account(Forecasts.SaverId)))
                 .IsEqualTo(5_100m);
         }
@@ -35,8 +36,10 @@ public class ForecastViewsTests
         {
             await Assert.That(rows.Select(static x => x.Date.Day)).IsEquivalentTo([15, 16, 18],
                 CollectionOrdering.Matching);
+
             await Assert.That(rows.SelectMany(static x => x.Lines).Select(static x => x.Name))
                 .IsEquivalentTo(["Rent", "Saving", "Pay"], CollectionOrdering.Matching);
+
             await Assert.That(rows[1].Lines.Single().To).IsEqualTo("Saver");
             await Assert.That(rows[1].Balance).IsEqualTo(70m);
         }
@@ -54,6 +57,7 @@ public class ForecastViewsTests
         {
             await Assert.That(rows.Select(static x => x.Date.Day)).IsEquivalentTo([16, 17],
                 CollectionOrdering.Matching);
+
             await Assert.That(rows[0].Lines.Single().Amount).IsEqualTo(100m);
             await Assert.That(rows[0].Lines.Single().From).IsEqualTo("Current");
             await Assert.That(rows[1].Lines.Single().From).IsNull();

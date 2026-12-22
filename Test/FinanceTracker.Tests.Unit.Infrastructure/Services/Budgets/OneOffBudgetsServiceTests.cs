@@ -1,5 +1,5 @@
-using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -114,6 +114,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.BudgetScenario.WithBudget("eating-out", Username, EatingOut))
             .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId => Trip(userId, keepsOutOfMonthly: false)));
+
         MoveBudgetMoney move = new()
         {
             FromBudgetId = Scenario.BudgetMappings["eating-out"],
@@ -133,6 +134,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username))
             .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId => Trip(userId, keepsOutOfMonthly: false)));
+
         await using (FinanceTrackerContext writer = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             DomainBudget trip = await writer.Budgets.SingleAsync(CancellationToken);
@@ -170,6 +172,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
 
         // Assert
         Budget trip = budgets.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(trip.OneOff!.StartsOn).IsEqualTo(TripStartsOn);
@@ -247,6 +250,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         {
             await Assert.That(statuses.Select(static x => x.Name).SequenceEqual(["Last day", "Upcoming", "Ended"]))
                 .IsTrue();
+
             await Assert.That(statuses.Select(static x => x.State).SequenceEqual(
                 [OneOffBudgetState.Running, OneOffBudgetState.Upcoming, OneOffBudgetState.Ended])).IsTrue();
         }
@@ -285,6 +289,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
             .Do(s => s.ClassificationScenario.WithClassification("travel", Username, "Travel"))
             .Do(s => s.BudgetScenario.WithBudget("ended", Username, userId =>
                 OneOff(userId, "Ended", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 14))));
+
         SaveBudget changes = SaveTrip(900m);
         changes.Name = "Wales";
         changes.TagIds = [Scenario.ClassificationMappings["travel"]];
@@ -311,6 +316,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.BudgetScenario.WithBudget("eating-out", Username, EatingOut))
             .Do(s => s.BudgetScenario.WithBudget("trip", Username, userId => Trip(userId, keepsOutOfMonthly: false)));
+
         SaveBudget monthly = SaveTrip(0m);
         monthly.OneOff = null;
 
@@ -319,6 +325,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         {
             await Assert.That(async () => await BuildSubject().UpdateBudgetAsync(
                 Scenario.BudgetMappings["trip"], monthly, CancellationToken)).Throws<InvalidOperationException>();
+
             await Assert.That(async () => await BuildSubject().UpdateBudgetAsync(
                     Scenario.BudgetMappings["eating-out"], SaveTrip(10m), CancellationToken))
                 .Throws<InvalidOperationException>();
@@ -341,6 +348,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         SavingsGoal goal = await context.SavingsGoals.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(added.SavingsGoalId).IsEqualTo(goal.Id);
@@ -360,12 +368,14 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("taken", Username, static userId =>
                 new SavingsGoal(userId, "Summer away", 0m, 0m, 0m, null)));
+
         SaveBudget summer = SaveSummer();
         summer.CreateSavingsGoal = true;
 
         // Act & Assert
         await Assert.That(async () => await BuildSubject().AddBudgetAsync(summer, CancellationToken))
             .Throws<NameTakenException>();
+
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         await Assert.That(await context.Budgets.AnyAsync(CancellationToken)).IsFalse();
     }
@@ -377,6 +387,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("fund", Username, static userId =>
                 new SavingsGoal(userId, "Holiday fund", 600m, 0m, 0m, null)));
+
         await SpendOn(Scenario, "flights", -300m, new DateTime(2026, 3, 1));
         SaveBudget summer = SaveSummer();
         summer.SavingsGoalId = Scenario.SavingsGoalMappings["fund"];
@@ -410,6 +421,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(added.SavingsGoalId).IsNotNull();
@@ -440,6 +452,7 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         await SeedAsync()
             .Do(s => s.UserScenario.WithUser("secondary"))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("theirs", "secondary"));
+
         SaveBudget summer = SaveSummer();
         summer.SavingsGoalId = Scenario.SavingsGoalMappings["theirs"];
 
@@ -487,7 +500,8 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
     /// <summary>
     /// Adds spending tagged as eating out.
     /// </summary>
-    private static async Task<TestingScenario> SpendOn(TestingScenario scenario, string name, decimal amount, DateTime on)
+    private static async Task<TestingScenario> SpendOn(TestingScenario scenario, string name, decimal amount,
+        DateTime on)
     {
         await scenario.TransactionScenario.WithTransaction(name, "main", Spend(amount, on));
         await scenario.TransactionScenario.WithCustomClassification(name, "eating-out");

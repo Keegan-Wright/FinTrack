@@ -33,6 +33,7 @@ public static class OpenApiExtensions
                 options.AddDocumentTransformer<TokenSchemeDocumentTransformer>();
                 options.AddOperationTransformer<TokenSecurityOperationTransformer>();
             });
+
             return services;
         }
     }
@@ -48,6 +49,7 @@ public static class OpenApiExtensions
             endpoints.MapOpenApi(DocumentPath)
                 .RequireAuthorization()
                 .DisableCookieRedirect();
+
             return endpoints;
         }
     }

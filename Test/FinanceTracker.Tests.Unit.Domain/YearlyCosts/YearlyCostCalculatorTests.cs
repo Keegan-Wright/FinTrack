@@ -59,6 +59,7 @@ public class YearlyCostCalculatorTests
             await Assert.That(costs.Select(static x => x.Name))
                 .IsEquivalentTo(["Water", "TV licence", "Car insurance"],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
             await Assert.That(costs[0].NextOn).IsEqualTo(new DateOnly(2027, 1, 15));
             await Assert.That(costs[0].TimesAYear).IsEqualTo(4);
             await Assert.That(costs[1].Source).IsEqualTo(YearlyCostSource.Event);

@@ -26,6 +26,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = Budget(RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             Tagged(-30m, new DateTime(2026, 3, 2), Shopping),
@@ -49,6 +50,7 @@ public class BudgetCalculatorTests
     {
         // Arrange, money in carrying the tag outweighs what went out
         Budget budget = Budget(RolloverMode.CarryUnderspend);
+
         BankTransaction[] transactions =
         [
             Tagged(-30m, new DateTime(2026, 3, 2), Shopping),
@@ -71,6 +73,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = Budget(RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             Tagged(-30m, new DateTime(2026, 3, 2), Shopping),
@@ -95,6 +98,7 @@ public class BudgetCalculatorTests
         Budget budget = Budget(RolloverMode.None);
         BankTransaction transfer = Tagged(-50m, new DateTime(2026, 3, 3), Shopping);
         transfer.DecideTransfer(TransferInfo.FromRule(TransferDecision.Transfer, Guid.NewGuid(), DateTime.UtcNow));
+
         BankTransaction[] transactions =
         [
             transfer,
@@ -148,7 +152,7 @@ public class BudgetCalculatorTests
     [Test]
     public async Task ForMonth_RolloverRunsThroughEveryMonthWithItsOwnLimit()
     {
-        // Arrange, nothing spent: £100 in January, £50 from February
+        // Arrange, nothing spent. £100 in January, £50 from February
         Budget budget = Budget(RolloverMode.CarryUnderspend, from: January);
         budget.ChangeLimit(50m, February);
 
@@ -166,7 +170,7 @@ public class BudgetCalculatorTests
     [Test]
     public async Task ForMonth_PayPeriods_CountFromPayToPay()
     {
-        // Arrange: paid Friday 27 Feb, so March runs to Monday 30 March, 32 days, and the 15th is day 17
+        // Arrange, paid Friday 27 Feb, so March runs to Monday 30 March, 32 days, and the 15th is day 17
         Budget budget = Budget(RolloverMode.None, from: February);
         PayCalendar calendar = new(PayPattern.LastWorkingDay, [new DateOnly(2026, 2, 27)], MidMarch);
         BankTransaction afterPay = Tagged(-30m, new DateTime(2026, 2, 28), Shopping);
@@ -318,6 +322,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = Budget(RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             Tagged(-30m, new DateTime(2026, 3, 2), Shopping),
@@ -340,12 +345,14 @@ public class BudgetCalculatorTests
         // Arrange, a card refund comes back as a purchase
         BankTransaction[] partlyRefunded =
             [Tagged(-25m, new DateTime(2026, 3, 3)), Tagged(10m, new DateTime(2026, 3, 9))];
+
         BankTransaction[] overRefunded =
             [Tagged(-5m, new DateTime(2026, 3, 3)), Tagged(40m, new DateTime(2026, 3, 9))];
 
         // Act
         decimal partly = BudgetCalculator.Unbudgeted([], partlyRefunded, March, TimeZoneInfo.Utc,
             PayCalendar.CalendarMonths);
+
         decimal over = BudgetCalculator.Unbudgeted([], overRefunded, March, TimeZoneInfo.Utc,
             PayCalendar.CalendarMonths);
 
@@ -386,6 +393,7 @@ public class BudgetCalculatorTests
         // Act
         BudgetMonthResult shoppingResult = Calculate(shoppingBudget, [payment], March);
         BudgetMonthResult personalResult = Calculate(personalBudget, [payment], March);
+
         decimal unbudgeted = BudgetCalculator.Unbudgeted([shoppingBudget, personalBudget], [payment], March,
             TimeZoneInfo.Utc, PayCalendar.CalendarMonths);
 
@@ -420,6 +428,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = new(UserId, "Joint account", [], [Joint.Id], 1500m, March, RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             OnJoint(-30m, new DateTime(2026, 3, 2)),
@@ -439,6 +448,7 @@ public class BudgetCalculatorTests
     {
         // Arrange, salary paid into the joint account mustn't cancel what was spent from it
         Budget budget = new(UserId, "Joint account", [], [Joint.Id], 1500m, March, RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             OnJoint(-100m, new DateTime(2026, 3, 2)),
@@ -458,6 +468,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = new(UserId, "Joint shopping", [Shopping], [Joint.Id], 400m, March, RolloverMode.None);
+
         BankTransaction[] transactions =
         [
             OnJoint(-30m, new DateTime(2026, 3, 2), Shopping),
@@ -595,6 +606,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = new(UserId, "Joint account", [], [Joint.Id], 1500m, March, RolloverMode.None);
+
         BankTransaction[] transactions =
             [OnJoint(-30m, new DateTime(2026, 3, 2)), Tagged(-25m, new DateTime(2026, 3, 3))];
 
@@ -611,6 +623,7 @@ public class BudgetCalculatorTests
     {
         // Arrange
         Budget budget = new(UserId, "Joint shopping", [Shopping], [Joint.Id], 400m, March, RolloverMode.None);
+
         BankTransaction[] transactions =
             [OnJoint(-30m, new DateTime(2026, 3, 2), Shopping), Tagged(-40m, new DateTime(2026, 3, 3), Shopping)];
 
@@ -644,6 +657,7 @@ public class BudgetCalculatorTests
     {
         BankTransaction transaction = Import(Joint, amount, occurredAt, false, "TRANSFER", []);
         transaction.DecideTransfer(TransferInfo.Matched(TransferReason.MirrorPair, null, to.Id, DateTime.UtcNow));
+
         return transaction;
     }
 
@@ -656,6 +670,7 @@ public class BudgetCalculatorTests
     {
         BankTransaction transaction = Import(account, parts.Sum(static x => x.Amount), occurredAt, false, "PURCHASE",
             []);
+
         transaction.Split(parts.Select(static x => new TransactionSplit(x.Amount, x.Tag?.Id, null)).ToList(),
             parts.Select(static x => x.Tag).OfType<CustomClassification>().ToList(), transaction.UserId);
 
@@ -701,6 +716,7 @@ public class BudgetCalculatorTests
 
         // Tagged as a rule would, which takes the tag ids as they are
         Guid ruleId = Guid.NewGuid();
+
         transaction.ApplyRules(new RuleOutcome(tagIds.Select(x => new RuleTag(x, ruleId)).ToList(), null),
             DateTime.UtcNow);
 

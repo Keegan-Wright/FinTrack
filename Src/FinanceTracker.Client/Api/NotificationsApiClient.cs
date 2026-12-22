@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.Services;
@@ -39,7 +38,9 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Notifications}/unread", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<int>(cancellationToken);
     }
 
@@ -48,12 +49,14 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Notifications}/{id}/read", null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }
 
         response.EnsureSuccessStatusCode();
+
         return true;
     }
 
@@ -62,6 +65,7 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response =
             await _http.PostAsync($"{ApiRoutes.Notifications}/read", null, cancellationToken);
+
         response.EnsureSuccessStatusCode();
     }
 
@@ -70,6 +74,7 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response = await _http.GetAsync(Settings, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
 
@@ -79,7 +84,9 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(Settings, settings, ApiJson.Options,
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
 
@@ -89,7 +96,9 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{Settings}/alerts", alerts, ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
 
@@ -102,7 +111,9 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response = await _http.PutAsJsonAsync(Webhook, webhook, ApiJson.Options,
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<WebhookChange>(cancellationToken);
     }
 
@@ -111,6 +122,7 @@ public sealed class NotificationsApiClient : INotificationsService
     {
         using HttpResponseMessage response = await _http.DeleteAsync(Webhook, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
 
@@ -122,6 +134,27 @@ public sealed class NotificationsApiClient : INotificationsService
     public Task<NotificationSettings?> SendTestWebhookAsync(CancellationToken cancellationToken) =>
         PostUnlessConflictAsync($"{Webhook}/test", cancellationToken);
 
+#if DEBUG
+    /// <inheritdoc/>
+    public Task<int> SendTestNotificationsAsync(NotificationKind? kind, CancellationToken cancellationToken)
+    {
+        string query = kind is null ? "" : $"?kind={kind}";
+
+        return _http.PostReadAsync<object?, int>($"{ApiRoutes.Notifications}/test{query}", null, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> RemoveTestNotificationsAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.DeleteAsync($"{ApiRoutes.Notifications}/test", cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<int>(ApiJson.Options, cancellationToken);
+    }
+
+#endif
     /// <param name="route">The API path.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The settings, null when the server answers 409, there's nothing to do it to.</returns>
@@ -129,12 +162,14 @@ public sealed class NotificationsApiClient : INotificationsService
         CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await _http.PostAsync(route, null, cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<NotificationSettings>(cancellationToken);
     }
 }

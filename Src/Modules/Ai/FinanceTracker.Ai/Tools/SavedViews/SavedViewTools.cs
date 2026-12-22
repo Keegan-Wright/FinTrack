@@ -49,6 +49,7 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
         CancellationToken cancellationToken = default)
     {
         string? problem = ProblemWith(name, period, from, to);
+
         if (problem is not null)
         {
             return new ToolRefusal($"{problem}, so nothing was drafted.");
@@ -56,6 +57,7 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
 
         CheckedFilters checkedFilters =
             await filterCheck.CheckAsync(new AskedFilters(tags, accountIds, banks), cancellationToken);
+
         if (checkedFilters.Refusal is { } refusal)
         {
             return refusal;
@@ -70,6 +72,7 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
             Tags = checkedFilters.Tags ?? [],
             Text = string.IsNullOrWhiteSpace(text) ? null : text.Trim()
         };
+
         if (filters.IsEmpty)
         {
             return new ToolRefusal("A view needs at least one filter, so nothing was drafted. Give it the text, " +
@@ -77,9 +80,11 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
         }
 
         string trimmed = name.Trim();
+
         string link = pageLinks.For(
             $"{ToolLinks.Transactions}?{SaveSavedView.DraftNameParameter}={Uri.EscapeDataString(trimmed)}" +
             filters.Write());
+
         return new SavedViewDrafted(trimmed, Describe(filters, checkedFilters), DraftNote, link,
             "Check and save the view");
     }
@@ -124,6 +129,7 @@ public sealed class SavedViewTools(IFilterCheck filterCheck, PageLinks pageLinks
     private static List<string> Describe(TransactionFilterLink filters, CheckedFilters checkedFilters)
     {
         List<string> words = [];
+
         if (filters.Period is { } period)
         {
             words.Add($"Dates: {period}");

@@ -32,6 +32,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("old", "main", Details("Old", now.AddDays(-5))))
             .Do(s => s.TransactionScenario.WithTransaction("new", "main", Details("New", now)))
@@ -51,10 +52,12 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange, Postgres returns rows in no set order, so a tie mustn't shuffle between loads
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("first", "main", Details("First", now)))
             .Do(s => s.TransactionScenario.WithTransaction("second", "main", Details("Second", now)))
             .Do(s => s.TransactionScenario.WithTransaction("third", "main", Details("Third", now)));
+
         List<Guid> expected = Scenario.TransactionMappings.Values.OrderDescending().ToList();
 
         TransactionsService subject = BuildSubject();
@@ -72,6 +75,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime occurredAt = new(2026, 4, 1, 9, 30, 0, DateTimeKind.Utc);
+
         TransactionDetails details = new("ext-1", "Coffee Shop", TransactionType.Debit, "PURCHASE", -4.20m, "GBP",
             occurredAt, true, ["Food"], TransactionMetadata.None, false);
 
@@ -131,6 +135,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("long-ago", "main", Details("Long ago", now.AddDays(-400))))
             .Do(s => s.TransactionScenario.WithTransaction("before", "main", Details("Before", now.AddDays(-11))))
@@ -152,6 +157,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("long-ago", "main", Details("Long ago", now.AddDays(-2000))))
             .Do(s => s.TransactionScenario.WithTransaction("before", "main", Details("Before", now.AddDays(-11))))
@@ -219,6 +225,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("coffee", "main", Details("Coffee Shop", now)))
             .Do(s => s.TransactionScenario.WithTransaction("salary", "main", Details("Salary", now)));
@@ -394,8 +401,10 @@ public class TransactionsServiceTests : InfrastructureTestBase
             await Assert.That(transactions["Streaming"].Bill!.IsSubscription).IsTrue();
             await Assert.That(transactions["Rent"].Bill!.IsSubscription).IsFalse();
             await Assert.That(transactions["Car payment"].Debt!.DebtName).IsEqualTo("Car loan");
+
             await Assert.That(transactions["Saved"].SavingsGoals.Select(static x => x.Name))
                 .IsEquivalentTo(["Holiday", "Rainy day"]);
+
             await Assert.That(transactions["Saved"].CustomTags).IsEquivalentTo(["Holiday"]);
             await Assert.That(transactions["Rent"].SavingsGoals).IsEmpty();
         }
@@ -441,6 +450,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
         // Act
         List<Transaction> byTag = await GetAllAsync(subject,
             new FilterTransactions { SavingsGoalIds = [Scenario.SavingsGoalMappings["holiday"]] });
+
         List<Transaction> byAccount = await GetAllAsync(subject,
             new FilterTransactions { SavingsGoalIds = [Scenario.SavingsGoalMappings["rainy-day"]] });
 
@@ -460,6 +470,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
             .Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("theirs", OtherUsername, userId =>
                 new SavingsGoal(userId, "Theirs", 0, 0, 0, null)));
+
         TransactionsService subject = BuildSubject();
 
         // Act
@@ -527,6 +538,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
             await Assert.That(accounts.Select(x => x.AccountId)).IsEquivalentTo([
                 Scenario.AccountMappings["main"], Scenario.AccountMappings["savings"]
             ]);
+
             await Assert.That(accounts.Single(x => x.AccountId == Scenario.AccountMappings["savings"]).AccountName)
                 .IsEqualTo("Rainy Day");
         }
@@ -684,6 +696,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime from = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("before", "main", Details("Before", from.AddDays(-1))))
             .Do(s => s.TransactionScenario.WithTransaction("after", "main", Details("After", from.AddDays(1))));
@@ -702,6 +715,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime to = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("before", "main", Details("Before", to.AddDays(-1))))
             .Do(s => s.TransactionScenario.WithTransaction("after", "main", Details("After", to.AddDays(1))));
@@ -744,6 +758,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
                     RuleAction.MarkNotATransfer()
                 ])))
             .Do(s => s.TransactionScenario.WithTransaction("bought", "main", Details("GROCER STORE")));
+
         await ApplyRulesAsync();
 
         TransactionsService subject = BuildSubject();
@@ -753,6 +768,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
 
         // Assert
         TransactionRuleTag ruleTag = transaction.TagsFromRules.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(ruleTag.Tag).IsEqualTo("Shopping");
@@ -771,11 +787,13 @@ public class TransactionsServiceTests : InfrastructureTestBase
             {
                 ProviderClassifications = ["Bills", "TV"]
             }));
+
         TransactionsService subject = BuildSubject();
 
         // Act
         Transaction hidden = await subject.HideBankClassificationAsync(Scenario.TransactionMappings["mortgage"],
             new ChangeBankClassification { Classification = "tv" }, CancellationToken);
+
         List<string> filterTags = await subject.GetTagsForTransactionFiltersAsync(CancellationToken)
             .Select(static x => x.Tag).ToListAsync(CancellationToken);
 
@@ -799,8 +817,10 @@ public class TransactionsServiceTests : InfrastructureTestBase
             {
                 ProviderClassifications = ["Bills", "TV"]
             }));
+
         TransactionsService subject = BuildSubject();
         Guid id = Scenario.TransactionMappings["mortgage"];
+
         await subject.HideBankClassificationAsync(id, new ChangeBankClassification { Classification = "TV" },
             CancellationToken);
 
@@ -834,6 +854,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountAsync();
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"))
@@ -868,6 +889,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
                 new SplitTransactionPart { Amount = -10m }
             ]
         }, CancellationToken);
+
         Transaction saved = (await GetAllAsync(subject, new FilterTransactions())).Single();
 
         // Assert
@@ -879,6 +901,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
                 (-30m, "Household", null),
                 (-10m, null, null)
             ]);
+
             await Assert.That(saved.CustomTags).IsEquivalentTo(["Groceries", "Household"]);
         }
     }
@@ -890,6 +913,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
         await SeedSupermarketAsync()
             .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("sam", Username, static userId =>
                 new HouseholdMember(userId, "Sam", "Smith", null)));
+
         TransactionsService subject = BuildSubject();
         Guid samId = Scenario.HouseholdMemberMappings["sam"];
 
@@ -902,6 +926,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
                 new SplitTransactionPart { Amount = -50m, HouseholdMemberId = samId }
             ]
         }, CancellationToken);
+
         Transaction saved = (await GetAllAsync(subject, new FilterTransactions())).Single();
 
         // Assert
@@ -969,8 +994,10 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedSupermarketAsync();
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.ClassificationScenario.WithClassification("theirs", OtherUsername, "Theirs"));
+
         SplitTransaction request = Parts(-60m, -40m);
         request.Parts[0].TagId = Scenario.ClassificationMappings["theirs"];
 
@@ -985,6 +1012,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         await SeedAccountAsync();
+
         await Scenario.Do(s => s.UserScenario.WithUser(OtherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("theirs", OtherUsername))
             .Do(s => s.BankAccountScenario.WithAccount("theirs", "theirs"))
@@ -1048,6 +1076,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("1", "main", Details("1", now)))
             .Do(s => s.TransactionScenario.WithTransaction("2", "main", Details("2", now.AddDays(-1))))
@@ -1121,6 +1150,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         // Arrange
         DateTime now = DateTime.UtcNow;
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("big", "main",
                 Details("Big", now.AddDays(-3)) with { Amount = -90m }))
@@ -1191,6 +1221,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         List<Rule> rules = await context.Rules.ToListAsync(CancellationToken);
+
         foreach (BankTransaction transaction in await context.BankTransactions.ToListAsync(CancellationToken))
         {
             RuleEvaluator.Apply(rules, transaction, DateTime.UtcNow);
@@ -1206,6 +1237,7 @@ public class TransactionsServiceTests : InfrastructureTestBase
     private async Task<TestingScenario> SeedLinksAsync()
     {
         DateTime day = new(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
+
         await SeedAccountAsync()
             .Do(s => s.BankAccountScenario.WithAccount("savings", "bank"))
             .Do(s => s.ClassificationScenario.WithClassification("holiday-tag", Username, "Holiday"))
@@ -1237,13 +1269,17 @@ public class TransactionsServiceTests : InfrastructureTestBase
             }));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         await LinkAsync(context, "rent", x => x.DecideBillPayment(BillPayment.Matched(Scenario.BillMappings["rent"],
             day)));
+
         await LinkAsync(context, "streaming", x => x.DecideBillPayment(
             BillPayment.Matched(Scenario.BillMappings["streaming"], day)));
+
         Debt loan = await context.Debts.SingleAsync(CancellationToken);
         await LinkAsync(context, "car", x => x.PayDebt(loan, x.UserId, day));
         await context.SaveChangesAsync(CancellationToken);
+
         return Scenario;
     }
 

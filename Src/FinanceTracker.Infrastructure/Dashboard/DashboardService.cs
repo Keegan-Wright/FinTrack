@@ -85,6 +85,7 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
         DateTime toUtc = toDate.ToUniversalTime();
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         List<TransactionLite> items = await context.BankTransactions.InView(view)
             .WhereEncryptedDayBetween(x => x.OccurredAt, fromUtc, toUtc, context)
             .Select(x => new TransactionLite
@@ -140,6 +141,7 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
             .ToListAsync(cancellationToken);
 
         List<UpcomingPayment> upcoming = [];
+
         foreach (Bill bill in bills)
         {
             foreach (BillPeriod period in BillCalculator.Periods(bill, payments, from, to, timeZone, today))
@@ -162,6 +164,7 @@ public class DashboardService : ServiceBase<DashboardService>, IDashboardService
     private static UpcomingPayment ToUpcoming(Bill bill, BillPeriod period)
     {
         decimal amount = period.Expected;
+
         if (period.PaymentIds.Count > 0)
         {
             amount = period.Paid;

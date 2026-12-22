@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
@@ -33,6 +32,7 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Exports}/transactions", filter,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -59,7 +59,9 @@ public sealed class ExportsApiClient : IExportsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.Exports}/statement/periods", cancellationToken);
+
         response.EnsureSuccessStatusCode();
+
         return await response.ReadRequiredJsonAsync<List<PayPeriod>>(cancellationToken);
     }
 
@@ -71,6 +73,7 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/statement/{year}/{month}",
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -82,6 +85,7 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/review/{year}/{month}",
             HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -130,8 +134,10 @@ public sealed class ExportsApiClient : IExportsService
 
         string address = string.Create(CultureInfo.InvariantCulture,
             $"{ApiRoutes.Exports}/year-review/{year}?taxYear={(taxYear ? "true" : "false")}");
+
         using HttpResponseMessage response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }
@@ -143,6 +149,7 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Exports}/report", report,
             ApiJson.Options, cancellationToken);
+
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);
     }

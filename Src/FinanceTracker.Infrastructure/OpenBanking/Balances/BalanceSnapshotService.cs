@@ -45,16 +45,19 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         List<BankAccount> accounts = await context.BankAccounts.OwnedBy(UserId)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
         List<BankAccount> withBalance = accounts.Where(static x => x.Balance is not null).ToList();
 
         if (withBalance.Count == 0)
         {
             Logger.LogNoBalancesToSnapshot(UserId, day);
             CurrentActivity.Tag((TelemetryTags.SnapshotsRefreshed, 0), (TelemetryTags.SnapshotsStale, 0));
+
             return null;
         }
 
         List<Guid> accountIds = withBalance.Select(static x => x.Id).ToList();
+
         HashSet<Guid> refreshed = (await context.SyncLog
                 .Where(x => accountIds.Contains(x.AccountId) && x.Type == SyncType.Balance &&
                             x.OccurredAt >= balancesSyncedFrom)
@@ -70,6 +73,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         foreach (BankAccount account in withBalance)
         {
             bool synced = refreshed.Contains(account.Id);
+
             if (snapshots.TryGetValue(account.Id, out BalanceSnapshot? snapshot))
             {
                 snapshot.Refresh(account, synced);
@@ -90,6 +94,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
 
         NetWorthSnapshot? netWorth = await context.NetWorthSnapshots.OwnedBy(UserId)
             .SingleOrDefaultAsync(x => x.Date == day, cancellationToken);
+
         if (netWorth is null)
         {
             netWorth = new NetWorthSnapshot(UserId, day, counted, debts);
@@ -104,9 +109,11 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
 
         int stale = balances.Count(static x => x.IsStale);
         Logger.LogSnapshotBalances(UserId, day, refreshed.Count, stale);
+
         CurrentActivity.Tag(
             (TelemetryTags.SnapshotsRefreshed, refreshed.Count),
             (TelemetryTags.SnapshotsStale, stale));
+
         _metrics.SnapshotsRefreshed(refreshed.Count);
 
         return netWorth;
@@ -126,6 +133,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         if (accounts.Count == 0)
         {
             CurrentActivity.Tag((TelemetryTags.Accounts, 0), (TelemetryTags.Days, 0));
+
             return 0;
         }
 
@@ -142,6 +150,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
             .ToLookup(static x => x.AccountId);
 
         List<BalanceSnapshot> derived = [];
+
         foreach (BankAccount account in accounts)
         {
             IReadOnlyList<BalanceSnapshot> accountDerived = BalanceHistory.Backfill(account,
@@ -159,6 +168,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
 
         Logger.LogBackfilledBalanceHistory(UserId, accounts.Count, days.Count);
         CurrentActivity.Tag((TelemetryTags.Accounts, accounts.Count), (TelemetryTags.Days, days.Count));
+
         return days.Count;
     }
 
@@ -203,6 +213,7 @@ public class BalanceSnapshotService : ServiceBase<BalanceSnapshotService>, IBala
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogBackfilledBalanceHistory(UserId, 1, derived.Count);
+
         return derived.Count;
     }
 

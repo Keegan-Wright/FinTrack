@@ -88,6 +88,7 @@ public class OneOffBudgetRowTests : ComponentTestBase
         // Assert
         string address = link.GetAttribute("href")!;
         TransactionFilterLink filters = TransactionFilterLink.Read(address);
+
         using (Assert.Multiple())
         {
             await Assert.That(address).StartsWith("Transactions#");
@@ -116,6 +117,7 @@ public class OneOffBudgetRowTests : ComponentTestBase
     {
         // Arrange
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
+
         IRenderedComponent<OneOffBudgetRow> cut = RenderRow(
             Status(OneOffBudgetState.Running, spent: 0m, expected: 0m, sharedBy: "Jane Doe"), StartsOn);
 

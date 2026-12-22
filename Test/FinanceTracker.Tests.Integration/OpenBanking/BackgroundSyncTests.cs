@@ -46,16 +46,21 @@ public class BackgroundSyncTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
 
         ExternalOpenBankingAccount account = new ExternalOpenBankingAccountFaker().Generate();
         ExternalOpenBankingAccountBalance balance = new ExternalOpenBankingAccountBalanceFaker().Generate();
+
         List<ExternalOpenBankingAccountTransaction> transactions =
             new ExternalOpenBankingAccountTransactionFaker().Generate(3);
+
         ExternalOpenBankingAccountTransaction pending = new ExternalOpenBankingAccountTransactionFaker().Generate();
+
         ExternalOpenBankingAccountStandingOrder standingOrder =
             new ExternalOpenBankingAccountStandingOrderFaker().Generate();
+
         ExternalOpenBankingDirectDebit directDebit = new ExternalOpenBankingDirectDebitFaker().Generate();
 
         await App.TrueLayer.StubAccountAsync(accessToken, account, [balance], transactions, [pending],
@@ -90,8 +95,10 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert.That(synced.Balance!.Available).IsEqualTo(balance.Available);
             await Assert.That(synced.StandingOrders).Count().IsEqualTo(1);
             await Assert.That(synced.DirectDebits).Count().IsEqualTo(1);
+
             await Assert.That(syncedTransactions.Select(x => x.ExternalId))
                 .IsEquivalentTo(transactions.Append(pending).Select(x => x.TransactionId));
+
             await Assert.That(syncLog).IsEquivalentTo(
             [
                 SyncType.Account, SyncType.Balance, SyncType.StandingOrders, SyncType.DirectDebits,
@@ -106,13 +113,16 @@ public class BackgroundSyncTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
 
         // Quarterly, so only the one payment falls in the dashboard's window
         DateTime nextPayment = DateTime.UtcNow.Date.AddDays(10).AddHours(12);
+
         ExternalOpenBankingAccountStandingOrder standingOrder =
             new ExternalOpenBankingAccountStandingOrderFaker().Generate();
+
         standingOrder.Frequency = "Quarterly";
         standingOrder.NextPaymentDate = nextPayment;
 
@@ -121,11 +131,13 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Act
         await RunUserSyncAsync(user);
+
         List<UpcomingPayment> upcoming = await ApiFor(user).Get<IDashboardService>()
             .GetUpcomingPaymentsAsync(5, CancellationToken).ToListAsync(CancellationToken);
 
         // Assert
         UpcomingPayment payment = upcoming.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(payment.PaymentName).IsEqualTo(standingOrder.Payee);
@@ -141,11 +153,13 @@ public class BackgroundSyncTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
 
         DateTime lastPayment = DateTime.UtcNow.Date.AddDays(-2).AddHours(12);
         ExternalOpenBankingAccountStandingOrder standingOrder = WeeklyStandingOrder(lastPayment);
+
         ExternalOpenBankingAccountTransaction payment =
             Debit(standingOrder.Payee, -standingOrder.NextPaymentAmount, lastPayment);
 
@@ -154,11 +168,13 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Act
         await RunUserSyncAsync(user);
+
         List<UpcomingPayment> upcoming = await ApiFor(user).Get<IDashboardService>()
             .GetUpcomingPaymentsAsync(5, CancellationToken).ToListAsync(CancellationToken);
 
         // Assert
         UpcomingPayment paid = upcoming.Single(x => x.Due == DateOnly.FromDateTime(lastPayment));
+
         using (Assert.Multiple())
         {
             await Assert.That(paid.State).IsEqualTo(BillState.Paid);
@@ -239,17 +255,21 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Act
         await RunUserSyncAsync(user);
+
         Debt debt = (await ApiFor(user).Get<IDebtsService>().GetDebtsAsync(CancellationToken)
             .ToListAsync(CancellationToken)).Single();
 
         // Assert
         Guid userId = Scenario.UserMappings[user.Username];
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         List<NetWorthSnapshot> history = await context.NetWorthSnapshots.Where(x => x.UserId == userId)
             .OrderBy(static x => x.Date)
             .ToListAsync(CancellationToken);
+
         NetWorthSnapshot netWorth = history[^1];
         NetWorthSnapshot beforePaying = history.Single(x => x.Date == DateOnly.FromDateTime(paidAt).AddDays(-1));
+
         BankTransaction synced = await SyncedTransactionAsync(Scenario.ConnectionMappings["bank"],
             payment.TransactionId);
 
@@ -273,11 +293,13 @@ public class BackgroundSyncTests : IntegrationTestBase
         // Arrange
         SignedInUser user = await RegisterUserAsync();
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
 
         DateTime lastPayment = DateTime.UtcNow.Date.AddDays(-2).AddHours(12);
         ExternalOpenBankingAccountStandingOrder standingOrder = WeeklyStandingOrder(lastPayment);
+
         ExternalOpenBankingAccountTransaction payment =
             Debit(standingOrder.Payee, -standingOrder.NextPaymentAmount, lastPayment);
 
@@ -288,6 +310,7 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         Guid connectionId = Scenario.ConnectionMappings["bank"];
         BankTransaction matched = await SyncedTransactionAsync(connectionId, payment.TransactionId);
+
         await ApiFor(user).Get<IBillsService>()
             .PayBillAsync(matched.Id, new PayBill { BillId = null }, CancellationToken);
 
@@ -296,6 +319,7 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Assert
         BankTransaction resynced = await SyncedTransactionAsync(connectionId, payment.TransactionId);
+
         using (Assert.Multiple())
         {
             await Assert.That(matched.BillPayment!.Source).IsEqualTo(DecisionSource.Matcher);
@@ -311,6 +335,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         SignedInUser user = await RegisterUserAsync();
         string expiredToken = UniqueName("expired");
         string refreshToken = UniqueName("refresh");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", DateTime.UtcNow.AddHours(-2),
                 expiresInSeconds: 3600, token: expiredToken, refreshToken: refreshToken));
@@ -340,6 +365,7 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert.That(App.TrueLayer.RequestsWithToken(refreshed.AccessToken)).IsNotEmpty();
             await Assert.That(connection.Syncing.ActiveToken!.Token).IsEqualTo(refreshed.AccessToken);
             await Assert.That(connection.Syncing.ActiveToken!.RefreshToken).IsEqualTo(refreshed.RefreshToken);
+
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
@@ -358,6 +384,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         string otherUsername = UniqueName();
         string accessToken = UniqueName("token");
         string otherAccessToken = UniqueName("token");
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.UserScenario.WithUser(otherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("first", username))
@@ -381,6 +408,7 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
+
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == otherConnectionId, CancellationToken))
                 .IsTrue();
@@ -395,6 +423,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         string lockedUsername = UniqueName();
         string accessToken = UniqueName("token");
         string lockedAccessToken = UniqueName("token");
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.UserScenario.WithUser(lockedUsername))
             .Do(s => s.UserScenario.WithLockedByAdmin(lockedUsername))
@@ -419,6 +448,7 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
+
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == lockedConnectionId, CancellationToken))
                 .IsFalse();
@@ -434,6 +464,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         string otherUsername = UniqueName();
         string accessToken = UniqueName("token");
         string otherAccessToken = UniqueName("token");
+
         await Scenario.Do(s => s.UserScenario.WithUser(otherUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("mine", username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("mine", token: accessToken))
@@ -456,9 +487,11 @@ public class BackgroundSyncTests : IntegrationTestBase
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
+
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == otherConnectionId, CancellationToken))
                 .IsFalse();
+
             await Assert.That(App.TrueLayer.RequestsWithToken(otherAccessToken)).IsEmpty();
         }
     }
@@ -468,6 +501,7 @@ public class BackgroundSyncTests : IntegrationTestBase
     {
         // Arrange
         string username = UniqueName();
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank"))
@@ -495,6 +529,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         string username = UniqueName();
         DateOnly lastTime = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10);
         SavingsGoal? gifts = null;
+
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.SavingsGoalScenario.WithSavingsGoal("gifts", username, userId =>
                 gifts = new SavingsGoal(userId, "Gifts", 0m, 0m, 60m, lastTime.ToDateTime(TimeOnly.MinValue))))
@@ -512,6 +547,7 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         SavingsGoal goal = await context.SavingsGoals.AsNoTracking()
             .SingleAsync(x => x.Id == Scenario.SavingsGoalMappings["gifts"], CancellationToken);
 
@@ -530,9 +566,11 @@ public class BackgroundSyncTests : IntegrationTestBase
     {
         ExternalOpenBankingAccountStandingOrder standingOrder =
             new ExternalOpenBankingAccountStandingOrderFaker().Generate();
+
         standingOrder.Frequency = "Weekly";
         standingOrder.FirstPaymentDate = lastPayment.AddDays(-7);
         standingOrder.NextPaymentDate = lastPayment.AddDays(7);
+
         return standingOrder;
     }
 
@@ -543,6 +581,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         transaction.TransactionType = "DEBIT";
         transaction.Amount = amount;
         transaction.Timestamp = timestamp;
+
         return transaction;
     }
 
@@ -578,10 +617,12 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Assert
         List<Notification> told = await NotificationsWithoutReviewsAsync(user);
+
         using (Assert.Multiple())
         {
             await Assert.That(told.Select(static x => x.Kind))
                 .IsEquivalentTo([NotificationKind.LowBalance, NotificationKind.LargeTransaction]);
+
             await Assert.That(told.Single(x => x.Kind == NotificationKind.LargeTransaction).Title)
                 .EndsWith("paid to SOFA SHOP");
         }
@@ -599,6 +640,7 @@ public class BackgroundSyncTests : IntegrationTestBase
 
         // Assert
         List<Notification> told = await NotificationsWithoutReviewsAsync(user);
+
         await Assert.That(told.Select(static x => x.Kind))
             .IsEquivalentTo([NotificationKind.LowBalance, NotificationKind.LargeSpendSomewhereNew]);
     }
@@ -611,12 +653,14 @@ public class BackgroundSyncTests : IntegrationTestBase
         params ExternalOpenBankingAccountTransaction[] payments)
     {
         string accessToken = UniqueName("token");
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("bank", token: accessToken));
 
         ExternalOpenBankingAccountBalance balance = new ExternalOpenBankingAccountBalanceFaker().Generate();
         balance.Current = 50m;
         balance.Available = 40m;
+
         await App.TrueLayer.StubAccountAsync(accessToken, new ExternalOpenBankingAccountFaker().Generate(), [balance],
             [.. payments]);
 
@@ -624,6 +668,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         await RunUserSyncAsync(user);
         INotificationsService notifications = ApiFor(user).Get<INotificationsService>();
         NotificationSettings settings = await notifications.GetSettingsAsync(CancellationToken);
+
         await notifications.ChangeAlertsAsync(new ChangeAlertSettings
         {
             BudgetWarningPercent = settings.BudgetWarningPercent,
@@ -653,6 +698,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         payment.Description = description;
         payment.Amount = -amount;
         payment.Timestamp = at;
+
         return payment;
     }
 
@@ -688,6 +734,7 @@ public class BackgroundSyncTests : IntegrationTestBase
     private async Task<HashSet<string>> RunIdsAsync(IAutomationService service, string function)
     {
         AutomationRunPage page = await service.GetRunsAsync(function, page: 0, pageSize: 25, CancellationToken);
+
         return page.Runs.Select(static x => x.Id).ToHashSet(StringComparer.Ordinal);
     }
 

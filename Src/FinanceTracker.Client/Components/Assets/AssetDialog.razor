@@ -99,7 +99,7 @@
     private DateTime? _valuedOn;
     private DateTime? _ownedSince;
     private bool _remind = true;
-    private int _months = 3;
+    private int _months = SaveAssetValidator.DefaultRemindEveryMonths;
     private List<ValidationFailure> _errors = [];
 
     /// <summary>
@@ -124,6 +124,7 @@
         if (Asset is null)
         {
             _valuedOn = TodayAsDateTime;
+
             return;
         }
 
@@ -138,7 +139,7 @@
         };
 
         _remind = Asset.RemindEveryMonths is not null;
-        _months = Asset.RemindEveryMonths ?? 3;
+        _months = Asset.RemindEveryMonths ?? SaveAssetValidator.DefaultRemindEveryMonths;
         _ownedSince = Asset.OwnedSince?.ToDateTime(TimeOnly.MinValue);
     }
 
@@ -182,6 +183,7 @@
 
             ValidationResult saveResult = await SaveValidator.ValidateAsync(changes);
             _errors = saveResult.Errors.ToList();
+
             if (!_form.IsValid || !saveResult.IsValid)
             {
                 return null;
@@ -193,6 +195,7 @@
         _model.ValuedOn = _valuedOn is { } valuedOn ? DateOnly.FromDateTime(valuedOn) : default;
         ValidationResult result = await NewValidator.ValidateAsync(_model);
         _errors = result.Errors.ToList();
+
         if (!_form.IsValid || !result.IsValid)
         {
             return null;

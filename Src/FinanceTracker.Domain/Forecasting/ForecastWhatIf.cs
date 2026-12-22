@@ -24,6 +24,7 @@ public static class ForecastWhatIf
         ArgumentNullException.ThrowIfNull(context);
 
         List<ForecastItem> items = [.. inputs.Items];
+
         foreach (ScenarioChange change in changes)
         {
             Apply(items, change, inputs, context);
@@ -103,9 +104,11 @@ public static class ForecastWhatIf
     private static void ChangePay(List<ForecastItem> items, ScenarioChange change)
     {
         DateOnly from = change.On ?? DateOnly.MinValue;
+
         for (int i = 0; i < items.Count; i++)
         {
             ForecastItem item = items[i];
+
             if (item.Kind == ForecastItemKind.Pay && item.On >= from)
             {
                 items[i] = item with { Amount = change.Amount };
@@ -150,6 +153,7 @@ public static class ForecastWhatIf
         }
 
         string name = string.IsNullOrWhiteSpace(change.Name) ? "One-off spend" : change.Name;
+
         return [new ForecastItem(on, accountId, -change.Amount, name, ForecastItemKind.WhatIf)];
     }
 
@@ -170,9 +174,11 @@ public static class ForecastWhatIf
         }
 
         string name = string.IsNullOrWhiteSpace(change.Name) ? "New bill" : change.Name;
+
         for (int index = 0; ; index++)
         {
             DateOnly due = Due(first, frequency, index);
+
             if (due > inputs.Until)
             {
                 yield break;
@@ -203,6 +209,7 @@ public static class ForecastWhatIf
 
         string name = string.IsNullOrWhiteSpace(change.Name) ? "Loan" : change.Name;
         bool inForecast = arrives >= inputs.Today && arrives <= inputs.Until;
+
         if (inForecast && change.ArrivesInAccount == true)
         {
             yield return new ForecastItem(arrives, accountId, change.Amount, name, ForecastItemKind.WhatIf);
@@ -222,6 +229,7 @@ public static class ForecastWhatIf
         for (int month = 1; month <= change.Months; month++)
         {
             DateOnly due = arrives.AddMonths(month);
+
             if (due > inputs.Until)
             {
                 yield break;

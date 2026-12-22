@@ -10,6 +10,7 @@ public class CategoryTrendsTests
     {
         // Arrange
         Dictionary<string, decimal> thisPeriod = new() { ["Groceries"] = 300m };
+
         List<IReadOnlyDictionary<string, decimal>> earlier =
         [
             new Dictionary<string, decimal> { ["Groceries"] = 200m },

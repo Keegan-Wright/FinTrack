@@ -83,10 +83,12 @@ public class PageComponent : ComponentBase, IDisposable
         if (_refreshing)
         {
             _refreshAgain = true;
+
             return;
         }
 
         _refreshing = true;
+
         try
         {
             do
@@ -124,22 +126,26 @@ public class PageComponent : ComponentBase, IDisposable
     }
 
     /// <summary>
-    /// Has <paramref name="write"/> make the file, then saves it in the browser as <paramref name="fileName"/>, or
-    /// says <paramref name="failure"/>. Nothing more once the user leaves the page.
+    /// Has <paramref name="write"/> make the file behind the loading overlay, then saves it in the browser as
+    /// <paramref name="fileName"/>, or says <paramref name="failure"/>. Nothing more once the user leaves the page.
     /// </summary>
     /// <returns>Whether the file was saved.</returns>
     /// <param name="fileName">The file's name.</param>
     /// <param name="contentType">The file's media type.</param>
+    /// <param name="loadingMessage">What's happening, under the overlay's spinner.</param>
     /// <param name="write">Writes the file.</param>
     /// <param name="failure">What to tell the user when it fails.</param>
-    protected async Task<bool> SaveFileAsync(string fileName, string contentType,
+    protected async Task<bool> SaveFileAsync(string fileName, string contentType, string loadingMessage,
         Func<Stream, CancellationToken, Task> write, string failure)
     {
+        SetLoadingState(true, loadingMessage);
+
         try
         {
             using MemoryStream file = new();
             await write(file, PageCancellation);
             file.Position = 0;
+
             if (await PageJS.SaveFileAsync(fileName, contentType, file, PageCancellation))
             {
                 return true;
@@ -155,6 +161,10 @@ public class PageComponent : ComponentBase, IDisposable
         {
             PageSnackbar.Add(failure, Severity.Error);
         }
+        finally
+        {
+            SetLoadingState(false);
+        }
 
         return false;
     }
@@ -166,13 +176,14 @@ public class PageComponent : ComponentBase, IDisposable
     public void Dispose()
     {
         _disposed = true;
+
         if (_listeningForSyncs)
         {
             ApplicationState.Synced -= RefreshAfterSyncAsync;
         }
 
-        ApplicationState.Loading = false;
-        ApplicationState.LoadingMessage = null;
+        ApplicationState.HideLoading();
+
         // Cancelled, not disposed a load still running when the user moves on reads the token once it resumes, and a
         // disposed source throws there, which the layout shows as the next page failing. A cancelled load is ignored
         _pageCancellationSource.Cancel();
@@ -196,6 +207,7 @@ public class PageComponent : ComponentBase, IDisposable
         }
 
         SetLoadingState(true, loadingMessage);
+
         try
         {
             return await load(PageCancellation);
@@ -228,6 +240,7 @@ public class PageComponent : ComponentBase, IDisposable
     {
         int count = await billsService.GetSuggestionCountAsync(PageCancellation);
         ApplicationState.SubscriptionsToReview = count;
+
         return count;
     }
 

@@ -27,6 +27,7 @@ internal static class AnnotationShares
         ShareItemType itemType, Guid itemId, DateTime now, CancellationToken cancellationToken)
     {
         Guid ownerId = transaction.UserId;
+
         if (ownerId == by)
         {
             return;
@@ -46,6 +47,7 @@ internal static class AnnotationShares
                       await context.Shares.AnyAsync(
                           x => x.LinkId == linkId && x.ItemType == itemType && x.ItemId == itemId &&
                                x.Reason == ShareReason.OnTransaction, cancellationToken);
+
         if (shared)
         {
             return;
@@ -71,6 +73,7 @@ internal static class AnnotationShares
     {
         // Loaded so they're tracked, then picked from everything tracked as it stands now
         await Carrying(context.BankTransactions.OwnedBy(ownerId), itemType, itemId).LoadAsync(cancellationToken);
+
         List<BankTransaction> carrying =
             Carrying(context.BankTransactions.Local.AsQueryable().OwnedBy(ownerId), itemType, itemId).ToList();
 

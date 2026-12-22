@@ -22,6 +22,7 @@ public static class PageStateJson
         options.TypeInfoResolverChain.Add(ApiJsonContext.Default);
         options.TypeInfoResolverChain.Add(new DefaultJsonTypeInfoResolver());
         options.MakeReadOnly();
+
         return options;
     }
 }

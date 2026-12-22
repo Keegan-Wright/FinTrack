@@ -31,11 +31,13 @@ internal static class BankConnectionRemoval
         List<BankAccount> accounts = await context.BankAccounts
             .Where(x => x.ConnectionId == connection.Id)
             .ToListAsync(cancellationToken);
+
         List<Guid> accountIds = accounts.Select(static x => x.Id).ToList();
 
         List<BankTransaction> transactions = await context.BankTransactions.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId))
             .ToListAsync(cancellationToken);
+
         List<Guid> transactionIds = transactions.Select(static x => x.Id).ToList();
         HashSet<Guid> removing = transactionIds.ToHashSet();
 

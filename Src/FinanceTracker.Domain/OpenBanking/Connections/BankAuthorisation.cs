@@ -108,6 +108,7 @@ public sealed class BankAuthorisation : Entity
     public string RefreshTokenForRenewal()
     {
         AccessToken? latest = _accessTokens.MaxBy(static x => x.IssuedAt);
+
         if (latest is null)
         {
             throw new InvalidOperationException($"Authorisation {Id} has no token to renew with.");
@@ -139,6 +140,14 @@ public sealed class BankAuthorisation : Entity
         ActiveToken?.Revoke(reauthenticatedAt);
     }
 
+#if DEBUG
+    /// <summary>
+    /// Moves when the consent ends, for the Debug page to show a consent ending or ended. Debug builds only.
+    /// </summary>
+    /// <param name="consentExpiresAt">When it ends now.</param>
+    public void MoveConsentEndForTesting(DateTime consentExpiresAt) => ConsentExpiresAt = consentExpiresAt;
+
+#endif
     /// <summary>
     /// Records a newly issued token (code exchange or refresh), revoking the previously active one.
     /// </summary>
@@ -152,6 +161,7 @@ public sealed class BankAuthorisation : Entity
 
         AccessToken token = new(accessToken, refreshToken, issuedAt, expiresInSeconds);
         _accessTokens.Add(token);
+
         return token;
     }
 

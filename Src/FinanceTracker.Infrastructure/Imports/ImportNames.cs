@@ -47,6 +47,7 @@ internal static class ImportNames
         }
 
         HashSet<string> firstWords = Words(first);
+
         return Words(second).Overlaps(firstWords);
     }
 

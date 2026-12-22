@@ -27,6 +27,7 @@ public sealed class BankConnectionScenario : ScenarioBuilder
         BankConnection connection = create?.Invoke(userId) ?? new BankConnectionFaker(userId).Generate();
 
         Scenario.ConnectionMappings.Add(connectionName, connection.Id);
+
         return PersistAsync(context => context.BankConnections.Add(connection));
     }
 
@@ -105,6 +106,7 @@ public sealed class BankConnectionScenario : ScenarioBuilder
     private Task<BankConnection> LoadAsync(Infrastructure.FinanceTrackerContext context, string connectionName)
     {
         Guid connectionId = Scenario.ConnectionMappings[connectionName];
+
         return context.BankConnections
             .Include(x => x.Authorisations)
             .ThenInclude(x => x.AccessTokens)

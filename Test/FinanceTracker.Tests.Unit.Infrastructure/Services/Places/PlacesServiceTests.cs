@@ -1,7 +1,6 @@
 using FinanceTracker.Contracts.Places;
 using FinanceTracker.Contracts.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transactions;
-using FinanceTracker.Domain.Places;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.OpenBanking.Transfers;
@@ -40,6 +39,7 @@ public class PlacesServiceTests : InfrastructureTestBase
 
         // Assert
         PlaceSummary place = (await PlacesAsync(Username)).Places.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(place.Name).IsEqualTo("Local shop");
@@ -62,6 +62,7 @@ public class PlacesServiceTests : InfrastructureTestBase
 
         // Assert, as the bank writes it more often
         PlaceSummary place = (await PlacesAsync(Username)).Places.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(place.Visits).IsEqualTo(2);
@@ -77,7 +78,9 @@ public class PlacesServiceTests : InfrastructureTestBase
         await SeedAsync(Username, "mine")
             .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Spend("CORNER SHOP 1234", -5m)))
             .Do(s => s.TransactionScenario.WithTransaction("express", "mine", Spend("CORNER SHOP EXPRESS", -3m)));
+
         PlacesService subject = BuildSubject(Username);
+
         await subject.RenamePlaceAsync(new RenamePlace { Place = "Corner Shop Express", Name = "Corner Shop" },
             CancellationToken);
 
@@ -87,6 +90,7 @@ public class PlacesServiceTests : InfrastructureTestBase
 
         // Assert
         PlaceSummary place = (await PlacesAsync(Username)).Places.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(place.Name).IsEqualTo("Village shop");
@@ -101,7 +105,9 @@ public class PlacesServiceTests : InfrastructureTestBase
         await SeedAsync(Username, "mine")
             .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Spend("CORNER SHOP 1234", -5m)))
             .Do(s => s.TransactionScenario.WithTransaction("express", "mine", Spend("CORNER SHOP EXPRESS", -3m)));
+
         PlacesService subject = BuildSubject(Username);
+
         await subject.RenamePlaceAsync(new RenamePlace { Place = "Corner Shop Express", Name = "Corner Shop" },
             CancellationToken);
 
@@ -110,6 +116,7 @@ public class PlacesServiceTests : InfrastructureTestBase
 
         // Assert
         PlacesReport report = await PlacesAsync(Username);
+
         await Assert.That(report.Places.Select(static x => x.Name))
             .IsEquivalentTo(["Corner Shop", "Corner Shop Express"]);
     }
@@ -135,6 +142,7 @@ public class PlacesServiceTests : InfrastructureTestBase
         await SeedAsync(Username, "mine")
             .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Spend("GROCER STORE 1234", -5m)))
             .Do(s => s.RuleScenario.WithRule("weekly", Username, TagsWeeklyShop));
+
         PlacesService subject = BuildSubject(Username);
         Guid shopId = Scenario.TransactionMappings["shop"];
         Guid tagId = Scenario.ClassificationMappings["mine"];
@@ -142,6 +150,7 @@ public class PlacesServiceTests : InfrastructureTestBase
         // Act
         await subject.RenamePlaceAsync(new RenamePlace { Place = "Grocer Store", Name = "Weekly shop" },
             CancellationToken);
+
         BankTransaction renamed = await LoadTransactionAsync(shopId);
         await subject.ResetPlaceAsync(new ResetPlace { BankName = "Grocer Store" }, CancellationToken);
         BankTransaction reset = await LoadTransactionAsync(shopId);
@@ -160,6 +169,7 @@ public class PlacesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username, "mine")
             .Do(s => s.TransactionScenario.WithTransaction("shop", "mine", Spend("CORNER SHOP 1234", -5m)));
+
         await SeedAsync(OtherUsername, "theirs")
             .Do(s => s.TransactionScenario.WithTransaction("their-shop", "theirs", Spend("CORNER SHOP", -5m)));
 
@@ -180,6 +190,7 @@ public class PlacesServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("shop-1", "mine", Spend("CORNER SHOP 1234", -5m)))
             .Do(s => s.TransactionScenario.WithTransaction("shop-2", "mine", Spend("CORNER SHOP 5678", -5m)))
             .Do(s => s.TransactionScenario.WithTransaction("cafe", "mine", Spend("SQ *BEAN CAFE", -3m)));
+
         PlacesService subject = BuildSubject(Username);
         await subject.RenamePlaceAsync(new RenamePlace { Place = "Bean Cafe", Name = "Coffee" }, CancellationToken);
 
@@ -197,8 +208,10 @@ public class PlacesServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAsync(Username, "mine");
         await SeedAsync(OtherUsername, "theirs");
+
         await BuildSubject(Username).RenamePlaceAsync(new RenamePlace { Place = "Corner Shop", Name = "Local" },
             CancellationToken);
+
         await BuildSubject(OtherUsername).RenamePlaceAsync(new RenamePlace { Place = "Bean Cafe", Name = "Coffee" },
             CancellationToken);
 
@@ -208,6 +221,7 @@ public class PlacesServiceTests : InfrastructureTestBase
 
         // Assert
         RenamedPlace only = renamed.Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(only.Place).IsEqualTo("CORNERSHOP");
@@ -243,6 +257,7 @@ public class PlacesServiceTests : InfrastructureTestBase
     private async Task<BankTransaction> LoadTransactionAsync(Guid id)
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
     }
 

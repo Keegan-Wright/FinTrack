@@ -36,6 +36,7 @@ public class PayCalendarTests
         {
             await Assert.That(september).IsEqualTo(new PayPeriod(new DateOnly(2026, 8, 28),
                 new DateOnly(2026, 9, 29), 2026, 9));
+
             await Assert.That(october).IsEqualTo(new PayPeriod(new DateOnly(2026, 9, 30),
                 new DateOnly(2026, 10, 29), 2026, 10));
         }
@@ -44,7 +45,7 @@ public class PayCalendarTests
     [Test]
     public async Task Containing_PayCameInEarly_StartsOnTheDayItCame()
     {
-        // Arrange: due on 30 Sept, came on the 25th
+        // Arrange, due on 30 Sept, came on the 25th
         DateOnly[] pays = [new(2026, 8, 28), new(2026, 9, 25), new(2026, 10, 30)];
         PayCalendar calendar = new(PayPattern.LastWorkingDay, pays, new DateOnly(2026, 11, 4));
 
@@ -58,7 +59,7 @@ public class PayCalendarTests
     [Test]
     public async Task Containing_PayLate_KeepsThePeriodOpen()
     {
-        // Arrange: due on Monday 30 Nov, not in by 2 Dec
+        // Arrange, due on Monday 30 Nov, not in by 2 Dec
         PayCalendar calendar = new(PayPattern.LastWorkingDay, Pays, new DateOnly(2026, 12, 2));
 
         // Act
@@ -75,7 +76,7 @@ public class PayCalendarTests
     [Test]
     public async Task Containing_PayStoppedAWeekAgo_GoesByThePattern()
     {
-        // Arrange: due on 30 Nov, nothing by 10 Dec
+        // Arrange, due on 30 Nov, nothing by 10 Dec
         PayCalendar calendar = new(PayPattern.LastWorkingDay, Pays, new DateOnly(2026, 12, 10));
 
         // Act
@@ -110,6 +111,7 @@ public class PayCalendarTests
         {
             await Assert.That(period).IsEqualTo(new PayPeriod(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30),
                 2026, 11));
+
             await Assert.That(PayCalendar.CalendarMonths.FollowsPay).IsFalse();
         }
     }

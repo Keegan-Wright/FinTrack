@@ -37,6 +37,7 @@ public sealed class PendingRowIntegrityChecks
 
         PendingRowIntegrityCheck[] checks = [.. _pending];
         _pending.Clear();
+
         foreach (PendingRowIntegrityCheck check in checks)
         {
             try
@@ -60,6 +61,7 @@ public sealed class PendingRowIntegrityChecks
     private static void StopTracking(DbContext context, object entity)
     {
         EntityEntry? entry = context.ChangeTracker.Entries().FirstOrDefault(x => ReferenceEquals(x.Entity, entity));
+
         if (entry is not null)
         {
             entry.State = EntityState.Detached;

@@ -1,9 +1,8 @@
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Components.Sharing;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Settings;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Sharing;
 using Microsoft.AspNetCore.Components;
@@ -65,12 +64,16 @@ public class SharingWithPageTests : ComponentTestBase
         AddBunitPersistentComponentState();
         Services.AddSingleton(_sharingService);
         _sharingService.GetSharesAsync(_linked.Id, Arg.Any<CancellationToken>()).Returns(Shares());
+
         _sharingService.ChangeAccountSharesAsync(_linked.Id, Arg.Any<ChangeAccountShares>(),
             Arg.Any<CancellationToken>()).Returns(Shares());
+
         _sharingService.ChangeItemSharesAsync(_linked.Id, Arg.Any<ChangeItemShares>(), Arg.Any<CancellationToken>())
             .Returns(Shares());
+
         _sharingService.MergeJointAccountsAsync(_linked.Id, Arg.Any<MergeJointAccounts>(),
             Arg.Any<CancellationToken>()).Returns(Shares(merged: [_merged]));
+
         _sharingService.SplitJointAccountAsync(_linked.Id, _merged.JointAccountId, Arg.Any<CancellationToken>())
             .Returns(Shares(suggestions: [_suggestion]));
     }
@@ -83,6 +86,7 @@ public class SharingWithPageTests : ComponentTestBase
 
         // Assert
         List<string> tabs = Tabs(cut);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Sharing with Sam Taylor");
@@ -90,7 +94,8 @@ public class SharingWithPageTests : ComponentTestBase
 
             await Assert.That(tabs).IsEquivalentTo(
                 [
-                    "Accounts · 1/3", "Tags · 1/2", "Rules · 0/1", "Bills · 1/1", "Debts · 1/1", "Assets", "Renewals", "Budgets",
+                    "Accounts · 1/3", "Tags · 1/2", "Rules · 0/1", "Bills · 1/1", "Debts · 1/1", "Assets", "Renewals",
+                        "Budgets",
                     "Goals",
                     "Events",
                     "Views",
@@ -113,6 +118,7 @@ public class SharingWithPageTests : ComponentTestBase
         Checkbox(cut, "Share Current").Change(true);
         string bar = cut.Find(".ft-save-bar").TextContent;
         Button(cut, "Save").Click();
+
         cut.WaitForAssertion(() => _sharingService.ReceivedWithAnyArgs(1)
             .ChangeAccountSharesAsync(default, default!, default));
 
@@ -120,10 +126,12 @@ public class SharingWithPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(bar).Contains("1 change not saved");
+
             await _sharingService.Received(1).ChangeAccountSharesAsync(_linked.Id,
                 Arg.Is<ChangeAccountShares>(x => x.Accounts.Count == 2 &&
                                                  x.Accounts.Any(a => a.AccountId == _current.AccountId)),
                 Arg.Any<CancellationToken>());
+
             await _sharingService.DidNotReceiveWithAnyArgs().ChangeItemSharesAsync(default, default!, default);
         }
     }
@@ -158,6 +166,7 @@ public class SharingWithPageTests : ComponentTestBase
 
         // Act
         Button(cut, "Save").Click();
+
         cut.WaitForAssertion(() => _sharingService.ReceivedWithAnyArgs(1)
             .ChangeItemSharesAsync(default, default!, default));
 
@@ -196,10 +205,12 @@ public class SharingWithPageTests : ComponentTestBase
             .Select(i => Item(SharedItemKind.Classification, $"Tag {i}", null))
             .Append(Item(SharedItemKind.Classification, "Holiday", null))
             .ToList();
+
         _sharingService.GetSharesAsync(_linked.Id, Arg.Any<CancellationToken>()).Returns(Shares() with
         {
             YourItems = tags
         });
+
         IRenderedComponent<SharingWith> cut = RenderPage();
         OpenTab(cut, "Tags");
 
@@ -218,6 +229,7 @@ public class SharingWithPageTests : ComponentTestBase
         // Arrange
         _sharingService.GetSharesAsync(_linked.Id, Arg.Any<CancellationToken>())
             .Returns(Shares(suggestions: [_suggestion]));
+
         IRenderedComponent<SharingWith> cut = RenderPage();
         Checkbox(cut, "Share Current").Change(true);
         OpenTab(cut, "Joint accounts · 1 to merge");
@@ -232,10 +244,12 @@ public class SharingWithPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(waitsWhileUnsaved).IsTrue();
+
             await _sharingService.Received(1).MergeJointAccountsAsync(_linked.Id,
                 Arg.Is<MergeJointAccounts>(x => x.Accounts.Count == 1 &&
                                                 x.Accounts[0].YourAccountId == _suggestion.YourAccountId),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Markup).Contains("Counted once, from Sam Taylor's connection");
         }
     }

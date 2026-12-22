@@ -1,7 +1,6 @@
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Pages.Money;
 using FinanceTracker.Contracts.Bills;
 using FinanceTracker.Contracts.Services;
 using Microsoft.AspNetCore.Components;
@@ -19,8 +18,10 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
     public ReviewSubscriptionsPageTests()
     {
         Services.AddSingleton(_billsService);
+
         Services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTime(2026, 10, 30, 12, 0, 0,
             DateTimeKind.Utc)));
+
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -29,10 +30,13 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
     {
         // Arrange
         BillSuggestion suggestion = SuggestionRowTests.Suggestion();
+
         _billsService.GetSuggestionsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { suggestion }.ToAsyncEnumerable());
+
         _billsService.ConfirmSuggestionAsync(suggestion.Id, Arg.Any<CancellationToken>())
             .Returns(new Bill { Name = "Streamco", Payee = "Streamco", AccountName = "Card" });
+
         _billsService.GetSuggestionCountAsync(Arg.Any<CancellationToken>()).Returns(0);
         Render<MudBlazor.MudSnackbarProvider>();
         IRenderedComponent<ReviewSubscriptions> cut = RenderPage();
@@ -43,6 +47,7 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 0);
+
         using (Assert.Multiple())
         {
             await _billsService.Received(1).ConfirmSuggestionAsync(suggestion.Id, Arg.Any<CancellationToken>());
@@ -56,10 +61,13 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
     {
         // Arrange
         BillSuggestion suggestion = SuggestionRowTests.Suggestion();
+
         _billsService.GetSuggestionsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { suggestion }.ToAsyncEnumerable());
+
         _billsService.ConfirmSuggestionAsync(suggestion.Id, Arg.Any<CancellationToken>())
             .ThrowsAsync(new AlreadyABillException("Streaming"));
+
         _billsService.GetSuggestionCountAsync(Arg.Any<CancellationToken>()).Returns(0);
         IRenderedComponent<MudBlazor.MudSnackbarProvider> snackbars = Render<MudBlazor.MudSnackbarProvider>();
         IRenderedComponent<ReviewSubscriptions> cut = RenderPage();
@@ -78,8 +86,10 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
     {
         // Arrange
         BillSuggestion suggestion = SuggestionRowTests.Suggestion();
+
         _billsService.GetSuggestionsAsync(Arg.Any<CancellationToken>())
             .Returns(new[] { suggestion }.ToAsyncEnumerable());
+
         Render<MudBlazor.MudSnackbarProvider>();
         IRenderedComponent<ReviewSubscriptions> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count > 0);
@@ -104,9 +114,11 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
         Render<MudBlazor.MudSnackbarProvider>();
         IRenderedComponent<ReviewSubscriptions> cut = RenderPage();
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 2);
+
         await cut.InvokeAsync(() => cut.FindAll(".ft-suggestion")
             .Single(x => x.TextContent.Contains("Streamco"))
             .QuerySelectorAll("button").Single(x => x.TextContent.Trim() == "Not a bill").Click());
+
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 1);
 
         // A refresh that started before the answer was saved still has it

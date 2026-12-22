@@ -169,6 +169,7 @@
     private void OnOperatorChanged(RuleOperator @operator)
     {
         Condition.Operator = @operator;
+
         if (@operator != RuleOperator.Between)
         {
             Condition.SecondValue = null;

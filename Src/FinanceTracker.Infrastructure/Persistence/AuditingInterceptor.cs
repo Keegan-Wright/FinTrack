@@ -16,6 +16,7 @@ internal sealed class AuditingInterceptor : SaveChangesInterceptor
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Stamp(eventData.Context);
+
         return result;
     }
 
@@ -23,6 +24,7 @@ internal sealed class AuditingInterceptor : SaveChangesInterceptor
         InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         Stamp(eventData.Context);
+
         return ValueTask.FromResult(result);
     }
 
@@ -60,7 +62,9 @@ internal sealed class AuditingInterceptor : SaveChangesInterceptor
         TimeProvider clock = context is FinanceTrackerContext financeTrackerContext
             ? financeTrackerContext.TimeProvider
             : TimeProvider.System;
+
         DateTime now = clock.UtcNow;
+
         foreach (EntityEntry<IAuditable> entry in context.ChangeTracker.Entries<IAuditable>())
         {
             switch (entry.State)

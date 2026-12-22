@@ -16,9 +16,11 @@ internal static class NameMatch
         where T : class
     {
         string wanted = name.Trim();
+
         List<T> exact = items
             .Where(x => string.Equals(nameOf(x), wanted, StringComparison.OrdinalIgnoreCase))
             .ToList();
+
         if (exact.Count == 1)
         {
             return exact[0];
@@ -27,6 +29,7 @@ internal static class NameMatch
         List<T> holding = items
             .Where(x => nameOf(x).Contains(wanted, StringComparison.OrdinalIgnoreCase))
             .ToList();
+
         return exact.Count == 0 && holding.Count == 1 ? holding[0] : null;
     }
 
@@ -52,6 +55,7 @@ internal static class NameMatch
     public static bool IsBank(string bank, string asked)
     {
         string wanted = asked.Trim();
+
         if (wanted.Length == 0 || !bank.StartsWith(wanted, StringComparison.OrdinalIgnoreCase))
         {
             return false;

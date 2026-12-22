@@ -1,0 +1,27 @@
+/* Two columns from tablet width, each name over its value on a phone */
+.app-diagnostics {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px 24px;
+    margin: 0;
+}
+
+.app-diagnostics dt {
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+}
+
+.app-diagnostics dd {
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+    .app-diagnostics {
+        grid-template-columns: max-content 1fr;
+    }
+
+    .app-diagnostics dd {
+        margin-bottom: 0;
+    }
+}

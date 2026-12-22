@@ -18,9 +18,9 @@ using FinanceTracker.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Asset = FinanceTracker.Contracts.Assets.Asset;
-using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 using DomainAsset = FinanceTracker.Domain.Assets.Asset;
 using DomainAssetLinkKind = FinanceTracker.Domain.Assets.AssetLinkKind;
+using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Infrastructure.Assets;
 
@@ -56,7 +56,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // they're ordered once decrypted
         List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
+
         List<Asset> contracts = await ToContractsAsync(context, assets, cancellationToken);
+
         foreach (Asset asset in contracts.OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             yield return asset;
@@ -70,6 +72,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         VisibleItem<DomainAsset> visible = await VisibleAsync(context, id, mustChange: false, cancellationToken);
+
         return await ToContractAsync(context, visible, cancellationToken);
     }
 
@@ -83,6 +86,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         await EnsureNameIsFreeAsync(context, UserId, asset.Name, exceptId: null, cancellationToken);
+
         DomainAsset added = new(UserId, asset.Name, AssetMapper.ToDomain(asset.Kind), asset.Value, asset.ValuedOn,
             asset.RemindEveryMonths);
 
@@ -95,6 +99,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         await HouseholdBelonging.BelongToAsync(context, added, UserId, asset.BelongsToHouseholdMemberId,
             cancellationToken);
+
         context.Assets.Add(added);
 
         await NameCheck.SaveKeepingNamesApartAsync(context, NameTakenException.Asset, asset.Name, cancellationToken);
@@ -148,6 +153,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // Read while it's still shared. Anyone who sees it may have a payday line paying into it, which goes on
         // going elsewhere without it
         List<Guid> people = [.. await SharedAssets.PeopleSeeingAsync(context, [asset], cancellationToken)];
+
         List<PaydayAllocation> allocations = await context.PaydayAllocations
             .Where(x => people.Contains(x.UserId))
             .ToListAsync(cancellationToken);
@@ -160,12 +166,14 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         List<Share> shares = await context.Shares
             .Where(x => x.UserId == UserId && x.ItemType == ShareItemType.Asset && x.ItemId == id)
             .ToListAsync(cancellationToken);
+
         context.Shares.RemoveRange(shares);
 
         // Whoever's transaction is linked to it, they may have let the user link theirs
         List<BankTransaction> payments = await context.BankTransactions
             .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId == id)
             .ToListAsync(cancellationToken);
+
         foreach (BankTransaction payment in payments)
         {
             payment.RemoveDeletedAsset(id);
@@ -175,6 +183,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         List<Bill> bills = await context.Bills
             .Where(x => x.AssetId == id)
             .ToListAsync(cancellationToken);
+
         foreach (Bill bill in bills)
         {
             bill.UnlinkAsset(id);
@@ -183,6 +192,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // Action ids are inside each rule's JSON, so every rule is checked
         List<Rule> rules = await context.Rules.OwnedBy(UserId).ToListAsync(cancellationToken);
         int rulesChanged = 0;
+
         foreach (Rule rule in rules)
         {
             if (rule.RemoveAsset(id))
@@ -196,6 +206,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         List<Debt> mortgages = await context.Debts
             .Where(x => x.PropertyId == id)
             .ToListAsync(cancellationToken);
+
         foreach (Debt mortgage in mortgages)
         {
             mortgage.UnlinkProperty(id);
@@ -233,6 +244,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "valued", "asset", id);
+
         return await ToContractAsync(context, visible with { Item = asset }, cancellationToken);
     }
 
@@ -244,6 +256,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         VisibleItem<DomainAsset> visible = await VisibleAsync(context, id, mustChange: true, cancellationToken);
         DomainAsset asset = await context.Assets.SingleAsync(x => x.Id == id, cancellationToken);
+
         if (!asset.RemoveValue(on))
         {
             throw new NotFoundException($"Asset {id} has no value for {on:yyyy-MM-dd}.");
@@ -253,6 +266,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         await context.SaveChangesAsync(cancellationToken);
 
         Logger.LogChanged(UserId, "removed a value from", "asset", id);
+
         return await ToContractAsync(context, visible with { Item = asset }, cancellationToken);
     }
 
@@ -265,11 +279,13 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         // Their own, or one on an account shared with them with changes allowed
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
         // Linking moves its value, so only one they can change. That's their own, or one shared with changes allowed
         VisibleItem<DomainAsset>? asset = null;
+
         if (payment.AssetId is { } assetId)
         {
             asset = await VisibleAsync(context, assetId, mustChange: true, cancellationToken);
@@ -277,10 +293,12 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         await AssetPayments.PayAsync(context, UserId, transaction, asset, _timeProvider.UtcNow,
             AssetCosts.ToDomain(payment.Kind), cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "set the asset paid into by", "transaction", transactionId);
 
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
             _timeProvider.LocalTimeZone, cancellationToken);
 
@@ -312,8 +330,10 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         List<Guid> ids = assets.Select(static x => x.Item.Id).ToList();
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(all).AsNoTracking()
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+
         List<BankTransaction> linkedSeen = await context.BankTransactions.InView(all).AsNoTracking()
             .Where(x => x.AssetPayment != null && x.AssetPayment.AssetId != null &&
                         ids.Contains(x.AssetPayment.AssetId.Value))
@@ -323,8 +343,10 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         List<BankTransaction> seen = linkedSeen
             .Where(static x => x.AssetPayment!.Kind == DomainAssetLinkKind.Value)
             .ToList();
+
         List<AssetCostPayment> costs = await AssetCosts.LoadAsync(context, ids, cancellationToken);
         Dictionary<Guid, string> tagNames = await AssetCosts.TagNamesAsync(context, costs, cancellationToken);
+
         Dictionary<Guid, string> ruleNames = await RuleNamesAsync(context,
             [UserId, .. assets.Select(static x => x.Item.UserId)], linkedSeen, cancellationToken);
 
@@ -338,6 +360,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
 
         // Everyone's costs count, only those on accounts the user sees are listed
         ILookup<Guid, AssetCostPayment> costsByAsset = costs.ToLookup(static x => x.AssetId);
+
         ILookup<Guid, AssetCostItem> costItems = costs
             .Where(x => accountNames.ContainsKey(x.Transaction.AccountId))
             .OrderByDescending(static x => x.Transaction.OccurredAt)
@@ -349,6 +372,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         DateOnly today = _timeProvider.Today;
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+
         return valued.ConvertAll(x => AssetMapper.ToContract(x, today, items[x.Asset.Id].ToList(), UserId,
             AssetCosts.Build(x, [.. costsByAsset[x.Asset.Id]], tagNames, [.. costItems[x.Asset.Id]], today,
                 timeZone),
@@ -373,6 +397,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
         // Names are encrypted, so they're read whole and decrypted
         List<Rule> rules = await context.Rules.OwnedByAny(people.Distinct().ToList()).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         return rules.ToDictionary(static x => x.Id, static x => x.Name);
     }
 
@@ -404,7 +429,9 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
     {
         List<VisibleItem<DomainAsset>> assets = await SharedAssets.ForAsync(context, UserId, justMe: false,
             cancellationToken);
+
         VisibleItem<DomainAsset>? found = assets.SingleOrDefault(x => x.Item.Id == id);
+
         if (found is null || (mustChange && !found.CanChange))
         {
             throw new NotFoundException($"No asset {id} the user can see or change was found.");
@@ -456,6 +483,7 @@ public class AssetsService : ServiceBase<AssetsService>, IAssetsService
     {
         List<DomainAsset> existing = await context.Assets.OwnedBy(ownerId).AsNoTracking()
             .ToListAsync(cancellationToken);
+
         NameCheck.EnsureFree(existing.Select(static x => (x.Id, x.Name)), name, exceptId, NameTakenException.Asset);
     }
 }

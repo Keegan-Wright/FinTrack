@@ -62,6 +62,7 @@ public static class SettleUpText
         ArgumentNullException.ThrowIfNull(entry);
 
         List<string> parts = [];
+
         switch (entry.Kind)
         {
             case SettleUpEntryKind.YouShared:
@@ -84,6 +85,7 @@ public static class SettleUpText
         }
 
         parts.Add(Day(entry.On));
+
         if (entry.Note is not null)
         {
             parts.Add(entry.Note);
@@ -115,6 +117,7 @@ public static class SettleUpText
     public static bool Adds(SettleUpEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
+
         return entry.Kind is SettleUpEntryKind.YouShared or SettleUpEntryKind.YouPaid;
     }
 
@@ -127,6 +130,7 @@ public static class SettleUpText
         ArgumentNullException.ThrowIfNull(offer);
 
         string way = "in";
+
         if (offer.Direction == SettlementDirection.YouPaid)
         {
             way = "out";

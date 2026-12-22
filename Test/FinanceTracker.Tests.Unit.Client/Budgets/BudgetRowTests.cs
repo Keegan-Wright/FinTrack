@@ -21,6 +21,7 @@ public class BudgetRowTests : ComponentTestBase
             .Add(x => x.ShowPace, true)
             .Add(x => x.Editable, true)
             .Add(x => x.OnEdit, () => edited = true));
+
         await RowMenu.ChooseAsync(cut, popovers, "Groceries", "Edit");
 
         // Assert

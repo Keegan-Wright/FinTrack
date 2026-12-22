@@ -27,13 +27,18 @@ public static class SharingTestServices
         TimeProvider timeProvider = TimeProvider.System;
 
         SharingEffects sharingEffects = new(currentUser, financeTrackerContextFactory, logger, serviceScopeFactory);
+
         SharingChoices sharingChoices = new(currentUser, financeTrackerContextFactory, logger, timeProvider,
             sharingEffects);
+
         SharingJointAccounts sharingJointAccounts = new(currentUser, financeTrackerContextFactory, logger,
             timeProvider, sharingEffects, sharingChoices);
+
         SharingLinks sharingLinks = new(currentUser, financeTrackerContextFactory, logger, timeProvider,
             sharingEffects, sharingJointAccounts);
+
         SharingViews sharingViews = new(currentUser, financeTrackerContextFactory, logger);
+
         SharingActivityLog sharingActivityLog = new(currentUser, financeTrackerContextFactory,
             NullLogger<SharingActivityLog>.Instance, timeProvider);
 

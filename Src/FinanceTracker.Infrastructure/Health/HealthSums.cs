@@ -31,9 +31,11 @@ internal static class HealthSums
         PayCalendar calendar, TimeZoneInfo timeZone)
     {
         Dictionary<PayPeriod, HealthMonthSums> byPeriod = [];
+
         foreach (ITransactionFacts transaction in transactions)
         {
             PayPeriod period = calendar.Containing(transaction.OccurredAt.LocalDayIn(timeZone));
+
             if (!byPeriod.TryGetValue(period, out HealthMonthSums? sums))
             {
                 sums = new HealthMonthSums();
@@ -60,6 +62,7 @@ internal static class HealthSums
         bool byNeeds, decimal householdIncome = 0m)
     {
         List<HealthMonth> months = [];
+
         for (int index = 0; index < periods.Count; index++)
         {
             PayPeriod period = periods[index];
@@ -130,6 +133,7 @@ internal static class HealthSums
         IReadOnlyDictionary<Guid, TagGroup> groups, IReadOnlyDictionary<Guid, decimal> intoGoals)
     {
         sums.HasTransactions = true;
+
         if (transaction.CountsAsIncomeOrSpending)
         {
             AddIncomeOrSpending(sums, transaction, links);
@@ -160,10 +164,12 @@ internal static class HealthSums
         if (!decimal.IsNegative(transaction.Amount))
         {
             sums.MoneyIn += transaction.Amount;
+
             return;
         }
 
         sums.Spent -= transaction.Amount;
+
         if (links.BillPaymentIds.Contains(transaction.Id))
         {
             sums.Fixed -= transaction.Amount;
@@ -177,6 +183,7 @@ internal static class HealthSums
         IReadOnlyDictionary<PayPeriod, HealthMonthSums> sums, int index, bool byNeeds)
     {
         List<decimal> spent = [];
+
         for (int back = 0; back < RunwayMonths && index - back >= 0; back++)
         {
             HealthMonthSums month = SumsOf(sums, periods[index - back]);

@@ -95,6 +95,7 @@ public class SearchMatcherTests
         Guid ruleId = Guid.NewGuid();
         Guid viewId = Guid.NewGuid();
         Guid assetId = Guid.NewGuid();
+
         List<SearchName> names =
         [
             new() { Kind = SearchNameKind.Rule, Id = ruleId, Name = "Coffee is eating out" },

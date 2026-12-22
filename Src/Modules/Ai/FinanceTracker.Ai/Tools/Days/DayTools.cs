@@ -55,6 +55,7 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
         CancellationToken cancellationToken = default)
     {
         DateOnly last = to ?? from;
+
         if (from > last)
         {
             return ToolText.DatesBackwards();
@@ -67,6 +68,7 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
         }
 
         List<DayItem> items = [];
+
         if (IsAsked(kinds, DayItemKind.Transaction))
         {
             items.AddRange(await TransactionsAsync(from, last, cancellationToken));
@@ -83,6 +85,7 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
             .OrderBy(static x => x.Date)
             .ThenBy(static x => x.Kind == DayItemKind.Transaction)
             .ToList();
+
         return new DayList(inOrder.Take(ToolText.MostRows).ToList(), inOrder.Count > ToolText.MostRows,
             inOrder.Count == 0 ? Nothing : HowToRead, pageLinks.For(ToolLinks.Calendar))
         {
@@ -110,11 +113,14 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
     {
         TransactionReader reader = new(timeProvider, (await accountReader.GetAccountsAsync(cancellationToken))
             .ToDictionary(static x => x.Id));
+
         List<DayItem> items = [];
+
         await foreach (Transaction transaction in transactionsService
             .GetAllTransactionsAsync(ToolFilters.For(timeProvider, from, to), cancellationToken))
         {
             TransactionFound found = reader.Read(transaction);
+
             items.Add(new DayItem(found.Date, DayItemKind.Transaction, found.Description, found.Amount,
                 DetailsOf(found))
             {
@@ -133,6 +139,7 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
     private static string? DetailsOf(TransactionFound transaction)
     {
         List<string> details = [];
+
         if (transaction.IsTransfer)
         {
             details.Add("Transfer, not income or spending");
@@ -161,12 +168,14 @@ public sealed class DayTools(ICalendarService calendarService, ITransactionsServ
     {
         List<DayItem> items = [];
         DateOnly month = new(from.Year, from.Month, 1);
+
         while (month <= to)
         {
             await foreach (CalendarItems day in calendarService.GetMonthItemsAsync(month.Month, month.Year,
                 cancellationToken))
             {
                 DateOnly date = DateOnly.FromDateTime(day.Date);
+
                 if (date >= from && date <= to)
                 {
                     items.AddRange(PlannedOn(date, day));

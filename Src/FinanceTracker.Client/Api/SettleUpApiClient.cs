@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.SettleUp;
@@ -30,7 +29,9 @@ public sealed class SettleUpApiClient : ISettleUpService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
             $"{ApiRoutes.SettleUp}/{householdMemberId}/settlements", request, ApiJson.Options, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SettleUpPerson>(cancellationToken);
     }
 
@@ -39,6 +40,7 @@ public sealed class SettleUpApiClient : ISettleUpService
     {
         using HttpResponseMessage response = await _http.DeleteAsync(
             $"{ApiRoutes.SettleUp}/settlements/{settlementId}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 
@@ -47,6 +49,7 @@ public sealed class SettleUpApiClient : ISettleUpService
     {
         using HttpResponseMessage response = await _http.PostAsync(
             $"{ApiRoutes.SettleUp}/payments/{transactionId}/dismiss", null, cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
     }
 }

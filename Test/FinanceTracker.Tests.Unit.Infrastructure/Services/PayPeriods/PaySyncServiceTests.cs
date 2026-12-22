@@ -29,12 +29,14 @@ public class PaySyncServiceTests : InfrastructureTestBase
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         PaySchedule schedule = await context.PaySchedules.SingleAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(found).IsTrue();
             await Assert.That(schedule.Name).IsEqualTo("ACME LTD");
             await Assert.That(schedule.Rule).IsEqualTo(PayDayRule.LastWorkingDay);
             await Assert.That(schedule.AccountId).IsEqualTo(Scenario.AccountMappings["main"]);
+
             await Assert.That(schedule.PayDays).IsEquivalentTo(
                 [new DateOnly(2026, 8, 28), new DateOnly(2026, 9, 30), new DateOnly(2026, 10, 30)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -49,6 +51,7 @@ public class PaySyncServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("august", "main", Paid("ACME LTD", 2400m, 8, 28)))
             .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("ACME LTD", 2400m, 9, 30)))
             .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("ACME LTD", 2400m, 10, 30)));
+
         PaySyncService subject = BuildSubject();
         await subject.SyncAsync(CancellationToken);
 
@@ -73,6 +76,7 @@ public class PaySyncServiceTests : InfrastructureTestBase
 
         // Assert
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(found).IsFalse();

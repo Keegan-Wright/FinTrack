@@ -54,6 +54,7 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
         RuleReader reader = new(await NamesAsync(cancellationToken));
         List<RuleFound> rules = [];
         int position = 0;
+
         await foreach (Rule rule in rulesService.GetRulesAsync(cancellationToken))
         {
             if (rule.SharedBy is null)
@@ -101,18 +102,22 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
         RuleNames names = await NamesAsync(cancellationToken, ownOnly: true);
         RuleAsked asked = new(conditions, addTags ?? [], transfer, payBill, payDebt, note, matchAny, name);
         object built = new RuleDraftBuilder(names).Build(asked);
+
         if (built is not SaveRule draft)
         {
             return built;
         }
 
         RulePreview preview = await rulesService.PreviewRuleAsync(null, draft, cancellationToken);
+
         List<RuleDraftMatch> examples = preview.Changes
             .Take(DraftExamples)
             .Select(x => new RuleDraftMatch(LocalDay.Of(timeProvider, x.TransactionTime), x.Description, x.Amount))
             .ToList();
+
         RuleFound described = new RuleReader(names).Read(AsRule(draft), null);
         string link = pageLinks.For($"{ToolLinks.NewRule}?{RuleDraftLink.Parameter}={RuleDraftLink.Write(draft)}");
+
         return new RuleDrafted(described, preview.Changed, preview.LeftAlone, examples, DraftNote, link,
             "Check and save the rule");
     }
@@ -141,7 +146,9 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
     {
         Dictionary<Guid, string> accounts = (await accountReader.GetAccountsAsync(cancellationToken))
             .ToDictionary(static x => x.Id, AccountLabel.For);
+
         Dictionary<Guid, string> tags = [];
+
         await foreach (Classification tag in classificationService.GetAllCustomClassificationsAsync(cancellationToken))
         {
             if (!ownOnly || tag.SharedBy is null)
@@ -151,6 +158,7 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
         }
 
         Dictionary<Guid, string> bills = [];
+
         await foreach (Bill bill in billsService.GetBillsAsync(cancellationToken))
         {
             if (!ownOnly || bill.SharedBy is null)
@@ -160,6 +168,7 @@ public sealed class RuleTools(IRulesService rulesService, IAccountReader account
         }
 
         Dictionary<Guid, string> debts = [];
+
         await foreach (Debt debt in debtsService.GetDebtsAsync(cancellationToken))
         {
             if (!ownOnly || debt.SharedBy is null)

@@ -3,7 +3,6 @@ using Bunit;
 using FinanceTracker.Ai.Contracts;
 #endif
 using Bunit.TestDoubles;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Client.Layout;
 using FinanceTracker.Contracts.OpenBanking;
@@ -55,12 +54,15 @@ public class MainLayoutTests : ComponentTestBase
 
         _syncNotifications.SubscribeAsync(Arg.Do<Func<Task>>(x => _onSyncComplete = x), Arg.Any<CancellationToken>())
             .Returns(Substitute.For<IDisposable>());
+
         _syncNotifications.SubscribeToSyncStartsAsync(Arg.Do<Func<Task>>(x => _onSyncStarted = x),
                 Arg.Any<CancellationToken>())
             .Returns(Substitute.For<IDisposable>());
+
         _syncNotifications.SubscribeToNotificationsAsync(Arg.Do<Func<Task>>(x => _onNotificationAdded = x),
                 Arg.Any<CancellationToken>())
             .Returns(Substitute.For<IDisposable>());
+
         GivenConnections();
         GivenEmail(confirmed: true);
     }
@@ -134,8 +136,10 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange
         _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>()).Returns(LastSynced);
+
         _automationService.RequestSyncAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MainLayout> cut = RenderLayout();
 
         // Act
@@ -143,6 +147,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Couldn't start a sync, try again"));
+
         using (Assert.Multiple())
         {
             await Assert.That(_applicationState.Syncing).IsFalse();
@@ -197,6 +202,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll("a[href='Review/Subscriptions'] .ft-nav__count").Count > 0);
+
         await Assert.That(cut.Find("a[href='Review/Subscriptions'] .ft-nav__count").TextContent.Trim())
             .IsEqualTo("4");
     }
@@ -253,11 +259,13 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange
         int refreshes = 0;
+
         _applicationState.Synced += () =>
         {
             refreshes++;
             return Task.CompletedTask;
         };
+
         IRenderedComponent<MainLayout> cut = RenderLayout();
 
         // Act
@@ -281,6 +289,7 @@ public class MainLayoutTests : ComponentTestBase
         {
             await Assert.That(cut.Find(".ft-renew-banner").TextContent)
                 .Contains("2 bank connections need renewing to keep syncing.");
+
             await Assert.That(cut.Find(".ft-renew-banner a").GetAttribute("href")).IsEqualTo("ProviderSetup");
             await Assert.That(cut.Find("a[href='ProviderSetup'] .ft-nav__count").TextContent.Trim()).IsEqualTo("2");
         }
@@ -297,6 +306,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-confirm-banner").Count == 1);
+
         await Assert.That(cut.Find(".ft-confirm-banner").TextContent)
             .Contains("Confirm your email to get notifications and password resets by email.");
     }
@@ -332,9 +342,11 @@ public class MainLayoutTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.Find(".ft-confirm-banner").TextContent.Contains("on its way",
             StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _profileService.Received(1).SendEmailConfirmationAsync(Arg.Any<CancellationToken>());
+
             await Assert.That(cut.Find(".ft-confirm-banner").TextContent)
                 .Contains("A link is on its way to sam@example.test.");
         }
@@ -424,6 +436,7 @@ public class MainLayoutTests : ComponentTestBase
         // Arrange, the last sync and the counts all fail
         _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         _transfersService.GetReviewCountAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
 
@@ -444,6 +457,7 @@ public class MainLayoutTests : ComponentTestBase
         // Arrange
         _syncNotifications.SubscribeAsync(Arg.Any<Func<Task>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The hub didn't answer"));
+
         _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>()).Returns(LastSynced);
 
         // Act
@@ -537,6 +551,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert, the whole app loaded again, only when asked
         BunitNavigationManager navigation = (BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+
         using (Assert.Multiple())
         {
             await Assert.That(said).Contains("FinTrack has been updated");
@@ -549,6 +564,7 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange
         _update.ServerRuns("0.1.2+9a8b7c6");
+
         RenderFragment page = builder =>
         {
             builder.OpenComponent<FailingPage>(0);
@@ -564,6 +580,7 @@ public class MainLayoutTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-page-header__title").Count == 1);
         IEnumerable<string> buttons = cut.FindAll(".ft-page button").Select(static x => x.TextContent.Trim());
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("This page needs the latest FinTrack");
@@ -583,6 +600,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.FindAll("[aria-label='Notifications, 3 unread']").Count == 1);
+
         await Assert.That(cut.Find("[aria-label='Notifications, 3 unread']").GetAttribute("href"))
             .IsEqualTo("Notifications");
     }
@@ -625,11 +643,13 @@ public class MainLayoutTests : ComponentTestBase
         // Arrange
         _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>()).Returns(LastSynced);
         bool pageRefreshed = false;
+
         _applicationState.Synced += () =>
         {
             pageRefreshed = true;
             return Task.CompletedTask;
         };
+
         IRenderedComponent<MainLayout> cut = RenderLayout();
         cut.WaitForState(() => _onSyncStarted is not null);
         LiveUpdatesPause(paused: true);
@@ -641,11 +661,14 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert, quietly, nothing says what it missed
         cut.WaitForState(() => pageRefreshed);
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.FindAll(".ft-live-status__paused")).IsEmpty();
+
             await Assert.That(_automationService.ReceivedCalls()
                 .Count(x => x.GetMethodInfo().Name == nameof(IAutomationService.GetLastSyncTimeAsync))).IsEqualTo(1);
+
             await Assert.That(cut.FindAll(".mud-snackbar")).IsEmpty();
         }
     }
@@ -659,15 +682,18 @@ public class MainLayoutTests : ComponentTestBase
         // Arrange, a sync started, then live updates paused before it finished
         _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>()).Returns(LastSynced);
         bool caughtUp = false;
+
         _applicationState.Synced += () =>
         {
             caughtUp = true;
             return Task.CompletedTask;
         };
+
         IRenderedComponent<MainLayout> cut = RenderLayout();
         cut.WaitForState(() => _onSyncStarted is not null);
         await cut.InvokeAsync(_onSyncStarted!);
         LiveUpdatesPause(paused: true);
+
         if (finishedMeanwhile)
         {
             _automationService.GetLastSyncTimeAsync(Arg.Any<CancellationToken>()).Returns(LastSynced.AddMinutes(2));
@@ -686,6 +712,7 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange
         bool serverDown = true;
+
         RenderFragment page = builder =>
         {
             builder.OpenComponent<FailingPage>(0);
@@ -700,6 +727,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Assert, in the page's place, the layout around it still there
         cut.WaitForState(() => cut.Markup.Contains("Something went wrong"));
+
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).DoesNotContain(FailingPage.Loaded);
@@ -720,21 +748,25 @@ public class MainLayoutTests : ComponentTestBase
     {
         // Arrange, a page loading when the user goes to another
         TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         RenderFragment slowPage = builder =>
         {
             builder.OpenComponent<SlowPage>(0);
             builder.AddAttribute(1, nameof(SlowPage.Gate), gate);
             builder.CloseComponent();
         };
+
         RenderFragment nextPage = builder =>
         {
             builder.OpenComponent<FailingPage>(0);
             builder.AddAttribute(1, nameof(FailingPage.Fail), (Func<bool>)(static () => false));
             builder.CloseComponent();
         };
+
         IRenderedComponent<MainLayout> cut = Render<MainLayout>(p => p
             .AddCascadingValue(_applicationState)
             .Add(x => x.Body, slowPage));
+
         cut.WaitForState(() => cut.Markup.Contains("Still loading"));
 
         // Act, on to the next page, then the first page's load carries on

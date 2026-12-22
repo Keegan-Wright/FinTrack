@@ -95,6 +95,7 @@ public static class ApiEndpoints
                     .RequireAuthenticatedUser()
                     .AddRequirements(new TokenAccessRequirement()))
                 .UsableWithToken(TokenScope.Ai);
+
 #endif
 
             return endpoints;

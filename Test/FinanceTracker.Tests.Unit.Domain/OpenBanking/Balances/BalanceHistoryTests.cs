@@ -47,6 +47,7 @@ public class BalanceHistoryTests
 
         // Assert, from the 5th back it works from the 5th's own balance
         Dictionary<DateOnly, decimal> closing = Closing(derived);
+
         using (Assert.Multiple())
         {
             await Assert.That(closing[Day(7)]).IsEqualTo(400m);
@@ -61,9 +62,10 @@ public class BalanceHistoryTests
     [Test]
     public async Task Backfill_AStaleSnapshot_IsLeftAloneAndWorkedPast()
     {
-        // Arrange, the 9th is stale: a balance from some earlier day
+        // Arrange, the 9th is stale. A balance from some earlier day
         BalanceSnapshot stale = new(UserId, Current.Id, Day(9), new AccountBalance(5m, 5m, DateTime.UtcNow),
             BalanceSnapshotSource.Synced, isStale: true);
+
         BalanceSnapshot synced = Synced(Current, Day(10), 1000m);
 
         // Act

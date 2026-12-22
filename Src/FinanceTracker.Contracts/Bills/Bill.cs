@@ -148,8 +148,8 @@ public class Bill
     public string? SharedBy { get; init; }
 
     /// <summary>
-    /// Whether the user can edit, end and reopen it: their own, or shared with them with changes allowed. Only its owner
-    /// deletes it.
+    /// Whether the user can edit, end and reopen it. Their own, or shared with them with changes allowed. Only its
+    /// owner deletes it.
     /// </summary>
     [Description("Whether the user can edit the bill")]
     public bool CanChange { get; init; } = true;

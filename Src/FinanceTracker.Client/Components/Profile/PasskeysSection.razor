@@ -4,7 +4,7 @@
 @using FinanceTracker.Contracts.Profile
 @using Microsoft.JSInterop
 @using Severity = MudBlazor.Severity
-@implements IDisposable
+@inherits ServiceComponent
 @inject IPasskeyService PasskeyService
 @inject IDialogService DialogService
 @inject IJSRuntime JsRuntime
@@ -81,12 +81,6 @@
 
 @code {
 
-    /// <summary>
-    /// The shared UI state, whose loading overlay covers the page while this saves.
-    /// </summary>
-    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
-
-    private readonly CancellationTokenSource _cts = new();
     private IReadOnlyList<PasskeySummary>? _passkeys;
     private bool _supported;
     private bool _fetched;
@@ -102,9 +96,9 @@
     {
         try
         {
-            _passkeys = await PasskeyService.GetPasskeysAsync(_cts.Token);
+            _passkeys = await PasskeyService.GetPasskeysAsync(ComponentCancellation);
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             _passkeys = null;
         }
@@ -123,7 +117,7 @@
 
         try
         {
-            _supported = await JsRuntime.InvokeAsync<bool>("ftPasskeysSupported", _cts.Token);
+            _supported = await JsRuntime.InvokeAsync<bool>("ftPasskeysSupported", ComponentCancellation);
         }
         catch (JSException)
         {
@@ -141,6 +135,7 @@
     private static string DetailsText(PasskeySummary passkey)
     {
         string added = $"Added {passkey.AddedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}";
+
         if (passkey.Synced)
         {
             return $"{added} · Synced to your other devices";
@@ -156,16 +151,18 @@
     {
         IDialogReference dialog = await DialogService.ShowAsync<AddPasskeyDialog>("Add a passkey");
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
         }
 
         NewPasskey details = (NewPasskey)result.Data!;
+
         await RunAsync("Adding your passkey", "Couldn't add the passkey, try again", async () =>
         {
             PasskeyChange? started = await PasskeyService.StartAddingAsync(
-                new ConfirmPassword { Password = details.Password }, _cts.Token);
+                new ConfirmPassword { Password = details.Password }, ComponentCancellation);
             if (ShowRefusal(started) || started is not PasskeyAddingStarted adding)
             {
                 return;
@@ -174,7 +171,7 @@
             string? credential;
             try
             {
-                credential = await JsRuntime.InvokeAsync<string?>("ftCreatePasskey", _cts.Token,
+                credential = await JsRuntime.InvokeAsync<string?>("ftCreatePasskey", ComponentCancellation,
                     adding.CreationOptionsJson);
             }
             catch (JSException)
@@ -191,7 +188,7 @@
             }
 
             PasskeyChange? added = await PasskeyService.AddAsync(
-                new AddPasskey { CredentialJson = credential, Name = details.Name }, _cts.Token);
+                new AddPasskey { CredentialJson = credential, Name = details.Name }, ComponentCancellation);
             if (ShowRefusal(added))
             {
                 return;
@@ -211,6 +208,7 @@
         DialogParameters<RenamePasskeyDialog> parameters = new() { { x => x.Name, passkey.Name } };
         IDialogReference dialog = await DialogService.ShowAsync<RenamePasskeyDialog>("Rename passkey", parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -219,7 +217,7 @@
         await RunAsync("Renaming the passkey", "Couldn't rename the passkey, try again", async () =>
         {
             PasskeyChange? change = await PasskeyService.RenameAsync(passkey.Id, (RenamePasskey)result.Data!,
-                _cts.Token);
+                ComponentCancellation);
             if (!ShowRefusal(change))
             {
                 await ReloadAsync();
@@ -242,6 +240,7 @@
 
         IDialogReference dialog = await DialogService.ShowAsync<ConfirmPasswordDialog>(title, parameters);
         DialogResult? result = await dialog.Result;
+
         if (result is null || result.Canceled)
         {
             return;
@@ -250,7 +249,7 @@
         await RunAsync("Removing the passkey", "Couldn't remove the passkey, try again", async () =>
         {
             PasskeyChange? change = await PasskeyService.RemoveAsync(passkey.Id, (ConfirmPassword)result.Data!,
-                _cts.Token);
+                ComponentCancellation);
             if (ShowRefusal(change))
             {
                 return;
@@ -272,12 +271,14 @@
         {
             Snackbar.Add("Your account has no password here, you sign in through your identity provider",
                 Severity.Warning);
+
             return true;
         }
 
         if (change is PasskeyChangeRefused refused)
         {
             Snackbar.Add(refused.Errors[0], Severity.Error);
+
             return true;
         }
 
@@ -287,7 +288,7 @@
     /// <summary>
     /// Loads the passkeys again.
     /// </summary>
-    private async Task ReloadAsync() => _passkeys = await PasskeyService.GetPasskeysAsync(_cts.Token);
+    private async Task ReloadAsync() => _passkeys = await PasskeyService.GetPasskeysAsync(ComponentCancellation);
 
     /// <summary>
     /// Runs <paramref name="change"/> under the loading overlay, saying <paramref name="failed"/> if it fails.
@@ -298,11 +299,12 @@
     private async Task RunAsync(string working, string failed, Func<Task> change)
     {
         ApplicationState.ShowLoading(working);
+
         try
         {
             await change();
         }
-        catch (Exception) when (!_cts.IsCancellationRequested)
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
         {
             Snackbar.Add(failed, Severity.Error);
         }
@@ -310,13 +312,6 @@
         {
             ApplicationState.HideLoading();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _cts.Dispose();
     }
 
 }

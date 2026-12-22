@@ -86,6 +86,7 @@ public class AiSettingsTests
                 [OllamaSettings.EndpointVariable] = endpoint
             })
             .Build();
+
         return AiSettings.From(configuration, OllamaSettings.From(configuration));
     }
 }

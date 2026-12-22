@@ -20,11 +20,13 @@ public class DashboardApiTests : IntegrationTestBase
     {
         // Arrange, two in October and one in September
         SignedInUser user = await RegisterUserAsync(at: Today);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.TransactionScenario.WithTransaction("pay", "main", Details("ACME LTD", 1200m, 10, 1)))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main", Details("CORNER SHOP", -45.5m, 10, 12)))
             .Do(s => s.TransactionScenario.WithTransaction("before", "main", Details("CORNER SHOP", -9m, 9, 28)));
+
         IDashboardService service = ApiFor(user).Get<IDashboardService>();
 
         // Act
@@ -44,11 +46,13 @@ public class DashboardApiTests : IntegrationTestBase
     {
         // Arrange, due on the 20th each month, today's the 15th
         SignedInUser user = await RegisterUserAsync(at: Today);
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"))
             .Do(s => s.BillScenario.WithBill("gym", user.Username, "main", static (userId, accountId) =>
                 new Bill(userId, accountId, "Gym", "GYM CO", BillFrequency.Monthly, 30m, new DateOnly(2026, 9, 20),
                     BillSource.Manual)));
+
         IDashboardService service = ApiFor(user).Get<IDashboardService>();
 
         // Act
@@ -57,6 +61,7 @@ public class DashboardApiTests : IntegrationTestBase
 
         // Assert
         UpcomingPayment next = upcoming.First();
+
         using (Assert.Multiple())
         {
             await Assert.That(next.PaymentName).IsEqualTo("Gym");
@@ -69,6 +74,7 @@ public class DashboardApiTests : IntegrationTestBase
     private static TransactionDetails Details(string description, decimal amount, int month, int day)
     {
         TransactionType type = TransactionType.Debit;
+
         if (amount > 0)
         {
             type = TransactionType.Credit;

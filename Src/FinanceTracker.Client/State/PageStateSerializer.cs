@@ -28,6 +28,7 @@ public sealed class PageStateSerializer<T> : PersistentComponentStateSerializer<
     public override T Restore(ReadOnlySequence<byte> data)
     {
         Utf8JsonReader json = new(data);
+
         return JsonSerializer.Deserialize(ref json, TypeInfo)!;
     }
 }

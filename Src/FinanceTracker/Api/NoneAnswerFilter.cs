@@ -15,6 +15,7 @@ internal sealed class NoneAnswerFilter : IEndpointFilter
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         object? answer = await next(context);
+
         if (answer is null or false)
         {
             return TypedResults.StatusCode(_statusCode);

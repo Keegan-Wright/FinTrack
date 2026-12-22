@@ -61,6 +61,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         await SeedAccountsAsync(Username, "mine")
             .Do(s => s.BankAccountScenario.WithAccount("mine-euros", "mine", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "acc-euros", "TRANSACTION", "Euros", "EUR")))
@@ -76,6 +77,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
 
         // Assert
         List<BalanceSnapshot> balances = await LoadBalancesAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(SnapshotOf(balances, "mine-euros").Balance.Current).IsEqualTo(900m);
@@ -257,6 +259,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         {
             await Assert.That((await LoadBalancesAsync()).Select(x => x.Date))
                 .IsEquivalentTo([Day.AddDays(-1), Day]);
+
             await Assert.That((await LoadNetWorthAsync()).Select(x => x.Date))
                 .IsEquivalentTo([Day.AddDays(-1), Day]);
         }
@@ -305,6 +308,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         // Arrange
         await SeedAccountsAsync(Username, "mine")
             .Do(s => s.BankAccountScenario.WithBalance("mine-current", Balance(40m, Morning)));
+
         await SeedAccountsAsync(OtherUsername, "theirs")
             .Do(s => s.BankAccountScenario.WithBalance("theirs-current", Balance(900m, Morning)));
 
@@ -332,6 +336,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithBalance("mine-savings", Balance(500m, Morning)))
             .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning))
             .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))));
+
         BalanceSnapshotService subject = BuildSubject(Username);
         await subject.SnapshotAsync(Day, Morning, CancellationToken);
 
@@ -340,6 +345,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         // Act
         int days = await subject.BackfillAsync(CancellationToken);
         int again;
+
         using (spans.StartRoot())
         {
             again = await subject.BackfillAsync(CancellationToken);
@@ -348,6 +354,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         // Assert
         Dictionary<DateOnly, BalanceSnapshot> balances = (await LoadBalancesAsync()).ToDictionary(static x => x.Date);
         Dictionary<DateOnly, NetWorthSnapshot> netWorth = (await LoadNetWorthAsync()).ToDictionary(static x => x.Date);
+
         using (Assert.Multiple())
         {
             await Assert.That(days).IsEqualTo(2);
@@ -367,9 +374,11 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
     {
         // Arrange, savings synced yesterday before the current account had a balance
         DateOnly yesterday = Day.AddDays(-1);
+
         await SeedAccountsAsync(Username, "mine")
             .Do(s => s.BankAccountScenario.WithBalance("mine-savings", Balance(500m, Morning.AddDays(-1))))
             .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning.AddDays(-1)));
+
         BalanceSnapshotService subject = BuildSubject(Username);
         await subject.SnapshotAsync(yesterday, Morning.AddDays(-1), CancellationToken);
         await subject.BackfillAsync(CancellationToken);
@@ -377,6 +386,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         await Scenario.Do(s => s.BankAccountScenario.WithBalance("mine-current", Balance(80m, Morning)))
             .Do(s => s.BankAccountScenario.WithSyncLog("mine-current", SyncType.Balance, Morning))
             .Do(s => s.TransactionScenario.WithTransaction("spent", "mine-current", Settled(-20m, Day)));
+
         await subject.SnapshotAsync(Day, Morning, CancellationToken);
 
         // Act
@@ -384,6 +394,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
 
         // Assert, yesterday's 500 plus the current account's 100 before today's spend
         NetWorthSnapshot before = (await LoadNetWorthAsync()).Single(x => x.Date == yesterday);
+
         using (Assert.Multiple())
         {
             await Assert.That(before.NetWorth).IsEqualTo(600m);
@@ -409,6 +420,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithBalance("mine-savings", Balance(500m, Morning)))
             .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning))
             .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))));
+
         BalanceSnapshotService subject = BuildSubject(Username);
         await subject.SnapshotAsync(Day, Morning, CancellationToken);
         await subject.BackfillAsync(CancellationToken);
@@ -442,6 +454,7 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
             .Do(s => s.BankAccountScenario.WithSyncLog("mine-savings", SyncType.Balance, Morning))
             .Do(s => s.TransactionScenario.WithTransaction("in", "mine-savings", Settled(100m, Day.AddDays(-1))))
             .Do(s => s.TransactionScenario.WithTransaction("older", "mine-savings", Settled(50m, Day.AddDays(-3))));
+
         BalanceSnapshotService subject = BuildSubject(Username);
         await subject.SnapshotAsync(Day, Morning, CancellationToken);
         await subject.BackfillAsync(CancellationToken);
@@ -449,8 +462,10 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             Guid olderId = Scenario.TransactionMappings["older"];
+
             context.BankTransactions.Remove(await context.BankTransactions.SingleAsync(x => x.Id == olderId,
                 CancellationToken));
+
             await context.SaveChangesAsync(CancellationToken);
         }
 
@@ -510,12 +525,14 @@ public class BalanceSnapshotServiceTests : InfrastructureTestBase
     private async Task<List<BalanceSnapshot>> LoadBalancesAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.BalanceSnapshots.ToListAsync(CancellationToken);
     }
 
     private async Task<List<NetWorthSnapshot>> LoadNetWorthAsync()
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
         return await context.NetWorthSnapshots.ToListAsync(CancellationToken);
     }
 

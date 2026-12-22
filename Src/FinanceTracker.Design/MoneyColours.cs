@@ -1,7 +1,7 @@
 namespace FinanceTracker.Design;
 
 /// <summary>
-/// The colours money in and out are shown in everywhere: amounts on the pages, charts and PDFs. A shade for each mode,
+/// The colours money in and out are shown in everywhere. Amounts on the pages, charts and PDFs. A shade for each mode,
 /// as one dark enough for 4.5:1 (WCAG AA) on light surfaces is too dark on dark ones. The pages read them as CSS
 /// variables, see the client's <c>MoneyColourStyles</c>, and the PDFs, on white paper, use the light shades.
 /// </summary>

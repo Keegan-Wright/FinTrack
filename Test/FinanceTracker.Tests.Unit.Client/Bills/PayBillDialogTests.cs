@@ -37,8 +37,10 @@ public class PayBillDialogTests : ComponentTestBase
     {
         // Arrange
         Bill energy = BillTextTests.Bill();
+
         Transaction transaction = TransactionListTests.Transaction("ENERGY CO", -42m,
             bill: new TransactionBill { BillId = energy.Id, BillName = energy.Name });
+
         await OpenAsync(transaction, [energy]);
         await ChooseAsync("No bill");
 
@@ -71,6 +73,7 @@ public class PayBillDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Pays");
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         // A bill reads with its account and amount after its name, e.g. "Energy · Current · £9.99 monthly"
@@ -78,6 +81,7 @@ public class PayBillDialogTests : ComponentTestBase
             .Single(x =>
                 x.TextContent.Trim() == item ||
                 x.TextContent.Trim().StartsWith($"{item} · ", StringComparison.Ordinal));
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

@@ -49,8 +49,10 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         // A shared transaction's tags are its owner's, so theirs are named too. Only those on transactions in view
         // ever show
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+
         List<TransactionFacts> matching =
             await MatchingAsync(context, view, filterTransactions, customTags, cancellationToken);
+
         List<BankTransaction> transactions =
             await LoadInOrderAsync(context, view, TransactionOrder.Newest(matching), cancellationToken);
 
@@ -69,19 +71,23 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         Dictionary<Guid, string> customTags = await TagNames.LoadAsync(context, view, cancellationToken);
+
         List<TransactionFacts> matching =
             await MatchingAsync(context, view, request.Filter, customTags, cancellationToken);
 
         Dictionary<Guid, string> accountNames = await context.BankAccounts.InView(view)
             .ToDictionaryAsync(static x => x.Id, static x => x.DisplayName, cancellationToken);
+
         IEnumerable<ITransactionFacts> page = TransactionOrder.Sort(matching, request.Sorts, view, accountNames)
             .Skip(request.Page * request.PageSize)
             .Take(request.PageSize);
+
         List<BankTransaction> transactions = await LoadInOrderAsync(context, view, page, cancellationToken);
 
         TransactionMapper mapper =
@@ -120,6 +126,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         AccountsInView view, IEnumerable<ITransactionFacts> ordered, CancellationToken cancellationToken)
     {
         List<Guid> ids = ordered.Select(static x => x.Id).ToList();
+
         if (ids.Count == 0)
         {
             return [];
@@ -224,6 +231,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         return ChangeAsync(transactionId, "said who owns", async (context, transaction) =>
         {
             if (transaction.UserId != UserId)
@@ -300,23 +308,28 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         List<TransactionSplit> parts, CancellationToken cancellationToken)
     {
         List<Guid> memberIds = parts.Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct().ToList();
+
         if (memberIds.Count == 0)
         {
             return;
         }
 
         Guid userId = UserId;
+
         // A part for the user themselves is their own part, with no member
         int theirs = await context.HouseholdMembers.OwnedBy(userId)
             .CountAsync(x => !x.IsSelf && memberIds.Contains(x.Id), cancellationToken);
+
         if (theirs != memberIds.Count)
         {
             throw new CannotSplitTransactionException("That person isn't in your household.");
         }
 
         Guid accountId = transaction.AccountId;
+
         bool joint = await context.JointAccounts
             .AnyAsync(x => x.ShownAccountId == accountId || x.HiddenAccountId == accountId, cancellationToken);
+
         if (joint)
         {
             throw new CannotSplitTransactionException(
@@ -354,6 +367,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         AccountsInView changeable = await _accountScope.ResolveChangeableAsync(context, cancellationToken);
+
         BankTransaction transaction = await context.BankTransactions.ChangeableIn(changeable)
             .SingleOrNotFoundAsync(x => x.Id == transactionId, "transaction", cancellationToken);
 
@@ -363,6 +377,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
         Logger.LogChanged(UserId, action, "transaction", transactionId);
 
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
         TransactionMapper mapper = await TransactionMapper.LoadAsync(context, view, [transaction],
             _timeProvider.LocalTimeZone, cancellationToken);
 
@@ -442,6 +457,7 @@ public class TransactionsService : ServiceBase<TransactionsService>, ITransactio
             .ToListAsync(cancellationToken);
 
         foreach (string type in types.Distinct()
+
                      .Select(static x => x.ToString())
                      .Order(StringComparer.CurrentCultureIgnoreCase))
         {

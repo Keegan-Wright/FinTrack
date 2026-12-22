@@ -1,7 +1,6 @@
 using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
-using FinanceTracker.Client;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Exports;
@@ -19,7 +18,7 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using YourDataPage = FinanceTracker.Client.Pages.YourData;
+using YourDataPage = FinanceTracker.Client.Pages.Settings.YourData;
 
 namespace FinanceTracker.Tests.Unit.Client.Exports;
 
@@ -39,15 +38,18 @@ public class YourDataPageTests : ComponentTestBase
         Services.AddSingleton(_exportsService);
         Services.AddSingleton(_payPeriodsService);
         Services.AddSingleton(_importsService);
+
         _importsService.GetImportAccountsAsync(Arg.Any<CancellationToken>()).Returns(
         [
             new ImportAccount { Id = CurrentId, Name = "Current", Bank = "Example" },
             new ImportAccount { Id = Guid.NewGuid(), Name = "Card", Bank = "Example", IsCard = true }
         ]);
+
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddScoped<IValidator<ExportBackup>, ExportBackupValidator>();
         // Paid on 30 October, so today, 4 November, is in November's period
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(YourPays.FromPayToPay());
+
         // The oldest transaction came in September's period
         _exportsService.GetStatementPeriodsAsync(Arg.Any<CancellationToken>()).Returns(
         [
@@ -55,8 +57,10 @@ public class YourDataPageTests : ComponentTestBase
             Period(2026, 9, 30, 2026, 10, 29, 10),
             Period(2026, 8, 28, 2026, 9, 29, 9)
         ]);
+
         Services.AddSingleton<TimeProvider>(
             new FixedTimeProvider(new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc)));
+
         SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
     }
 
@@ -84,6 +88,7 @@ public class YourDataPageTests : ComponentTestBase
         {
             await Assert.That(cut.FindAll("label").Select(static x => x.TextContent.Trim()))
                 .Contains("Password").And.Contains("Confirm password");
+
             await Assert.That(cut.Markup).Contains(BackupPasswordRules.Hint);
             await Assert.That(cut.Markup).Contains("can't be recovered");
             await Assert.That(cut.FindAll(".mud-alert")).IsEmpty();
@@ -105,11 +110,13 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+
         using (Assert.Multiple())
         {
             await _exportsService.Received(1).WriteBackupAsync(
                 Arg.Is<ExportBackup>(static x => x.Password == password && x.ConfirmPassword == password),
                 Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+
             await Assert.That(Field(cut, "Password").GetAttribute("value") ?? string.Empty).IsEmpty();
             await Assert.That(Field(cut, "Confirm password").GetAttribute("value") ?? string.Empty).IsEmpty();
         }
@@ -130,10 +137,12 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains(BackupPasswordRules.TooShort, StringComparison.Ordinal));
+
         using (Assert.Multiple())
         {
             await _exportsService.DidNotReceive().WriteBackupAsync(Arg.Any<ExportBackup>(), Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile")).IsFalse();
         }
     }
@@ -150,10 +159,12 @@ public class YourDataPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
         JSRuntimeInvocation saved = JSInterop.Invocations.Single(static x => x.Identifier == "ftDownloadFile");
+
         using (Assert.Multiple())
         {
             await _exportsService.Received(1).WriteBackupAsync(Arg.Is<ExportBackup>(static x => x.Password == null),
                 Arg.Any<Stream>(), Arg.Any<CancellationToken>());
+
             await Assert.That(saved.Arguments[0]).IsEqualTo("fintrack-backup-2026-11-04.zip");
             await Assert.That(saved.Arguments[1]).IsEqualTo("application/zip");
         }
@@ -171,6 +182,7 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+
         await _exportsService.Received(1).WriteBackupAsync(
             Arg.Is<ExportBackup>(static x => x.IncludeDocuments && x.Password == null), Arg.Any<Stream>(),
             Arg.Any<CancellationToken>());
@@ -187,6 +199,7 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+
         await _exportsService.Received(1).WriteBackupAsync(Arg.Is<ExportBackup>(static x => !x.IncludeDocuments),
             Arg.Any<Stream>(), Arg.Any<CancellationToken>());
     }
@@ -197,6 +210,7 @@ public class YourDataPageTests : ComponentTestBase
         // Arrange
         _exportsService.WriteBackupAsync(Arg.Any<ExportBackup>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
@@ -205,6 +219,7 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Couldn't make your backup, try again"));
+
         using (Assert.Multiple())
         {
             await Assert.That(JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile")).IsFalse();
@@ -239,10 +254,12 @@ public class YourDataPageTests : ComponentTestBase
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
         JSRuntimeInvocation saved = JSInterop.Invocations.Single(static x => x.Identifier == "ftDownloadFile");
+
         using (Assert.Multiple())
         {
             await _exportsService.Received(1).WriteStatementAsync(2026, 10, Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>());
+
             await Assert.That(saved.Arguments[0]).IsEqualTo("fintrack-statement-2026-10.pdf");
             await Assert.That(saved.Arguments[1]).IsEqualTo("application/pdf");
         }
@@ -255,8 +272,10 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
         IRenderedComponent<YourDataPage> cut = RenderPage();
         await cut.Find(".ft-your-data__period").MouseDownAsync(new MouseEventArgs());
+
         IElement soFar = popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(static x => x.TextContent.Trim() == "November 2026, so far");
+
         await soFar.ClickAsync(new MouseEventArgs());
 
         // Act
@@ -264,6 +283,7 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
+
         await _exportsService.Received(1).WriteStatementAsync(2026, 11, Arg.Any<Stream>(),
             Arg.Any<CancellationToken>());
     }
@@ -281,14 +301,16 @@ public class YourDataPageTests : ComponentTestBase
         // Assert
         IEnumerable<string> names = popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim());
+
         await Assert.That(names).IsEquivalentTo(["November 2026, so far", "October 2026", "September 2026"]);
     }
 
     [Test]
     public async Task StatementPeriod_ShowsTheDaysItCovers()
     {
-        // Arrange: the month's short name differs between ICU versions, e.g. Sep or Sept
+        // Arrange, the month's short name differs between ICU versions, e.g. Sep or Sept
         using CultureScope culture = new();
+
         string expected = $"{new DateOnly(2026, 9, 30).ToString("d MMM yyyy", CultureInfo.CurrentCulture)} to " +
                           $"{new DateOnly(2026, 10, 29).ToString("d MMM yyyy", CultureInfo.CurrentCulture)}";
 
@@ -306,6 +328,7 @@ public class YourDataPageTests : ComponentTestBase
         _exportsService.WriteStatementAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Stream>(),
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The server didn't answer"));
+
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
@@ -349,6 +372,7 @@ public class YourDataPageTests : ComponentTestBase
         _importsService.PreviewImportAsync(CurrentId, "statement.csv", Arg.Any<Stream>(), null,
                 Arg.Any<CancellationToken>())
             .Returns(new ImportPreview { Format = ImportFormat.Csv, ColumnNames = ["Date"] });
+
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
@@ -361,6 +385,7 @@ public class YourDataPageTests : ComponentTestBase
         dialogs.WaitForState(() => dialogs.Markup.Contains("Import into Current", StringComparison.Ordinal));
         await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Close").ClickAsync(new());
         await choosing.WaitAsync(TestTimeouts.Wait);
+
         await _importsService.Received(1).PreviewImportAsync(CurrentId, "statement.csv", Arg.Any<Stream>(), null,
             Arg.Any<CancellationToken>());
     }
@@ -475,6 +500,7 @@ public class YourDataPageTests : ComponentTestBase
     private static IElement Field(IRenderedComponent<YourDataPage> cut, string label)
     {
         string id = cut.FindAll("label").Single(x => x.TextContent.Trim() == label).GetAttribute("for")!;
+
         return cut.Find($"#{id}");
     }
 

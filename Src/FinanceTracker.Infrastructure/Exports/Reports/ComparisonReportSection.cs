@@ -25,10 +25,12 @@ internal sealed class ComparisonReportSection(CategoryComparison comparison) : I
             container.Component(new PdfSection(ReportWords.MonthName(comparison.Month), caption: null,
                 x => x.EmptyNote("Your dates only cover one month. Choose dates that cover two or more to compare " +
                                  "them.")));
+
             return;
         }
 
         string title = $"{ReportWords.MonthName(comparison.Month)} against {ReportWords.MonthName(against)}";
+
         container.Component(new PdfSection(title, "Spending by category, in two months of your dates",
             x => ComposeTable(x, against)));
     }
@@ -77,6 +79,7 @@ internal sealed class ComparisonReportSection(CategoryComparison comparison) : I
         TextSpanDescriptor name = table.Cell().TableCell().Text(row.Category);
         TextSpanDescriptor change = table.Cell().TableCell().Text(ReportWords.Change(row)).FontColor(ChangeColour(row));
         TextSpanDescriptor spent = table.Cell().TableCell().AlignRight().Text(Money(row.Spent));
+
         TextSpanDescriptor againstMonth = table.Cell().TableCell().AlignRight().Text(Money(row.AgainstSpent))
             .FontColor(TextSecondary);
 

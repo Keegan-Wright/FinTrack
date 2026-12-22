@@ -45,6 +45,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
+
         Transaction shared =
             TransactionListTests.Transaction("Groceries", -40m, sharedBy: "Sam Taylor", isReadOnly: true);
 
@@ -58,8 +59,10 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         {
             await Assert.That(details).Contains("Shared by");
             await Assert.That(details).Contains("Only Sam Taylor can change this");
+
             await Assert.That(_provider.FindAll("button").Select(static x => x.TextContent.Trim()))
                 .DoesNotContain("Add tags");
+
             await Assert.That(_provider.FindAll(".ft-details__actions")).IsEmpty();
         }
     }
@@ -93,6 +96,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         // Arrange
         TransferAction? chosen = null;
+
         await OpenAsync(TransactionListTests.Transaction("Coffee", -3.5m),
             onTransferAction: action => chosen = action);
 
@@ -169,6 +173,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
             new TransactionSplitPart { Amount = -20m, Tag = "Groceries" },
             new TransactionSplitPart { Amount = -20m }
         ]);
+
         Transaction splitByRule = new()
         {
             TransactionId = split.TransactionId, Description = split.Description, Amount = split.Amount,
@@ -202,6 +207,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         // Arrange
         Transaction transaction = TransactionListTests.Transaction("Coffee", -3.5m);
         transaction.Tags = ["Treat"];
+
         transaction.TagsFromRules.Add(
             new TransactionRuleTag { Tag = "Treat", RuleId = Guid.NewGuid(), RuleName = "Cafes" });
 
@@ -237,6 +243,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         Transaction mortgage = WithBankClassifications(TransactionListTests.Transaction("Mortgage", -950m));
         Transaction afterHiding = WithBankClassifications(mortgage, hidden: true);
         string? asked = null;
+
         await OpenAsync(mortgage, onHide: classification =>
         {
             asked = classification;
@@ -251,6 +258,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
         // Assert
         string details = _provider.Find(".ft-details").TextContent;
+
         using (Assert.Multiple())
         {
             await Assert.That(asked).IsEqualTo("TV");
@@ -310,6 +318,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
         // Assert
         string details = _provider.Find(".ft-details").TextContent;
+
         using (Assert.Multiple())
         {
             await Assert.That(details).Contains("Pays");
@@ -331,6 +340,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
         // Assert
         string details = _provider.Find(".ft-details").TextContent;
+
         using (Assert.Multiple())
         {
             await Assert.That(details).Contains("Pays off");
@@ -352,6 +362,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
 
         // Assert
         string details = _provider.Find(".ft-details").TextContent;
+
         using (Assert.Multiple())
         {
             await Assert.That(details).Contains("Paid into");
@@ -367,6 +378,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         // Arrange
         bool payIntoAsset = false;
+
         await OpenAsync(TransactionListTests.Transaction("PENSION CO", amount),
             onPayIntoAsset: () => payIntoAsset = true);
 
@@ -404,6 +416,7 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         // Arrange
         bool expect = false;
+
         await OpenAsync(TransactionListTests.Transaction("CONCERT TICKETS", -60m),
             onExpectMoneyBack: () => expect = true);
 
@@ -423,8 +436,10 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         // Arrange
         bool shown = false;
+
         await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m, documentCount: 2),
             onShowDocuments: () => shown = true);
+
         string markup = _provider.Markup;
 
         // Act
@@ -445,9 +460,11 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         bool change = false;
+
         await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m,
                 returnBy: new DateOnly(2026, 11, 3), warrantyUntil: new DateOnly(2028, 10, 4)),
             onChangePurchaseDates: () => change = true);
+
         string markup = _provider.Markup;
 
         // Act
@@ -479,11 +496,13 @@ public class TransactionDetailsDialogTests : ComponentTestBase
         // Arrange
         using CultureScope culture = new();
         bool unsplit = false;
+
         await OpenAsync(TransactionListTests.Transaction("Supermarket", -100m, splits:
         [
             new TransactionSplitPart { Amount = -60m, Tag = "Groceries", Note = "Weekly shop" },
             new TransactionSplitPart { Amount = -40m }
         ]), onUnsplit: () => unsplit = true);
+
         string details = _provider.Find(".ft-details").TextContent;
         bool offersTags = _provider.FindAll("button").Any(static x => x.TextContent.Trim() == "Add tags");
         bool offersEdit = _provider.FindAll("button").Any(static x => x.TextContent.Trim() == "Edit split");
@@ -539,7 +558,8 @@ public class TransactionDetailsDialogTests : ComponentTestBase
     {
         _provider = Render<MudDialogProvider>();
         IDialogService dialogService = Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<TransactionDetailsDialog>
+
+        DialogParameters<TransactionDetailsDialog> parameters = new()
         {
             { x => x.Transaction, transaction },
             { x => x.OnTransferAction, EventCallback.Factory.Create(this, onTransferAction ?? (_ => { })) },

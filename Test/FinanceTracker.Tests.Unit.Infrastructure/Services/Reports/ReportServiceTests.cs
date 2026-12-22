@@ -55,6 +55,7 @@ public class ReportServiceTests : InfrastructureTestBase
     {
         // Arrange
         using CultureScope culture = new("en-GB");
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("income", "main", Transaction(200m, January15)))
             .Do(s => s.TransactionScenario.WithTransaction("abroad", "main",
@@ -169,8 +170,10 @@ public class ReportServiceTests : InfrastructureTestBase
 
         // Assert
         SpentInTimePeriodReportYearlyBreakdown year2025 = report.YearlyBreakdown.Single(x => x.Year == 2025);
+
         SpentInTimePeriodReportMonthlyBreakdown
             january = year2025.MonthlyBreakdown.Single(x => x.MonthNumber == 1);
+
         SpentInTimePeriodReportDailyBreakdown january15 = january.DailyBreakdown.Single(x => x.Day == 15);
 
         using (Assert.Multiple())
@@ -283,8 +286,10 @@ public class ReportServiceTests : InfrastructureTestBase
             await Assert.That(food.TotalTransactions).IsEqualTo(3);
             await Assert.That(food.TotalIn).IsEqualTo(5m);
             await Assert.That(food.TotalOut).IsEqualTo(-30m);
+
             await Assert.That(WithTransactions(food.YearlyBreakdown.Single().MonthlyBreakdown).Count)
                 .IsEqualTo(2);
+
             await Assert.That(holiday.TotalTransactions).IsEqualTo(1);
             await Assert.That(holiday.TotalOut).IsEqualTo(-20m);
         }
@@ -311,6 +316,7 @@ public class ReportServiceTests : InfrastructureTestBase
         // Assert
         IList<SpentInCategoryReportDailyBreakdown> days =
             WithTransactions(report.YearlyBreakdown.Single().MonthlyBreakdown).Single().DailyBreakdown;
+
         SpentInCategoryReportDailyBreakdown january15 = days.Single(x => x.Day == 15);
 
         using (Assert.Multiple())
@@ -359,6 +365,7 @@ public class ReportServiceTests : InfrastructureTestBase
         // Act
         List<SpentInCategoryReport> byTag = await subject.GetCategoryBreakdownReportAsync(Request(), CancellationToken)
             .ToListAsync(CancellationToken);
+
         SpentInTimePeriodReport total = (await subject.GetSpentInTimePeriodReportAsync(both, CancellationToken)
             .ToListAsync(CancellationToken)).Single();
 
@@ -381,6 +388,7 @@ public class ReportServiceTests : InfrastructureTestBase
                 Transaction(-950m, January15, classifications: ["Bills", "TV"])))
             .Do(s => s.TransactionScenario.WithTransaction("licence", "main",
                 Transaction(-15m, January20, classifications: ["TV"])));
+
         await HideAsync("mortgage", "TV");
 
         ReportService subject = BuildSubject();
@@ -409,6 +417,7 @@ public class ReportServiceTests : InfrastructureTestBase
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("mortgage", "main",
                 Transaction(-950m, January15, classifications: ["Bills", "TV"])));
+
         await HideAsync("mortgage", "TV");
 
         ReportService subject = BuildSubject();
@@ -417,6 +426,7 @@ public class ReportServiceTests : InfrastructureTestBase
         List<SpentInCategoryReport> reports = await subject
             .GetCategoryBreakdownReportAsync(Request(), CancellationToken)
             .ToListAsync(CancellationToken);
+
         List<SpentInCategoryReport> filteredToTv = await subject
             .GetCategoryBreakdownReportAsync(new FilterTransactions { Tags = ["TV"] }, CancellationToken)
             .ToListAsync(CancellationToken);
@@ -458,10 +468,13 @@ public class ReportServiceTests : InfrastructureTestBase
             await Assert.That(main.AccountName).IsEqualTo("Current");
             await Assert.That(main.TotalIn).IsEqualTo(100m);
             await Assert.That(main.TotalOut).IsEqualTo(-10m);
+
             await Assert.That(WithTransactions(main.YearlyBreakdown.Single().MonthlyBreakdown).Count)
                 .IsEqualTo(2);
+
             await Assert.That(main.YearlyBreakdown.Single().MonthlyBreakdown.Sum(x => x.DailyBreakdown.Count))
                 .IsEqualTo(2);
+
             await Assert.That(other.AccountName).IsEqualTo("Current");
             await Assert.That(other.TotalOut).IsEqualTo(-5m);
         }
@@ -491,6 +504,7 @@ public class ReportServiceTests : InfrastructureTestBase
             .Do(s => s.ClassificationScenario.WithClassification("household", Username, "Household"))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
                 Transaction(-100m, January15, classifications: ["Shopping"]) with { IsPending = false }));
+
         await SplitAsync("shop", (-50m, "groceries"), (-10m, "groceries"), (-30m, "household"), (-10m, null));
 
         ReportService subject = BuildSubject();
@@ -505,6 +519,7 @@ public class ReportServiceTests : InfrastructureTestBase
         {
             await Assert.That(reports.Select(static x => (x.Category, x.TotalOut, x.TotalTransactions))).IsEquivalentTo(
                 [("Shopping", -100m, 1), ("Groceries", -60m, 1), ("Household", -30m, 1)]);
+
             await Assert.That(WithTransactions(reports.Single(static x => x.Category == "Groceries").YearlyBreakdown
                 .Single().MonthlyBreakdown).Single().DailyBreakdown.Single().TotalOut).IsEqualTo(-60m);
         }
@@ -522,6 +537,7 @@ public class ReportServiceTests : InfrastructureTestBase
             .Do(s => s.TransactionScenario.WithTransaction("cleaner", "main",
                 Transaction(-20m, January20) with { IsPending = false }))
             .Do(s => s.TransactionScenario.WithCustomClassification("cleaner", "household"));
+
         await SplitAsync("shop", (-60m, "groceries"), (-30m, "household"), (-10m, null));
 
         ReportService subject = BuildSubject();
@@ -530,6 +546,7 @@ public class ReportServiceTests : InfrastructureTestBase
         // Act
         SpentInTimePeriodReport overTime = (await subject.GetSpentInTimePeriodReportAsync(household, CancellationToken)
             .ToListAsync(CancellationToken)).Single();
+
         SpentInAccountReport byAccount = (await subject.GetAccountBreakdownReportAsync(household, CancellationToken)
             .ToListAsync(CancellationToken)).Single();
 
@@ -538,8 +555,10 @@ public class ReportServiceTests : InfrastructureTestBase
         {
             await Assert.That(overTime.TotalOut).IsEqualTo(-50m);
             await Assert.That(overTime.TotalTransactions).IsEqualTo(2);
+
             await Assert.That(WithTransactions(overTime.YearlyBreakdown.Single().MonthlyBreakdown).Single()
                 .DailyBreakdown.Select(static x => x.TotalOut)).IsEquivalentTo([-30m, -20m]);
+
             await Assert.That(byAccount.TotalOut).IsEqualTo(-50m);
         }
     }
@@ -552,6 +571,7 @@ public class ReportServiceTests : InfrastructureTestBase
             .Do(s => s.ClassificationScenario.WithClassification("groceries", Username, "Groceries"))
             .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
                 Transaction(-100m, January15) with { IsPending = false }));
+
         await SplitAsync("shop", (-60m, "groceries"), (-40m, null));
 
         // Act
@@ -565,8 +585,9 @@ public class ReportServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetSpentInTimePeriodReportAsync_PaidOnTheLastWorkingDay_MonthsRunFromPayToPay()
     {
-        // Arrange: paid Friday 30 Jan and Friday 27 Feb, so February runs 30 Jan to 26 Feb
+        // Arrange, paid Friday 30 Jan and Friday 27 Feb, so February runs 30 Jan to 26 Feb
         DateTime now = new(2026, 3, 15, 12, 0, 0, DateTimeKind.Utc);
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("before-pay", "main",
                 Transaction(-10m, new DateTime(2026, 1, 29, 12, 0, 0, DateTimeKind.Utc))))
@@ -574,6 +595,7 @@ public class ReportServiceTests : InfrastructureTestBase
                 Transaction(-20m, new DateTime(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc))))
             .Do(s => s.TransactionScenario.WithTransaction("end-of-period", "main",
                 Transaction(-30m, new DateTime(2026, 2, 26, 12, 0, 0, DateTimeKind.Utc))));
+
         await Scenario.Do(s => s.PayScenario.WithPayOnTheLastWorkingDay(Username, "main",
             new DateOnly(2026, 1, 30), new DateOnly(2026, 2, 27)));
 
@@ -584,6 +606,7 @@ public class ReportServiceTests : InfrastructureTestBase
         // Assert
         IList<SpentInTimePeriodReportMonthlyBreakdown> months = report.YearlyBreakdown.Single().MonthlyBreakdown;
         SpentInTimePeriodReportMonthlyBreakdown february = months.Single(x => x.MonthNumber == 2);
+
         using (Assert.Multiple())
         {
             await Assert.That(months.Count).IsEqualTo(12);
@@ -591,6 +614,7 @@ public class ReportServiceTests : InfrastructureTestBase
             await Assert.That(february.Start).IsEqualTo(new DateOnly(2026, 1, 30));
             await Assert.That(february.End).IsEqualTo(new DateOnly(2026, 2, 26));
             await Assert.That(february.TotalOut).IsEqualTo(-50m);
+
             await Assert.That(february.DailyBreakdown.Select(static x => x.Date))
                 .IsEquivalentTo([new DateOnly(2026, 1, 31), new DateOnly(2026, 2, 26)],
                     TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -600,8 +624,9 @@ public class ReportServiceTests : InfrastructureTestBase
     [Test]
     public async Task GetSpentInTimePeriodReportAsync_JustAfterMidnightInSummerTime_CountsOnTheLocalDay()
     {
-        // Arrange: 23:30 UTC on 31 July is 00:30 on 1 August in London
+        // Arrange, 23:30 UTC on 31 July is 00:30 on 1 August in London
         TimeZoneInfo london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+
         await SeedAccountAsync()
             .Do(s => s.TransactionScenario.WithTransaction("late", "main",
                 Transaction(-10m, new DateTime(2025, 7, 31, 23, 30, 0, DateTimeKind.Utc))));
@@ -613,6 +638,7 @@ public class ReportServiceTests : InfrastructureTestBase
         // Assert
         SpentInTimePeriodReportMonthlyBreakdown august = WithTransactions(report.YearlyBreakdown.Single()
             .MonthlyBreakdown).Single();
+
         using (Assert.Multiple())
         {
             await Assert.That(august.MonthNumber).IsEqualTo(8);
@@ -660,13 +686,16 @@ public class ReportServiceTests : InfrastructureTestBase
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid id = Scenario.TransactionMappings[transactionName];
         BankTransaction transaction = await context.BankTransactions.SingleAsync(x => x.Id == id, CancellationToken);
+
         List<Guid> tagIds = parts.Select(x => x.Tag).OfType<string>()
             .Select(x => Scenario.ClassificationMappings[x]).ToList();
+
         List<CustomClassification> tags = await context.CustomClassifications.Where(x => tagIds.Contains(x.Id))
             .ToListAsync(CancellationToken);
 
         transaction.Split(parts.Select(x => new TransactionSplit(x.Amount,
             x.Tag is null ? null : Scenario.ClassificationMappings[x.Tag], null)).ToList(), tags, transaction.UserId);
+
         await context.SaveChangesAsync(CancellationToken);
     }
 

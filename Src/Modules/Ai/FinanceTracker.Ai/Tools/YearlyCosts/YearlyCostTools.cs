@@ -40,12 +40,14 @@ public sealed class YearlyCostTools(IYearlyCostsService yearlyCostsService, Page
     {
         YearlyCostList costs = await yearlyCostsService.GetYearlyCostsAsync(cancellationToken);
         string link = pageLinks.For(ToolLinks.Bills);
+
         if (costs.Costs.Count == 0)
         {
             return new YearlyCostsSummary(0, [], NoCosts, link);
         }
 
         List<YearlyCostFound> found = [.. costs.Costs.Take(ToolText.MostRows).Select(ToFound)];
+
         return new YearlyCostsSummary(costs.SetAsidePerMonth, found, HowToRead, link);
     }
 

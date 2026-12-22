@@ -4,9 +4,9 @@ using Microsoft.Playwright;
 namespace FinanceTracker.Tests.Integration.Ui;
 
 /// <summary>
-/// Every page a signed in user can reach, run in the browser on each screen: it starts without errors, shows its
-/// header, fits the screen, and axe finds nothing against WCAG 2.1 AA. A page can answer 200 and still fail once it runs in the browser, which only a browser
-/// shows.
+/// Every page a signed in user can reach, run in the browser on each screen. It starts without errors, shows its
+/// header, fits the screen, and axe finds nothing against WCAG 2.1 AA. A page can answer 200 and still fail once it
+/// runs in the browser, which only a browser shows.
 /// </summary>
 [ParallelLimiter<UiParallelLimit>]
 public class PageRenderTests : UiTestBase
@@ -63,6 +63,7 @@ public class PageRenderTests : UiTestBase
         // Assert
         ILocator header = page.Locator(".ft-page-header__title");
         await header.WaitForAsync();
+
         using (Assert.Multiple())
         {
             if (title is not null)
@@ -114,6 +115,7 @@ public class PageRenderTests : UiTestBase
         // Assert
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Level = 1 }))
             .ToHaveTextAsync("Something went wrong");
+
         List<string> sideways = await WhatScrollsSidewaysAsync(page);
         List<string> problems = await AccessibilityProblemsAsync(page);
 
@@ -124,6 +126,7 @@ public class PageRenderTests : UiTestBase
 
         // Assert, on the dashboard
         await Assertions.Expect(page.Locator(".ft-page-header__title")).ToBeVisibleAsync();
+
         using (Assert.Multiple())
         {
             await Assert.That(new Uri(page.Url).AbsolutePath).IsEqualTo("/");

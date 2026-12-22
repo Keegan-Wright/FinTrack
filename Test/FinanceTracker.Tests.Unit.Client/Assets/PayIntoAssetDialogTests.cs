@@ -37,8 +37,10 @@ public class PayIntoAssetDialogTests : ComponentTestBase
     {
         // Arrange
         Asset pension = AssetsPageTests.Asset("Pension", 40_000m, AssetKind.Pension);
+
         Transaction transaction = TransactionListTests.Transaction("PENSION CO", -900m,
             asset: new TransactionAsset { AssetId = pension.Id, AssetName = pension.Name });
+
         await OpenAsync(transaction, [pension]);
         await ChooseAsync("Paid into", "No asset");
 
@@ -82,6 +84,7 @@ public class PayIntoAssetDialogTests : ComponentTestBase
 
         // Assert
         PayIntoAsset chosen = (PayIntoAsset)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(chosen.AssetId).IsEqualTo(car.Id);
@@ -94,6 +97,7 @@ public class PayIntoAssetDialogTests : ComponentTestBase
     {
         // Arrange
         Asset car = AssetsPageTests.Asset("Car", 8_000m, AssetKind.Vehicle);
+
         Transaction transaction = TransactionListTests.Transaction("FUEL CO", -60m,
             asset: new TransactionAsset { AssetId = car.Id, AssetName = car.Name, Kind = AssetLinkKind.Cost });
 
@@ -129,10 +133,12 @@ public class PayIntoAssetDialogTests : ComponentTestBase
     {
         IElement select = _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label);
+
         await select.MouseDownAsync(new MouseEventArgs());
 
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

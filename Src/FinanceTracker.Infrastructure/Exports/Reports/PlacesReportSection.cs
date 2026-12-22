@@ -21,13 +21,16 @@ internal sealed class PlacesReportSection(PlacesReport places) : IComponent
         if (places.Places.Count == 0)
         {
             container.EmptyNote("No spending matches these filters.");
+
             return;
         }
 
         decimal spent = places.Places.Sum(static x => x.Spent);
         int visits = places.Places.Sum(static x => x.Visits);
+
         string caption = $"{Money(spent)} at {Count(places.Places.Count, "place")} over " +
                          $"{Count(visits, "visit")}, the most spent first";
+
         container.Component(new PdfSection("Places", caption, ComposeTable));
     }
 

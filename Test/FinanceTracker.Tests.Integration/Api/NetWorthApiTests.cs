@@ -18,14 +18,17 @@ public class NetWorthApiTests : IntegrationTestBase
     {
         // Arrange
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("main", "bank"));
+
         await AddBalanceAsync(user, new DateOnly(2026, 1, 10), 100m, BalanceSnapshotSource.Derived);
         await AddBalanceAsync(user, new DateOnly(2026, 2, 10), 200m, BalanceSnapshotSource.Synced);
         INetWorthService service = ApiFor(user).Get<INetWorthService>();
 
         // Act
         NetWorthHistory history = await service.GetNetWorthAsync(new DateOnly(2026, 2, 1), CancellationToken);
+
         List<AccountBalanceHistory> balances = await service.GetBalanceHistoriesAsync(null, CancellationToken)
             .ToListAsync(CancellationToken);
 
@@ -34,6 +37,7 @@ public class NetWorthApiTests : IntegrationTestBase
         {
             await Assert.That(history.Points.Select(static x => x.NetWorth)).IsEquivalentTo([200m]);
             await Assert.That(history.Breakdown.Single().Amount).IsEqualTo(200m);
+
             await Assert.That(balances.Single().Points.Select(static x => x.IsDerived)).IsEquivalentTo(
                 [true, false], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         }
@@ -147,9 +151,11 @@ public class NetWorthApiTests : IntegrationTestBase
     {
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
         Guid userId = Scenario.UserMappings[user.Username];
+
         BalanceSnapshot balance = new(userId, Scenario.AccountMappings["main"], day,
             new AccountBalance(current, current, day.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc)), source,
             isStale: false);
+
         context.BalanceSnapshots.Add(balance);
         context.NetWorthSnapshots.Add(new DomainNetWorthSnapshot(userId, day, [balance]));
         await context.SaveChangesAsync(CancellationToken);

@@ -26,6 +26,7 @@ public static class AiModuleClientExtensions
             services.AddSingleton<IAiReviewSummaryService, AiReviewSummaryApiClient>();
             services.AddSingleton<AiStatusState>();
             services.AddSingleton<ISearchAction, AskAiSearchAction>();
+
             return services;
         }
     }

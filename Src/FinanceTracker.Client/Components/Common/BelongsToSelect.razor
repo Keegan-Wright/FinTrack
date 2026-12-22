@@ -79,6 +79,7 @@
         }
 
         HouseholdMember? member = _members.Find(x => x.Id == id);
+
         if (member is null)
         {
             return "Someone in their household";

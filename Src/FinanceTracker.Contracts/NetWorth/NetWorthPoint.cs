@@ -20,7 +20,7 @@ public class NetWorthPoint
     public decimal Assets { get; init; }
 
     /// <summary>
-    /// What's owed as a positive amount: overdrawn accounts, cards and debts.
+    /// What's owed as a positive amount. Overdrawn accounts, cards and debts.
     /// </summary>
     [Description("What's owed as a positive amount")]
     public decimal Liabilities { get; init; }

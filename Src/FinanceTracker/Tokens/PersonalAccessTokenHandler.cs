@@ -57,6 +57,7 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         string? token = PersonalAccessTokenDefaults.TokenFrom(Request);
+
         if (token is null)
         {
             return AuthenticateResult.NoResult();
@@ -67,6 +68,7 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
             Context.Items[RateLimitedItem] = true;
             _metrics.TokenAuthenticated(TokenAuthenticationResult.RateLimited);
             Logger.LogTokenAddressLimited(Address);
+
             return AuthenticateResult.Fail("Too many tokens were refused from this address lately.");
         }
 
@@ -76,20 +78,24 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
         }
 
         await using FinanceTrackerContext context = await _contextFactory.CreateDbContextAsync(Context.RequestAborted);
+
         PersonalAccessToken? found = await context.PersonalAccessTokens
             .SingleOrDefaultAsync(x => x.LookupId == lookupId, Context.RequestAborted);
+
         if (found is null || !PersonalAccessTokenFormat.Matches(secretHash, found.SecretHash))
         {
             return Refuse(lookupId, TokenAuthenticationResult.Unknown, "there's no such token");
         }
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
+
         if (!found.IsActive(now))
         {
             return Refuse(lookupId, TokenAuthenticationResult.Inactive, "it's expired or revoked");
         }
 
         FinanceTrackerUser? user = await context.Users.FindAsync([found.UserId], Context.RequestAborted);
+
         if (user is null || user.LockoutEnd > _timeProvider.GetUtcNow())
         {
             return Refuse(lookupId, TokenAuthenticationResult.Locked, "its user is locked");
@@ -100,11 +106,13 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
             // A real token, so not counted against the address
             _metrics.TokenAuthenticated(TokenAuthenticationResult.ScopeTurnedOff);
             Logger.LogTokenRefused(lookupId!, "its user has turned off what it's for");
+
             return AuthenticateResult.Fail("The token was refused, its user has turned off what it's for.");
         }
 
         await RecordUseAsync(context, found, now);
         _metrics.TokenAuthenticated(TokenAuthenticationResult.Succeeded);
+
         return AuthenticateResult.Success(new AuthenticationTicket(PrincipalFor(user, found), Scheme.Name));
     }
 
@@ -118,13 +126,16 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
         if (Context.Items.ContainsKey(RateLimitedItem))
         {
             Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
             Response.Headers.Append(HeaderNames.RetryAfter,
                 ((int)_failureLimiter.Window.TotalSeconds).ToString(CultureInfo.InvariantCulture));
+
             return Task.CompletedTask;
         }
 
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.Append(HeaderNames.WWWAuthenticate, "Bearer");
+
         return Task.CompletedTask;
     }
 
@@ -134,6 +145,7 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
     private async Task<bool> ScopeAllowedAsync(PersonalAccessToken token)
     {
         string scope = token.Scope.ToString();
+
         foreach (ITokenScopeCheck check in _scopeChecks)
         {
             if (check.Scope == scope && !await check.AllowsAsync(token.UserId, Context.RequestAborted))
@@ -177,6 +189,7 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
             new(PersonalAccessTokenDefaults.ScopeClaim, token.Scope.ToString()),
             new(PersonalAccessTokenDefaults.TokenIdClaim, token.Id.ToString())
         ];
+
         return new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
     }
 
@@ -194,6 +207,7 @@ public sealed class PersonalAccessTokenHandler : AuthenticationHandler<Authentic
         _failureLimiter.RecordFailure(Address);
         _metrics.TokenAuthenticated(result);
         Logger.LogTokenRefused(lookupId ?? "unreadable", reason);
+
         return AuthenticateResult.Fail($"The token was refused, {reason}.");
     }
 }

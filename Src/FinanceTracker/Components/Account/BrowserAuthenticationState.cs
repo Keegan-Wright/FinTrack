@@ -16,12 +16,14 @@ internal static class BrowserAuthenticationState
     public static ValueTask<AuthenticationStateData?> SerializeAsync(AuthenticationState state)
     {
         ClaimsPrincipal user = state.User;
+
         if (user.Identity?.IsAuthenticated != true)
         {
             return ValueTask.FromResult<AuthenticationStateData?>(null);
         }
 
         AuthenticationStateData data = new();
+
         foreach (Claim claim in user.Claims.Where(static x => BrowserClaimTypes.Contains(x.Type)))
         {
             data.Claims.Add(new ClaimData(claim));

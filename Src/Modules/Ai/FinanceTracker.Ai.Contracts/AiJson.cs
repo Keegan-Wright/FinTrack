@@ -29,6 +29,7 @@ public static class AiJson
         AddGenerated(options);
         options.TypeInfoResolverChain.Add(new DefaultJsonTypeInfoResolver());
         options.MakeReadOnly();
+
         return options;
     }
 }

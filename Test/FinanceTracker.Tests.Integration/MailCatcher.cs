@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using FinanceTracker.Tests.Unit.Shared;
 
@@ -24,14 +23,17 @@ public sealed class MailCatcher : IDisposable
     {
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TestTimeouts.Job);
+
         try
         {
             while (true)
             {
                 List<string> ids = await FindAsync(to, subject, timeout.Token);
+
                 if (ids.Count > 0)
                 {
                     List<CaughtMail> mail = [];
+
                     foreach (string id in ids)
                     {
                         mail.Add(await ReadAsync(id, timeout.Token));
@@ -78,9 +80,11 @@ public sealed class MailCatcher : IDisposable
             cancellationToken) ?? throw new InvalidOperationException("Mailpit gave no answer");
 
         JsonElement root = message.RootElement;
+
         List<string> inline = root.GetProperty("Inline").EnumerateArray()
             .Select(static x => x.GetProperty("ContentID").GetString()!)
             .ToList();
+
         return new CaughtMail(root.GetProperty("Subject").GetString()!, root.GetProperty("Text").GetString()!,
             root.GetProperty("HTML").GetString()!, inline);
     }

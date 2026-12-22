@@ -242,9 +242,11 @@ public class CsvImportReaderTests : UnitTestBase
         using (Assert.Multiple())
         {
             await Assert.That(reading.Options!.HasHeader).IsTrue();
+
             await Assert.That((reading.Options.Date, reading.Options.Amount, reading.Options.Description,
                     reading.Options.Reference))
                 .IsEqualTo(((int?)0, (int?)1, (int?)2, (int?)3));
+
             await Assert.That(reading.Rows).Count().IsEqualTo(2);
         }
     }

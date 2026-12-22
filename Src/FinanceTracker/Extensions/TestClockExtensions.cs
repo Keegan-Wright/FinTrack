@@ -19,11 +19,13 @@ public static class TestClockExtensions
             if (!builder.Configuration.GetValue<bool>(FinTrackEnvironment.TestClock))
             {
                 builder.Services.AddSingleton(TimeProvider.System);
+
                 return builder;
             }
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddSingleton<TimeProvider, RequestTimeProvider>();
+
             return builder;
         }
     }

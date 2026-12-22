@@ -192,12 +192,14 @@ public sealed class Document : AggregateRoot
     public bool ChangeKind(DocumentKind kind)
     {
         EnsureKnown(kind);
+
         if (Kind == kind)
         {
             return false;
         }
 
         Kind = kind;
+
         return true;
     }
 
@@ -209,6 +211,7 @@ public sealed class Document : AggregateRoot
     public void ReadText(string? text, DateTime readAt)
     {
         string trimmed = text?.Trim() ?? "";
+
         if (trimmed.Length > MaxTextLength)
         {
             trimmed = trimmed[..MaxTextLength].TrimEnd();
@@ -248,12 +251,14 @@ public sealed class Document : AggregateRoot
     {
         string extension = DocumentFiles.Extension(fileType);
         string name = Path.GetFileNameWithoutExtension(Path.GetFileName(fileName?.Replace('\\', '/') ?? "")).Trim();
+
         if (name.Length == 0)
         {
             name = "document";
         }
 
         int room = MaxFileNameLength - extension.Length;
+
         if (name.Length > room)
         {
             name = name[..room];

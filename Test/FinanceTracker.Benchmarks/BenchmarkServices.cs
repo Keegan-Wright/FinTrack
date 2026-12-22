@@ -3,8 +3,8 @@ using FinanceTracker.Infrastructure.Account;
 using FinanceTracker.Infrastructure.Budgets;
 using FinanceTracker.Infrastructure.Health;
 using FinanceTracker.Infrastructure.HouseholdMembers;
-using FinanceTracker.Infrastructure.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure.NetWorth;
+using FinanceTracker.Infrastructure.OpenBanking.Transfers;
 using FinanceTracker.Infrastructure.Reports;
 using FinanceTracker.Infrastructure.SavingsGoals;
 using FinanceTracker.Infrastructure.Sharing;
@@ -23,18 +23,25 @@ public sealed class BenchmarkServices
     {
         AccountScope accountScope = new(user);
         Accounts = new AccountService(user, contexts, NullLogger<AccountService>.Instance, accountScope);
+
         Budgets = new BudgetsService(user, contexts, NullLogger<BudgetsService>.Instance, TimeProvider.System,
             new SavingsGoalsService(user, contexts, NullLogger<SavingsGoalsService>.Instance, TimeProvider.System));
+
         Reports = new ReportService(user, contexts, NullLogger<ReportService>.Instance, TimeProvider.System,
             accountScope);
+
         Transactions = new TransactionsService(user, contexts, NullLogger<TransactionsService>.Instance,
             TimeProvider.System, accountScope);
+
         NetWorthService netWorth = new(user, contexts, NullLogger<NetWorthService>.Instance, TimeProvider.System,
             accountScope);
+
         TransferMatchingService transferMatching = new(user, contexts,
             NullLogger<TransferMatchingService>.Instance, TimeProvider.System, TestMetrics.Unobserved);
+
         HouseholdMemberService householdMembers = new(user, contexts, NullLogger<HouseholdMemberService>.Instance,
             transferMatching, accountScope);
+
         Health = new HealthService(user, contexts, NullLogger<HealthService>.Instance, TimeProvider.System,
             accountScope, Accounts, netWorth, householdMembers);
     }
@@ -71,6 +78,7 @@ public sealed class BenchmarkServices
     {
         CurrentUser user = new();
         user.Set(BenchmarkEnvironment.UserId);
+
         return new BenchmarkServices(new BenchmarkContextFactory(BenchmarkEnvironment.ConnectionString), user);
     }
 }

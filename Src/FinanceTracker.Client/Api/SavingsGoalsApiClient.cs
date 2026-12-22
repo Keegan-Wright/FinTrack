@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.NetWorth;
@@ -32,7 +31,9 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.SavingsGoals}/{id}", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavingsGoal>(cancellationToken);
     }
 
@@ -45,7 +46,9 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
     {
         using HttpResponseMessage response =
             await _http.GetAsync($"{ApiRoutes.SavingsGoals}/{id}/history", cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<List<BalancePoint>>(cancellationToken);
     }
 
@@ -54,7 +57,9 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
     {
         using HttpResponseMessage response =
             await _http.PostAsJsonAsync(ApiRoutes.SavingsGoals, goal, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, goal.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavingsGoal>(cancellationToken);
     }
 
@@ -64,7 +69,9 @@ public sealed class SavingsGoalsApiClient : ISavingsGoalsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.SavingsGoals}/{id}", goal, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.SavingsGoal, goal.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<SavingsGoal>(cancellationToken);
     }
 

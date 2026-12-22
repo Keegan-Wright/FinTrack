@@ -46,6 +46,7 @@ public class BackupPasswordProtectorTests : UnitTestBase
         // Arrange, the key derived as documented, by HKDF-SHA256 from key 1 for the backup password alone
         byte[] key = HKDF.DeriveKey(HashAlgorithmName.SHA256, TestEncryptionKeys.Key(1), 32, [],
             "FinTrack backup password v1"u8.ToArray());
+
         byte[] passwordBytes = Encoding.UTF8.GetBytes(Password);
 
         // Act
@@ -56,6 +57,7 @@ public class BackupPasswordProtectorTests : UnitTestBase
         byte[] payload = Convert.FromBase64String(parts[1]);
         byte[] decrypted = new byte[passwordBytes.Length];
         using AesGcm aes = new(key, 16);
+
         aes.Decrypt(payload.AsSpan(0, 12), payload.AsSpan(12, passwordBytes.Length),
             payload.AsSpan(12 + passwordBytes.Length), decrypted, [1, 0, 0, 0]);
 
@@ -82,6 +84,7 @@ public class BackupPasswordProtectorTests : UnitTestBase
                  })
         {
             byte[] otherKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, TestEncryptionKeys.Key(1), 32, [], purpose);
+
             using AesGcm aes = new(otherKey, 16);
 
             // Act & Assert
@@ -169,6 +172,7 @@ public class BackupPasswordProtectorTests : UnitTestBase
         // Arrange, the key derived as documented, by HKDF-SHA256 from key 1 for the settings' tag alone
         byte[] key = HKDF.DeriveKey(HashAlgorithmName.SHA256, TestEncryptionKeys.Key(1), 32, [],
             "FinTrack backup integrity v1"u8.ToArray());
+
         string expected = $"1:{Convert.ToBase64String(HMACSHA256.HashData(key, TagContent))}";
 
         // Act

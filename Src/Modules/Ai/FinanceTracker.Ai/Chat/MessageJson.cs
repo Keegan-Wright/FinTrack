@@ -15,6 +15,7 @@ internal static class MessageJson
     public static string Write(ChatMessage message)
     {
         List<AIContent> contents = [];
+
         foreach (AIContent content in message.Contents)
         {
             if (Plain(content) is { } plain)

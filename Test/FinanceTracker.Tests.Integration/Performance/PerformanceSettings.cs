@@ -106,6 +106,7 @@ public static class PerformanceSettings
     private static int Number(string variable, int fallback)
     {
         string? value = Environment.GetEnvironmentVariable(variable);
+
         return string.IsNullOrWhiteSpace(value) ? fallback : int.Parse(value, CultureInfo.InvariantCulture);
     }
 }

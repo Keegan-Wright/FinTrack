@@ -34,6 +34,7 @@ public partial class Routes
     private async Task LoadModuleForAsync(NavigationContext context)
     {
         Assembly? assembly = await ClientModules.LoadForPageAsync(context.Path);
+
         if (assembly is null)
         {
             return;
@@ -41,6 +42,7 @@ public partial class Routes
 
         // The router expects a cancelled navigation to throw, or it may render a page it has moved on from
         context.CancellationToken.ThrowIfCancellationRequested();
+
         if (!_lazyLoadedAssemblies.Contains(assembly))
         {
             _lazyLoadedAssemblies.Add(assembly);

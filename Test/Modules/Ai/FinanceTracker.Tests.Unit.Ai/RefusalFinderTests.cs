@@ -44,6 +44,7 @@ public class RefusalFinderTests
     {
         finder.Find(new FunctionCallContent("call-1", "get_totals",
             JsonSerializer.Deserialize<Dictionary<string, object?>>(arguments)));
+
         return finder.Find(new FunctionResultContent("call-1", JsonSerializer.Deserialize<JsonElement>(result)));
     }
 }

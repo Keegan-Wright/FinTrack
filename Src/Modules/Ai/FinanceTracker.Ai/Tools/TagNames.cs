@@ -17,6 +17,7 @@ internal static class TagNames
         CancellationToken cancellationToken)
     {
         Dictionary<Guid, string> names = [];
+
         await foreach (Classification tag in classificationService
             .GetAllCustomClassificationsAsync(cancellationToken))
         {

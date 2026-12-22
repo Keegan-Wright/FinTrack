@@ -3,7 +3,7 @@ using FinanceTracker.Contracts.Profile;
 namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
-/// The signed in user's own account: their email, confirming it, and changing their password and email.
+/// The signed in user's own account. Their email, confirming it, and changing their password and email.
 /// </summary>
 public interface IProfileService
 {
@@ -25,8 +25,8 @@ public interface IProfileService
     Task<ProfileChange?> ChangePasswordAsync(ChangePassword change, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Changes their email when used with a mail server, by a link sent to the new one, the account keeping the old one until
-    /// it's opened. without one, straight away without confirmation.
+    /// Changes their email when used with a mail server, by a link sent to the new one, the account keeping the old one
+    /// until it's opened. without one, straight away without confirmation.
     /// </summary>
     /// <returns>How it went, null when the account has no password, its email being the identity provider's.</returns>
     Task<ProfileChange?> ChangeEmailAsync(ChangeEmail change, CancellationToken cancellationToken);

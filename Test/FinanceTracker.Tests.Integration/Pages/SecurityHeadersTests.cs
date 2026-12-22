@@ -41,11 +41,14 @@ public partial class SecurityHeadersTests : IntegrationTestBase
 
         // Assert, the start up script and the import map
         string nonce = PolicyNonce().Match(policy).Groups[1].Value;
+
         using (Assert.Multiple())
         {
             await Assert.That(nonce).IsNotEmpty();
+
             await Assert.That(PageNonce().Matches(page).Select(static x => x.Groups[1].Value))
                 .IsEquivalentTo([nonce, nonce]);
+
             await Assert.That(Header(second, "Content-Security-Policy")).DoesNotContain(nonce);
         }
     }

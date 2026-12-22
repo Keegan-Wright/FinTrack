@@ -16,6 +16,7 @@ internal sealed class BlindIndexInterceptor : SaveChangesInterceptor
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Compute(eventData.Context);
+
         return result;
     }
 
@@ -23,6 +24,7 @@ internal sealed class BlindIndexInterceptor : SaveChangesInterceptor
         InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         Compute(eventData.Context);
+
         return ValueTask.FromResult(result);
     }
 

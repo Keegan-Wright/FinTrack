@@ -82,6 +82,19 @@ public static class NotificationEndpoints
                     CancellationToken cancellationToken) => service.SendTestWebhookAsync(cancellationToken))
                 .ConflictWhenNone();
 
+#if DEBUG
+
+            // The Debug page's test notifications, debug builds only
+            notifications.MapPost("test", async Task<Ok<int>> (NotificationKind? kind,
+                    INotificationsService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.SendTestNotificationsAsync(kind, cancellationToken)));
+
+            notifications.MapDelete("test", async Task<Ok<int>> (INotificationsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.RemoveTestNotificationsAsync(cancellationToken)));
+
+#endif
+
             return api;
         }
     }

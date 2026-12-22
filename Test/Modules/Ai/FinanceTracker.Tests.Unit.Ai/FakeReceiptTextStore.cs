@@ -18,6 +18,7 @@ public sealed class FakeReceiptTextStore : IReceiptTextStore
     {
         UnreadReceipt receipt = new(Guid.NewGuid(), contentType);
         _unread.Add((receipt, content));
+
         return receipt.Id;
     }
 
@@ -31,6 +32,7 @@ public sealed class FakeReceiptTextStore : IReceiptTextStore
     public Task SaveTextAsync(Guid documentId, string? text, CancellationToken cancellationToken)
     {
         Saved[documentId] = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
         return Task.CompletedTask;
     }
 }

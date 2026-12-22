@@ -27,17 +27,22 @@ public class PasskeyApiTests : IntegrationTestBase
         // Assert, the domain is the public address's, and no algorithm hashes with SHA-1
         using JsonDocument options = JsonDocument.Parse(((PasskeyAddingStarted)change!).CreationOptionsJson);
         JsonElement root = options.RootElement;
+
         List<int> algorithms = root.GetProperty("pubKeyCredParams").EnumerateArray()
             .Select(static x => x.GetProperty("alg").GetInt32())
             .ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(root.GetProperty("rp").GetProperty("id").GetString())
                 .IsEqualTo(App.WebBaseAddress.Host);
+
             await Assert.That(root.GetProperty("authenticatorSelection").GetProperty("userVerification").GetString())
                 .IsEqualTo("required");
+
             await Assert.That(root.GetProperty("authenticatorSelection").GetProperty("residentKey").GetString())
                 .IsEqualTo("required");
+
             await Assert.That(algorithms).Contains(-7);
             await Assert.That(algorithms).DoesNotContain(-65535);
         }
@@ -76,6 +81,7 @@ public class PasskeyApiTests : IntegrationTestBase
     {
         // Arrange, as one made by signing in through the identity provider
         SignedInUser user = await RegisterUserAsync();
+
         await using (FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken))
         {
             await context.Users.Where(x => x.Id == user.UserId)
@@ -85,6 +91,7 @@ public class PasskeyApiTests : IntegrationTestBase
         // Act
         IPasskeyService passkeys = ApiFor(user).Get<IPasskeyService>();
         IReadOnlyList<PasskeySummary>? listed = await passkeys.GetPasskeysAsync(CancellationToken);
+
         PasskeyChange? started = await passkeys.StartAddingAsync(
             new ConfirmPassword { Password = SignedInUser.DefaultPassword }, CancellationToken);
 
@@ -104,6 +111,7 @@ public class PasskeyApiTests : IntegrationTestBase
 
         // Act
         using HttpRequestMessage request = new(HttpMethod.Post, "/Account/PasskeyRequestOptions");
+
         HttpResponseMessage response =
             await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, CancellationToken);
 

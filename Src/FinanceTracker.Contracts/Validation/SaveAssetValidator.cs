@@ -14,6 +14,11 @@ namespace FinanceTracker.Contracts.Validation;
 public class SaveAssetValidator : AbstractValidator<SaveAsset>
 {
     /// <summary>
+    /// The months between reminders offered when the user turns one on.
+    /// </summary>
+    public const int DefaultRemindEveryMonths = 3;
+
+    /// <summary>
     /// The most months between reminders, matching the domain's.
     /// </summary>
     public const int MaxRemindEveryMonths = 24;

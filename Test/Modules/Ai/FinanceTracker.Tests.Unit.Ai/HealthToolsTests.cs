@@ -33,6 +33,7 @@ public class HealthToolsTests : AiToolTestBase
 
         // Assert
         JsonElement latest = health.GetProperty("months")[0];
+
         using (Assert.Multiple())
         {
             await Assert.That(health.GetProperty("runwayMonthsNow").GetDecimal()).IsEqualTo(2.5m);

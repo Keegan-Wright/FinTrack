@@ -37,6 +37,7 @@ internal static class RulePreviewer
         foreach (BankTransaction transaction in transactions.Where(x => draft.Reaches(x, places)))
         {
             RuleOutcome outcome = outcomeFor(transaction);
+
             if (LeftAlone(transaction, outcome))
             {
                 leftAlone++;
@@ -67,7 +68,9 @@ internal static class RulePreviewer
     {
         bool tagsKept = transaction.TagsSetByUser &&
                         (!transaction.RuleTags.ToHashSet().SetEquals(outcome.Tags) || outcome.Split is not null);
+
         bool noteKept = transaction.NoteSetByUser && outcome.Note is not null && transaction.Note != outcome.Note.Text;
+
         return tagsKept || noteKept;
     }
 

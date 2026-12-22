@@ -21,8 +21,8 @@ namespace FinanceTracker.BackgroundJobs;
 
 /// <summary>
 /// Syncs a set of connections, each as its owner, fills in their joint accounts whose shown copy has stopped syncing,
-/// updates each owner's balance snapshots for the day, applies their rules and matches their transfers. Tells those owners as the sync starts and once it has finished. Connections of
-/// a user an admin has locked are skipped.
+/// updates each owner's balance snapshots for the day, applies their rules and matches their transfers. Tells those
+/// owners as the sync starts and once it has finished. Connections of a user an admin has locked are skipped.
 /// </summary>
 public abstract class OpenBankingSyncJob
 {
@@ -67,12 +67,14 @@ public abstract class OpenBankingSyncJob
         DateTime startedAt = _timeProvider.UtcNow;
         DateOnly today = _timeProvider.Today;
 
-        var toSync = new List<(Guid Id, Guid UserId)>();
+        List<(Guid Id, Guid UserId)> toSync = new();
+
         await using (FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken))
         {
             // A user an admin has locked is left alone until they're unlocked, their data catches up then. A paused
             // connection is skipped, checked once loaded as it's encrypted
             await foreach (var connection in dbContext.BankConnections
+
                                .Where(connections)
                                .Where(x => !dbContext.Users.Any(u =>
                                    u.Id == x.UserId && u.LockoutEnd == FinanceTrackerUser.LockedByAdminUntil))
@@ -92,6 +94,7 @@ public abstract class OpenBankingSyncJob
 
         // Every owner's browsers show it syncing, whoever asked or if it's the schedule
         HashSet<Guid> owners = toSync.Select(static x => x.UserId).ToHashSet();
+
         foreach (Guid owner in owners)
         {
             await _syncNotifier.NotifyStartedAsync(owner);
@@ -102,6 +105,7 @@ public abstract class OpenBankingSyncJob
             // A span for each connection, so its bank calls and queries sit under it in the trace
             using Activity? connectionActivity =
                 FinTrackActivitySources.App.StartUserActivity("Sync connection", userId);
+
             using IDisposable? logScope = _logger.BeginUserScope(userId);
             connectionActivity?.SetTag(TelemetryTags.ConnectionId, connectionId.ToString());
             long connectionStartedAt = Stopwatch.GetTimestamp();
@@ -111,12 +115,15 @@ public abstract class OpenBankingSyncJob
                 // Each connection syncs in its own scope acting as its owner, so services resolve that user and
                 // nothing carries over from the previous connection
                 await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(userId);
+
                 IOpenBankingSyncService openBankingSyncService =
                     scope.ServiceProvider.GetRequiredService<IOpenBankingSyncService>();
 
                 await openBankingSyncService.SyncConnectionAsync(connectionId, SyncTypes.All, cancellationToken);
+
                 await scope.ServiceProvider.GetRequiredService<ISyncHealth>()
                     .RecordSucceededAsync(connectionId, cancellationToken);
+
                 _metrics.ConnectionSynced(Stopwatch.GetElapsedTime(connectionStartedAt), succeeded: true);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -176,6 +183,7 @@ public abstract class OpenBankingSyncJob
         }
 
         await RecordConnectionHealthAsync(performingBackgroundSyncActivity, cancellationToken);
+
         return owners;
     }
 
@@ -191,6 +199,7 @@ public abstract class OpenBankingSyncJob
         {
             await using FinanceTrackerContext dbContext =
                 await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
             await ConnectionHealthReport.RecordAsync(dbContext, _metrics, _timeProvider.UtcNow, cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -214,6 +223,7 @@ public abstract class OpenBankingSyncJob
         try
         {
             await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(userId);
+
             await scope.ServiceProvider.GetRequiredService<ISyncHealth>()
                 .RecordFailedAsync(connectionId, cancellationToken);
         }
@@ -232,6 +242,7 @@ public abstract class OpenBankingSyncJob
     {
         List<Guid> ownerIds = owners.ToList();
         await using FinanceTrackerContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+
         List<UserLink> links = await dbContext.UserLinks.AsNoTracking()
             .Where(x => x.Status == UserLinkStatus.Accepted &&
                         (ownerIds.Contains(x.UserId) || ownerIds.Contains(x.InviteeId)))
@@ -255,6 +266,7 @@ public abstract class OpenBankingSyncJob
         using Activity? notifyActivity = FinTrackActivitySources.App.StartUserActivity("Send sync notices", userId);
 
         await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(userId);
+
         foreach (ISyncNotices notices in scope.ServiceProvider.GetServices<ISyncNotices>())
         {
             using Activity? noticesActivity =
@@ -262,6 +274,7 @@ public abstract class OpenBankingSyncJob
 
             // Counted up by each notification raised, so a span that raised none says so
             noticesActivity?.SetTag(TelemetryTags.NotificationsRaised, 0);
+
             try
             {
                 await notices.NotifyAsync(cancellationToken);
@@ -286,6 +299,7 @@ public abstract class OpenBankingSyncJob
         where TService : notnull
     {
         using Activity? activity = FinTrackActivitySources.App.StartUserActivity(step, userId);
+
         try
         {
             await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(userId);

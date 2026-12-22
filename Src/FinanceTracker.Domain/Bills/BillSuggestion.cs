@@ -83,6 +83,7 @@ public sealed class BillSuggestion : AggregateRoot
     public bool IsFor(DetectedSubscription detected)
     {
         ArgumentNullException.ThrowIfNull(detected);
+
         return AccountId == detected.AccountId && Key == detected.Key;
     }
 
@@ -96,6 +97,7 @@ public sealed class BillSuggestion : AggregateRoot
     public void Refresh(DetectedSubscription detected)
     {
         ArgumentNullException.ThrowIfNull(detected);
+
         if (detected.AccountId != AccountId || detected.Key != Key)
         {
             throw new ArgumentException("A suggestion can only take in its own payments.", nameof(detected));
@@ -131,6 +133,7 @@ public sealed class BillSuggestion : AggregateRoot
 
         Bill bill = new(UserId, AccountId, Name, Name, Frequency, Amount, FirstPaidOn, BillSource.Detected);
         bill.Reschedule(Frequency, LastPaidOn);
+
         return bill;
     }
 }

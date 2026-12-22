@@ -111,6 +111,7 @@ public sealed class UserScenario : ScenarioBuilder
         user.EmailConfirmed = true;
 
         Scenario.UserMappings.Add(user.UserName!, user.Id);
+
         return PersistAsync(context => context.Users.Add(user));
     }
 
@@ -122,6 +123,7 @@ public sealed class UserScenario : ScenarioBuilder
     private Task<FinanceTrackerUser> LoadAsync(FinanceTrackerContext context, string username)
     {
         Guid userId = Scenario.UserMappings[username];
+
         return context.Users.SingleAsync(x => x.Id == userId, Scenario.CancellationToken);
     }
 }

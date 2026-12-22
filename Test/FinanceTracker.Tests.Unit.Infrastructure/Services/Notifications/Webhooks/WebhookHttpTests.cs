@@ -13,6 +13,7 @@ public class WebhookHttpTests
         // Act, Assert
         HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
             client.PostAsync("http://127.0.0.1:9/hook", new StringContent("{}")));
+
         await Assert.That(WebhookFailure.Describe(exception!)).IsEqualTo(WebhookAddresses.PrivateRefusal);
     }
 
@@ -25,6 +26,7 @@ public class WebhookHttpTests
         // Act, Assert, nothing listens on the discard port, so it can't be reached rather than refused
         HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
             client.PostAsync("http://127.0.0.1:9/hook", new StringContent("{}")));
+
         await Assert.That(WebhookFailure.Describe(exception!)).IsEqualTo("FinTrack couldn't reach the webhook.");
     }
 }

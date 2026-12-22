@@ -38,6 +38,7 @@ public static class SettleUpBook
 
         decimal balance = Balance(entries);
         SettlementDirection? settles = Settles(balance, linked);
+
         if (settles is not { } direction)
         {
             return [];
@@ -61,10 +62,12 @@ public static class SettleUpBook
     {
         decimal running = 0;
         DateOnly? since = null;
+
         foreach (SettleUpEntry entry in entries.OrderBy(static x => x.On))
         {
             decimal before = running;
             running += entry.Effect;
+
             if (since is null || Math.Sign(before) != Math.Sign(running))
             {
                 since = entry.On;
@@ -89,6 +92,7 @@ public static class SettleUpBook
         ArgumentNullException.ThrowIfNull(offers);
 
         decimal owed = Math.Abs(balance);
+
         return offers.FirstOrDefault(x => x.Amount == owed);
     }
 

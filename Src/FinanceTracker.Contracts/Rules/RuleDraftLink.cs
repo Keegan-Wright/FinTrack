@@ -42,6 +42,7 @@ public static class RuleDraftLink
         {
             byte[] json = Base64Url.DecodeFromChars(value);
             SaveRule? rule = JsonSerializer.Deserialize(json, ApiJsonContext.Default.SaveRule);
+
             return IsWhole(rule) ? rule : null;
         }
         catch (FormatException)
@@ -67,6 +68,7 @@ public static class RuleDraftLink
 
         bool conditionsWhole = rule.Conditions.TrueForAll(static x => x is { Value: not null });
         bool actionsWhole = rule.Actions.TrueForAll(static x => x is not null);
+
         return conditionsWhole && actionsWhole;
     }
 }

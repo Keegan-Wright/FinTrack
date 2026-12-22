@@ -29,6 +29,7 @@ public sealed class PlaceHistory
             }
 
             string key = KeyOf(payment.Description);
+
             if (!_firstPaid.TryGetValue(key, out (DateTime At, Guid Id) first) || IsBefore(payment, first))
             {
                 _firstPaid[key] = (payment.OccurredAt, payment.Id);
@@ -60,6 +61,7 @@ public sealed class PlaceHistory
     public string PlaceOf(BankTransaction payment)
     {
         ArgumentNullException.ThrowIfNull(payment);
+
         return _places.NameOf(payment.Description);
     }
 

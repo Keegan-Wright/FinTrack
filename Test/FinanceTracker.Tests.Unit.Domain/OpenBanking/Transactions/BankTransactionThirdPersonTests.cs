@@ -87,6 +87,7 @@ public class BankTransactionThirdPersonTests
         if (allowed)
         {
             await Assert.That(act).ThrowsNothing();
+
             return;
         }
 

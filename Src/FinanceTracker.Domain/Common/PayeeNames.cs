@@ -25,6 +25,7 @@ public static class PayeeNames
 
         string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         List<string> withoutReferences = words.Where(static x => !x.Any(char.IsDigit)).ToList();
+
         if (withoutReferences.Count > 0)
         {
             return Tidy(withoutReferences);
@@ -42,6 +43,7 @@ public static class PayeeNames
         ArgumentNullException.ThrowIfNull(name);
 
         StringBuilder builder = new(name.Length);
+
         foreach (char character in name)
         {
             if (char.IsLetter(character))
@@ -60,6 +62,7 @@ public static class PayeeNames
     private static string WithoutDigits(string word)
     {
         StringBuilder builder = new(word.Length);
+
         foreach (char character in word)
         {
             if (!char.IsDigit(character))

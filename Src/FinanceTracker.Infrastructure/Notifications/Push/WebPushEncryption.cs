@@ -71,6 +71,7 @@ public static class WebPushEncryption
     {
         using ECDiffieHellman serverKey = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         byte[] salt = RandomNumberGenerator.GetBytes(SaltLength);
+
         return Encrypt(plaintext, browserPublicKey, authSecret, serverKey, salt);
     }
 
@@ -87,6 +88,7 @@ public static class WebPushEncryption
         ReadOnlySpan<byte> authSecret, ECDiffieHellman serverKey, ReadOnlySpan<byte> salt)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(plaintext.Length, MostPlaintextBytes, nameof(plaintext));
+
         if (browserPublicKey.Length != PublicKeyLength || browserPublicKey[0] != 0x04)
         {
             throw new ArgumentException("The browser's key should be an uncompressed P-256 point.",
@@ -122,6 +124,7 @@ public static class WebPushEncryption
         CryptographicOperations.ZeroMemory(inputKey);
         CryptographicOperations.ZeroMemory(pseudorandomKey);
         CryptographicOperations.ZeroMemory(contentKey);
+
         return body;
     }
 
@@ -146,6 +149,7 @@ public static class WebPushEncryption
     private static byte[] UncompressedPublicKey(ECDiffieHellman key)
     {
         ECParameters parameters = key.ExportParameters(includePrivateParameters: false);
+
         return [0x04, .. parameters.Q.X!, .. parameters.Q.Y!];
     }
 

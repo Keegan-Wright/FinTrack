@@ -44,12 +44,14 @@ public sealed record OllamaSettings(Uri? Endpoint, int ContextLength)
     private static int ContextLengthFrom(IConfiguration configuration)
     {
         string? value = configuration[ContextLengthVariable];
+
         if (string.IsNullOrWhiteSpace(value))
         {
             return DefaultContextLength;
         }
 
         bool isNumber = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int contextLength);
+
         if (!isNumber || contextLength <= 0)
         {
             throw new InvalidOperationException($"{ContextLengthVariable} has to be a whole number above 0.");
@@ -66,12 +68,14 @@ public sealed record OllamaSettings(Uri? Endpoint, int ContextLength)
     private static Uri? EndpointFrom(IConfiguration configuration)
     {
         string? endpoint = configuration[EndpointVariable];
+
         if (string.IsNullOrWhiteSpace(endpoint))
         {
             return null;
         }
 
         bool isAddress = Uri.TryCreate($"{endpoint.Trim().TrimEnd('/')}/", UriKind.Absolute, out Uri? address);
+
         if (!isAddress || (address!.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
         {
             throw new InvalidOperationException(

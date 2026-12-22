@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Debts;
@@ -35,6 +34,7 @@ public sealed class DebtsApiClient : IDebtsService
     {
         using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Debts}/{id}", cancellationToken);
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<DebtDetail>(cancellationToken);
     }
 
@@ -43,7 +43,9 @@ public sealed class DebtsApiClient : IDebtsService
     {
         using HttpResponseMessage response = await _http.PostAsJsonAsync(ApiRoutes.Debts, debt, ApiJson.Options,
             cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.Debt, debt.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Debt>(cancellationToken);
     }
 
@@ -52,7 +54,9 @@ public sealed class DebtsApiClient : IDebtsService
     {
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/{id}", debt, ApiJson.Options, cancellationToken);
+
         await response.EnsureNameFreeAsync(NameTakenException.Debt, debt.Name, cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Debt>(cancellationToken);
     }
 
@@ -69,8 +73,10 @@ public sealed class DebtsApiClient : IDebtsService
     {
         string payment = monthlyPayment.ToString(CultureInfo.InvariantCulture);
         string oneOff = oneOffPayment.ToString(CultureInfo.InvariantCulture);
+
         using HttpResponseMessage response = await _http.GetAsync(
             $"{ApiRoutes.Debts}/{id}/forecast?monthlyPayment={payment}&oneOffPayment={oneOff}", cancellationToken);
+
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             throw new ArgumentOutOfRangeException(nameof(monthlyPayment), monthlyPayment,
@@ -78,6 +84,7 @@ public sealed class DebtsApiClient : IDebtsService
         }
 
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<DebtForecast>(cancellationToken);
     }
 
@@ -88,7 +95,9 @@ public sealed class DebtsApiClient : IDebtsService
         using HttpResponseMessage response =
             await _http.PutAsJsonAsync($"{ApiRoutes.Debts}/payments/{transactionId}", payment, ApiJson.Options,
                 cancellationToken);
+
         await response.EnsureFoundAsync(cancellationToken);
+
         return await response.ReadRequiredJsonAsync<Transaction>(cancellationToken);
     }
 }

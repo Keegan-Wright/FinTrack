@@ -25,6 +25,7 @@ public class PlaceApiTests : IntegrationTestBase
 
         // Assert
         PlaceSummary shop = report.Places.Single(static x => x.Name == "Corner Shop");
+
         using (Assert.Multiple())
         {
             await Assert.That(shop.Visits).IsEqualTo(2);
@@ -47,7 +48,9 @@ public class PlaceApiTests : IntegrationTestBase
         // Assert
         PlacesReport report = await api.Get<IReportService>().GetPlacesAsync(new FilterTransactions(),
             CancellationToken);
+
         KnownPlaces known = await places.GetKnownPlacesAsync(CancellationToken);
+
         using (Assert.Multiple())
         {
             await Assert.That(report.Places.Single().Visits).IsEqualTo(3);
@@ -88,6 +91,7 @@ public class PlaceApiTests : IntegrationTestBase
     private async Task<SignedInUser> SeedAsync()
     {
         SignedInUser user = await RegisterUserAsync();
+
         await Scenario.Do(s => s.BankConnectionScenario.WithConnection("bank", user.Username))
             .Do(s => s.BankAccountScenario.WithAccount("current", "bank", static (userId, connectionId) =>
                 new BankAccount(userId, connectionId, "current-1", "TRANSACTION", "Current", "GBP")))
@@ -96,6 +100,7 @@ public class PlaceApiTests : IntegrationTestBase
             .Do(s => s.TransactionScenario.WithTransaction("shop-2", "current",
                 Details("CONTACTLESS CORNER SHOP GB", -4m)))
             .Do(s => s.TransactionScenario.WithTransaction("cafe", "current", Details("SQ *BEAN CAFE", -3m)));
+
         return user;
     }
 
@@ -103,6 +108,7 @@ public class PlaceApiTests : IntegrationTestBase
     {
         DateTime now = DateTime.UtcNow;
         DateTime lastMonth = new DateTime(now.Year, now.Month, 10, 12, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+
         return new TransactionDetails($"tx-{Guid.NewGuid():N}", description, TransactionType.Debit, "PURCHASE", amount,
             "GBP", lastMonth, false, [], TransactionMetadata.None, false);
     }

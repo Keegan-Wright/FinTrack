@@ -40,6 +40,7 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
@@ -48,9 +49,12 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
 
         List<(Guid Yours, Guid Theirs)> pairs =
             request.Accounts.Select(static x => (x.YourAccountId, x.TheirAccountId)).ToList();
+
         List<JointAccount> merged = await JointAccounts.MergeAsync(context, link, UserId, pairs,
             _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
+
         foreach (JointAccount joint in merged)
         {
             Logger.LogChanged(UserId, "merged", "joint account", joint.Id);
@@ -58,10 +62,12 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
 
         // Once for all of them, it matches everything both of them have
         await _sharingEffects.RematchTransfersAsync(context, link, cancellationToken);
+
         await _sharingEffects.RerunRulesAsync(await SharingEffects.CopiesOfAsync(context, merged, cancellationToken),
             cancellationToken);
 
         string name = await MergedNamesAsync(context, merged, cancellationToken);
+
         await _sharingEffects.NotifyOtherAsync(context, link, $"joint-account:{merged[0].Id}:merged",
             person => $"{person} merged {name}",
             "You'd both connected them, so each is counted once now. You each see and tag the same copy, and yours " +
@@ -79,16 +85,20 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
 
         DomainLink link = await SharingLinks.AcceptedLinkAsync(context, UserId, linkId, cancellationToken)
                           ?? throw new NotFoundException($"No accepted link {linkId} was found.");
+
         JointAccount joint = await context.JointAccounts
                                  .SingleOrDefaultAsync(x => x.Id == jointAccountId && x.LinkId == link.Id,
                                      cancellationToken)
                              ?? throw new NotFoundException($"No joint account {jointAccountId} was found.");
 
         string name = await AccountNameAsync(context, joint.ShownAccountId, cancellationToken);
+
         List<(Guid OwnerId, Guid AccountId)> copies =
             await SharingEffects.CopiesOfAsync(context, [joint], cancellationToken);
+
         await JointAccounts.SplitAsync(context, link, joint, _timeProvider.GetUtcNow().UtcDateTime,
             cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "split", "joint account", joint.Id);
 
@@ -110,12 +120,14 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
     {
         List<JointAccount> joints = await context.JointAccounts.Where(x => x.LinkId == link.Id)
             .ToListAsync(cancellationToken);
+
         if (joints.Count == 0)
         {
             return false;
         }
 
         DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
+
         foreach (JointAccount joint in joints)
         {
             await JointAccounts.SplitAsync(context, link, joint, now, cancellationToken);
@@ -139,6 +151,7 @@ public sealed class SharingJointAccounts : ServiceBase<SharingService>, ISharing
         }
 
         string name = await AccountNameAsync(context, merged[0].ShownAccountId, cancellationToken);
+
         return $"your joint account {name}";
     }
 

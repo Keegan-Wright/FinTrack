@@ -92,6 +92,7 @@ public sealed class ChatEntry
     public static ChatEntry From(AiExchange exchange)
     {
         ChatEntry entry = new() { Question = exchange.Question, AskedAt = exchange.AskedAt };
+
         if (exchange.Answer is { } answer)
         {
             entry._text.Append(answer.Text);

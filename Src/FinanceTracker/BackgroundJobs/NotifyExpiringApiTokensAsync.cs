@@ -44,6 +44,7 @@ public class NotifyExpiringApiTokensAsync : IJob
                 FinTrackActivitySources.App.StartUserActivity("Send API token notices", owner);
 
             using IDisposable? logScope = _logger.BeginUserScope(owner);
+
             try
             {
                 await using AsyncServiceScope scope = _serviceScopeFactory.CreateUserScope(owner);

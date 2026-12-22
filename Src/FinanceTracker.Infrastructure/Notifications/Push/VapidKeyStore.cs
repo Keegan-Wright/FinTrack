@@ -35,9 +35,11 @@ public sealed class VapidKeyStore : IVapidKeyStore, IDisposable
         }
 
         await _loading.WaitAsync(cancellationToken);
+
         try
         {
             _keys ??= await LoadOrCreateAsync(cancellationToken);
+
             return _keys;
         }
         finally
@@ -58,8 +60,10 @@ public sealed class VapidKeyStore : IVapidKeyStore, IDisposable
         }
 
         VapidKeys created = VapidKeys.Create();
+
         await using FinanceTrackerContext context =
             await _financeTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         context.VapidKeys.Add(new StoredVapidKeys
         {
             PublicKey = Base64Url.EncodeToString(created.PublicKey),
@@ -70,6 +74,7 @@ public sealed class VapidKeyStore : IVapidKeyStore, IDisposable
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+
             return created;
         }
         catch (DbUpdateException)
@@ -88,8 +93,10 @@ public sealed class VapidKeyStore : IVapidKeyStore, IDisposable
     {
         await using FinanceTrackerContext context =
             await _financeTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
         StoredVapidKeys? stored = await context.VapidKeys.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == StoredVapidKeys.OnlyId, cancellationToken);
+
         if (stored is null)
         {
             return null;

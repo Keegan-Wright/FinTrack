@@ -60,6 +60,7 @@ public class ErrorRetryTests
         IExceptionHandlerPathFeature failed = Substitute.For<IExceptionHandlerPathFeature>();
         failed.Path.Returns(path);
         context.Features.Set(failed);
+
         return context;
     }
 }

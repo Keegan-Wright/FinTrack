@@ -20,6 +20,7 @@ public sealed class LookupTools(ITransactionsService transactionsService)
     public async Task<List<string>> ListTagsAsync(CancellationToken cancellationToken)
     {
         List<string> tags = [];
+
         await foreach (TransactionTagFilter tag in transactionsService
             .GetTagsForTransactionFiltersAsync(cancellationToken))
         {

@@ -44,6 +44,7 @@ public class PurchaseDatesTests : InfrastructureTestBase
         Transaction changed = await Transactions().ChangePurchaseDatesAsync(Scenario.TransactionMappings["kettle"],
             new ChangePurchaseDates { ReturnBy = BoughtOn.AddDays(30), WarrantyUntil = BoughtOn.AddYears(2) },
             CancellationToken);
+
         Transaction read = await Transactions().GetAllTransactionsAsync(new FilterTransactions(), CancellationToken)
             .SingleAsync(x => x.TransactionId == changed.TransactionId, CancellationToken);
 

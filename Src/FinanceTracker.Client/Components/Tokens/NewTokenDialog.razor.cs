@@ -31,6 +31,7 @@ public partial class NewTokenDialog
         try
         {
             AiStatus status = await AiStatusState.GetAsync();
+
             if (status.McpEnabled)
             {
                 UseOptions = [new(ForApps, "Apps and scripts"), new(ForAiClients, "AI clients (MCP)")];

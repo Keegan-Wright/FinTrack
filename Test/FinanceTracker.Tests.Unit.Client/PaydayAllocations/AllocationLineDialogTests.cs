@@ -25,8 +25,10 @@ public class AllocationLineDialogTests : ComponentTestBase
         // Arrange
         Guid holidayId = Guid.NewGuid();
         PaydayAllocationChoices choices = YourPaydayAllocations.Choices();
+
         choices.SavingsGoals.Add(new PaydayAllocationChoice
             { Id = holidayId, Name = "Holiday", AccountId = YourPaydayAllocations.SaverId });
+
         await OpenAsync(null, choices);
         await ChooseAsync("What it's for", "Savings goal");
         await ChooseAsync("Savings goal", "Holiday");
@@ -37,6 +39,7 @@ public class AllocationLineDialogTests : ComponentTestBase
 
         // Assert
         PaydayAllocationLine line = (PaydayAllocationLine)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(line.Kind).IsEqualTo(AllocationLineKind.SavingsGoal);
@@ -85,6 +88,7 @@ public class AllocationLineDialogTests : ComponentTestBase
 
         // Assert
         PaydayAllocationLine line = (PaydayAllocationLine)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(line.Kind).IsEqualTo(AllocationLineKind.Elsewhere);
@@ -120,9 +124,11 @@ public class AllocationLineDialogTests : ComponentTestBase
         // Assert, and says where it went
         IReadOnlyList<string> offered = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Select(static x => x.TextContent.Trim()).ToList();
+
         using (Assert.Multiple())
         {
             await Assert.That(offered).IsEquivalentTo(["Holiday saver"]);
+
             await Assert.That(_dialogs.Markup)
                 .Contains("To keep it in Current account, choose Stays in Current account");
         }
@@ -143,6 +149,7 @@ public class AllocationLineDialogTests : ComponentTestBase
 
         // Assert
         PaydayAllocationLine line = (PaydayAllocationLine)result!.Data!;
+
         using (Assert.Multiple())
         {
             await Assert.That(line.Id).IsEqualTo(YourPaydayAllocations.FoodLineId);
@@ -175,8 +182,10 @@ public class AllocationLineDialogTests : ComponentTestBase
     private async Task ChooseAsync(string label, string item)
     {
         await OpenSelectAsync(label);
+
         IElement option = _popovers.WaitForElements(".mud-popover-open .mud-list-item")
             .Single(x => x.TextContent.Trim() == item);
+
         await option.ClickAsync(new MouseEventArgs());
     }
 

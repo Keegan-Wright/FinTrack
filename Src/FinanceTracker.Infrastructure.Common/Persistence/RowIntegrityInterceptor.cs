@@ -17,6 +17,7 @@ internal sealed class RowIntegrityInterceptor : SaveChangesInterceptor
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         Tag(eventData.Context);
+
         return result;
     }
 
@@ -24,6 +25,7 @@ internal sealed class RowIntegrityInterceptor : SaveChangesInterceptor
         InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         Tag(eventData.Context);
+
         return ValueTask.FromResult(result);
     }
 
@@ -40,13 +42,15 @@ internal sealed class RowIntegrityInterceptor : SaveChangesInterceptor
 
         foreach (EntityEntry entry in context.ChangeTracker.Entries())
         {
-            if (entry.State is not (EntityState.Added or EntityState.Modified) || !RowIntegrity.IsTagged(entry.Metadata))
+            if (entry.State is not (EntityState.Added or EntityState.Modified) ||
+                !RowIntegrity.IsTagged(entry.Metadata))
             {
                 continue;
             }
 
             byte[] content = RowIntegrity.Content(entry.Metadata, property => entry.Property(property).CurrentValue,
                 entry.Entity);
+
             try
             {
                 entry.Property(RowIntegrity.TagProperty).CurrentValue =

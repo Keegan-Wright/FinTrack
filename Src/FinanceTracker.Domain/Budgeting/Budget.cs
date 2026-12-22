@@ -169,6 +169,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         ArgumentNullException.ThrowIfNull(accountChoices);
 
         List<Guid> tags = tagIds.Distinct().ToList();
+
         if (tags.Exists(x => !tagChoices.Contains(x)))
         {
             throw new DomainRuleException(
@@ -176,6 +177,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         }
 
         List<Guid> accounts = accountIds.Distinct().ToList();
+
         if (accounts.Exists(x => !accountChoices.Contains(x)))
         {
             throw new DomainRuleException(
@@ -195,6 +197,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
 
         List<Guid> tags = tagIds.Distinct().ToList();
         List<Guid> accounts = accountIds.Distinct().ToList();
+
         if (tags.Count == 0 && accounts.Count == 0)
         {
             throw new ArgumentException("A budget needs at least one tag or account.", nameof(tagIds));
@@ -282,6 +285,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public bool ChangeLimit(decimal amount, BudgetMonth from)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
+
         if (IsOneOff)
         {
             throw new DomainRuleException("A one-off budget has one total, not a monthly limit.");
@@ -295,6 +299,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         _limits.RemoveAll(x => x.Month >= from);
         _limits.Add(new BudgetLimit(from.FirstDay, amount));
         _limits.Sort(static (left, right) => left.From.CompareTo(right.From));
+
         return true;
     }
 
@@ -306,6 +311,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public void ChangeOneOff(OneOffBudgetDetails oneOff)
     {
         ArgumentNullException.ThrowIfNull(oneOff);
+
         if (!IsOneOff)
         {
             throw new DomainRuleException("A monthly budget can't become a one-off.");
@@ -324,6 +330,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public void LinkSavingsGoal(SavingsGoal goal, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(goal);
+
         if (!IsOneOff)
         {
             throw new DomainRuleException("Only a one-off budget can be saved up for in a goal.");
@@ -335,6 +342,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
         }
 
         SavingsGoalId = goal.Id;
+
         if (today < OneOff.StartsOn)
         {
             goal.SetTarget(OneOff.Total, OneOff.StartsOn.ToDateTime(TimeOnly.MinValue));
@@ -360,11 +368,12 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public decimal? LimitFor(BudgetMonth month)
     {
         BudgetLimit? limit = _limits.LastOrDefault(x => x.Month <= month);
+
         return limit?.Amount;
     }
 
     /// <summary>
-    /// Whether <paramref name="transaction"/> counts towards it: on one of its accounts, or any when it has none, and
+    /// Whether <paramref name="transaction"/> counts towards it. On one of its accounts, or any when it has none, and
     /// carrying one of its tags, or any spending when it has none. Transfers don't count, see
     /// <see cref="BankTransaction.CountsAsIncomeOrSpending"/>, unless it <see cref="CountsTransfersOut"/>.
     /// </summary>
@@ -372,13 +381,14 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public bool Covers(BankTransaction transaction)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return Covers(transaction, transaction.AccountId);
     }
 
     /// <summary>
     /// <see cref="Covers(BankTransaction)"/>, with <paramref name="transaction"/> counting as on
-    /// <paramref name="countsOnAccountId"/>. A merged joint account's shown copy, when it's on the hidden copy and fills
-    /// a gap in the shown one, see <see cref="Sharing.JointAccount"/>.
+    /// <paramref name="countsOnAccountId"/>. A merged joint account's shown copy, when it's on the hidden copy and
+    /// fills a gap in the shown one, see <see cref="Sharing.JointAccount"/>.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
     /// <param name="countsOnAccountId">The account it counts as being on.</param>
@@ -423,6 +433,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
 
         // Moved to a household member, or marked by a rule, with no account to say where it went
         Guid? partnerAccountId = transaction.Transfer?.PartnerAccountId;
+
         if (partnerAccountId is null)
         {
             return true;
@@ -440,6 +451,7 @@ public sealed class Budget : AggregateRoot, IBelongsToHouseholdMember
     public decimal AmountOf(BankTransaction transaction)
     {
         ArgumentNullException.ThrowIfNull(transaction);
+
         return AmountOf(transaction, transaction.AccountId);
     }
 

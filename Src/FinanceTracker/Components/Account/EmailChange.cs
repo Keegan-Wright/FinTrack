@@ -61,6 +61,7 @@ public sealed class EmailChange : IEmailChange
         }
 
         string code = await _userManager.GenerateChangeEmailTokenAsync(user, email);
+
         Uri link = _accountUrls.Create(PagePath, new Dictionary<string, string?>
         {
             ["userId"] = user.Id.ToString(),
@@ -69,6 +70,7 @@ public sealed class EmailChange : IEmailChange
         });
 
         await _mailSender.SendAsync(await _accountEmails.ChangeEmailAsync(email, link), cancellationToken);
+
         return new EmailChangeLinkSent();
     }
 
