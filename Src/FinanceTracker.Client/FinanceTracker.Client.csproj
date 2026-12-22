@@ -53,6 +53,10 @@
     <ProjectReference Include="..\Modules\Ai\FinanceTracker.Ai.Client\FinanceTracker.Ai.Client.csproj"/>
     <ProjectReference Include="..\Modules\Ai\FinanceTracker.Ai.Contracts\FinanceTracker.Ai.Contracts.csproj"/>
   </ItemGroup>
+  <ItemGroup Condition="'$(FinTrackAi)' == 'true' and '$(FinTrackWasmAot)' != 'true'">
+    <BlazorWebAssemblyLazyLoad Include="FinanceTracker.Ai.Client.wasm"/>
+    <BlazorWebAssemblyLazyLoad Include="Markdig.wasm"/>
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\FinanceTracker.Client.Common\FinanceTracker.Client.Common.csproj"/>

@@ -1,5 +1,6 @@
-/* Blazor's error bar, see App.razor. Hidden until Blazor shows it, which sets display: block */
-.ft-error-bar {
+/* Blazor's error bar, see App.razor. Hidden until Blazor shows it, which sets display: block. Under its id, as
+   MudBlazor styles #blazor-error-ui itself, a red bar with an underlined link, which a class alone doesn't outrank */
+#blazor-error-ui.ft-error-bar {
     display: none;
     position: fixed;
     inset: auto 0 0 0;
@@ -26,30 +27,31 @@
     flex: 1 1 16rem;
 }
 
-.ft-error-bar__reload,
-.ft-error-bar__dismiss {
+#blazor-error-ui .ft-error-bar__reload,
+#blazor-error-ui .ft-error-bar__dismiss {
     min-height: 36px;
     border: 0;
     border-radius: var(--mud-default-borderradius, 4px);
     font: inherit;
     font-weight: 500;
+    text-decoration: none;
     cursor: pointer;
 }
 
-.ft-error-bar__reload {
+#blazor-error-ui .ft-error-bar__reload {
     padding: 0 16px;
     background: var(--mud-palette-primary, ButtonFace);
     color: var(--mud-palette-primary-text, ButtonText);
 }
 
-.ft-error-bar__dismiss {
+#blazor-error-ui .ft-error-bar__dismiss {
     min-width: 36px;
     background: none;
     color: inherit;
 }
 
-.ft-error-bar__reload:focus-visible,
-.ft-error-bar__dismiss:focus-visible {
+#blazor-error-ui .ft-error-bar__reload:focus-visible,
+#blazor-error-ui .ft-error-bar__dismiss:focus-visible {
     outline: 2px solid var(--mud-palette-primary, Highlight);
     outline-offset: 2px;
 }
