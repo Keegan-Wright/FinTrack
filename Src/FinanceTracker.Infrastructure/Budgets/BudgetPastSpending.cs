@@ -46,9 +46,8 @@ internal static class BudgetPastSpending
 
     /// <summary>
     /// What each of <paramref name="carrying"/> spent in every finished month, see <see cref="LastFinished"/>, by
-    /// budget, then month. Cached for the user, against the data versions of everyone it comes from, see
-    /// <see cref="BudgetTransactions.DataOwnersAsync"/>, and today's period, so it's worked out again once a period
-    /// ends.
+    /// budget, then month. Cached for the user, against the data versions of everyone whose data can reach them, see
+    /// <see cref="UserCircles"/>, and today's period, so it's worked out again once a period ends.
     /// </summary>
     /// <param name="context">The context to work through.</param>
     /// <param name="cache">The cache.</param>
@@ -72,8 +71,7 @@ internal static class BudgetPastSpending
         PayPeriod current = workings.Calendar.Containing(workings.Today);
         BudgetMonth lastFinished = LastFinished(workings);
 
-        HashSet<Guid> dataOwners = await BudgetTransactions.DataOwnersAsync(context, userId, budgets, views,
-            cancellationToken);
+        HashSet<Guid> dataOwners = await UserCircles.ForAsync(context, userId, cancellationToken);
 
         // Today's period in the name, so a new period, or a pay day moving it, starts afresh
         string name = string.Create(CultureInfo.InvariantCulture, $"{NamePrefix}.{current.Start:yyyyMMdd}");

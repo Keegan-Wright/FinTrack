@@ -244,43 +244,6 @@ internal static class BudgetTransactions
     }
 
     /// <summary>
-    /// Everyone whose data what <paramref name="userId"/>'s budgets spent comes from. Themselves, whoever owns a
-    /// budget they see, and for each view in <paramref name="views"/> its owner, whoever shares an account in it and
-    /// whoever owns a joint account's hidden copy that fills in for one of them.
-    /// </summary>
-    /// <param name="context">The context to work through.</param>
-    /// <param name="userId">The user looking.</param>
-    /// <param name="budgets">The budgets they see.</param>
-    /// <param name="views">What each budget owner sees, from <see cref="ViewsAsync"/>.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    internal static async Task<HashSet<Guid>> DataOwnersAsync(FinanceTrackerContext context, Guid userId,
-        IEnumerable<VisibleItem<DomainBudget>> budgets, IReadOnlyDictionary<Guid, AccountsInView> views,
-        CancellationToken cancellationToken)
-    {
-        HashSet<Guid> owners = [userId, .. budgets.Select(static x => x.Item.UserId)];
-        List<Guid> fillingAccountIds = [];
-
-        foreach (AccountsInView view in views.Values)
-        {
-            owners.Add(view.UserId);
-            owners.UnionWith(view.SharedOwnerIds);
-            fillingAccountIds.AddRange(view.FillingAccountIds);
-        }
-
-        if (fillingAccountIds.Count > 0)
-        {
-            List<Guid> fillingOwners = await context.BankAccounts.AsNoTracking()
-                .Where(x => fillingAccountIds.Contains(x.Id))
-                .Select(static x => x.UserId)
-                .ToListAsync(cancellationToken);
-
-            owners.UnionWith(fillingOwners);
-        }
-
-        return owners;
-    }
-
-    /// <summary>
     /// Whether <paramref name="budget"/> counts only its owner's own transactions, their own tag budget, unshared.
     /// </summary>
     /// <param name="budget">The budget.</param>
