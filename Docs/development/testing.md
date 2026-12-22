@@ -48,6 +48,22 @@ dotnet test --project Test/FinanceTracker.Tests.Integration --no-build -- --tree
 
 `AiModuleBuildTests` checks the plain build has none of the module and the AI build has all of it.
 
+## Before you push
+
+```sh
+Scripts/check.sh                  # both builds and their unit tests
+Scripts/check.sh --integration    # the integration and browser tests too, needs Docker
+Scripts/check.sh --only plain     # one build, plain or ai
+```
+
+This runs what CI runs on a pull request. Both builds in Release, the core's unit tests on the plain build, and the
+AI module's tests on the AI build. Code behind `#if FINTRACK_AI` or its `#else` only compiles in one of the two
+builds, so a change can pass one and fail the other.
+
+It sets `FinTrackAi` on every command, so a `FinTrack.local.props` that turns the AI module on doesn't hide the
+plain build. Each step's output goes to `TestResults/check`, and a failed step shows the end of its log. The published
+image tests are left to CI.
+
 ## Coverage
 
 ```sh
