@@ -1,0 +1,95 @@
+@* The accounts or tags on the Reports page, each with its money in and out, beside the one chosen drilled into. The
+   page keeps which is chosen, so a refresh can choose it again *@
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" lg="4">
+        <Section Title="@Title" Class="h-100">
+            <div class="ft-list ft-list--scroll">
+                @foreach (ReportNode subject in Subjects)
+                {
+                    bool selected = ReferenceEquals(subject, Selected);
+                    if (subject.TotalTransactions == 0)
+                    {
+                        <div class="ft-list__row">
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2"
+                                         Class="text-truncate mud-text-secondary">@subject.Title</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Nothing matching
+                                    these filters
+                                </MudText>
+                            </div>
+                        </div>
+                        continue;
+                    }
+
+                    <div
+                        class="@(selected ? "ft-list__row ft-list__row--link ft-list__row--selected"
+                                          : "ft-list__row ft-list__row--link")"
+                        role="button" tabindex="0" aria-pressed="@(selected ? "true" : "false")"
+                        @onclick="@(() => SelectedChanged.InvokeAsync(subject))"
+                        @onkeyup="@(e => OnSubjectKeyUp(e, subject))">
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2" Class="text-truncate">@subject.Title</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @($"{subject.TotalTransactions:n0} " +
+                                  (subject.TotalTransactions == 1 ? "transaction" : "transactions"))
+                            </MudText>
+                        </div>
+                        <div class="ft-list__end">
+                            <MoneyText Value="@subject.Net" Signed="true" Typo="Typo.body1"/>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary ft-money">
+                                @CurrencyFormatter.Format(subject.TotalIn) in
+                                · @CurrencyFormatter.Format(Math.Abs(subject.TotalOut)) out
+                            </MudText>
+                        </div>
+                    </div>
+                }
+            </div>
+        </Section>
+    </MudItem>
+    <MudItem xs="12" lg="8">
+        @if (Selected is not null)
+        {
+            <ReportDrilldown Root="@Selected"/>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+
+    /// <summary>
+    /// The list's title, accounts or tags.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    /// <summary>
+    /// The accounts or tags, those with transactions first.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReportNode> Subjects { get; set; } = [];
+
+    /// <summary>
+    /// The account or tag drilled into, null for none.
+    /// </summary>
+    [Parameter]
+    public ReportNode? Selected { get; set; }
+
+    /// <summary>
+    /// Called with the account or tag the user chooses.
+    /// </summary>
+    [Parameter]
+    public EventCallback<ReportNode?> SelectedChanged { get; set; }
+
+    /// <summary>
+    /// Opens an account or tag with Enter or Space.
+    /// </summary>
+    /// <param name="e">The key.</param>
+    /// <param name="subject">The account or tag.</param>
+    private async Task OnSubjectKeyUp(KeyboardEventArgs e, ReportNode subject)
+    {
+        if (e.Key is "Enter" or " ")
+            await SelectedChanged.InvokeAsync(subject);
+    }
+
+}

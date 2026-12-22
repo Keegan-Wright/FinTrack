@@ -59,7 +59,10 @@
                         </MudText>
                     }
                     @LineList(editable: false)
-                    @Footer
+                    @if (Allocation.Payday is { } suggestedPayday)
+                    {
+                        <AllocationFooter Payday="@suggestedPayday"/>
+                    }
                 </ChildContent>
             </Section>
         }
@@ -104,7 +107,10 @@
                         </MudText>
                     }
                     @LineList(editable: true)
-                    @Footer
+                    @if (Allocation.Payday is { } workedOut)
+                    {
+                        <AllocationFooter Payday="@workedOut"/>
+                    }
                 </ChildContent>
             </Section>
         }
@@ -179,8 +185,10 @@
                 int at = index;
                 PaydayAllocationLine line = Allocation.Lines[at];
                 AllocatedPaydayLine? allocated = Allocation.Payday?.Lines.Find(x => x.LineId == line.Id);
+                string destination = AllocationLineNames.DestinationOf(line, allocated, Allocation, Choices);
                 <AllocationLineRow @key="@($"{at}-{line.Id}")" Number="@(at + 1)" Line="@line" Allocated="@allocated"
-                                   Name="@NameOf(line, allocated)" Destination="@DestinationOf(line, allocated)"
+                                   Name="@AllocationLineNames.NameOf(line, allocated, Choices)"
+                                   Destination="@destination"
                                    Editable="@editable" IsFirst="@(at == 0)"
                                    IsLast="@(at == Allocation.Lines.Count - 1)"
                                    OnUp="@(() => MoveAsync(at, -1))" OnDown="@(() => MoveAsync(at, 1))"
@@ -191,112 +199,6 @@
             }
         </div>
     };
-
-    /// <summary>
-    /// What's left to assign, or how short the money is of what the lines ask.
-    /// </summary>
-    private RenderFragment Footer => __builder =>
-    {
-        if (Allocation?.Payday is not { } payday)
-        {
-            return;
-        }
-
-        if (payday.ShortBy > 0)
-        {
-            <div class="ft-list__line ft-allocation-footer">
-                <MudText Typo="Typo.body2">Short of what the lines ask</MudText>
-                <MoneyText Value="@payday.ShortBy" Color="Color.Warning"/>
-            </div>
-        }
-        else if (payday.Left > 0)
-        {
-            <div class="ft-list__line ft-allocation-footer">
-                <MudText Typo="Typo.body2">Left to assign</MudText>
-                <MoneyText Value="@payday.Left"/>
-            </div>
-        }
-    };
-
-    /// <summary>
-    /// What a line is called. That's its budget's, goal's or debt's name, its own, or what its kind is called.
-    /// </summary>
-    /// <param name="line">The line.</param>
-    /// <param name="allocated">The line worked out, null when there's nothing to work it out for yet.</param>
-    private string NameOf(PaydayAllocationLine line, AllocatedPaydayLine? allocated)
-    {
-        if (allocated?.Name is { Length: > 0 } worked)
-        {
-            return worked;
-        }
-
-        if (line.Name is { Length: > 0 } own)
-        {
-            return own;
-        }
-
-        if (ChoiceName(line) is { } chosen)
-        {
-            return chosen;
-        }
-
-        return PaydayAllocationText.UnnamedLine(line.Kind);
-    }
-
-    /// <summary>
-    /// The name of a line's budget, goal or debt from those the user can choose, null when it has none or it's gone.
-    /// </summary>
-    /// <param name="line">The line.</param>
-    private string? ChoiceName(PaydayAllocationLine line)
-    {
-        if (Choices is null || line.TargetId is not { } targetId)
-        {
-            return null;
-        }
-
-        List<PaydayAllocationChoice> choices = line.Kind switch
-        {
-            AllocationLineKind.Budget => Choices.Budgets,
-            AllocationLineKind.SavingsGoal => Choices.SavingsGoals,
-            AllocationLineKind.Debt => Choices.Debts,
-            _ => []
-        };
-
-        return choices.Find(x => x.Id == targetId)?.Name;
-    }
-
-    /// <summary>
-    /// Where a line's money goes, e.g. <c>To Holiday saver</c>, and the asset it goes into for one tied to an asset.
-    /// </summary>
-    /// <param name="line">The line.</param>
-    /// <param name="allocated">The line worked out, null when there's nothing to work it out for yet.</param>
-    private string DestinationOf(PaydayAllocationLine line, AllocatedPaydayLine? allocated)
-    {
-        string? accountName = allocated?.DestinationAccountName;
-
-        if (accountName is null && line.DestinationAccountId is { } accountId)
-        {
-            accountName = Choices?.Accounts.Find(x => x.Id == accountId)?.Name;
-        }
-
-        string arrivesIn = "the account it arrives in";
-
-        if (Allocation is { AccountName.Length: > 0 })
-        {
-            arrivesIn = Allocation.AccountName;
-        }
-
-        string destination = PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
-
-        if (line.Kind != AllocationLineKind.Elsewhere || line.TargetId is not { } assetId)
-        {
-            return destination;
-        }
-
-        string? assetName = Choices?.Assets.Find(x => x.Id == assetId)?.Name;
-
-        return $"{destination} · {PaydayAllocationText.IntoAsset(assetName)}";
-    }
 
     /// <summary>
     /// Takes up the suggested allocation, asking which account the money arrives in when that isn't known.
@@ -424,7 +326,7 @@
 
         PaydayAllocationLine line = Allocation.Lines[index];
         AllocatedPaydayLine? allocated = Allocation.Payday?.Lines.Find(x => x.LineId == line.Id);
-        string name = NameOf(line, allocated);
+        string name = AllocationLineNames.NameOf(line, allocated, Choices);
 
         bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {name}?",
             "Only the line goes, your budgets, goals, debts and accounts stay as they are.", yesText: "Remove",
@@ -482,7 +384,7 @@
     {
         DialogParameters<PaydayLineAmountDialog> parameters = new()
         {
-            { x => x.Name, NameOf(line, allocated) },
+            { x => x.Name, AllocationLineNames.NameOf(line, allocated, Choices) },
             { x => x.Given, allocated.Given }
         };
 

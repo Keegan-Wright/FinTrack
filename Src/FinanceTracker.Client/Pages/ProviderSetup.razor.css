@@ -9,31 +9,3 @@
     flex: 1 1 200px;
     margin-top: 0;
 }
-
-.provider-setup__authorisation {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-}
-
-.provider-setup__adding {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 12px;
-    margin-bottom: 12px;
-}
-
-.provider-setup__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-}
-
-.provider-setup__sync {
-    margin-left: -6px;
-}

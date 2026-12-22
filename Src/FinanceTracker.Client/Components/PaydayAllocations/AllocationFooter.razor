@@ -1,0 +1,27 @@
+@* Under a payday allocation's lines, what's left to assign, or how short the money is of what the lines ask *@
+@using FinanceTracker.Contracts.PaydayAllocations
+
+@if (Payday.ShortBy > 0)
+{
+    <div class="ft-list__line allocation-footer">
+        <MudText Typo="Typo.body2">Short of what the lines ask</MudText>
+        <MoneyText Value="@Payday.ShortBy" Color="Color.Warning"/>
+    </div>
+}
+else if (Payday.Left > 0)
+{
+    <div class="ft-list__line allocation-footer">
+        <MudText Typo="Typo.body2">Left to assign</MudText>
+        <MoneyText Value="@Payday.Left"/>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// This payday's money, worked out over the lines.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public required AllocatedPayday Payday { get; set; }
+
+}

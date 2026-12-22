@@ -1,0 +1,406 @@
+@* The user's connected banks, with when each one's consent ends, renewing it, pausing syncs and removing a bank.
+   With more than one aggregator set up, each consent says which it goes through, and a bank can be authorised
+   through another as well, which the page's bank chooser carries on with *@
+@using System.Globalization
+@using FinanceTracker.Contracts.OpenBanking
+@implements IDisposable
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject IOpenBankingService OpenBankingService
+
+<Section Title="Your banks" Caption="Banks ask you to renew access every few months">
+    <div class="ft-list">
+        @foreach (BankConnectionSummary connection in Connections)
+        {
+            <div class="ft-list__row">
+                <AccountLogo Logo="@connection.Logo"/>
+                <div class="ft-list__main">
+                    <MudText Typo="Typo.body2" Class="text-truncate">@connection.Name</MudText>
+                    @if (connection.SyncPaused)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="mud-text-secondary d-block">@PausedText(connection)</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Class="@ConsentClass(connection.ConsentState)">
+                            @ConsentText(connection)
+                        </MudText>
+                    }
+                    @if (RecurringPaymentsText(connection) is { } recurringPayments)
+                    {
+                        <MudText Typo="Typo.caption"
+                                 Class="mud-text-secondary d-block">@recurringPayments</MudText>
+                    }
+                    @if (ManyAggregators)
+                    {
+                        @foreach (BankAuthorisationSummary authorisation in connection.Authorisations)
+                        {
+                            <div class="bank-connection__authorisation">
+                                <MudText Typo="Typo.caption"
+                                         Class="@ConsentClass(authorisation.ConsentState)">
+                                    @AuthorisationText(authorisation)
+                                </MudText>
+                                @RenewButton(connection, authorisation.Aggregator,
+                                    !connection.SyncPaused &&
+                                    authorisation.ConsentState != ConsentState.Active)
+                            </div>
+                        }
+                        @foreach (OpenBankingAggregator aggregator in AlsoConnectThrough(connection))
+                        {
+                            <div class="bank-connection__authorisation">
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                           StartIcon="@Icons.Material.Outlined.AddLink"
+                                           OnClick="@(() => OnAddThrough.InvokeAsync(new(connection, aggregator)))">
+                                    Also connect through @aggregator.DisplayName
+                                </MudButton>
+                            </div>
+                        }
+                    }
+                    <MudSwitch T="bool" Value="@(!connection.SyncPaused)" Color="Color.Primary"
+                               Size="Size.Small" Label="Sync" Class="bank-connection__sync"
+                               ValueChanged="@(syncs => ChangeSyncAsync(connection, !syncs))"/>
+                </div>
+                <div class="bank-connection__actions">
+                    @if (!ManyAggregators)
+                    {
+                        @RenewButton(connection, SyncingAggregator(connection),
+                            !connection.SyncPaused && NeedsRenewal(connection))
+                    }
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                   aria-label="@($"Remove {connection.Name}")"
+                                   OnClick="@(() => RemoveAsync(connection))"/>
+                </div>
+            </div>
+        }
+    </div>
+    @if (Renewing is not null)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+            Sign in to @Renewing.Name in the new tab. If you're not brought back here, paste the access
+            code in step 3.
+        </MudText>
+    }
+</Section>
+
+@code {
+    /// <summary>
+    /// What removing a bank deletes, and what it leaves behind.
+    /// </summary>
+    private static readonly MarkupString RemovalWarning = new(
+        "<p>Its accounts, and every transaction, balance, bill and attachment from them, are deleted from FinTrack. " +
+        "This can't be undone. To keep them and stop syncing, turn off Sync instead.</p>" +
+        "<p class=\"mt-2\">Budgets, rules and saved views that pick out its accounts stop matching them. " +
+        "Net worth history keeps its past totals.</p>");
+
+    private readonly CancellationTokenSource _cancellationSource = new();
+
+    /// <summary>
+    /// The aggregator whose consent is being renewed, see <see cref="Renewing"/>.
+    /// </summary>
+    private OpenBankingAggregator _renewingThrough;
+
+    private string _renewalUrl = string.Empty;
+
+    /// <summary>
+    /// The user's connected banks.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BankConnectionSummary> Connections { get; set; } = [];
+
+    /// <summary>
+    /// The banks that can be connected, to find a connected bank in another aggregator's list.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<OpenBankingProvider>? Providers { get; set; }
+
+    /// <summary>
+    /// Whether banks can be connected through more than one aggregator, so each consent says which it goes through.
+    /// </summary>
+    [Parameter]
+    public bool ManyAggregators { get; set; }
+
+    /// <summary>
+    /// The connection being renewed once its renewal link has been fetched, cleared by the page once it's renewed.
+    /// </summary>
+    [Parameter]
+    public BankConnectionSummary? Renewing { get; set; }
+
+    /// <summary>
+    /// Called when a renewal link has been fetched for a connection.
+    /// </summary>
+    [Parameter]
+    public EventCallback<BankConnectionSummary?> RenewingChanged { get; set; }
+
+    /// <summary>
+    /// Called when the user starts authorising a connected bank through another aggregator.
+    /// </summary>
+    [Parameter]
+    public EventCallback<BankConnectionRoute> OnAddThrough { get; set; }
+
+    /// <summary>
+    /// Called after a bank is paused, resumed or removed, so the page loads the connections again.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>
+    /// The shared UI state, for the loading overlay.
+    /// </summary>
+    [CascadingParameter]
+    private ApplicationState ApplicationState { get; set; } = null!;
+
+    /// <inheritdoc/>
+    public void Dispose() => _cancellationSource.Cancel();
+
+    /// <summary>
+    /// The button that renews a connection's consent through an aggregator, or opens the bank once the link is in.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="prominent">Whether it needs renewing, so the button stands out.</param>
+    private RenderFragment RenewButton(BankConnectionSummary connection, OpenBankingAggregator aggregator,
+        bool prominent) => @<text>
+        @if (Renewing?.ConnectionId == connection.ConnectionId && _renewingThrough == aggregator)
+        {
+            <MudButton Href="@_renewalUrl" Target="_blank" Variant="Variant.Filled"
+                       Color="Color.Primary" Size="Size.Small"
+                       EndIcon="@Icons.Material.Outlined.OpenInNew">
+                Open my bank
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="@(prominent ? Variant.Filled : Variant.Text)"
+                       Color="Color.Primary" Size="Size.Small"
+                       OnClick="@(() => StartRenewalAsync(connection, aggregator))">
+                Renew
+            </MudButton>
+        }
+    </text>;
+
+    /// <summary>
+    /// Gets a link from the bank to renew a connection's consent through an aggregator, shown for the user to follow.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    private async Task StartRenewalAsync(BankConnectionSummary connection, OpenBankingAggregator aggregator)
+    {
+        ApplicationState.ShowLoading($"Asking {connection.Name} for a renewal link");
+
+        try
+        {
+            _renewalUrl = await OpenBankingService.GetRenewalUrlAsync(connection.ConnectionId, aggregator,
+                _cancellationSource.Token);
+
+            _renewingThrough = aggregator;
+            await RenewingChanged.InvokeAsync(connection);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add($"{connection.Name} can't be renewed from here, connect it again below", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// The aggregators a connection could be authorised through as well, those that list a bank by its name.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private IEnumerable<OpenBankingAggregator> AlsoConnectThrough(BankConnectionSummary connection) =>
+        connection.CanAlsoConnectThrough.Where(x => ListedAs(connection, x, Providers) is not null);
+
+    /// <summary>
+    /// The bank in <paramref name="aggregator"/>'s list that the connection is, by name, null when it lists none.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="aggregator">The aggregator.</param>
+    /// <param name="providers">The banks that can be connected.</param>
+    internal static OpenBankingProvider? ListedAs(BankConnectionSummary connection, OpenBankingAggregator aggregator,
+        IEnumerable<OpenBankingProvider>? providers) =>
+        (providers ?? [])
+        .Where(x => x.Aggregator == aggregator)
+        .FirstOrDefault(x => BankNames.AreAlike(x.DisplayName, connection.Name));
+
+    /// <summary>
+    /// Whether a connection's consent ends soon or has ended.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private static bool NeedsRenewal(BankConnectionSummary connection) =>
+        connection.ConsentState != ConsentState.Active;
+
+    /// <summary>
+    /// The aggregator a connection syncs through, TrueLayer when it doesn't say.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private static OpenBankingAggregator SyncingAggregator(BankConnectionSummary connection)
+    {
+        BankAuthorisationSummary? syncing = connection.Authorisations.FirstOrDefault(static x => x.Syncing);
+
+        if (syncing is null)
+        {
+            return OpenBankingAggregator.TrueLayer;
+        }
+
+        return syncing.Aggregator;
+    }
+
+    /// <summary>
+    /// When a connection's consent ends, or ended.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    internal static string ConsentText(BankConnectionSummary connection)
+    {
+        string date = connection.ConsentExpiresAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+        return connection.ConsentState switch
+        {
+            ConsentState.Lapsed => $"Access ended {date}, renew to sync again",
+            ConsentState.RenewSoon => $"Access ends {date}, renew to keep syncing",
+            _ => $"Access until {date}"
+        };
+    }
+
+    /// <summary>
+    /// Says a connection's syncs are paused, and that Plaid still bills for one it goes through.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    internal static string PausedText(BankConnectionSummary connection)
+    {
+        bool throughPlaid = connection.Authorisations.Any(static x => x.Aggregator == OpenBankingAggregator.Plaid);
+
+        if (throughPlaid)
+        {
+            return "Sync paused, its data stays. Plaid still bills for it until you remove it";
+        }
+
+        return "Sync paused, its data stays";
+    }
+
+    /// <summary>
+    /// Pauses or resumes a connection's syncs.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="paused">Whether it's paused.</param>
+    private async Task ChangeSyncAsync(BankConnectionSummary connection, bool paused)
+    {
+        try
+        {
+            ApplicationState.ShowLoading(paused ? $"Pausing {connection.Name}" : $"Resuming {connection.Name}");
+
+            await OpenBankingService.ChangeSyncAsync(connection.ConnectionId,
+                new ChangeConnectionSync { Paused = paused }, _cancellationSource.Token);
+
+            await OnChanged.InvokeAsync();
+
+            string done = paused ? "paused, its data stays" : "syncing again";
+            Snackbar.Add($"{connection.Name} {done}", Severity.Success);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add($"Couldn't change {connection.Name}, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Removes a connection and everything from it, once the user confirms. Says which services couldn't be told to
+    /// stop, for the user to end it there.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    private async Task RemoveAsync(BankConnectionSummary connection)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Remove {connection.Name}?", RemovalWarning,
+            yesText: "Remove", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        try
+        {
+            ApplicationState.ShowLoading($"Removing {connection.Name}");
+
+            BankConnectionRemoved removed =
+                await OpenBankingService.RemoveConnectionAsync(connection.ConnectionId, _cancellationSource.Token);
+
+            await OnChanged.InvokeAsync();
+
+            if (removed.NotStopped.Count == 0)
+            {
+                Snackbar.Add($"{connection.Name} removed", Severity.Success);
+
+                return;
+            }
+
+            string services = string.Join(" and ", removed.NotStopped.Select(static x => x.DisplayName));
+
+            Snackbar.Add($"{connection.Name} removed, but {services} couldn't be told. End it there too.",
+                Severity.Warning);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add($"Couldn't remove {connection.Name}, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Which aggregator a consent goes through, whether the bank syncs through it, and when it ends.
+    /// </summary>
+    /// <param name="authorisation">The consent.</param>
+    internal static string AuthorisationText(BankAuthorisationSummary authorisation)
+    {
+        string date = authorisation.ConsentExpiresAt.ToLocalTime()
+            .ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+        string role = authorisation.Syncing ? "syncs it" : "stands by";
+
+        string access = authorisation.ConsentState switch
+        {
+            ConsentState.Lapsed => $"access ended {date}",
+            ConsentState.RenewSoon => $"access ends {date}",
+            _ => $"access until {date}"
+        };
+
+        return $"{authorisation.Aggregator.DisplayName} {role}, {access}";
+    }
+
+    /// <summary>
+    /// How current the bank's standing orders and direct debits are. Banks only release them when you sign in, so
+    /// renewing is what brings in new ones. Null when it has none to show.
+    /// </summary>
+    internal static string? RecurringPaymentsText(BankConnectionSummary connection)
+    {
+        if (connection.RecurringPaymentsUpdatedAt is not { } updatedAt)
+        {
+            return null;
+        }
+
+        string date = updatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
+        return $"Standing orders and direct debits from {date}, renew to bring in new ones";
+    }
+
+    /// <summary>
+    /// Red once consent has ended, amber when it ends soon.
+    /// </summary>
+    /// <param name="state">Where the consent is in its lifetime.</param>
+    private static string ConsentClass(ConsentState state) => state switch
+    {
+        ConsentState.Lapsed => "mud-error-text",
+        ConsentState.RenewSoon => "mud-warning-text",
+        _ => "mud-text-secondary"
+    };
+
+}

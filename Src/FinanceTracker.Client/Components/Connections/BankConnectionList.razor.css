@@ -1,0 +1,18 @@
+.bank-connection__authorisation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.bank-connection__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.bank-connection__sync {
+    margin-left: -6px;
+}

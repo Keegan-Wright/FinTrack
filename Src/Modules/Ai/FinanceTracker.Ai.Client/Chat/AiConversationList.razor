@@ -1,4 +1,10 @@
-@* The user's conversations, latest first, to open, rename or delete. *@
+@* The user's conversations, latest first, to open, rename or delete. Renames and deletes them itself, then hands
+   back the conversations as they now are. *@
+@implements IDisposable
+@inject IAiConversationService ConversationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager NavigationManager
 @if (Conversations.Count == 0)
 {
     <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing asked yet.</MudText>
@@ -15,19 +21,21 @@ else
                          AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
                          AriaLabel="@($"Actions for {conversation.Title}")">
                     <MenuAction Icon="@Icons.Material.Outlined.Edit"
-                                 OnClick="@(() => OnRename.InvokeAsync(conversation))">Rename</MenuAction>
+                                 OnClick="@(() => RenameAsync(conversation))">Rename</MenuAction>
                     <MenuAction Icon="@Icons.Material.Outlined.Delete"
-                                 OnClick="@(() => OnDelete.InvokeAsync(conversation))">Delete</MenuAction>
+                                 OnClick="@(() => DeleteAsync(conversation))">Delete</MenuAction>
                 </MudMenu>
             </div>
         }
     </div>
     <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.DeleteSweep" Class="mt-2"
-               OnClick="@OnDeleteAll">Delete all
+               OnClick="@DeleteAllAsync">Delete all
     </MudButton>
 }
 
 @code {
+
+    private readonly CancellationTokenSource _cancellationSource = new();
 
     /// <summary>
     /// The conversations.
@@ -40,19 +48,14 @@ else
     [Parameter] public Guid? OpenId { get; set; }
 
     /// <summary>
-    /// Raised to rename one.
+    /// Called with the conversations as they now are, after one is renamed or deleted.
     /// </summary>
-    [Parameter] public EventCallback<AiConversationSummary> OnRename { get; set; }
+    [Parameter] public EventCallback<List<AiConversationSummary>> ConversationsChanged { get; set; }
 
     /// <summary>
-    /// Raised to delete one.
+    /// The shared UI state, for the loading overlay.
     /// </summary>
-    [Parameter] public EventCallback<AiConversationSummary> OnDelete { get; set; }
-
-    /// <summary>
-    /// Raised to delete them all.
-    /// </summary>
-    [Parameter] public EventCallback OnDeleteAll { get; set; }
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
 
     /// <summary>
     /// Marks the one that's open.
@@ -60,5 +63,115 @@ else
     /// <param name="conversation">The conversation.</param>
     private string SelectedClass(AiConversationSummary conversation) =>
         conversation.Id == OpenId ? "ft-list__row--selected" : string.Empty;
+
+    /// <inheritdoc/>
+    public void Dispose() => _cancellationSource.Cancel();
+
+    /// <summary>
+    /// Renames a conversation.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private async Task RenameAsync(AiConversationSummary conversation)
+    {
+        DialogParameters<RenameConversationDialog> parameters = new()
+        {
+            { x => x.CurrentTitle, conversation.Title }
+        };
+
+        IDialogReference dialog =
+            await DialogService.ShowAsync<RenameConversationDialog>("Rename conversation", parameters);
+
+        DialogResult? result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: RenameAiConversation rename })
+        {
+            return;
+        }
+
+        await ChangeAsync("Renaming the conversation", "Couldn't rename that conversation, try again", async () =>
+        {
+            await ConversationService.RenameConversationAsync(conversation.Id, rename, _cancellationSource.Token);
+
+            List<AiConversationSummary> conversations =
+                await ConversationService.GetConversationsAsync(_cancellationSource.Token);
+
+            await ConversationsChanged.InvokeAsync(conversations);
+        });
+    }
+
+    /// <summary>
+    /// Deletes a conversation once the user confirms, going to a new chat when it's the one open.
+    /// </summary>
+    /// <param name="conversation">The conversation.</param>
+    private async Task DeleteAsync(AiConversationSummary conversation)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {conversation.Title}?",
+            "Its questions and answers are deleted for good.", yesText: "Delete", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync("Deleting the conversation", "Couldn't delete that conversation, try again", async () =>
+        {
+            await ConversationService.DeleteConversationAsync(conversation.Id, _cancellationSource.Token);
+            await ConversationsChanged.InvokeAsync(Conversations.Where(x => x.Id != conversation.Id).ToList());
+
+            if (OpenId == conversation.Id)
+            {
+                NavigationManager.NavigateTo("Ai", replace: true);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Deletes every conversation once the user confirms.
+    /// </summary>
+    private async Task DeleteAllAsync()
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete all conversations?",
+            "All your questions and answers are deleted for good.", yesText: "Delete all", cancelText: "Cancel");
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ChangeAsync("Deleting your conversations", "Couldn't delete your conversations, try again", async () =>
+        {
+            await ConversationService.DeleteAllConversationsAsync(_cancellationSource.Token);
+            await ConversationsChanged.InvokeAsync([]);
+            NavigationManager.NavigateTo("Ai", replace: true);
+        });
+    }
+
+    /// <summary>
+    /// Changes something behind the loading overlay.
+    /// </summary>
+    /// <param name="message">What's happening.</param>
+    /// <param name="failure">What to tell the user when it fails.</param>
+    /// <param name="change">Changes it.</param>
+    private async Task ChangeAsync(string message, string failure, Func<Task> change)
+    {
+        ApplicationState.ShowLoading(message);
+
+        try
+        {
+            await change();
+        }
+        catch (OperationCanceledException) when (_cancellationSource.IsCancellationRequested)
+        {
+            // Left the page
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add(failure, Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
 
 }

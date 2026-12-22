@@ -375,7 +375,7 @@ public class BudgetsPageTests : ComponentTestBase
         IRenderedComponent<BudgetsPage> cut = RenderPage();
 
         // Assert
-        AngleSharp.Dom.IElement ended = cut.Find("details.ft-budgets-ended");
+        AngleSharp.Dom.IElement ended = cut.Find("details.one-off-budgets__ended");
 
         using (Assert.Multiple())
         {

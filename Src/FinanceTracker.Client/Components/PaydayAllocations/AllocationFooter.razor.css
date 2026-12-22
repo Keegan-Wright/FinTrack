@@ -1,0 +1,5 @@
+/* Under the lines, split from them like another row */
+.allocation-footer {
+    padding-top: 10px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}

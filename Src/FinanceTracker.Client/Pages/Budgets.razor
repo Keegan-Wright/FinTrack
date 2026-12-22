@@ -39,7 +39,7 @@
 <div class="ft-stack">
     @if (Pay is not null)
     {
-        <YourPayLine Pay="@Pay" OnChooseIncome="@ChooseIncomeAsync" OnUsePayPeriods="@UsePayPeriodsAsync"/>
+        <YourPayLine Pay="@Pay" OnChanged="@ShowPayAsync"/>
     }
 
     @* This payday is this month's, so only beside it *@
@@ -89,29 +89,8 @@
 
     @if (OneOffs is { Count: > 0 })
     {
-        <Section Title="Trips and projects" Caption="One total each over their own days, whatever the month above">
-            @if (CurrentOneOffs.Count > 0)
-            {
-                <div class="ft-budget-list">
-                    @foreach (OneOffBudgetStatus status in CurrentOneOffs)
-                    {
-                        @OneOffRow(status)
-                    }
-                </div>
-            }
-            @if (EndedOneOffs.Count > 0)
-            {
-                <details class="ft-budgets-ended">
-                    <summary>Ended (@EndedOneOffs.Count)</summary>
-                    <div class="ft-budget-list">
-                        @foreach (OneOffBudgetStatus status in EndedOneOffs)
-                        {
-                            @OneOffRow(status)
-                        }
-                    </div>
-                </details>
-            }
-        </Section>
+        <OneOffBudgetSection Statuses="@OneOffs" Budgets="@OneOffBudgetList" Today="@Today" TagNames="@TagNames"
+                             OnEdit="@EditOneOffAsync" OnDelete="@DeleteOneOffAsync"/>
     }
 
     @if (Overview is not null)
@@ -240,18 +219,6 @@
         (Accounts ?? []).ToDictionary(static x => x.AccountId, static x => x.Name);
 
     /// <summary>
-    /// The one-off budgets running or still to start.
-    /// </summary>
-    private List<OneOffBudgetStatus> CurrentOneOffs =>
-        (OneOffs ?? []).Where(static x => x.State != OneOffBudgetState.Ended).ToList();
-
-    /// <summary>
-    /// The one-off budgets that have ended, the latest first.
-    /// </summary>
-    private List<OneOffBudgetStatus> EndedOneOffs =>
-        (OneOffs ?? []).Where(static x => x.State == OneOffBudgetState.Ended).ToList();
-
-    /// <summary>
     /// Today where the user is.
     /// </summary>
     private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
@@ -273,15 +240,6 @@
             return $"{none} Make one for anything you want to keep to a limit, like £400 a month on groceries.";
         }
     }
-
-    /// <summary>
-    /// A one-off budget's row.
-    /// </summary>
-    /// <param name="status">How it's doing.</param>
-    private RenderFragment OneOffRow(OneOffBudgetStatus status) =>
-        @<OneOffBudgetRow @key="status.BudgetId" Status="@status" Today="@Today" TagNames="@TagNames"
-                          Budget="@OneOffBudgetList?.Find(x => x.Id == status.BudgetId)"
-                          OnEdit="@(() => EditOneOffAsync(status))" OnDelete="@(() => DeleteOneOffAsync(status))"/>;
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
@@ -307,7 +265,6 @@
             ClassificationService.GetAllCustomClassificationsAsync(cancellationToken)
                 .Where(static x => x.SharedBy is null)
                 .ToListAsync(cancellationToken).AsTask());
-
 
         Accounts = await LoadOnceAsync(Accounts, "Loading your budgets", cancellationToken =>
             BudgetsService.GetAccountsAsync(cancellationToken).ToListAsync(cancellationToken).AsTask());
@@ -357,85 +314,15 @@
     }
 
     /// <summary>
-    /// Lets the user choose which income is their pay.
+    /// Shows the current month as it now runs after the user changes their pay, its dates and budgets moved with it.
     /// </summary>
-    private async Task ChooseIncomeAsync()
+    /// <param name="pay">The pay as it now is.</param>
+    private async Task ShowPayAsync(YourPay pay)
     {
-        List<Income> incomes;
-
-        try
-        {
-            incomes = await PayPeriodsService.GetIncomesAsync(PageCancellation).ToListAsync(PageCancellation);
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Couldn't load your incomes, try again", Severity.Error);
-
-            return;
-        }
-
-        DialogParameters<ChooseIncomeDialog> parameters = new()
-        {
-            { x => x.Incomes, incomes },
-            { x => x.Current, Pay?.Pay }
-        };
-
-        IDialogReference dialog = await DialogService.ShowAsync<ChooseIncomeDialog>(null, parameters);
-        DialogResult? result = await dialog.Result;
-
-        if (result is null || result.Canceled)
-        {
-            return;
-        }
-
-        ChooseIncome income = (ChooseIncome)result.Data!;
-
-        await ChangePayAsync("Your periods follow that pay now",
-            () => PayPeriodsService.ChooseAsync(income, PageCancellation));
-    }
-
-    /// <summary>
-    /// Runs months from pay to pay, or as calendar months.
-    /// </summary>
-    /// <param name="payPeriods">Whether to run them from pay to pay.</param>
-    private Task UsePayPeriodsAsync(bool payPeriods)
-    {
-        if (payPeriods)
-        {
-            return ChangePayAsync("Your months run from pay to pay",
-                () => PayPeriodsService.TurnOnAsync(PageCancellation));
-        }
-
-        return ChangePayAsync("Your months are calendar months",
-            () => PayPeriodsService.TurnOffAsync(PageCancellation));
-    }
-
-    /// <summary>
-    /// Makes the change, then shows the current month as it now runs, its dates and budgets moved with it.
-    /// </summary>
-    private async Task ChangePayAsync(string done, Func<Task<YourPay>> change)
-    {
-        try
-        {
-            SetLoadingState(true, "Saving");
-            Pay = await change();
-            DateOnly month = CurrentMonth;
-            Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
-            PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
-            Snackbar.Add(done, Severity.Success);
-        }
-        catch (InvalidOperationException)
-        {
-            Snackbar.Add("That income isn't coming in like pay any more, try another", Severity.Error);
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Couldn't save that, try again", Severity.Error);
-        }
-        finally
-        {
-            SetLoadingState(false);
-        }
+        Pay = pay;
+        DateOnly month = CurrentMonth;
+        Overview = await BudgetsService.GetMonthAsync(month.Year, month.Month, PageCancellation);
+        PaydayAllocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
     }
 
     /// <summary>

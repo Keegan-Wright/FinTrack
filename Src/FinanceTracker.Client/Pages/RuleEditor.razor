@@ -58,9 +58,15 @@ else
                 This rule was drafted for you. Check it and what it changes below, nothing's kept until you save it.
             </MudAlert>
         }
-        <RuleForm @ref="_form" Model="@Draft" AccountNames="@AccountNames" TagNames="@TagNames" BillNames="@BillNames"
-                  DebtNames="@DebtNames" AssetNames="@AssetNames" MemberNames="@MemberNames"
-                  BelongsToNames="@BelongsToNames" PlaceNames="@(Places?.Names.ToList() ?? [])"/>
+        <RuleForm @ref="_form" Model="@Draft"
+                  AccountNames="@RuleChoiceNames.Accounts(Accounts, Shared)"
+                  TagNames="@RuleChoiceNames.Tags(Tags, Shared)"
+                  BillNames="@RuleChoiceNames.Bills(BillList, Shared)"
+                  DebtNames="@RuleChoiceNames.Debts(DebtList, Shared)"
+                  AssetNames="@RuleChoiceNames.Assets(AssetList, Shared)"
+                  MemberNames="@RuleChoiceNames.Members(Members, Shared)"
+                  BelongsToNames="@RuleChoiceNames.BelongsTo(Members, Shared)"
+                  PlaceNames="@(Places?.Names.ToList() ?? [])"/>
 
         @if (Shared is { CanChange: false } seeOnly)
         {
@@ -218,133 +224,6 @@ else
 
             return "Saving checks again the transactions this rule already reached, taking back " +
                    "what it no longer gives";
-        }
-    }
-
-    // Someone else's rule names what it uses, and offers only their tags shared with the user
-    /// <summary>
-    /// The accounts a condition can name, by id.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> AccountNames
-    {
-        get
-        {
-            Dictionary<Guid, string> names =
-                (Accounts ?? []).ToDictionary(static x => x.AccountId, static x => x.AccountName);
-
-            foreach (RuleCondition condition in Shared?.Conditions ?? [])
-            {
-                if (condition.Field == RuleField.Account && Guid.TryParse(condition.Value, out Guid accountId) &&
-                    Shared!.Names.TryGetValue(accountId, out string? name))
-                {
-                    names.TryAdd(accountId, name);
-                }
-            }
-
-            return names;
-        }
-    }
-
-    /// <summary>
-    /// The tags an action can add, by id.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> TagNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.TagChoices;
-            }
-
-            return (Tags ?? []).ToDictionary(static x => x.ClassificationId, static x => x.Tag ?? string.Empty);
-        }
-    }
-
-    /// <summary>
-    /// The bills an action can pay, by id.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> BillNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.BillChoices;
-            }
-
-            return (BillList ?? []).ToDictionary(static x => x.Id, BillText.PickerLabel);
-        }
-    }
-
-    /// <summary>
-    /// The debts an action can pay off, by id.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> DebtNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.DebtChoices;
-            }
-
-            return (DebtList ?? []).ToDictionary(static x => x.Id, static x => x.Name);
-        }
-    }
-
-    /// <summary>
-    /// The assets an action can pay into, by id.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> AssetNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.AssetChoices;
-            }
-
-            return (AssetList ?? []).ToDictionary(static x => x.Id, static x => x.Name);
-        }
-    }
-
-
-    /// <summary>
-    /// The household members a split part can be for, by id. Someone else's rule keeps those it already splits with.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> MemberNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.Actions.Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct()
-                    .ToDictionary(static x => x, x => shared.Names.GetValueOrDefault(x, string.Empty));
-            }
-
-            // A split part for the user themselves is their own part, with no member
-            return (Members ?? []).Where(static x => !x.IsYou)
-                .ToDictionary(static x => x.Id, static x => $"{x.FirstName} {x.LastName}");
-        }
-    }
-
-    /// <summary>
-    /// Who a transaction can belong to, by id, the user as "You". Someone else's rule keeps who it already says.
-    /// </summary>
-    private IReadOnlyDictionary<Guid, string> BelongsToNames
-    {
-        get
-        {
-            if (Shared is { } shared)
-            {
-                return shared.Actions.Where(static x => x.Type == RuleActionType.BelongTo)
-                    .Select(static x => x.HouseholdMemberId).OfType<Guid>().Distinct()
-                    .ToDictionary(static x => x, x => shared.Names.GetValueOrDefault(x, string.Empty));
-            }
-
-            return (Members ?? []).ToDictionary(static x => x.Id,
-                static x => x.IsYou ? "You" : $"{x.FirstName} {x.LastName}");
         }
     }
 

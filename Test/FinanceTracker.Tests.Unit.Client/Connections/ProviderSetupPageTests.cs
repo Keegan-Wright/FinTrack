@@ -152,7 +152,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll(".provider-setup__authorisation")
+        await cut.InvokeAsync(() => cut.FindAll(".bank-connection__authorisation")
             .Single(x => x.TextContent.Contains("Enable Banking stands by"))
             .QuerySelector("button")!.Click());
 
@@ -248,7 +248,7 @@ public class ProviderSetupPageTests : ComponentTestBase
         IRenderedComponent<ProviderSetup> cut = Render<ProviderSetup>(p => p.AddCascadingValue(_applicationState));
 
         // Act
-        await cut.InvokeAsync(() => cut.Find(".provider-setup__sync input").Change(false));
+        await cut.InvokeAsync(() => cut.Find(".bank-connection__sync input").Change(false));
 
         // Assert
         await _openBankingService.Received(1).ChangeSyncAsync(connection.ConnectionId,

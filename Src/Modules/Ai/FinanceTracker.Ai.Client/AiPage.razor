@@ -10,7 +10,6 @@
 @inject IAiModelService ModelService
 @inject IAiConversationService ConversationService
 @inject IAiChatService ChatService
-@inject IDialogService DialogService
 @inject IJSRuntime JsRuntime
 @inject ISnackbar Snackbar
 @inject NavigationManager NavigationManager
@@ -55,8 +54,8 @@ else
     <div class="ai-page">
         <div class="ai-page__list @(_listOpen ? "ai-page__list--open" : string.Empty)">
             <Section Title="Conversations">
-                <AiConversationList Conversations="@_conversations" OpenId="@_openId" OnRename="@RenameAsync"
-                                    OnDelete="@DeleteAsync" OnDeleteAll="@DeleteAllAsync"/>
+                <AiConversationList Conversations="@_conversations" OpenId="@_openId"
+                                    ConversationsChanged="@(conversations => _conversations = conversations)"/>
             </Section>
         </div>
         <Section Title="@Title">
@@ -540,108 +539,6 @@ else
     {
         _answer?.Cancel();
         _answer = null;
-    }
-
-    /// <summary>
-    /// Renames a conversation.
-    /// </summary>
-    /// <param name="conversation">The conversation.</param>
-    private async Task RenameAsync(AiConversationSummary conversation)
-    {
-        DialogParameters<RenameConversationDialog> parameters = new()
-        {
-            { x => x.CurrentTitle, conversation.Title }
-        };
-
-        IDialogReference dialog =
-            await DialogService.ShowAsync<RenameConversationDialog>("Rename conversation", parameters);
-
-        DialogResult? result = await dialog.Result;
-
-        if (result is not { Canceled: false, Data: RenameAiConversation rename })
-        {
-            return;
-        }
-
-        await ChangeAsync("Renaming the conversation", "Couldn't rename that conversation, try again", async () =>
-        {
-            await ConversationService.RenameConversationAsync(conversation.Id, rename, PageCancellation);
-            _conversations = await ConversationService.GetConversationsAsync(PageCancellation);
-        });
-    }
-
-    /// <summary>
-    /// Deletes a conversation once the user confirms.
-    /// </summary>
-    /// <param name="conversation">The conversation.</param>
-    private async Task DeleteAsync(AiConversationSummary conversation)
-    {
-        bool? confirmed = await DialogService.ShowMessageBoxAsync($"Delete {conversation.Title}?",
-            "Its questions and answers are deleted for good.", yesText: "Delete", cancelText: "Cancel");
-
-        if (confirmed != true)
-        {
-            return;
-        }
-
-        await ChangeAsync("Deleting the conversation", "Couldn't delete that conversation, try again", async () =>
-        {
-            await ConversationService.DeleteConversationAsync(conversation.Id, PageCancellation);
-            _conversations.RemoveAll(x => x.Id == conversation.Id);
-            if (_openId == conversation.Id)
-            {
-                NavigationManager.NavigateTo("Ai", replace: true);
-            }
-        });
-    }
-
-    /// <summary>
-    /// Deletes every conversation once the user confirms.
-    /// </summary>
-    private async Task DeleteAllAsync()
-    {
-        bool? confirmed = await DialogService.ShowMessageBoxAsync("Delete all conversations?",
-            "All your questions and answers are deleted for good.", yesText: "Delete all", cancelText: "Cancel");
-
-        if (confirmed != true)
-        {
-            return;
-        }
-
-        await ChangeAsync("Deleting your conversations", "Couldn't delete your conversations, try again", async () =>
-        {
-            await ConversationService.DeleteAllConversationsAsync(PageCancellation);
-            _conversations.Clear();
-            NavigationManager.NavigateTo("Ai", replace: true);
-        });
-    }
-
-    /// <summary>
-    /// Changes something behind the loading overlay.
-    /// </summary>
-    /// <param name="message">What's happening.</param>
-    /// <param name="failure">What to tell the user when it fails.</param>
-    /// <param name="change">Changes it.</param>
-    private async Task ChangeAsync(string message, string failure, Func<Task> change)
-    {
-        SetLoadingState(true, message);
-
-        try
-        {
-            await change();
-        }
-        catch (OperationCanceledException) when (PageCancellation.IsCancellationRequested)
-        {
-            // Left the page
-        }
-        catch (HttpRequestException)
-        {
-            Snackbar.Add(failure, Severity.Error);
-        }
-        finally
-        {
-            SetLoadingState(false);
-        }
     }
 
     /// <summary>

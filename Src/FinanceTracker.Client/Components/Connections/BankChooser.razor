@@ -1,0 +1,259 @@
+@* Step 1 of connecting, picking the banks to consent to, which builds the link the bank's consent page opens from.
+   While a connected bank is being authorised through another aggregator, only that aggregator's banks are offered *@
+@using FinanceTracker.Contracts.OpenBanking
+@implements IDisposable
+@inject IOpenBankingService OpenBankingService
+
+<Section Title="1. Choose your banks"
+         Caption="@(_selected.Count == 0 ? "Pick one or more" : $"{_selected.Count} chosen")" Class="h-100">
+    <Actions>
+        <SearchField @bind-Value="_searchString" Placeholder="Search banks"/>
+    </Actions>
+    <ChildContent>
+        @if (Adding is not null)
+        {
+            <div class="bank-chooser__adding">
+                <MudText Typo="Typo.body2">
+                    Choose @Adding.Connection.Name in @Adding.Aggregator.DisplayName's list, so it can sync that way
+                    too.
+                </MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           OnClick="@StopAddingAsync">Cancel</MudButton>
+            </div>
+        }
+        @{
+            // Already in order from the server, and only the rows in view are drawn, as the list can run to
+            // thousands with every aggregator's banks
+            List<OpenBankingProvider> shown = (Providers ?? []).Where(QuickFilter).ToList();
+        }
+        @if (shown.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@NoBanksText</MudText>
+        }
+        <div class="ft-list ft-list--scroll">
+            <Virtualize Items="@shown" ItemSize="BankRowHeight" OverscanCount="10" Context="provider">
+                @{
+                    bool selected = _selected.Contains(provider);
+                }
+                <div
+                    class="@(selected ? "ft-list__row ft-list__row--link ft-list__row--selected"
+                                      : "ft-list__row ft-list__row--link")"
+                    role="checkbox" tabindex="0" aria-checked="@(selected ? "true" : "false")"
+                    @onclick="@(() => ToggleAsync(provider))"
+                    @onkeyup="@(e => OnProviderKeyUp(e, provider))">
+                    <AccountLogo Src="@provider.LogoUrl" Icon="@ProviderIcon(provider)"/>
+                    <div class="ft-list__main">
+                        <MudText Typo="Typo.body2" Class="text-truncate">@provider.DisplayName</MudText>
+                        <MudText Typo="Typo.caption"
+                                 Class="mud-text-secondary">@ProviderCaption(provider)</MudText>
+                    </div>
+                    <MudIcon
+                        Icon="@(selected ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.Circle)"
+                        Color="@(selected ? Color.Primary : Color.Default)"/>
+                </div>
+            </Virtualize>
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+    /// <summary>
+    /// A bank row's height in pixels, the logo and the row's padding and border, for drawing only those in view.
+    /// </summary>
+    private const float BankRowHeight = 65;
+
+    private readonly CancellationTokenSource _cancellationSource = new();
+    private readonly HashSet<OpenBankingProvider> _selected = [];
+    private string _searchString = string.Empty;
+
+    /// <summary>
+    /// The <see cref="Adding"/> last drawn for, to start the choice again when it changes.
+    /// </summary>
+    private BankConnectionRoute? _addingShown;
+
+    /// <summary>
+    /// The banks that can be connected.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<OpenBankingProvider>? Providers { get; set; }
+
+    /// <summary>
+    /// Whether banks can be connected through more than one aggregator, so each says which it goes through.
+    /// </summary>
+    [Parameter]
+    public bool ManyAggregators { get; set; }
+
+    /// <summary>
+    /// The connected bank being authorised through another aggregator, null when connecting new banks.
+    /// </summary>
+    [Parameter]
+    public BankConnectionRoute? Adding { get; set; }
+
+    /// <summary>
+    /// Called with null when the user goes back to connecting new banks.
+    /// </summary>
+    [Parameter]
+    public EventCallback<BankConnectionRoute?> AddingChanged { get; set; }
+
+    /// <summary>
+    /// Called with the consent link for the chosen banks, empty once none are chosen.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> OnAuthUrlChanged { get; set; }
+
+    /// <summary>
+    /// Said when no bank matches the search, naming the aggregator while adding a connected bank to it.
+    /// </summary>
+    private string NoBanksText
+    {
+        get
+        {
+            if (Adding is null)
+            {
+                return "No banks match that search.";
+            }
+
+            return $"{Adding.Aggregator.DisplayName} doesn't list a bank called that. Try part of its name.";
+        }
+    }
+
+    /// <summary>
+    /// Keeps the banks whose name contains what's searched, every bank when nothing is, and a choice standing for any
+    /// bank whatever's searched. While a connected bank is being authorised through another aggregator, only that
+    /// aggregator's banks.
+    /// </summary>
+    private Func<OpenBankingProvider, bool> QuickFilter => x =>
+        (Adding is null || x.Aggregator == Adding.Aggregator) &&
+        (x.StandsForAnyBank ||
+         string.IsNullOrWhiteSpace(_searchString) ||
+         x.DisplayName.Contains(_searchString, StringComparison.OrdinalIgnoreCase));
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (Adding == _addingShown)
+        {
+            return;
+        }
+
+        // Starting or stopping adding to a connected bank, it's searched for in the aggregator's list
+        _addingShown = Adding;
+        _selected.Clear();
+
+        if (Adding is null)
+        {
+            _searchString = string.Empty;
+
+            return;
+        }
+
+        OpenBankingProvider? listed = BankConnectionList.ListedAs(Adding.Connection, Adding.Aggregator, Providers);
+        _searchString = listed?.DisplayName ?? Adding.Connection.Name;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => _cancellationSource.Cancel();
+
+    /// <summary>
+    /// Drops every chosen bank, once they're connected.
+    /// </summary>
+    public void Clear() => _selected.Clear();
+
+    /// <summary>
+    /// Goes back to connecting new banks.
+    /// </summary>
+    private Task StopAddingAsync() => AddingChanged.InvokeAsync(null);
+
+    /// <summary>
+    /// The bank's country, and the aggregator it goes through when there's more than one.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private string ProviderCaption(OpenBankingProvider provider)
+    {
+        string country = provider.Country.ToUpperInvariant();
+
+        if (!ManyAggregators)
+        {
+            return country;
+        }
+
+        return $"{country} · {provider.Aggregator.DisplayName}";
+    }
+
+    /// <summary>
+    /// A bank icon for a choice that stands for any bank, as it has no logo of its own.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private static string? ProviderIcon(OpenBankingProvider provider)
+    {
+        if (!provider.StandsForAnyBank)
+        {
+            return null;
+        }
+
+        return Icons.Material.Outlined.AccountBalance;
+    }
+
+    /// <summary>
+    /// Picks or drops a bank to connect. Banks are consented to together only through the same aggregator, and only
+    /// when it allows more than one, so picking one that can't join the others starts the choice again.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private async Task ToggleAsync(OpenBankingProvider provider)
+    {
+        if (!_selected.Remove(provider))
+        {
+            if (!CanJoinSelection(provider))
+            {
+                _selected.Clear();
+            }
+
+            _selected.Add(provider);
+        }
+
+        // The consent link covers every chosen bank, so it changes with the choice
+        if (_selected.Count == 0)
+        {
+            await OnAuthUrlChanged.InvokeAsync(string.Empty);
+
+            return;
+        }
+
+        ProviderSetupUrl requestModel = new()
+        {
+            ProviderIds = _selected.Select(x => x.ProviderId).ToList(),
+            Scopes = _selected.SelectMany(x => x.Scopes).Distinct().ToList(),
+            Aggregator = provider.Aggregator,
+            ConnectionId = Adding?.Connection.ConnectionId
+        };
+
+        string authUrl = await OpenBankingService.BuildAuthUrlAsync(requestModel, _cancellationSource.Token);
+        await OnAuthUrlChanged.InvokeAsync(authUrl);
+    }
+
+    /// <summary>
+    /// Whether a bank can be consented to along with those already chosen.
+    /// </summary>
+    /// <param name="provider">The bank.</param>
+    private bool CanJoinSelection(OpenBankingProvider provider)
+    {
+        if (Adding is not null || provider.ConnectsOnItsOwn)
+        {
+            return false;
+        }
+
+        return _selected.All(x => x.Aggregator == provider.Aggregator && !x.ConnectsOnItsOwn);
+    }
+
+    /// <summary>
+    /// Picks or drops a bank with Enter or Space.
+    /// </summary>
+    /// <param name="e">The key.</param>
+    /// <param name="provider">The bank.</param>
+    private async Task OnProviderKeyUp(KeyboardEventArgs e, OpenBankingProvider provider)
+    {
+        if (e.Key is "Enter" or " ")
+            await ToggleAsync(provider);
+    }
+
+}

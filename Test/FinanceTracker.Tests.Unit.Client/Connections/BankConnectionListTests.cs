@@ -1,9 +1,9 @@
-using FinanceTracker.Client.Pages;
+using FinanceTracker.Client.Components.Connections;
 using FinanceTracker.Contracts.OpenBanking;
 
 namespace FinanceTracker.Tests.Unit.Client.Connections;
 
-public class ProviderSetupTests
+public class BankConnectionListTests
 {
     [Test]
     [Arguments(ConsentState.Active, "Access until 31 Jan 2099")]
@@ -23,7 +23,7 @@ public class ProviderSetupTests
         };
 
         // Act
-        string text = ProviderSetup.ConsentText(connection);
+        string text = BankConnectionList.ConsentText(connection);
 
         // Assert
         await Assert.That(text).IsEqualTo(expected);
@@ -37,7 +37,7 @@ public class ProviderSetupTests
         BankConnectionSummary connection = Connection(new DateTime(2099, 1, 31, 12, 0, 0, DateTimeKind.Local));
 
         // Act
-        string? text = ProviderSetup.RecurringPaymentsText(connection);
+        string? text = BankConnectionList.RecurringPaymentsText(connection);
 
         // Assert
         await Assert.That(text)
@@ -46,7 +46,7 @@ public class ProviderSetupTests
 
     [Test]
     public async Task RecurringPaymentsText_NeverFetched_SaysNothing() =>
-        await Assert.That(ProviderSetup.RecurringPaymentsText(Connection(null))).IsNull();
+        await Assert.That(BankConnectionList.RecurringPaymentsText(Connection(null))).IsNull();
 
     private static BankConnectionSummary Connection(DateTime? recurringPaymentsUpdatedAt) => new()
     {

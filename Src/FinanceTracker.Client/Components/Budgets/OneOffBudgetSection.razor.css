@@ -1,0 +1,8 @@
+/* One-off budgets that have ended, closed until asked for */
+.one-off-budgets__ended summary {
+    width: fit-content;
+    padding: 8px 0;
+    cursor: pointer;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+}

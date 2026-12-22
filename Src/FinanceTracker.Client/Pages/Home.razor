@@ -125,11 +125,6 @@
 @code {
 
     /// <summary>
-    /// The most transactions the charts load.
-    /// </summary>
-    private const int MaxTransactionsForCharts = 5000;
-
-    /// <summary>
     /// Who's signed in, for the greeting.
     /// </summary>
     [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = null!;
@@ -405,7 +400,7 @@
         switch (part)
         {
             case DashboardPart.Totals:
-                return await FetchTotalsAsync(range, cancellationToken);
+                return await DashboardFetches.TotalsAsync(DashboardService, range, cancellationToken);
             case DashboardPart.Accounts:
                 List<AccountAndTransactions> accounts = await AccountService
                     .GetAccountsAndMostRecentTransactionsAsync(1, cancellationToken).ToListAsync(cancellationToken);
@@ -421,7 +416,8 @@
 
             case DashboardPart.Transactions:
                 (List<Transaction> transactions, string? chartNote) =
-                    await LoadChartTransactionsAsync(range.From, range.To, cancellationToken);
+                    await DashboardFetches.ChartTransactionsAsync(TransactionsService, range.From, range.To,
+                        cancellationToken);
 
                 return data => data with { Transactions = transactions, ChartNote = chartNote };
             case DashboardPart.Forecast:
@@ -437,7 +433,8 @@
 
                 return data => data with { PaydayAllocation = allocation };
             case DashboardPart.PinnedViews:
-                List<PinnedViewTotals> pinned = await LoadPinnedViewsAsync(cancellationToken);
+                List<PinnedViewTotals> pinned = await DashboardFetches.PinnedViewsAsync(SavedViewsService,
+                    ReportService, TimeProvider, cancellationToken);
 
                 return data => data with { PinnedViews = pinned };
             case DashboardPart.NetWorth:
@@ -468,144 +465,14 @@
     }
 
     /// <summary>
-    /// Money in and out over the range, and its change against the range of the same length before it.
-    /// </summary>
-    /// <param name="range">The dates.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<Func<DashboardData, DashboardData>> FetchTotalsAsync(DashboardRange range,
-        CancellationToken cancellationToken)
-    {
-        int days = (range.To.Date - range.From.Date).Days + 1;
-
-        Task<SpentInTimePeriod> currentTask =
-            DashboardService.GetSpentInTimePeriod(range.From, range.To, cancellationToken);
-
-        Task<SpentInTimePeriod> previousTask =
-            DashboardService.GetSpentInTimePeriod(range.From.AddDays(-days), range.From, cancellationToken);
-
-        SpentInTimePeriod current = await currentTask;
-        SpentInTimePeriod previous = await previousTask;
-
-        decimal? trendIn = CalculateTrendPercentage(current.TotalIn, previous.TotalIn);
-        decimal? trendOut = CalculateTrendPercentage(Math.Abs(current.TotalOut), Math.Abs(previous.TotalOut));
-
-        return data => data with { Spent = current, TrendIn = trendIn, TrendOut = trendOut };
-    }
-
-    /// <summary>
-    /// The saved views the user pinned, each with what its filters match over its own dates.
-    /// </summary>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<List<PinnedViewTotals>> LoadPinnedViewsAsync(CancellationToken cancellationToken)
-    {
-        List<SavedView> views = await SavedViewsService.GetSavedViewsAsync(cancellationToken);
-
-        PinnedViewTotals[] pinned = await Task.WhenAll(views
-            .Where(static x => x.IsPinned)
-            .Select(view => LoadPinnedViewAsync(view, cancellationToken)));
-
-        return pinned.ToList();
-    }
-
-    /// <summary>
-    /// What a pinned view's filters match.
-    /// </summary>
-    /// <param name="view">The view.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<PinnedViewTotals> LoadPinnedViewAsync(SavedView view, CancellationToken cancellationToken)
-    {
-        DateTime today = TimeProvider.GetLocalNow().DateTime;
-        ActiveTransactionFilters filters = ActiveTransactionFilters.From(TransactionFilterLink.Read(view.Link), today);
-        decimal moneyIn = 0;
-        decimal moneyOut = 0;
-        int count = 0;
-
-        await foreach (SpentInTimePeriodReport report in ReportService
-
-                           .GetSpentInTimePeriodReportAsync(filters.ToRequest(TimeProvider.LocalTimeZone),
-                               cancellationToken))
-        {
-            moneyIn += report.TotalIn;
-
-            moneyOut += report.TotalOut;
-            count += report.TotalTransactions;
-        }
-
-        return new PinnedViewTotals
-        {
-            Id = view.Id,
-            Name = view.Name,
-            SharedBy = view.SharedBy,
-            Href = $"Transactions?view={view.Id}{view.Link}",
-            Dates = DateRangeText.For(filters.DateRange, "Any time"),
-            MoneyIn = moneyIn,
-            MoneyOut = moneyOut,
-            Count = count
-        };
-    }
-
-    /// <summary>
-    /// Loads the range's transactions for the charts, noting when there were too many.
-    /// </summary>
-    /// <param name="fromDate">The range's start.</param>
-    /// <param name="toDate">The range's end.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<(List<Transaction> Transactions, string? ChartNote)> LoadChartTransactionsAsync(
-        DateTime fromDate, DateTime toDate, CancellationToken cancellationToken)
-    {
-        FilterTransactions request = new()
-        {
-            FromDate = fromDate.ToUniversalTime(),
-            ToDate = toDate.ToUniversalTime(),
-            AccountIds = [],
-            ProviderIds = [],
-            Categories = [],
-            Types = [],
-            Tags = []
-        };
-
-        List<Transaction> transactions = new(512);
-
-        await foreach (Transaction tx in TransactionsService.GetAllTransactionsAsync(request, cancellationToken))
-        {
-            // Charted as income and spending, like the server's totals
-            if (!tx.CountsAsIncomeOrSpending)
-                continue;
-
-            transactions.Add(tx);
-
-            if (transactions.Count >= MaxTransactionsForCharts)
-            {
-                return (transactions,
-                    $"Charting limited to the first {MaxTransactionsForCharts:n0} transactions in the selected range.");
-            }
-        }
-
-        return (transactions, null);
-    }
-
-    /// <summary>
-    /// The change from <paramref name="previous"/> as a percentage, null when it was 0.
-    /// </summary>
-    /// <param name="current">This range's total.</param>
-    /// <param name="previous">The previous range's total.</param>
-    private static decimal? CalculateTrendPercentage(decimal current, decimal previous)
-    {
-        if (previous == 0)
-
-            return null;
-
-        return (current - previous) / Math.Abs(previous);
-    }
-
-    /// <summary>
     /// The range's dates, or a general line before it's loaded.
     /// </summary>
     private string GetRangeLabel()
     {
         if (View.FromDate == default)
-
+        {
             return "Here's what's happening across your finances";
+        }
 
         CultureInfo culture = CultureInfo.CurrentCulture;
         string from = View.FromDate.ToString(View.FromDate.Year == View.ToDate.Year ? "d MMM" : "d MMM yyyy", culture);
