@@ -167,6 +167,9 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(ProfileDetails))]
 [JsonSerializable(typeof(ProviderSetupUrl))]
 [JsonSerializable(typeof(ChangeConnectionSync))]
+#if DEBUG
+[JsonSerializable(typeof(MoveTestConsentEnd))]
+#endif
 [JsonSerializable(typeof(PushDeviceAdded))]
 [JsonSerializable(typeof(PushSettings))]
 [JsonSerializable(typeof(RenameClassification))]

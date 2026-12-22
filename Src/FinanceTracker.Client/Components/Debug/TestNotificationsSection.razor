@@ -1,0 +1,109 @@
+@* Raises test notifications on the Debug page, through the same notifier as real ones (INotificationsService) *@
+@using FinanceTracker.Client.Components.Notifications
+@using FinanceTracker.Contracts.Notifications
+@using Severity = MudBlazor.Severity
+@inherits ServiceComponent
+@inject INotificationsService NotificationsService
+@inject ISnackbar Snackbar
+
+<Section Title="Test notifications" Caption="Raised like real ones, for the bell, the Notifications page and push">
+    <ChildContent>
+        <div class="ft-stack">
+            <MudText Typo="Typo.body2">
+                Each goes wherever you get that kind, so turn email or push off in notification settings if you don't
+                want them there. Kinds turned off everywhere aren't sent. Each one links back here.
+            </MudText>
+            <div class="test-notifications__kind">
+                <MudSelect T="NotificationKind" @bind-Value="_kind" Label="Kind" Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+                    @foreach (NotificationKind kind in NotificationKindText.All)
+                    {
+                        <MudSelectItem T="NotificationKind" Value="@kind">
+                            @NotificationKindText.Label(kind)
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.NotificationAdd" OnClick="@(() => SendAsync(_kind))">
+                    Send one
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Notifications" OnClick="@(() => SendAsync(null))">
+                    Send one of each
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Undo" OnClick="@RemoveAsync">
+                    Remove test notifications
+                </MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    private NotificationKind _kind = NotificationKindText.All[0];
+
+    /// <summary>
+    /// Raises one of <paramref name="kind"/>, or one of each when null, then says how many went.
+    /// </summary>
+    /// <param name="kind">The kind, null for one of each.</param>
+    private async Task SendAsync(NotificationKind? kind)
+    {
+        ApplicationState.ShowLoading("Sending test notifications");
+
+        try
+        {
+            int sent = await NotificationsService.SendTestNotificationsAsync(kind, ComponentCancellation);
+            Snackbar.Add(SentText(sent), sent == 0 ? Severity.Warning : Severity.Success);
+        }
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't send the test notifications, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Deletes the test notifications, then says how many went.
+    /// </summary>
+    private async Task RemoveAsync()
+    {
+        ApplicationState.ShowLoading("Removing test notifications");
+
+        try
+        {
+            int removed = await NotificationsService.RemoveTestNotificationsAsync(ComponentCancellation);
+            string text = removed == 1 ? "1 test notification removed" : $"{removed} test notifications removed";
+            Snackbar.Add(text, Severity.Success);
+        }
+        catch (Exception) when (!ComponentCancellation.IsCancellationRequested)
+        {
+            Snackbar.Add("Couldn't remove the test notifications, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// How many were sent, or that the kind is turned off everywhere.
+    /// </summary>
+    /// <param name="sent">How many were sent.</param>
+    private static string SentText(int sent)
+    {
+        if (sent == 0)
+        {
+            return "Nothing sent, that kind is turned off everywhere";
+        }
+
+        return sent == 1 ? "1 test notification sent" : $"{sent} test notifications sent";
+    }
+
+}

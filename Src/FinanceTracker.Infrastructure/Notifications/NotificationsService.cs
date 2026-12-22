@@ -16,7 +16,7 @@ namespace FinanceTracker.Infrastructure.Notifications;
 /// <inheritdoc cref="INotificationsService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<INotificationsService>]
-public sealed class NotificationsService : ServiceBase<NotificationsService>, INotificationsService
+public sealed partial class NotificationsService : ServiceBase<NotificationsService>, INotificationsService
 {
     /// <summary>
     /// The most a page of notifications holds.
@@ -29,6 +29,7 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
     private readonly IWebhookSender _webhookSender;
     private readonly WebhookSettings _webhookSettings;
     private readonly PublicAddress _publicAddress;
+    private readonly INotifier _notifier;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
@@ -39,12 +40,15 @@ public sealed class NotificationsService : ServiceBase<NotificationsService>, IN
     /// <param name="webhookSender">Posts to webhooks.</param>
     /// <param name="webhookSettings">The webhooks' settings.</param>
     /// <param name="publicAddress">The app's address as people reach it.</param>
+    /// <param name="notifier">Raises the Debug page's test notifications, debug builds only.</param>
     public NotificationsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<NotificationsService> logger,
         TimeProvider timeProvider, IMailSender mailSender, INotificationEmails notificationEmails,
-        IWebhookSender webhookSender, WebhookSettings webhookSettings, PublicAddress publicAddress)
+        IWebhookSender webhookSender, WebhookSettings webhookSettings, PublicAddress publicAddress,
+        INotifier notifier)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
+        _notifier = notifier;
         _timeProvider = timeProvider;
         _mailSender = mailSender;
         _notificationEmails = notificationEmails;

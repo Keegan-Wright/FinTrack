@@ -50,6 +50,18 @@ public static class OpenBankingEndpoints
                     IOpenBankingService service, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await service.RemoveConnectionAsync(id, cancellationToken)));
 
+#if DEBUG
+
+            // The Debug page's consent states, debug builds only
+            openBanking.MapPut("connections/{id:guid}/test-consent-end", async Task<NoContent> (Guid id,
+                MoveTestConsentEnd request, IOpenBankingService service, CancellationToken cancellationToken) =>
+            {
+                await service.MoveTestConsentEndAsync(id, request, cancellationToken);
+                return TypedResults.NoContent();
+            });
+
+#endif
+
             return api;
         }
     }

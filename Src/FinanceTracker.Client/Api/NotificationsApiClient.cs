@@ -134,6 +134,27 @@ public sealed class NotificationsApiClient : INotificationsService
     public Task<NotificationSettings?> SendTestWebhookAsync(CancellationToken cancellationToken) =>
         PostUnlessConflictAsync($"{Webhook}/test", cancellationToken);
 
+#if DEBUG
+    /// <inheritdoc/>
+    public Task<int> SendTestNotificationsAsync(NotificationKind? kind, CancellationToken cancellationToken)
+    {
+        string query = kind is null ? "" : $"?kind={kind}";
+
+        return _http.PostReadAsync<object?, int>($"{ApiRoutes.Notifications}/test{query}", null, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> RemoveTestNotificationsAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.DeleteAsync($"{ApiRoutes.Notifications}/test", cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<int>(ApiJson.Options, cancellationToken);
+    }
+
+#endif
     /// <param name="route">The API path.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The settings, null when the server answers 409, there's nothing to do it to.</returns>

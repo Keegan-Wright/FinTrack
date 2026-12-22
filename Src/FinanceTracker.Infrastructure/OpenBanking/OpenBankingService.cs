@@ -24,7 +24,7 @@ namespace FinanceTracker.Infrastructure.OpenBanking;
 /// <inheritdoc cref="IOpenBankingService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IOpenBankingService>]
-public class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingService
+public partial class OpenBankingService : ServiceBase<OpenBankingService>, IOpenBankingService
 {
     /// <summary>
     /// How long consent lasts.

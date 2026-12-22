@@ -76,7 +76,8 @@ public static class AppPages
 #if DEBUG
 
         // Debug builds only, as the menu's link is
-        new("Test data", "Debug", Icons.Material.Outlined.BugReport, NavMenu.DebugSection, ["debug", "test history"])
+        new("Debug tools", "Debug", Icons.Material.Outlined.BugReport, NavMenu.DebugSection,
+            ["debug", "test data", "test history"])
 #endif
     ];
 }

@@ -84,4 +84,18 @@ public interface IOpenBankingService
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">The connection doesn't exist or the user doesn't own it.</exception>
     Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId, CancellationToken cancellationToken);
+
+#if DEBUG
+    /// <summary>
+    /// The Debug page's consent states. Moves when a connection's consent through one aggregator ends, so it shows as
+    /// ending soon or ended. The user's own connections only. Debug builds only.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="change">The aggregator and when its consent ends now.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">
+    /// The connection doesn't exist, the user doesn't own it, or it isn't authorised through that aggregator.
+    /// </exception>
+    Task MoveTestConsentEndAsync(Guid connectionId, MoveTestConsentEnd change, CancellationToken cancellationToken);
+#endif
 }

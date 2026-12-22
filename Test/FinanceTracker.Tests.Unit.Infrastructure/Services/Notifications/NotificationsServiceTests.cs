@@ -467,7 +467,7 @@ public class NotificationsServiceTests : InfrastructureTestBase
         new(CurrentUserFor(username), DbContextFactory, NullLogger<NotificationsService>.Instance,
             new FixedTimeProvider(Now), _mailSender, TestEmails.Create(), _webhookSender,
             webhookSettings ?? new WebhookSettings(),
-            PublicAddress.Unknown);
+            PublicAddress.Unknown, Substitute.For<INotifier>());
 
     private async Task<Guid> AddAsync(string username, string title, bool inApp = true)
     {

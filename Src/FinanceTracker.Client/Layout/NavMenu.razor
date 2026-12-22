@@ -181,13 +181,13 @@
                 </NavSection>
             </AuthorizeView>
 
-            @* Test data for the signed in user, debug builds only, see DebugPage *@
+            @* Checks and test data for the signed in user, debug builds only, see DebugPage *@
             @if (HasDebugPage)
             {
                 <NavSection Title="@DebugSection" Open="@IsOpen(DebugSection)"
                             OpenChanged="@(open => ChangeOpenAsync(DebugSection, open))">
                     <MudNavLink Href="Debug" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.BugReport">
-                        Test data
+                        Debug tools
                     </MudNavLink>
                 </NavSection>
             }

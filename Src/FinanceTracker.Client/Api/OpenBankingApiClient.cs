@@ -64,6 +64,19 @@ public sealed class OpenBankingApiClient : IOpenBankingService
         await response.EnsureFoundAsync(cancellationToken);
     }
 
+#if DEBUG
+    /// <inheritdoc/>
+    public async Task MoveTestConsentEndAsync(Guid connectionId, MoveTestConsentEnd change,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.OpenBanking}/connections/{connectionId}/test-consent-end", change, ApiJson.Options,
+            cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+    }
+
+#endif
     /// <inheritdoc/>
     public async Task<BankConnectionRemoved> RemoveConnectionAsync(Guid connectionId,
         CancellationToken cancellationToken)
