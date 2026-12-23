@@ -253,6 +253,11 @@ public class FinanceTrackerContext : IdentityDbContext<FinanceTrackerUser, Finan
     public DbSet<Debt> Debts { get; private set; }
 
     /// <summary>
+    /// Each user's chosen debt payoff plan, one each once changed.
+    /// </summary>
+    public DbSet<DebtPayoffSettings> DebtPayoffSettings { get; private set; }
+
+    /// <summary>
     /// What users own that isn't synced, e.g. their home or a pension, see <see cref="Domain.Assets.Asset"/>.
     /// </summary>
     public DbSet<Asset> Assets { get; private set; }

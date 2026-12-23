@@ -105,6 +105,53 @@ public class DebtApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task PayoffPlan_CanBeTriedSavedAndRead()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        IDebtsService service = ApiFor(user).Get<IDebtsService>();
+        Debt added = await service.AddDebtAsync(CarLoan(today), CancellationToken);
+
+        DebtPayoffSettings chosen = new()
+        {
+            Strategy = PayoffStrategy.Snowball,
+            Extra = 400m
+        };
+
+        // Act
+        DebtPayoffPlan tried = await service.GetPayoffPlanAsync(chosen, CancellationToken);
+        DebtPayoffPlan before = await service.GetPayoffPlanAsync(null, CancellationToken);
+        await service.SavePayoffSettingsAsync(chosen, CancellationToken);
+        DebtPayoffPlan after = await service.GetPayoffPlanAsync(null, CancellationToken);
+
+        // Assert, 1000 at 500 a month instead of 100
+        using (Assert.Multiple())
+        {
+            await Assert.That(tried.Snowball.Months).IsEqualTo(2);
+            await Assert.That(tried.Snowball.ExtraGoesTo).IsEqualTo(added.Id);
+            await Assert.That(before.Settings.Extra).IsEqualTo(0m);
+            await Assert.That(after.Settings.Strategy).IsEqualTo(PayoffStrategy.Snowball);
+            await Assert.That(after.Snowball.Months).IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task SavePayoffSettings_NegativeExtra_IsABadRequest()
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync();
+        IDebtsService service = ApiFor(user).Get<IDebtsService>();
+
+        // Act
+        HttpRequestException? exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.SavePayoffSettingsAsync(new DebtPayoffSettings { Extra = -1m }, CancellationToken));
+
+        // Assert
+        await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
     public async Task AddDebt_NameTheyAlreadyHave_ThrowsAsTheServiceDoes()
     {
         // Arrange

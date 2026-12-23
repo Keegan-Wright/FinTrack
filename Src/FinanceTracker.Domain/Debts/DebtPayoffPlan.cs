@@ -11,6 +11,12 @@ public sealed record DebtPayoffPlan(DateOnly? DebtFreeOn, int? Months, decimal? 
     IReadOnlyList<PlannedDebt> Debts)
 {
     /// <summary>
+    /// The debt the extra, and each cleared debt's payment, goes to first. Null when nothing's owed, or when each debt
+    /// keeps only its own payment.
+    /// </summary>
+    public Guid? ExtraGoesTo { get; init; }
+
+    /// <summary>
     /// Whether one of the debts is never paid off.
     /// </summary>
     public bool IsNeverDebtFree => DebtFreeOn is null;

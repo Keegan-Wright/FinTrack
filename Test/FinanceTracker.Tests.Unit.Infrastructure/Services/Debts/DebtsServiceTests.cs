@@ -343,6 +343,109 @@ public class DebtsServiceTests : InfrastructureTestBase
             .Throws<ArgumentOutOfRangeException>();
     }
 
+    [Test]
+    public async Task GetPayoffPlanAsync_NeverSaved_ComparesBothWaysLeavingMortgagesOut()
+    {
+        // Arrange
+        await SeedAsync();
+        DebtsService subject = BuildSubject(Username);
+        Debt car = await subject.AddDebtAsync(CarLoan(), CancellationToken);
+        Debt card = await subject.AddDebtAsync(Card(), CancellationToken);
+        await subject.AddDebtAsync(Mortgage(), CancellationToken);
+
+        // Act
+        DebtPayoffPlan plan = await subject.GetPayoffPlanAsync(null, CancellationToken);
+
+        // Assert, avalanche pays the dearer card first, snowball the smaller car loan
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Settings.Strategy).IsEqualTo(PayoffStrategy.Avalanche);
+            await Assert.That(plan.Settings.Extra).IsEqualTo(0m);
+            await Assert.That(plan.Settings.IncludeMortgages).IsFalse();
+            await Assert.That(plan.MortgagesLeftOut).IsEqualTo(1);
+            await Assert.That(plan.Avalanche.Debts.Select(x => x.DebtId)).IsEquivalentTo([car.Id, card.Id]);
+            await Assert.That(plan.Avalanche.ExtraGoesTo).IsEqualTo(card.Id);
+            await Assert.That(plan.Snowball.ExtraGoesTo).IsEqualTo(car.Id);
+            await Assert.That(plan.AsTheyAre.ExtraGoesTo).IsNull();
+            await Assert.That(plan.Avalanche.Interest!.Value).IsLessThan(plan.AsTheyAre.Interest!.Value);
+        }
+    }
+
+    [Test]
+    public async Task SavePayoffSettingsAsync_ThenGetPayoffPlanAsync_UsesTheSavedChoice()
+    {
+        // Arrange
+        await SeedAsync();
+        DebtsService subject = BuildSubject(Username);
+        await subject.AddDebtAsync(CarLoan(), CancellationToken);
+        Debt mortgage = await subject.AddDebtAsync(Mortgage(), CancellationToken);
+
+        DebtPayoffSettings chosen = new()
+        {
+            Strategy = PayoffStrategy.Snowball,
+            Extra = 100m,
+            IncludeMortgages = true
+        };
+
+        // Act
+        await subject.SavePayoffSettingsAsync(chosen, CancellationToken);
+        DebtPayoffPlan plan = await subject.GetPayoffPlanAsync(null, CancellationToken);
+
+        // Assert
+        DebtPayoffItem planned = plan.Snowball.Debts.Single(x => x.DebtId == mortgage.Id);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Settings.Strategy).IsEqualTo(PayoffStrategy.Snowball);
+            await Assert.That(plan.Settings.Extra).IsEqualTo(100m);
+            await Assert.That(plan.MortgagesLeftOut).IsEqualTo(0);
+            await Assert.That(planned.Name).IsEqualTo("Home");
+            await Assert.That(planned.DealEndsOn).IsEqualTo(new DateOnly(2028, 3, 1));
+        }
+    }
+
+    [Test]
+    public async Task GetPayoffPlanAsync_TryingOut_LeavesTheSavedChoice()
+    {
+        // Arrange
+        await SeedAsync();
+        DebtsService subject = BuildSubject(Username);
+        await subject.AddDebtAsync(CarLoan(), CancellationToken);
+
+        // Act
+        DebtPayoffPlan tried = await subject.GetPayoffPlanAsync(new DebtPayoffSettings { Extra = 400m },
+            CancellationToken);
+
+        DebtPayoffPlan saved = await subject.GetPayoffPlanAsync(null, CancellationToken);
+
+        // Assert, 1000 at 500 a month instead of 100
+        using (Assert.Multiple())
+        {
+            await Assert.That(tried.Avalanche.Months).IsEqualTo(2);
+            await Assert.That(saved.Settings.Extra).IsEqualTo(0m);
+            await Assert.That(saved.Avalanche.Months).IsEqualTo(10);
+        }
+    }
+
+    [Test]
+    public async Task GetPayoffPlanAsync_AnotherUsersDebt_IsLeftOut()
+    {
+        // Arrange
+        await SeedAsync()
+            .Do(s => s.UserScenario.WithUser(OtherUsername))
+            .Do(s => s.DebtScenario.WithDebt("theirs", OtherUsername));
+
+        // Act
+        DebtPayoffPlan plan = await BuildSubject(Username).GetPayoffPlanAsync(null, CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Avalanche.Debts).IsEmpty();
+            await Assert.That(plan.Avalanche.Months).IsEqualTo(0);
+        }
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
@@ -357,6 +460,26 @@ public class DebtsServiceTests : InfrastructureTestBase
         InterestRate = 0m,
         MonthlyPayment = 100m,
         PayOffGoal = new DateOnly(2027, 12, 1)
+    };
+
+    private static SaveDebt Card() => new()
+    {
+        Name = "Credit card",
+        StartingBalance = 2000m,
+        StartedOn = Started,
+        InterestRate = 20m,
+        MonthlyPayment = 100m
+    };
+
+    private static SaveDebt Mortgage() => new()
+    {
+        Name = "Home",
+        StartingBalance = 150_000m,
+        StartedOn = Started,
+        InterestRate = 4m,
+        MonthlyPayment = 900m,
+        IsMortgage = true,
+        DealEndsOn = new DateOnly(2028, 3, 1)
     };
 
     private static TransactionDetails Paid(string description, decimal amount, int month, int day) =>

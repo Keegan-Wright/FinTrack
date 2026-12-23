@@ -24,6 +24,7 @@ public static class DebtPayoffPlanner
 
         List<Balance> balances = InOrder(debts, strategy).Select(static x => new Balance(x)).ToList();
         decimal everyMonth = extra + balances.Sum(static x => x.Debt.MonthlyPayment);
+        Guid? extraGoesTo = balances.Find(static x => !x.IsPaidOff)?.Debt.Id;
 
         for (int month = 1; month <= DebtCalculator.MaximumMonths; month++)
         {
@@ -38,7 +39,7 @@ public static class DebtPayoffPlanner
             AddInterest(open);
         }
 
-        return Summarise(balances, today);
+        return Summarise(balances, today) with { ExtraGoesTo = extraGoesTo };
     }
 
     /// <summary>

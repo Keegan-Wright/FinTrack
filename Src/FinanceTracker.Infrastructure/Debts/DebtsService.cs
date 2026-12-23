@@ -20,7 +20,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Debt = FinanceTracker.Contracts.Debts.Debt;
 using DebtForecast = FinanceTracker.Contracts.Debts.DebtForecast;
+using DebtPayoffPlan = FinanceTracker.Contracts.Debts.DebtPayoffPlan;
+using DebtPayoffSettings = FinanceTracker.Contracts.Debts.DebtPayoffSettings;
 using DomainDebt = FinanceTracker.Domain.Debts.Debt;
+using DomainDebtPayoffSettings = FinanceTracker.Domain.Debts.DebtPayoffSettings;
+using DomainPayoffStrategy = FinanceTracker.Domain.Debts.PayoffStrategy;
 using Transaction = FinanceTracker.Contracts.Transactions.Transaction;
 
 namespace FinanceTracker.Infrastructure.Debts;
@@ -248,6 +252,114 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
 
         return DebtMapper.ToContract(DebtCalculator.Forecast(left, visible.Item.InterestRate, monthlyPayment,
             _timeProvider.Today));
+    }
+
+    /// <inheritdoc/>
+    public async Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut,
+        CancellationToken cancellationToken)
+    {
+        if (tryOut is not null)
+        {
+            return await PlanAsync(tryOut, cancellationToken);
+        }
+
+        DebtPayoffSettings saved;
+
+        await using (FinanceTrackerContext context =
+                     await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            saved = DebtMapper.ToContract(await PayoffSettingsAsync(context, addNew: false, cancellationToken));
+        }
+
+        return await PlanAsync(saved, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<DebtPayoffPlan> SavePayoffSettingsAsync(DebtPayoffSettings settings,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        DebtPayoffSettings saved;
+
+        await using (FinanceTrackerContext context =
+                     await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            DomainDebtPayoffSettings changed = await PayoffSettingsAsync(context, addNew: true, cancellationToken);
+            changed.Change(DebtMapper.ToDomain(settings.Strategy), settings.Extra, settings.IncludeMortgages);
+            await context.SaveChangesAsync(cancellationToken);
+
+            Logger.LogChanged(UserId, "changed", "debt payoff settings", changed.Id);
+            saved = DebtMapper.ToContract(changed);
+        }
+
+        return await PlanAsync(saved, cancellationToken);
+    }
+
+    /// <summary>
+    /// The user's payoff settings, or new ones as they start when they've never changed them. New ones are only saved
+    /// when <paramref name="addNew"/>.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="addNew">Whether new ones are added to the context, to be saved.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<DomainDebtPayoffSettings> PayoffSettingsAsync(FinanceTrackerContext context, bool addNew,
+        CancellationToken cancellationToken)
+    {
+        DomainDebtPayoffSettings? settings = await context.DebtPayoffSettings.OwnedBy(UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (settings is not null)
+        {
+            return settings;
+        }
+
+        settings = new DomainDebtPayoffSettings(UserId);
+
+        if (addNew)
+        {
+            context.DebtPayoffSettings.Add(settings);
+        }
+
+        return settings;
+    }
+
+    /// <summary>
+    /// The plan each way for the debts in the user's view still owing, mortgages only when
+    /// <paramref name="settings"/> say.
+    /// </summary>
+    /// <param name="settings">What the plan's worked out with.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<DebtPayoffPlan> PlanAsync(DebtPayoffSettings settings, CancellationToken cancellationToken)
+    {
+        List<Debt> owing = await GetDebtsAsync(cancellationToken)
+            .Where(static x => x.IsInView && x.Owed > 0)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, Debt> planned = owing
+            .Where(x => settings.IncludeMortgages || !x.IsMortgage)
+            .ToDictionary(static x => x.Id);
+
+        List<DebtToPlan> debts = planned.Values
+            .Select(static x => new DebtToPlan(x.Id, x.Owed, x.InterestRate, x.MonthlyPayment))
+            .ToList();
+
+        DateOnly today = _timeProvider.Today;
+
+        Domain.Debts.DebtPayoffPlan avalanche = DebtPayoffPlanner.Plan(debts, settings.Extra,
+            DomainPayoffStrategy.Avalanche, today);
+
+        Domain.Debts.DebtPayoffPlan snowball = DebtPayoffPlanner.Plan(debts, settings.Extra,
+            DomainPayoffStrategy.Snowball, today);
+
+        return new DebtPayoffPlan
+        {
+            Settings = settings,
+            Avalanche = DebtMapper.ToContract(avalanche, planned),
+            Snowball = DebtMapper.ToContract(snowball, planned),
+            AsTheyAre = DebtMapper.ToContract(DebtPayoffPlanner.AsTheyAre(debts, today), planned),
+            MortgagesLeftOut = owing.Count - planned.Count
+        };
     }
 
     /// <inheritdoc/>

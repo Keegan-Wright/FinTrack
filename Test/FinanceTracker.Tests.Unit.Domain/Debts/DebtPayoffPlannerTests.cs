@@ -87,6 +87,39 @@ public class DebtPayoffPlannerTests
     }
 
     [Test]
+    public async Task Plan_Avalanche_ExtraGoesToTheDearestDebtStillOwed()
+    {
+        // Arrange
+        DebtToPlan cleared = new(Guid.NewGuid(), 0m, 30m, 0m);
+        DebtToPlan card = new(Guid.NewGuid(), 3000m, 24m, 90m);
+        DebtToPlan loan = new(Guid.NewGuid(), 1000m, 6m, 50m);
+
+        // Act
+        DebtPayoffPlan avalanche = DebtPayoffPlanner.Plan([loan, cleared, card], 50m, PayoffStrategy.Avalanche, Today);
+        DebtPayoffPlan snowball = DebtPayoffPlanner.Plan([loan, cleared, card], 50m, PayoffStrategy.Snowball, Today);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(avalanche.ExtraGoesTo).IsEqualTo(card.Id);
+            await Assert.That(snowball.ExtraGoesTo).IsEqualTo(loan.Id);
+        }
+    }
+
+    [Test]
+    public async Task Plan_NothingOwed_ExtraGoesNowhere()
+    {
+        // Arrange
+        DebtToPlan cleared = new(Guid.NewGuid(), 0m, 30m, 0m);
+
+        // Act
+        DebtPayoffPlan plan = DebtPayoffPlanner.Plan([cleared], 50m, PayoffStrategy.Avalanche, Today);
+
+        // Assert
+        await Assert.That(plan.ExtraGoesTo).IsNull();
+    }
+
+    [Test]
     public async Task Plan_Avalanche_PaysLessInterestThanSnowball()
     {
         // Arrange, the dearer debt is the bigger one
@@ -200,6 +233,7 @@ public class DebtPayoffPlannerTests
             await Assert.That(plan.Debts[0]).IsEqualTo(new PlannedDebt(loan.Id, loanForecast));
             await Assert.That(plan.Debts[1]).IsEqualTo(new PlannedDebt(card.Id, cardForecast));
             await Assert.That(plan.Interest).IsEqualTo(cardForecast.Interest + loanForecast.Interest);
+            await Assert.That(plan.ExtraGoesTo).IsNull();
         }
     }
 }
