@@ -1,3 +1,4 @@
+using System.Globalization;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Calendar;
@@ -24,6 +25,9 @@ using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ContractRolloverMode = FinanceTracker.Contracts.Budgets.RolloverMode;
+using BudgetMonth = FinanceTracker.Domain.Budgeting.BudgetMonth;
+using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
+using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 using NotificationKind = FinanceTracker.Domain.Notifications.NotificationKind;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.Sharing;
@@ -112,6 +116,81 @@ public class PlanningSharingTests : InfrastructureTestBase
 
             await Assert.That((asAlex.Spent, asAlex.IsHousehold, asAlex.SharedBy, asAlex.CanChange))
                 .IsEqualTo((65m, true, (string?)"Sam Taylor", false));
+        }
+    }
+
+    [Test]
+    public async Task ACarryingHouseholdBudget_SamTagsAlexsShopLastMonth_AlexSeesTheCarryOverWorkedOutAgain()
+    {
+        // Arrange, Sam's groceries budget from last month carrying what's left, shared, and an untagged £50 shop of
+        // Alex's on Joint last month
+        DateOnly thisMonth = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly lastMonthDay = new DateOnly(thisMonth.Year, thisMonth.Month, 1).AddMonths(-1).AddDays(9);
+
+        await Scenario
+            .Do(s => s.TransactionScenario.WithTransaction("alex-old", "alex-joint", Details(-50m, "TESCO") with
+            {
+                OccurredAt = lastMonthDay.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)
+            }))
+            .Do(s => s.BudgetScenario.WithBudget("sam-groceries", Sam, userId =>
+                new DomainBudget(userId, "Groceries", [Tag("groceries")], [], 400m, BudgetMonth.Of(lastMonthDay),
+                    DomainRolloverMode.CarryUnderspend)));
+
+        await ShareAsync(SharedItemKind.Budget, Scenario.BudgetMappings["sam-groceries"], ShareMode.ReadOnly);
+        decimal before = (await ThisMonthAsync(Alex)).Budgets.Single().CarriedIn;
+
+        // Act
+        await TagAsync(Sam, "alex-old", "groceries");
+
+        // Assert
+        decimal after = (await ThisMonthAsync(Alex)).Budgets.Single().CarriedIn;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(before).IsEqualTo(400m);
+            await Assert.That(after).IsEqualTo(350m);
+        }
+    }
+
+    [Test]
+    public async Task CarryingBudgets_AlexSwitchesToJustMeAndBack_SeesTheRightBudgetsAndCarryOversEachTime()
+    {
+        // Arrange, from last month Sam's shared groceries budget with £50 of Alex's shopping on Joint tagged, and
+        // Alex's own eating out budget with nothing spent
+        DateOnly thisMonth = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly lastMonthDay = new DateOnly(thisMonth.Year, thisMonth.Month, 1).AddMonths(-1).AddDays(9);
+        BudgetMonth lastMonth = BudgetMonth.Of(lastMonthDay);
+
+        await Scenario
+            .Do(s => s.TransactionScenario.WithTransaction("alex-old", "alex-joint", Details(-50m, "TESCO") with
+            {
+                OccurredAt = lastMonthDay.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)
+            }))
+            .Do(s => s.BudgetScenario.WithBudget("sam-groceries", Sam, userId =>
+                new DomainBudget(userId, "Groceries", [Tag("groceries")], [], 400m, lastMonth,
+                    DomainRolloverMode.CarryUnderspend)))
+            .Do(s => s.BudgetScenario.WithBudget("alex-eating-out", Alex, userId =>
+                new DomainBudget(userId, "Eating out", [Tag("alex-food")], [], 200m, lastMonth,
+                    DomainRolloverMode.CarryUnderspend)));
+
+        await ShareAsync(SharedItemKind.Budget, Scenario.BudgetMappings["sam-groceries"], ShareMode.ReadOnly);
+        await TagAsync(Sam, "alex-old", "groceries");
+
+        // Act
+        List<BudgetStatus> household = (await ThisMonthAsync(Alex)).Budgets;
+
+        await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = false }, CancellationToken);
+        List<BudgetStatus> justMe = (await ThisMonthAsync(Alex)).Budgets;
+
+        await Sharing(Alex).ChangeViewAsync(new ChangeSharingView { IncludeShared = true }, CancellationToken);
+        List<BudgetStatus> householdAgain = (await ThisMonthAsync(Alex)).Budgets;
+
+        // Assert, each budget with what it carried in
+        using (Assert.Multiple())
+        {
+            await Assert.That(CarryOvers(household)).IsEquivalentTo(["Eating out 200", "Groceries 350"]);
+            await Assert.That(CarryOvers(justMe)).IsEquivalentTo(["Eating out 200"]);
+            await Assert.That(CarryOvers(householdAgain)).IsEquivalentTo(["Eating out 200", "Groceries 350"]);
         }
     }
 
@@ -498,6 +577,13 @@ public class PlanningSharingTests : InfrastructureTestBase
     // UTC, as the seeded days are, so the month doesn't depend on the machine's time zone
     private static FixedTimeProvider UtcClock => new(DateTime.UtcNow);
 
+    /// <summary>
+    /// Each budget's name and what it carried in.
+    /// </summary>
+    private static List<string> CarryOvers(List<BudgetStatus> budgets) =>
+        budgets.Select(static x => string.Create(CultureInfo.InvariantCulture, $"{x.Name} {x.CarriedIn:0.##}"))
+            .ToList();
+
     private Guid Account(string name) => Scenario.AccountMappings[name];
 
     private Guid Tag(string name) => Scenario.ClassificationMappings[name];
@@ -506,7 +592,7 @@ public class PlanningSharingTests : InfrastructureTestBase
 
     private BudgetsService Budgets(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, UtcClock,
-            Goals(username));
+            Goals(username), ResultCache);
 
     private SavingsGoalsService Goals(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<SavingsGoalsService>.Instance,

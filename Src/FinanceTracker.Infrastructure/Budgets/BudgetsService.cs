@@ -9,6 +9,7 @@ using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
+using FinanceTracker.Infrastructure.Caching;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.PayPeriods;
 using FinanceTracker.Infrastructure.Sharing;
@@ -25,23 +26,26 @@ namespace FinanceTracker.Infrastructure.Budgets;
 /// <inheritdoc cref="IBudgetsService"/>
 [InjectionCategory(InjectionCategoryType.Service, ServiceDestinationType.Server)]
 [Scoped<IBudgetsService>]
-public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
+public partial class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 {
     private readonly TimeProvider _timeProvider;
     private readonly ISavingsGoalsService _savingsGoalsService;
+    private readonly IUserResultCache _userResultCache;
 
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="financeTrackerContextFactory">Makes the contexts it reads and saves through.</param>
     /// <param name="logger">Its logger.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <param name="savingsGoalsService">The user's savings goals, for what's saved for their one-off budgets.</param>
+    /// <param name="userResultCache">Keeps what budgets spent in finished months.</param>
     public BudgetsService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory, ILogger<BudgetsService> logger,
-        TimeProvider timeProvider, ISavingsGoalsService savingsGoalsService)
+        TimeProvider timeProvider, ISavingsGoalsService savingsGoalsService, IUserResultCache userResultCache)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
         _savingsGoalsService = savingsGoalsService;
+        _userResultCache = userResultCache;
     }
 
     /// <summary>
@@ -82,15 +86,29 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         OneOffBudgetKeepOut keepOut = new(inView.Select(static x => x.Item));
 
-        Dictionary<Guid, BudgetSharing> sharing =
-            await BudgetCoverage.SharingAsync(context, UserId, running, cancellationToken);
-
         TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = await PayCalendars.ForUserAsync(context, UserId, today, cancellationToken);
+        BudgetWorkings workings = new(calendar, timeZone, today);
+
+        // Those carrying what's left over have their finished months cached, which can reach past the month's
+        List<VisibleItem<DomainBudget>> carrying =
+            BudgetPastSpending.Carrying(inView, BudgetPastSpending.LastFinished(workings));
+
+        List<VisibleItem<DomainBudget>> workedOut = running.UnionBy(carrying, static x => x.Item.Id).ToList();
+
+        Dictionary<Guid, BudgetSharing> sharing =
+            await BudgetCoverage.SharingAsync(context, UserId, workedOut, cancellationToken);
+
+        Dictionary<Guid, AccountsInView> views =
+            await BudgetTransactions.ViewsAsync(context, workedOut, sharing, cancellationToken);
+
+        Dictionary<Guid, Dictionary<BudgetMonth, decimal>> spentBefore = await BudgetPastSpending.ForAsync(context,
+            _userResultCache, UserId, inView, carrying, sharing, views, workings, cancellationToken);
 
         Dictionary<Guid, BudgetSpending> spending = await BudgetTransactions.SpendingAsync(context, UserId, running,
-            sharing, budgets => BudgetTransactions.DaysNeeded(budgets, target, calendar), cancellationToken);
+            sharing, views, budgets => BudgetTransactions.DaysNeeded(budgets, target, calendar, spentBefore),
+            cancellationToken);
 
         // Every move to or from them, whoever made it and wherever it went, as each is part of what a budget has
         List<DomainBudgetMove> moves =
@@ -99,7 +117,8 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         List<BudgetStatus> statuses = running
             .Select(x => BudgetMapper.ToContract(x.Item,
                 BudgetCalculator.ForMonth(x.Item, spending[x.Item.Id].Transactions, target, timeZone, today,
-                    calendar, spending[x.Item.Id].ShownCopies, moves, keepOut)!,
+                    calendar, spending[x.Item.Id].ShownCopies, moves, keepOut,
+                    spentBefore.GetValueOrDefault(x.Item.Id))!,
                 sharing[x.Item.Id]))
             .OrderBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -112,7 +131,7 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
             .ToList();
 
         List<BankTransaction> ownSpending = await BudgetTransactions.LoadAsync(context,
-            BudgetTransactions.Own(context, UserId), BudgetTransactions.DaysNeeded([], target, calendar),
+            BudgetTransactions.Own(context, UserId), BudgetTransactions.DaysNeeded([], target, calendar, spentBefore),
             cancellationToken);
 
         PayPeriod period = calendar.Named(target.Year, target.Month);
@@ -163,8 +182,11 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         Dictionary<Guid, BudgetSharing> sharing =
             await BudgetCoverage.SharingAsync(context, UserId, oneOffs, cancellationToken);
 
+        Dictionary<Guid, AccountsInView> views =
+            await BudgetTransactions.ViewsAsync(context, oneOffs, sharing, cancellationToken);
+
         Dictionary<Guid, BudgetSpending> spending = await BudgetTransactions.SpendingAsync(context, UserId, oneOffs,
-            sharing, budgets => BudgetTransactions.DaysCounted(budgets, today), cancellationToken);
+            sharing, views, budgets => BudgetTransactions.DaysCounted(budgets, today), cancellationToken);
 
         Dictionary<Guid, ContractSavingsGoal> goals =
             await OneOffBudgetGoals.GoalsForAsync(_savingsGoalsService, oneOffs, cancellationToken);

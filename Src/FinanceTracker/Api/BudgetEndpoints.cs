@@ -78,6 +78,15 @@ public static class BudgetEndpoints
                 return TypedResults.NoContent();
             });
 
+#if DEBUG
+
+            // The Debug page's test carry-over budget
+            budgets.MapPost("test-carry-over", async Task<Ok<Budget>> (IBudgetsService service,
+                CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.AddTestCarryOverBudgetAsync(cancellationToken)));
+
+#endif
+
             return api;
         }
     }

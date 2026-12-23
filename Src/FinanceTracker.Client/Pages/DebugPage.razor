@@ -1,8 +1,9 @@
 @page "/Debug"
 @* Checks and test data for the signed in user only. What the app is running, the layout's overlay and banners, test
- notifications and bank access states come first (the sections in Components/Debug). The test history copies the user's own history back for
- testing reports that compare years (IImportsService). Test renewals add a few renewals due at different times, for
- the renewals page, its reminders and the calendar (IRenewalsService). *@
+ notifications, bank access states and the test carry-over budget come first (the sections in Components/Debug). The
+ test history copies the user's own history back for testing reports that compare years (IImportsService). Test
+ renewals add a few renewals due at different times, for the renewals page, its reminders and the calendar
+ (IRenewalsService). *@
 @using FinanceTracker.Client.Components.Debug
 @using FinanceTracker.Contracts.Imports
 @using FinanceTracker.Contracts.Renewals
@@ -24,6 +25,7 @@
     <LayoutChecksSection/>
     <TestNotificationsSection/>
     <ConsentStatesSection/>
+    <TestCarryOverBudgetSection/>
 
     <Section Title="Test history" Caption="Your history copied back two years, for reports that compare years">
         <ChildContent>
