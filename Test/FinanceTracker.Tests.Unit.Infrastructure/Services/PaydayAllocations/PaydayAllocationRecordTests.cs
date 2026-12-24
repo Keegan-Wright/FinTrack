@@ -45,6 +45,16 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
+
+        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), Arg.Any<CancellationToken>())
+            .Returns(new DebtPayoffPlan
+            {
+                Settings = new DebtPayoffSettings(),
+                Avalanche = new DebtPayoffOutcome(),
+                Snowball = new DebtPayoffOutcome(),
+                AsTheyAre = new DebtPayoffOutcome()
+            });
+
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
 

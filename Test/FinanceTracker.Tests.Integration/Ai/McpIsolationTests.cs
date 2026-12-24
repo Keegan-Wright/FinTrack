@@ -69,6 +69,8 @@ public class McpIsolationTests : McpTestBase
         ["get_needs_and_wants"] = new() { ["from"] = "2026-05-01", ["to"] = "2026-06-30" },
         ["compare_categories"] = new() { ["month"] = "2026-06-01", ["againstMonth"] = "2026-05-01" },
         ["get_places"] = new() { ["to"] = "2026-06-30" },
+        // The plan too, as it lists the debts again
+        ["get_debts"] = new() { ["planExtra"] = 0 },
         // A note on everything, so its preview shows the user's own transactions
         ["draft_rule"] = new()
         {

@@ -87,6 +87,42 @@ public class DebtPayoffPlannerTests
     }
 
     [Test]
+    public async Task Plan_Extra_IsInTheFirstDebtsFirstMonth()
+    {
+        // Arrange
+        DebtToPlan small = new(Guid.NewGuid(), 400m, 0m, 100m);
+        DebtToPlan large = new(Guid.NewGuid(), 1000m, 0m, 100m);
+
+        // Act
+        DebtPayoffPlan plan = DebtPayoffPlanner.Plan([small, large], 100m, PayoffStrategy.Snowball, Today);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Debts.Single(x => x.Id == small.Id).FirstMonth).IsEqualTo(200m);
+            await Assert.That(plan.Debts.Single(x => x.Id == large.Id).FirstMonth).IsEqualTo(100m);
+        }
+    }
+
+    [Test]
+    public async Task Plan_ExtraMoreThanTheFirstOwes_SpillsIntoTheNextsFirstMonth()
+    {
+        // Arrange, the small one only needs 150 of the 200 it could have
+        DebtToPlan small = new(Guid.NewGuid(), 150m, 0m, 100m);
+        DebtToPlan large = new(Guid.NewGuid(), 1000m, 0m, 100m);
+
+        // Act
+        DebtPayoffPlan plan = DebtPayoffPlanner.Plan([small, large], 100m, PayoffStrategy.Snowball, Today);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.Debts.Single(x => x.Id == small.Id).FirstMonth).IsEqualTo(150m);
+            await Assert.That(plan.Debts.Single(x => x.Id == large.Id).FirstMonth).IsEqualTo(150m);
+        }
+    }
+
+    [Test]
     public async Task Plan_Avalanche_ExtraGoesToTheDearestDebtStillOwed()
     {
         // Arrange
@@ -230,8 +266,8 @@ public class DebtPayoffPlannerTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(plan.Debts[0]).IsEqualTo(new PlannedDebt(loan.Id, loanForecast));
-            await Assert.That(plan.Debts[1]).IsEqualTo(new PlannedDebt(card.Id, cardForecast));
+            await Assert.That(plan.Debts[0]).IsEqualTo(new PlannedDebt(loan.Id, loanForecast) { FirstMonth = 50m });
+            await Assert.That(plan.Debts[1]).IsEqualTo(new PlannedDebt(card.Id, cardForecast) { FirstMonth = 90m });
             await Assert.That(plan.Interest).IsEqualTo(cardForecast.Interest + loanForecast.Interest);
             await Assert.That(plan.ExtraGoesTo).IsNull();
         }

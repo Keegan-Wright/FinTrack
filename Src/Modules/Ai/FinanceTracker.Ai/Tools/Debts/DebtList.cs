@@ -22,4 +22,9 @@ public sealed record DebtList(List<DebtSummary> Debts, decimal TotalOwed, string
     /// More about the debt asked for by name, null when none was.
     /// </summary>
     public DebtDetails? Details { get; init; }
+
+    /// <summary>
+    /// The plan for paying them all off, null when none was asked for.
+    /// </summary>
+    public DebtPlan? Plan { get; init; }
 }

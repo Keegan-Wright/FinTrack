@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Budgets;
+using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.SavingsGoals;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.OpenBanking.Transactions;
@@ -347,6 +348,23 @@ internal sealed class PaydayAllocationWorkings
     }
 
     /// <summary>
+    /// The user's debts, each asking what their chosen payoff plan pays it this month. A debt the plan leaves out, a
+    /// mortgage or one outside their view, asks its own payment.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, AllocationDebt>> DebtsAsync(CancellationToken cancellationToken)
+    {
+        DebtPayoffPlan plan = await _debtsService.GetPayoffPlanAsync(null, cancellationToken);
+
+        Dictionary<Guid, decimal> planned = plan.Chosen.Debts.ToDictionary(static x => x.DebtId,
+            static x => x.ThisMonth);
+
+        return await _debtsService.GetDebtsAsync(cancellationToken).ToDictionaryAsync(static x => x.Id,
+            x => new AllocationDebt(x.Id, x.Name, planned.GetValueOrDefault(x.Id, x.MonthlyPayment), x.Owed),
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
     /// The budgets, goals, debts, bills due and yearly costs that the allocation's lines can be for, as they stand this
     /// period.
     /// </summary>
@@ -386,9 +404,7 @@ internal sealed class PaydayAllocationWorkings
 
         if (kinds.Contains(AllocationLineKind.Debt))
         {
-            debts = await _debtsService.GetDebtsAsync(cancellationToken).ToDictionaryAsync(static x => x.Id,
-                static x => new AllocationDebt(x.Id, x.Name, x.MonthlyPayment, x.Owed),
-                cancellationToken: cancellationToken);
+            debts = await DebtsAsync(cancellationToken);
         }
 
         decimal billsDue = 0;

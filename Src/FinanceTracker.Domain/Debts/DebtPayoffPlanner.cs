@@ -36,6 +36,12 @@ public static class DebtPayoffPlanner
             }
 
             Pay(open, everyMonth, today, month);
+
+            if (month == 1)
+            {
+                KeepFirstMonth(balances);
+            }
+
             AddInterest(open);
         }
 
@@ -53,7 +59,7 @@ public static class DebtPayoffPlanner
 
         List<PlannedDebt> planned = debts
             .Select(x => new PlannedDebt(x.Id, DebtCalculator.Forecast(x.Owed, x.InterestRate, x.MonthlyPayment,
-                today)))
+                today)) { FirstMonth = Math.Clamp(x.MonthlyPayment, 0, Math.Max(x.Owed, 0)) })
             .OrderBy(static x => x.Forecast.Months ?? int.MaxValue)
             .ToList();
 
@@ -102,6 +108,17 @@ public static class DebtPayoffPlanner
     }
 
     /// <summary>
+    /// Keeps what each debt was paid in the first month, for the first payday's allocation.
+    /// </summary>
+    private static void KeepFirstMonth(List<Balance> balances)
+    {
+        foreach (Balance balance in balances)
+        {
+            balance.KeepFirstMonth();
+        }
+    }
+
+    /// <summary>
     /// A month's interest on what's left of each debt still open.
     /// </summary>
     private static void AddInterest(List<Balance> open)
@@ -118,7 +135,7 @@ public static class DebtPayoffPlanner
     private static DebtPayoffPlan Summarise(List<Balance> balances, DateOnly today)
     {
         List<PlannedDebt> planned = balances
-            .Select(x => new PlannedDebt(x.Debt.Id, x.ForecastFrom(today)))
+            .Select(x => new PlannedDebt(x.Debt.Id, x.ForecastFrom(today)) { FirstMonth = x.FirstMonth })
             .OrderBy(static x => x.Forecast.Months ?? int.MaxValue)
             .ToList();
 
@@ -158,6 +175,8 @@ public static class DebtPayoffPlanner
 
         private decimal _interest;
 
+        private decimal _paid;
+
         /// <summary>
         /// The debt.
         /// </summary>
@@ -167,6 +186,11 @@ public static class DebtPayoffPlanner
         /// What's owed now.
         /// </summary>
         public decimal Owed { get; private set; } = debt.Owed;
+
+        /// <summary>
+        /// What was paid towards it in the first month.
+        /// </summary>
+        public decimal FirstMonth { get; private set; }
 
         /// <summary>
         /// Whether it's cleared, true from the start when nothing's owed.
@@ -201,9 +225,15 @@ public static class DebtPayoffPlanner
         {
             decimal paid = Math.Clamp(amount, 0, Owed);
             Owed -= paid;
+            _paid += paid;
 
             return paid;
         }
+
+        /// <summary>
+        /// Keeps what's been paid so far as the first month's payment.
+        /// </summary>
+        public void KeepFirstMonth() => FirstMonth = _paid;
 
         /// <summary>
         /// Adds a month's interest.

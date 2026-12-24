@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using FinanceTracker.Contracts.Debts;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Validation;
 using FinanceTracker.Infrastructure.Common.Accounts;
 
 namespace FinanceTracker.Ai.Tools.Debts;
@@ -31,6 +32,7 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
     /// <param name="name">The debt to give more about.</param>
     /// <param name="monthlyPayment">Another amount to pay a month.</param>
     /// <param name="oneOffPayment">A lump sum to pay off today.</param>
+    /// <param name="planExtra">An extra a month to plan paying off all of them with, 0 for the saved plan.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The debts, or a <see cref="ToolRefusal"/> for one the user doesn't have.</returns>
     [AiTool("get_debts")]
@@ -46,6 +48,8 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         [Description("A lump sum to pay off the named debt today, such as 10000, to see when that would pay it off " +
             "and the interest saved. Uses the debt's own monthly payment unless monthlyPayment is given. Needs name.")]
         decimal? oneOffPayment = null,
+        [Description("Adds a plan for paying off all of them with this extra a month. 0 for the saved plan.")]
+        decimal? planExtra = null,
         CancellationToken cancellationToken = default)
     {
         List<Debt> debts = [];
@@ -75,6 +79,15 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
             };
         }
 
+        if (planExtra is < 0 or > DebtPayoffSettingsValidator.MostExtra)
+        {
+            return new ToolRefusal("planExtra goes from 0 to a million a month, so nothing was looked up. Call " +
+                                   "again with an amount in that range.")
+            {
+                Names = debts.ConvertAll(static x => x.Name)
+            };
+        }
+
         DebtDetails? details = null;
 
         if (isNamed)
@@ -99,8 +112,73 @@ public sealed class DebtTools(IDebtsService debtsService, IAccountReader account
         return new DebtList(debts.ConvertAll(ToSummary), debts.Sum(static x => x.Owed), pageLinks.For(ToolLinks.Debts))
         {
             Note = NoteFor(debts, details),
-            Details = details
+            Details = details,
+            Plan = await PlanAsync(planExtra, cancellationToken)
         };
+    }
+
+    /// <summary>
+    /// The plan for paying off all the debts, the saved one, or with <paramref name="extra"/> tried on it. Null when
+    /// none was asked for.
+    /// </summary>
+    /// <param name="extra">The extra a month to try, 0 for the saved plan, null for no plan.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<DebtPlan?> PlanAsync(decimal? extra, CancellationToken cancellationToken)
+    {
+        if (extra is not { } tried)
+        {
+            return null;
+        }
+
+        DebtPayoffPlan plan = await debtsService.GetPayoffPlanAsync(null, cancellationToken);
+        bool isSaved = tried == 0 || tried == plan.Settings.Extra;
+
+        if (!isSaved)
+        {
+            DebtPayoffSettings tryOut = new()
+            {
+                Strategy = plan.Settings.Strategy,
+                Extra = tried,
+                IncludeMortgages = plan.Settings.IncludeMortgages
+            };
+
+            plan = await debtsService.GetPayoffPlanAsync(tryOut, cancellationToken);
+        }
+
+        DebtPayoffOutcome chosen = plan.Chosen;
+
+        List<DebtPlanStep> order = chosen.Debts
+            .Select(static x => new DebtPlanStep(x.Name, x.Forecast.PaidOffOn, x.ThisMonth))
+            .ToList();
+
+        return new DebtPlan(plan.Settings.Extra, WayName(plan.Settings.Strategy), ToWay(plan.Avalanche),
+            ToWay(plan.Snowball), ToWay(plan.AsTheyAre), order)
+        {
+            ExtraGoesTo = chosen.Debts.Find(x => x.DebtId == chosen.ExtraGoesTo)?.Name,
+            MortgagesLeftOut = plan.MortgagesLeftOut,
+            IsSaved = isSaved
+        };
+    }
+
+    /// <summary>
+    /// What a model sees of one way of paying.
+    /// </summary>
+    /// <param name="outcome">The way of paying.</param>
+    private static DebtPlanWay ToWay(DebtPayoffOutcome outcome) =>
+        new(outcome.DebtFreeOn, outcome.Months, outcome.Interest);
+
+    /// <summary>
+    /// e.g. <c>highest rate first</c>.
+    /// </summary>
+    /// <param name="strategy">The strategy.</param>
+    private static string WayName(PayoffStrategy strategy)
+    {
+        if (strategy == PayoffStrategy.Snowball)
+        {
+            return "smallest balance first";
+        }
+
+        return "highest rate first";
     }
 
     /// <summary>

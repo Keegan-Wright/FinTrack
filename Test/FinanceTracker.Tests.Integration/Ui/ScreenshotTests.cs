@@ -677,6 +677,31 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task DebtPayoffPlan_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the payoff plan docs, three debts and a plan with £150 more a month
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        await ScreenshotUser.DebtsAsync(Scenario, user.Username, now, DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/Debts");
+        await page.GetByText("In the order they're paid off").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"debt-payoff-plan-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file, FullPage = true });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task AssetRunningCosts_AreCaptured(ScreenSize screen)
     {
         // Arrange, for the assets docs, a car with fuel, a repair and its insurance bill

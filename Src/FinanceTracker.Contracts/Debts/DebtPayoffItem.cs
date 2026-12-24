@@ -38,6 +38,12 @@ public class DebtPayoffItem
     public decimal MonthlyPayment { get; init; }
 
     /// <summary>
+    /// What the plan pays towards it this month, its own payment and any extra, never more than what's owed.
+    /// </summary>
+    [Description("What the plan pays towards it this month, its own payment and any extra")]
+    public decimal ThisMonth { get; init; }
+
+    /// <summary>
     /// When a mortgage's deal ends, null when it isn't one or the user doesn't say. The plan keeps today's rate after
     /// it.
     /// </summary>

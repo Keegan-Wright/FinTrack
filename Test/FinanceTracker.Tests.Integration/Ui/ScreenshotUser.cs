@@ -329,6 +329,33 @@ public static class ScreenshotUser
     }
 
     /// <summary>
+    /// A credit card, a car loan and a small personal loan started today, and a saved payoff plan putting £150 more a
+    /// month on them highest rate first.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="now">The user's now, in UTC.</param>
+    /// <param name="dbContextFactory">Makes the context the debts and plan are added through.</param>
+    public static async Task DebtsAsync(TestingScenario scenario, string username, DateTime now,
+        IDbContextFactory<FinanceTrackerContext> dbContextFactory)
+    {
+        DateOnly today = DateOnly.FromDateTime(now);
+        Guid userId = scenario.UserMappings[username];
+
+        await using FinanceTrackerContext context = await dbContextFactory.CreateDbContextAsync();
+        Debt card = new(userId, "Credit card", "Example Card Co", 3_200m, today, 22.9m, 90m);
+        Debt car = new(userId, "Car loan", "Example Motor Finance", 7_800m, today, 6.9m, 220m);
+        Debt personal = new(userId, "Personal loan", "Example Bank", 1_400m, today, 9.9m, 75m);
+        context.Debts.AddRange(card, car, personal);
+
+        DebtPayoffSettings plan = new(userId);
+        plan.Change(PayoffStrategy.Avalanche, 150m, includeMortgages: false);
+        context.DebtPayoffSettings.Add(plan);
+
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// A home with a mortgage on it, a workplace pension paid into from pay each month, and projection settings to
     /// look ahead with. Born in March 1990, looking ahead to 67, pensions growing at 5% a year.
     /// </summary>

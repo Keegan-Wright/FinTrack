@@ -107,6 +107,7 @@ internal static class DebtMapper
         Owed = debt.Owed,
         InterestRate = debt.InterestRate,
         MonthlyPayment = debt.MonthlyPayment,
+        ThisMonth = planned.FirstMonth,
         DealEndsOn = debt.DealEndsOn,
         Forecast = ToContract(planned.Forecast)
     };

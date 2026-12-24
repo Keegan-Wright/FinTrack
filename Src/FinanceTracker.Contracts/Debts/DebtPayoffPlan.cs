@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Serialization;
 
 namespace FinanceTracker.Contracts.Debts;
 
@@ -30,6 +31,12 @@ public class DebtPayoffPlan
     /// </summary>
     [Description("Each debt with only its own payment, to compare")]
     public required DebtPayoffOutcome AsTheyAre { get; init; }
+
+    /// <summary>
+    /// The outcome for the strategy in <see cref="Settings"/>.
+    /// </summary>
+    [JsonIgnore]
+    public DebtPayoffOutcome Chosen => Settings.Strategy == PayoffStrategy.Snowball ? Snowball : Avalanche;
 
     /// <summary>
     /// How many mortgages were left out, 0 when they're in or there are none.
