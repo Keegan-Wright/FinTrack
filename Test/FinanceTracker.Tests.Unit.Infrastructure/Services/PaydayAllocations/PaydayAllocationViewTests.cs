@@ -181,7 +181,7 @@ public class PaydayAllocationViewTests : InfrastructureTestBase
 
     private BudgetsService BuildBudgets() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now), BuildGoals());
+            new FixedTimeProvider(Now), BuildGoals(), ResultCache);
 
     private SavingsGoalsService BuildGoals() =>
         new(CurrentUserFor(Username), DbContextFactory,

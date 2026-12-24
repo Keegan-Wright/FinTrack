@@ -114,7 +114,8 @@ public partial class BudgetsService : ServiceBase<BudgetsService>, IBudgetsServi
             await BudgetTransactions.ViewsAsync(context, workedOut, sharing, cancellationToken);
 
         Dictionary<Guid, Dictionary<BudgetMonth, decimal>> spentBefore = await BudgetPastSpending.ForAsync(context,
-            _userResultCache, UserId, inView, carrying, sharing, views, workings, cancellationToken);
+            _userResultCache, UserId, inView, carrying, sharing, views, justMe is not null, workings,
+            cancellationToken);
 
         Dictionary<Guid, BudgetSpending> spending = await BudgetTransactions.SpendingAsync(context, UserId, running,
             sharing, views, budgets => BudgetTransactions.DaysNeeded(budgets, target, calendar, spentBefore),
