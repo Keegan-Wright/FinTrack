@@ -38,18 +38,28 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new Budget { Id = FoodId, Name = "Food" } }.ToAsyncEnumerable());
 
-        _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), true, Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview
             {
                 Budgets = [new BudgetStatus { BudgetId = FoodId, Name = "Food", Limit = 350m, CarriedIn = 50m }]
             });
 
-        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _budgetsService.GetOneOffStatusesAsync(true, Arg.Any<CancellationToken>()).Returns([]);
 
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
+
+        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), true, Arg.Any<CancellationToken>())
+            .Returns(new DebtPayoffPlan
+            {
+                Settings = new DebtPayoffSettings(),
+                Avalanche = new DebtPayoffOutcome(),
+                Snowball = new DebtPayoffOutcome(),
+                AsTheyAre = new DebtPayoffOutcome()
+            });
+
         _billsService.GetBillsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Bill>());
     }
 
@@ -127,7 +137,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             }
         }.ToAsyncEnumerable());
 
-        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        _budgetsService.GetOneOffStatusesAsync(true, Arg.Any<CancellationToken>()).Returns(
         [
             new OneOffBudgetStatus
             {
@@ -241,6 +251,53 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             await Assert.That(second.FixedAmount).IsEqualTo(1_200m);
             await Assert.That(second.Lines[1].Id).IsEqualTo(foodLineId);
             await Assert.That(second.Payday!.Lines[0].Given).IsEqualTo(900m);
+        }
+    }
+
+    [Test]
+    public async Task SaveAllocationAsync_DebtInTheirPayoffPlan_AsksWhatThePlanPaysItThisMonth()
+    {
+        // Arrange, the loan's own 100 a month and the plan's 150 extra
+        await SeedAsync();
+        Debt loan = Loan("Car loan");
+        Debt card = Loan("Card");
+        Debts(loan, card);
+
+        _debtsService.GetPayoffPlanAsync(Arg.Is<DebtPayoffSettings?>(x => x == null), true,
+                Arg.Any<CancellationToken>())
+            .Returns(new DebtPayoffPlan
+            {
+                Settings = new DebtPayoffSettings { Strategy = PayoffStrategy.Snowball, Extra = 150m },
+                Avalanche = new DebtPayoffOutcome(),
+                Snowball = new DebtPayoffOutcome
+                {
+                    Debts =
+                    [
+                        new DebtPayoffItem
+                        {
+                            DebtId = loan.Id, Name = loan.Name, ThisMonth = 250m, Forecast = new DebtForecast()
+                        }
+                    ]
+                },
+                AsTheyAre = new DebtPayoffOutcome()
+            });
+
+        // Act
+        YourPaydayAllocation allocation = await BuildSubject().SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["main"],
+            Basis = AllocationBasis.FixedAmount,
+            FixedAmount = 1_000m,
+            Lines = [DebtLine(loan.Id), DebtLine(card.Id), Line(AllocationLineKind.Remainder)]
+        }, CancellationToken);
+
+        // Assert, the card isn't in the plan so asks its own payment
+        AllocatedPayday payday = allocation.Payday!;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(payday.Lines[0].Asked).IsEqualTo(250m);
+            await Assert.That(payday.Lines[1].Asked).IsEqualTo(100m);
         }
     }
 
@@ -531,7 +588,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     }
 
     private void BillsDue(Guid accountId, DateOnly due, decimal expected) =>
-        _billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), true, Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview
             {
                 Bills =
@@ -546,6 +603,23 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             });
 
     private static PaydayAllocationLine Line(AllocationLineKind kind) => new() { Kind = kind };
+
+    private static PaydayAllocationLine DebtLine(Guid debtId) =>
+        new() { Kind = AllocationLineKind.Debt, TargetId = debtId };
+
+    private void Debts(params Debt[] debts) =>
+        _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => debts.ToAsyncEnumerable());
+
+    private static Debt Loan(string name) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = name,
+        StartingBalance = 1_000m,
+        StartedOn = new DateOnly(2026, 1, 1),
+        MonthlyPayment = 100m,
+        Owed = 900m,
+        Forecast = new DebtForecast()
+    };
 
     private static PaydayAllocationLine BudgetLine(Guid budgetId, Guid lineId = default) =>
         new() { Id = lineId, Kind = AllocationLineKind.Budget, TargetId = budgetId };

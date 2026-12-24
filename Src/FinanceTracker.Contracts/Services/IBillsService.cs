@@ -19,6 +19,19 @@ public interface IBillsService
     Task<BillMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken);
 
     /// <summary>
+    /// As <see cref="GetMonthAsync(int, int, CancellationToken)"/> gives it, or with everything the user
+    /// sees whichever view they chose.
+    /// </summary>
+    /// <param name="year">The year.</param>
+    /// <param name="month">The month, 1 to 12.</param>
+    /// <param name="ignoreView">Whether to include everything, for figures the Just me switch mustn't change, such as
+    /// their payday allocation.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The year or month is out of range.</exception>
+    Task<BillMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// All of the user's bills, ended ones too, by name.
     /// </summary>
     IAsyncEnumerable<Bill> GetBillsAsync(CancellationToken cancellationToken);

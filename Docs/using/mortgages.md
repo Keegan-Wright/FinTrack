@@ -48,5 +48,8 @@ On any debt's page, **Pay it off sooner** works out what paying more would do. E
 if you like, a lump sum under **And once now**. It says when it would be paid off, how much sooner, and the interest
 you'd save. Nothing is changed or saved.
 
+To weigh paying more off your mortgage against your other debts, turn on **Include mortgages** in the
+[debt payoff plan](debt-payoff-plan.md).
+
 Where FinTrack runs with AI, you can ask the same in words, for example "what if I paid £10,000 off my mortgage
 now?". See [Asking about your money](ai-chat.md).

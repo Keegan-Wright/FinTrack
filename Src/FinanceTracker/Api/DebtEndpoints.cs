@@ -17,7 +17,7 @@ public static class DebtEndpoints
         /// <summary>
         /// <see cref="IDebtsService"/> at <see cref="ApiRoutes.Debts"/>. Ids that don't exist or aren't the user's,
         /// and accounts that aren't theirs, answer 404. A forecast for a monthly payment that isn't more than 0
-        /// answers 400.
+        /// answers 400. The payoff plan is at <c>plan</c>, saved with PUT and tried without saving at <c>plan/try</c>.
         /// </summary>
         public RouteGroupBuilder MapDebtEndpoints()
         {
@@ -69,6 +69,22 @@ public static class DebtEndpoints
                 return TypedResults.Ok(await service.ForecastAsync(id, monthlyPayment, oneOffPayment,
                     cancellationToken));
             });
+
+            debts.MapGet("plan", async Task<Ok<DebtPayoffPlan>> (bool? ignoreView, IDebtsService service,
+                    CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetPayoffPlanAsync(null, ignoreView ?? false, cancellationToken)));
+
+            debts.MapPost("plan/try", async Task<Ok<DebtPayoffPlan>> (DebtPayoffSettings request,
+                        bool? ignoreView, IDebtsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetPayoffPlanAsync(request, ignoreView ?? false,
+                        cancellationToken)))
+                .Validated<DebtPayoffSettings>()
+                .ReadsOnly();
+
+            debts.MapPut("plan", async Task<Ok<DebtPayoffPlan>> (DebtPayoffSettings request, IDebtsService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.SavePayoffSettingsAsync(request, cancellationToken)))
+                .Validated<DebtPayoffSettings>();
 
             debts.MapPut("payments/{transactionId:guid}", async Task<Ok<Transaction>> (Guid transactionId,
                     PayDebt request, IDebtsService service, CancellationToken cancellationToken) =>

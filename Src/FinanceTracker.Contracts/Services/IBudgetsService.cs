@@ -20,6 +20,19 @@ public interface IBudgetsService
     Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken);
 
     /// <summary>
+    /// As <see cref="GetMonthAsync(int, int, CancellationToken)"/> gives it, or with everything the user
+    /// sees whichever view they chose.
+    /// </summary>
+    /// <param name="year">The year.</param>
+    /// <param name="month">The month, 1 to 12.</param>
+    /// <param name="ignoreView">Whether to include everything, for figures the Just me switch mustn't change, such as
+    /// their payday allocation.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The year or month is out of range.</exception>
+    Task<BudgetMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// All of the user's monthly budgets, by name. One-off budgets aren't included, see
     /// <see cref="GetOneOffBudgetsAsync"/>.
     /// </summary>
@@ -35,6 +48,15 @@ public interface IBudgetsService
     /// the top, then upcoming ones, those starting soonest first, then ended ones, the latest first.
     /// </summary>
     Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// As <see cref="GetOneOffStatusesAsync(CancellationToken)"/> gives them, or with everything the user
+    /// sees whichever view they chose.
+    /// </summary>
+    /// <param name="ignoreView">Whether to include everything, for figures the Just me switch mustn't change, such as
+    /// their payday allocation.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(bool ignoreView, CancellationToken cancellationToken);
 
     /// <summary>
     /// The accounts the user can give their own budgets, theirs and those shared with them, cards included, by name.

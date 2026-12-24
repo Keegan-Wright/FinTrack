@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Budgeting;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Budgets;
 using FinanceTracker.Tests.Unit.Shared;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Budget = FinanceTracker.Contracts.Budgets.Budget;
 using DomainBudget = FinanceTracker.Domain.Budgeting.Budget;
+using DomainHouseholdMember = FinanceTracker.Domain.Household.HouseholdMember;
 using DomainRolloverMode = FinanceTracker.Domain.Budgeting.RolloverMode;
 using RolloverMode = FinanceTracker.Contracts.Budgets.RolloverMode;
 
@@ -249,6 +251,37 @@ public class BudgetsServiceTests : InfrastructureTestBase
             await Assert.That(cached.Available).IsEqualTo(630m);
             await Assert.That(cached.Spent).IsEqualTo(30m);
             await Assert.That(cached.Pending).IsEqualTo(30m);
+        }
+    }
+
+    [Test]
+    public async Task GetMonthAsync_IgnoringTheViewAfterJustMe_DoesntReuseWhatJustMeWorkedOut()
+    {
+        // Arrange, £100 spent in January that Sam's one-off budget keeps out of groceries, unless Just me hides it
+        await SeedAsync(Username)
+            .Do(s => s.HouseholdMemberScenario.WithSelf("you", Username))
+            .Do(s => s.HouseholdMemberScenario.WithHouseholdMember("sam", Username,
+                static userId => new DomainHouseholdMember(userId, "Sam", "Example", 1000m)))
+            .Do(s => s.BudgetScenario.WithBudget("groceries", Username, userId => DomainGroceries(userId, January)))
+            .Do(s => s.BudgetScenario.WithBudget("party", Username, SamsParty))
+            .Do(s => s.TransactionScenario.WithTransaction("january", "main",
+                Spend(-100m, new DateTime(2026, 1, 10, 12, 0, 0))))
+            .Do(s => s.TransactionScenario.WithCustomClassification("january", "shopping"));
+
+        await ChooseJustMeAsync();
+        BudgetsService subject = BuildSubject(Username);
+
+        // Act
+        BudgetStatus justMe = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        BudgetStatus everyone = (await subject.GetMonthAsync(2026, 3, ignoreView: true, CancellationToken))
+            .Budgets.Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(justMe.CarriedIn).IsEqualTo(700m);
+            await Assert.That(everyone.CarriedIn).IsEqualTo(800m);
         }
     }
 
@@ -507,6 +540,29 @@ public class BudgetsServiceTests : InfrastructureTestBase
     private DomainBudget DomainGroceries(Guid userId, BudgetMonth from) =>
         new(userId, "Groceries", [Scenario.ClassificationMappings["shopping"]], [], 400m, from,
             DomainRolloverMode.CarryUnderspend);
+
+    /// <summary>
+    /// A one-off budget of Sam's for January, keeping what it counts out of monthly ones.
+    /// </summary>
+    private DomainBudget SamsParty(Guid userId)
+    {
+        DomainBudget party = new(userId, "Sam's party", [Scenario.ClassificationMappings["shopping"]], [],
+            new OneOffBudgetDetails(new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), new DateOnly(2026, 1, 1),
+                500m, keepsOutOfMonthly: true));
+
+        party.BelongTo(Scenario.HouseholdMemberMappings["sam"]);
+
+        return party;
+    }
+
+    private async Task ChooseJustMeAsync()
+    {
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        SharingSettings settings = new(Scenario.UserMappings[Username]);
+        settings.ShowShared(false);
+        context.SharingSettings.Add(settings);
+        await context.SaveChangesAsync(CancellationToken);
+    }
 
     private static DomainBudget Named(Guid userId, string name)
     {

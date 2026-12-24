@@ -25,9 +25,10 @@ public static class BillEndpoints
                 .ReadableWithToken();
 
             bills.MapGet("month/{year:int:range(1,9998)}/{month:int:range(1,12)}",
-                async Task<Ok<BillMonthOverview>> (int year, int month, IBillsService service,
-                        CancellationToken cancellationToken) =>
-                    TypedResults.Ok(await service.GetMonthAsync(year, month, cancellationToken)));
+                async Task<Ok<BillMonthOverview>> (int year, int month, bool? ignoreView,
+                        IBillsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetMonthAsync(year, month, ignoreView ?? false,
+                        cancellationToken)));
 
             bills.MapGet(string.Empty, (IBillsService service, CancellationToken cancellationToken) =>
                 service.GetBillsAsync(cancellationToken));

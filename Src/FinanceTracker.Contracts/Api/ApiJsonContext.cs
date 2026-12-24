@@ -126,6 +126,8 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(Debt))]
 [JsonSerializable(typeof(DebtDetail))]
 [JsonSerializable(typeof(DebtForecast))]
+[JsonSerializable(typeof(DebtPayoffPlan))]
+[JsonSerializable(typeof(DebtPayoffSettings))]
 [JsonSerializable(typeof(EnableAuthenticator))]
 [JsonSerializable(typeof(ExportBackup))]
 [JsonSerializable(typeof(ExportReport))]

@@ -52,16 +52,19 @@ internal static class BudgetPastSpending
     /// <param name="context">The context to work through.</param>
     /// <param name="cache">The cache.</param>
     /// <param name="userId">The user looking.</param>
-    /// <param name="budgets">The budgets they see, monthly and one-off, Just me applied.</param>
+    /// <param name="budgets">The budgets they see, monthly and one-off.</param>
     /// <param name="carrying">Those to work out, see <see cref="Carrying"/>.</param>
     /// <param name="sharing">How each of <paramref name="carrying"/> is shared.</param>
     /// <param name="views">What each budget owner sees, from <see cref="BudgetTransactions.ViewsAsync"/>.</param>
+    /// <param name="isJustMe">Whether Just me was applied to <paramref name="budgets"/>, as some callers ignore
+    /// it and see more.</param>
     /// <param name="workings">The user's periods, time zone and today.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     internal static async Task<Dictionary<Guid, Dictionary<BudgetMonth, decimal>>> ForAsync(
         FinanceTrackerContext context, IUserResultCache cache, Guid userId, List<VisibleItem<DomainBudget>> budgets,
         List<VisibleItem<DomainBudget>> carrying, Dictionary<Guid, BudgetSharing> sharing,
-        IReadOnlyDictionary<Guid, AccountsInView> views, BudgetWorkings workings, CancellationToken cancellationToken)
+        IReadOnlyDictionary<Guid, AccountsInView> views, bool isJustMe, BudgetWorkings workings,
+        CancellationToken cancellationToken)
     {
         if (carrying.Count == 0)
         {
@@ -73,8 +76,10 @@ internal static class BudgetPastSpending
 
         HashSet<Guid> dataOwners = await UserCircles.ForAsync(context, userId, cancellationToken);
 
-        // Today's period in the name, so a new period, or a pay day moving it, starts afresh
-        string name = string.Create(CultureInfo.InvariantCulture, $"{NamePrefix}.{current.Start:yyyyMMdd}");
+        // Today's period in the name, so a new period, or a pay day moving it, starts afresh. Just me sees fewer
+        // budgets, so it's kept apart
+        string view = isJustMe ? "just-me" : "everyone";
+        string name = string.Create(CultureInfo.InvariantCulture, $"{NamePrefix}.{view}.{current.Start:yyyyMMdd}");
 
         List<PastBudgetMonth> past = await cache.GetOrCreateAsync(userId, dataOwners, name,
             BudgetCacheJsonContext.Default.ListPastBudgetMonth,

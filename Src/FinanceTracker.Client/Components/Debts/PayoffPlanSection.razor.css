@@ -1,0 +1,48 @@
+.ft-payoff {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* The fields and buttons share a line, wrapping under each other on a phone */
+.ft-payoff__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 16px;
+}
+
+.ft-payoff__field {
+    flex: 1 1 180px;
+    max-width: 260px;
+}
+
+.ft-payoff__form ::deep .ft-payoff__switch {
+    padding-top: 6px;
+}
+
+.ft-payoff__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+/* Each way of paying side by side, divided rather than boxed, stacking on a phone */
+.ft-payoff__ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 12px 24px;
+}
+
+.ft-payoff__way {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 12px;
+    border-left: 3px solid var(--mud-palette-lines-default);
+}
+
+.ft-payoff__way--chosen {
+    border-left-color: var(--mud-palette-primary);
+}

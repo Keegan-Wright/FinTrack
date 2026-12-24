@@ -137,6 +137,66 @@ public class DebtToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task PlanExtraZero_GivesTheSavedPlan()
+    {
+        // Arrange
+        SavedPlan(extra: 100m);
+
+        // Act
+        JsonElement plan = (await CallAsync("get_debts", new { planExtra = 0 })).GetProperty("plan");
+
+        // Assert
+        await _debtsService.DidNotReceive().GetPayoffPlanAsync(Arg.Is<DebtPayoffSettings?>(x => x != null),
+            Arg.Any<CancellationToken>());
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.GetProperty("isSaved").GetBoolean()).IsTrue();
+            await Assert.That(plan.GetProperty("extra").GetDecimal()).IsEqualTo(100m);
+            await Assert.That(plan.GetProperty("chosen").GetString()).IsEqualTo("smallest balance first");
+            await Assert.That(plan.GetProperty("extraGoesTo").GetString()).IsEqualTo("Car loan");
+            await Assert.That(plan.GetProperty("smallestBalanceFirst").GetProperty("months").GetInt32()).IsEqualTo(30);
+            await Assert.That(plan.GetProperty("order")[0].GetProperty("thisMonth").GetDecimal()).IsEqualTo(350m);
+        }
+    }
+
+    [Test]
+    public async Task PlanExtra_TriesItOnTheSavedChoice()
+    {
+        // Arrange
+        SavedPlan(extra: 100m);
+
+        // Act
+        JsonElement plan = (await CallAsync("get_debts", new { planExtra = 300 })).GetProperty("plan");
+
+        // Assert
+        await _debtsService.Received().GetPayoffPlanAsync(
+            Arg.Is<DebtPayoffSettings?>(x => x != null && x.Extra == 300m && x.Strategy == PayoffStrategy.Snowball),
+            Arg.Any<CancellationToken>());
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(plan.GetProperty("isSaved").GetBoolean()).IsFalse();
+            await Assert.That(plan.GetProperty("extra").GetDecimal()).IsEqualTo(300m);
+        }
+    }
+
+    [Test]
+    public async Task WithoutPlanExtra_HasNoPlan()
+    {
+        // Act
+        JsonElement debts = await CallAsync("get_debts");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(debts.TryGetProperty("plan", out _)).IsFalse();
+
+            await _debtsService.DidNotReceiveWithAnyArgs().GetPayoffPlanAsync(null, CancellationToken.None);
+        }
+    }
+
+    [Test]
     [Arguments("""{"name":"boat"}""", "boat")]
     // Could be either
     [Arguments("""{"name":"loan"}""", "loan")]
@@ -144,6 +204,7 @@ public class DebtToolsTests : AiToolTestBase
     [Arguments("""{"name":"Car loan","monthlyPayment":0}""", "monthlyPayment")]
     [Arguments("""{"oneOffPayment":1000}""", "oneOffPayment")]
     [Arguments("""{"name":"Car loan","oneOffPayment":-5}""", "oneOffPayment")]
+    [Arguments("""{"planExtra":-1}""", "planExtra")]
     public async Task Unclear_IsRefusedWithTheNames(string arguments, string expected)
     {
         // Act
@@ -168,6 +229,40 @@ public class DebtToolsTests : AiToolTestBase
 
         // Assert
         await Assert.That(refusal.GetProperty("problem").GetString()).Contains("Call list_accounts");
+    }
+
+    /// <summary>
+    /// Smallest balance first with <paramref name="extra"/> saved, the car loan first. Whatever's tried comes back
+    /// with its own settings.
+    /// </summary>
+    private void SavedPlan(decimal extra)
+    {
+        DebtPayoffSettings saved = new() { Strategy = PayoffStrategy.Snowball, Extra = extra };
+
+        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), Arg.Any<CancellationToken>())
+            .Returns(x => Plan(x.Arg<DebtPayoffSettings?>() ?? saved));
+    }
+
+    private static DebtPayoffPlan Plan(DebtPayoffSettings settings)
+    {
+        DebtPayoffItem car = new()
+        {
+            DebtId = CarLoan.Id,
+            Name = CarLoan.Name,
+            ThisMonth = 350m,
+            Forecast = new DebtForecast { PaidOffOn = new DateOnly(2027, 11, 1), Months = 12 }
+        };
+
+        DebtPayoffOutcome way = new()
+        {
+            DebtFreeOn = new DateOnly(2028, 12, 1),
+            Months = 30,
+            Interest = 700m,
+            ExtraGoesTo = CarLoan.Id,
+            Debts = [car]
+        };
+
+        return new DebtPayoffPlan { Settings = settings, Avalanche = way, Snowball = way, AsTheyAre = way };
     }
 
     private static Debt Debt(string name) => new()

@@ -31,7 +31,7 @@ line with its up and down arrows.
 |---|---|
 | Budget | Its limit, less anything carried over from last month. Turn on **Ask for the whole limit** to ignore what's carried over. |
 | Savings goal | Its monthly amount, nothing once it's reached. One saving up for a [trip or project](budgets.md#saving-up-for-one) asks for what that still needs a month until it starts. |
-| Debt | Its monthly payment. |
+| Debt | What your [debt payoff plan](debt-payoff-plan.md) pays it this month, its monthly payment plus any extra. |
 | Bills | The bills due from the account before the next payday. |
 | Yearly costs | What to put aside a month for your quarterly and yearly costs, see [Bills and yearly costs](bills-and-yearly-costs.md). |
 | Somewhere else | A set amount or a percentage of what's shared out, for places FinTrack doesn't see, e.g. a pension top-up. |
@@ -48,6 +48,9 @@ off, its amount is added to the asset's value, see [Assets](assets.md#linking-tr
 
 To change a line for one payday only, choose **Change this payday's amount** from its menu. **Use the line's own
 amount** puts it back.
+
+The **Just me** switch doesn't change your allocation. It always counts all your budgets, goals, debts and bills, those
+shared with you included.
 
 ## Ticking lines off
 

@@ -7,6 +7,11 @@ using Debt = FinanceTracker.Contracts.Debts.Debt;
 using DebtForecast = FinanceTracker.Contracts.Debts.DebtForecast;
 using DomainDebt = FinanceTracker.Domain.Debts.Debt;
 using DomainDebtForecast = FinanceTracker.Domain.Debts.DebtForecast;
+using DomainDebtPayoffPlan = FinanceTracker.Domain.Debts.DebtPayoffPlan;
+using DomainDebtPayoffSettings = FinanceTracker.Domain.Debts.DebtPayoffSettings;
+using DomainPayoffStrategy = FinanceTracker.Domain.Debts.PayoffStrategy;
+using DebtPayoffSettings = FinanceTracker.Contracts.Debts.DebtPayoffSettings;
+using PayoffStrategy = FinanceTracker.Contracts.Debts.PayoffStrategy;
 
 namespace FinanceTracker.Infrastructure.Debts;
 
@@ -77,6 +82,59 @@ internal static class DebtMapper
         PaidOffOn = forecast.PaidOffOn,
         Months = forecast.Months,
         Interest = forecast.Interest
+    };
+
+    /// <summary>
+    /// One way of paying off <paramref name="debts"/>, each named as the user sees it.
+    /// </summary>
+    /// <param name="plan">The plan.</param>
+    /// <param name="debts">The debts in it, by id.</param>
+    public static DebtPayoffOutcome ToContract(DomainDebtPayoffPlan plan, Dictionary<Guid, Debt> debts) => new()
+    {
+        DebtFreeOn = plan.DebtFreeOn,
+        Months = plan.Months,
+        Interest = plan.Interest,
+        ExtraGoesTo = plan.ExtraGoesTo,
+        Debts = plan.Debts.Select(x => ToContract(x, debts[x.Id])).ToList()
+    };
+
+    /// <param name="planned">One debt in a plan.</param>
+    /// <param name="debt">The debt.</param>
+    public static DebtPayoffItem ToContract(PlannedDebt planned, Debt debt) => new()
+    {
+        DebtId = debt.Id,
+        Name = debt.Name,
+        Owed = debt.Owed,
+        InterestRate = debt.InterestRate,
+        MonthlyPayment = debt.MonthlyPayment,
+        ThisMonth = planned.FirstMonth,
+        DealEndsOn = debt.DealEndsOn,
+        Forecast = ToContract(planned.Forecast)
+    };
+
+    public static DebtPayoffSettings ToContract(DomainDebtPayoffSettings settings) => new()
+    {
+        Strategy = ToContract(settings.Strategy),
+        Extra = settings.Extra,
+        IncludeMortgages = settings.IncludeMortgages
+    };
+
+    public static PayoffStrategy ToContract(DomainPayoffStrategy strategy)
+    {
+        if (strategy == DomainPayoffStrategy.Snowball)
+        {
+            return PayoffStrategy.Snowball;
+        }
+
+        return PayoffStrategy.Avalanche;
+    }
+
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="strategy"/> isn't one.</exception>
+    public static DomainPayoffStrategy ToDomain(PayoffStrategy strategy) => strategy switch
+    {
+        PayoffStrategy.Avalanche => DomainPayoffStrategy.Avalanche,
+        PayoffStrategy.Snowball => DomainPayoffStrategy.Snowball,
+        _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, "Not a payoff strategy.")
     };
 
     public static DebtBalancePoint ToContract(DebtBalance balance) => new()

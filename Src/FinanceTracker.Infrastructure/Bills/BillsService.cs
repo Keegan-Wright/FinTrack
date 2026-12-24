@@ -56,7 +56,12 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
     }
 
     /// <inheritdoc/>
-    public async Task<BillMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken)
+    public Task<BillMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken) =>
+        GetMonthAsync(year, month, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<BillMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken)
     {
         BudgetMonth target = new(year, month);
 
@@ -72,8 +77,13 @@ public class BillsService : ServiceBase<BillsService>, IBillsService
         DateOnly last = period.End;
 
         // Their own and those shared with them, an account's bills being shared with it, as their view has them
-        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
         AccountsInView all = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        AccountsInView view = all;
+
+        if (!ignoreView)
+        {
+            view = await _accountScope.ResolveAsync(context, cancellationToken);
+        }
 
         List<VisibleItem<DomainBill>> running = (await SharedBills.ForAsync(context, UserId, view, cancellationToken))
             .Where(x => x.Item.StartsOn <= last && (x.Item.EndedOn is null || x.Item.EndedOn >= first))

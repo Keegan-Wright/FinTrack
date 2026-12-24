@@ -1,6 +1,6 @@
 @page "/Debts"
 @* What the user owes and is paying off. What's left in all, what goes on them each month and when
-   the last is paid off, then each debt's progress and forecast against its goal. *@
+   the last is paid off, then each debt's progress and forecast against its goal, and a plan for paying them off. *@
 @using FinanceTracker.Client.Components.Debts
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Assets
@@ -56,6 +56,11 @@
             </div>
         }
     </Section>
+
+    @if (Owing.Count > 0)
+    {
+        <PayoffPlanSection Debts="@(DebtList!)"/>
+    }
 
     @if (PaidOff.Count > 0)
     {

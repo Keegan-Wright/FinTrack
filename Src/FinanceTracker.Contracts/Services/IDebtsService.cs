@@ -62,6 +62,34 @@ public interface IDebtsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// When the user is debt free paying the highest rate first, the smallest balance first, and each debt as it is
+    /// now. Covers the debts in their view still owing, mortgages only when the settings say.
+    /// </summary>
+    /// <param name="tryOut">Settings to try without saving, null for the saved ones. Validate them with
+    /// <see cref="Validation.DebtPayoffSettingsValidator"/> first.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// As <see cref="GetPayoffPlanAsync(DebtPayoffSettings?, CancellationToken)"/> gives it, or for every debt the
+    /// user sees whichever view they chose.
+    /// </summary>
+    /// <param name="tryOut">Settings to try without saving, null for the saved ones.</param>
+    /// <param name="ignoreView">Whether to include everything, for figures the Just me switch mustn't change, such as
+    /// their payday allocation.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, bool ignoreView,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the user's chosen payoff plan, and gives it as it now is. Validate the settings with
+    /// <see cref="Validation.DebtPayoffSettingsValidator"/> first.
+    /// </summary>
+    /// <param name="settings">The plan they chose.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<DebtPayoffPlan> SavePayoffSettingsAsync(DebtPayoffSettings settings, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The user says which debt a transaction pays off, or that it pays none. Rules leave it alone after.
     /// </summary>
     /// <returns>The transaction as it is now.</returns>

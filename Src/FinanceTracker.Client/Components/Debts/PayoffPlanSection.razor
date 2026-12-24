@@ -1,0 +1,391 @@
+@* The Debts page's payoff plan. Paying the highest rate first against the smallest balance first and each debt as it
+   is now, with an extra a month and mortgages in or out. A change is tried without saving, and saved as the user's
+   plan. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.Debts
+@using FinanceTracker.Contracts.Validation
+@inject IDebtsService DebtsService
+@inject ISnackbar Snackbar
+
+<Section Title="Payoff plan" Caption="Which debt to pay first, and what paying more would do">
+    @if (_plan is null)
+    {
+        @if (_failed)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Couldn't work out a plan just now, try again in a moment.
+            </MudText>
+        }
+        else
+        {
+            <LoadingFrame Loading="true" Message="Working out a plan" MinHeight="160"/>
+        }
+    }
+    else
+    {
+        DebtPayoffOutcome chosen = _plan.Chosen;
+
+        <div class="ft-payoff">
+            <div class="ft-payoff__form">
+                <div class="ft-payoff__field">
+                    <MudSelect T="PayoffStrategy" @bind-Value="_strategy" For="@(() => _strategy)" Label="Pay first"
+                               Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (PayoffStrategy strategy in Strategies)
+                        {
+                            <MudSelectItem Value="@strategy">@PayoffPlanText.Name(strategy)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+                <div class="ft-payoff__field">
+                    <MudTextField T="decimal" @bind-Value="_extra" For="@(() => _extra)" Label="Extra a month"
+                                  InputMode="@(InputMode.@decimal)" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                                  HelperText="On top of each debt's own payment"/>
+                </div>
+                @if (HasMortgages)
+                {
+                    <MudSwitch T="bool" @bind-Value="_includeMortgages" Color="Color.Primary"
+                               Label="Include mortgages" Class="ft-payoff__switch"/>
+                }
+                <div class="ft-payoff__buttons">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@TryAsync">Try it</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Save" Disabled="@IsSaved" OnClick="@SaveAsync">
+                        Save as your plan
+                    </MudButton>
+                </div>
+            </div>
+
+            @if (!IsShowingSaved)
+            {
+                <MudText Typo="Typo.body2">Showing a plan you haven't saved</MudText>
+            }
+
+            @if (chosen.Debts.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@EmptyText</MudText>
+            }
+            else
+            {
+                <div class="ft-payoff__ways">
+                    @foreach ((string name, string hint, DebtPayoffOutcome outcome, bool isChosen) in Ways)
+                    {
+                        <div class="@WayClass(isChosen)">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                @name@(isChosen ? " · your choice" : string.Empty)
+                            </MudText>
+                            <MudText Typo="Typo.subtitle1">@PayoffPlanText.DebtFree(outcome)</MudText>
+                            <MudText Typo="Typo.body2">@PayoffPlanText.Summary(outcome)</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@hint</MudText>
+                        </div>
+                    }
+                </div>
+
+                @if (PayoffPlanText.Against(chosen, _plan.AsTheyAre) is { } against)
+                {
+                    <MudText Typo="Typo.body2">@against</MudText>
+                }
+
+                <div>
+                    <MudText Typo="Typo.subtitle2">In the order they're paid off</MudText>
+                    <div class="ft-list">
+                        @foreach (DebtPayoffItem item in chosen.Debts)
+                        {
+                            <div class="ft-list__row" @key="item.DebtId">
+                                <MudIcon Icon="@RowIcon(chosen, item)" Size="Size.Small"
+                                         Class="@RowIconClass(chosen, item)"/>
+                                <div class="ft-list__main">
+                                    <MudText Typo="Typo.body2" Class="text-truncate">@item.Name</MudText>
+                                    <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary">
+                                        @DebtText.Forecast(item.Forecast)
+                                    </MudText>
+                                    @if (chosen.ExtraGoesTo == item.DebtId)
+                                    {
+                                        <MudText Typo="Typo.caption" HtmlTag="div" Color="Color.Primary">
+                                            @PayoffPlanText.GoesHereFirst(_plan.Settings.Extra)
+                                        </MudText>
+                                    }
+                                    @if (PayoffPlanText.KeepsRate(item) is { } keepsRate)
+                                    {
+                                        <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary">
+                                            @keepsRate
+                                        </MudText>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @FootnoteText
+            </MudText>
+        </div>
+    }
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The debts the page shows. The plan is worked out again each time a new list is given, after a change or a
+    /// sync, keeping a plan being tried.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<Debt> Debts { get; set; }
+
+    /// <summary>
+    /// The shared UI state, whose loading overlay covers the page while this saves.
+    /// </summary>
+    [CascadingParameter] private ApplicationState ApplicationState { get; set; } = null!;
+
+    private static readonly PayoffStrategy[] Strategies = [PayoffStrategy.Avalanche, PayoffStrategy.Snowball];
+
+    private IReadOnlyList<Debt>? _planned;
+    private DebtPayoffPlan? _plan;
+    private DebtPayoffSettings _saved = new();
+    private bool _failed;
+    private PayoffStrategy _strategy = PayoffStrategy.Avalanche;
+    private decimal _extra;
+    private bool _includeMortgages;
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// Whether a mortgage still owes, so it can be put in the plan.
+    /// </summary>
+    private bool HasMortgages => Debts.Any(static x => x.IsMortgage && !DebtText.IsPaidOff(x));
+
+    /// <summary>
+    /// Whether the plan shown is the one saved.
+    /// </summary>
+    private bool IsShowingSaved => _plan is null || Same(_plan.Settings, _saved);
+
+    /// <summary>
+    /// Whether what's entered is the plan saved, so there's nothing to save.
+    /// </summary>
+    private bool IsSaved => Same(Entered, _saved);
+
+    /// <summary>
+    /// The settings as entered.
+    /// </summary>
+    private DebtPayoffSettings Entered => new()
+    {
+        Strategy = _strategy,
+        Extra = _extra,
+        IncludeMortgages = _includeMortgages
+    };
+
+    /// <summary>
+    /// Each way of paying to compare, the strategy shown marked as chosen.
+    /// </summary>
+    private IEnumerable<(string Name, string Hint, DebtPayoffOutcome Outcome, bool IsChosen)> Ways
+    {
+        get
+        {
+            foreach (PayoffStrategy strategy in Strategies)
+            {
+                DebtPayoffOutcome outcome = strategy == PayoffStrategy.Snowball ? _plan!.Snowball : _plan!.Avalanche;
+
+                yield return (PayoffPlanText.Name(strategy), PayoffPlanText.Hint(strategy), outcome,
+                    strategy == _plan.Settings.Strategy);
+            }
+
+            yield return ("As you are", "Each debt on its own payment", _plan!.AsTheyAre, false);
+        }
+    }
+
+    /// <summary>
+    /// What's said when the plan has no debts, only mortgages being left.
+    /// </summary>
+    private string EmptyText => _plan!.MortgagesLeftOut > 0
+        ? "Only mortgages are left to pay. Turn on Include mortgages to plan them."
+        : "Nothing left to pay.";
+
+    /// <summary>
+    /// What the plan assumes, and the mortgages it leaves out.
+    /// </summary>
+    private string FootnoteText
+    {
+        get
+        {
+            const string estimate = "An estimate. Each debt keeps today's rate and payment. Your saved plan is " +
+                                    "what your payday allocation asks for each debt.";
+
+            if (_plan!.MortgagesLeftOut == 0)
+            {
+                return estimate;
+            }
+
+            return $"{estimate} {PayoffPlanText.MortgagesLeftOut(_plan.MortgagesLeftOut)}.";
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(Debts, _planned))
+        {
+            return;
+        }
+
+        bool isFirst = _planned is null;
+        _planned = Debts;
+
+        if (isFirst)
+        {
+            await LoadSavedAsync();
+
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// The saved plan, with its settings in the fields.
+    /// </summary>
+    private async Task LoadSavedAsync()
+    {
+        try
+        {
+            _plan = await DebtsService.GetPayoffPlanAsync(null, CancellationToken.None);
+            _saved = _plan.Settings;
+            Fill(_saved);
+        }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+    }
+
+    /// <summary>
+    /// The plan shown worked out again with the debts as they are now.
+    /// </summary>
+    private async Task ReloadAsync()
+    {
+        DebtPayoffSettings? tryOut = null;
+
+        if (!IsShowingSaved)
+        {
+            tryOut = _plan!.Settings;
+        }
+
+        try
+        {
+            _plan = await DebtsService.GetPayoffPlanAsync(tryOut, CancellationToken.None);
+            _failed = false;
+        }
+        catch (Exception)
+        {
+            // What's shown stays as it was until the next change
+        }
+    }
+
+    /// <summary>
+    /// Shows the plan with what's entered, without saving it.
+    /// </summary>
+    private async Task TryAsync()
+    {
+        if (!IsWithinLimits())
+        {
+            return;
+        }
+
+        ApplicationState.ShowLoading("Working it out");
+
+        try
+        {
+            _plan = await DebtsService.GetPayoffPlanAsync(Entered, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't work that out, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Saves what's entered as the user's plan, and shows it.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        if (!IsWithinLimits())
+        {
+            return;
+        }
+
+        ApplicationState.ShowLoading("Saving");
+
+        try
+        {
+            _plan = await DebtsService.SavePayoffSettingsAsync(Entered, CancellationToken.None);
+            _saved = _plan.Settings;
+            Snackbar.Add("Saved as your plan", Severity.Success);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't save that, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// Whether the extra entered can be planned, saying why not when it can't.
+    /// </summary>
+    private bool IsWithinLimits()
+    {
+        if (_extra is >= 0 and <= DebtPayoffSettingsValidator.MostExtra)
+        {
+            return true;
+        }
+
+        Snackbar.Add("Choose an extra from 0 to a million a month", Severity.Warning);
+
+        return false;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="settings"/> in the fields.
+    /// </summary>
+    private void Fill(DebtPayoffSettings settings)
+    {
+        _strategy = settings.Strategy;
+        _extra = settings.Extra;
+        _includeMortgages = settings.IncludeMortgages;
+    }
+
+    /// <summary>
+    /// Whether two plans are the same choice.
+    /// </summary>
+    private static bool Same(DebtPayoffSettings first, DebtPayoffSettings second) =>
+        first.Strategy == second.Strategy && first.Extra == second.Extra &&
+        first.IncludeMortgages == second.IncludeMortgages;
+
+    /// <summary>
+    /// The way of paying shown as chosen stands out from the others.
+    /// </summary>
+    private static string WayClass(bool isChosen) =>
+        isChosen ? "ft-payoff__way ft-payoff__way--chosen" : "ft-payoff__way";
+
+    /// <summary>
+    /// A flag on the debt paid first, a tick on the rest.
+    /// </summary>
+    private static string RowIcon(DebtPayoffOutcome outcome, DebtPayoffItem item) =>
+        outcome.ExtraGoesTo == item.DebtId ? Icons.Material.Outlined.Flag : Icons.Material.Outlined.CheckCircle;
+
+    /// <summary>
+    /// The debt paid first in the primary colour, the rest muted.
+    /// </summary>
+    private static string RowIconClass(DebtPayoffOutcome outcome, DebtPayoffItem item) =>
+        outcome.ExtraGoesTo == item.DebtId ? "mud-primary-text" : "mud-text-secondary";
+
+}
