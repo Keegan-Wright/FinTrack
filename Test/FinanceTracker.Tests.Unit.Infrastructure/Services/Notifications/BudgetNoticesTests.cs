@@ -238,7 +238,8 @@ public class BudgetNoticesTests : InfrastructureTestBase
         FixedTimeProvider clock = new(Now, TimeZoneInfo.Utc);
 
         BudgetsService budgets = new(CurrentUserFor(Username), DbContextFactory,
-            NullLogger<BudgetsService>.Instance, clock, Substitute.For<ISavingsGoalsService>());
+            NullLogger<BudgetsService>.Instance, clock, Substitute.For<ISavingsGoalsService>(),
+            ResultCache);
 
         return new BudgetNotices(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetNotices>.Instance,
             clock, budgets, _notifier).NotifyAsync(CancellationToken);

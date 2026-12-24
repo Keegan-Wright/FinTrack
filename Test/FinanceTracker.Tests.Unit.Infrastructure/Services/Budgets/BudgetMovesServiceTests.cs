@@ -237,5 +237,5 @@ public class BudgetMovesServiceTests : InfrastructureTestBase
 
     private BudgetsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>());
+            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>(), ResultCache);
 }

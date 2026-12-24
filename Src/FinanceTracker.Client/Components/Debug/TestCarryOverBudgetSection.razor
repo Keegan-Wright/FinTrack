@@ -1,0 +1,37 @@
+@* Adds a carry-over budget starting months back on the Debug page, so budgets have finished months to cache, and
+   removes it again (IBudgetsService) *@
+@using FinanceTracker.Contracts.Budgets
+@using Severity = MudBlazor.Severity
+@inherits ServiceComponent
+@inject IBudgetsService BudgetsService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<Section Title="Test carry-over budget" Caption="A budget with finished months, for the cache's hits and misses">
+    <ChildContent>
+        <div class="ft-stack">
+            <MudText Typo="Typo.body2">
+                Adds @TestCarryOverBudget.Name, a budget of @TestCarryOverBudget.MonthlyLimit.ToString("C0") a month
+                that carries over what's left. It covers your own account with the most transactions and starts
+                @TestCarryOverBudget.MonthsBack months back, which budgets made in the app never do.
+            </MudText>
+            <MudText Typo="Typo.body2">
+                Open Budgets twice after adding it. In a run through Aspire, fintrack.cache.lookups shows a miss then a
+                hit.
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@StateText</MudText>
+            <div class="d-flex flex-wrap gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Savings" Disabled="@(_budgets is null)"
+                           OnClick="@AddAsync">
+                    Add test budget
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Undo" Disabled="@(TestBudgets.Count == 0)"
+                           OnClick="@RemoveAsync">
+                    Remove test budgets
+                </MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</Section>

@@ -524,5 +524,5 @@ public class OneOffBudgetsServiceTests : InfrastructureTestBase
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetsService>.Instance,
             new FixedTimeProvider(Now),
             new SavingsGoalsService(CurrentUserFor(Username), DbContextFactory,
-                NullLogger<SavingsGoalsService>.Instance, new FixedTimeProvider(Now)));
+                NullLogger<SavingsGoalsService>.Instance, new FixedTimeProvider(Now)), ResultCache);
 }

@@ -177,6 +177,82 @@ public class BudgetsServiceTests : InfrastructureTestBase
     }
 
     [Test]
+    public async Task GetMonthAsync_AskedAgain_TakesTheFinishedMonthsFromTheCache()
+    {
+        // Arrange, £100 of £400 spent in January, then the shop removed where the app wouldn't see it
+        await SeedCarryingFromJanuaryAsync();
+        BudgetsService subject = BuildSubject(Username);
+        BudgetStatus first = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        IDbContextFactory<FinanceTrackerContext> unseen = CreateDbContextFactory(ColumnEncryptionService);
+        await RemoveShopAsync(unseen);
+
+        // Act
+        BudgetStatus again = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(first.CarriedIn).IsEqualTo(700m);
+            await Assert.That(again.CarriedIn).IsEqualTo(700m);
+        }
+    }
+
+    [Test]
+    public async Task GetMonthAsync_FinishedMonthChanged_WorksTheCarryOverOutAgain()
+    {
+        // Arrange, £100 of £400 spent in January
+        await SeedCarryingFromJanuaryAsync();
+        BudgetsService subject = BuildSubject(Username);
+        BudgetStatus first = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        // Act
+        await RemoveShopAsync(DbContextFactory);
+        BudgetStatus again = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(first.CarriedIn).IsEqualTo(700m);
+            await Assert.That(again.CarriedIn).IsEqualTo(800m);
+        }
+    }
+
+    [Test]
+    public async Task GetMonthAsync_OverspentMonthFromTheCache_CarriesTheOverspend()
+    {
+        // Arrange, £450 of £400 spent in January, £120 in February, and a pending £30 shop this month
+        await SeedAsync(Username)
+            .Do(s => s.BudgetScenario.WithBudget("groceries", Username, userId =>
+                new DomainBudget(userId, "Groceries", [Scenario.ClassificationMappings["shopping"]], [], 400m,
+                    January, DomainRolloverMode.CarryBoth)))
+            .Do(s => s.TransactionScenario.WithTransaction("january", "main",
+                Spend(-450m, new DateTime(2026, 1, 10, 12, 0, 0))))
+            .Do(s => s.TransactionScenario.WithTransaction("february", "main",
+                Spend(-120m, new DateTime(2026, 2, 10, 12, 0, 0))))
+            .Do(s => s.TransactionScenario.WithTransaction("march", "main",
+                Spend(-30m, new DateTime(2026, 3, 10, 12, 0, 0)) with { IsPending = true }))
+            .Do(s => s.TransactionScenario.WithCustomClassification("january", "shopping"))
+            .Do(s => s.TransactionScenario.WithCustomClassification("february", "shopping"))
+            .Do(s => s.TransactionScenario.WithCustomClassification("march", "shopping"));
+
+        BudgetsService subject = BuildSubject(Username);
+        await subject.GetMonthAsync(2026, 3, CancellationToken);
+
+        // Act
+        BudgetStatus cached = (await subject.GetMonthAsync(2026, 3, CancellationToken)).Budgets.Single();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cached.CarriedIn).IsEqualTo(230m);
+            await Assert.That(cached.Available).IsEqualTo(630m);
+            await Assert.That(cached.Spent).IsEqualTo(30m);
+            await Assert.That(cached.Pending).IsEqualTo(30m);
+        }
+    }
+
+    [Test]
     public async Task GetMonthAsync_BeforeABudgetStarted_LeavesItOut()
     {
         // Arrange
@@ -389,6 +465,29 @@ public class BudgetsServiceTests : InfrastructureTestBase
                 $"{username}-bank"))
             .Do(s => s.ClassificationScenario.WithClassification(tagName, username, "Shopping"));
 
+    /// <summary>
+    /// The user's groceries budget from January carrying what's left, and £100 of shopping in January.
+    /// </summary>
+    private Task<TestingScenario> SeedCarryingFromJanuaryAsync() =>
+        SeedAsync(Username)
+            .Do(s => s.BudgetScenario.WithBudget("groceries", Username, userId => DomainGroceries(userId, January)))
+            .Do(s => s.TransactionScenario.WithTransaction("shop", "main",
+                Spend(-100m, new DateTime(2026, 1, 10, 12, 0, 0))))
+            .Do(s => s.TransactionScenario.WithCustomClassification("shop", "shopping"));
+
+    /// <summary>
+    /// Removes the January shop through <paramref name="contexts"/>.
+    /// </summary>
+    private async Task RemoveShopAsync(IDbContextFactory<FinanceTrackerContext> contexts)
+    {
+        await using FinanceTrackerContext context = await contexts.CreateDbContextAsync(CancellationToken);
+        Guid shopId = Scenario.TransactionMappings["shop"];
+
+        BankTransaction shop = await context.BankTransactions.SingleAsync(x => x.Id == shopId, CancellationToken);
+        context.BankTransactions.Remove(shop);
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
     private SaveBudget Groceries(decimal limit) => new()
     {
         Name = "Groceries",
@@ -431,5 +530,5 @@ public class BudgetsServiceTests : InfrastructureTestBase
 
     private BudgetsService BuildSubject(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance,
-            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>());
+            new FixedTimeProvider(Now), Substitute.For<ISavingsGoalsService>(), ResultCache);
 }

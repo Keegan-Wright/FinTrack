@@ -653,6 +653,101 @@ public class BudgetCalculatorTests
     /// <summary>
     /// Money moved from the joint account to <paramref name="to"/>, matched as a transfer.
     /// </summary>
+    [Test]
+    public async Task SpentByMonth_GivesEveryMonthFromTheFirst()
+    {
+        // Arrange, nothing spent in February
+        Budget budget = Budget(RolloverMode.CarryUnderspend, January);
+
+        BankTransaction[] transactions =
+        [
+            Tagged(-30m, new DateTime(2026, 1, 5), Shopping),
+            Tagged(-15m, new DateTime(2026, 1, 20), Shopping),
+            Tagged(5m, new DateTime(2026, 1, 22), Shopping),
+            Tagged(-60m, new DateTime(2026, 3, 2), Shopping)
+        ];
+
+        // Act
+        Dictionary<BudgetMonth, decimal> spent = BudgetCalculator.SpentByMonth(budget, transactions, February,
+            TimeZoneInfo.Utc, PayCalendar.CalendarMonths);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(spent.Count).IsEqualTo(2);
+            await Assert.That(spent[January]).IsEqualTo(40m);
+            await Assert.That(spent[February]).IsEqualTo(0m);
+        }
+    }
+
+    [Test]
+    public async Task SpentByMonth_OneOffBudget_Throws()
+    {
+        // Arrange
+        Budget trip = OneOffBudgetFixtures.Trip();
+
+        // Act
+        Func<Dictionary<BudgetMonth, decimal>> act = () =>
+            BudgetCalculator.SpentByMonth(trip, [], March, TimeZoneInfo.Utc, PayCalendar.CalendarMonths);
+
+        // Assert
+        await Assert.That(act).Throws<ArgumentException>();
+    }
+
+    [Test]
+    [Arguments(RolloverMode.CarryUnderspend)]
+    [Arguments(RolloverMode.CarryBoth)]
+    public async Task ForMonth_EarlierMonthsSpentGiven_MatchesWorkingThemOutFromTransactions(RolloverMode mode)
+    {
+        // Arrange, overspent in January, under in February
+        Budget budget = Budget(mode, January);
+
+        BankTransaction[] earlier =
+        [
+            Tagged(-130m, new DateTime(2026, 1, 5), Shopping),
+            Tagged(-20m, new DateTime(2026, 2, 10), Shopping),
+            Tagged(4m, new DateTime(2026, 2, 12), Shopping)
+        ];
+
+        BankTransaction[] inMarch =
+        [
+            Tagged(-25m, new DateTime(2026, 3, 3), Shopping),
+            Pending(-5m, new DateTime(2026, 3, 14), Shopping)
+        ];
+
+        Dictionary<BudgetMonth, decimal> spentBefore = BudgetCalculator.SpentByMonth(budget, earlier, February,
+            TimeZoneInfo.Utc, PayCalendar.CalendarMonths);
+
+        // Act
+        BudgetMonthResult fromTransactions = Calculate(budget, [.. earlier, .. inMarch], March);
+
+        BudgetMonthResult fromSpentBefore = BudgetCalculator.ForMonth(budget, inMarch, March, TimeZoneInfo.Utc,
+            MidMarch, PayCalendar.CalendarMonths, spentBefore: spentBefore)!;
+
+        // Assert
+        await Assert.That(fromSpentBefore).IsEqualTo(fromTransactions);
+    }
+
+    [Test]
+    public async Task ForMonth_EarlierMonthsSpentGiven_UsesThemOverTransactions()
+    {
+        // Arrange, £70 of £100 known spent in January, £30 carried into February and on into March
+        Budget budget = Budget(RolloverMode.CarryUnderspend, January);
+
+        Dictionary<BudgetMonth, decimal> spentBefore = new()
+        {
+            [January] = 70m,
+            [February] = 0m
+        };
+
+        // Act
+        BudgetMonthResult result = BudgetCalculator.ForMonth(budget, [], March, TimeZoneInfo.Utc, MidMarch,
+            PayCalendar.CalendarMonths, spentBefore: spentBefore)!;
+
+        // Assert
+        await Assert.That(result.CarriedIn).IsEqualTo(130m);
+    }
+
     private static BankTransaction MovedTo(BankAccount to, decimal amount, DateTime occurredAt)
     {
         BankTransaction transaction = Import(Joint, amount, occurredAt, false, "TRANSFER", []);

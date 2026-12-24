@@ -52,6 +52,7 @@ public class TelemetryNamesTests
     [Arguments(TelemetryTags.BillChange, "fintrack.bill.change")]
     [Arguments(TelemetryTags.TokenResult, "fintrack.token.result")]
     [Arguments(TelemetryTags.Table, "db.collection.name")]
+    [Arguments(TelemetryTags.CacheKind, "fintrack.cache.kind")]
     public async Task Tag_GoesOutUnderItsName(string tag, string name) =>
         await Assert.That(tag).IsEqualTo(name);
 
@@ -80,6 +81,7 @@ public class TelemetryNamesTests
     [Arguments(FinTrackMetrics.BackupNewestAgeName, "fintrack.backup.newest_age")]
     [Arguments(FinTrackMetrics.BackupNewestSizeName, "fintrack.backup.newest_size")]
     [Arguments(FinTrackMetrics.BackupFailingName, "fintrack.backup.failing")]
+    [Arguments(FinTrackMetrics.CacheLookupsName, "fintrack.cache.lookups")]
     public async Task Instrument_GoesOutUnderItsName(string instrument, string name) =>
         await Assert.That(instrument).IsEqualTo(name);
 
@@ -106,8 +108,8 @@ public class TelemetryNamesTests
 
         using (Assert.Multiple())
         {
-            await Assert.That(tags).IsEqualTo(43);
-            await Assert.That(instruments).IsEqualTo(24);
+            await Assert.That(tags).IsEqualTo(44);
+            await Assert.That(instruments).IsEqualTo(25);
         }
     }
 }

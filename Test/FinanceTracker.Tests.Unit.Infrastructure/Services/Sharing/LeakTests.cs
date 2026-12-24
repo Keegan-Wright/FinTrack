@@ -284,7 +284,7 @@ public class LeakTests : InfrastructureTestBase
 
     private BudgetsService Budgets(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<BudgetsService>.Instance, TimeProvider.System,
-            Goals(username));
+            Goals(username), ResultCache);
 
     private SavingsGoalsService Goals(string username) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<SavingsGoalsService>.Instance,

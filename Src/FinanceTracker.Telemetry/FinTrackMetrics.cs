@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace FinanceTracker.Telemetry;
@@ -115,6 +116,11 @@ public sealed class FinTrackMetrics
     public const string BackupFailingName = "fintrack.backup.failing";
 
     /// <summary>
+    /// The metric's name. Cached results looked up, by kind and whether the cache had them. Debug builds only.
+    /// </summary>
+    public const string CacheLookupsName = "fintrack.cache.lookups";
+
+    /// <summary>
     /// A tag value. The outcome when it worked.
     /// </summary>
     private const string Succeeded = "succeeded";
@@ -179,6 +185,18 @@ public sealed class FinTrackMetrics
     /// </summary>
     private const string PriceChanged = "price_changed";
 
+#if DEBUG
+    /// <summary>
+    /// A tag value. A cached result found.
+    /// </summary>
+    private const string Hit = "hit";
+
+    /// <summary>
+    /// A tag value. A cached result not found, so worked out.
+    /// </summary>
+    private const string Miss = "miss";
+#endif
+
     // A sync takes seconds to minutes, the default buckets are for milliseconds
     private static readonly double[] SyncDurationBuckets = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300];
 
@@ -210,6 +228,9 @@ public sealed class FinTrackMetrics
     private readonly Histogram<double> _backupDuration;
     private readonly Gauge<long> _backupNewestSize;
     private readonly Gauge<long> _backupFailing;
+#if DEBUG
+    private readonly Counter<long> _cacheLookups;
+#endif
     private readonly TimeProvider _timeProvider;
 
     // When the connection that's waited longest for a sync last synced, read when the age gauge is collected
@@ -282,6 +303,14 @@ public sealed class FinTrackMetrics
 
         _transferDecisions = meter.CreateCounter<long>(TransferDecisionsName, "{transaction}",
             "Transactions newly decided to be transfers, put up for review, or cleared of an earlier decision");
+
+#if DEBUG
+
+        // For runs through Aspire while working on the cache, never in a release
+        _cacheLookups = meter.CreateCounter<long>(CacheLookupsName, "{lookup}",
+            "Cached results looked up, by kind and whether the cache had them");
+
+#endif
 
         _billChanges = meter.CreateCounter<long>(BillChangesName, "{bill}",
             "Bills added from new standing orders and direct debits, ended, or following a price change");
@@ -372,6 +401,25 @@ public sealed class FinTrackMetrics
     /// <param name="table">The row's table.</param>
     public void RowIntegrityFailed(string table) =>
         _rowIntegrityFailed.Add(1, new KeyValuePair<string, object?>(TelemetryTags.Table, table));
+
+    /// <summary>
+    /// A cached result looked up. Debug builds only, calls from a release build are left out when it's compiled.
+    /// </summary>
+    /// <param name="kind">What kind of result, e.g. budgets' finished months.</param>
+    /// <param name="hit">Whether the cache had it.</param>
+    [Conditional("DEBUG")]
+#pragma warning disable CA1822 // Empty outside debug builds, an instance method so debug builds can count
+    public void CacheLookedUp(string kind, bool hit)
+#pragma warning restore CA1822
+    {
+#if DEBUG
+        string outcome = hit ? Hit : Miss;
+
+        _cacheLookups.Add(1, new KeyValuePair<string, object?>(TelemetryTags.CacheKind, kind),
+            new KeyValuePair<string, object?>(TelemetryTags.Outcome, outcome));
+
+#endif
+    }
 
     /// <summary>
     /// An email sent through the mail server, a notification or an account email.
