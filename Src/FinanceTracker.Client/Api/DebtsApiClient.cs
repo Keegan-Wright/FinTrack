@@ -89,19 +89,26 @@ public sealed class DebtsApiClient : IDebtsService
     }
 
     /// <inheritdoc/>
-    public async Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut,
+    public Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut,
+        CancellationToken cancellationToken) =>
+        GetPayoffPlanAsync(tryOut, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, bool ignoreView,
         CancellationToken cancellationToken)
     {
         if (tryOut is null)
         {
-            using HttpResponseMessage saved = await _http.GetAsync($"{ApiRoutes.Debts}/plan", cancellationToken);
+            using HttpResponseMessage saved =
+                await _http.GetAsync($"{ApiRoutes.Debts}/plan?ignoreView={ignoreView}", cancellationToken);
+
             saved.EnsureSuccessStatusCode();
 
             return await saved.ReadRequiredJsonAsync<DebtPayoffPlan>(cancellationToken);
         }
 
-        using HttpResponseMessage response = await _http.PostAsJsonAsync($"{ApiRoutes.Debts}/plan/try", tryOut,
-            ApiJson.Options, cancellationToken);
+        using HttpResponseMessage response = await _http.PostAsJsonAsync(
+            $"{ApiRoutes.Debts}/plan/try?ignoreView={ignoreView}", tryOut, ApiJson.Options, cancellationToken);
 
         response.EnsureSuccessStatusCode();
 

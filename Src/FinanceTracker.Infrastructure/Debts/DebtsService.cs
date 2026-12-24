@@ -255,12 +255,17 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     }
 
     /// <inheritdoc/>
-    public async Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut,
+    public Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut,
+        CancellationToken cancellationToken) =>
+        GetPayoffPlanAsync(tryOut, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, bool ignoreView,
         CancellationToken cancellationToken)
     {
         if (tryOut is not null)
         {
-            return await PlanAsync(tryOut, cancellationToken);
+            return await PlanAsync(tryOut, ignoreView, cancellationToken);
         }
 
         DebtPayoffSettings saved;
@@ -271,7 +276,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
             saved = DebtMapper.ToContract(await PayoffSettingsAsync(context, addNew: false, cancellationToken));
         }
 
-        return await PlanAsync(saved, cancellationToken);
+        return await PlanAsync(saved, ignoreView, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -293,7 +298,7 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
             saved = DebtMapper.ToContract(changed);
         }
 
-        return await PlanAsync(saved, cancellationToken);
+        return await PlanAsync(saved, ignoreView: false, cancellationToken);
     }
 
     /// <summary>
@@ -325,15 +330,17 @@ public class DebtsService : ServiceBase<DebtsService>, IDebtsService
     }
 
     /// <summary>
-    /// The plan each way for the debts in the user's view still owing, mortgages only when
+    /// The plan each way for the debts in the user's view still owing, or all they see, mortgages only when
     /// <paramref name="settings"/> say.
     /// </summary>
     /// <param name="settings">What the plan's worked out with.</param>
+    /// <param name="ignoreView">Whether to plan every debt they see, whichever view they chose.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task<DebtPayoffPlan> PlanAsync(DebtPayoffSettings settings, CancellationToken cancellationToken)
+    private async Task<DebtPayoffPlan> PlanAsync(DebtPayoffSettings settings, bool ignoreView,
+        CancellationToken cancellationToken)
     {
         List<Debt> owing = await GetDebtsAsync(cancellationToken)
-            .Where(static x => x.IsInView && x.Owed > 0)
+            .Where(x => x.Owed > 0 && (ignoreView || x.IsInView))
             .ToListAsync(cancellationToken);
 
         Dictionary<Guid, Debt> planned = owing

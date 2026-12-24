@@ -70,13 +70,14 @@ public static class DebtEndpoints
                     cancellationToken));
             });
 
-            debts.MapGet("plan", async Task<Ok<DebtPayoffPlan>> (IDebtsService service,
+            debts.MapGet("plan", async Task<Ok<DebtPayoffPlan>> (bool? ignoreView, IDebtsService service,
                     CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.GetPayoffPlanAsync(null, cancellationToken)));
+                TypedResults.Ok(await service.GetPayoffPlanAsync(null, ignoreView ?? false, cancellationToken)));
 
             debts.MapPost("plan/try", async Task<Ok<DebtPayoffPlan>> (DebtPayoffSettings request,
-                        IDebtsService service, CancellationToken cancellationToken) =>
-                    TypedResults.Ok(await service.GetPayoffPlanAsync(request, cancellationToken)))
+                        bool? ignoreView, IDebtsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetPayoffPlanAsync(request, ignoreView ?? false,
+                        cancellationToken)))
                 .Validated<DebtPayoffSettings>()
                 .ReadsOnly();
 

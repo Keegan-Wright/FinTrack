@@ -22,9 +22,9 @@ public static class YearlyCostEndpoints
             RouteGroupBuilder yearlyCosts = api.MapGroup(ApiRoutes.YearlyCosts)
                 .ReadableWithToken();
 
-            yearlyCosts.MapGet(string.Empty, async Task<Ok<YearlyCosts>> (IYearlyCostsService service,
-                    CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.GetYearlyCostsAsync(cancellationToken)));
+            yearlyCosts.MapGet(string.Empty, async Task<Ok<YearlyCosts>> (bool? ignoreView,
+                    IYearlyCostsService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetYearlyCostsAsync(ignoreView ?? false, cancellationToken)));
 
             yearlyCosts.MapPut("bills/{id:guid}/goal", async Task<Ok<YearlyCosts>> (Guid id,
                         SaveYearlyCostGoal request, IYearlyCostsService service,

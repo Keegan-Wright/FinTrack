@@ -22,10 +22,16 @@ public sealed class BudgetsApiClient : IBudgetsService
         _http = httpClientFactory.CreateClient(ApiClientRegistration.HttpClientName);
 
     /// <inheritdoc/>
-    public async Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken)
+    public Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken) =>
+        GetMonthAsync(year, month, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<BudgetMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.GetAsync($"{ApiRoutes.Budgets}/month/{year}/{month}", cancellationToken);
+            await _http.GetAsync($"{ApiRoutes.Budgets}/month/{year}/{month}?ignoreView={ignoreView}",
+                cancellationToken);
 
         response.EnsureSuccessStatusCode();
 
@@ -41,10 +47,15 @@ public sealed class BudgetsApiClient : IBudgetsService
         _http.GetStreamAsync<Budget>($"{ApiRoutes.Budgets}/one-off", cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken)
+    public Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken) =>
+        GetOneOffStatusesAsync(ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(bool ignoreView,
+        CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.GetAsync($"{ApiRoutes.Budgets}/one-off/status", cancellationToken);
+            await _http.GetAsync($"{ApiRoutes.Budgets}/one-off/status?ignoreView={ignoreView}", cancellationToken);
 
         response.EnsureSuccessStatusCode();
 

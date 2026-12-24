@@ -349,12 +349,12 @@ internal sealed class PaydayAllocationWorkings
 
     /// <summary>
     /// The user's debts, each asking what their chosen payoff plan pays it this month. A debt the plan leaves out, a
-    /// mortgage or one outside their view, asks its own payment.
+    /// mortgage while those are left out, asks its own payment.
     /// </summary>
     /// <param name="cancellationToken">Stops the work.</param>
     private async Task<Dictionary<Guid, AllocationDebt>> DebtsAsync(CancellationToken cancellationToken)
     {
-        DebtPayoffPlan plan = await _debtsService.GetPayoffPlanAsync(null, cancellationToken);
+        DebtPayoffPlan plan = await _debtsService.GetPayoffPlanAsync(null, ignoreView: true, cancellationToken);
 
         Dictionary<Guid, decimal> planned = plan.Chosen.Debts.ToDictionary(static x => x.DebtId,
             static x => x.ThisMonth);
@@ -366,7 +366,8 @@ internal sealed class PaydayAllocationWorkings
 
     /// <summary>
     /// The budgets, goals, debts, bills due and yearly costs that the allocation's lines can be for, as they stand this
-    /// period.
+    /// period. All they see counts, whichever view they chose, so the Just me switch never changes an allocation or the
+    /// payday's record a sync saves.
     /// </summary>
     /// <param name="allocation">The allocation.</param>
     /// <param name="period">The period today is in.</param>
@@ -381,7 +382,7 @@ internal sealed class PaydayAllocationWorkings
         if (kinds.Contains(AllocationLineKind.Budget))
         {
             BudgetMonthOverview month =
-                await _budgetsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
+                await _budgetsService.GetMonthAsync(period.Year, period.Month, ignoreView: true, cancellationToken);
 
             budgets = month.Budgets.ToDictionary(static x => x.BudgetId,
                 static x => new AllocationBudget(x.BudgetId, x.Name, x.Limit, x.CarriedIn));
@@ -391,7 +392,8 @@ internal sealed class PaydayAllocationWorkings
 
         if (kinds.Contains(AllocationLineKind.SavingsGoal))
         {
-            List<OneOffBudgetStatus> oneOffs = await _budgetsService.GetOneOffStatusesAsync(cancellationToken);
+            List<OneOffBudgetStatus> oneOffs =
+                await _budgetsService.GetOneOffStatusesAsync(ignoreView: true, cancellationToken);
 
             goals = await _savingsGoalsService.GetSavingsGoalsAsync(cancellationToken).ToDictionaryAsync(
                 static x => x.Id,
@@ -418,7 +420,10 @@ internal sealed class PaydayAllocationWorkings
 
         if (kinds.Contains(AllocationLineKind.YearlyCosts))
         {
-            yearlyCosts = (await _yearlyCostsService.GetYearlyCostsAsync(cancellationToken)).SetAsidePerMonth;
+            Contracts.YearlyCosts.YearlyCosts costs =
+                await _yearlyCostsService.GetYearlyCostsAsync(ignoreView: true, cancellationToken);
+
+            yearlyCosts = costs.SetAsidePerMonth;
         }
 
         return new AllocationTargets(budgets, goals, debts, billsDue, yearlyCosts);
@@ -459,7 +464,7 @@ internal sealed class PaydayAllocationWorkings
     private async Task<decimal> BillsDueAsync(Guid accountId, PayPeriod period, CancellationToken cancellationToken)
     {
         Contracts.Bills.BillMonthOverview month =
-            await _billsService.GetMonthAsync(period.Year, period.Month, cancellationToken);
+            await _billsService.GetMonthAsync(period.Year, period.Month, ignoreView: true, cancellationToken);
 
         return month.Bills
             .Where(x => x.Bill.AccountId == accountId)

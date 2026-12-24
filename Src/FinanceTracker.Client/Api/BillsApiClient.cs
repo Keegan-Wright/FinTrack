@@ -25,10 +25,16 @@ public sealed class BillsApiClient : IBillsService
         _http = httpClientFactory.CreateClient(ApiClientRegistration.HttpClientName);
 
     /// <inheritdoc/>
-    public async Task<BillMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken)
+    public Task<BillMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken) =>
+        GetMonthAsync(year, month, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<BillMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken)
     {
         using HttpResponseMessage response =
-            await _http.GetAsync($"{ApiRoutes.Bills}/month/{year}/{month}", cancellationToken);
+            await _http.GetAsync($"{ApiRoutes.Bills}/month/{year}/{month}?ignoreView={ignoreView}",
+                cancellationToken);
 
         response.EnsureSuccessStatusCode();
 

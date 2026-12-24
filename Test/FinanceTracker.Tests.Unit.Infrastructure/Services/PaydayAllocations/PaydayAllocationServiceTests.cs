@@ -38,20 +38,20 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => new[] { new Budget { Id = FoodId, Name = "Food" } }.ToAsyncEnumerable());
 
-        _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _budgetsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), true, Arg.Any<CancellationToken>())
             .Returns(new BudgetMonthOverview
             {
                 Budgets = [new BudgetStatus { BudgetId = FoodId, Name = "Food", Limit = 350m, CarriedIn = 50m }]
             });
 
-        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _budgetsService.GetOneOffStatusesAsync(true, Arg.Any<CancellationToken>()).Returns([]);
 
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
 
-        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), Arg.Any<CancellationToken>())
+        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), true, Arg.Any<CancellationToken>())
             .Returns(new DebtPayoffPlan
             {
                 Settings = new DebtPayoffSettings(),
@@ -137,7 +137,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
             }
         }.ToAsyncEnumerable());
 
-        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns(
+        _budgetsService.GetOneOffStatusesAsync(true, Arg.Any<CancellationToken>()).Returns(
         [
             new OneOffBudgetStatus
             {
@@ -263,7 +263,8 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
         Debt card = Loan("Card");
         Debts(loan, card);
 
-        _debtsService.GetPayoffPlanAsync(Arg.Is<DebtPayoffSettings?>(x => x == null), Arg.Any<CancellationToken>())
+        _debtsService.GetPayoffPlanAsync(Arg.Is<DebtPayoffSettings?>(x => x == null), true,
+                Arg.Any<CancellationToken>())
             .Returns(new DebtPayoffPlan
             {
                 Settings = new DebtPayoffSettings { Strategy = PayoffStrategy.Snowball, Extra = 150m },
@@ -587,7 +588,7 @@ public class PaydayAllocationServiceTests : InfrastructureTestBase
     }
 
     private void BillsDue(Guid accountId, DateOnly due, decimal expected) =>
-        _billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _billsService.GetMonthAsync(Arg.Any<int>(), Arg.Any<int>(), true, Arg.Any<CancellationToken>())
             .Returns(new BillMonthOverview
             {
                 Bills =

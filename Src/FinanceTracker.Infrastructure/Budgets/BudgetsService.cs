@@ -60,7 +60,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
     }
 
     /// <inheritdoc/>
-    public async Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken)
+    public Task<BudgetMonthOverview> GetMonthAsync(int year, int month, CancellationToken cancellationToken) =>
+        GetMonthAsync(year, month, ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<BudgetMonthOverview> GetMonthAsync(int year, int month, bool ignoreView,
+        CancellationToken cancellationToken)
     {
         BudgetMonth target = new(year, month);
 
@@ -69,7 +74,12 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
 
         // Their own and those shared with them, in their own pay periods, Just me leaving out someone else's
         List<VisibleItem<DomainBudget>> visible = await VisibleAsync(context, cancellationToken);
-        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+        IReadOnlySet<Guid>? justMe = null;
+
+        if (!ignoreView)
+        {
+            justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+        }
 
         List<VisibleItem<DomainBudget>> inView = visible
             .Where(x => justMe is null || HouseholdBelonging.KeepsInJustMe(x.Item, justMe, x.IsOwn))
@@ -145,12 +155,22 @@ public class BudgetsService : ServiceBase<BudgetsService>, IBudgetsService
         BudgetsOfKindAsync(oneOff: true, cancellationToken);
 
     /// <inheritdoc/>
-    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken)
+    public Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(CancellationToken cancellationToken) =>
+        GetOneOffStatusesAsync(ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<OneOffBudgetStatus>> GetOneOffStatusesAsync(bool ignoreView,
+        CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        IReadOnlySet<Guid>? justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+        IReadOnlySet<Guid>? justMe = null;
+
+        if (!ignoreView)
+        {
+            justMe = await HouseholdBelonging.JustMeAsync(context, UserId, cancellationToken);
+        }
 
         List<VisibleItem<DomainBudget>> oneOffs = (await VisibleAsync(context, cancellationToken))
             .Where(static x => x.Item.IsOneOff)

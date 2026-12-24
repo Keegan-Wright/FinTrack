@@ -39,14 +39,14 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
     public PaydayAllocationRecordTests()
     {
         _budgetsService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Budget>());
-        _budgetsService.GetOneOffStatusesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _budgetsService.GetOneOffStatusesAsync(true, Arg.Any<CancellationToken>()).Returns([]);
 
         _savingsGoalsService.GetSavingsGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => AsyncEnumerable.Empty<SavingsGoal>());
 
         _debtsService.GetDebtsAsync(Arg.Any<CancellationToken>()).Returns(_ => AsyncEnumerable.Empty<Debt>());
 
-        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), Arg.Any<CancellationToken>())
+        _debtsService.GetPayoffPlanAsync(Arg.Any<DebtPayoffSettings?>(), true, Arg.Any<CancellationToken>())
             .Returns(new DebtPayoffPlan
             {
                 Settings = new DebtPayoffSettings(),

@@ -46,13 +46,28 @@ public sealed class YearlyCostsService : ServiceBase<YearlyCostsService>, IYearl
     }
 
     /// <inheritdoc/>
-    public async Task<Contracts.YearlyCosts.YearlyCosts> GetYearlyCostsAsync(CancellationToken cancellationToken)
+    public Task<Contracts.YearlyCosts.YearlyCosts> GetYearlyCostsAsync(CancellationToken cancellationToken) =>
+        GetYearlyCostsAsync(ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<Contracts.YearlyCosts.YearlyCosts> GetYearlyCostsAsync(bool ignoreView,
+        CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
         // As their view has them, Just me leaving out what belongs to someone else
-        AccountsInView view = await _accountScope.ResolveAsync(context, cancellationToken);
+        AccountsInView view;
+
+        if (ignoreView)
+        {
+            view = await _accountScope.ResolveAllAsync(context, cancellationToken);
+        }
+        else
+        {
+            view = await _accountScope.ResolveAsync(context, cancellationToken);
+        }
+
         List<VisibleItem<DomainBill>> bills = await SharedBills.ForAsync(context, UserId, view, cancellationToken);
 
         List<VisibleItem<CalendarEvent>> events = await SharedChosenItems.ForAsync(context, context.CalendarEvents,

@@ -49,6 +49,9 @@ off, its amount is added to the asset's value, see [Assets](assets.md#linking-tr
 To change a line for one payday only, choose **Change this payday's amount** from its menu. **Use the line's own
 amount** puts it back.
 
+The **Just me** switch doesn't change your allocation. It always counts all your budgets, goals, debts and bills, those
+shared with you included.
+
 ## Ticking lines off
 
 A line ticks itself off when FinTrack sees its money move during the pay period:

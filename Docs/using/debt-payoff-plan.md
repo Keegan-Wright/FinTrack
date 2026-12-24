@@ -56,7 +56,7 @@ A mortgage whose deal ends keeps today's rate in the plan, and the plan says so 
 
 - Each debt keeps today's interest rate and payment.
 - It covers the debts in your chosen view, yours and those shared with you, as the Debts page lists them. See
-  [Your household](household.md).
+  [Your household](household.md). [Payday allocation](payday-allocation.md) always plans for all of them.
 - A debt is never paid off when its payment doesn't cover its interest, so the plan then has no debt-free date.
   Raise that debt's monthly payment, or add an extra, to fix it.
 

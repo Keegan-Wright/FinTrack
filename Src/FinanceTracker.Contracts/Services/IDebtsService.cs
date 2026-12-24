@@ -71,6 +71,17 @@ public interface IDebtsService
     Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, CancellationToken cancellationToken);
 
     /// <summary>
+    /// As <see cref="GetPayoffPlanAsync(DebtPayoffSettings?, CancellationToken)"/> gives it, or for every debt the
+    /// user sees whichever view they chose.
+    /// </summary>
+    /// <param name="tryOut">Settings to try without saving, null for the saved ones.</param>
+    /// <param name="ignoreView">Whether to include everything, for figures the Just me switch mustn't change, such as
+    /// their payday allocation.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<DebtPayoffPlan> GetPayoffPlanAsync(DebtPayoffSettings? tryOut, bool ignoreView,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Saves the user's chosen payoff plan, and gives it as it now is. Validate the settings with
     /// <see cref="Validation.DebtPayoffSettingsValidator"/> first.
     /// </summary>

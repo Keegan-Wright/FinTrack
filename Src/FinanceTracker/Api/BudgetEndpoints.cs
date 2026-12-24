@@ -23,9 +23,10 @@ public static class BudgetEndpoints
                 .ReadableWithToken();
 
             budgets.MapGet("month/{year:int:range(1,9998)}/{month:int:range(1,12)}",
-                async Task<Ok<BudgetMonthOverview>> (int year, int month, IBudgetsService service,
-                        CancellationToken cancellationToken) =>
-                    TypedResults.Ok(await service.GetMonthAsync(year, month, cancellationToken)));
+                async Task<Ok<BudgetMonthOverview>> (int year, int month, bool? ignoreView,
+                        IBudgetsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetMonthAsync(year, month, ignoreView ?? false,
+                        cancellationToken)));
 
             budgets.MapGet(string.Empty, (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetBudgetsAsync(cancellationToken));
@@ -33,9 +34,9 @@ public static class BudgetEndpoints
             budgets.MapGet("one-off", (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetOneOffBudgetsAsync(cancellationToken));
 
-            budgets.MapGet("one-off/status", async Task<Ok<List<OneOffBudgetStatus>>> (IBudgetsService service,
-                    CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.GetOneOffStatusesAsync(cancellationToken)));
+            budgets.MapGet("one-off/status", async Task<Ok<List<OneOffBudgetStatus>>> (bool? ignoreView,
+                    IBudgetsService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetOneOffStatusesAsync(ignoreView ?? false, cancellationToken)));
 
             budgets.MapGet("accounts", (IBudgetsService service, CancellationToken cancellationToken) =>
                 service.GetAccountsAsync(cancellationToken));

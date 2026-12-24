@@ -21,8 +21,13 @@ public sealed class YearlyCostsApiClient : IYearlyCostsService
         _http = httpClientFactory.CreateClient(ApiClientRegistration.HttpClientName);
 
     /// <inheritdoc/>
-    public async Task<YearlyCosts> GetYearlyCostsAsync(CancellationToken cancellationToken) =>
-        await _http.GetFromJsonAsync<YearlyCosts>(ApiRoutes.YearlyCosts, ApiJson.Options, cancellationToken)
+    public Task<YearlyCosts> GetYearlyCostsAsync(CancellationToken cancellationToken) =>
+        GetYearlyCostsAsync(ignoreView: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<YearlyCosts> GetYearlyCostsAsync(bool ignoreView, CancellationToken cancellationToken) =>
+        await _http.GetFromJsonAsync<YearlyCosts>($"{ApiRoutes.YearlyCosts}?ignoreView={ignoreView}",
+            ApiJson.Options, cancellationToken)
         ?? new YearlyCosts();
 
     /// <inheritdoc/>
