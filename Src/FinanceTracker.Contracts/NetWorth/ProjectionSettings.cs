@@ -52,4 +52,51 @@ public class ProjectionSettings
     /// </summary>
     [Description("Whether a debt's monthly payment is added to saving once it's paid off")]
     public bool AddFreedPayments { get; set; } = true;
+
+    /// <summary>
+    /// Whether what's added to assets each month rises with inflation, as opposed to staying the same.
+    /// </summary>
+    [Description("Whether what's added to assets each month rises with inflation")]
+    public bool AddedRises { get; set; } = true;
+
+    /// <summary>
+    /// The net worth the user would like by an age, null for no goal.
+    /// </summary>
+    [Description("The net worth to have by an age, empty for no goal")]
+    public ProjectionGoal? Goal { get; set; }
+
+    /// <summary>
+    /// The one-off amounts the user plans to take out, soonest first.
+    /// </summary>
+    [Description("The one-off amounts to take out")]
+    public List<ProjectionWithdrawal> Withdrawals { get; set; } = [];
+
+    /// <summary>
+    /// A copy to change without changing these.
+    /// </summary>
+    public ProjectionSettings Copy() => new()
+    {
+        BornIn = BornIn,
+        TargetAge = TargetAge,
+        Inflation = Inflation,
+        GrowthRates = GrowthRates
+            .Select(static x => new ProjectionGrowthRate { Kind = x.Kind, Rate = x.Rate, Swing = x.Swing })
+            .ToList(),
+        MonthlySaving = MonthlySaving,
+        AddFreedPayments = AddFreedPayments,
+        AddedRises = AddedRises,
+        Goal = Goal is null
+            ? null
+            : new ProjectionGoal { Amount = Goal.Amount, Age = Goal.Age, LeavesHomeOut = Goal.LeavesHomeOut },
+        Withdrawals = Withdrawals
+            .Select(static x => new ProjectionWithdrawal
+            {
+                Name = x.Name,
+                Amount = x.Amount,
+                Age = x.Age,
+                TakenFrom = x.TakenFrom,
+                IsKeptAsCash = x.IsKeptAsCash
+            })
+            .ToList()
+    };
 }

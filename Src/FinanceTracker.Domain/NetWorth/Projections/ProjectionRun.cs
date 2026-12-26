@@ -1,144 +1,125 @@
-using FinanceTracker.Domain.Debts;
+using FinanceTracker.Domain.Assets;
 
 namespace FinanceTracker.Domain.NetWorth.Projections;
 
 /// <summary>
-/// One run of a projection, month by month, at one growth. Works in the money of each month, so debts are paid at
-/// their fixed amounts, and gives its figures in today's money.
+/// One run of a projection, month by month. Works in the money of each month, and gives its figures in today's money.
 /// </summary>
 internal sealed class ProjectionRun
 {
-    private readonly ProjectionInputs _inputs;
-    private readonly bool _addFreedPayments;
-    private readonly decimal _inflationFactor;
-    private readonly decimal _cashFactor;
-    private readonly decimal[] _assetFactors;
-    private readonly decimal[] _assetValues;
-    private readonly decimal[] _owed;
-    private readonly List<ProjectedPayoff> _payoffs = [];
-    private decimal _cash;
-    private decimal _freed;
-    private decimal _prices = 1;
+    private readonly IReadOnlyList<ProjectedAsset> _assets;
+    private readonly double[] _values;
+    private readonly double[] _added;
+    private double _cash;
 
     /// <param name="inputs">What it starts from.</param>
-    /// <param name="assumptions">How it expects things to go.</param>
-    /// <param name="shift">Points added to every growth rate, 0 for the chosen growth.</param>
-    public ProjectionRun(ProjectionInputs inputs, ProjectionAssumptions assumptions, decimal shift)
+    public ProjectionRun(ProjectionInputs inputs)
     {
-        _inputs = inputs;
-        _addFreedPayments = assumptions.AddFreedPayments;
-        _inflationFactor = MonthlyFactor(assumptions.Inflation);
-        decimal cashRate = assumptions.GrowthRates.Cash ?? assumptions.Inflation;
-        _cashFactor = MonthlyFactor(cashRate + shift);
-
-        _assetFactors = inputs.Assets
-            .Select(x => MonthlyFactor((assumptions.GrowthRates.For(x.Kind) ?? assumptions.Inflation) + shift))
-            .ToArray();
-
-        _assetValues = inputs.Assets.Select(static x => x.Value).ToArray();
-        _owed = inputs.Debts.Select(static x => x.Owed).ToArray();
-        _cash = inputs.Cash;
+        _assets = inputs.Assets;
+        _values = inputs.Assets.Select(static x => (double)x.Value).ToArray();
+        _added = inputs.Assets.Select(static x => (double)x.AddedEachMonth).ToArray();
+        _cash = (double)inputs.Cash;
     }
 
     /// <summary>
-    /// The debts paid off so far, soonest first.
+    /// Net worth at the end of <paramref name="month"/>, in today's money.
     /// </summary>
-    public IReadOnlyList<ProjectedPayoff> Payoffs => _payoffs;
+    /// <param name="month">The month it's got to.</param>
+    public double NetWorth(ProjectionMonth month) => (_cash + _values.Sum() - month.Owed) / month.Prices;
 
     /// <summary>
-    /// Net worth now, in today's money.
+    /// Net worth at the end of <paramref name="month"/> in today's money, the home and the mortgages on it left out.
     /// </summary>
-    public decimal NetWorth => Math.Round((_cash + _assetValues.Sum() - _owed.Sum()) / _prices, 2);
-
-    /// <summary>
-    /// Net worth now in today's money, the home and the mortgages on it left out.
-    /// </summary>
-    public decimal WithoutHome
+    /// <param name="month">The month it's got to.</param>
+    public double WithoutHome(ProjectionMonth month)
     {
-        get
-        {
-            decimal homes = 0;
+        double held = _cash;
 
-            for (int i = 0; i < _assetValues.Length; i++)
+        for (int i = 0; i < _values.Length; i++)
+        {
+            if (!_assets[i].IsHome)
             {
-                if (_inputs.Assets[i].IsHome)
-                {
-                    homes += _assetValues[i];
-                }
+                held += _values[i];
             }
+        }
 
-            decimal mortgages = 0;
+        return (held - (month.Owed - month.OwedOnHome)) / month.Prices;
+    }
 
-            for (int i = 0; i < _owed.Length; i++)
+    /// <summary>
+    /// Moves on a month. Cash and assets grow and are added to, then what's planned is taken out.
+    /// </summary>
+    /// <param name="month">The month it moves to.</param>
+    /// <param name="growth">What each kind multiplies by, by the kind's number.</param>
+    public void Step(ProjectionMonth month, ReadOnlySpan<double> growth)
+    {
+        _cash = _cash * growth[(int)AssetKind.Cash] + month.IntoCash;
+
+        for (int i = 0; i < _values.Length; i++)
+        {
+            _values[i] = _values[i] * growth[(int)_assets[i].Kind] + _added[i] * month.IntoAssets;
+        }
+
+        foreach (ProjectionWithdrawal withdrawal in month.Withdrawals)
+        {
+            TakeOut(withdrawal, (double)withdrawal.Amount * month.Prices);
+        }
+    }
+
+    /// <summary>
+    /// Takes a withdrawal from every asset of its kind, the same share of each. Cash covers what they can't.
+    /// </summary>
+    /// <param name="withdrawal">The withdrawal.</param>
+    /// <param name="amount">How much, in the month's money.</param>
+    private void TakeOut(ProjectionWithdrawal withdrawal, double amount)
+    {
+        double taken = 0;
+
+        if (withdrawal.TakenFrom != AssetKind.Cash)
+        {
+            taken = TakeFromKind(withdrawal.TakenFrom, amount);
+        }
+
+        _cash += taken;
+
+        if (!withdrawal.IsKeptAsCash)
+        {
+            _cash -= amount;
+        }
+    }
+
+    /// <summary>
+    /// Takes up to <paramref name="amount"/> from the assets of a kind, and says how much there was to take.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="amount">The most to take.</param>
+    private double TakeFromKind(AssetKind kind, double amount)
+    {
+        double held = 0;
+
+        for (int i = 0; i < _values.Length; i++)
+        {
+            if (_assets[i].Kind == kind)
             {
-                if (_inputs.Debts[i].IsOnHome)
-                {
-                    mortgages += _owed[i];
-                }
+                held += _values[i];
             }
-
-            return Math.Round((_cash + _assetValues.Sum() - homes - (_owed.Sum() - mortgages)) / _prices, 2);
         }
+
+        if (held <= 0)
+        {
+            return 0;
+        }
+
+        double taken = Math.Min(amount, held);
+
+        for (int i = 0; i < _values.Length; i++)
+        {
+            if (_assets[i].Kind == kind)
+            {
+                _values[i] -= _values[i] / held * taken;
+            }
+        }
+
+        return taken;
     }
-
-    /// <summary>
-    /// Moves on a month. Prices rise, cash and assets grow and are added to, then debts are paid.
-    /// </summary>
-    /// <param name="month">The first day of the month it moves to.</param>
-    public void Step(DateOnly month)
-    {
-        _prices *= _inflationFactor;
-        _cash = _cash * _cashFactor + _inputs.MonthlySaving * _prices + _freed;
-
-        for (int i = 0; i < _assetValues.Length; i++)
-        {
-            _assetValues[i] = _assetValues[i] * _assetFactors[i] + _inputs.Assets[i].AddedEachMonth * _prices;
-        }
-
-        for (int i = 0; i < _owed.Length; i++)
-        {
-            PayDebt(i, month);
-        }
-    }
-
-    /// <summary>
-    /// A month's payment off a debt, interest added on what's left. One without a payment stays level.
-    /// </summary>
-    /// <param name="i">The debt's place in the inputs.</param>
-    /// <param name="month">The month.</param>
-    private void PayDebt(int i, DateOnly month)
-    {
-        ProjectedDebt debt = _inputs.Debts[i];
-
-        if (_owed[i] <= 0 || debt.StaysLevel)
-        {
-            return;
-        }
-
-        _owed[i] -= debt.MonthlyPayment;
-
-        if (_owed[i] > 0)
-        {
-            _owed[i] += DebtCalculator.MonthlyInterest(_owed[i], debt.InterestRate);
-
-            return;
-        }
-
-        // What's paid past the end stays in hand, and the payment is free from next month
-        _cash -= _owed[i];
-        _owed[i] = 0;
-        _payoffs.Add(new ProjectedPayoff(debt.Name, month));
-
-        if (_addFreedPayments)
-        {
-            _freed += debt.MonthlyPayment;
-        }
-    }
-
-    /// <summary>
-    /// What a month multiplies by at a yearly rate, e.g. 1.0016 at 2%.
-    /// </summary>
-    /// <param name="yearlyRate">The yearly rate, as a percentage.</param>
-    private static decimal MonthlyFactor(decimal yearlyRate) =>
-        (decimal)Math.Pow(1 + (double)yearlyRate / 100, 1 / 12d);
 }

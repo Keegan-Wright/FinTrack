@@ -38,6 +38,12 @@ public class NetWorthProjection
     public decimal MonthlySaving { get; init; }
 
     /// <summary>
+    /// What's added to assets each month in today's money, e.g. into a pension from pay. On top of what's saved.
+    /// </summary>
+    [Description("What's added to assets each month in today's money, on top of what's saved")]
+    public decimal MonthlyIntoAssets { get; init; }
+
+    /// <summary>
     /// The last 12 full months' money in less money out, payments into assets added back. Null without any.
     /// </summary>
     [Description("The last 12 full months' average money in less money out, empty without any history")]
@@ -50,16 +56,29 @@ public class NetWorthProjection
     public int WorkedOutMonths { get; init; }
 
     /// <summary>
-    /// How many points either side of the chosen growth the band runs.
+    /// How many simulated runs in 10 end up between the low and high.
     /// </summary>
-    [Description("How many points either side of the chosen growth the low and high run")]
-    public decimal BandPoints { get; init; }
+    [Description("How many simulated runs in 10 end up between the low and high")]
+    public int RangeInTen { get; init; }
+
+    /// <summary>
+    /// How many simulated runs in 10 reach the goal. Null without a goal, or when its age isn't ahead or is past the
+    /// target age.
+    /// </summary>
+    [Description("How many simulated runs in 10 reach the goal, empty without one or when its age isn't covered")]
+    public int? GoalInTen { get; init; }
 
     /// <summary>
     /// Today, each year after and the end, oldest first.
     /// </summary>
     [Description("Projected net worth today, each year after and at the target age")]
     public List<ProjectionPoint> Points { get; init; } = [];
+
+    /// <summary>
+    /// What takes net worth from today's to the end, null when nothing's projected.
+    /// </summary>
+    [Description("What takes net worth from today's to the target age's, empty when nothing is projected")]
+    public ProjectionBreakdown? Breakdown { get; init; }
 
     /// <summary>
     /// The debts paid off on the way, soonest first.
@@ -72,4 +91,24 @@ public class NetWorthProjection
     /// </summary>
     [Description("Whether a home is counted, so the figure without it differs")]
     public bool HasHome { get; init; }
+
+    /// <summary>
+    /// Why something planned for <paramref name="age"/> is left out, e.g. <c>After 67, so left out</c>. Null when it's
+    /// ahead and by the target age.
+    /// </summary>
+    /// <param name="age">The age it's planned for.</param>
+    public string? LeftOut(int age)
+    {
+        if (Points.Count > 0 && age <= Points[0].Age)
+        {
+            return "Already passed, so left out";
+        }
+
+        if (age > TargetAge)
+        {
+            return $"After {TargetAge}, so left out";
+        }
+
+        return null;
+    }
 }

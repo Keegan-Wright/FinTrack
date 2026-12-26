@@ -22,16 +22,15 @@ public static class ProjectionText
     }
 
     /// <summary>
-    /// The band at the end, e.g. <c>£310,000 to £520,000 with growth 2 points either way</c>.
+    /// The band at the end, e.g. <c>£310,000 to £520,000 in 8 of 10 simulated runs</c>.
     /// </summary>
     /// <param name="projection">The projection, with points.</param>
     public static string Range(NetWorthProjection projection)
     {
         ArgumentNullException.ThrowIfNull(projection);
         ProjectionPoint end = projection.Points[^1];
-        string points = projection.BandPoints.ToString("0.##", CultureInfo.CurrentCulture);
 
-        return $"{Money(end.Low)} to {Money(end.High)} with growth {points} points either way";
+        return $"{Money(end.Low)} to {Money(end.High)} in {projection.RangeInTen} of 10 simulated runs";
     }
 
     /// <summary>
@@ -58,6 +57,25 @@ public static class ProjectionText
         }
 
         return $"Worked out from your last {projection.WorkedOutMonths} months";
+    }
+
+    /// <summary>
+    /// Where the monthly saving comes from, and what goes into assets on top, e.g. <c>The figure you gave. £350 a
+    /// month more goes into your assets</c>.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    public static string SavingDetail(NetWorthProjection projection)
+    {
+        ArgumentNullException.ThrowIfNull(projection);
+
+        string source = SavingSource(projection);
+
+        if (projection.MonthlyIntoAssets == 0)
+        {
+            return source;
+        }
+
+        return $"{source}. {Money(projection.MonthlyIntoAssets)} a month more goes into your assets";
     }
 
     /// <summary>
@@ -97,9 +115,62 @@ public static class ProjectionText
     public static string ChartCaption(NetWorthProjection projection)
     {
         ArgumentNullException.ThrowIfNull(projection);
-        string points = projection.BandPoints.ToString("0.##", CultureInfo.CurrentCulture);
 
-        return $"An estimate in today's money. The shaded band is growth {points} points lower and higher";
+        return $"An estimate in today's money. {projection.RangeInTen} in 10 simulated runs, each with its own good " +
+               "and bad years, end up in the shaded band";
+    }
+
+    /// <summary>
+    /// What a goal's chance is of, e.g. <c>To have £500,000 or more, your home left out</c>.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    public static string GoalAim(ProjectionGoal goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+
+        string aim = $"To have {Money(goal.Amount)} or more";
+
+        return goal.LeavesHomeOut ? $"{aim}, your home left out" : aim;
+    }
+
+    /// <summary>
+    /// What's said under a goal in the list, its chance or why it has none.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    /// <param name="goal">Its goal.</param>
+    public static string GoalOutcome(NetWorthProjection projection, ProjectionGoal goal)
+    {
+        ArgumentNullException.ThrowIfNull(projection);
+        ArgumentNullException.ThrowIfNull(goal);
+
+        string home = goal.LeavesHomeOut ? "Your home left out" : "Everything counted";
+
+        if (projection.GoalInTen is { } inTen)
+        {
+            return $"{home}. {ProjectionOdds.Text(inTen)}";
+        }
+
+        return projection.LeftOut(goal.Age) ?? home;
+    }
+
+    /// <summary>
+    /// What happens to a withdrawal, e.g. <c>Spent from investments</c>, or why it's left out.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    /// <param name="withdrawal">The withdrawal.</param>
+    public static string WithdrawalOutcome(NetWorthProjection projection, ProjectionWithdrawal withdrawal)
+    {
+        ArgumentNullException.ThrowIfNull(projection);
+        ArgumentNullException.ThrowIfNull(withdrawal);
+
+        if (projection.LeftOut(withdrawal.Age) is { } leftOut)
+        {
+            return leftOut;
+        }
+
+        string from = RateLabel(withdrawal.TakenFrom).ToLower(CultureInfo.CurrentCulture);
+
+        return withdrawal.IsKeptAsCash ? $"Moved from {from} to cash" : $"Spent from {from}";
     }
 
     /// <summary>
@@ -163,6 +234,14 @@ public static class ProjectionText
 
         return age;
     }
+
+    /// <summary>
+    /// The user's age with the months since their birthday as part of a year, e.g. 36.5.
+    /// </summary>
+    /// <param name="bornIn">The first day of the month they were born.</param>
+    /// <param name="on">The day.</param>
+    public static decimal ExactAgeOn(DateOnly bornIn, DateOnly on) =>
+        ((on.Year - bornIn.Year) * 12 + on.Month - bornIn.Month) / 12m;
 
     /// <summary>
     /// The month, e.g. <c>Dec 2029</c>.

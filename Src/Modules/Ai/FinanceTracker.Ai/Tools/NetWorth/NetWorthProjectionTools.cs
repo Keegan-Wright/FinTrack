@@ -29,13 +29,6 @@ public sealed class NetWorthProjectionTools(INetWorthService netWorthService, Pa
         "The user is already the age it looks ahead to or older. Say to choose a later age on the Looking ahead tab.";
 
     /// <summary>
-    /// Goes with a projection, so it isn't given as a forecast.
-    /// </summary>
-    private const string Estimate =
-        "An estimate in today's money, not a prediction. Low and high are growth 2 points lower and higher. It " +
-        "leaves out tax and pension rules.";
-
-    /// <summary>
     /// The user's net worth carried forward to the age they chose, with an unsaved what if.
     /// </summary>
     /// <param name="extraMonthlySaving">More saved a month, below 0 for less.</param>
@@ -82,8 +75,14 @@ public sealed class NetWorthProjectionTools(INetWorthService netWorthService, Pa
 
         decimal? withoutHome = projection.HasHome ? end.WithoutHome : null;
 
-        return new NetWorthProjectionSummary(Estimate, projection.TargetAge, Aged(end), withoutHome,
-            projection.MonthlySaving, savingFrom, EveryFewYears([.. projection.Points]), paidOff, link);
+        return new NetWorthProjectionSummary(Estimate(projection), projection.TargetAge, Aged(end), withoutHome,
+            projection.MonthlySaving, savingFrom, EveryFewYears([.. projection.Points]), paidOff, link)
+        {
+            MonthlyIntoAssets = projection.MonthlyIntoAssets,
+            Breakdown = projection.Breakdown,
+            Goal = GoalOf(projection),
+            Withdrawals = WithdrawalsOf(projection)
+        };
     }
 
     /// <summary>
@@ -103,6 +102,46 @@ public sealed class NetWorthProjectionTools(INetWorthService netWorthService, Pa
         }
 
         return $"Worked out from the last {projection.WorkedOutMonths} months' money in less money out.";
+    }
+
+    /// <summary>
+    /// Goes with a projection, so it isn't given as a forecast.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    private static string Estimate(NetWorthProjection projection) =>
+        $"An estimate in today's money, not a prediction. {projection.RangeInTen} in 10 simulated runs end up " +
+        "between low and high. It leaves out tax and pension rules.";
+
+    /// <summary>
+    /// The user's goal with its chance, null without one.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    private static ProjectedGoal? GoalOf(NetWorthProjection projection)
+    {
+        if (projection.Settings.Goal is not { } goal)
+        {
+            return null;
+        }
+
+        string chance = projection.GoalInTen is { } inTen
+            ? ProjectionOdds.Text(inTen)
+            : projection.LeftOut(goal.Age) ?? "Not known";
+
+        return new ProjectedGoal(goal.Amount, goal.Age, goal.LeavesHomeOut, chance);
+    }
+
+    /// <summary>
+    /// The withdrawals the figures count, null without any.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    private static List<ProjectedWithdrawal>? WithdrawalsOf(NetWorthProjection projection)
+    {
+        List<ProjectedWithdrawal> withdrawals = projection.Settings.Withdrawals
+            .Where(x => projection.LeftOut(x.Age) is null)
+            .Select(static x => new ProjectedWithdrawal(x.Name, x.Amount, x.Age, x.IsKeptAsCash))
+            .ToList();
+
+        return withdrawals.Count == 0 ? null : withdrawals;
     }
 
     /// <summary>

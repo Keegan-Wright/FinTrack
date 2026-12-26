@@ -13,7 +13,7 @@ public class ProjectionTextTests
         using CultureScope culture = new();
         NetWorthProjection projection = new()
         {
-            BandPoints = 2,
+            RangeInTen = 8,
             Points = [new ProjectionPoint { Low = 310_000m, Middle = 400_000m, High = 520_000m }]
         };
 
@@ -21,7 +21,55 @@ public class ProjectionTextTests
         string range = ProjectionText.Range(projection);
 
         // Assert
-        await Assert.That(range).IsEqualTo("£310,000 to £520,000 with growth 2 points either way");
+        await Assert.That(range).IsEqualTo("£310,000 to £520,000 in 8 of 10 simulated runs");
+    }
+
+    [Test]
+    [Arguments(0, "Less than 1 in 10")]
+    [Arguments(7, "About 7 in 10")]
+    [Arguments(10, "More than 9 in 10")]
+    public async Task Odds_AreNeverCertain(int inTen, string expected) =>
+        await Assert.That(ProjectionOdds.Text(inTen)).IsEqualTo(expected);
+
+    [Test]
+    [Arguments(60, 7, "Your home left out. About 7 in 10")]
+    [Arguments(36, null, "Already passed, so left out")]
+    [Arguments(70, null, "After 67, so left out")]
+    public async Task GoalOutcome_SaysTheChanceOrWhyTheresNone(int age, int? inTen, string expected)
+    {
+        // Arrange
+        NetWorthProjection projection = new()
+        {
+            TargetAge = 67, GoalInTen = inTen, Points = [new ProjectionPoint { Age = 36 }]
+        };
+
+        // Act
+        string outcome = ProjectionText.GoalOutcome(projection,
+            new ProjectionGoal { Amount = 500_000m, Age = age, LeavesHomeOut = true });
+
+        // Assert
+        await Assert.That(outcome).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(40, false, "Spent from pension")]
+    [Arguments(40, true, "Moved from pension to cash")]
+    [Arguments(70, true, "After 67, so left out")]
+    public async Task WithdrawalOutcome_SaysWhereItGoes(int age, bool isKeptAsCash, string expected)
+    {
+        // Arrange
+        NetWorthProjection projection = new() { TargetAge = 67, Points = [new ProjectionPoint { Age = 36 }] };
+
+        ProjectionWithdrawal withdrawal = new()
+        {
+            Name = "Lump sum", Amount = 1m, Age = age, TakenFrom = AssetKind.Pension, IsKeptAsCash = isKeptAsCash
+        };
+
+        // Act
+        string outcome = ProjectionText.WithdrawalOutcome(projection, withdrawal);
+
+        // Assert
+        await Assert.That(outcome).IsEqualTo(expected);
     }
 
     [Test]
@@ -46,6 +94,13 @@ public class ProjectionTextTests
         // Assert
         await Assert.That(source).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments(2026, 12, 36.5)]
+    [Arguments(2027, 6, 37.0)]
+    public async Task ExactAgeOn_CountsTheMonthsSinceTheBirthday(int year, int month, double expected) =>
+        await Assert.That(ProjectionText.ExactAgeOn(new DateOnly(1990, 6, 1), new DateOnly(year, month, 1)))
+            .IsEqualTo((decimal)expected);
 
     [Test]
     [Arguments(200.0, 2, "£200.00 more a month, 2 years later")]

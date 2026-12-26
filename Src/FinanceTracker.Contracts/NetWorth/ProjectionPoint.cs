@@ -20,9 +20,9 @@ public class ProjectionPoint
     public int Age { get; init; }
 
     /// <summary>
-    /// With growth 2 points lower.
+    /// The bottom of the range most simulated runs are in.
     /// </summary>
-    [Description("Net worth with growth 2 points lower")]
+    [Description("The bottom of the range most simulated runs are in")]
     public decimal Low { get; init; }
 
     /// <summary>
@@ -32,9 +32,9 @@ public class ProjectionPoint
     public decimal Middle { get; init; }
 
     /// <summary>
-    /// With growth 2 points higher.
+    /// The top of the range most simulated runs are in.
     /// </summary>
-    [Description("Net worth with growth 2 points higher")]
+    [Description("The top of the range most simulated runs are in")]
     public decimal High { get; init; }
 
     /// <summary>

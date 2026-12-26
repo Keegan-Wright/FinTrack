@@ -1,5 +1,6 @@
 @* What the net worth projection assumes. When the user was born and the age it runs to, inflation, what they save,
-   and how each kind of asset grows. A growth left empty follows inflation, so it holds its value. *@
+   and how each kind of asset grows and how far that strays. A growth left empty follows inflation, so it holds its
+   value. *@
 @using System.Globalization
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts.Assets
@@ -28,7 +29,7 @@
                                  Validation="@(Validator.ValidateValue(_model, nameof(ProjectionSettings.TargetAge)))"/>
 
                 <MudTextField T="decimal?" @bind-Value="_model.MonthlySaving" For="@(() => _model.MonthlySaving)"
-                              Label="Saved a month" InputMode="@(InputMode.@decimal)" Clearable="true"
+                              Label="Saved in cash a month" InputMode="@(InputMode.@decimal)" Clearable="true"
                               Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
                               HelperText="@ProjectionText.SavingHelp(Projection)"
                               Validation="@(Validator.ValidateValue(_model,
@@ -36,6 +37,14 @@
 
                 <MudSwitch T="bool" @bind-Value="_model.AddFreedPayments" For="@(() => _model.AddFreedPayments)"
                            Color="Color.Primary" Label="Save a debt's payments once it's paid off"/>
+
+                <div>
+                    <MudSwitch T="bool" @bind-Value="_model.AddedRises" For="@(() => _model.AddedRises)"
+                               Color="Color.Primary" Label="Raise payments into assets with inflation"/>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        What's added each month on Assets, like into a pension. It's on top of what's saved in cash.
+                    </MudText>
+                </div>
 
                 <MudTextField T="decimal" @bind-Value="_model.Inflation" For="@(() => _model.Inflation)"
                               Label="Inflation a year" InputMode="@(InputMode.@decimal)"
@@ -57,6 +66,24 @@
                                       Clearable="true" Adornment="Adornment.End" AdornmentText="%"
                                       Placeholder="Follows inflation"
                                       Validation="@(new Func<decimal?, string?>(RateError))"/>
+                    }
+                </div>
+
+                <div>
+                    <MudText Typo="Typo.subtitle2">Ups and downs</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        How many points growth is out by in a typical year. More makes the range wider, 0 is steady.
+                        These start as rough figures, and go back to them left empty.
+                    </MudText>
+                </div>
+                <div class="ft-projection-settings__rates">
+                    @foreach (ProjectionGrowthRate rate in _model.GrowthRates)
+                    {
+                        <MudTextField T="decimal?" @bind-Value="rate.Swing" For="@(() => rate.Swing)"
+                                      Label="@($"{ProjectionText.RateLabel(rate.Kind)}, up or down")"
+                                      InputMode="@(InputMode.@decimal)" Clearable="true"
+                                      Adornment="Adornment.End" AdornmentText="%" Placeholder="Rough figure"
+                                      Validation="@(new Func<decimal?, string?>(SwingError))"/>
                     }
                 </div>
             </div>
@@ -91,21 +118,11 @@
     {
         ProjectionSettings settings = Projection.Settings;
 
-        _model = new ProjectionSettings
-        {
-            BornIn = settings.BornIn,
-            TargetAge = settings.TargetAge,
-            Inflation = settings.Inflation,
-            MonthlySaving = settings.MonthlySaving,
-            AddFreedPayments = settings.AddFreedPayments,
-            GrowthRates = Enum.GetValues<AssetKind>()
-                .Select(x => new ProjectionGrowthRate
-                {
-                    Kind = x,
-                    Rate = settings.GrowthRates.FirstOrDefault(rate => rate.Kind == x)?.Rate
-                })
-                .ToList()
-        };
+        _model = settings.Copy();
+
+        _model.GrowthRates = Enum.GetValues<AssetKind>()
+            .Select(x => _model.GrowthRates.Find(rate => rate.Kind == x) ?? new ProjectionGrowthRate { Kind = x })
+            .ToList();
 
         _bornIn = settings.BornIn?.ToDateTime(TimeOnly.MinValue);
     }
@@ -125,6 +142,20 @@
         {
             return $"Growth goes from {ProjectionSettingsValidator.LowestRate}% to " +
                    $"{ProjectionSettingsValidator.HighestRate}%";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What a swing's wrong with, null when it's fine.
+    /// </summary>
+    /// <param name="swing">The swing, null for the rough figure.</param>
+    private static string? SwingError(decimal? swing)
+    {
+        if (swing is < 0 or > ProjectionSettingsValidator.HighestSwing)
+        {
+            return $"Ups and downs go from 0% to {ProjectionSettingsValidator.HighestSwing}%";
         }
 
         return null;

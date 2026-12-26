@@ -382,6 +382,11 @@ public static class ScreenshotUser
         ProjectionSettings settings = new(userId);
         settings.ChangeAges(new DateOnly(1990, 3, 1), 67);
         settings.ChangeGrowth(2, ProjectionGrowthRates.FollowingInflation with { Pension = 5 });
+        settings.ChangeGoal(new ProjectionGoal(500_000m, 60, LeavesHomeOut: false));
+
+        settings.ChangeWithdrawals(
+            [new ProjectionWithdrawal("Tax-free cash", 30_000m, 57, AssetKind.Pension, IsKeptAsCash: true)]);
+
         context.ProjectionSettings.Add(settings);
 
         await context.SaveChangesAsync();

@@ -1,5 +1,5 @@
-@* Projected net worth by age, a line at the chosen growth over a shaded band from growth 2 points lower to 2 points
-   higher. With a home, a dashed line leaves it and its mortgages out. *@
+@* Projected net worth by age, a line at the chosen growth over the shaded range most simulated runs end up
+   in. With a home, a dashed line leaves it and its mortgages out. *@
 @using ApexCharts
 @using FinanceTracker.Contracts.NetWorth
 
@@ -8,16 +8,16 @@
     <ApexChart @key="_options" TItem="ProjectionPoint" Options="@_options" Height="@Height"
                OnRendered="@(() => _drawn = true)">
         <ApexRangeAreaSeries TItem="ProjectionPoint" Items="@Points" Name="Range"
-                             XValue="@(static p => (decimal)p.Age)"
+                             XValue="@(p => ProjectionText.ExactAgeOn(BornIn, p.On))"
                              Top="@(static p => p.High)" Bottom="@(static p => p.Low)"/>
         <ApexPointSeries TItem="ProjectionPoint" Items="@Points" Name="Net worth" SeriesType="SeriesType.Line"
-                         XValue="@(static p => (decimal)p.Age)"
+                         XValue="@(p => ProjectionText.ExactAgeOn(BornIn, p.On))"
                          YValue="@(static p => p.Middle)"/>
         @if (HasHome)
         {
             <ApexPointSeries TItem="ProjectionPoint" Items="@Points" Name="Without your home"
                              SeriesType="SeriesType.Line"
-                             XValue="@(static p => (decimal)p.Age)"
+                             XValue="@(p => ProjectionText.ExactAgeOn(BornIn, p.On))"
                              YValue="@(static p => p.WithoutHome)"/>
         }
     </ApexChart>
@@ -41,9 +41,10 @@
     private const double BandOpacity = 0.2;
 
     /// <summary>
-    /// A JavaScript formatter writing an age as whole years, as the axis puts its ticks between points.
+    /// A JavaScript formatter writing an age in whole years, as people say it, so 36 until the 37th birthday. The
+    /// little added is for a birthday the axis works out as just short of it.
     /// </summary>
-    private const string WholeYears = "function (value) { return Math.round(value); }";
+    private const string WholeYears = "function (value) { return Math.floor(value + 0.01); }";
 
     /// <summary>
     /// Whether the dark theme is on.
@@ -55,6 +56,11 @@
     /// Today, each year after and the end, oldest first.
     /// </summary>
     [Parameter] [EditorRequired] public required IReadOnlyList<ProjectionPoint> Points { get; set; }
+
+    /// <summary>
+    /// The first day of the month the user was born, which places each point at their exact age.
+    /// </summary>
+    [Parameter] [EditorRequired] public required DateOnly BornIn { get; set; }
 
     /// <summary>
     /// Whether a home is counted, so the line without it is drawn too.

@@ -56,22 +56,182 @@ public class NetWorthProjectorTests
     }
 
     [Test]
-    public async Task Project_Band_RunsLowerAndHigherThanTheMiddle()
+    public async Task Project_Range_RunsLowerAndHigherThanTheMiddle()
+    {
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), AtInflation, ThisMonth, BornIn, 120);
+
+        // Assert, 8 in 10 of a 15% swing over 10 years is from about 0.57 to 1.76 times
+        ProjectionYear end = outcome.Years[^1];
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(end.Middle).IsBetween(9_999.99m, 10_000.01m);
+            await Assert.That(end.Low).IsBetween(5_300m, 6_100m);
+            await Assert.That(end.High).IsBetween(16_400m, 18_900m);
+        }
+    }
+
+    [Test]
+    public async Task Project_NothingSwings_HasNoRange()
     {
         // Arrange
-        ProjectionInputs inputs = new(0, [new ProjectedAsset(AssetKind.Investments, 10_000m, 0, false)], [], 0);
+        ProjectionAssumptions steady = AtInflation with { Swings = new ProjectionSwings(0, 0, 0, 0, 0, 0) };
 
         // Act
-        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, AtInflation, ThisMonth, BornIn, 120);
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), steady, ThisMonth, BornIn, 120);
 
         // Assert
         ProjectionYear end = outcome.Years[^1];
 
         using (Assert.Multiple())
         {
-            await Assert.That(end.Low).IsLessThan(end.Middle);
-            await Assert.That(end.High).IsGreaterThan(end.Middle);
+            await Assert.That(end.Low).IsEqualTo(end.Middle);
+            await Assert.That(end.High).IsEqualTo(end.Middle);
         }
+    }
+
+    [Test]
+    public async Task Project_Again_GivesTheSameRange()
+    {
+        // Act
+        ProjectionOutcome first = NetWorthProjector.Project(Invested(10_000m), AtInflation, ThisMonth, BornIn, 60);
+        ProjectionOutcome longer = NetWorthProjector.Project(Invested(10_000m), AtInflation, ThisMonth, BornIn, 120);
+
+        // Assert, a later end doesn't change the years before it either
+        await Assert.That(longer.Years.Take(first.Years.Count))
+            .IsEquivalentTo(first.Years, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Project_InvestmentsAndAPension_SwingTogether()
+    {
+        // Arrange
+        ProjectionAssumptions same = AtInflation with { Swings = new ProjectionSwings(15, 15, 15, 15, 15, 15) };
+
+        ProjectionInputs both = new(0,
+            [
+                new ProjectedAsset(AssetKind.Investments, 5_000m, 0, false),
+                new ProjectedAsset(AssetKind.Pension, 5_000m, 0, false)
+            ],
+            [], 0);
+
+        // Act
+        ProjectionYear apart = NetWorthProjector.Project(both, same, ThisMonth, BornIn, 120).Years[^1];
+        ProjectionYear alone = NetWorthProjector.Project(Invested(10_000m), same, ThisMonth, BornIn, 120).Years[^1];
+
+        // Assert, holding both is no safer than all of it in one
+        using (Assert.Multiple())
+        {
+            await Assert.That(apart.Low).IsBetween(alone.Low - 0.01m, alone.Low + 0.01m);
+            await Assert.That(apart.High).IsBetween(alone.High - 0.01m, alone.High + 0.01m);
+        }
+    }
+
+    [Test]
+    [Arguments(100, 10)]
+    [Arguments(10_000, 5)]
+    [Arguments(1_000_000, 0)]
+    public async Task Project_AGoal_SaysHowManyRunsInTenReachIt(int amount, int expected)
+    {
+        // Arrange
+        ProjectionAssumptions assumptions = AtInflation with { Goal = new ProjectionGoal(amount, 40, false) };
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), assumptions, ThisMonth, BornIn, 120);
+
+        // Assert
+        await Assert.That(outcome.GoalInTen).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task Project_AGoalWithoutTheHome_DoesntCountIt()
+    {
+        // Arrange
+        ProjectionInputs inputs = new(0, [new ProjectedAsset(AssetKind.Property, 200_000m, 0, true)], [], 0);
+        ProjectionGoal goal = new(1_000m, 40, LeavesHomeOut: true);
+
+        // Act
+        ProjectionOutcome with = NetWorthProjector.Project(inputs,
+            AtInflation with { Goal = goal with { LeavesHomeOut = false } }, ThisMonth, BornIn, 120);
+
+        ProjectionOutcome without = NetWorthProjector.Project(inputs, AtInflation with { Goal = goal }, ThisMonth,
+            BornIn, 120);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(with.GoalInTen).IsEqualTo(10);
+            await Assert.That(without.GoalInTen).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    [Arguments(36)]
+    [Arguments(60)]
+    public async Task Project_AGoalAtAnAgeNotAhead_HasNoChance(int age)
+    {
+        // Arrange, 36 now and running to 46
+        ProjectionAssumptions assumptions = AtInflation with { Goal = new ProjectionGoal(100m, age, false) };
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), assumptions, ThisMonth, BornIn, 120);
+
+        // Assert
+        await Assert.That(outcome.GoalInTen).IsNull();
+    }
+
+    [Test]
+    [Arguments(false, 6_000)]
+    [Arguments(true, 10_000)]
+    public async Task Project_AWithdrawal_IsSpentOrKeptInTodaysMoney(bool isKeptAsCash, int expected)
+    {
+        // Arrange, taken on turning 37 in 6 months
+        ProjectionAssumptions assumptions = AtInflation with
+        {
+            Withdrawals = [new ProjectionWithdrawal("Deposit", 4_000m, 37, AssetKind.Investments, isKeptAsCash)]
+        };
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), assumptions, ThisMonth, BornIn, 12);
+
+        // Assert
+        await Assert.That(outcome.Years[^1].Middle).IsBetween(expected - 0.01m, expected + 0.01m);
+    }
+
+    [Test]
+    public async Task Project_AWithdrawalLargerThanItsAssets_TakesTheRestFromCash()
+    {
+        // Arrange
+        ProjectionInputs inputs = Invested(1_000m) with { Cash = 5_000m };
+
+        ProjectionAssumptions assumptions = AtInflation with
+        {
+            GrowthRates = ProjectionGrowthRates.FollowingInflation with { Investments = 20 },
+            Withdrawals = [new ProjectionWithdrawal("Deposit", 4_000m, 37, AssetKind.Investments, false)]
+        };
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, assumptions, ThisMonth, BornIn, 120);
+
+        // Assert, the investments are gone so only cash at inflation is left, 6 months' growth on them aside
+        await Assert.That(outcome.Years[^1].Middle).IsBetween(2_000m, 2_100m);
+    }
+
+    [Test]
+    public async Task Project_AWithdrawalAlreadyDue_IsLeftOut()
+    {
+        // Arrange
+        ProjectionAssumptions assumptions = AtInflation with
+        {
+            Withdrawals = [new ProjectionWithdrawal("Deposit", 4_000m, 36, AssetKind.Investments, false)]
+        };
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(Invested(10_000m), assumptions, ThisMonth, BornIn, 12);
+
+        // Assert
+        await Assert.That(outcome.Years[^1].Middle).IsBetween(9_999.99m, 10_000.01m);
     }
 
     [Test]
@@ -106,6 +266,75 @@ public class NetWorthProjectorTests
 
         // Assert
         await Assert.That(outcome.Years[^1].Middle).IsEqualTo(0m);
+    }
+
+    [Test]
+    public async Task Project_AddedStaysLevel_BuysLessEachYear()
+    {
+        // Arrange
+        ProjectionInputs inputs = new(0, [new ProjectedAsset(AssetKind.Pension, 0, 1_000m, false)], [], 0);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, AtInflation with { AddedRises = false },
+            ThisMonth, BornIn, 421);
+
+        // Assert, 421,000 paid in is worth about 300,000 of today's money at 2% inflation
+        ProjectionBreakdown breakdown = outcome.Breakdown;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(breakdown.PaidIntoAssets).IsBetween(302_000m, 303_500m);
+            await Assert.That(breakdown.Growth).IsBetween(-0.05m, 0.05m);
+        }
+    }
+
+    [Test]
+    public async Task Project_Breakdown_SaysWhatEachPartAdds()
+    {
+        // Arrange, a loan paid off after a year with 50 of its last payment over
+        ProjectionAssumptions flat = new(0, ProjectionGrowthRates.FollowingInflation with { Pension = 5 },
+            AddFreedPayments: true)
+        {
+            Withdrawals =
+            [
+                new ProjectionWithdrawal("Car", 300m, 37, AssetKind.Cash, IsKeptAsCash: false),
+                new ProjectionWithdrawal("Tax-free cash", 500m, 37, AssetKind.Pension, IsKeptAsCash: true)
+            ]
+        };
+
+        ProjectionInputs inputs = new(1_000m, [new ProjectedAsset(AssetKind.Pension, 10_000m, 100m, false)],
+            [new ProjectedDebt("Car loan", 1_150m, 0, 100m, false)], 20m);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, flat, ThisMonth, BornIn, 24);
+
+        // Assert
+        ProjectionBreakdown breakdown = outcome.Breakdown;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(breakdown.Today).IsEqualTo(9_850m);
+            await Assert.That(breakdown.PaidIntoAssets).IsEqualTo(2_400m);
+            await Assert.That(breakdown.Saved).IsEqualTo(480m);
+            await Assert.That(breakdown.DebtsPaidOff).IsEqualTo(1_200m);
+            await Assert.That(breakdown.FreedPayments).IsEqualTo(1_200m);
+            await Assert.That(breakdown.Withdrawn).IsEqualTo(300m);
+            await Assert.That(breakdown.Growth).IsBetween(1_050m, 1_130m);
+            await Assert.That(breakdown.End).IsEqualTo(outcome.Years[^1].Middle);
+        }
+    }
+
+    [Test]
+    public async Task Project_BreakdownOfADebtOnly_LeavesNoGrowth()
+    {
+        // Arrange
+        ProjectionInputs inputs = new(0, [], [new ProjectedDebt("Mortgage", 150_000m, 4, 800m, false)], 0);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, AtInflation, ThisMonth, BornIn, 421);
+
+        // Assert
+        await Assert.That(outcome.Breakdown.Growth).IsBetween(-0.05m, 0.05m);
     }
 
     [Test]
@@ -176,4 +405,10 @@ public class NetWorthProjectorTests
         // Assert
         await Assert.That(age).IsEqualTo(expected);
     }
+
+    /// <summary>
+    /// Only investments, with nothing saved.
+    /// </summary>
+    private static ProjectionInputs Invested(decimal value) =>
+        new(0, [new ProjectedAsset(AssetKind.Investments, value, 0, false)], [], 0);
 }

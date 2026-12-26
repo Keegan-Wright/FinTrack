@@ -74,6 +74,52 @@ public class LookingAheadTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_Projected_SaysHowItGetsThere()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(Projection());
+
+        // Act
+        IRenderedComponent<LookingAhead> cut = RenderPanel();
+
+        // Assert, nothing saved in this one so it isn't listed
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("How it gets there");
+            await Assert.That(cut.Markup).Contains("£130,000.00");
+            await Assert.That(cut.Markup).Contains("-£30,000.00");
+            await Assert.That(cut.Markup).DoesNotContain("What's saved each month");
+            await Assert.That(cut.Markup).Contains("£350 a month more goes into your assets");
+        }
+    }
+
+    [Test]
+    public async Task Render_WithAGoal_SaysTheChanceOfIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        NetWorthProjection projection = Projection(goalInTen: 7);
+        projection.Settings.Goal = new ProjectionGoal { Amount = 350_000m, Age = 60 };
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(projection);
+
+        // Act
+        IRenderedComponent<LookingAhead> cut = RenderPanel();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Your goal at 60");
+            await Assert.That(cut.Markup).Contains("About 7 in 10");
+            await Assert.That(cut.Markup).Contains("To have £350,000 or more");
+        }
+    }
+
+    [Test]
     public async Task TryIt_WithAWhatIf_ShowsItWithoutSaving()
     {
         // Arrange
@@ -107,14 +153,16 @@ public class LookingAheadTests : ComponentTestBase
     /// <summary>
     /// To 67 from 36, a home counted and a car loan paid off on the way.
     /// </summary>
-    internal static NetWorthProjection Projection() => new()
+    internal static NetWorthProjection Projection(int? goalInTen = null) => new()
     {
         Settings = new ProjectionSettings { BornIn = new DateOnly(1990, 6, 1) },
         TargetAge = 67,
         MonthlySaving = 640m,
+        MonthlyIntoAssets = 350m,
         WorkedOutSaving = 640m,
         WorkedOutMonths = 12,
-        BandPoints = 2,
+        RangeInTen = 8,
+        GoalInTen = goalInTen,
         HasHome = true,
         Points =
         [
@@ -124,6 +172,11 @@ public class LookingAheadTests : ComponentTestBase
                 Age = 67, Low = 310_000m, Middle = 400_000m, High = 520_000m, WithoutHome = 150_000m
             }
         ],
+        Breakdown = new ProjectionBreakdown
+        {
+            Today = 50_000m, PaidIntoAssets = 130_000m, Growth = 90_000m, DebtsPaidOff = 160_000m, Withdrawn = 30_000m,
+            End = 400_000m
+        },
         Payoffs = [new ProjectionPayoff { Name = "Car loan", On = new DateOnly(2029, 12, 1) }]
     };
 
