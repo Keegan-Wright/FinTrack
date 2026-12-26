@@ -66,8 +66,8 @@ else
                 Your home and its mortgages left out
             </Stat>
         }
-        <Stat Label="Saved a month" Value="@_projection.MonthlySaving" Signed="true">
-            @ProjectionText.SavingSource(_projection)
+        <Stat Label="Saved in cash a month" Value="@_projection.MonthlySaving" Signed="true">
+            @ProjectionText.SavingDetail(_projection)
         </Stat>
         @if (_projection.Settings.Goal is { } goal && _projection.GoalInTen is { } inTen)
         {
@@ -87,9 +87,46 @@ else
             </MudButton>
         </Actions>
         <ChildContent>
-            <ProjectionChart Points="@_projection.Points" HasHome="@_projection.HasHome"/>
+            <ProjectionChart Points="@_projection.Points" BornIn="@_projection.Settings.BornIn!.Value"
+                             HasHome="@_projection.HasHome"/>
         </ChildContent>
     </Section>
+
+    @if (_projection.Breakdown is { } breakdown)
+    {
+        <Section Title="How it gets there" Caption="What takes you from today to the line's end, in today's money">
+            <div class="ft-list">
+                <div class="ft-list__row">
+                    <div class="ft-list__main">
+                        <MudText Typo="Typo.body2">Net worth today</MudText>
+                    </div>
+                    <div class="ft-list__end">
+                        <MoneyText Value="@breakdown.Today" Signed="true"/>
+                    </div>
+                </div>
+                @foreach (ProjectionPart part in breakdown.Parts())
+                {
+                    <div class="ft-list__row">
+                        <div class="ft-list__main">
+                            <MudText Typo="Typo.body2">@part.Name</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@part.Detail</MudText>
+                        </div>
+                        <div class="ft-list__end">
+                            <MoneyText Value="@part.Amount" Signed="true"/>
+                        </div>
+                    </div>
+                }
+                <div class="ft-list__row">
+                    <div class="ft-list__main">
+                        <MudText Typo="Typo.subtitle2">@ProjectionText.AtTarget(_projection)</MudText>
+                    </div>
+                    <div class="ft-list__end">
+                        <MoneyText Value="@breakdown.End" Signed="true"/>
+                    </div>
+                </div>
+            </div>
+        </Section>
+    }
 
     <Section Title="Goal and withdrawals" Caption="What you'd like to have, and one-off amounts you plan to take out">
         <Actions>

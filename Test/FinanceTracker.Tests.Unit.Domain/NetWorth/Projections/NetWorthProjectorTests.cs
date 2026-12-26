@@ -269,6 +269,75 @@ public class NetWorthProjectorTests
     }
 
     [Test]
+    public async Task Project_AddedStaysLevel_BuysLessEachYear()
+    {
+        // Arrange
+        ProjectionInputs inputs = new(0, [new ProjectedAsset(AssetKind.Pension, 0, 1_000m, false)], [], 0);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, AtInflation with { AddedRises = false },
+            ThisMonth, BornIn, 421);
+
+        // Assert, 421,000 paid in is worth about 300,000 of today's money at 2% inflation
+        ProjectionBreakdown breakdown = outcome.Breakdown;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(breakdown.PaidIntoAssets).IsBetween(302_000m, 303_500m);
+            await Assert.That(breakdown.Growth).IsBetween(-0.05m, 0.05m);
+        }
+    }
+
+    [Test]
+    public async Task Project_Breakdown_SaysWhatEachPartAdds()
+    {
+        // Arrange, a loan paid off after a year with 50 of its last payment over
+        ProjectionAssumptions flat = new(0, ProjectionGrowthRates.FollowingInflation with { Pension = 5 },
+            AddFreedPayments: true)
+        {
+            Withdrawals =
+            [
+                new ProjectionWithdrawal("Car", 300m, 37, AssetKind.Cash, IsKeptAsCash: false),
+                new ProjectionWithdrawal("Tax-free cash", 500m, 37, AssetKind.Pension, IsKeptAsCash: true)
+            ]
+        };
+
+        ProjectionInputs inputs = new(1_000m, [new ProjectedAsset(AssetKind.Pension, 10_000m, 100m, false)],
+            [new ProjectedDebt("Car loan", 1_150m, 0, 100m, false)], 20m);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, flat, ThisMonth, BornIn, 24);
+
+        // Assert
+        ProjectionBreakdown breakdown = outcome.Breakdown;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(breakdown.Today).IsEqualTo(9_850m);
+            await Assert.That(breakdown.PaidIntoAssets).IsEqualTo(2_400m);
+            await Assert.That(breakdown.Saved).IsEqualTo(480m);
+            await Assert.That(breakdown.DebtsPaidOff).IsEqualTo(1_200m);
+            await Assert.That(breakdown.FreedPayments).IsEqualTo(1_200m);
+            await Assert.That(breakdown.Withdrawn).IsEqualTo(300m);
+            await Assert.That(breakdown.Growth).IsBetween(1_050m, 1_130m);
+            await Assert.That(breakdown.End).IsEqualTo(outcome.Years[^1].Middle);
+        }
+    }
+
+    [Test]
+    public async Task Project_BreakdownOfADebtOnly_LeavesNoGrowth()
+    {
+        // Arrange
+        ProjectionInputs inputs = new(0, [], [new ProjectedDebt("Mortgage", 150_000m, 4, 800m, false)], 0);
+
+        // Act
+        ProjectionOutcome outcome = NetWorthProjector.Project(inputs, AtInflation, ThisMonth, BornIn, 421);
+
+        // Assert
+        await Assert.That(outcome.Breakdown.Growth).IsBetween(-0.05m, 0.05m);
+    }
+
+    [Test]
     public async Task Project_ADebtWithNoPayment_StaysLevel()
     {
         // Arrange

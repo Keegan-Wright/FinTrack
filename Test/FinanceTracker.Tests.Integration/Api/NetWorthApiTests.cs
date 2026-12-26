@@ -65,6 +65,7 @@ public class NetWorthApiTests : IntegrationTestBase
             GrowthRates = [new ProjectionGrowthRate { Kind = AssetKind.Pension, Rate = 6, Swing = 12 }],
             MonthlySaving = 200m,
             AddFreedPayments = false,
+            AddedRises = false,
             Goal = new ProjectionGoal { Amount = 5_000m, Age = 38, LeavesHomeOut = true },
             Withdrawals =
             [
@@ -99,6 +100,8 @@ public class NetWorthApiTests : IntegrationTestBase
             await Assert.That(projection.Settings.Withdrawals.Single().Name).IsEqualTo("Deposit");
             await Assert.That(projection.Settings.Withdrawals.Single().TakenFrom).IsEqualTo(AssetKind.Investments);
             await Assert.That(projection.Settings.AddFreedPayments).IsFalse();
+            await Assert.That(projection.Settings.AddedRises).IsFalse();
+            await Assert.That(projection.Breakdown!.End).IsEqualTo(projection.Points[^1].Middle);
             await Assert.That(projection.TargetAge).IsEqualTo(45);
             await Assert.That(projection.MonthlySaving).IsEqualTo(300m);
             await Assert.That(projection.Points[0].Middle).IsEqualTo(1000m);

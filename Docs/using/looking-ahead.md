@@ -21,10 +21,13 @@ The first time, press **Set it up** and give:
 
 Everything else starts with a sensible guess. To change it later, press **What it assumes**:
 
-- **Saved a month.** Leave it blank and FinTrack works it out from your last 12 full months, see
+- **Saved in cash a month.** Leave it blank and FinTrack works it out from your last 12 full months, see
   [Saving](#saving). Type a figure to use that instead.
 - **Save a debt's payments once it's paid off.** On, to start with. When a debt is paid off, what you paid on it each
   month is saved from then on. Turn it off if you expect to spend it.
+- **Raise payments into assets with inflation.** On, to start with. It's for the **Added each month** on your
+  [assets](assets.md#adding-an-asset), like a pension paid into from your pay. Turn it off if you pay the same amount
+  every year, which buys less as prices rise.
 - **Inflation a year.** 2% to start with.
 - **Growth.** A yearly rate each for property, pensions, investments, vehicles, cash and accounts, and other assets.
   Blank means it follows inflation, so it keeps its value in today's money. A vehicle that loses value takes a rate
@@ -40,10 +43,13 @@ Every figure is in today's money, so £100,000 at 67 buys what £100,000 buys no
   in, see [The range](#the-range).
 - **Without your home.** The same, leaving out every property and the mortgages on them, so you can see what you'd
   have to live on. Only shown when you have a property on [Assets](assets.md).
-- **Saved a month**, and where that figure comes from.
+- **Saved in cash a month**, where that figure comes from, and what goes into your assets on top of it.
 - **Your goal**, if you have one, and roughly how likely it is.
 - **Over time.** A chart by age. The line is your net worth, the shaded band the range, the dashed line without your
   home.
+- **How it gets there.** What takes you from today's net worth to that figure, each part in today's money. What's
+  paid into your assets, what you save, growth above inflation, debts going down, their payments saved afterwards and
+  what you withdraw. It adds up to the line, not the band.
 - **Debts paid off.** Each debt paid off before that age, with the month and your age then.
 
 The **Just me** switch at the top works here too, see [Your household](household.md).
@@ -77,7 +83,8 @@ It starts from today's net worth, the same as the **Over time** tab, and goes fo
 - **Accounts and cards** are cash, growing at the cash rate. An account linked to a loan on **Debts** counts as that
   loan instead. Accounts in another currency are left out, as net worth leaves them out.
 - **Assets** grow at the rate for their kind. A pension paid into from your pay grows by its **Added each month**
-  too, see [Assets](assets.md#adding-an-asset). That amount rises with inflation.
+  too, see [Assets](assets.md#adding-an-asset). That amount rises with inflation, unless you've
+  turned that off.
 - **Debts** are paid at their monthly payment, with their interest, until they're paid off. Payments stay as they
   are, so a debt costs a little less each year in today's money. A debt whose interest is more than its payment
   keeps growing.
@@ -96,7 +103,7 @@ shaded band leaves out the best 1 in 10 and the worst 1 in 10.
 
 ### Saving
 
-Saved a month goes into cash each month and rises with inflation. Worked out, it's your money in less your money out
+Saved in cash a month goes into cash each month and rises with inflation. Worked out, it's your money in less your money out
 over your last 12 full months, fewer if you've less history. Transfers between your accounts are left out, and money
 paid into an asset is added back, as it isn't spent. Debt payments stay out, as the debts going down already count
 them.

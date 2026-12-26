@@ -54,6 +54,12 @@ public class ProjectionSettings
     public bool AddFreedPayments { get; set; } = true;
 
     /// <summary>
+    /// Whether what's added to assets each month rises with inflation, as opposed to staying the same.
+    /// </summary>
+    [Description("Whether what's added to assets each month rises with inflation")]
+    public bool AddedRises { get; set; } = true;
+
+    /// <summary>
     /// The net worth the user would like by an age, null for no goal.
     /// </summary>
     [Description("The net worth to have by an age, empty for no goal")]
@@ -78,6 +84,7 @@ public class ProjectionSettings
             .ToList(),
         MonthlySaving = MonthlySaving,
         AddFreedPayments = AddFreedPayments,
+        AddedRises = AddedRises,
         Goal = Goal is null
             ? null
             : new ProjectionGoal { Amount = Goal.Amount, Age = Goal.Age, LeavesHomeOut = Goal.LeavesHomeOut },

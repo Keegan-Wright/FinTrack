@@ -13,6 +13,11 @@ internal sealed class ProjectionTimeline
     private readonly decimal[] _owed;
     private readonly List<ProjectionMonth> _months = [];
     private readonly List<ProjectedPayoff> _payoffs = [];
+    private double _paidIntoAssets;
+    private double _saved;
+    private double _freedPayments;
+    private double _paidPastTheEnd;
+    private double _withdrawn;
     private decimal _freed;
     private decimal _leftOver;
 
@@ -32,17 +37,26 @@ internal sealed class ProjectionTimeline
             .ToLookup(x => MonthsUntil(x.Age, thisMonth, bornIn));
 
         double saving = (double)inputs.MonthlySaving;
-        _months.Add(Month(prices: 1, intoCash: 0, []));
+        double added = (double)inputs.Assets.Sum(static x => x.AddedEachMonth);
+        _months.Add(Month(prices: 1, intoAssets: 1, intoCash: 0, []));
 
         for (int month = 1; month <= months; month++)
         {
             double prices = Math.Pow(1 + (double)assumptions.Inflation / 100, month / 12d);
+            double intoAssets = assumptions.AddedRises ? prices : 1;
             decimal freed = _freed;
             _leftOver = 0;
 
             PayDebts(thisMonth.AddMonths(month));
 
-            _months.Add(Month(prices, saving * prices + (double)(freed + _leftOver), [.. withdrawals[month]]));
+            _months.Add(Month(prices, intoAssets, saving * prices + (double)(freed + _leftOver),
+                [.. withdrawals[month]]));
+
+            _saved += saving;
+            _paidIntoAssets += added * intoAssets / prices;
+            _freedPayments += (double)freed / prices;
+            _paidPastTheEnd += (double)_leftOver / prices;
+            _withdrawn += withdrawals[month].Where(static x => !x.IsKeptAsCash).Sum(static x => (double)x.Amount);
         }
     }
 
@@ -57,6 +71,22 @@ internal sealed class ProjectionTimeline
     public IReadOnlyList<ProjectedPayoff> Payoffs => _payoffs;
 
     /// <summary>
+    /// What takes net worth from <paramref name="today"/> to <paramref name="end"/>.
+    /// </summary>
+    /// <param name="today">Net worth today.</param>
+    /// <param name="end">Net worth at the end, at the chosen growth.</param>
+    public ProjectionBreakdown Breakdown(decimal today, decimal end)
+    {
+        ProjectionMonth last = _months[^1];
+
+        // What a last payment had over goes with the debt, as it's there even when freed payments aren't saved
+        double paidOff = _months[0].Owed - last.Owed / last.Prices + _paidPastTheEnd;
+
+        return new ProjectionBreakdown(today, ToMoney(_paidIntoAssets), ToMoney(_saved), ToMoney(paidOff),
+            ToMoney(_freedPayments), ToMoney(_withdrawn), end);
+    }
+
+    /// <summary>
     /// How many months until the user reaches <paramref name="age"/>, 0 or less once they have.
     /// </summary>
     /// <param name="age">The age.</param>
@@ -69,9 +99,11 @@ internal sealed class ProjectionTimeline
     /// The month with what's owed now.
     /// </summary>
     /// <param name="prices">How many times today's prices the month's are.</param>
+    /// <param name="intoAssets">How many times today's amounts what's added to assets is.</param>
     /// <param name="intoCash">What goes into cash.</param>
     /// <param name="withdrawals">What's taken out.</param>
-    private ProjectionMonth Month(double prices, double intoCash, IReadOnlyList<ProjectionWithdrawal> withdrawals)
+    private ProjectionMonth Month(double prices, double intoAssets, double intoCash,
+        IReadOnlyList<ProjectionWithdrawal> withdrawals)
     {
         decimal owedOnHome = 0;
 
@@ -83,8 +115,15 @@ internal sealed class ProjectionTimeline
             }
         }
 
-        return new ProjectionMonth(prices, intoCash, (double)_owed.Sum(), (double)owedOnHome, withdrawals);
+        return new ProjectionMonth(prices, intoAssets, intoCash, (double)_owed.Sum(), (double)owedOnHome,
+            withdrawals);
     }
+
+    /// <summary>
+    /// An amount to the penny.
+    /// </summary>
+    /// <param name="amount">The amount.</param>
+    private static decimal ToMoney(double amount) => Math.Round((decimal)amount, 2);
 
     /// <summary>
     /// A month's payment off each debt, interest added on what's left. One without a payment stays level.

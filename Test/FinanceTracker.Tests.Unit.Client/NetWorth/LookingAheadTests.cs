@@ -74,6 +74,29 @@ public class LookingAheadTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_Projected_SaysHowItGetsThere()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(Projection());
+
+        // Act
+        IRenderedComponent<LookingAhead> cut = RenderPanel();
+
+        // Assert, nothing saved in this one so it isn't listed
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("How it gets there");
+            await Assert.That(cut.Markup).Contains("£130,000.00");
+            await Assert.That(cut.Markup).Contains("-£30,000.00");
+            await Assert.That(cut.Markup).DoesNotContain("What's saved each month");
+            await Assert.That(cut.Markup).Contains("£350 a month more goes into your assets");
+        }
+    }
+
+    [Test]
     public async Task Render_WithAGoal_SaysTheChanceOfIt()
     {
         // Arrange
@@ -135,6 +158,7 @@ public class LookingAheadTests : ComponentTestBase
         Settings = new ProjectionSettings { BornIn = new DateOnly(1990, 6, 1) },
         TargetAge = 67,
         MonthlySaving = 640m,
+        MonthlyIntoAssets = 350m,
         WorkedOutSaving = 640m,
         WorkedOutMonths = 12,
         RangeInTen = 8,
@@ -148,6 +172,11 @@ public class LookingAheadTests : ComponentTestBase
                 Age = 67, Low = 310_000m, Middle = 400_000m, High = 520_000m, WithoutHome = 150_000m
             }
         ],
+        Breakdown = new ProjectionBreakdown
+        {
+            Today = 50_000m, PaidIntoAssets = 130_000m, Growth = 90_000m, DebtsPaidOff = 160_000m, Withdrawn = 30_000m,
+            End = 400_000m
+        },
         Payoffs = [new ProjectionPayoff { Name = "Car loan", On = new DateOnly(2029, 12, 1) }]
     };
 

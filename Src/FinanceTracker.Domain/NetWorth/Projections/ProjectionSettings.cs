@@ -128,6 +128,12 @@ public sealed class ProjectionSettings : AggregateRoot
     public bool AddFreedPayments { get; private set; } = true;
 
     /// <summary>
+    /// Whether what's added to assets each month stays the same instead of rising with inflation. Null on settings
+    /// saved before it could be chosen, which rise.
+    /// </summary>
+    public bool? AddedStaysLevel { get; private set; }
+
+    /// <summary>
     /// Changes when the user was born and the age the projection runs to.
     /// </summary>
     /// <param name="bornIn">Any day in the month they were born, null when they haven't said.</param>
@@ -221,4 +227,10 @@ public sealed class ProjectionSettings : AggregateRoot
         MonthlySaving = monthlySaving;
         AddFreedPayments = addFreedPayments;
     }
+
+    /// <summary>
+    /// Changes whether what's added to assets each month rises with inflation.
+    /// </summary>
+    /// <param name="rises">Whether it rises, as opposed to staying the same.</param>
+    public void ChangeAddedRises(bool rises) => AddedStaysLevel = !rises;
 }

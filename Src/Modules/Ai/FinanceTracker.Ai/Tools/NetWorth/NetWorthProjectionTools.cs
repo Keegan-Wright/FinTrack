@@ -78,6 +78,8 @@ public sealed class NetWorthProjectionTools(INetWorthService netWorthService, Pa
         return new NetWorthProjectionSummary(Estimate(projection), projection.TargetAge, Aged(end), withoutHome,
             projection.MonthlySaving, savingFrom, EveryFewYears([.. projection.Points]), paidOff, link)
         {
+            MonthlyIntoAssets = projection.MonthlyIntoAssets,
+            Breakdown = projection.Breakdown,
             Goal = GoalOf(projection),
             Withdrawals = WithdrawalsOf(projection)
         };

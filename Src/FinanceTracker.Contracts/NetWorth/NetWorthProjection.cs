@@ -38,6 +38,12 @@ public class NetWorthProjection
     public decimal MonthlySaving { get; init; }
 
     /// <summary>
+    /// What's added to assets each month in today's money, e.g. into a pension from pay. On top of what's saved.
+    /// </summary>
+    [Description("What's added to assets each month in today's money, on top of what's saved")]
+    public decimal MonthlyIntoAssets { get; init; }
+
+    /// <summary>
     /// The last 12 full months' money in less money out, payments into assets added back. Null without any.
     /// </summary>
     [Description("The last 12 full months' average money in less money out, empty without any history")]
@@ -67,6 +73,12 @@ public class NetWorthProjection
     /// </summary>
     [Description("Projected net worth today, each year after and at the target age")]
     public List<ProjectionPoint> Points { get; init; } = [];
+
+    /// <summary>
+    /// What takes net worth from today's to the end, null when nothing's projected.
+    /// </summary>
+    [Description("What takes net worth from today's to the target age's, empty when nothing is projected")]
+    public ProjectionBreakdown? Breakdown { get; init; }
 
     /// <summary>
     /// The debts paid off on the way, soonest first.

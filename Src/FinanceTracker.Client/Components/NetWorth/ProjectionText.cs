@@ -60,6 +60,25 @@ public static class ProjectionText
     }
 
     /// <summary>
+    /// Where the monthly saving comes from, and what goes into assets on top, e.g. <c>The figure you gave. £350 a
+    /// month more goes into your assets</c>.
+    /// </summary>
+    /// <param name="projection">The projection.</param>
+    public static string SavingDetail(NetWorthProjection projection)
+    {
+        ArgumentNullException.ThrowIfNull(projection);
+
+        string source = SavingSource(projection);
+
+        if (projection.MonthlyIntoAssets == 0)
+        {
+            return source;
+        }
+
+        return $"{source}. {Money(projection.MonthlyIntoAssets)} a month more goes into your assets";
+    }
+
+    /// <summary>
     /// What the saving field says it does when left empty, e.g. <c>Left empty, £640.00 a month from your last 12
     /// months</c>.
     /// </summary>
@@ -215,6 +234,14 @@ public static class ProjectionText
 
         return age;
     }
+
+    /// <summary>
+    /// The user's age with the months since their birthday as part of a year, e.g. 36.5.
+    /// </summary>
+    /// <param name="bornIn">The first day of the month they were born.</param>
+    /// <param name="on">The day.</param>
+    public static decimal ExactAgeOn(DateOnly bornIn, DateOnly on) =>
+        ((on.Year - bornIn.Year) * 12 + on.Month - bornIn.Month) / 12m;
 
     /// <summary>
     /// The month, e.g. <c>Dec 2029</c>.

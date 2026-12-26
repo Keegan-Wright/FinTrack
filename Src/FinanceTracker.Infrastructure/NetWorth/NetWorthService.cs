@@ -138,6 +138,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         saved.ChangeGrowth(settings.Inflation, ProjectionMapper.ToDomain(settings.GrowthRates));
         saved.ChangeSwings(ProjectionMapper.ToSwings(settings.GrowthRates));
         saved.ChangeSaving(settings.MonthlySaving, settings.AddFreedPayments);
+        saved.ChangeAddedRises(settings.AddedRises);
         saved.ChangeGoal(ProjectionMapper.ToDomain(settings.Goal));
         saved.ChangeWithdrawals(settings.Withdrawals.Select(ProjectionMapper.ToDomain).ToList());
 
@@ -192,6 +193,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         ProjectionAssumptions assumptions = new(settings.Inflation, settings.GrowthRates, settings.AddFreedPayments)
         {
             Swings = settings.Swings,
+            AddedRises = settings.AddedStaysLevel != true,
             Withdrawals = settings.Withdrawals,
             Goal = settings.Goal
         };
@@ -203,11 +205,13 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             Settings = shown,
             TargetAge = targetAge,
             MonthlySaving = saving,
+            MonthlyIntoAssets = inputs.Assets.Sum(static x => x.AddedEachMonth),
             WorkedOutSaving = workedOut.Monthly,
             WorkedOutMonths = workedOut.Months,
             RangeInTen = NetWorthProjector.RangeInTen,
             GoalInTen = outcome.GoalInTen,
             Points = outcome.Years.Select(ProjectionMapper.ToContract).ToList(),
+            Breakdown = ProjectionMapper.ToContract(outcome.Breakdown),
             Payoffs = outcome.Payoffs.Select(ProjectionMapper.ToContract).ToList(),
             HasHome = inputs.Assets.Any(static x => x.IsHome)
         };

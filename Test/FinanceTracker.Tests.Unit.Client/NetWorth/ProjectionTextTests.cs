@@ -96,6 +96,13 @@ public class ProjectionTextTests
     }
 
     [Test]
+    [Arguments(2026, 12, 36.5)]
+    [Arguments(2027, 6, 37.0)]
+    public async Task ExactAgeOn_CountsTheMonthsSinceTheBirthday(int year, int month, double expected) =>
+        await Assert.That(ProjectionText.ExactAgeOn(new DateOnly(1990, 6, 1), new DateOnly(year, month, 1)))
+            .IsEqualTo((decimal)expected);
+
+    [Test]
     [Arguments(200.0, 2, "£200.00 more a month, 2 years later")]
     [Arguments(-50.0, -1, "£50.00 less a month, 1 year earlier")]
     [Arguments(0.0, 3, "3 years later")]

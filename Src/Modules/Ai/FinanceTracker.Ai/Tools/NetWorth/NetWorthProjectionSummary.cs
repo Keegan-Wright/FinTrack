@@ -1,3 +1,5 @@
+using FinanceTracker.Contracts.NetWorth;
+
 namespace FinanceTracker.Ai.Tools.NetWorth;
 
 /// <summary>
@@ -21,6 +23,16 @@ public sealed record NetWorthProjectionSummary(string Note, int TargetAge, Proje
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// What's added to assets a month on top of the saving, e.g. into a pension.
+    /// </summary>
+    public decimal MonthlyIntoAssets { get; init; }
+
+    /// <summary>
+    /// What takes today's net worth to the target age's, null when there's no projection.
+    /// </summary>
+    public ProjectionBreakdown? Breakdown { get; init; }
 
     /// <summary>
     /// The user's goal, null without one.

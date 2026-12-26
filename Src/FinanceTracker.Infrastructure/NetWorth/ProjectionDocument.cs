@@ -94,6 +94,12 @@ public sealed class ProjectionDocument : FinTrackDocument
             column.Item().Component(new PdfSection("Over time",
                 $"{_projection.RangeInTen} in 10 simulated runs end up between lower and higher", ComposeAges));
 
+            if (_projection.Breakdown is { } breakdown)
+            {
+                column.Item().ShowEntire().Component(new PdfSection("How it gets there", "In today's money",
+                    x => ComposeBreakdown(x, breakdown)));
+            }
+
             if (_projection.Settings.Goal is not null || _projection.Settings.Withdrawals.Count > 0)
             {
                 column.Item().ShowEntire().Component(new PdfSection("Goal and withdrawals", "In today's money",
@@ -133,7 +139,7 @@ public sealed class ProjectionDocument : FinTrackDocument
                         NetColour(end.WithoutHome)));
                 }
 
-                row.RelativeItem().Component(new SummaryTile("Saved a month", _projection.MonthlySaving,
+                row.RelativeItem().Component(new SummaryTile("Saved in cash a month", _projection.MonthlySaving,
                     NetColour(_projection.MonthlySaving)));
             });
 
@@ -189,6 +195,32 @@ public sealed class ProjectionDocument : FinTrackDocument
                 table.Cell().TableCell().AlignRight().Text(Money(point.WithoutHome));
             }
         }
+    });
+
+    /// <summary>
+    /// What takes net worth from today's to the target age's.
+    /// </summary>
+    /// <param name="container">Where it goes.</param>
+    /// <param name="breakdown">The parts.</param>
+    private void ComposeBreakdown(IContainer container, ProjectionBreakdown breakdown) => container.Table(table =>
+    {
+        table.ColumnsDefinition(columns =>
+        {
+            columns.RelativeColumn();
+            columns.ConstantColumn(AmountWidth);
+        });
+
+        table.Cell().TableCell().Text("Net worth today");
+        table.Cell().TableCell().AlignRight().Text(Money(breakdown.Today));
+
+        foreach (ProjectionPart part in breakdown.Parts())
+        {
+            table.Cell().TableCell().Text(part.Name);
+            table.Cell().TableCell().AlignRight().Text(Money(part.Amount));
+        }
+
+        table.Cell().TableCell().Text($"At {_projection.TargetAge}").SemiBold();
+        table.Cell().TableCell().AlignRight().Text(Money(breakdown.End)).SemiBold();
     });
 
     /// <summary>
@@ -287,7 +319,8 @@ public sealed class ProjectionDocument : FinTrackDocument
         [
             ("Inflation", Percent(settings.Inflation)),
             .. settings.GrowthRates.Select(static x => (KindName(x.Kind), Growth(x))),
-            ("Saved a month", Money(_projection.MonthlySaving)),
+            ("Saved in cash a month", Money(_projection.MonthlySaving)),
+            ("Added to assets a month", IntoAssets()),
             ("A debt's payments once it's paid off", settings.AddFreedPayments ? "Saved" : "Not saved")
         ];
 
@@ -343,6 +376,21 @@ public sealed class ProjectionDocument : FinTrackDocument
         }
 
         return points;
+    }
+
+    /// <summary>
+    /// What's added to assets each month and whether it rises, e.g. <c>£350.00, rising with inflation</c>.
+    /// </summary>
+    private string IntoAssets()
+    {
+        string added = Money(_projection.MonthlyIntoAssets);
+
+        if (_projection.MonthlyIntoAssets == 0)
+        {
+            return added;
+        }
+
+        return _projection.Settings.AddedRises ? $"{added}, rising with inflation" : $"{added}, staying the same";
     }
 
     /// <summary>

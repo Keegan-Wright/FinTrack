@@ -15,6 +15,11 @@ public sealed record ProjectionAssumptions(decimal Inflation, ProjectionGrowthRa
     public ProjectionSwings Swings { get; init; } = ProjectionSwings.AsTheyStart;
 
     /// <summary>
+    /// Whether what's added to assets each month rises with inflation. When it doesn't, it buys less each year.
+    /// </summary>
+    public bool AddedRises { get; init; } = true;
+
+    /// <summary>
     /// The one-off amounts taken out. Those due by today or after the end are left out.
     /// </summary>
     public IReadOnlyList<ProjectionWithdrawal> Withdrawals { get; init; } = [];

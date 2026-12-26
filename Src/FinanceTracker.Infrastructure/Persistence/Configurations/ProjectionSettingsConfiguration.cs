@@ -21,6 +21,7 @@ internal sealed class ProjectionSettingsConfiguration : AggregateRootConfigurati
         builder.Property(x => x.Inflation).Encrypted();
         builder.Property(x => x.MonthlySaving).Encrypted();
         builder.Property(x => x.AddFreedPayments).Encrypted();
+        builder.Property(x => x.AddedStaysLevel).Encrypted();
         builder.Property(x => x.GoalAmount).Encrypted();
         builder.Property(x => x.GoalAge).Encrypted();
         builder.Property(x => x.GoalLeavesHomeOut).Encrypted();

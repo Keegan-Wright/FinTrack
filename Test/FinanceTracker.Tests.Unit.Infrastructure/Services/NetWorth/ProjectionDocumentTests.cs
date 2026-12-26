@@ -84,12 +84,18 @@ public class ProjectionDocumentTests
             },
             TargetAge = 67,
             MonthlySaving = 640m,
+            MonthlyIntoAssets = 350m,
             WorkedOutSaving = 640m,
             WorkedOutMonths = 12,
             RangeInTen = 8,
             GoalInTen = 7,
             HasHome = true,
             Points = points,
+            Breakdown = new ProjectionBreakdown
+            {
+                Today = 50_000m, PaidIntoAssets = 130_000m, Growth = 90_000m, DebtsPaidOff = 160_000m, Withdrawn = 30_000m,
+                End = 400_000m
+            },
             Payoffs = [new ProjectionPayoff { Name = "Car loan", On = new DateOnly(2029, 12, 1) }]
         };
     }

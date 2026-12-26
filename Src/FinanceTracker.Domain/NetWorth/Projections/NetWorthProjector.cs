@@ -53,7 +53,9 @@ public static class NetWorthProjector
             }
         }
 
-        return new ProjectionOutcome(years, timeline.Payoffs, goalInTen);
+        ProjectionBreakdown breakdown = timeline.Breakdown(years[0].Middle, years[^1].Middle);
+
+        return new ProjectionOutcome(years, timeline.Payoffs, breakdown, goalInTen);
     }
 
     /// <summary>

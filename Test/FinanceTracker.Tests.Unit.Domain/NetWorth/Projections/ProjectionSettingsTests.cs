@@ -60,6 +60,21 @@ public class ProjectionSettingsTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ChangeAddedRises_KeepsTheChoice(bool rises)
+    {
+        // Arrange
+        ProjectionSettings settings = new(Guid.NewGuid());
+
+        // Act
+        settings.ChangeAddedRises(rises);
+
+        // Assert
+        await Assert.That(settings.AddedStaysLevel).IsEqualTo(!rises);
+    }
+
+    [Test]
     public async Task ChangeSwings_OnlySomeChosen_LeavesTheRestAtTheirStartingFigures()
     {
         // Arrange

@@ -29,7 +29,7 @@
                                  Validation="@(Validator.ValidateValue(_model, nameof(ProjectionSettings.TargetAge)))"/>
 
                 <MudTextField T="decimal?" @bind-Value="_model.MonthlySaving" For="@(() => _model.MonthlySaving)"
-                              Label="Saved a month" InputMode="@(InputMode.@decimal)" Clearable="true"
+                              Label="Saved in cash a month" InputMode="@(InputMode.@decimal)" Clearable="true"
                               Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
                               HelperText="@ProjectionText.SavingHelp(Projection)"
                               Validation="@(Validator.ValidateValue(_model,
@@ -37,6 +37,14 @@
 
                 <MudSwitch T="bool" @bind-Value="_model.AddFreedPayments" For="@(() => _model.AddFreedPayments)"
                            Color="Color.Primary" Label="Save a debt's payments once it's paid off"/>
+
+                <div>
+                    <MudSwitch T="bool" @bind-Value="_model.AddedRises" For="@(() => _model.AddedRises)"
+                               Color="Color.Primary" Label="Raise payments into assets with inflation"/>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        What's added each month on Assets, like into a pension. It's on top of what's saved in cash.
+                    </MudText>
+                </div>
 
                 <MudTextField T="decimal" @bind-Value="_model.Inflation" For="@(() => _model.Inflation)"
                               Label="Inflation a year" InputMode="@(InputMode.@decimal)"

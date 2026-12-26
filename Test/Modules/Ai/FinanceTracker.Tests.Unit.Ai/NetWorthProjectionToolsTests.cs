@@ -39,6 +39,11 @@ public class NetWorthProjectionToolsTests : AiToolTestBase
                 .IsEqualTo(400_000m);
 
             await Assert.That(projection.GetProperty("withoutHome").GetDecimal()).IsEqualTo(150_000m);
+            await Assert.That(projection.GetProperty("monthlyIntoAssets").GetDecimal()).IsEqualTo(350m);
+
+            await Assert.That(projection.GetProperty("breakdown").GetProperty("paidIntoAssets").GetDecimal())
+                .IsEqualTo(50_000m);
+
             await Assert.That(ages).IsEquivalentTo([55, 60, 65, 67], CollectionOrdering.Matching);
             await Assert.That(paidOff.GetProperty("name").GetString()).IsEqualTo("Car loan");
             await Assert.That(paidOff.GetProperty("age").GetInt32()).IsEqualTo(57);
@@ -153,6 +158,8 @@ public class NetWorthProjectionToolsTests : AiToolTestBase
             Settings = new ProjectionSettings { BornIn = new DateOnly(1971, 6, 1) },
             TargetAge = 67,
             MonthlySaving = 640m,
+            MonthlyIntoAssets = 350m,
+            Breakdown = new ProjectionBreakdown { Today = 160_000m, PaidIntoAssets = 50_000m, End = 400_000m },
             WorkedOutSaving = 640m,
             WorkedOutMonths = 12,
             RangeInTen = 8,

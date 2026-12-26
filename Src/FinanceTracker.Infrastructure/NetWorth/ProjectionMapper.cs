@@ -2,10 +2,12 @@ using FinanceTracker.Contracts.NetWorth;
 using FinanceTracker.Domain.NetWorth.Projections;
 using FinanceTracker.Infrastructure.Assets;
 using ContractAssetKind = FinanceTracker.Contracts.Assets.AssetKind;
+using ContractBreakdown = FinanceTracker.Contracts.NetWorth.ProjectionBreakdown;
 using ContractGoal = FinanceTracker.Contracts.NetWorth.ProjectionGoal;
 using ContractSettings = FinanceTracker.Contracts.NetWorth.ProjectionSettings;
 using ContractWithdrawal = FinanceTracker.Contracts.NetWorth.ProjectionWithdrawal;
 using DomainAssetKind = FinanceTracker.Domain.Assets.AssetKind;
+using DomainBreakdown = FinanceTracker.Domain.NetWorth.Projections.ProjectionBreakdown;
 using DomainGoal = FinanceTracker.Domain.NetWorth.Projections.ProjectionGoal;
 using DomainSettings = FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings;
 using DomainWithdrawal = FinanceTracker.Domain.NetWorth.Projections.ProjectionWithdrawal;
@@ -37,6 +39,7 @@ internal static class ProjectionMapper
             .ToList(),
         MonthlySaving = settings.MonthlySaving,
         AddFreedPayments = settings.AddFreedPayments,
+        AddedRises = settings.AddedStaysLevel != true,
         Goal = ToContract(settings.Goal),
         Withdrawals = settings.Withdrawals.Select(ToContract).ToList()
     };
@@ -100,6 +103,27 @@ internal static class ProjectionMapper
         High = Math.Round(year.High),
         WithoutHome = Math.Round(year.WithoutHome)
     };
+
+    /// <summary>
+    /// What takes net worth from today's to the end, to the nearest pound.
+    /// </summary>
+    /// <param name="breakdown">The breakdown.</param>
+    public static ContractBreakdown ToContract(DomainBreakdown breakdown)
+    {
+        DomainBreakdown rounded = breakdown.Rounded();
+
+        return new ContractBreakdown
+        {
+            Today = rounded.Today,
+            PaidIntoAssets = rounded.PaidIntoAssets,
+            Saved = rounded.Saved,
+            Growth = rounded.Growth,
+            DebtsPaidOff = rounded.DebtsPaidOff,
+            FreedPayments = rounded.FreedPayments,
+            Withdrawn = rounded.Withdrawn,
+            End = rounded.End
+        };
+    }
 
     /// <summary>
     /// A debt the projection pays off.

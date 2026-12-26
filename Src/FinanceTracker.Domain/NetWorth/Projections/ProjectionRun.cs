@@ -57,7 +57,7 @@ internal sealed class ProjectionRun
 
         for (int i = 0; i < _values.Length; i++)
         {
-            _values[i] = _values[i] * growth[(int)_assets[i].Kind] + _added[i] * month.Prices;
+            _values[i] = _values[i] * growth[(int)_assets[i].Kind] + _added[i] * month.IntoAssets;
         }
 
         foreach (ProjectionWithdrawal withdrawal in month.Withdrawals)
