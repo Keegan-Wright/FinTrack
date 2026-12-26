@@ -9,8 +9,8 @@ using static FinanceTracker.Infrastructure.Exports.Pdf.PdfTheme;
 namespace FinanceTracker.Infrastructure.NetWorth;
 
 /// <summary>
-/// The Looking ahead tab as a PDF. The figures at the target age, every few years on the way, what it assumes and the
-/// debts paid off.
+/// The Looking ahead tab as a PDF. The figures at the target age, every few years on the way, the goal and
+/// withdrawals, what it assumes and the debts paid off.
 /// </summary>
 public sealed class ProjectionDocument : FinTrackDocument
 {
@@ -92,7 +92,13 @@ public sealed class ProjectionDocument : FinTrackDocument
             column.Item().Element(ComposeSummary);
 
             column.Item().Component(new PdfSection("Over time",
-                $"Lower and higher are growth {_projection.BandPoints} points either side", ComposeAges));
+                $"{_projection.RangeInTen} in 10 simulated runs end up between lower and higher", ComposeAges));
+
+            if (_projection.Settings.Goal is not null || _projection.Settings.Withdrawals.Count > 0)
+            {
+                column.Item().ShowEntire().Component(new PdfSection("Goal and withdrawals", "In today's money",
+                    ComposePlans));
+            }
 
             column.Item().ShowEntire().Component(new PdfSection("What it assumes", null, ComposeAssumptions));
 
@@ -102,8 +108,8 @@ public sealed class ProjectionDocument : FinTrackDocument
                     "On their monthly payments as they are now", ComposePayoffs));
             }
 
-            column.Item().Text("An estimate, not a prediction. It assumes steady growth and saving, with no tax or " +
-                "pension rules.").FontSize(SmallSize).FontColor(TextSecondary);
+            column.Item().Text("An estimate, not a prediction. It assumes steady saving, with no tax or pension " +
+                "rules.").FontSize(SmallSize).FontColor(TextSecondary);
         });
     }
 
@@ -131,8 +137,8 @@ public sealed class ProjectionDocument : FinTrackDocument
                     NetColour(_projection.MonthlySaving)));
             });
 
-            column.Item().PaddingTop(8).Text($"{Money(end.Low)} to {Money(end.High)} with growth " +
-                $"{_projection.BandPoints} points either way. {SavingFrom()}.")
+            column.Item().PaddingTop(8).Text($"{Money(end.Low)} to {Money(end.High)} in " +
+                $"{_projection.RangeInTen} of 10 simulated runs. {SavingFrom()}.")
                 .FontSize(SmallSize).FontColor(TextSecondary);
         });
     }
@@ -186,6 +192,85 @@ public sealed class ProjectionDocument : FinTrackDocument
     });
 
     /// <summary>
+    /// The goal with the chance of it, then each withdrawal.
+    /// </summary>
+    private void ComposePlans(IContainer container) => container.Table(table =>
+    {
+        table.ColumnsDefinition(columns =>
+        {
+            columns.RelativeColumn(2);
+            columns.ConstantColumn(AgeWidth);
+            columns.ConstantColumn(AmountWidth);
+            columns.RelativeColumn(3);
+        });
+
+        table.Header(header =>
+        {
+            header.Cell().TableHeaderCell("Plan");
+            header.Cell().TableHeaderCell("Age");
+            header.Cell().TableHeaderCell("Amount", alignRight: true);
+            header.Cell().TableHeaderCell("What happens", alignRight: true);
+        });
+
+        if (_projection.Settings.Goal is { } goal)
+        {
+            string name = goal.LeavesHomeOut ? "Goal, without your home" : "Goal";
+            AddPlan(table, name, goal.Age, goal.Amount, GoalChance(goal));
+        }
+
+        foreach (ProjectionWithdrawal withdrawal in _projection.Settings.Withdrawals)
+        {
+            AddPlan(table, withdrawal.Name, withdrawal.Age, withdrawal.Amount, WhatHappens(withdrawal));
+        }
+    });
+
+    /// <summary>
+    /// A row of the plans.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="name">What it's called.</param>
+    /// <param name="age">The age it's for.</param>
+    /// <param name="amount">How much.</param>
+    /// <param name="outcome">What happens then.</param>
+    private static void AddPlan(TableDescriptor table, string name, int age, decimal amount, string outcome)
+    {
+        table.Cell().TableCell().Text(name);
+        table.Cell().TableCell().Text(age.ToString(Culture));
+        table.Cell().TableCell().AlignRight().Text(Money(amount));
+        table.Cell().TableCell().AlignRight().Text(outcome);
+    }
+
+    /// <summary>
+    /// The chance of the goal, or why there's none.
+    /// </summary>
+    /// <param name="goal">The goal.</param>
+    private string GoalChance(ProjectionGoal goal)
+    {
+        if (_projection.GoalInTen is { } inTen)
+        {
+            return ProjectionOdds.Text(inTen);
+        }
+
+        return _projection.LeftOut(goal.Age) ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Where a withdrawal comes from and goes, or why it's left out.
+    /// </summary>
+    /// <param name="withdrawal">The withdrawal.</param>
+    private string WhatHappens(ProjectionWithdrawal withdrawal)
+    {
+        if (_projection.LeftOut(withdrawal.Age) is { } leftOut)
+        {
+            return leftOut;
+        }
+
+        string from = KindName(withdrawal.TakenFrom).ToLower(Culture);
+
+        return withdrawal.IsKeptAsCash ? $"Moved from {from} to cash" : $"Spent from {from}";
+    }
+
+    /// <summary>
     /// Inflation, the growth rates, the saving and what's done with a paid off debt's payments.
     /// </summary>
     private void ComposeAssumptions(IContainer container) => container.Table(table =>
@@ -201,7 +286,7 @@ public sealed class ProjectionDocument : FinTrackDocument
         List<(string Name, string Value)> rows =
         [
             ("Inflation", Percent(settings.Inflation)),
-            .. settings.GrowthRates.Select(static x => (KindName(x.Kind), GrowthRate(x.Rate))),
+            .. settings.GrowthRates.Select(static x => (KindName(x.Kind), Growth(x))),
             ("Saved a month", Money(_projection.MonthlySaving)),
             ("A debt's payments once it's paid off", settings.AddFreedPayments ? "Saved" : "Not saved")
         ];
@@ -308,6 +393,22 @@ public sealed class ProjectionDocument : FinTrackDocument
         }
 
         return string.Join(", ", parts);
+    }
+
+    /// <summary>
+    /// How a kind grows, e.g. <c>5%, give or take 10%</c>.
+    /// </summary>
+    /// <param name="rate">The kind's rate and swing.</param>
+    private static string Growth(ProjectionGrowthRate rate)
+    {
+        string growth = GrowthRate(rate.Rate);
+
+        if (rate.Swing is not { } swing || swing == 0)
+        {
+            return growth;
+        }
+
+        return $"{growth}, give or take {Percent(swing)}";
     }
 
     /// <summary>

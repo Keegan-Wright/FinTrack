@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223185804_DebtPayoffSettings";
+    public override string LastMigrationId => "20261224135856_ProjectionRange";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1605,6 +1605,18 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Created")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("GoalAge")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("GoalAmount")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<string>("GoalLeavesHomeOut")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
                 b.Property<string>("Inflation")
                     .IsRequired()
                     .HasColumnType("text")
@@ -1667,6 +1679,70 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                             .HasColumnType("text")
                             .HasColumnName("GrowthRates_Vehicle")
                             .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Swings", "FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings.Swings#ProjectionSwings", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Cash")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Cash")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Investments")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Investments")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Other")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Other")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Pension")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Pension")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Property")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Property")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Vehicle")
+                            .HasColumnType("text")
+                            .HasColumnName("Swings_Vehicle")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+                    });
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_withdrawals", "FinanceTracker.Domain.NetWorth.Projections.ProjectionSettings._withdrawals#ProjectionWithdrawal", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Age")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Amount")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("IsKeptAsCash")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Name")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("TakenFrom")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("Withdrawals")
+                            .HasColumnType("jsonb");
                     });
 
                 b.HasKey("Id");

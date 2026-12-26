@@ -74,6 +74,29 @@ public class LookingAheadTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_WithAGoal_SaysTheChanceOfIt()
+    {
+        // Arrange
+        using CultureScope culture = new();
+        NetWorthProjection projection = Projection(goalInTen: 7);
+        projection.Settings.Goal = new ProjectionGoal { Amount = 350_000m, Age = 60 };
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(projection);
+
+        // Act
+        IRenderedComponent<LookingAhead> cut = RenderPanel();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Your goal at 60");
+            await Assert.That(cut.Markup).Contains("About 7 in 10");
+            await Assert.That(cut.Markup).Contains("To have £350,000 or more");
+        }
+    }
+
+    [Test]
     public async Task TryIt_WithAWhatIf_ShowsItWithoutSaving()
     {
         // Arrange
@@ -107,14 +130,15 @@ public class LookingAheadTests : ComponentTestBase
     /// <summary>
     /// To 67 from 36, a home counted and a car loan paid off on the way.
     /// </summary>
-    internal static NetWorthProjection Projection() => new()
+    internal static NetWorthProjection Projection(int? goalInTen = null) => new()
     {
         Settings = new ProjectionSettings { BornIn = new DateOnly(1990, 6, 1) },
         TargetAge = 67,
         MonthlySaving = 640m,
         WorkedOutSaving = 640m,
         WorkedOutMonths = 12,
-        BandPoints = 2,
+        RangeInTen = 8,
+        GoalInTen = goalInTen,
         HasHome = true,
         Points =
         [

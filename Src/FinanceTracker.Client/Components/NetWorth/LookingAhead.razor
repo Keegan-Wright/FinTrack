@@ -1,5 +1,5 @@
 @* The Net worth page's Looking ahead tab. Net worth carried forward to the age the user chooses, in today's money,
-   with a band for growth a little lower and higher. What it assumes is changed in a dialog and saved. A what if, more
+   with the range most simulated runs end up in, and the chance of a goal. What it assumes is changed in dialogs and saved. A what if, more
    or less saved a month or a later or earlier age, is tried without saving. *@
 @using System.Globalization
 @using FinanceTracker.Contracts.NetWorth
@@ -69,6 +69,15 @@ else
         <Stat Label="Saved a month" Value="@_projection.MonthlySaving" Signed="true">
             @ProjectionText.SavingSource(_projection)
         </Stat>
+        @if (_projection.Settings.Goal is { } goal && _projection.GoalInTen is { } inTen)
+        {
+            <Stat Label="@($"Your goal at {goal.Age}")">
+                <ValueContent>
+                    <MudText Typo="Typo.h5">@ProjectionOdds.Text(inTen)</MudText>
+                </ValueContent>
+                <ChildContent>@ProjectionText.GoalAim(goal)</ChildContent>
+            </Stat>
+        }
     </StatStrip>
 
     <Section Title="Over time" Caption="@ProjectionText.ChartCaption(_projection)">
@@ -79,6 +88,58 @@ else
         </Actions>
         <ChildContent>
             <ProjectionChart Points="@_projection.Points" HasHome="@_projection.HasHome"/>
+        </ChildContent>
+    </Section>
+
+    <Section Title="Goal and withdrawals" Caption="What you'd like to have, and one-off amounts you plan to take out">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Flag" OnClick="@ChangePlansAsync">Change your plans
+            </MudButton>
+        </Actions>
+        <ChildContent>
+            @if (_projection.Settings.Goal is null && _projection.Settings.Withdrawals.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Nothing planned yet. Add a goal to see your chance of reaching it, or a withdrawal like a house
+                    deposit.
+                </MudText>
+            }
+            else
+            {
+                <div class="ft-list">
+                    @if (_projection.Settings.Goal is { } planned)
+                    {
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@Icons.Material.Outlined.Flag" Size="Size.Small"
+                                     Class="mud-text-secondary"/>
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2">
+                                    @ProjectionText.Money(planned.Amount) by @planned.Age
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @ProjectionText.GoalOutcome(_projection, planned)
+                                </MudText>
+                            </div>
+                        </div>
+                    }
+                    @foreach (ProjectionWithdrawal withdrawal in _projection.Settings.Withdrawals)
+                    {
+                        <div class="ft-list__row">
+                            <MudIcon Icon="@Icons.Material.Outlined.Output" Size="Size.Small"
+                                     Class="mud-text-secondary"/>
+                            <div class="ft-list__main">
+                                <MudText Typo="Typo.body2" Class="text-truncate">
+                                    @withdrawal.Name, @ProjectionText.Money(withdrawal.Amount) at @withdrawal.Age
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @ProjectionText.WithdrawalOutcome(_projection, withdrawal)
+                                </MudText>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         </ChildContent>
     </Section>
 
@@ -127,7 +188,7 @@ else
     }
 
     <MudText Typo="Typo.caption" Class="mud-text-secondary">
-        An estimate, not a prediction. It assumes steady growth and saving, with no tax or pension rules.
+        An estimate, not a prediction. It assumes steady saving, with no tax or pension rules.
     </MudText>
 }
 
@@ -198,7 +259,24 @@ else
     private async Task ChangeSettingsAsync()
     {
         DialogParameters<ProjectionSettingsDialog> parameters = new() { { x => x.Projection, _projection! } };
-        IDialogReference dialog = await DialogService.ShowAsync<ProjectionSettingsDialog>(null, parameters);
+        await SaveFromAsync(await DialogService.ShowAsync<ProjectionSettingsDialog>(null, parameters));
+    }
+
+    /// <summary>
+    /// Asks for the goal and withdrawals and saves them, showing the projection as saved.
+    /// </summary>
+    private async Task ChangePlansAsync()
+    {
+        DialogParameters<ProjectionPlansDialog> parameters = new() { { x => x.Projection, _projection! } };
+        await SaveFromAsync(await DialogService.ShowAsync<ProjectionPlansDialog>(null, parameters));
+    }
+
+    /// <summary>
+    /// Saves the settings a dialog gives and shows the projection with them, nothing when it's cancelled.
+    /// </summary>
+    /// <param name="dialog">The dialog, giving <see cref="ProjectionSettings"/>.</param>
+    private async Task SaveFromAsync(IDialogReference dialog)
+    {
         DialogResult? result = await dialog.Result;
 
         if (result is null || result.Canceled)

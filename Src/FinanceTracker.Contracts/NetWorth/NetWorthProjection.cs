@@ -50,10 +50,17 @@ public class NetWorthProjection
     public int WorkedOutMonths { get; init; }
 
     /// <summary>
-    /// How many points either side of the chosen growth the band runs.
+    /// How many simulated runs in 10 end up between the low and high.
     /// </summary>
-    [Description("How many points either side of the chosen growth the low and high run")]
-    public decimal BandPoints { get; init; }
+    [Description("How many simulated runs in 10 end up between the low and high")]
+    public int RangeInTen { get; init; }
+
+    /// <summary>
+    /// How many simulated runs in 10 reach the goal. Null without a goal, or when its age isn't ahead or is past the
+    /// target age.
+    /// </summary>
+    [Description("How many simulated runs in 10 reach the goal, empty without one or when its age isn't covered")]
+    public int? GoalInTen { get; init; }
 
     /// <summary>
     /// Today, each year after and the end, oldest first.
@@ -72,4 +79,24 @@ public class NetWorthProjection
     /// </summary>
     [Description("Whether a home is counted, so the figure without it differs")]
     public bool HasHome { get; init; }
+
+    /// <summary>
+    /// Why something planned for <paramref name="age"/> is left out, e.g. <c>After 67, so left out</c>. Null when it's
+    /// ahead and by the target age.
+    /// </summary>
+    /// <param name="age">The age it's planned for.</param>
+    public string? LeftOut(int age)
+    {
+        if (Points.Count > 0 && age <= Points[0].Age)
+        {
+            return "Already passed, so left out";
+        }
+
+        if (age > TargetAge)
+        {
+            return $"After {TargetAge}, so left out";
+        }
+
+        return null;
+    }
 }

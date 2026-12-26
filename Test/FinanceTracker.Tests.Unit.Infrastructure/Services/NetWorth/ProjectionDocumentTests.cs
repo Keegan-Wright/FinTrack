@@ -68,15 +68,26 @@ public class ProjectionDocumentTests
                 BornIn = new DateOnly(1990, 6, 1),
                 GrowthRates =
                 [
-                    new ProjectionGrowthRate { Kind = AssetKind.Pension, Rate = 5m },
+                    new ProjectionGrowthRate { Kind = AssetKind.Pension, Rate = 5m, Swing = 10m },
                     new ProjectionGrowthRate { Kind = AssetKind.Cash }
+                ],
+                Goal = new ProjectionGoal { Amount = 350_000m, Age = 60, LeavesHomeOut = true },
+                Withdrawals =
+                [
+                    new ProjectionWithdrawal { Name = "Deposit", Amount = 20_000m, Age = 40 },
+                    new ProjectionWithdrawal
+                    {
+                        Name = "Tax-free cash", Amount = 40_000m, Age = 70, TakenFrom = AssetKind.Pension,
+                        IsKeptAsCash = true
+                    }
                 ]
             },
             TargetAge = 67,
             MonthlySaving = 640m,
             WorkedOutSaving = 640m,
             WorkedOutMonths = 12,
-            BandPoints = 2,
+            RangeInTen = 8,
+            GoalInTen = 7,
             HasHome = true,
             Points = points,
             Payoffs = [new ProjectionPayoff { Name = "Car loan", On = new DateOnly(2029, 12, 1) }]

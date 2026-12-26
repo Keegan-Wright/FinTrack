@@ -48,6 +48,39 @@ public class NetWorthProjectionToolsTests : AiToolTestBase
     }
 
     [Test]
+    public async Task GetNetWorthProjection_WithPlans_GivesTheChanceAndTheWithdrawalsAhead()
+    {
+        // Arrange, one withdrawal at an age already passed
+        NetWorthProjection projection = Projection(goalInTen: 7);
+        projection.Settings.Goal = new ProjectionGoal { Amount = 350_000m, Age = 60, LeavesHomeOut = true };
+
+        projection.Settings.Withdrawals =
+        [
+            new ProjectionWithdrawal { Name = "Car", Amount = 9_000m, Age = 50 },
+            new ProjectionWithdrawal { Name = "Tax-free cash", Amount = 40_000m, Age = 58, IsKeptAsCash = true }
+        ];
+
+        _netWorthService.GetProjectionAsync(Arg.Any<ProjectionWhatIf>(), Arg.Any<CancellationToken>())
+            .Returns(projection);
+
+        // Act
+        JsonElement result = await CallAsync("get_net_worth_projection");
+
+        // Assert
+        JsonElement goal = result.GetProperty("goal");
+        List<JsonElement> withdrawals = result.GetProperty("withdrawals").EnumerateArray().ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.GetProperty("note").GetString()).Contains("8 in 10 simulated runs");
+            await Assert.That(goal.GetProperty("chance").GetString()).IsEqualTo("About 7 in 10");
+            await Assert.That(goal.GetProperty("withoutHome").GetBoolean()).IsTrue();
+            await Assert.That(withdrawals).HasSingleItem();
+            await Assert.That(withdrawals[0].GetProperty("name").GetString()).IsEqualTo("Tax-free cash");
+        }
+    }
+
+    [Test]
     public async Task GetNetWorthProjection_WithAWhatIf_PassesItOn()
     {
         // Arrange
@@ -100,7 +133,7 @@ public class NetWorthProjectionToolsTests : AiToolTestBase
     /// <summary>
     /// From 55 to 67, a home counted and a car loan paid off at 57.
     /// </summary>
-    private static NetWorthProjection Projection()
+    private static NetWorthProjection Projection(int? goalInTen = null)
     {
         List<ProjectionPoint> points = [];
 
@@ -122,7 +155,8 @@ public class NetWorthProjectionToolsTests : AiToolTestBase
             MonthlySaving = 640m,
             WorkedOutSaving = 640m,
             WorkedOutMonths = 12,
-            BandPoints = 2,
+            RangeInTen = 8,
+            GoalInTen = goalInTen,
             HasHome = true,
             Points = points,
             Payoffs = [new ProjectionPayoff { Name = "Car loan", On = new DateOnly(2028, 12, 1) }]

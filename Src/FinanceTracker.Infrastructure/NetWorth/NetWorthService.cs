@@ -136,7 +136,10 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
 
         saved.ChangeAges(settings.BornIn, settings.TargetAge);
         saved.ChangeGrowth(settings.Inflation, ProjectionMapper.ToDomain(settings.GrowthRates));
+        saved.ChangeSwings(ProjectionMapper.ToSwings(settings.GrowthRates));
         saved.ChangeSaving(settings.MonthlySaving, settings.AddFreedPayments);
+        saved.ChangeGoal(ProjectionMapper.ToDomain(settings.Goal));
+        saved.ChangeWithdrawals(settings.Withdrawals.Select(ProjectionMapper.ToDomain).ToList());
 
         await context.SaveChangesAsync(cancellationToken);
 
@@ -185,7 +188,14 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         List<NetWorthLine> lines = await LatestLinesAsync(context, view, cancellationToken);
         List<Debt> linkedDebts = await LinkedDebtsAsync(context, view, cancellationToken);
         ProjectionInputs inputs = ProjectionStart.Build(lines, linkedDebts, saving);
-        ProjectionAssumptions assumptions = new(settings.Inflation, settings.GrowthRates, settings.AddFreedPayments);
+
+        ProjectionAssumptions assumptions = new(settings.Inflation, settings.GrowthRates, settings.AddFreedPayments)
+        {
+            Swings = settings.Swings,
+            Withdrawals = settings.Withdrawals,
+            Goal = settings.Goal
+        };
+
         ProjectionOutcome outcome = NetWorthProjector.Project(inputs, assumptions, thisMonth, bornIn, months);
 
         return new NetWorthProjection
@@ -195,7 +205,8 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
             MonthlySaving = saving,
             WorkedOutSaving = workedOut.Monthly,
             WorkedOutMonths = workedOut.Months,
-            BandPoints = NetWorthProjector.BandPoints,
+            RangeInTen = NetWorthProjector.RangeInTen,
+            GoalInTen = outcome.GoalInTen,
             Points = outcome.Years.Select(ProjectionMapper.ToContract).ToList(),
             Payoffs = outcome.Payoffs.Select(ProjectionMapper.ToContract).ToList(),
             HasHome = inputs.Assets.Any(static x => x.IsHome)
@@ -220,7 +231,7 @@ public class NetWorthService : ServiceBase<NetWorthService>, INetWorthService
         MonthlySaving = saving,
         WorkedOutSaving = workedOut.Monthly,
         WorkedOutMonths = workedOut.Months,
-        BandPoints = NetWorthProjector.BandPoints
+        RangeInTen = NetWorthProjector.RangeInTen
     };
 
     /// <summary>

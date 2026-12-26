@@ -21,4 +21,14 @@ public sealed record NetWorthProjectionSummary(string Note, int TargetAge, Proje
     /// The ISO 4217 code of the currency the amounts are in, e.g. GBP.
     /// </summary>
     public string? Currency { get; init; } = ToolCurrency.Code;
+
+    /// <summary>
+    /// The user's goal, null without one.
+    /// </summary>
+    public ProjectedGoal? Goal { get; init; }
+
+    /// <summary>
+    /// The withdrawals the figures count, soonest first, null without any.
+    /// </summary>
+    public List<ProjectedWithdrawal>? Withdrawals { get; init; }
 }

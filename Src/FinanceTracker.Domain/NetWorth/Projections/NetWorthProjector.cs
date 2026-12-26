@@ -3,14 +3,14 @@ namespace FinanceTracker.Domain.NetWorth.Projections;
 /// <summary>
 /// Carries net worth forward month by month to the user's target age, in today's money. Cash grows at the cash rate
 /// and by what's saved, each asset at its kind's rate and by what's added to it, and each debt falls by its payment.
-/// A band runs alongside, every growth rate 2 points lower and higher. An estimate, with no tax or pension rules.
+/// Simulated runs with good and bad years give a range around it. An estimate, with no tax or pension rules.
 /// </summary>
 public static class NetWorthProjector
 {
     /// <summary>
-    /// How many points either side of the chosen growth the band runs.
+    /// How many simulated runs in 10 the range holds, the rest split evenly below and above it.
     /// </summary>
-    public const decimal BandPoints = 2;
+    public const int RangeInTen = 8;
 
     /// <summary>
     /// Where net worth gets to over <paramref name="months"/> months from <paramref name="thisMonth"/>.
@@ -27,26 +27,33 @@ public static class NetWorthProjector
         ArgumentNullException.ThrowIfNull(assumptions);
         ArgumentOutOfRangeException.ThrowIfNegative(months);
 
-        ProjectionRun low = new(inputs, assumptions, -BandPoints);
-        ProjectionRun middle = new(inputs, assumptions, 0);
-        ProjectionRun high = new(inputs, assumptions, BandPoints);
+        ProjectionTimeline timeline = new(inputs, assumptions, thisMonth, bornIn, months);
+        ProjectionGrowth growth = new(assumptions);
+        ProjectionRun middle = new(inputs);
+        ProjectionSimulation simulation = new(inputs, growth);
 
-        List<ProjectionYear> years = [Year(thisMonth, bornIn, low, middle, high)];
+        ProjectionGoal? goal = assumptions.Goal;
+        int? goalInTen = null;
+        List<ProjectionYear> years = [Year(thisMonth, bornIn, timeline.Months[0], middle, simulation)];
 
         for (int month = 1; month <= months; month++)
         {
-            DateOnly on = thisMonth.AddMonths(month);
-            low.Step(on);
-            middle.Step(on);
-            high.Step(on);
+            ProjectionMonth step = timeline.Months[month];
+            middle.Step(step, growth.Steady);
+            simulation.Step(step);
 
             if (month % 12 == 0 || month == months)
             {
-                years.Add(Year(on, bornIn, low, middle, high));
+                years.Add(Year(thisMonth.AddMonths(month), bornIn, step, middle, simulation));
+            }
+
+            if (goal is not null && month == ProjectionTimeline.MonthsUntil(goal.Age, thisMonth, bornIn))
+            {
+                goalInTen = (int)Math.Round(simulation.ShareReaching(step, goal) * 10);
             }
         }
 
-        return new ProjectionOutcome(years, middle.Payoffs.ToList());
+        return new ProjectionOutcome(years, timeline.Payoffs, goalInTen);
     }
 
     /// <summary>
@@ -67,9 +74,20 @@ public static class NetWorthProjector
     }
 
     /// <summary>
-    /// The runs' figures at one point.
+    /// The figures at one point.
     /// </summary>
-    private static ProjectionYear Year(DateOnly on, DateOnly bornIn, ProjectionRun low, ProjectionRun middle,
-        ProjectionRun high) =>
-        new(on, AgeOn(bornIn, on), low.NetWorth, middle.NetWorth, high.NetWorth, middle.WithoutHome);
+    private static ProjectionYear Year(DateOnly on, DateOnly bornIn, ProjectionMonth month, ProjectionRun middle,
+        ProjectionSimulation simulation)
+    {
+        (double low, double high) = simulation.Range(month, RangeInTen);
+
+        return new ProjectionYear(on, AgeOn(bornIn, on), ToMoney(low), ToMoney(middle.NetWorth(month)), ToMoney(high),
+            ToMoney(middle.WithoutHome(month)));
+    }
+
+    /// <summary>
+    /// An amount to the penny.
+    /// </summary>
+    /// <param name="amount">The amount.</param>
+    private static decimal ToMoney(double amount) => Math.Round((decimal)amount, 2);
 }

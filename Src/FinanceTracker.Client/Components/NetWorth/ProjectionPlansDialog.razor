@@ -1,0 +1,137 @@
+@* The net worth the user would like by an age, and the one-off amounts they plan to take out. The rest of what the
+   projection assumes is kept as it is. *@
+@using System.Globalization
+@using FinanceTracker.Contracts.Assets
+@using FinanceTracker.Contracts.NetWorth
+@using FinanceTracker.Contracts.Validation
+@using FluentValidation
+@using FluentValidation.Results
+@inject IValidator<ProjectionSettings> Validator
+
+<DialogBase TResponse="ProjectionSettings" Title="Goal and withdrawals" ResponseConstructor="BuildResponse">
+    <Content>
+        <div class="ft-projection-plans">
+            <MudSwitch T="bool" Value="@(_model.Goal is not null)" ValueChanged="@SetGoal" Color="Color.Primary"
+                       Label="Have a goal"/>
+            @if (_model.Goal is { } goal)
+            {
+                <div class="ft-projection-plans__goal">
+                    <MudTextField T="decimal" @bind-Value="goal.Amount" For="@(() => goal.Amount)"
+                                  Label="Net worth to have" InputMode="@(InputMode.@decimal)"
+                                  Adornment="Adornment.Start" AdornmentText="@CurrencySymbol"
+                                  HelperText="In today's money"/>
+                    <MudNumericField T="int" @bind-Value="goal.Age" For="@(() => goal.Age)" Label="By the age of"
+                                     Min="@ProjectionSettingsValidator.YoungestTargetAge"
+                                     Max="@ProjectionSettingsValidator.OldestTargetAge"/>
+                </div>
+                <MudSwitch T="bool" @bind-Value="goal.LeavesHomeOut" For="@(() => goal.LeavesHomeOut)"
+                           Color="Color.Primary" Label="Leave your home and its mortgages out"/>
+            }
+
+            <div>
+                <MudText Typo="Typo.subtitle2">Withdrawals</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    One-off amounts in today's money, like a house deposit or tax-free cash from a pension. Cash covers
+                    whatever the asset can't.
+                </MudText>
+            </div>
+            @for (int i = 0; i < _model.Withdrawals.Count; i++)
+            {
+                int number = i + 1;
+                ProjectionWithdrawal withdrawal = _model.Withdrawals[i];
+                <div class="ft-projection-plans__withdrawal" role="group" aria-label="@($"Withdrawal {number}")"
+                     @key="withdrawal">
+                    <div class="ft-projection-plans__heading">
+                        <MudTextField T="string" @bind-Value="withdrawal.Name" For="@(() => withdrawal.Name)"
+                                      Label="Name" MaxLength="@ProjectionWithdrawal.MaxNameLength"/>
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                       aria-label="@($"Remove withdrawal {number}")" title="Remove this withdrawal"
+                                       OnClick="@(() => _model.Withdrawals.Remove(withdrawal))"/>
+                    </div>
+                    <div class="ft-projection-plans__fields">
+                        <MudTextField T="decimal" @bind-Value="withdrawal.Amount" For="@(() => withdrawal.Amount)"
+                                      Label="Amount" InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                                      AdornmentText="@CurrencySymbol"/>
+                        <MudNumericField T="int" @bind-Value="withdrawal.Age" For="@(() => withdrawal.Age)"
+                                         Label="At the age of" Min="@ProjectionSettingsValidator.YoungestTargetAge"
+                                         Max="@ProjectionSettingsValidator.OldestTargetAge"/>
+                    </div>
+                    <MudSelect T="AssetKind" @bind-Value="withdrawal.TakenFrom" For="@(() => withdrawal.TakenFrom)"
+                               Label="Taken from" ToStringFunc="@ProjectionText.RateLabel">
+                        @foreach (AssetKind kind in Enum.GetValues<AssetKind>())
+                        {
+                            <MudSelectItem T="AssetKind" Value="@kind">@ProjectionText.RateLabel(kind)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSwitch T="bool" @bind-Value="withdrawal.IsKeptAsCash" For="@(() => withdrawal.IsKeptAsCash)"
+                               Color="Color.Primary" Label="Keep it as cash"/>
+                </div>
+            }
+            <div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           Disabled="@(_model.Withdrawals.Count >= ProjectionSettingsValidator.MostWithdrawals)"
+                           OnClick="@AddWithdrawal">Add a withdrawal
+                </MudButton>
+            </div>
+
+            @if (_errors.Count > 0)
+            {
+                <div role="alert">
+                    @foreach (string error in _errors)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">@error</MudText>
+                    }
+                </div>
+            }
+        </div>
+    </Content>
+</DialogBase>
+
+@code {
+
+    /// <summary>
+    /// The projection now, its settings to start from.
+    /// </summary>
+    [Parameter] [EditorRequired] public required NetWorthProjection Projection { get; set; }
+
+    private ProjectionSettings _model = new();
+    private List<string> _errors = [];
+
+    /// <summary>
+    /// The current culture's currency symbol, shown on amount fields.
+    /// </summary>
+    private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <inheritdoc/>
+    protected override void OnInitialized() => _model = Projection.Settings.Copy();
+
+    /// <summary>
+    /// Starts a goal at the age the projection runs to, or takes it away.
+    /// </summary>
+    /// <param name="hasGoal">Whether there's a goal.</param>
+    private void SetGoal(bool hasGoal) =>
+        _model.Goal = hasGoal ? new ProjectionGoal { Age = _model.TargetAge } : null;
+
+    /// <summary>
+    /// Adds an empty withdrawal at the age the projection runs to.
+    /// </summary>
+    private void AddWithdrawal() => _model.Withdrawals.Add(new ProjectionWithdrawal { Age = _model.TargetAge });
+
+    /// <summary>
+    /// The settings once they're valid, null to keep the dialog open and say what's wrong.
+    /// </summary>
+    private async Task<ProjectionSettings?> BuildResponse()
+    {
+        ValidationResult result = await Validator.ValidateAsync(_model);
+        _errors = result.Errors.Select(static x => x.ErrorMessage).Distinct().ToList();
+
+        if (!result.IsValid)
+        {
+            return null;
+        }
+
+        return _model;
+    }
+
+}

@@ -58,4 +58,70 @@ public class ProjectionSettingsTests
         await Assert.That(() => settings.ChangeGrowth(21, ProjectionGrowthRates.FollowingInflation))
             .Throws<ArgumentOutOfRangeException>();
     }
+
+    [Test]
+    public async Task ChangeSwings_OnlySomeChosen_LeavesTheRestAtTheirStartingFigures()
+    {
+        // Arrange
+        ProjectionSettings settings = new(Guid.NewGuid());
+
+        // Act
+        settings.ChangeSwings(ProjectionSwings.AsTheyStart with { Pension = 0 });
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(settings.Swings.For(AssetKind.Pension)).IsEqualTo(0m);
+            await Assert.That(settings.Swings.For(AssetKind.Investments)).IsEqualTo(15m);
+        }
+    }
+
+    [Test]
+    public async Task ChangeSwings_TooLarge_Throws()
+    {
+        // Arrange
+        ProjectionSettings settings = new(Guid.NewGuid());
+
+        // Act & Assert
+        await Assert.That(() => settings.ChangeSwings(ProjectionSwings.AsTheyStart with { Cash = 51 }))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task ChangeGoal_ThenNone_ClearsIt()
+    {
+        // Arrange
+        ProjectionSettings settings = new(Guid.NewGuid());
+        ProjectionGoal goal = new(500_000m, 60, LeavesHomeOut: true);
+
+        // Act
+        settings.ChangeGoal(goal);
+        ProjectionGoal? set = settings.Goal;
+        settings.ChangeGoal(null);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(set).IsEqualTo(goal);
+            await Assert.That(settings.Goal).IsNull();
+        }
+    }
+
+    [Test]
+    public async Task ChangeWithdrawals_InAnyOrder_KeepsThemSoonestFirst()
+    {
+        // Arrange
+        ProjectionSettings settings = new(Guid.NewGuid());
+
+        // Act
+        settings.ChangeWithdrawals(
+        [
+            new ProjectionWithdrawal("Tax-free cash", 40_000m, 57, AssetKind.Pension, true),
+            new ProjectionWithdrawal("Deposit", 20_000m, 40, AssetKind.Cash, false)
+        ]);
+
+        // Assert
+        await Assert.That(settings.Withdrawals.Select(static x => x.Age)).IsEquivalentTo([40, 57],
+            TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
 }

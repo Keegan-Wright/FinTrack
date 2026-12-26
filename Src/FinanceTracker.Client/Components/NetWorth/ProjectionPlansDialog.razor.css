@@ -1,0 +1,34 @@
+.ft-projection-plans {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* The amount and age share a line, one under the other on a phone */
+.ft-projection-plans__goal {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 16px;
+}
+
+.ft-projection-plans__withdrawal {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* The name with its remove button at the end */
+.ft-projection-plans__heading {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+/* The amount and age side by side, on a phone too */
+.ft-projection-plans__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+}

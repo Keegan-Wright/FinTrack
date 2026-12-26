@@ -7,6 +7,7 @@ you expect. Open **Net worth**, under **Insights**, and choose the **Looking ahe
 
 - [Setting it up](#setting-it-up)
 - [What it shows](#what-it-shows)
+- [A goal and withdrawals](#a-goal-and-withdrawals)
 - [What if](#what-if)
 - [How it works it out](#how-it-works-it-out)
 - [A PDF](#a-pdf)
@@ -28,16 +29,19 @@ Everything else starts with a sensible guess. To change it later, press **What i
 - **Growth.** A yearly rate each for property, pensions, investments, vehicles, cash and accounts, and other assets.
   Blank means it follows inflation, so it keeps its value in today's money. A vehicle that loses value takes a rate
   below 0.
+- **Ups and downs.** How many points each kind's growth is out by in a typical year. They start as rough figures to
+  begin from: investments 15, pensions 10, property 8, vehicles and other assets 5, cash 1. 0 is steady growth. Blank goes back to the rough figure.
 
 ## What it shows
 
 Every figure is in today's money, so £100,000 at 67 buys what £100,000 buys now.
 
-- **At 67**, or the age you chose. Your net worth then, with a range under it, from growth 2 points lower to growth
-  2 points higher on every rate.
+- **At 67**, or the age you chose. Your net worth then, with a range under it that 8 in 10 simulated runs end up
+  in, see [The range](#the-range).
 - **Without your home.** The same, leaving out every property and the mortgages on them, so you can see what you'd
   have to live on. Only shown when you have a property on [Assets](assets.md).
 - **Saved a month**, and where that figure comes from.
+- **Your goal**, if you have one, and roughly how likely it is.
 - **Over time.** A chart by age. The line is your net worth, the shaded band the range, the dashed line without your
   home.
 - **Debts paid off.** Each debt paid off before that age, with the month and your age then.
@@ -45,6 +49,20 @@ Every figure is in today's money, so £100,000 at 67 buys what £100,000 buys no
 The **Just me** switch at the top works here too, see [Your household](household.md).
 
 ![Looking ahead on a phone](../images/looking-ahead-phone.png)
+
+## A goal and withdrawals
+
+Under **Goal and withdrawals**, press **Change your plans**.
+
+- **A goal** is a net worth you'd like to have by an age, in today's money, with or without your home. FinTrack says how
+  many simulated runs in 10 reach it, for example **About 7 in 10**. It never says it's certain.
+- **Withdrawals** are one-off amounts, up to 10. Give each a name, an amount in today's money, the age you take it and
+  what it's taken from. It's spent, like a house deposit, unless you turn on **Keep it as cash**, for tax-free cash from
+  a pension or money from selling a property. If there isn't enough of what it's taken from, cash covers the rest,
+  which can take your cash below 0.
+
+They happen in the month you reach the age. Anything at an age you've already reached, or after the age you're looking
+ahead to, is left out.
 
 ## What if
 
@@ -64,6 +82,18 @@ It starts from today's net worth, the same as the **Over time** tab, and goes fo
   are, so a debt costs a little less each year in today's money. A debt whose interest is more than its payment
   keeps growing.
 
+### The range
+
+The line is your net worth if everything grows at the rates you gave, every year. Real years aren't like that, so
+FinTrack also runs it 2,000 times, each with its own good and bad months, sized by the ups and downs you gave. The
+shaded band leaves out the best 1 in 10 and the worst 1 in 10.
+
+- Your rates stay the middle, so half the runs do better and half worse. Larger ups and downs widen the band.
+- Pensions and investments rise and fall together, as they're mostly in the same markets. Everything else goes its own
+  way.
+- The runs use the same luck each time, so the figures only change when something of yours does.
+- Saving, inflation and debts go the same way in every run.
+
 ### Saving
 
 Saved a month goes into cash each month and rises with inflation. Worked out, it's your money in less your money out
@@ -71,13 +101,14 @@ over your last 12 full months, fewer if you've less history. Transfers between y
 paid into an asset is added back, as it isn't spent. Debt payments stay out, as the debts going down already count
 them.
 
-It's an estimate, not a prediction. It leaves out tax, pension rules and the ups and downs of markets.
+It's an estimate, not a prediction. It leaves out tax and pension rules, and markets can do worse
+than any of the runs.
 
 ## A PDF
 
 Press **Export PDF** for a PDF of the tab you're on.
 
-- **Looking ahead.** The figures, every 5 years to the age you chose, what it assumes and the debts paid off. A what
-  if you're trying goes into the PDF too.
+- **Looking ahead.** The figures, every 5 years to the age you chose, your goal and withdrawals, what it assumes
+  and the debts paid off. A what if you're trying goes into the PDF too.
 - **Over time.** Today's net worth and how it's changed, its value at the end of each month over the range you chose,
   and what makes it up.
