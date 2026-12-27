@@ -21,6 +21,7 @@ using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.Imports;
 using FinanceTracker.Contracts.MoneyOwed;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.Notifications;
 using FinanceTracker.Contracts.OpenBanking;
 using FinanceTracker.Contracts.PaydayAllocations;
@@ -258,6 +259,10 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(List<DocumentedTransaction>))]
 [JsonSerializable(typeof(List<Document>))]
 [JsonSerializable(typeof(ImportOptions))]
+[JsonSerializable(typeof(AppExportSummary))]
+[JsonSerializable(typeof(AppImportOptions))]
+[JsonSerializable(typeof(AppImportPreview))]
+[JsonSerializable(typeof(AppImportResult))]
 [JsonSerializable(typeof(ImportPreview))]
 [JsonSerializable(typeof(List<ImportAccount>))]
 [JsonSerializable(typeof(ImportResult))]

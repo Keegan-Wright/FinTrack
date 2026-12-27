@@ -1,0 +1,36 @@
+@* What can't move between two apps and why, folded away under how many there are, as a list can be long. *@
+@using FinanceTracker.Contracts.OtherApps
+
+@if (Items.Count > 0)
+{
+    <details class="ft-left-out">
+        <summary>
+            <MudText Typo="Typo.body2" HtmlTag="span">@Title</MudText>
+        </summary>
+        <div class="ft-list">
+            @foreach (AppLeftOut item in Items)
+            {
+                <div class="ft-list__row">
+                    <div class="ft-list__main">
+                        <MudText Typo="Typo.body2">@item.Name</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@item.Reason</MudText>
+                    </div>
+                </div>
+            }
+        </div>
+    </details>
+}
+
+@code {
+
+    /// <summary>
+    /// What they are and how many, e.g. 2 rules can't come over.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string Title { get; set; }
+
+    /// <summary>
+    /// What's left out, nothing shown when there's none.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<AppLeftOut> Items { get; set; }
+
+}

@@ -10,6 +10,7 @@ using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.Common;
 using FinanceTracker.Infrastructure.EmergencyPacks;
 using FinanceTracker.Infrastructure.Exports;
+using FinanceTracker.Infrastructure.OtherApps;
 using FinanceTracker.Infrastructure.Exports.Statements;
 using FinanceTracker.Tests.Unit.Infrastructure.Services.NetWorth;
 using FinanceTracker.Tests.Unit.Shared;
@@ -205,7 +206,7 @@ public class ExportsServiceTests : UnitTestBase
 
     private ExportsService BuildSubject() =>
         new(_transactionsService, BackupWriterTests.BuildWriter(transactions: _transactionsService),
-            StatementBuilderTests.BuildBuilder(),
+            Substitute.For<IAppExporter>(), StatementBuilderTests.BuildBuilder(),
             new StatementPeriods(Substitute.For<ICurrentUser>(),
                 Substitute.For<IDbContextFactory<FinanceTrackerContext>>(), NullLogger<StatementPeriods>.Instance,
                 TimeProvider.System),

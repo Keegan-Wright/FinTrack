@@ -33,6 +33,7 @@ public class DebugPageTests : ComponentTestBase
     {
         AddBunitPersistentComponentState();
         AddAuthorization().SetAuthorized("someone");
+        Services.AddSingleton(Substitute.For<IBudgetsService>());
         Services.AddSingleton(_importsService);
         _importsService.GetImportsAsync(Arg.Any<CancellationToken>()).Returns([]);
         Services.AddSingleton(_renewalsService);

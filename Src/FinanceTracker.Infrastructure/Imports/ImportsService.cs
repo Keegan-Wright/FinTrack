@@ -163,7 +163,7 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
         int skipped = rows.Count - chosen.Count;
         Logger.LogImported(UserId, chosen.Count, account.Id, import.Id, skipped);
 
-        await FollowUpAsync(account.Id, startedAt, [], cancellationToken);
+        await FollowUpAsync([account.Id], startedAt, [], cancellationToken);
 
         return new ImportResult { ImportId = import.Id, Added = chosen.Count, Skipped = skipped };
     }
@@ -250,7 +250,7 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
 
         Logger.LogImportUndone(UserId, importId, transactions.Count, documents.Count);
 
-        await FollowUpAsync(import.AccountId, startedAt, partners, cancellationToken);
+        await FollowUpAsync([import.AccountId], startedAt, partners, cancellationToken);
     }
 
     /// <summary>
@@ -300,15 +300,15 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
 
     /// <summary>
     /// Runs what a sync runs after bringing transactions in, in the same order, see <c>OpenBankingSyncJob</c>, then
-    /// works out the account's balance history again. Not the notices, as history coming in isn't news. A step that
+    /// works out the accounts' balance history again. Not the notices, as history coming in isn't news. A step that
     /// fails is logged and the rest still run, as what was imported or undone is saved, and the next sync runs every
     /// step again.
     /// </summary>
-    /// <param name="accountId">The account imported into.</param>
+    /// <param name="accountIds">The accounts imported into.</param>
     /// <param name="startedAt">When the import or undo started, in UTC.</param>
     /// <param name="partners">Transactions paired with ones just deleted, to match again.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private async Task FollowUpAsync(Guid accountId, DateTime startedAt, List<Guid> partners,
+    private async Task FollowUpAsync(List<Guid> accountIds, DateTime startedAt, List<Guid> partners,
         CancellationToken cancellationToken)
     {
         await RunStepAsync("Apply rules", () => _ruleApplicationService.ApplyChangesAsync(startedAt, cancellationToken),
@@ -329,8 +329,11 @@ public sealed partial class ImportsService : ServiceBase<ImportsService>, IImpor
         await RunStepAsync("Refresh payday allocation",
             () => _paydayAllocationSyncService.RefreshAsync(cancellationToken), cancellationToken);
 
-        await RunStepAsync("Rebuild balance history",
-            () => _balanceSnapshotService.RebuildHistoryAsync(accountId, cancellationToken), cancellationToken);
+        foreach (Guid accountId in accountIds)
+        {
+            await RunStepAsync("Rebuild balance history",
+                () => _balanceSnapshotService.RebuildHistoryAsync(accountId, cancellationToken), cancellationToken);
+        }
     }
 
     /// <summary>

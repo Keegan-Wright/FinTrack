@@ -4,6 +4,7 @@ using System.Text.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
@@ -37,7 +38,7 @@ public sealed class ImportsApiClient : IImportsService
         ImportOptions? options, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = FileRequest($"{ApiRoutes.Imports}/preview?accountId={accountId}", fileName,
-            content, options);
+            content, ApiHeaders.ImportOptions, options);
 
         using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
 
@@ -49,11 +50,37 @@ public sealed class ImportsApiClient : IImportsService
         ImportOptions? options, bool includePossible, CancellationToken cancellationToken)
     {
         string uri = $"{ApiRoutes.Imports}?accountId={accountId}&includePossible={includePossible}";
-        using HttpRequestMessage request = FileRequest(uri, fileName, content, options);
+
+        using HttpRequestMessage request = FileRequest(uri, fileName, content, ApiHeaders.ImportOptions,
+            options);
 
         using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
 
         return await response.ReadRequiredJsonAsync<ImportResult>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<AppImportPreview> PreviewAppImportAsync(string fileName, Stream content,
+        AppImportOptions? options, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = FileRequest($"{ApiRoutes.Imports}/app/preview", fileName, content,
+            ApiHeaders.AppImportOptions, options);
+
+        using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
+
+        return await response.ReadRequiredJsonAsync<AppImportPreview>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<AppImportResult> ImportFromAppAsync(string fileName, Stream content, AppImportOptions options,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = FileRequest($"{ApiRoutes.Imports}/app", fileName, content,
+            ApiHeaders.AppImportOptions, options);
+
+        using HttpResponseMessage response = await SendFileAsync(request, cancellationToken);
+
+        return await response.ReadRequiredJsonAsync<AppImportResult>(cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -86,15 +113,18 @@ public sealed class ImportsApiClient : IImportsService
 #endif
 
     /// <summary>
-    /// A request carrying the file as its body, its name and how it reads in headers.
+    /// A request carrying the file as its body, its name and what was chosen for it in headers.
     /// </summary>
     /// <param name="uri">Where it's sent.</param>
     /// <param name="fileName">What the file is called.</param>
     /// <param name="content">The file's content.</param>
-    /// <param name="options">How it reads, null to leave it to the server.</param>
+    /// <param name="optionsHeader">The header the choices go in.</param>
+    /// <param name="options">What was chosen, null to leave it to the server.</param>
     /// <exception cref="RuleBrokenException">It's known to be too big, so isn't sent at all, as the server stops
     /// reading partway.</exception>
-    private static HttpRequestMessage FileRequest(string uri, string fileName, Stream content, ImportOptions? options)
+    /// <typeparam name="T">What the choices are.</typeparam>
+    private static HttpRequestMessage FileRequest<T>(string uri, string fileName, Stream content,
+        string optionsHeader, T? options) where T : class
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -110,7 +140,7 @@ public sealed class ImportsApiClient : IImportsService
         if (options is not null)
         {
             string json = JsonSerializer.Serialize(options, ApiJson.Options);
-            request.Headers.Add(ApiHeaders.ImportOptions, Uri.EscapeDataString(json));
+            request.Headers.Add(optionsHeader, Uri.EscapeDataString(json));
         }
 
         return request;

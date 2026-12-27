@@ -1,0 +1,21 @@
+.ft-move {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ft-move__steps {
+    margin: 0;
+    padding-left: 20px;
+}
+
+/* A readable width, the full width on a phone */
+.ft-move ::deep > .mud-select {
+    max-width: 280px;
+}
+
+@media (max-width: 600px) {
+    .ft-move ::deep > .mud-select {
+        max-width: none;
+    }
+}

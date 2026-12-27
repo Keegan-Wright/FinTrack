@@ -1,0 +1,9 @@
+.ft-left-out summary {
+    padding: 4px 0;
+    cursor: pointer;
+}
+
+.ft-left-out summary:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}

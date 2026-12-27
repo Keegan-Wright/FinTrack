@@ -94,6 +94,22 @@ public static partial class ChangeLoggerMessages
         Guid importId, int skipped);
 
     /// <summary>
+    /// The user brought another app's export over.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="added">How many transactions came in.</param>
+    /// <param name="tagged">How many already here took its tags, splits or notes.</param>
+    /// <param name="tags">How many tags were made.</param>
+    /// <param name="budgets">How many budgets were made.</param>
+    /// <param name="rules">How many rules were made.</param>
+    [LoggerMessage(LogLevel.Information,
+        "User {userId} brought over another app's export, adding {added} transactions, {tags} tags, {budgets} " +
+        "budgets and {rules} rules, and tagging {tagged} transactions already here")]
+    public static partial void LogImportedFromApp(this ILogger logger, Guid userId, int added, int tagged, int tags,
+        int budgets, int rules);
+
+    /// <summary>
     /// Logs at information: <c>User {userId} undid import {importId}, deleting {deleted} transactions and
     /// {documents} documents</c>.
     /// </summary>

@@ -2,7 +2,7 @@
 
 **Your data** gives you a copy of everything FinTrack holds for you, to keep or to take to another tool. It's also
 where you make an [emergency pack](#if-something-happens-to-you) for whoever would sort out your affairs, and
-[import transactions](importing.md) from a file.
+[import transactions](importing.md) from a file or [move to or from another app](moving-between-apps.md).
 
 ## Statement
 
