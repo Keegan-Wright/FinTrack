@@ -36,7 +36,7 @@ public static class TransactionEndpoints
                 .Validated<TransactionPageRequest>()
                 .ReadsOnly();
 
-            // One change to many, chosen or by filter. Not for a token, which only reads. 404 for a tag, bill or debt
+            // One change to many, chosen or by filter. Not for a token, which changes one at a time. 404 for a tag, bill or debt
             // they can't use, 422 when the filter matches too many
             transactions.MapPost("changes", async Task<Ok<ChangedTransactions>> (ChangeTransactions request,
                         IBulkChangesService service, CancellationToken cancellationToken) =>
@@ -86,7 +86,8 @@ public static class TransactionEndpoints
                         ChangeTransactionNote request, ITransactionsService service,
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.ChangeNoteAsync(id, request, cancellationToken)))
-                .Validated<ChangeTransactionNote>();
+                .Validated<ChangeTransactionNote>()
+                .WritableWithToken();
 
             // Money out said to be interest answers 422
             transactions.MapPut("{id:guid}/interest", async Task<Ok<Transaction>> (Guid id,

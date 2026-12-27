@@ -1,4 +1,4 @@
-@* A new read only token. What it's for, how long it lasts, and the user's password unless they've confirmed through
+@* A new token, read only unless it can make changes. What it's for, how long it lasts, and the user's password unless they've confirmed through
    single sign-on. Choosing never says the user looks after it. *@
 @using FinanceTracker.Client.Components.Dialogs
 @using FinanceTracker.Client.Extensions
@@ -11,7 +11,7 @@
         <MudForm @ref="_form" Model="@_model">
             <div class="ft-new-token">
                 <MudText Typo="Typo.body2">
-                    It can read your data, but never change it. You'll see it once, so have somewhere ready to keep it.
+                    It can read your data. You'll see it once, so have somewhere ready to keep it.
                 </MudText>
                 <MudTextField T="string" @bind-Value="_model.Name" Label="Name" For="@(() => _model.Name)"
                               HelperText="e.g. Spending script" Immediate="true"
@@ -32,6 +32,18 @@
                             <MudSelectItem T="string" Value="@option.Value">@option.Label</MudSelectItem>
                         }
                     </MudSelect>
+                }
+                @if (CanOfferChanges)
+                {
+                    <div>
+                        <MudSwitch T="bool" @bind-Value="_model.CanMakeChanges" Color="Color.Primary">
+                            Let it make small changes
+                        </MudSwitch>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            It could tag and note transactions, mark bills paid, and start a sync of your accounts.
+                            Nothing else.
+                        </MudText>
+                    </div>
                 }
                 @if (AskForPassword)
                 {

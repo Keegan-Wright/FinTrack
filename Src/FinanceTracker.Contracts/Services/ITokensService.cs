@@ -16,7 +16,7 @@ public interface ITokensService
     Task<TokensOverview> GetTokensAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Makes a read only token once the user has confirmed it's them, with their password or by just having signed
+    /// Makes a token once the user has confirmed it's them, with their password or by just having signed
     /// in at the identity provider again, which this uses up. The user is emailed to say so.
     /// </summary>
     /// <param name="request">Its name, how long it lasts and, for a password user, their password.</param>

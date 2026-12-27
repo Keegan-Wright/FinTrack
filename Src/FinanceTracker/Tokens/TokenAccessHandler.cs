@@ -6,8 +6,9 @@ namespace FinanceTracker.Tokens;
 /// <summary>
 /// Lets a request signed in with a personal access token through only where its scope may go. A token reading the
 /// API only reaches an endpoint marked <see cref="TokenAccessExtensions.ReadableWithToken"/>, and only to read it,
-/// that's a GET or HEAD, or a POST marked <see cref="TokenAccessExtensions.ReadsOnly"/>. A token of any other scope
-/// only reaches the endpoints marked <see cref="TokenAccessExtensions.UsableWithToken"/> for that scope. Requests
+/// that's a GET or HEAD, or a POST marked <see cref="TokenAccessExtensions.ReadsOnly"/>. One that can make changes also
+/// reaches the few marked <see cref="TokenAccessExtensions.WritableWithToken"/>. A token of any other scope only
+/// reaches the endpoints marked <see cref="TokenAccessExtensions.UsableWithToken"/> for that scope. Requests
 /// signed in any other way pass.
 /// </summary>
 public sealed class TokenAccessHandler : AuthorizationHandler<TokenAccessRequirement, HttpContext>
@@ -40,6 +41,11 @@ public sealed class TokenAccessHandler : AuthorizationHandler<TokenAccessRequire
         if (scope == nameof(TokenScope.Read))
         {
             return TokenReads.Allows(request.Request.Method, metadata);
+        }
+
+        if (scope == nameof(TokenScope.Write))
+        {
+            return TokenReads.Allows(request.Request.Method, metadata) || TokenWrites.Allows(metadata);
         }
 
         return metadata.OfType<TokenScopeMetadata>().Any(x => x.Scope.ToString() == scope);

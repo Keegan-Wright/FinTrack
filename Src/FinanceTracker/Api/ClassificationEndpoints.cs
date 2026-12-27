@@ -65,7 +65,8 @@ public static class ClassificationEndpoints
                     await service.AddCustomClassificationsToTransactionAsync(request, cancellationToken);
                     return TypedResults.NoContent();
                 })
-                .Validated<AddCustomClassificationsToTransaction>();
+                .Validated<AddCustomClassificationsToTransaction>()
+                .WritableWithToken();
 
             classifications.MapDelete("{id:guid}", async Task<NoContent> (Guid id, IClassificationService service,
                 CancellationToken cancellationToken) =>

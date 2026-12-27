@@ -70,6 +70,7 @@ public sealed class TokensService : ITokensService
                 ExpiresAt = x.ExpiresAt,
                 LastUsedAt = x.LastUsedAt,
                 Expired = !x.IsActive(now),
+                CanMakeChanges = x.Scope == TokenScope.Write,
 #if FINTRACK_AI
                 ForAiClients = x.Scope == TokenScope.Ai
 #endif
@@ -114,7 +115,7 @@ public sealed class TokensService : ITokensService
         }
 
         _logger.LogTokenCreated(user.Id, token.Id);
-        await _securityEmails.TokenCreatedAsync(user, token.Name);
+        await _securityEmails.TokenCreatedAsync(user, token.Name, token.Scope == TokenScope.Write);
 
         return new TokenCreated(issued.Token);
     }
@@ -142,19 +143,21 @@ public sealed class TokensService : ITokensService
     }
 
     /// <summary>
-    /// What a new token may do, read the API unless the AI build was asked for one for AI clients.
+    /// What a new token may do, only read the API unless it was asked to make changes too, or the AI build was asked
+    /// for one for AI clients, which never make any.
     /// </summary>
     /// <param name="request">The new token's details.</param>
     private static TokenScope ScopeFor(CreateToken request)
     {
 #if FINTRACK_AI
 
-        return request.ForAiClients ? TokenScope.Ai : TokenScope.Read;
-#else
-        ArgumentNullException.ThrowIfNull(request);
-
-        return TokenScope.Read;
+        if (request.ForAiClients)
+        {
+            return TokenScope.Ai;
+        }
 #endif
+
+        return request.CanMakeChanges ? TokenScope.Write : TokenScope.Read;
     }
 
     /// <summary>

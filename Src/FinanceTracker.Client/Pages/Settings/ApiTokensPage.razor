@@ -15,13 +15,16 @@
 @inject NavigationManager Navigation
 
 <PageTitle>FinTrack - API tokens</PageTitle>
-<PageHeader Title="API tokens" Subtitle="Let scripts or other applications read your data"/>
+<PageHeader Title="API tokens" Subtitle="Let scripts or other applications use your data"/>
 
 <Section>
     <div class="ft-stack">
         <MudText Typo="Typo.body2">
             A token lets scripts or other applications read your accounts, transactions, budgets and the like, without
-            signing in. It can never change anything, and it can't see your profile or settings.
+            signing in. It can't see your profile or settings.
+        </MudText>
+        <MudText Typo="Typo.body2">
+            It only reads, unless you let it make a few small changes when you make it.
         </MudText>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
             Treat one like a password. You're emailed when one is made or revoked.
@@ -58,6 +61,11 @@
                                     {
                                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
                                                  Color="Color.Warning">Never expires
+                                        </MudChip>
+                                    }
+                                    @if (token.CanMakeChanges)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Can make changes
                                         </MudChip>
                                     }
                                     @if (UseOf(token) is { } use)

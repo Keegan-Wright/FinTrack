@@ -55,7 +55,8 @@ public interface ISecurityEmails
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="name">The token's name.</param>
-    Task TokenCreatedAsync(FinanceTrackerUser user, string name);
+    /// <param name="canMakeChanges">Whether it can make changes, not only read.</param>
+    Task TokenCreatedAsync(FinanceTrackerUser user, string name, bool canMakeChanges);
 
     /// <summary>
     /// <paramref name="user"/>'s personal access token called <paramref name="name"/> was revoked.

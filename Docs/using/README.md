@@ -44,7 +44,8 @@
   the people you share with changed.
 - [Two-factor sign in](two-factor.md). An authenticator app code as well as your password, and recovery codes.
 - [Passkeys](passkeys.md). Signing in with your fingerprint, face or PIN instead of your password.
-- [Reading your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications.
+- [Using your data from scripts and other apps](api-tokens.md). API tokens for scripts or other applications, to
+  read and, if you let them, make small changes.
 - [Asking about your money](ai-chat.md). Questions in plain words, answered from your data. Only where FinTrack runs
   with AI.
 - [Using FinTrack from AI clients](ai-clients.md). Asking your own AI client about your money, through MCP. Only

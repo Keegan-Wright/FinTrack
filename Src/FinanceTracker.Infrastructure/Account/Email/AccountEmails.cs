@@ -178,14 +178,20 @@ public sealed class AccountEmails : IAccountEmails
             SecurityReason));
 
     /// <inheritdoc/>
-    public Task<MailMessage> TokenCreatedAsync(string to, string name) =>
-        CreateAsync(to, _publicAddress.LinkTo(TokensPath), new AccountEmail(
+    public Task<MailMessage> TokenCreatedAsync(string to, string name, bool canMakeChanges)
+    {
+        string allowed = canMakeChanges
+            ? "It can read your data, tag and note transactions, mark bills paid and start a sync,"
+            : "It can read your data, but not change it,";
+
+        return CreateAsync(to, _publicAddress.LinkTo(TokensPath), new AccountEmail(
             TokenCreatedSubject,
             "API token made",
-            $"An API token called \"{name}\" was made for your FinTrack account. It can read your data, but not " +
-            "change it, until it expires or you revoke it.",
+            $"An API token called \"{name}\" was made for your FinTrack account. {allowed} until it expires or you " +
+            "revoke it.",
             "See your API tokens",
             SecurityReason));
+    }
 
     /// <inheritdoc/>
     public Task<MailMessage> TokenRevokedAsync(string to, string name) =>

@@ -22,7 +22,7 @@ public static class ApiEndpoints
         /// </summary>
         public IEndpointRouteBuilder MapFinTrackApi()
         {
-            // Signed in, and a personal access token only reads the endpoints opened to it, see TokenAccessHandler.
+            // Signed in, and a personal access token only uses the endpoints opened to it, see TokenAccessHandler.
             // One policy saying both, as a second RequireAuthorization with its own policy drops the default's
             // signed in rule
             RouteGroupBuilder api = endpoints.MapGroup(string.Empty)

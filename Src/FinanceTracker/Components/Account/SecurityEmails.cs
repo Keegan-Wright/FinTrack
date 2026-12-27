@@ -46,8 +46,8 @@ public sealed class SecurityEmails : ISecurityEmails
         SendAsync(user, _accountEmails.PasskeysRemovedByAdminAsync);
 
     /// <inheritdoc/>
-    public Task TokenCreatedAsync(FinanceTrackerUser user, string name) =>
-        SendAsync(user, to => _accountEmails.TokenCreatedAsync(to, name));
+    public Task TokenCreatedAsync(FinanceTrackerUser user, string name, bool canMakeChanges) =>
+        SendAsync(user, to => _accountEmails.TokenCreatedAsync(to, name, canMakeChanges));
 
     /// <inheritdoc/>
     public Task TokenRevokedAsync(FinanceTrackerUser user, string name) =>
