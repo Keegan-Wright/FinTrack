@@ -113,6 +113,11 @@ public static partial class WebLoggerMessages
     [LoggerMessage(LogLevel.Information, "User {userId} made personal access token {tokenId}")]
     public static partial void LogTokenCreated(this ILogger logger, Guid userId, Guid tokenId);
 
+    [LoggerMessage(LogLevel.Information,
+        "Personal access token {tokenId} of user {userId} made a change with {method} {route}")]
+    public static partial void LogTokenChange(this ILogger logger, string userId, string tokenId, string method,
+        string route);
+
     [LoggerMessage(LogLevel.Information, "User {userId} revoked personal access token {tokenId}")]
     public static partial void LogTokenRevoked(this ILogger logger, Guid userId, Guid tokenId);
 

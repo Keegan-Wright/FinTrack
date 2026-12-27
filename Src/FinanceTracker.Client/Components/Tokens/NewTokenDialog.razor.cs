@@ -53,11 +53,16 @@ public partial class NewTokenDialog
     }
 
     /// <summary>
+    /// Whether changes can be offered, not to AI clients, which only read.
+    /// </summary>
+    private bool CanOfferChanges => !_model.ForAiClients;
+
+    /// <summary>
     /// The line under the choice.
     /// </summary>
     private string UseHelperText => _model.ForAiClients
         ? "Only AI clients can use it, through MCP, never the API"
-        : "Reads the API, AI clients can't use it";
+        : "Uses the API, AI clients can't use it";
 #else
     /// <summary>
     /// What a token can be for, nothing to choose.
@@ -72,6 +77,11 @@ public partial class NewTokenDialog
         get => string.Empty;
         set => _ = value;
     }
+
+    /// <summary>
+    /// Whether changes can be offered, always, as every token is for the API.
+    /// </summary>
+    private static bool CanOfferChanges => true;
 
     /// <summary>
     /// The line under the choice, never shown.

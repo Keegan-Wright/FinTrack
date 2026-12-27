@@ -79,6 +79,35 @@ public class TokenAccessHandlerTests
         await Assert.That(passed).IsFalse();
     }
 
+    [Test]
+    [Arguments("Write", true)]
+    [Arguments("Read", false)]
+    [Arguments("Ai", false)]
+    public async Task Token_AChangeOpenedToTokens_PassesOnlyWhenItCanMakeChanges(string scope, bool expected)
+    {
+        // Act
+        bool passed = await PassesAsync(User(token: true, scope),
+            Request("PUT", new TokenReadableMetadata(), new TokenWritableMetadata()));
+
+        // Assert
+        await Assert.That(passed).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("GET", true)]
+    [Arguments("POST", false)]
+    [Arguments("PUT", false)]
+    [Arguments("DELETE", false)]
+    public async Task TokenThatCanMakeChanges_OnTheRestOfTheApi_OnlyReads(string method, bool expected)
+    {
+        // Act
+        bool passed = await PassesAsync(User(token: true, scope: "Write"),
+            Request(method, new TokenReadableMetadata()));
+
+        // Assert
+        await Assert.That(passed).IsEqualTo(expected);
+    }
+
 #if FINTRACK_AI
     [Test]
     [Category("AiModule")]

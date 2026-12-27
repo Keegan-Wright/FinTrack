@@ -264,14 +264,15 @@ public class ScreenshotTests : UiTestBase
     [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task ApiTokens_IsCaptured(ScreenSize screen)
     {
-        // Arrange, for the API tokens docs, one token that expires and one that never does
+        // Arrange, for the API tokens docs, one token that expires and can make changes, and one that never expires
         string username = $"{ScreenshotUser.FirstName}.tokens.{screen.Name}".ToLowerInvariant();
         SignedInUser user = await RegisterUserAsync(username, firstName: ScreenshotUser.FirstName);
         ITokensService tokens = ApiFor(user).Get<ITokensService>();
 
         await tokens.CreateAsync(new CreateToken
         {
-            Name = "Balance dashboard", Expiry = TokenExpiry.OneYear, Password = SignedInUser.DefaultPassword
+            Name = "Balance dashboard", Expiry = TokenExpiry.OneYear, Password = SignedInUser.DefaultPassword,
+            CanMakeChanges = true
         }, CancellationToken);
 
         await tokens.CreateAsync(new CreateToken

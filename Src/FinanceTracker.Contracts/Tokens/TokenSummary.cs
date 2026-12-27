@@ -35,6 +35,11 @@ public sealed class TokenSummary
     /// Whether it's expired, so no longer works.
     /// </summary>
     public required bool Expired { get; init; }
+
+    /// <summary>
+    /// Whether it can also make a few small changes, see <see cref="CreateToken.CanMakeChanges"/>.
+    /// </summary>
+    public bool CanMakeChanges { get; init; }
 #if FINTRACK_AI
 
     /// <summary>

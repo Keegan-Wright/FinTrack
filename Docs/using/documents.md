@@ -116,7 +116,7 @@ names, and what each document is, are encrypted in the database like the rest of
 [Encryption keys](../self-hosting/encryption-keys.md).
 
 API tokens can read documents and download their files, but not add, change or delete them. See
-[Reading your data from scripts and other apps](api-tokens.md).
+[Using your data from scripts and other apps](api-tokens.md).
 
 ## In a backup
 

@@ -2,6 +2,7 @@ using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Auth;
 using FinanceTracker.Contracts.Automation;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace FinanceTracker.Api;
@@ -94,13 +95,14 @@ public static class AutomationEndpoints
                 return lastSync is null ? TypedResults.NoContent() : TypedResults.Ok(lastSync.Value);
             });
 
-            // Queues the sync, the sync hub says when it's done
+            // Queues a sync of the user's own accounts, never anyone else's, the sync hub says when it's done
             sync.MapPost(string.Empty, async Task<Accepted> (IAutomationService service,
-                CancellationToken cancellationToken) =>
-            {
-                await service.RequestSyncAsync(cancellationToken);
-                return TypedResults.Accepted((string?)null);
-            });
+                    CancellationToken cancellationToken) =>
+                {
+                    await service.RequestSyncAsync(cancellationToken);
+                    return TypedResults.Accepted((string?)null);
+                })
+                .WritableWithToken();
 
             return api;
         }

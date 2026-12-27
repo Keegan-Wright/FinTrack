@@ -63,6 +63,63 @@ public class ApiTokensPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_MarksOnlyTokensThatCanMakeChanges()
+    {
+        // Arrange
+        TokenSummary phone = new()
+        {
+            Id = Guid.NewGuid(), Name = "Phone", CreatedAt = Made, Expired = false, CanMakeChanges = true
+        };
+
+        _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview(phone, OldScript));
+
+        // Act
+        IRenderedComponent<ApiTokensPage> cut = RenderPage();
+
+        // Assert
+        cut.WaitForState(() => cut.FindAll(".ft-tokens__row").Count == 2);
+        await Assert.That(Row(cut, "Phone").TextContent).Contains("Can make changes");
+        await Assert.That(Row(cut, "Old script").TextContent).DoesNotContain("Can make changes");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task New_MakesChangesOnlyWhenAskedTo(bool letIt)
+    {
+        // Arrange
+        _tokensService.GetTokensAsync(Arg.Any<CancellationToken>()).Returns(Overview());
+
+        _tokensService.CreateAsync(Arg.Any<CreateToken>(), Arg.Any<CancellationToken>())
+            .Returns(new TokenCreated("ftk_0123456789abcdef_placeholder"));
+
+        IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
+        IRenderedComponent<ApiTokensPage> cut = RenderPage();
+        cut.WaitForState(() => cut.Markup.Contains("New token", StringComparison.Ordinal));
+
+        // Act
+        Task making = Button(cut, "New token").ClickAsync(new());
+        AngleSharp.Dom.IElement name = dialogs.WaitForElement(".mud-dialog input:not([type='password'])");
+        await name.InputAsync(new() { Value = "Phone" });
+
+        if (letIt)
+        {
+            await dialogs.Find(".mud-dialog .mud-switch input").ChangeAsync(new() { Value = true });
+        }
+
+        await dialogs.Find(".mud-dialog input[type='password']").ChangeAsync(new() { Value = "my-password" });
+
+        await dialogs.FindAll(".mud-dialog-actions button").Single(static x => x.TextContent.Trim() == "OK")
+            .ClickAsync(new());
+
+        await making.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        await _tokensService.Received(1).CreateAsync(Arg.Is<CreateToken>(x => x.CanMakeChanges == letIt),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Render_CantHaveTokens_SaysTokensArentForThem()
     {
         // Arrange

@@ -70,8 +70,9 @@ public static class BillEndpoints
             });
 
             bills.MapPut("payments/{transactionId:guid}", async Task<Ok<Transaction>> (Guid transactionId,
-                    PayBill request, IBillsService service, CancellationToken cancellationToken) =>
-                TypedResults.Ok(await service.PayBillAsync(transactionId, request, cancellationToken)));
+                        PayBill request, IBillsService service, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.PayBillAsync(transactionId, request, cancellationToken)))
+                .WritableWithToken();
 
             bills.MapGet("suggestions", (IBillsService service, CancellationToken cancellationToken) =>
                 service.GetSuggestionsAsync(cancellationToken));

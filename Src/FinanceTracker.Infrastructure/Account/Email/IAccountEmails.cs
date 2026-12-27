@@ -73,7 +73,8 @@ public interface IAccountEmails
     /// </summary>
     /// <param name="to">Who it's sent to.</param>
     /// <param name="name">The token's name.</param>
-    Task<MailMessage> TokenCreatedAsync(string to, string name);
+    /// <param name="canMakeChanges">Whether it can make changes, not only read.</param>
+    Task<MailMessage> TokenCreatedAsync(string to, string name, bool canMakeChanges);
 
     /// <summary>
     /// Tells the user one of their personal access tokens was revoked.

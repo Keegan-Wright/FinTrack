@@ -27,7 +27,8 @@ internal sealed class TokenSchemeDocumentTransformer : IOpenApiDocumentTransform
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             Description = "An API token, made on the API tokens page, sent as Authorization: Bearer ftk_... It only " +
-                          "reads, and only the operations that list it."
+                          "works on the operations that list it. Those that list it with \"write\" need a token made " +
+                          "to make changes."
         };
 
         return Task.CompletedTask;

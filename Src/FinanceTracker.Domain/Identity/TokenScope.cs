@@ -9,6 +9,11 @@ public enum TokenScope
     /// Read the user's data through the API, never change it.
     /// </summary>
     Read,
+
+    /// <summary>
+    /// Read the user's data through the API, and make the few small changes opened to tokens.
+    /// </summary>
+    Write,
 #if FINTRACK_AI
 
     /// <summary>

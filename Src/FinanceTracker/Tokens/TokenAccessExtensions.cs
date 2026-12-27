@@ -21,6 +21,13 @@ public static class TokenAccessExtensions
         public TBuilder ReadsOnly() => builder.WithMetadata(new ReadsOnlyMetadata());
 
         /// <summary>
+        /// Lets a personal access token made to make changes use these endpoints, and logs which token did. Only for
+        /// small changes to the user's data that they can undo, never deleting, their account or settings.
+        /// </summary>
+        public TBuilder WritableWithToken() => builder.WithMetadata(new TokenWritableMetadata())
+            .AddEndpointFilter<TBuilder, TokenChangeFilter>();
+
+        /// <summary>
         /// Lets tokens of <paramref name="scope"/> use these endpoints, and nothing else. A token of another scope,
         /// reading the API included, is refused here.
         /// </summary>
