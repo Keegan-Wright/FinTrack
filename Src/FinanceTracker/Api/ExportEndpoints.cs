@@ -2,6 +2,7 @@ using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -37,6 +38,32 @@ public static class ExportEndpoints
                     TypedResults.Stream(stream => service.WriteBackupAsync(request, stream, cancellationToken),
                         "application/zip", ExportFileNames.Backup(timeProvider.GetLocalNow())))
                 .Validated<ExportBackup>();
+
+            // What would move to another app, GET app/actual/summary, and the zip that moves it, see
+            // IExportsService.WriteAppExportAsync
+            exports.MapGet("app/{app}/summary", async Task<Results<Ok<AppExportSummary>, NotFound>> (OtherApp app,
+                IExportsService exportsService, CancellationToken cancellationToken) =>
+            {
+                if (!Enum.IsDefined(app))
+                {
+                    return TypedResults.NotFound();
+                }
+
+                return TypedResults.Ok(await exportsService.GetAppExportSummaryAsync(app, cancellationToken));
+            });
+
+            exports.MapGet("app/{app}", Results<PushStreamHttpResult, NotFound> (OtherApp app,
+                IExportsService exportsService, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            {
+                if (!Enum.IsDefined(app))
+                {
+                    return TypedResults.NotFound();
+                }
+
+                return TypedResults.Stream(stream => exportsService.WriteAppExportAsync(app, stream,
+                        cancellationToken),
+                    "application/zip", ExportFileNames.App(app, timeProvider.GetLocalNow()));
+            });
 
             // The periods there's a statement for, see IExportsService.GetStatementPeriodsAsync
             exports.MapGet("statement/periods", async Task<Ok<List<PayPeriod>>> (IExportsService service,

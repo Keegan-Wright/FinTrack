@@ -1,0 +1,187 @@
+@* Moving everything to another app, on Your data (IExportsService). Choosing the app says what goes and what it has no
+   place for before anything's downloaded, and how to use the file once it is. *@
+@inherits ServiceComponent
+@using FinanceTracker.Client.Common.Extensions
+@using FinanceTracker.Client.Extensions
+@using FinanceTracker.Contracts.Api
+@using FinanceTracker.Contracts.OtherApps
+@inject IExportsService ExportsService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JsRuntime
+@inject TimeProvider TimeProvider
+
+<Section Title="Move to another app" Caption="Take your accounts, transactions, budgets and rules with you">
+    <ChildContent>
+        <div class="ft-move">
+            <MudSelect T="OtherApp?" Label="App" Value="@_app" ValueChanged="@ChooseAsync" Dense="true"
+                       Variant="Variant.Outlined" Class="ft-move__app">
+                @foreach (OtherApp app in Enum.GetValues<OtherApp>())
+                {
+                    <MudSelectItem T="OtherApp?" Value="@app">@OtherAppNames.Of(app)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_reading)
+            {
+                <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="Working out what goes"/>
+            }
+            else if (_summary is { } summary)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">What goes</MudText>
+                    <MudText Typo="Typo.body2">@OtherAppText.Going(summary)</MudText>
+                </div>
+
+                @if (summary.LeftOut.Count + summary.PartRules.Count > 0)
+                {
+                    <div>
+                        <LeftOutList Title="@LeftOutTitle(summary)" Items="@summary.LeftOut"/>
+                        <LeftOutList Title="@PartRulesTitle(summary)" Items="@PartRules(summary)"/>
+                    </div>
+                }
+
+                <div>
+                    <MudText Typo="Typo.subtitle2">Then in @OtherAppNames.Of(summary.App)</MudText>
+                    <ol class="ft-move__steps">
+                        @foreach (string step in OtherAppText.Steps(summary.App))
+                        {
+                            <li>
+                                <MudText Typo="Typo.body2" HtmlTag="span">@step</MudText>
+                            </li>
+                        }
+                    </ol>
+                </div>
+
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                    The file isn't encrypted, as the other app has to read it. Delete it once you've moved.
+                </MudAlert>
+
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Download" OnClick="@DownloadAsync">
+                        Download for @OtherAppNames.Of(summary.App)
+                    </MudButton>
+                </div>
+            }
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    private OtherApp? _app;
+    private AppExportSummary? _summary;
+    private bool _reading;
+
+    /// <summary>
+    /// Works out what goes to the app chosen.
+    /// </summary>
+    /// <param name="app">The app.</param>
+    private async Task ChooseAsync(OtherApp? app)
+    {
+        _app = app;
+        _summary = null;
+
+        if (app is null)
+        {
+            return;
+        }
+
+        _reading = true;
+
+        try
+        {
+            AppExportSummary summary = await ExportsService.GetAppExportSummaryAsync(app.Value, ComponentCancellation);
+
+            // Another could have been chosen while this one was worked out
+            if (_app == app)
+            {
+                _summary = summary;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page closed
+        }
+        catch (Exception)
+        {
+            _app = null;
+            Snackbar.Add("Couldn't work out what goes, try again", Severity.Error);
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    /// <summary>
+    /// Downloads the file for the app chosen.
+    /// </summary>
+    private async Task DownloadAsync()
+    {
+        if (_summary is null)
+        {
+            return;
+        }
+
+        OtherApp app = _summary.App;
+        ApplicationState.ShowLoading("Making your file");
+
+        try
+        {
+            using MemoryStream file = new();
+            await ExportsService.WriteAppExportAsync(app, file, CancellationToken.None);
+            file.Position = 0;
+
+            if (!await JsRuntime.SaveFileAsync(ExportFileNames.App(app, TimeProvider.GetLocalNow()),
+                    "application/zip", file, CancellationToken.None))
+            {
+                Snackbar.Add("Couldn't save your file, try again", Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't make your file, try again", Severity.Error);
+        }
+        finally
+        {
+            ApplicationState.HideLoading();
+        }
+    }
+
+    /// <summary>
+    /// e.g. 2 budgets and rules can't go.
+    /// </summary>
+    /// <param name="summary">What goes.</param>
+    private static string LeftOutTitle(AppExportSummary summary)
+    {
+        if (summary.LeftOut.Count == 1)
+        {
+            return "1 budget or rule can't go";
+        }
+
+        return $"{summary.LeftOut.Count} budgets and rules can't go";
+    }
+
+    /// <summary>
+    /// e.g. 2 rules go without part of what they do.
+    /// </summary>
+    /// <param name="summary">What goes.</param>
+    private static string PartRulesTitle(AppExportSummary summary)
+    {
+        if (summary.PartRules.Count == 1)
+        {
+            return "1 rule goes without part of what it does";
+        }
+
+        return $"{summary.PartRules.Count} rules go without part of what they do";
+    }
+
+    /// <summary>
+    /// The rules that go in part, with what they don't do any more.
+    /// </summary>
+    /// <param name="summary">What goes.</param>
+    private static List<AppLeftOut> PartRules(AppExportSummary summary) =>
+        summary.PartRules.ConvertAll(static x => new AppLeftOut { Name = x.Name, Reason = $"It won't {x.Without}" });
+
+}

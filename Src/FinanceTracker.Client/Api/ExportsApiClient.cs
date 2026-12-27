@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Transactions;
@@ -49,6 +50,29 @@ public sealed class ExportsApiClient : IExportsService
 
         using HttpResponseMessage response =
             await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<AppExportSummary> GetAppExportSummaryAsync(OtherApp app, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.GetAsync($"{ApiRoutes.Exports}/app/{app}/summary", cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<AppExportSummary>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task WriteAppExportAsync(OtherApp app, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        using HttpResponseMessage response = await _http.GetAsync($"{ApiRoutes.Exports}/app/{app}",
+            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         response.EnsureSuccessStatusCode();
         await response.Content.CopyToAsync(destination, cancellationToken);

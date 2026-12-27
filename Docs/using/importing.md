@@ -3,6 +3,9 @@
 Your bank only sends FinTrack so much history. To bring in older transactions, or ones from another app, import a
 file of them on **Your data**.
 
+Leaving Actual Budget, Firefly III or YNAB? [Moving between apps](moving-between-apps.md) brings every account over at
+once, with its categories, budgets and rules.
+
 ## Getting a file
 
 FinTrack reads CSV, OFX and QIF files, up to 10 MB.

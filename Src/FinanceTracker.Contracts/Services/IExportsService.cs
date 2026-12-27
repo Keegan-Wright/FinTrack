@@ -1,6 +1,7 @@
 using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Transactions;
 
@@ -27,6 +28,22 @@ public interface IExportsService
     /// password, which every file in it then needs to open. The files' names aren't encrypted, as zips don't hide them.
     /// </summary>
     Task WriteBackupAsync(ExportBackup backup, Stream destination, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What moving to another app would take with it, and what that app has no place for.
+    /// </summary>
+    /// <param name="app">The app.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task<AppExportSummary> GetAppExportSummaryAsync(OtherApp app, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes the user's own accounts, settled transactions, budgets and rules to <paramref name="destination"/> as a
+    /// zip in another app's own format, as far as it takes them. Not encrypted, as the app has to read it.
+    /// </summary>
+    /// <param name="app">The app.</param>
+    /// <param name="destination">Where the zip goes.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    Task WriteAppExportAsync(OtherApp app, Stream destination, CancellationToken cancellationToken);
 
     /// <summary>
     /// The pay periods there's a statement for, newest first. Today's back to the one the user's oldest transaction

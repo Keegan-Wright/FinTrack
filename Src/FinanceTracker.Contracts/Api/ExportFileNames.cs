@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.Reports;
 
 namespace FinanceTracker.Contracts.Api;
@@ -21,6 +22,14 @@ public static class ExportFileNames
     /// e.g. <c>fintrack-backup-2026-11-04.zip</c>.
     /// </summary>
     public static string Backup(DateTimeOffset now) => $"fintrack-backup-{now:yyyy-MM-dd}.zip";
+
+    /// <summary>
+    /// e.g. <c>fintrack-for-actual-2026-12-26.zip</c>, what moves to another app.
+    /// </summary>
+    /// <param name="app">The app.</param>
+    /// <param name="now">When it's made.</param>
+    public static string App(OtherApp app, DateTimeOffset now) =>
+        $"fintrack-for-{app.ToString().ToLowerInvariant()}-{now:yyyy-MM-dd}.zip";
 
     /// <summary>
     /// e.g. <c>fintrack-statement-2026-11.pdf</c> for the period named after November 2026.

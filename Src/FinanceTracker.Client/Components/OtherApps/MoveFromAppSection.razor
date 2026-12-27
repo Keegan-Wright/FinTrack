@@ -1,0 +1,185 @@
+@* Bringing everything over from another app, on Your data. The export is a zip or, from apps that give several, files
+   picked together, zipped here so they're read as one. What it holds is seen in AppImportDialog before anything's
+   saved. *@
+@inherits ServiceComponent
+@using System.IO.Compression
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Imports
+@using FinanceTracker.Contracts.OtherApps
+@using Microsoft.AspNetCore.Components.Forms
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<Section Title="Move from another app" Caption="Bring its transactions, categories, budgets and rules with you">
+    <ChildContent>
+        <div class="ft-move-from">
+            <MudText Typo="Typo.body2">
+                Export everything from the other app, then choose the file here. You'll see what comes over before
+                anything's saved.
+            </MudText>
+            <ul class="ft-move-from__apps">
+                <li>
+                    <MudText Typo="Typo.body2" HtmlTag="span">
+                        Actual Budget: Settings, then Export data
+                    </MudText>
+                </li>
+                <li>
+                    <MudText Typo="Typo.body2" HtmlTag="span">
+                        YNAB: the menu under your plan's name, then Export plan
+                    </MudText>
+                </li>
+                <li>
+                    <MudText Typo="Typo.body2" HtmlTag="span">
+                        Firefly III: Export data, or its export command to have your budgets and rules too
+                    </MudText>
+                </li>
+            </ul>
+
+            @if (Accounts.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Connect a bank first to bring transactions into its accounts. Without one, only budgets and rules
+                    can come over.
+                </MudText>
+            }
+
+            <MudFileUpload @ref="_upload" T="IReadOnlyList<IBrowserFile>" Accept="@OtherAppText.Accept"
+                           MaximumFileCount="@MaxFiles" FilesChanged="@ChooseAsync">
+                <CustomContent>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.UploadFile" Disabled="@_reading"
+                               OnClick="@context.OpenFilePickerAsync">
+                        @(_reading ? "Reading the export" : "Choose the export")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Up to @FileUploads.MaxSizeText. When the export is several files, choose them together.
+            </MudText>
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The most files picked together.
+    /// </summary>
+    private const int MaxFiles = 20;
+
+    private bool _reading;
+    private MudFileUpload<IReadOnlyList<IBrowserFile>>? _upload;
+
+    /// <summary>
+    /// The user's own accounts and cards that transactions can go into.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<ImportAccount> Accounts { get; set; }
+
+    /// <summary>
+    /// Called once an export has been brought over.
+    /// </summary>
+    [Parameter] public EventCallback OnBroughtOver { get; set; }
+
+    /// <summary>
+    /// Reads the files the user picked, checked here for size first so big ones aren't sent for nothing, then shows
+    /// what they hold.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    private async Task ChooseAsync(IReadOnlyList<IBrowserFile>? files)
+    {
+        if (files is null || files.Count == 0)
+        {
+            return;
+        }
+
+        if (files.Sum(static x => x.Size) > FileUploads.MaxSize)
+        {
+            Snackbar.Add(FileUploads.TooBig, Severity.Warning);
+
+            return;
+        }
+
+        byte[] content;
+        string fileName = files[0].Name;
+        _reading = true;
+
+        try
+        {
+            content = await ReadAsync(files);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't read the export, try again", Severity.Error);
+
+            return;
+        }
+        finally
+        {
+            // Let go of, so it can be chosen again
+            _reading = false;
+
+            if (_upload is not null)
+            {
+                await _upload.ClearAsync();
+            }
+        }
+
+        // Shown now, as the dialog is waited on
+        StateHasChanged();
+
+        DialogParameters<AppImportDialog> parameters = new()
+        {
+            { x => x.Accounts, Accounts },
+            { x => x.FileName, fileName },
+            { x => x.Content, content }
+        };
+
+        DialogOptions options = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true };
+
+        IDialogReference dialog = await DialogService.ShowAsync<AppImportDialog>(null, parameters, options);
+        DialogResult? result = await dialog.Result;
+
+        if (result is not { Canceled: false, Data: AppImportResult broughtOver })
+        {
+            return;
+        }
+
+        Snackbar.Add(OtherAppText.BroughtOver(broughtOver), Severity.Success);
+        await OnBroughtOver.InvokeAsync();
+    }
+
+    /// <summary>
+    /// The file's content, or a zip of them when there are several.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    private async Task<byte[]> ReadAsync(IReadOnlyList<IBrowserFile> files)
+    {
+        using MemoryStream content = new();
+
+        if (files.Count == 1)
+        {
+            await using Stream stream = files[0].OpenReadStream(FileUploads.MaxSize, ComponentCancellation);
+            await stream.CopyToAsync(content, ComponentCancellation);
+
+            return content.ToArray();
+        }
+
+        using (ZipArchive zip = new(content, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            for (int index = 0; index < files.Count; index++)
+            {
+                // Numbered, as files from different folders can share a name
+                await using Stream entry = zip.CreateEntry($"{index}/{files[index].Name}").Open();
+                await using Stream stream = files[index].OpenReadStream(FileUploads.MaxSize, ComponentCancellation);
+                await stream.CopyToAsync(entry, ComponentCancellation);
+            }
+        }
+
+        return content.ToArray();
+    }
+
+}

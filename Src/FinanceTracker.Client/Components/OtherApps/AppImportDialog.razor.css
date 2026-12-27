@@ -1,0 +1,49 @@
+.ft-app-import {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.ft-app-import__accounts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+/* The export's account beside the one it goes into, one above the other on a phone */
+.ft-app-import__account {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 24px;
+    align-items: start;
+}
+
+.ft-app-import__from {
+    min-width: 0;
+    padding-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+/* The switch for those possibly here, then the buttons, side by side on a wide screen and stacked on a phone */
+.ft-app-import__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    width: 100%;
+}
+
+.ft-app-import__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+@media (max-width: 600px) {
+    .ft-app-import__account {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

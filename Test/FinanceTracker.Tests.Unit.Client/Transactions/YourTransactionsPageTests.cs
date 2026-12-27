@@ -1028,12 +1028,16 @@ public class YourTransactionsPageTests : ComponentTestBase
     private static async Task<Task> StartBulkChangeAsync(IRenderedComponent<YourTransactions> cut,
         IRenderedComponent<MudPopoverProvider> popovers, string item)
     {
-        await cut.FindAll(".ft-bulk-bar button").Single(static x => x.TextContent.Trim() == "Change")
-            .ClickAsync(new());
+        // Found and clicked in one go on the renderer, so nothing drawn in between leaves the click with nowhere to go
+        await cut.InvokeAsync(() => cut.FindAll(".ft-bulk-bar button")
+            .Single(static x => x.TextContent.Trim() == "Change")
+            .ClickAsync(new()));
 
-        return popovers.WaitForElements(".mud-popover-open .mud-menu-item")
+        popovers.WaitForElements(".mud-popover-open .mud-menu-item");
+
+        return popovers.InvokeAsync(() => popovers.FindAll(".mud-popover-open .mud-menu-item")
             .Single(x => x.TextContent.Trim() == item)
-            .ClickAsync(new());
+            .ClickAsync(new()));
     }
 
     /// <summary>

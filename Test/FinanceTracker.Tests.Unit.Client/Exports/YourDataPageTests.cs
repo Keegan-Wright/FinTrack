@@ -361,7 +361,8 @@ public class YourDataPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(cut.Markup).Contains("Connect a bank first, then import into its accounts.");
-            await Assert.That(cut.FindComponents<InputFile>()).IsEmpty();
+            // Only the one for another app's export, which can still bring budgets and rules
+            await Assert.That(cut.FindComponents<InputFile>()).Count().IsEqualTo(1);
         }
     }
 
@@ -379,7 +380,7 @@ public class YourDataPageTests : ComponentTestBase
         // Act
         // The page waits on the dialog, so the file's chosen alongside and the dialog closed once seen
         Task choosing = Task.Run(() =>
-            cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("Date\n", "statement.csv")));
+            cut.FindComponents<InputFile>()[^1].UploadFiles(InputFileContent.CreateFromText("Date\n", "statement.csv")));
 
         // Assert
         dialogs.WaitForState(() => dialogs.Markup.Contains("Import into Current", StringComparison.Ordinal));
@@ -398,7 +399,7 @@ public class YourDataPageTests : ComponentTestBase
         Render<MudSnackbarProvider>();
 
         // Act
-        cut.FindComponent<InputFile>().UploadFiles(
+        cut.FindComponents<InputFile>()[^1].UploadFiles(
             InputFileContent.CreateFromBinary(new byte[FileUploads.MaxSize + 1], "huge.csv"));
 
         // Assert
@@ -442,7 +443,7 @@ public class YourDataPageTests : ComponentTestBase
         using (Assert.Multiple())
         {
             await Assert.That(warning).Contains("Its 34 transactions are deleted.");
-            await Assert.That(warning).Contains("2 of them have notes, tags, splits or documents you added");
+            await Assert.That(warning).Contains("2 of them have notes, tags, splits or documents");
         }
 
         await _importsService.Received(1).UndoImportAsync(past.Id, Arg.Any<CancellationToken>());

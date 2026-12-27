@@ -1,0 +1,378 @@
+@* What another app's export holds and what bringing it over would do, before anything's saved. Its accounts are matched
+   to the user's by name, each changed here, and the budgets and rules can be left behind. The export is read again on
+   each change, so the counts and new tags are always what would happen. *@
+@inherits ServiceComponent
+@using FinanceTracker.Client.Components.Imports
+@using FinanceTracker.Contracts
+@using FinanceTracker.Contracts.Imports
+@using FinanceTracker.Contracts.OtherApps
+@inject IImportsService ImportsService
+@inject TimeProvider TimeProvider
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>@Title</TitleContent>
+    <DialogContent>
+        <LoadingFrame Loading="@(IsReadingFirst || _working is not null)" Message="@(_working ?? "Reading the export")"
+                      MinHeight="160">
+            @if (_failed is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@_failed</MudAlert>
+            }
+            else if (_preview is { } preview)
+            {
+                <div class="ft-app-import">
+                    @if (_reading)
+                    {
+                        <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="Reading the export"/>
+                    }
+
+                    @if (preview.Accounts.Count > 0)
+                    {
+                        <section aria-label="Accounts">
+                            <MudText Typo="Typo.subtitle2">Accounts</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                Transactions already here from your bank keep what you've set and get the export's tags
+                                and notes where they have none.
+                            </MudText>
+                            <div class="ft-app-import__accounts">
+                                @for (int index = 0; index < preview.Accounts.Count; index++)
+                                {
+                                    int position = index;
+                                    AppImportAccount from = preview.Accounts[position];
+
+                                    <div class="ft-app-import__account">
+                                        <div class="ft-app-import__from">
+                                            <MudText Typo="Typo.body2">@from.Name</MudText>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                @OtherAppText.Holds(from)
+                                            </MudText>
+                                        </div>
+                                        <MudSelect T="Guid?" Label="@($"Bring {from.Name} into")" Dense="true"
+                                                   Value="@from.AccountId" HelperText="@Helper(from)"
+                                                   ValueChanged="@(x => ChooseAccountAsync(position, x))">
+                                            <MudSelectItem T="Guid?" Value="@((Guid?)null)">Leave it out</MudSelectItem>
+                                            @foreach (ImportAccount account in Accounts)
+                                            {
+                                                <MudSelectItem T="Guid?" Value="@account.Id">
+                                                    @account.Name · @account.Bank
+                                                </MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </div>
+
+                                    @if (from.OtherCurrency is { } currency)
+                                    {
+                                        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">
+                                            @from.Name has amounts in @currency, which that account isn't in. They'll
+                                            be taken as its currency, as money isn't converted.
+                                        </MudAlert>
+                                    }
+                                }
+                            </div>
+                        </section>
+                    }
+
+                    @if (preview.DateFormats.Count > 1)
+                    {
+                        <MudSelect T="string" Value="@preview.DateFormat" Label="Days are written like" Dense="true"
+                                   HelperText="Its days could be read more than one way, so check this is right"
+                                   ValueChanged="@(x => ChangeAsync(o => o.DateFormat = x))">
+                            @foreach (string format in preview.DateFormats)
+                            {
+                                <MudSelectItem T="string" Value="@format">
+                                    @ImportText.DateFormatExample(format, Today)
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+
+                    @if (preview.Budgets.Count + preview.BudgetsLeftOut.Count > 0)
+                    {
+                        <section aria-label="Budgets">
+                            <MudText Typo="Typo.subtitle2">Budgets</MudText>
+                            @if (preview.Budgets.Count > 0)
+                            {
+                                <MudSwitch T="bool" Value="@_options.IncludeBudgets" Color="Color.Primary"
+                                           ValueChanged="@(x => ChangeAsync(o => o.IncludeBudgets = x))">
+                                    Bring @OtherAppText.Count(preview.Budgets.Count, "budget"), starting this month
+                                </MudSwitch>
+                                <div class="ft-list">
+                                    @foreach (AppImportBudget budget in preview.Budgets)
+                                    {
+                                        <div class="ft-list__row">
+                                            <div class="ft-list__main">
+                                                <MudText Typo="Typo.body2">@budget.Name</MudText>
+                                            </div>
+                                            <div class="ft-list__end">
+                                                <MoneyText Value="@budget.MonthlyLimit"/>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <LeftOutList Title="@LeftOutTitle(preview.BudgetsLeftOut.Count, "budget")"
+                                         Items="@preview.BudgetsLeftOut"/>
+                        </section>
+                    }
+
+                    @if (preview.Rules.Count + preview.RulesLeftOut.Count > 0)
+                    {
+                        <section aria-label="Rules">
+                            <MudText Typo="Typo.subtitle2">Rules</MudText>
+                            @if (preview.Rules.Count > 0)
+                            {
+                                <MudSwitch T="bool" Value="@_options.IncludeRules" Color="Color.Primary"
+                                           ValueChanged="@(x => ChangeAsync(o => o.IncludeRules = x))">
+                                    Bring @OtherAppText.Count(preview.Rules.Count, "rule"), after the ones you have
+                                </MudSwitch>
+                                <div class="ft-list">
+                                    @foreach (AppImportRule rule in preview.Rules)
+                                    {
+                                        <div class="ft-list__row">
+                                            <div class="ft-list__main">
+                                                <MudText Typo="Typo.body2">@rule.Name</MudText>
+                                                @if (rule.Without is not null)
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                        It won't @rule.Without
+                                                    </MudText>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <LeftOutList Title="@LeftOutTitle(preview.RulesLeftOut.Count, "rule")"
+                                         Items="@preview.RulesLeftOut"/>
+                        </section>
+                    }
+
+                    @if (preview.NewTags.Count > 0)
+                    {
+                        <section aria-label="New tags">
+                            <MudText Typo="Typo.subtitle2">
+                                @OtherAppText.Count(preview.NewTags.Count, "new tag")
+                            </MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @string.Join(", ", preview.NewTags)
+                            </MudText>
+                        </section>
+                    }
+
+                    <LeftOutList Title="Transactions left out" Items="@preview.TransactionsLeftOut"/>
+                    @if (preview.TransactionsLeftOutCount > preview.TransactionsLeftOut.Count)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            The first @preview.TransactionsLeftOut.Count of
+                            @preview.TransactionsLeftOutCount.ToString("N0") left out are listed.
+                        </MudText>
+                    }
+                </div>
+            }
+        </LoadingFrame>
+    </DialogContent>
+    <DialogActions>
+        <div class="ft-app-import__actions">
+            @if (PossiblyHereCount > 0 && _failed is null)
+            {
+                <MudSwitch T="bool" Value="@_options.IncludePossible" Color="Color.Primary"
+                           ValueChanged="@(x => ChangeAsync(o => o.IncludePossible = x))">
+                    Bring the @PossiblyHereCount possibly here too
+                </MudSwitch>
+            }
+            <div class="ft-app-import__buttons">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@Close">Close</MudButton>
+                @if (_preview is not null && _failed is null)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.FileDownloadDone"
+                               Disabled="@(_reading || !HasSomething)" OnClick="@BringOverAsync">
+                        Bring it over
+                    </MudButton>
+                }
+            </div>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    private readonly AppImportOptions _options = new();
+    private AppImportPreview? _preview;
+    private string? _failed;
+    private bool _reading;
+    private string? _working;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>
+    /// The user's own accounts and cards that transactions can go into.
+    /// </summary>
+    [Parameter] [EditorRequired] public required IReadOnlyList<ImportAccount> Accounts { get; set; }
+
+    /// <summary>
+    /// What the export is called.
+    /// </summary>
+    [Parameter] [EditorRequired] public required string FileName { get; set; }
+
+    /// <summary>
+    /// The export, sent again each time it's read.
+    /// </summary>
+    [Parameter] [EditorRequired] public required byte[] Content { get; set; }
+
+    private bool IsReadingFirst => _preview is null && _failed is null;
+
+    private string Title => _preview is null ? "Move from another app" : $"Move from {OtherAppNames.Of(_preview.App)}";
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+    private int PossiblyHereCount => _preview?.Accounts.Sum(static x => x.PossiblyHereCount) ?? 0;
+
+    /// <summary>
+    /// Whether bringing it over would do anything.
+    /// </summary>
+    private bool HasSomething
+    {
+        get
+        {
+            if (_preview is null)
+            {
+                return false;
+            }
+
+            return _preview.Accounts.Exists(static x => x.NewCount + x.TaggedCount > 0) ||
+                   (_options.IncludePossible && PossiblyHereCount > 0) ||
+                   (_options.IncludeBudgets && _preview.Budgets.Count > 0) ||
+                   (_options.IncludeRules && _preview.Rules.Count > 0);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override Task OnInitializedAsync() => ReadAsync();
+
+    /// <summary>
+    /// Changes what comes over, then reads the export again to say what that would do.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    private Task ChangeAsync(Action<AppImportOptions> change)
+    {
+        change(_options);
+
+        return ReadAsync();
+    }
+
+    /// <summary>
+    /// Chooses the account one of the export's goes into. One already chosen for another moves here, as two can't go
+    /// into the same one.
+    /// </summary>
+    /// <param name="position">Which of the export's accounts.</param>
+    /// <param name="accountId">The account, null to leave it out.</param>
+    private Task ChooseAccountAsync(int position, Guid? accountId) => ChangeAsync(options =>
+    {
+        if (accountId is not null)
+        {
+            options.AccountIds = options.AccountIds.ConvertAll(x => x == accountId ? null : x);
+        }
+
+        options.AccountIds[position] = accountId;
+    });
+
+    /// <summary>
+    /// Reads the export with what's chosen, the first time with the accounts matched by name.
+    /// </summary>
+    private async Task ReadAsync()
+    {
+        _reading = true;
+
+        try
+        {
+            using MemoryStream content = new(Content, writable: false);
+            _preview = await ImportsService.PreviewAppImportAsync(FileName, content, _options, ComponentCancellation);
+            _options.AccountIds = _preview.Accounts.ConvertAll(static x => x.AccountId);
+            _failed = null;
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            _failed = ex.Message;
+        }
+        catch (NotFoundException)
+        {
+            _failed = "Transactions can't be brought into one of those accounts any more.";
+        }
+        catch (Exception)
+        {
+            _failed = "Couldn't read the export, try again.";
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    /// <summary>
+    /// Brings it over as chosen, then closes with what it did.
+    /// </summary>
+    private async Task BringOverAsync()
+    {
+        _working = "Bringing it over";
+
+        try
+        {
+            using MemoryStream content = new(Content, writable: false);
+
+            AppImportResult result =
+                await ImportsService.ImportFromAppAsync(FileName, content, _options, ComponentCancellation);
+
+            MudDialog.Close(DialogResult.Ok(result));
+        }
+        catch (OperationCanceledException)
+        {
+            // The dialog closed
+        }
+        catch (RuleBrokenException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (NotFoundException)
+        {
+            Snackbar.Add("Transactions can't be brought into one of those accounts any more", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Couldn't bring it over, try again", Severity.Error);
+        }
+        finally
+        {
+            _working = null;
+        }
+    }
+
+    /// <summary>
+    /// What comes into the account chosen, null when it's left out.
+    /// </summary>
+    /// <param name="account">The export's account.</param>
+    private static string? Helper(AppImportAccount account)
+    {
+        if (account.AccountId is null)
+        {
+            return null;
+        }
+
+        return OtherAppText.Coming(account);
+    }
+
+    /// <summary>
+    /// e.g. 2 rules can't come over.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    /// <param name="one">What one is called.</param>
+    private static string LeftOutTitle(int count, string one) => $"{OtherAppText.Count(count, one)} can't come over";
+
+    private void Close() => MudDialog.Close();
+
+}

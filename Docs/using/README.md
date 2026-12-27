@@ -53,6 +53,8 @@
   emergency pack saying where everything is for whoever would sort out your affairs.
 - [Importing transactions](importing.md). Bringing in older history from a CSV, OFX or QIF file, and undoing an
   import.
+- [Moving between apps](moving-between-apps.md). Bringing everything over from Actual Budget, Firefly III or YNAB, or
+  taking it all with you to one of them.
 - [Money in other currencies](other-currencies.md). Accounts in another currency, and what's left out of totals as
   money isn't converted.
 - [Users and admins](users-and-admins.md). Reset links, two-factor sign in, passkeys, API tokens, locking, and

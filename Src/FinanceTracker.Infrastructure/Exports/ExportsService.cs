@@ -3,6 +3,7 @@ using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.EmergencyPacks;
 using FinanceTracker.Contracts.Exports;
 using FinanceTracker.Contracts.NetWorth;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.PayPeriods;
 using FinanceTracker.Contracts.Reviews;
 using FinanceTracker.Contracts.Services;
@@ -14,6 +15,7 @@ using FinanceTracker.Infrastructure.EmergencyPacks;
 using FinanceTracker.Infrastructure.Exports.Reports;
 using FinanceTracker.Infrastructure.Exports.Statements;
 using FinanceTracker.Infrastructure.NetWorth;
+using FinanceTracker.Infrastructure.OtherApps;
 using FinanceTracker.Infrastructure.Reviews;
 using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
@@ -30,6 +32,7 @@ public sealed class ExportsService : IExportsService
 {
     private readonly ITransactionsService _transactionsService;
     private readonly IBackupWriter _backupWriter;
+    private readonly IAppExporter _appExporter;
     private readonly IStatementBuilder _statementBuilder;
     private readonly IStatementPeriods _statementPeriods;
     private readonly IReportDocumentBuilder _reportDocumentBuilder;
@@ -43,6 +46,7 @@ public sealed class ExportsService : IExportsService
 
     /// <param name="transactionsService">Gives the transactions.</param>
     /// <param name="backupWriter">Writes the backup.</param>
+    /// <param name="appExporter">Makes the file that takes everything to another app.</param>
     /// <param name="statementBuilder">Builds the statement.</param>
     /// <param name="statementPeriods">Works out the statement's months.</param>
     /// <param name="reportDocumentBuilder">Builds the report's PDF.</param>
@@ -54,7 +58,7 @@ public sealed class ExportsService : IExportsService
     /// <param name="currentUser">The signed in user, or who the work runs as.</param>
     /// <param name="logger">Its logger.</param>
     public ExportsService(ITransactionsService transactionsService, IBackupWriter backupWriter,
-        IStatementBuilder statementBuilder, IStatementPeriods statementPeriods,
+        IAppExporter appExporter, IStatementBuilder statementBuilder, IStatementPeriods statementPeriods,
         IReportDocumentBuilder reportDocumentBuilder, IReviewService reviewService, INetWorthService netWorthService,
         IEmergencyPackStore emergencyPackStore, IEmergencyPackBuilder emergencyPackBuilder, TimeProvider timeProvider,
         ICurrentUser currentUser, ILogger<ExportsService> logger)
@@ -63,6 +67,7 @@ public sealed class ExportsService : IExportsService
         _logger = logger;
         _transactionsService = transactionsService;
         _backupWriter = backupWriter;
+        _appExporter = appExporter;
         _statementBuilder = statementBuilder;
         _statementPeriods = statementPeriods;
         _reportDocumentBuilder = reportDocumentBuilder;
@@ -93,6 +98,19 @@ public sealed class ExportsService : IExportsService
 
         await _backupWriter.WriteAsync(destination, backup, cancellationToken);
         _logger.LogExported(_currentUser.UserId, WhatWasBackedUp(backup));
+    }
+
+    /// <inheritdoc/>
+    public Task<AppExportSummary> GetAppExportSummaryAsync(OtherApp app, CancellationToken cancellationToken) =>
+        _appExporter.SummariseAsync(app, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task WriteAppExportAsync(OtherApp app, Stream destination, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        await _appExporter.WriteAsync(app, destination, cancellationToken);
+        _logger.LogExported(_currentUser.UserId, $"everything for {OtherAppNames.Of(app)}");
     }
 
     /// <summary>

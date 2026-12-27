@@ -2,6 +2,7 @@ using System.Text.Json;
 using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.Api;
 using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.OtherApps;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Common;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -39,7 +40,7 @@ public static class ImportEndpoints
                 {
                     RefuseTooBig(request);
                     string fileName = ReadFileName(request);
-                    ImportOptions? options = ReadOptions(request);
+                    ImportOptions? options = ReadOptions<ImportOptions>(request, ApiHeaders.ImportOptions);
 
                     return TypedResults.Ok(await service.PreviewImportAsync(accountId, fileName, request.Body,
                         options, cancellationToken));
@@ -52,10 +53,35 @@ public static class ImportEndpoints
                 {
                     RefuseTooBig(request);
                     string fileName = ReadFileName(request);
-                    ImportOptions? options = ReadOptions(request);
+                    ImportOptions? options = ReadOptions<ImportOptions>(request, ApiHeaders.ImportOptions);
 
                     return TypedResults.Ok(await service.ImportAsync(accountId, fileName, request.Body, options,
                         includePossible ?? false, cancellationToken));
+                })
+                .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
+
+            // Another app's own export, which says itself which accounts it has
+            imports.MapPost("app/preview", async Task<Ok<AppImportPreview>> (HttpRequest request,
+                    IImportsService importsService, CancellationToken cancellationToken) =>
+                {
+                    RefuseTooBig(request);
+                    string fileName = ReadFileName(request);
+                    AppImportOptions? options = ReadOptions<AppImportOptions>(request, ApiHeaders.AppImportOptions);
+
+                    return TypedResults.Ok(await importsService.PreviewAppImportAsync(fileName, request.Body, options,
+                        cancellationToken));
+                })
+                .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
+
+            imports.MapPost("app", async Task<Ok<AppImportResult>> (HttpRequest request,
+                    IImportsService importsService, CancellationToken cancellationToken) =>
+                {
+                    RefuseTooBig(request);
+                    string fileName = ReadFileName(request);
+                    AppImportOptions? options = ReadOptions<AppImportOptions>(request, ApiHeaders.AppImportOptions);
+
+                    return TypedResults.Ok(await importsService.ImportFromAppAsync(fileName, request.Body,
+                        options ?? new AppImportOptions(), cancellationToken));
                 })
                 .WithMetadata(new RequestSizeLimitAttribute(FileUploads.MaxRequestSize));
 
@@ -103,13 +129,15 @@ public static class ImportEndpoints
         Uri.UnescapeDataString(request.Headers[ApiHeaders.FileName].ToString());
 
     /// <summary>
-    /// How the file reads, from <see cref="ApiHeaders.ImportOptions"/>, null when it's left out.
+    /// What the user chose for a file, from a header, null when it's left out.
     /// </summary>
     /// <param name="request">The request.</param>
+    /// <param name="name">The header.</param>
+    /// <typeparam name="T">What it holds.</typeparam>
     /// <exception cref="DomainRuleException">The header isn't options.</exception>
-    private static ImportOptions? ReadOptions(HttpRequest request)
+    private static T? ReadOptions<T>(HttpRequest request, string name) where T : class
     {
-        string header = request.Headers[ApiHeaders.ImportOptions].ToString();
+        string header = request.Headers[name].ToString();
 
         if (header.Length == 0)
         {
@@ -118,7 +146,7 @@ public static class ImportEndpoints
 
         try
         {
-            return JsonSerializer.Deserialize<ImportOptions>(Uri.UnescapeDataString(header), ApiJson.Options);
+            return JsonSerializer.Deserialize<T>(Uri.UnescapeDataString(header), ApiJson.Options);
         }
         catch (JsonException)
         {

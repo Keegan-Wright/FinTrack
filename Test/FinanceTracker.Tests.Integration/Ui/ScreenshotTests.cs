@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using FinanceTracker.Contracts.Budgets;
 using FinanceTracker.Contracts.Classifications;
@@ -802,7 +803,7 @@ public class ScreenshotTests : UiTestBase
         await ChooseOptionAsync(page, page.Locator(".ft-your-data__import"), "Account", "Everyday account");
 
         // Act
-        await page.Locator("input[type=file]").SetInputFilesAsync(new FilePayload
+        await page.Locator("input[type=file]").Last.SetInputFilesAsync(new FilePayload
         {
             Name = "statement.csv", MimeType = "text/csv", Buffer = Encoding.UTF8.GetBytes(csv)
         });
@@ -818,6 +819,91 @@ public class ScreenshotTests : UiTestBase
         // Assert
         await Assert.That(File.Exists(file)).IsTrue();
     }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task MovingFromAnotherApp_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the moving docs, a made up YNAB export of the months before the bank's history starts
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        DateTime now = NowFor(user);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, now, DbContextFactory);
+        DateOnly start = DateOnly.FromDateTime(now).AddMonths(-8);
+
+        string month = now.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
+        string register = string.Join('\n',
+        [
+            "Account,Flag,Date,Payee,Category Group/Category,Category Group,Category,Memo,Outflow,Inflow,Cleared",
+            YnabLine("Everyday account", start, "Corner Grocer", "Food", "Weekly shop", 46.20m),
+            YnabLine("Everyday account", start.AddDays(1), "Bus Fare", "Getting around", "Buses", 2.80m),
+            YnabLine("Everyday account", start.AddDays(3), "Coffee Shop", "Fun", "Coffees", 3.40m),
+            YnabLine("Old account", start.AddDays(4), "Cinema", "Fun", "Films", 12.50m)
+        ]);
+
+        string plan = string.Join('\n',
+        [
+            "Month,Category Group/Category,Category Group,Category,Assigned,Activity,Available",
+            $"{month},Food: Weekly shop,Food,Weekly shop,£220.00,£0.00,£220.00",
+            $"{month},Fun: Coffees,Fun,Coffees,£25.00,£0.00,£25.00"
+        ]);
+
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/YourData");
+        await WaitUntilInteractiveAsync(page);
+
+        // Act
+        await page.Locator("input[type=file]").First.SetInputFilesAsync(
+        [
+            new FilePayload { Name = "Register.csv", MimeType = "text/csv", Buffer = Encoding.UTF8.GetBytes(register) },
+            new FilePayload { Name = "Plan.csv", MimeType = "text/csv", Buffer = Encoding.UTF8.GetBytes(plan) }
+        ]);
+
+        await page.GetByText("Move from YNAB").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"moving-between-apps-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task MovingToAnotherApp_IsCaptured(ScreenSize screen)
+    {
+        // Arrange
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        IPage page = await OpenAsync(screen, user, false);
+        await GoToAsync(page, "/YourData");
+        await WaitUntilInteractiveAsync(page);
+
+        ILocator section = page.Locator(".ft-section")
+            .Filter(new LocatorFilterOptions { HasText = "Move to another app" });
+
+        // Act
+        await ChooseOptionAsync(page, section, "App", "Actual Budget");
+        await section.GetByText("What goes").WaitForAsync();
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"moving-to-another-app-{screen.Name.ToLowerInvariant()}.png");
+
+        await section.ScreenshotAsync(new LocatorScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    /// <summary>
+    /// A line of the made up YNAB register, spent under a category.
+    /// </summary>
+    private static string YnabLine(string account, DateOnly day, string payee, string group, string category,
+        decimal spent) =>
+        $"{account},,{day:yyyy-MM-dd},{payee},{group}: {category},{group},{category},,£{spent},£0.00,Cleared";
 
     /// <summary>
     /// A line of the made up CSV, its day as the ISO format so nothing has to be guessed.

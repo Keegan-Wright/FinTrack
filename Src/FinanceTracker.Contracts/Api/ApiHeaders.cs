@@ -32,4 +32,10 @@ public static class ApiHeaders
     /// guess.
     /// </summary>
     public const string ImportOptions = "X-FinTrack-Import-Options";
+
+    /// <summary>
+    /// What to bring over from another app's export, <see cref="OtherApps.AppImportOptions"/> as URL encoded JSON.
+    /// Left out to have the server suggest.
+    /// </summary>
+    public const string AppImportOptions = "X-FinTrack-App-Import-Options";
 }

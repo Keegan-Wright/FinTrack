@@ -1,4 +1,5 @@
 using FinanceTracker.Contracts.Imports;
+using FinanceTracker.Contracts.OtherApps;
 
 namespace FinanceTracker.Contracts.Services;
 
@@ -49,6 +50,37 @@ public interface IImportsService
     /// <exception cref="InvalidOperationException">The file can't be imported, or has nothing new in it.</exception>
     Task<ImportResult> ImportAsync(Guid accountId, string fileName, Stream content, ImportOptions? options,
         bool includePossible, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads another app's own export, an <see cref="OtherApp"/>'s zip or CSV, and works out what bringing it over
+    /// would do, without saving anything. Its accounts are matched to the user's by name when
+    /// <paramref name="options"/> doesn't say. Its categories become tags.
+    /// </summary>
+    /// <param name="fileName">What the file is called.</param>
+    /// <param name="content">The file's content.</param>
+    /// <param name="options">What the user chose, null for the suggestions.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>What it holds and what would come over.</returns>
+    /// <exception cref="NotFoundException">The user can't import into one of the accounts chosen.</exception>
+    /// <exception cref="InvalidOperationException">The file is empty, too big, or not an export FinTrack knows.
+    /// </exception>
+    Task<AppImportPreview> PreviewAppImportAsync(string fileName, Stream content, AppImportOptions? options,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Brings another app's export over, as <see cref="PreviewAppImportAsync"/> says it would. Transactions already
+    /// here take its tags, splits and notes unless the user has set their own, and the rest come in as one import an
+    /// account, each undone on its own. Bringing the same export again adds nothing twice.
+    /// </summary>
+    /// <param name="fileName">What the file is called.</param>
+    /// <param name="content">The file's content.</param>
+    /// <param name="options">What the user chose.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>What it did.</returns>
+    /// <exception cref="NotFoundException">The user can't import into one of the accounts chosen.</exception>
+    /// <exception cref="InvalidOperationException">The file can't be read, or there's nothing new in it.</exception>
+    Task<AppImportResult> ImportFromAppAsync(string fileName, Stream content, AppImportOptions options,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// The user's imports into their own accounts and cards, newest first.

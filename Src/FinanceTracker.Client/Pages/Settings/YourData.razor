@@ -1,10 +1,11 @@
 @page "/YourData"
 @* A copy of everything FinTrack holds for the user, to keep or take elsewhere (IExportsService). The statement is a PDF
    of one pay period. The backup is a zip of JSON and a transactions CSV, protected with a password when the user
-   asks. History from a file is brought in at the end (IImportsService), seen before anything's imported, and each
+   asks. Moving everything to or from another app has a section each. History from a file is brought in at the end (IImportsService), seen before anything's imported, and each
    import listed there to undo. *@
 @using FinanceTracker.Client.Components.EmergencyPacks
 @using FinanceTracker.Client.Components.Imports
+@using FinanceTracker.Client.Components.OtherApps
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts
 @using FinanceTracker.Contracts.Api
@@ -155,7 +156,14 @@
         </ChildContent>
     </Section>
 
-    <Section Title="Import transactions" Caption="Bring in history from your bank's or another app's export">
+    <MoveToAppSection/>
+
+    @if (ImportAccounts is not null)
+    {
+        <MoveFromAppSection Accounts="@ImportAccounts" OnBroughtOver="@ReloadImportsAsync"/>
+    }
+
+    <Section Title="Import transactions" Caption="Bring in one account's history from your bank's or another app's file">
         <ChildContent>
             <div class="ft-your-data">
                 <MudText Typo="Typo.body2">
@@ -568,8 +576,8 @@
         }
 
         string changed = past.ChangedCount == 1
-            ? "1 of them has a note, tags, a split or a document you added, which go too."
-            : $"{past.ChangedCount:N0} of them have notes, tags, splits or documents you added, which go too.";
+            ? "1 of them has a note, tags, a split or a document, which go too."
+            : $"{past.ChangedCount:N0} of them have notes, tags, splits or documents, which go too.";
 
         return $"{deleted} {changed}";
     }
