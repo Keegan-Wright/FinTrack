@@ -167,7 +167,7 @@ public class BillRowTests : ComponentTestBase
             .Add(x => x.Today, Today));
 
         // Act
-        cut.FindAll("button").Single(static x => x.TextContent.Trim() == "2 price changes").Click();
+        cut.ClickButton("2 price changes");
 
         // Assert
         List<string> shown = [.. cut.FindAll(".ft-bill__history li").Select(static x => x.TextContent.Trim())];

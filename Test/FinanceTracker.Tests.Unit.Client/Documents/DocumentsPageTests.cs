@@ -160,7 +160,7 @@ public class DocumentsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("KETTLE", StringComparison.Ordinal));
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Documents (1)").ClickAsync(new());
+        await cut.ClickButtonAsync("Documents (1)");
         dialogs.WaitForState(() => dialogs.Markup.Contains("till.jpg", StringComparison.Ordinal));
         await RowMenu.ChooseAsync(dialogs, popovers, "till.jpg", "Mark as warranty");
 

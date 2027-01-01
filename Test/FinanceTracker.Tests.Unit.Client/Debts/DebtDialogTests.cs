@@ -44,7 +44,7 @@ public class DebtDialogTests : ComponentTestBase
         await ChooseAsync("Balance from", "Loan account");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -72,7 +72,7 @@ public class DebtDialogTests : ComponentTestBase
         Field("Monthly payment").Input("250");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -90,7 +90,7 @@ public class DebtDialogTests : ComponentTestBase
         await OpenAsync(debt);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -117,7 +117,7 @@ public class DebtDialogTests : ComponentTestBase
         await ChooseAsync("On the property", "Home");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -139,7 +139,7 @@ public class DebtDialogTests : ComponentTestBase
         await OpenAsync(mortgage);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -165,7 +165,7 @@ public class DebtDialogTests : ComponentTestBase
             .Change(false);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -230,7 +230,4 @@ public class DebtDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

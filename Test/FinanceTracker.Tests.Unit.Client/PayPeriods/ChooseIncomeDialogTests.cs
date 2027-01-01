@@ -23,7 +23,7 @@ public class ChooseIncomeDialogTests : ComponentTestBase
         await OpenAsync(current: _gig);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -39,7 +39,7 @@ public class ChooseIncomeDialogTests : ComponentTestBase
         await ChooseAsync("SIDE GIG");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -81,7 +81,4 @@ public class ChooseIncomeDialogTests : ComponentTestBase
 
         await option.ClickAsync(new MouseEventArgs());
     }
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

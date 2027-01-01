@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using FinanceTracker.Client.Common;
 using FinanceTracker.Contracts.Debts;
@@ -109,7 +108,7 @@ public class DebtDetailsPageTests : ComponentTestBase
         IRenderedComponent<DebtDetailsPage> cut = RenderPage();
 
         // Act
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == "Work it out").ClickAsync(new());
+        await cut.ClickButtonAsync("Work it out");
 
         // Assert
         await Assert.That(cut.Markup)
@@ -134,7 +133,7 @@ public class DebtDetailsPageTests : ComponentTestBase
             .ChangeAsync(new ChangeEventArgs { Value = "500" });
 
         // Act
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == "Work it out").ClickAsync(new());
+        await cut.ClickButtonAsync("Work it out");
 
         // Assert
         await Assert.That(cut.Markup)

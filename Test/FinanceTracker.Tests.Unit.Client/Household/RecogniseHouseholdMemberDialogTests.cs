@@ -43,7 +43,7 @@ public class RecogniseHouseholdMemberDialogTests : ComponentTestBase
         // Arrange
         await OpenAsync(Partner);
         Field("Name").Input("Jane Smith");
-        Button("Add name").Click();
+        _provider.ClickButton("Add name");
 
         // Act
         UpdateHouseholdMemberRecognition? saved = await SaveAsync();
@@ -95,7 +95,7 @@ public class RecogniseHouseholdMemberDialogTests : ComponentTestBase
         Field("Account number").Input("12345678");
 
         // Act
-        Button("OK").Click();
+        _provider.ClickButton("OK");
 
         // Assert
         _provider.WaitForState(() => _provider.Markup.Contains("Sort code must be 6 digits"));
@@ -128,7 +128,7 @@ public class RecogniseHouseholdMemberDialogTests : ComponentTestBase
 
     private async Task<UpdateHouseholdMemberRecognition?> SaveAsync()
     {
-        Button("OK").Click();
+        _provider.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         return result?.Data as UpdateHouseholdMemberRecognition;
@@ -138,7 +138,4 @@ public class RecogniseHouseholdMemberDialogTests : ComponentTestBase
         _provider.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _provider.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

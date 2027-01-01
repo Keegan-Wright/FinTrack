@@ -35,7 +35,7 @@ public class BudgetDialogTests : ComponentTestBase
         Field("Monthly limit").Input("400");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -58,7 +58,7 @@ public class BudgetDialogTests : ComponentTestBase
         Field("Name").Input("Groceries");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -109,7 +109,7 @@ public class BudgetDialogTests : ComponentTestBase
         });
 
         // Act, a dialog that didn't close would leave the result waiting
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -126,7 +126,7 @@ public class BudgetDialogTests : ComponentTestBase
         Field("Monthly limit").Input("1500");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -151,7 +151,7 @@ public class BudgetDialogTests : ComponentTestBase
         await _dialogs.InvokeAsync(() => _dialogs.Find(".ft-budget-form__transfers input[type=checkbox]").Change(true));
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -176,7 +176,7 @@ public class BudgetDialogTests : ComponentTestBase
         });
 
         // Act, a dialog that didn't close would leave the result waiting
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -215,7 +215,7 @@ public class BudgetDialogTests : ComponentTestBase
         await ChooseAsync("Tags", "Shopping");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -235,7 +235,7 @@ public class BudgetDialogTests : ComponentTestBase
         Field("Total").Input("1650");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -281,7 +281,7 @@ public class BudgetDialogTests : ComponentTestBase
         // Act
         await ChooseAsync("Savings goal", choice);
         string markup = _dialogs.Markup;
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -364,7 +364,4 @@ public class BudgetDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

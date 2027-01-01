@@ -40,7 +40,7 @@ public class SuggestionRowTests : ComponentTestBase
             .Add(x => x.OnDecide, (bool value) => chosen = value));
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == button).Click();
+        cut.ClickButton(button);
 
         // Assert
         await Assert.That(chosen).IsEqualTo(isBill);

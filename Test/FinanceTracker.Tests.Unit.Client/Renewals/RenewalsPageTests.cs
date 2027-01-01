@@ -102,13 +102,12 @@ public class RenewalsPageTests : ComponentTestBase
         Render<MudPopoverProvider>();
         IRenderedComponent<RenewalsPage> cut = RenderPage();
 
-        Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add a renewal")
-            .ClickAsync(new());
+        Task adding = cut.ClickButtonAsync("Add a renewal");
 
         Field(dialogs, "Name").Input("Car insurance");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -138,7 +137,7 @@ public class RenewalsPageTests : ComponentTestBase
         Field(dialogs, "Reference").Change("POL-0000");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
         await editing.WaitAsync(TestTimeouts.Wait);
 
         // Assert

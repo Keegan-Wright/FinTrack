@@ -79,12 +79,12 @@ public class EmergencyPackSectionTests : ComponentTestBase
         EmergencyPack pack = new() { Notes = "Kept", Contacts = [new PackContact { Name = "Jane Doe" }] };
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<EmergencyPackSection> cut = RenderSection(pack);
-        Task adding = Button(cut, "Add someone").ClickAsync(new());
+        Task adding = cut.ClickButtonAsync("Add someone");
         Field(dialogs, "Name").Input("Sam Smith");
         Field(dialogs, "Who they are").Change("Executor");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
         await adding.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -107,11 +107,11 @@ public class EmergencyPackSectionTests : ComponentTestBase
         // Arrange
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<EmergencyPackSection> cut = RenderSection(new EmergencyPack());
-        Task adding = Button(cut, "Add someone").ClickAsync(new());
+        Task adding = cut.ClickButtonAsync("Add someone");
         Field(dialogs, "Who they are").Change("Executor");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -157,7 +157,7 @@ public class EmergencyPackSectionTests : ComponentTestBase
         cut.Find("textarea").Change("The will is with the solicitor");
 
         // Act
-        await Button(cut, "Save").ClickAsync(new());
+        await cut.ClickButtonAsync("Save");
 
         // Assert
         await _exportsService.Received(1).SaveEmergencyPackAsync(
@@ -201,7 +201,7 @@ public class EmergencyPackSectionTests : ComponentTestBase
         PasswordField(cut, "Confirm password").Change("Placeholder other password");
 
         // Act
-        await Button(cut, "Download pack").ClickAsync(new());
+        await cut.ClickButtonAsync("Download pack");
 
         // Assert
         await _exportsService.DidNotReceive().WriteEmergencyPackAsync(Arg.Any<ExportEmergencyPack>(),
@@ -224,7 +224,7 @@ public class EmergencyPackSectionTests : ComponentTestBase
         PasswordField(cut, "Confirm password").Change(password);
 
         // Act
-        await Button(cut, "Download pack").ClickAsync(new());
+        await cut.ClickButtonAsync("Download pack");
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
 
         // Assert
@@ -252,7 +252,7 @@ public class EmergencyPackSectionTests : ComponentTestBase
             .QuerySelector("input")!.ChangeAsync(new() { Value = false });
 
         // Act
-        await Button(cut, "Download pack").ClickAsync(new());
+        await cut.ClickButtonAsync("Download pack");
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
 
         // Assert

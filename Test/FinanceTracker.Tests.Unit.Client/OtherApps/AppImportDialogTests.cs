@@ -181,7 +181,7 @@ public class AppImportDialogTests : ComponentTestBase
     }
 
     private Task ButtonAsync(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text).ClickAsync(new());
+        _dialogs.ClickButtonAsync(text);
 
     private async Task ChooseAsync(string label, string choice)
     {

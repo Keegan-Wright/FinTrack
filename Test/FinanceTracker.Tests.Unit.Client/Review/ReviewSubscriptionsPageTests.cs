@@ -43,7 +43,7 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count > 0);
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == "It's a bill").Click();
+        cut.ClickButton("It's a bill");
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 0);
@@ -74,7 +74,7 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count > 0);
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == "It's a bill").Click();
+        cut.ClickButton("It's a bill");
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 0);
@@ -95,7 +95,7 @@ public class ReviewSubscriptionsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count > 0);
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == "Not a bill").Click();
+        cut.ClickButton("Not a bill");
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".ft-suggestion").Count == 0);

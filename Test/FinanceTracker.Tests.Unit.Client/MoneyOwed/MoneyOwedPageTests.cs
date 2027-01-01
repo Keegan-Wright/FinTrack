@@ -70,7 +70,7 @@ public class MoneyOwedPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-owed").Count == 1);
 
         // Act
-        Task tickingOff = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Got it").ClickAsync(new());
+        Task tickingOff = cut.ClickButtonAsync("Got it");
         await RowMenu.ConfirmAsync(dialogs, "OK");
         await tickingOff;
 
@@ -110,7 +110,7 @@ public class MoneyOwedPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("as ALEX JONES", StringComparison.Ordinal));
 
         // Act
-        Task changing = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Change").ClickAsync(new());
+        Task changing = cut.ClickButtonAsync("Change");
 
         IElement select = dialogs.WaitForElements(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == "Came back as");
@@ -144,7 +144,7 @@ public class MoneyOwedPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-owed").Count == 1);
 
         // Act
-        Task removing = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Remove").ClickAsync(new());
+        Task removing = cut.ClickButtonAsync("Remove");
         await RowMenu.ConfirmAsync(dialogs, "Remove");
         await removing;
 
@@ -167,7 +167,7 @@ public class MoneyOwedPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll(".ft-owed").Count == 1);
 
         // Act
-        Task removing = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Remove").ClickAsync(new());
+        Task removing = cut.ClickButtonAsync("Remove");
         await RowMenu.ConfirmAsync(dialogs, "Cancel");
         await removing;
 

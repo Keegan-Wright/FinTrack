@@ -34,7 +34,7 @@ public class AllocationLineDialogTests : ComponentTestBase
         await ChooseAsync("Savings goal", "Holiday");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -59,14 +59,13 @@ public class AllocationLineDialogTests : ComponentTestBase
         Field("Amount").Input("50");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
-        using (Assert.Multiple())
-        {
-            await Assert.That(_dialogs.Markup).Contains("Name where the money goes");
-            await Assert.That(_dialog.Result.IsCompleted).IsFalse();
-        }
+        _dialogs.WaitForState(() => _dialogs.Markup.Contains("Name where the money goes", StringComparison.Ordinal),
+            TestTimeouts.Wait);
+
+        await Assert.That(_dialog.Result.IsCompleted).IsFalse();
     }
 
     [Test]
@@ -83,7 +82,7 @@ public class AllocationLineDialogTests : ComponentTestBase
         await ChooseAsync("Into an asset", "Pension");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -144,7 +143,7 @@ public class AllocationLineDialogTests : ComponentTestBase
         Field("Percentage").Input("50");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -201,7 +200,4 @@ public class AllocationLineDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

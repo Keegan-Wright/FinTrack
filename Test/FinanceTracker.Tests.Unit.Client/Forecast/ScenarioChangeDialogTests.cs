@@ -30,7 +30,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         await ChooseAsync("Bill", "Phone");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -54,7 +54,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         Field("More each month").Input("75");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -81,7 +81,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         Field("For how many months").Input("24");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -107,7 +107,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         Field("Each payment").Input("30");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -129,7 +129,7 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         await ChooseAsync("What if", "A one-off spend");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -196,7 +196,4 @@ public class ScenarioChangeDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

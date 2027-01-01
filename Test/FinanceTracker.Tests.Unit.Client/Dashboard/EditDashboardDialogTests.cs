@@ -142,7 +142,7 @@ public class EditDashboardDialogTests : ComponentTestBase
 
     private async Task<DashboardEdit> SaveAsync()
     {
-        _dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        _dialogs.ClickButton("Save");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         return (DashboardEdit)result!.Data!;

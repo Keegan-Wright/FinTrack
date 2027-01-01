@@ -35,7 +35,7 @@ public class AssetDialogTests : ComponentTestBase
         Field("Value").Input("40000");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -61,7 +61,7 @@ public class AssetDialogTests : ComponentTestBase
         Field("Added each month").Change("350");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -77,7 +77,7 @@ public class AssetDialogTests : ComponentTestBase
         await _dialogs.Find(".mud-switch input").ChangeAsync(new ChangeEventArgs { Value = false });
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -91,7 +91,7 @@ public class AssetDialogTests : ComponentTestBase
         await OpenAsync(null);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -110,7 +110,7 @@ public class AssetDialogTests : ComponentTestBase
 
         // Act
         bool hasValueField = _dialogs.FindAll(".mud-input-control label").Any(x => x.TextContent.Trim() == "Value");
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -136,7 +136,7 @@ public class AssetDialogTests : ComponentTestBase
         await IsaSwitch().ChangeAsync(new ChangeEventArgs { Value = true });
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -155,7 +155,7 @@ public class AssetDialogTests : ComponentTestBase
 
         // Act
         bool offered = _dialogs.Markup.Contains("It's an ISA", StringComparison.Ordinal);
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -202,7 +202,4 @@ public class AssetDialogTests : ComponentTestBase
     private IElement IsaSwitch() =>
         _dialogs.FindAll(".mud-switch").Single(x => x.TextContent.Contains("It's an ISA", StringComparison.Ordinal))
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

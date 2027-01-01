@@ -83,8 +83,7 @@ public class EmailSectionTests : ComponentTestBase
         IRenderedComponent<EmailSection> cut = RenderSection(Create(emailConfirmed: false));
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Send confirmation link")
-            .ClickAsync(new());
+        await cut.ClickButtonAsync("Send confirmation link");
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("on its way", StringComparison.Ordinal));
@@ -106,8 +105,7 @@ public class EmailSectionTests : ComponentTestBase
         IRenderedComponent<EmailSection> cut = RenderSection(Create(emailConfirmed: false));
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Send confirmation link")
-            .ClickAsync(new());
+        await cut.ClickButtonAsync("Send confirmation link");
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Notifications are emailed to", StringComparison.Ordinal));

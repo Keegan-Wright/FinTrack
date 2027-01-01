@@ -93,7 +93,7 @@ public class RuleFormTests : ComponentTestBase
         bool removableAlone = !RemoveConditionButtons(cut).Single().HasAttribute("disabled");
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == "Add condition").Click();
+        cut.ClickButton("Add condition");
 
         // Assert
         using (Assert.Multiple())

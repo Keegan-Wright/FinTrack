@@ -318,7 +318,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         // Act
         dialogs.FindAll("button").Single(static x => x.GetAttribute("aria-label") == "Put the rest in part 2").Click();
         dialogs.WaitForState(() => Remaining(dialogs) == "The parts add up");
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        dialogs.ClickButton("Save");
         await splitting.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -397,7 +397,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         dialogs.WaitForElement("input").Input("Recent");
 
         // Act
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        dialogs.ClickButton("OK");
         await saving.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -425,7 +425,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
         dialogs.WaitForElement("input");
         string offered = dialogs.Find("input").GetAttribute("value") ?? string.Empty;
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        dialogs.ClickButton("OK");
 
         // Assert
         cut.WaitForAssertion(() => _savedViewsService.Received(1).AddSavedViewAsync(
@@ -461,7 +461,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         await ChooseViewAsync(cut, popovers, "Views", "Their bills");
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Their bills").ClickAsync(new());
+        await cut.ClickButtonAsync("Their bills");
 
         List<string> items = popovers.WaitForElements(".mud-popover-open .mud-menu-item")
             .Select(static x => x.TextContent.Trim())
@@ -494,7 +494,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudSnackbarProvider> snackbars = Render<MudSnackbarProvider>();
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select").ClickAsync(new());
+        await cut.ClickButtonAsync("Select");
         cut.WaitForElement("input[aria-label='Select Supermarket']").Change(true);
 
         // Act
@@ -536,11 +536,10 @@ public class YourTransactionsPageTests : ComponentTestBase
 
         await ResizeAsync(cut, Breakpoint.Lg, 1280);
         cut.WaitForElement("[aria-label='Actions for Supermarket']");
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select").ClickAsync(new());
+        await cut.ClickButtonAsync("Select");
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Select all 248 matching")
-            .ClickAsync(new());
+        await cut.ClickButtonAsync("Select all 248 matching");
 
         Task changing = await StartBulkChangeAsync(cut, popovers, "It's a transfer");
         dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "Mark 248").Click();
@@ -576,7 +575,7 @@ public class YourTransactionsPageTests : ComponentTestBase
             .QuerySelector("input")!.Input("30");
 
         // Act
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").Click();
+        dialogs.ClickButton("OK");
         await expecting.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -933,12 +932,11 @@ public class YourTransactionsPageTests : ComponentTestBase
         cut.WaitForState(() =>
             cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
 
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
+        await cut.ClickButtonAsync("Apply");
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Export CSV")
-            .Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Export CSV"));
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
@@ -969,8 +967,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         IRenderedComponent<YourTransactions> cut = await RenderPageAsync();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Export CSV")
-            .Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Export CSV"));
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Couldn't export your transactions, try again"));
@@ -989,7 +986,7 @@ public class YourTransactionsPageTests : ComponentTestBase
         cut.WaitForState(() =>
             cut.Find("input[placeholder='Search descriptions and notes']").GetAttribute("value") == "Super");
 
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Apply").ClickAsync(new());
+        await cut.ClickButtonAsync("Apply");
         cut.WaitForState(() => cut.Markup.Contains("Actions for Supermarket"));
 
         Show(TransactionListTests.Transaction("Supermarket", -100m),
@@ -1053,7 +1050,7 @@ public class YourTransactionsPageTests : ComponentTestBase
     private static async Task<Task> StartViewAsync(IRenderedComponent<YourTransactions> cut,
         IRenderedComponent<MudPopoverProvider> popovers, string label, string item)
     {
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == label).ClickAsync(new());
+        await cut.ClickButtonAsync(label);
 
         return popovers.WaitForElements(".mud-popover-open .mud-menu-item")
             .Single(x => x.TextContent.Trim().StartsWith(item, StringComparison.Ordinal))

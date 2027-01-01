@@ -5,7 +5,6 @@ using FinanceTracker.Contracts.Forecasting;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Contracts.Validation;
 using FluentValidation;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using NSubstitute;
@@ -73,8 +72,7 @@ public class ForecastPageTests : ComponentTestBase
         IRenderedComponent<ForecastPage> cut = RenderPage();
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Show 3 months")
-            .ClickAsync(new MouseEventArgs());
+        await cut.ClickButtonAsync("Show 3 months");
 
         // Assert
         await Assert.That(DayHeadings(cut)).IsEquivalentTo(["Sun 15 Mar", "Mon 16 Mar", "Wed 18 Mar"],
@@ -129,14 +127,12 @@ public class ForecastPageTests : ComponentTestBase
         IRenderedComponent<ForecastPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Change")
-            .Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Change"));
 
         dialogs.WaitForElements(".mud-dialog input").Single().Input("150");
 
         // Found and pressed in one go, as the dialog renders again after the input
-        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .Click());
+        await dialogs.InvokeAsync(() => dialogs.ClickButton("OK"));
 
         cut.WaitForState(() => _forecastService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(IForecastService.ChangeKeepAtLeastAsync)));

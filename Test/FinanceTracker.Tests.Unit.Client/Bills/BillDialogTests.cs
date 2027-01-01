@@ -32,7 +32,7 @@ public class BillDialogTests : ComponentTestBase
         Type("Amount", "30");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -60,7 +60,7 @@ public class BillDialogTests : ComponentTestBase
         Type("Amount", "30");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("Choose when it's next due"));
@@ -127,7 +127,4 @@ public class BillDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }
