@@ -1,0 +1,35 @@
+@* A household's payday as someone else who pays in sees it. Who pays in what, and where it goes. *@
+@using FinanceTracker.Contracts.PaydayAllocations
+
+<Section Title="@($"{Shared.SharedBy}'s household payday")" Caption="@Caption">
+    <div class="ft-stack">
+        <PaydayPeople People="@Shared.Payday.People"/>
+        <PaydayTransfers Payday="@Shared.Payday" AccountName="@Shared.AccountName"/>
+        <div class="ft-list">
+            @foreach (AllocatedPaydayLine line in Shared.Payday.Lines.Where(static x => x.Given > 0))
+            {
+                <div @key="line.LineId" class="ft-list__line">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @(line.Name ?? PaydayAllocationText.UnnamedLine(line.Kind))
+                    </MudText>
+                    <MoneyText Value="@line.Given" Class="mud-text-secondary"/>
+                </div>
+            }
+        </div>
+    </div>
+</Section>
+
+@code {
+
+    /// <summary>
+    /// The payday, as it was last worked out for whoever set it up.
+    /// </summary>
+    [Parameter, EditorRequired] public required SharedPaydayAllocation Shared { get; set; }
+
+    /// <summary>
+    /// The payday and what's paid in, and who can change it.
+    /// </summary>
+    private string Caption =>
+        $"{PaydayAllocationText.Heading(Shared.Payday)}. Only {Shared.SharedBy} can change it";
+
+}

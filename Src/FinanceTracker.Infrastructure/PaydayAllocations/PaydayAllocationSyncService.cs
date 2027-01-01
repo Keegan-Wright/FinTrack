@@ -3,6 +3,7 @@ using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -14,6 +15,7 @@ namespace FinanceTracker.Infrastructure.PaydayAllocations;
 public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncService>, IPaydayAllocationSyncService
 {
     private readonly TimeProvider _timeProvider;
+    private readonly IAccountScope _accountScope;
     private readonly IBudgetsService _budgetsService;
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IDebtsService _debtsService;
@@ -24,6 +26,7 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
     /// <param name="financeTrackerContextFactory">Makes contexts.</param>
     /// <param name="logger">Logs what happens.</param>
     /// <param name="timeProvider">Today.</param>
+    /// <param name="accountScope">Which accounts the user can see.</param>
     /// <param name="budgetsService">The user's budgets.</param>
     /// <param name="savingsGoalsService">The user's savings goals.</param>
     /// <param name="debtsService">The user's debts.</param>
@@ -31,12 +34,13 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
     /// <param name="yearlyCostsService">Gives what to put aside for yearly costs.</param>
     public PaydayAllocationSyncService(ICurrentUser currentUser,
         IDbContextFactory<FinanceTrackerContext> financeTrackerContextFactory,
-        ILogger<PaydayAllocationSyncService> logger, TimeProvider timeProvider, IBudgetsService budgetsService,
-        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService,
-        IYearlyCostsService yearlyCostsService)
+        ILogger<PaydayAllocationSyncService> logger, TimeProvider timeProvider, IAccountScope accountScope,
+        IBudgetsService budgetsService, ISavingsGoalsService savingsGoalsService, IDebtsService debtsService,
+        IBillsService billsService, IYearlyCostsService yearlyCostsService)
         : base(currentUser, financeTrackerContextFactory, logger)
     {
         _timeProvider = timeProvider;
+        _accountScope = accountScope;
         _budgetsService = budgetsService;
         _savingsGoalsService = savingsGoalsService;
         _debtsService = debtsService;
@@ -58,8 +62,8 @@ public class PaydayAllocationSyncService : ServiceBase<PaydayAllocationSyncServi
             return false;
         }
 
-        PaydayAllocationWorkings workings = new(UserId, _timeProvider, _budgetsService, _savingsGoalsService,
-            _debtsService, _billsService, _yearlyCostsService);
+        PaydayAllocationWorkings workings = new(UserId, _timeProvider, _accountScope, _budgetsService,
+            _savingsGoalsService, _debtsService, _billsService, _yearlyCostsService);
 
         await workings.WorkOutAsync(context, allocation, PaydayRecordUse.Track, cancellationToken);
 

@@ -28,6 +28,16 @@ internal static class ForecastPaydaySplit
             yield break;
         }
 
+        if (allocation.Basis == AllocationBasis.HouseholdPay)
+        {
+            foreach (ForecastItem item in payday.Transfers.SelectMany(x => TransferItems(allocation, x, paydays, today)))
+            {
+                yield return item;
+            }
+
+            yield break;
+        }
+
         Dictionary<Guid, PaydayAllocationLine> lines = allocation.Lines.ToDictionary(static x => x.Id);
 
         foreach (AllocatedPaydayLine line in payday.Lines.Where(static x =>
@@ -55,6 +65,63 @@ internal static class ForecastPaydaySplit
             }
         }
     }
+
+    /// <summary>
+    /// One transfer of the household's pay, what's still to move of it today and all of it on every payday ahead.
+    /// </summary>
+    /// <param name="allocation">The user's allocation.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="paydays">The paydays ahead.</param>
+    /// <param name="today">Today where the user is.</param>
+    private static IEnumerable<ForecastItem> TransferItems(YourPaydayAllocation allocation, PaydayTransfer transfer,
+        IReadOnlyList<DateOnly> paydays, DateOnly today)
+    {
+        decimal stillToMove = transfer.Amount - transfer.Moved;
+
+        if (transfer.Progress == AllocationLineProgress.Waiting && stillToMove > 0)
+        {
+            yield return TransferItem(allocation, transfer, stillToMove, today);
+        }
+
+        foreach (DateOnly next in paydays)
+        {
+            yield return TransferItem(allocation, transfer, transfer.Amount, next);
+        }
+    }
+
+    /// <summary>
+    /// A transfer on a day. Only the user's own pay is forecast, so someone else paying in is new money into the shared
+    /// account rather than a move from theirs, which would look as if it were running out.
+    /// </summary>
+    /// <param name="allocation">The user's allocation.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="amount">How much moves.</param>
+    /// <param name="on">The day.</param>
+    private static ForecastItem TransferItem(YourPaydayAllocation allocation, PaydayTransfer transfer, decimal amount,
+        DateOnly on)
+    {
+        if (transfer.Kind != PaydayTransferKind.PayIn)
+        {
+            return new ForecastItem(on, allocation.AccountId, -amount, transfer.ToAccountName ?? NameOf(transfer),
+                ForecastItemKind.PaydaySplit, transfer.ToAccountId);
+        }
+
+        string name = $"{transfer.PersonName} paying in";
+        bool isYou = allocation.Payday!.People.Exists(x => x.IsYou && x.MemberId == transfer.Id);
+
+        if (isYou && transfer.FromAccountId is { } from)
+        {
+            return new ForecastItem(on, from, -amount, name, ForecastItemKind.PaydaySplit, allocation.AccountId);
+        }
+
+        return new ForecastItem(on, allocation.AccountId, amount, name, ForecastItemKind.PaydaySplit);
+    }
+
+    /// <summary>
+    /// What a transfer off FinTrack is called, the line it's for.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    private static string NameOf(PaydayTransfer transfer) => transfer.For.FirstOrDefault()?.Name ?? "Payday";
 
     /// <summary>
     /// What a line is called, as the payday allocation page shows it.
