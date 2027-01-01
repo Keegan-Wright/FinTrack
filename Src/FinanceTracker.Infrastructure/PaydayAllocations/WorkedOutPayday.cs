@@ -12,10 +12,12 @@ namespace FinanceTracker.Infrastructure.PaydayAllocations;
 /// <param name="MoneyOut">What left the account during the period.</param>
 /// <param name="Result">The lines worked out.</param>
 /// <param name="Month">The payday's record, null for a suggestion.</param>
+/// <param name="Household">The household's pay shared out, null for any other basis.</param>
 internal sealed record WorkedOutPayday(
     PayPeriod Period,
     PaydayAmount Amount,
     AllocationTargets Targets,
     IReadOnlyList<AllocationMoneyOut> MoneyOut,
     AllocationResult Result,
-    PaydayAllocationMonth? Month);
+    PaydayAllocationMonth? Month,
+    WorkedOutHousehold? Household = null);

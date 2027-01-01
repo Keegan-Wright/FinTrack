@@ -29,21 +29,21 @@ public class PaydayAllocationPageTests : ComponentTestBase
         Services.AddSingleton(_paydayAllocationService);
 
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
 
         _paydayAllocationService.GetChoicesAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.Choices());
+            .Returns(YourPaydayAllocationsTests.Choices());
 
         _paydayAllocationService.SaveAllocationAsync(Arg.Any<SavePaydayAllocation>(), Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
 
         _paydayAllocationService.TickLineAsync(Arg.Any<Guid>(), Arg.Any<TickPaydayLine>(),
                 Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
 
         _paydayAllocationService.ChangeLineAmountAsync(Arg.Any<Guid>(), Arg.Any<ChangePaydayLineAmount>(),
                 Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
     }
 
     [Test]
@@ -70,7 +70,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         await cut.InvokeAsync(() => cut.Find(".ft-allocation-line__tick input[type=checkbox]").Change(true));
 
         // Assert
-        await _paydayAllocationService.Received(1).TickLineAsync(YourPaydayAllocations.RestLineId,
+        await _paydayAllocationService.Received(1).TickLineAsync(YourPaydayAllocationsTests.RestLineId,
             Arg.Is<TickPaydayLine>(static x => x.IsDone), Arg.Any<CancellationToken>());
     }
 
@@ -79,7 +79,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
         AllocatedPaydayLine rest = allocation.Payday!.Lines[2];
 
         allocation.Payday.Lines[2] = new AllocatedPaydayLine
@@ -106,6 +106,148 @@ public class PaydayAllocationPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_Household_SaysWhoPaysInAndWhereItGoes()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.Household());
+
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert, ticked by transfer rather than by line
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("Paid £3,000.00, keeps £550.00");
+            await Assert.That(cut.Markup).Contains("£50.00 more than they keep");
+            await Assert.That(cut.Markup).Contains("3 transfers to make");
+            await Assert.That(cut.Markup).Contains("On to Example Bank");
+            await Assert.That(cut.Markup).Contains("£500.00 moved so far");
+            await Assert.That(cut.Markup).Contains("Stays in Joint");
+            await Assert.That(cut.Find(".ft-allocation-line").TextContent).Contains("To the accounts they're paid from");
+            await Assert.That(cut.FindAll(".ft-allocation-line__tick")).IsEmpty();
+        }
+    }
+
+    [Test]
+    public async Task Render_MovingTheRestOn_SaysWhichAccountEachGroupLeaves()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.HouseholdMovingOn());
+
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert
+        List<string> staying = cut.FindAll(".ft-payday-transfers__stays")
+            .Select(static x => x.TextContent.Trim()).ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("From Joint to Spending");
+            await Assert.That(cut.Markup).Contains("From Spending to Example Bank");
+            await Assert.That(staying.Count).IsEqualTo(2);
+            await Assert.That(staying[0]).Contains("£1,000.00");
+            await Assert.That(staying[1]).Contains("£3,050.00");
+            await Assert.That(cut.FindAll(".ft-allocation-line")[1].TextContent).Contains("Stays in Spending");
+        }
+    }
+
+    [Test]
+    public async Task OwnBills_Opened_ListsEachWithTheAccountNamed()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.Household());
+
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+        bool listedBefore = cut.Markup.Contains("Phone", StringComparison.Ordinal);
+
+        // Act
+        await cut.InvokeAsync(() =>
+            cut.FindAll("button").Single(static x => x.TextContent.Trim() == "2 bills").Click());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(listedBefore).IsFalse();
+            await Assert.That(cut.Markup).Contains("£600.00 of bills due from Current");
+            await Assert.That(cut.Find(".ft-payday-person__bills").TextContent).Contains("Phone, due 3 Nov");
+            await Assert.That(cut.FindAll(".ft-payday-person__bills li")).Count().IsEqualTo(2);
+        }
+    }
+
+    [Test]
+    public async Task TickTransfer_SendsItDone()
+    {
+        // Arrange
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.Household());
+
+        _paydayAllocationService.TickTransferAsync(Arg.Any<Guid>(), Arg.Any<TickPaydayLine>(),
+            Arg.Any<CancellationToken>()).Returns(YourPaydayAllocationsTests.Household());
+
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("input[aria-label='Holiday saver, money moved']").Change(true));
+
+        // Assert
+        await _paydayAllocationService.Received(1).TickTransferAsync(YourPaydayAllocationsTests.SaverId,
+            Arg.Is<TickPaydayLine>(static x => x.IsDone), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task MoveLine_Household_KeepsWhoPaysInAndHowItsShared()
+    {
+        // Arrange
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.Household());
+
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Act
+        await cut.InvokeAsync(() => cut.Find("button[aria-label='Move Food up']").Click());
+
+        // Assert
+        await _paydayAllocationService.Received(1).SaveAllocationAsync(
+            Arg.Is<SavePaydayAllocation>(static x => x.Basis == AllocationBasis.HouseholdPay &&
+                                                     x.Sharing == PotSharing.KeepSome && x.Payers.Count == 2 &&
+                                                     x.IsShownToPayers), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Render_SharedWithYou_ShowsItWithNothingToTick()
+    {
+        // Arrange
+        _paydayAllocationService.GetSharedWithYouAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            new SharedPaydayAllocation
+            {
+                SharedBy = "Alex", AccountName = "Joint", Payday = YourPaydayAllocationsTests.Household().Payday!
+            }
+        ]);
+
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("household payday");
+            await Assert.That(cut.Markup).Contains("Only Alex can change it");
+            await Assert.That(cut.FindAll(".ft-payday-transfers__tick")).IsEmpty();
+        }
+    }
+
+    [Test]
     public async Task ChangeThisPaydaysAmount_SendsItForThatLine()
     {
         // Arrange
@@ -123,7 +265,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         await changing;
 
         // Assert
-        await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocations.FoodLineId,
+        await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocationsTests.FoodLineId,
             Arg.Is<ChangePaydayLineAmount>(static x => x.Amount == 250m), Arg.Any<CancellationToken>());
     }
 
@@ -131,7 +273,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     public async Task UseTheLinesOwnAmount_OnlyOfferedOnceChanged_ClearsIt()
     {
         // Arrange
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
         AllocatedPaydayLine food = allocation.Payday!.Lines[1];
 
         allocation.Payday.Lines[1] = new AllocatedPaydayLine
@@ -160,7 +302,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
             await Assert.That(amounts[0]).DoesNotContain("this payday");
             await Assert.That(amounts[1]).Contains("this payday");
 
-            await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocations.FoodLineId,
+            await _paydayAllocationService.Received(1).ChangeLineAmountAsync(YourPaydayAllocationsTests.FoodLineId,
                 Arg.Is<ChangePaydayLineAmount>(static x => x.Amount == null), Arg.Any<CancellationToken>());
         }
     }
@@ -207,11 +349,11 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Assert
         await _paydayAllocationService.Received(1).SaveAllocationAsync(
             Arg.Is<SavePaydayAllocation>(x =>
-                x.AccountId == YourPaydayAllocations.AccountId &&
+                x.AccountId == YourPaydayAllocationsTests.AccountId &&
                 x.Lines.Select(static line => line.Id).SequenceEqual(new[]
                 {
-                    YourPaydayAllocations.FoodLineId, YourPaydayAllocations.BillsLineId,
-                    YourPaydayAllocations.RestLineId
+                    YourPaydayAllocationsTests.FoodLineId, YourPaydayAllocationsTests.BillsLineId,
+                    YourPaydayAllocationsTests.RestLineId
                 })),
             Arg.Any<CancellationToken>());
     }
@@ -231,7 +373,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
 
         // Assert
         await _paydayAllocationService.Received(1).SaveAllocationAsync(
-            Arg.Is<SavePaydayAllocation>(x => x.Lines.All(static line => line.Id != YourPaydayAllocations.FoodLineId) &&
+            Arg.Is<SavePaydayAllocation>(x => x.Lines.All(static line => line.Id != YourPaydayAllocationsTests.FoodLineId) &&
                                               x.Lines.Count == 2),
             Arg.Any<CancellationToken>());
     }
@@ -272,7 +414,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     public async Task AddLine_NothingTakingWhatsLeft_OffersIt()
     {
         // Arrange
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
         allocation.Lines.RemoveAt(2);
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -312,7 +454,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     {
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.Suggested());
+            .Returns(YourPaydayAllocationsTests.Suggested());
 
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
@@ -327,7 +469,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
 
             await _paydayAllocationService.Received(1).SaveAllocationAsync(
                 Arg.Is<SavePaydayAllocation>(x =>
-                    x.AccountId == YourPaydayAllocations.AccountId && x.Basis == AllocationBasis.Pay &&
+                    x.AccountId == YourPaydayAllocationsTests.AccountId && x.Basis == AllocationBasis.Pay &&
                     x.Lines.Count == 3),
                 Arg.Any<CancellationToken>());
         }
@@ -338,7 +480,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     {
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.Suggested());
+            .Returns(YourPaydayAllocationsTests.Suggested());
 
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         IRenderedComponent<MudPopoverProvider> popovers = Render<MudPopoverProvider>();
@@ -360,8 +502,8 @@ public class PaydayAllocationPageTests : ComponentTestBase
         // Assert
         await _paydayAllocationService.Received(1).SaveAllocationAsync(
             Arg.Is<SavePaydayAllocation>(x =>
-                x.AccountId == YourPaydayAllocations.SaverId && x.Basis == AllocationBasis.MovedIn &&
-                x.FromAccountId == YourPaydayAllocations.AccountId && x.Lines.Count == 3),
+                x.AccountId == YourPaydayAllocationsTests.SaverId && x.Basis == AllocationBasis.MovedIn &&
+                x.FromAccountId == YourPaydayAllocationsTests.AccountId && x.Lines.Count == 3),
             Arg.Any<CancellationToken>());
     }
 
@@ -372,7 +514,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(new YourPaydayAllocation
         {
             Lines = [new PaydayAllocationLine { Kind = AllocationLineKind.Budget,
-                TargetId = YourPaydayAllocations.FoodId }]
+                TargetId = YourPaydayAllocationsTests.FoodId }]
         });
 
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
@@ -399,8 +541,8 @@ public class PaydayAllocationPageTests : ComponentTestBase
 
             await _paydayAllocationService.Received(1).SaveAllocationAsync(
                 Arg.Is<SavePaydayAllocation>(x =>
-                    x.AccountId == YourPaydayAllocations.AccountId &&
-                    x.Lines.Single().TargetId == YourPaydayAllocations.FoodId),
+                    x.AccountId == YourPaydayAllocationsTests.AccountId &&
+                    x.Lines.Single().TargetId == YourPaydayAllocationsTests.FoodId),
                 Arg.Any<CancellationToken>());
         }
     }
@@ -410,7 +552,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
     {
         // Arrange
         using CultureScope culture = new();
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
         AllocatedPayday payday = allocation.Payday!;
         AllocatedPaydayLine food = payday.Lines[1];
 
@@ -445,11 +587,11 @@ public class PaydayAllocationPageTests : ComponentTestBase
     public async Task Render_LineForSomethingGone_SaysToChangeIt()
     {
         // Arrange
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
 
         allocation.Payday!.Lines[1] = new AllocatedPaydayLine
         {
-            LineId = YourPaydayAllocations.FoodLineId, Kind = AllocationLineKind.Budget, IsMissing = true
+            LineId = YourPaydayAllocationsTests.FoodLineId, Kind = AllocationLineKind.Budget, IsMissing = true
         };
 
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
@@ -489,7 +631,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.Suggested());
+            .Returns(YourPaydayAllocationsTests.Suggested());
 
         // Act
         await cut.Find("button[aria-label='More actions']").ClickAsync(new MouseEventArgs());

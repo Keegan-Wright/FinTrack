@@ -58,4 +58,14 @@ public sealed record PaydayAllocationSummary(bool IsSetUp, List<PaydayLineFound>
     /// Whether every line is done for this payday.
     /// </summary>
     public bool? IsDone { get; init; }
+
+    /// <summary>
+    /// What each person pays into the shared account, null unless it's the household's pay.
+    /// </summary>
+    public List<string>? PayingIn { get; init; }
+
+    /// <summary>
+    /// The transfers still to make, null unless it's the household's pay.
+    /// </summary>
+    public List<string>? TransfersToMake { get; init; }
 }

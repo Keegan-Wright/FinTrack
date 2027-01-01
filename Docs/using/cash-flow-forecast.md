@@ -99,7 +99,7 @@ over its own days, and you're notified once. It's "A budget on pace to go over" 
 | Standing orders and direct debits | The same, for any your bank lists that isn't a bill yet. |
 | Budgets | What's left of each spread evenly over the rest of its month. An overspent budget adds nothing. |
 | One-off budgets | What's left of each [trip or project](budgets.md#trips-and-projects) spread evenly over its days still to come. This is on top of your monthly budgets. |
-| Payday allocation | Each line moving money to another account, or somewhere FinTrack doesn't see, on each payday. This payday's lines that haven't moved yet go today. |
+| Payday allocation | Each line moving money to another account, or somewhere FinTrack doesn't see, on each payday. This payday's lines that haven't moved yet go today. For your household's pay, it's each transfer, and what the others pay in counts as money in. |
 
 A bill whose last payment was a move to another of your accounts, such as paying off your card, is forecast as a move.
 Your card's balance goes up by the same amount, so the total isn't cut twice.

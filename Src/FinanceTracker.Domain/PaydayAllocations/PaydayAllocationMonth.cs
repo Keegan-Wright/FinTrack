@@ -10,6 +10,8 @@ namespace FinanceTracker.Domain.PaydayAllocations;
 public sealed class PaydayAllocationMonth : AggregateRoot
 {
     private readonly List<AllocationMonthLine> _lines = [];
+    private readonly List<AllocationMonthPerson> _people = [];
+    private readonly List<AllocationMonthTransfer> _transfers = [];
 
     /// <summary>
     /// Only for EF Core.
@@ -63,9 +65,19 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     public IReadOnlyList<AllocationMonthLine> Lines => _lines.AsReadOnly();
 
     /// <summary>
-    /// Whether every line is done, seen, ticked off or with nothing to move.
+    /// Who pays into the shared account, for a household's pay, otherwise empty.
     /// </summary>
-    public bool IsDone => _lines.All(static x => x.IsDone);
+    public IReadOnlyList<AllocationMonthPerson> People => _people.AsReadOnly();
+
+    /// <summary>
+    /// The transfers to make for a household's pay, otherwise empty. The lines are done when theirs are.
+    /// </summary>
+    public IReadOnlyList<AllocationMonthTransfer> Transfers => _transfers.AsReadOnly();
+
+    /// <summary>
+    /// Whether every line and transfer is done, seen, ticked off or with nothing to move.
+    /// </summary>
+    public bool IsDone => _lines.All(static x => x.IsDone) && _transfers.All(static x => x.IsDone);
 
     /// <summary>
     /// The <see cref="Key"/> of the payday starting on <paramref name="payDay"/>.
@@ -92,14 +104,78 @@ public sealed class PaydayAllocationMonth : AggregateRoot
         ArgumentNullException.ThrowIfNull(result);
 
         List<AllocationMonthLine> refreshed = [.. result.Lines.Select(Refreshed)];
-        bool changed = Amount != result.Amount || IsExpected != isExpected || !refreshed.SequenceEqual(_lines);
 
-        Amount = result.Amount;
-        IsExpected = isExpected;
-        _lines.Clear();
-        _lines.AddRange(refreshed);
+        return Replace(result.Amount, isExpected, refreshed, [], []);
+    }
 
-        return changed;
+    /// <summary>
+    /// Takes in a household's pay as it's now worked out. Each transfer is done once the money seen moving adds up to
+    /// it, or when it's ticked off by hand, and each line once every transfer it's part of is.
+    /// </summary>
+    /// <param name="pot">The household's pay shared out.</param>
+    /// <param name="moneyIn">What arrived in the shared account during the pay period.</param>
+    /// <param name="moneyOut">What left it.</param>
+    /// <returns>Whether anything changed.</returns>
+    public bool Refresh(HouseholdPot pot, IEnumerable<AllocationMoneyIn> moneyIn,
+        IEnumerable<AllocationMoneyOut> moneyOut)
+    {
+        ArgumentNullException.ThrowIfNull(pot);
+
+        HouseholdMoneySeen seen = new(moneyIn, moneyOut);
+
+        List<AllocationMonthTransfer> transfers = [.. pot.Transfers.Select(x => Refreshed(x, seen))];
+
+        List<AllocationMonthLine> lines =
+        [
+            .. pot.Result.Lines.Select(line => FromTransfers(Fresh(line),
+                [.. transfers.Where((_, index) => IsFor(pot.Transfers[index], line.Line.Id))]))
+        ];
+
+        List<AllocationMonthPerson> people =
+        [
+            .. pot.Shares.Select(static x => new AllocationMonthPerson(x.Earner.Payer.MemberId, x.Earner.Name,
+                x.Earner.Income, x.Earner.IsExpected, x.PaysIn))
+        ];
+
+        return Replace(pot.Result.Amount, pot.IsExpected, lines, people, transfers);
+    }
+
+    /// <summary>
+    /// Ticks a transfer off by hand, or unticks it so it's no longer ticked off by what's seen. Its lines follow the
+    /// next time the payday is worked out.
+    /// </summary>
+    /// <param name="transferId">The transfer.</param>
+    /// <param name="isDone">Whether it's done.</param>
+    /// <param name="on">Today.</param>
+    /// <exception cref="DomainRuleException">There's no such transfer.</exception>
+    public void TickTransfer(Guid transferId, bool isDone, DateOnly on)
+    {
+        int index = _transfers.FindIndex(x => x.Id == transferId);
+
+        if (index < 0)
+        {
+            throw new DomainRuleException("This payday has no such transfer");
+        }
+
+        AllocationMonthTransfer transfer = _transfers[index];
+
+        if (!isDone)
+        {
+            _transfers[index] = transfer with
+            {
+                Progress = AllocationLineProgress.Waiting, TransactionId = null, DoneOn = null, KeptOpen = true
+            };
+
+            return;
+        }
+
+        if (!transfer.IsDone)
+        {
+            _transfers[index] = transfer with
+            {
+                Progress = AllocationLineProgress.ByHand, DoneOn = on, KeptOpen = false
+            };
+        }
     }
 
     /// <summary>
@@ -240,7 +316,133 @@ public sealed class PaydayAllocationMonth : AggregateRoot
             }
         }
 
+        for (int i = 0; i < _transfers.Count; i++)
+        {
+            AllocationMonthTransfer movedTransfer = Moved(_transfers[i], mergedAccountId, intoAccountId);
+            moved |= movedTransfer != _transfers[i];
+            _transfers[i] = movedTransfer;
+        }
+
         return moved;
+    }
+
+    /// <summary>
+    /// <paramref name="transfer"/> using <paramref name="intoAccountId"/> wherever it used
+    /// <paramref name="mergedAccountId"/>, which is also what identifies one going to it.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="mergedAccountId">The account going away.</param>
+    /// <param name="intoAccountId">The account taking its place.</param>
+    private static AllocationMonthTransfer Moved(AllocationMonthTransfer transfer, Guid mergedAccountId,
+        Guid intoAccountId)
+    {
+        AllocationMonthTransfer moved = transfer;
+
+        if (moved.FromAccountId == mergedAccountId)
+        {
+            moved = moved with { FromAccountId = intoAccountId };
+        }
+
+        if (moved.ToAccountId == mergedAccountId)
+        {
+            moved = moved with { ToAccountId = intoAccountId };
+        }
+
+        if (moved.Id == mergedAccountId)
+        {
+            moved = moved with { Id = intoAccountId };
+        }
+
+        return moved;
+    }
+
+    /// <summary>
+    /// Puts what was worked out in place of what's here.
+    /// </summary>
+    /// <param name="amount">What's shared out.</param>
+    /// <param name="isExpected">Whether it's still expected.</param>
+    /// <param name="lines">The lines.</param>
+    /// <param name="people">Who pays in.</param>
+    /// <param name="transfers">The transfers.</param>
+    /// <returns>Whether anything changed.</returns>
+    private bool Replace(decimal amount, bool isExpected, List<AllocationMonthLine> lines,
+        List<AllocationMonthPerson> people, List<AllocationMonthTransfer> transfers)
+    {
+        bool changed = Amount != amount || IsExpected != isExpected || !lines.SequenceEqual(_lines) ||
+                       !people.SequenceEqual(_people) || !transfers.SequenceEqual(_transfers);
+
+        Amount = amount;
+        IsExpected = isExpected;
+
+        _lines.Clear();
+        _lines.AddRange(lines);
+        _people.Clear();
+        _people.AddRange(people);
+        _transfers.Clear();
+        _transfers.AddRange(transfers);
+
+        return changed;
+    }
+
+    /// <summary>
+    /// A transfer as now worked out, with the money seen moving for it, keeping what the user ticked by hand.
+    /// </summary>
+    /// <param name="transfer">The transfer worked out.</param>
+    /// <param name="seen">The money seen, which this takes its own from.</param>
+    private AllocationMonthTransfer Refreshed(AllocationTransfer transfer, HouseholdMoneySeen seen)
+    {
+        AllocationMonthTransfer? before = _transfers.Find(x => x.Id == transfer.Id && x.Kind == transfer.Kind);
+        HouseholdMoneyTaken taken = seen.TakeFor(transfer);
+
+        AllocationMonthTransfer fresh = new(transfer.Id, transfer.Kind, transfer.FromAccountId, transfer.ToAccountId,
+            transfer.Amount, taken.Amount, AllocationLineProgress.Waiting, TransactionId: null, DoneOn: null,
+            before?.KeptOpen ?? false);
+
+        if (before is { Progress: AllocationLineProgress.ByHand })
+        {
+            return fresh with { Progress = AllocationLineProgress.ByHand, DoneOn = before.DoneOn };
+        }
+
+        if (fresh.KeptOpen || taken.Amount < transfer.Amount)
+        {
+            return fresh;
+        }
+
+        return fresh with
+        {
+            Progress = AllocationLineProgress.Seen, TransactionId = taken.LastTransactionId, DoneOn = taken.LastOn
+        };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="transfer"/> moves some of a line's money.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="lineId">The line.</param>
+    private static bool IsFor(AllocationTransfer transfer, Guid lineId) =>
+        transfer.Parts.Any(x => x.LineId == lineId);
+
+    /// <summary>
+    /// A line as far along as the transfers that move its money.
+    /// </summary>
+    /// <param name="line">The line, waiting.</param>
+    /// <param name="transfers">The transfers moving its money, empty when it stays in the shared account.</param>
+    private static AllocationMonthLine FromTransfers(AllocationMonthLine line,
+        List<AllocationMonthTransfer> transfers)
+    {
+        if (transfers.Count == 0)
+        {
+            return line with { Progress = AllocationLineProgress.NothingToMove };
+        }
+
+        if (transfers.Exists(static x => !x.IsDone))
+        {
+            return line;
+        }
+
+        AllocationMonthTransfer last = transfers.MaxBy(static x => x.DoneOn)!;
+
+        return line with { Progress = last.Progress, TransactionId = last.TransactionId, DoneOn = last.DoneOn };
     }
 
     /// <summary>
@@ -251,10 +453,7 @@ public sealed class PaydayAllocationMonth : AggregateRoot
     {
         AllocationLine line = allocated.Line;
         AllocationMonthLine? before = _lines.Find(x => x.LineId == line.Id);
-
-        AllocationMonthLine fresh = new(line.Id, line.Kind, allocated.Name, line.Destination,
-            line.DestinationAccountId, allocated.Given, before?.AmountThisMonth, AllocationLineProgress.Waiting,
-            TransactionId: null, DoneOn: null, KeptOpen: false, AssetOf(line));
+        AllocationMonthLine fresh = Fresh(allocated);
 
         if (line.Destination == AllocationDestination.StaysInAccount || allocated.Given == 0)
         {
@@ -278,6 +477,20 @@ public sealed class PaydayAllocationMonth : AggregateRoot
         }
 
         return fresh with { KeptOpen = before.KeptOpen };
+    }
+
+    /// <summary>
+    /// A line as now worked out and still waiting, keeping only an amount set for this payday.
+    /// </summary>
+    /// <param name="allocated">The line worked out.</param>
+    private AllocationMonthLine Fresh(AllocatedLine allocated)
+    {
+        AllocationLine line = allocated.Line;
+        decimal? amountThisMonth = _lines.Find(x => x.LineId == line.Id)?.AmountThisMonth;
+
+        return new AllocationMonthLine(line.Id, line.Kind, allocated.Name, line.Destination,
+            line.DestinationAccountId, allocated.Given, amountThisMonth, AllocationLineProgress.Waiting,
+            TransactionId: null, DoneOn: null, KeptOpen: false, AssetOf(line));
     }
 
     /// <summary>

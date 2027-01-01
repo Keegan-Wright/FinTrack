@@ -105,6 +105,34 @@ public class PaySyncServiceTests : InfrastructureTestBase
         await Assert.That(self.MonthlyIncome).IsEqualTo((decimal)expected);
     }
 
+    [Test]
+    public async Task SyncAsync_PaidWeeksEarly_StartsThePeriodOnTheDayItWasDue()
+    {
+        // Arrange, due on 31 Dec and paid on the 10th
+        await SeedAsync()
+            .Do(s => s.TransactionScenario.WithTransaction("september", "main", Paid("ACME LTD", 2400m, 9, 30)))
+            .Do(s => s.TransactionScenario.WithTransaction("october", "main", Paid("ACME LTD", 2400m, 10, 30)))
+            .Do(s => s.TransactionScenario.WithTransaction("november", "main", Paid("ACME LTD", 2400m, 11, 30)))
+            .Do(s => s.TransactionScenario.WithTransaction("december", "main", Paid("ACME LTD", 2500m, 12, 10)));
+
+        await BuildSubject(new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc)).SyncAsync(CancellationToken);
+
+        // Act
+        await BuildSubject(new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc)).SyncAsync(CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        PaySchedule schedule = await context.PaySchedules.SingleAsync(CancellationToken);
+        DateOnly today = new(2027, 1, 1);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(schedule.PayDays).Contains(new DateOnly(2026, 12, 10));
+            await Assert.That(schedule.Amount).IsEqualTo(2500m);
+            await Assert.That(schedule.Calendar(today).Containing(today).Start).IsEqualTo(new DateOnly(2026, 12, 31));
+        }
+    }
+
     private Task<TestingScenario> SeedAsync() =>
         Scenario.Do(s => s.UserScenario.WithUser(Username))
             .Do(s => s.BankConnectionScenario.WithConnection("bank", Username))
@@ -114,7 +142,9 @@ public class PaySyncServiceTests : InfrastructureTestBase
         new(Guid.NewGuid().ToString(), description, TransactionType.Credit, "CREDIT", amount, "GBP",
             new DateTime(2026, month, day, 9, 0, 0, DateTimeKind.Utc), false, [], TransactionMetadata.None, false);
 
-    private PaySyncService BuildSubject() =>
+    private PaySyncService BuildSubject() => BuildSubject(Now);
+
+    private PaySyncService BuildSubject(DateTime now) =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<PaySyncService>.Instance,
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(now));
 }

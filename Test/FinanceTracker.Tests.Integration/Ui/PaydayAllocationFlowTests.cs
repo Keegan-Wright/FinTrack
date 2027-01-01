@@ -1,3 +1,4 @@
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.OpenBanking.Accounts;
@@ -104,6 +105,58 @@ public class PaydayAllocationFlowTests : UiTestBase
 
         using (Assert.Multiple())
         {
+            await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
+            await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
+            await Assert.That(BrowserErrors).IsEmpty();
+        }
+    }
+
+    [Test]
+    [MethodDataSource(typeof(ScreenSize), nameof(ScreenSize.All))]
+    public async Task HouseholdPay_SetUpThenTickedOff_SaysWhereItNeedsToGo(ScreenSize screen)
+    {
+        // Arrange, £1,000 shared out already, £200 of it to the saver and £650 rent
+        SignedInUser user = await RegisterUserAsync(firstName: "Alex", lastName: "Example");
+        await SeedAccountsAsync(user);
+        IHouseholdMemberService household = ApiFor(user).Get<IHouseholdMemberService>();
+
+        await household.UpdateOwnIncomeAsync(new UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 3000m },
+            CancellationToken);
+
+        await household.AddHouseholdMemberAsync(
+            new AddHouseholdMember { FirstName = "Sam", LastName = "Example", MonthlyIncome = 2000m },
+            CancellationToken);
+
+        await SetUpAsync(user);
+        IPage page = await OpenAsync(screen, user);
+        await GoToAsync(page, "/PaydayAllocation");
+
+        // Act, both are paid into accounts FinTrack doesn't see
+        await Button(page, "Where it comes from").ClickAsync();
+        ILocator dialog = Dialog(page);
+        await Assertions.Expect(dialog).ToBeVisibleAsync();
+        await ChooseOptionAsync(page, dialog, "What's shared out", "My household's pay");
+        await dialog.GetByLabel("Alex Example keeps").FillAsync("550");
+        List<string> sourceProblems = await AccessibilityProblemsAsync(page);
+        List<string> sourceTooWide = await WhatScrollsSidewaysAsync(page);
+        await Button(page, "OK").ClickAsync();
+        await Assertions.Expect(dialog).ToBeHiddenAsync();
+
+        await Assertions.Expect(page.GetByText("4 transfers to make")).ToBeVisibleAsync();
+        await page.GetByLabel("Alex Example pays in, money moved").CheckAsync();
+        await Assertions.Expect(page.GetByText("3 transfers to make")).ToBeVisibleAsync();
+        await page.GetByLabel("Saver, money moved").CheckAsync();
+
+        // Assert
+        await Assertions.Expect(page.GetByText("2 transfers to make")).ToBeVisibleAsync();
+
+        await Assertions.Expect(page.GetByText($"Stays in {Everyday}", new PageGetByTextOptions { Exact = true }))
+            .ToBeVisibleAsync();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(sourceProblems).IsEmpty();
+            await Assert.That(sourceTooWide).IsEmpty();
             await Assert.That(await AccessibilityProblemsAsync(page)).IsEmpty();
             await Assert.That(await WhatScrollsSidewaysAsync(page)).IsEmpty();
             await Assert.That(BrowserErrors).IsEmpty();

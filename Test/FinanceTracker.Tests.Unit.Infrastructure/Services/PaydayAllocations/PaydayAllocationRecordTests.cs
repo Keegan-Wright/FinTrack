@@ -328,6 +328,6 @@ public class PaydayAllocationRecordTests : InfrastructureTestBase
 
     private PaydayAllocationSyncService BuildSync() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<PaydayAllocationSyncService>.Instance,
-            new FixedTimeProvider(Now), _budgetsService, _savingsGoalsService, _debtsService, _billsService,
-            _yearlyCostsService);
+            new FixedTimeProvider(Now), new AccountScope(CurrentUserFor(Username)), _budgetsService,
+            _savingsGoalsService, _debtsService, _billsService, _yearlyCostsService);
 }

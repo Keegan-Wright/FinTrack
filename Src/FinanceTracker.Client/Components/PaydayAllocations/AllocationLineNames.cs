@@ -52,14 +52,23 @@ public static class AllocationLineNames
             accountName = choices?.Accounts.Find(x => x.Id == accountId)?.Name;
         }
 
-        string arrivesIn = "the account it arrives in";
+        bool goesWithEachBill = allocation.Basis == AllocationBasis.HouseholdPay &&
+                                line is { Kind: AllocationLineKind.Bills,
+                                    Destination: AllocationDestination.StaysInAccount };
 
-        if (allocation is { AccountName.Length: > 0 })
+        if (goesWithEachBill)
         {
-            arrivesIn = allocation.AccountName;
+            return "To the accounts they're paid from";
         }
 
-        string destination = PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+        string paidFrom = "the account it arrives in";
+
+        if (allocation.RestAccountId is not null || allocation is { AccountName.Length: > 0 })
+        {
+            paidFrom = PaydayAllocationText.LinesAccountName(allocation);
+        }
+
+        string destination = PaydayAllocationText.Destination(line.Destination, accountName, paidFrom);
 
         if (line.Kind != AllocationLineKind.Elsewhere || line.TargetId is not { } assetId)
         {

@@ -360,7 +360,10 @@
     {
         YourPay pay = await PayPeriodsService.GetYourPayAsync(PageCancellation);
         (DateTime fromDate, DateTime toDate) = GetPresetRange(preset, pay.CurrentPeriod);
-        DashboardRange range = new(preset, pay.FollowsPay, fromDate, toDate, pay.CurrentPeriod.Month);
+
+        DashboardRange range = new(preset, pay.FollowsPay, fromDate, toDate, pay.PreviousPeriod,
+            pay.CurrentPeriod.Month);
+
         Data = View with { Preset = preset, FollowsPay = pay.FollowsPay, FromDate = fromDate, ToDate = toDate };
 
         await Task.WhenAll(parts.Select(part => LoadPartAsync(part, range)));

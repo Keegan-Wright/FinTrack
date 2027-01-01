@@ -92,7 +92,7 @@ public class BudgetsPageTests : ComponentTestBase
         using CultureScope culture = new();
 
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
 
         IRenderedComponent<BudgetsPage> cut = RenderPage();
         string thisMonth = cut.Markup;

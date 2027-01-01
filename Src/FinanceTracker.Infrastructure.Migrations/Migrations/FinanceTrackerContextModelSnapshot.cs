@@ -17,7 +17,7 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226201151_ProjectionPayments";
+    public override string LastMigrationId => "20270101204230_PaydayAllocationRestAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3104,11 +3104,23 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
                 b.Property<string>("IntegrityTag")
                     .HasColumnType("text");
 
+                b.Property<string>("IsShownToPayers")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                b.Property<Guid?>("RestAccountId")
+                    .HasColumnType("uuid");
+
                 b.Property<uint>("RowVersion")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
+
+                b.Property<string>("Sharing")
+                    .HasColumnType("text")
+                    .HasAnnotation("FinanceTracker.EncryptedColumn", true);
 
                 b.Property<DateTime?>("Updated")
                     .HasColumnType("timestamp with time zone");
@@ -3150,6 +3162,23 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                         b1
                             .ToJson("Lines")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_payers", "FinanceTracker.Domain.PaydayAllocations.PaydayAllocation._payers#AllocationPayer", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid?>("AccountId");
+
+                        b1.Property<string>("Kept")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<Guid>("MemberId");
+
+                        b1
+                            .ToJson("Payers")
                             .HasColumnType("jsonb");
                     });
 
@@ -3259,6 +3288,73 @@ partial class FinanceTrackerContextModelSnapshot : ModelSnapshot
 
                         b1
                             .ToJson("Lines")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_people", "FinanceTracker.Domain.PaydayAllocations.PaydayAllocationMonth._people#AllocationMonthPerson", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Income")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("IsExpected")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<Guid>("MemberId");
+
+                        b1.Property<string>("Name")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("PaysIn")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1
+                            .ToJson("People")
+                            .HasColumnType("jsonb");
+                    });
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_transfers", "FinanceTracker.Domain.PaydayAllocations.PaydayAllocationMonth._transfers#AllocationMonthTransfer", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Amount")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("DoneOn")
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<Guid?>("FromAccountId");
+
+                        b1.Property<Guid>("Id");
+
+                        b1.Property<string>("KeptOpen")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Moved")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<string>("Progress")
+                            .IsRequired()
+                            .HasAnnotation("FinanceTracker.EncryptedColumn", true);
+
+                        b1.Property<Guid?>("ToAccountId");
+
+                        b1.Property<Guid?>("TransactionId");
+
+                        b1
+                            .ToJson("Transfers")
                             .HasColumnType("jsonb");
                     });
 

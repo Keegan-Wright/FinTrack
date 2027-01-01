@@ -45,6 +45,15 @@ public static class PaydayAllocationEndpoints
                         CancellationToken cancellationToken) =>
                     TypedResults.Ok(await service.TickLineAsync(lineId, request, cancellationToken)));
 
+            allocation.MapPut("transfers/{transferId:guid}/tick", async Task<Ok<YourPaydayAllocation>> (
+                        Guid transferId, TickPaydayLine request, IPaydayAllocationService service,
+                        CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.TickTransferAsync(transferId, request, cancellationToken)));
+
+            allocation.MapGet("shared", async Task<Ok<List<SharedPaydayAllocation>>> (
+                    IPaydayAllocationService service, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await service.GetSharedWithYouAsync(cancellationToken)));
+
             allocation.MapPut("lines/{lineId:guid}/amount", async Task<Ok<YourPaydayAllocation>> (Guid lineId,
                         ChangePaydayLineAmount request, IPaydayAllocationService service,
                         CancellationToken cancellationToken) =>

@@ -245,6 +245,36 @@ public class OpenBankingConnectionChangesTests : OpenBankingTestBase
     }
 
     [Test]
+    public async Task RemoveConnectionAsync_TheRestMovedOnToItsAccount_PaysFromTheSharedAccountAgain()
+    {
+        // Arrange
+        await SeedConnectionAsync().Do(s => s.BankAccountScenario.WithAccount("main", "bank"));
+        GivenTrueLayerRevokes();
+
+        await using (FinanceTrackerContext seed = await DbContextFactory.CreateDbContextAsync(CancellationToken))
+        {
+            seed.PaydayAllocations.Add(new PaydayAllocation(Scenario.UserMappings[Username], Guid.NewGuid(),
+                PotSharing.KeepSome, [new AllocationPayer(Guid.NewGuid(), AccountId: null, 0m)],
+                Scenario.AccountMappings["main"]));
+
+            await seed.SaveChangesAsync(CancellationToken);
+        }
+
+        // Act
+        await BuildSubject().RemoveConnectionAsync(Scenario.ConnectionMappings["bank"], CancellationToken);
+
+        // Assert
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+        PaydayAllocation kept = await context.PaydayAllocations.SingleAsync(CancellationToken);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(kept.Basis).IsEqualTo(AllocationBasis.HouseholdPay);
+            await Assert.That(kept.RestAccountId).IsNull();
+        }
+    }
+
+    [Test]
     public async Task RemoveConnectionAsync_BringsBillsPayAndThePaydayAllocationUpToDate()
     {
         // Arrange

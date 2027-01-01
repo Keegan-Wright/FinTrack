@@ -8,6 +8,7 @@ using FinanceTracker.Domain.Identity;
 using FinanceTracker.Domain.OpenBanking.Accounts;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Rules;
 using FinanceTracker.Generated.Attributes;
@@ -57,12 +58,12 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         if (view.IsJustMe)
         {
-            earners = [(await EarnersAsync(context, view, cancellationToken))[0]];
+            earners = [(await HouseholdEarners.ForAsync(context, UserId, view, cancellationToken))[0]];
         }
         else
         {
             AccountsInView everything = await _accountScope.ResolveAllAsync(context, cancellationToken);
-            earners = await EarnersAsync(context, everything, cancellationToken);
+            earners = await HouseholdEarners.ForAsync(context, UserId, everything, cancellationToken);
         }
 
         List<PersonIncome> people = earners.Select(static x => new PersonIncome
@@ -82,76 +83,6 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
             IsJustYou = view.IsJustMe
         };
     }
-
-    /// <summary>
-    /// The user and their household members, each with what's known of their income. The user's pay while their
-    /// income follows it, each linked person's pay when the account it's paid into is in
-    /// <paramref name="everything"/>, otherwise the monthly income on the Household page.
-    /// </summary>
-    /// <param name="context">The context to work through.</param>
-    /// <param name="everything">Every account the user can see.</param>
-    /// <param name="cancellationToken">Stops the work.</param>
-    /// <returns>The user first, then their members by name.</returns>
-    private async Task<List<HouseholdEarner>> EarnersAsync(FinanceTrackerContext context, AccountsInView everything,
-        CancellationToken cancellationToken)
-    {
-        List<Domain.Household.HouseholdMember> members = await context.HouseholdMembers.OwnedBy(UserId)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        List<Guid> payees =
-        [
-            UserId,
-            .. members.Where(static x => x.LinkedUserId is not null).Select(static x => x.LinkedUserId!.Value)
-        ];
-
-        List<PaySchedule> schedules = await context.PaySchedules.OwnedByAny(payees).AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        List<HouseholdEarner> earners =
-            [You(members.SingleOrDefault(static x => x.IsSelf), PayOf(schedules, UserId, everything))];
-
-        foreach (Domain.Household.HouseholdMember member in members.Where(static x => !x.IsSelf)
-                     .OrderBy(static x => x.FirstName).ThenBy(static x => x.LastName))
-        {
-            PaySchedule? pay = null;
-
-            if (member.LinkedUserId is { } linkedUserId)
-            {
-                pay = PayOf(schedules, linkedUserId, everything);
-            }
-
-            earners.Add(new HouseholdEarner(member.Id, false, FullName(member.FirstName, member.LastName), pay,
-                member.MonthlyIncome));
-        }
-
-        return earners;
-    }
-
-    /// <summary>
-    /// The user, from their own member. Their income follows their pay unless they gave one themselves, and a user
-    /// not yet in their own household has it follow their pay.
-    /// </summary>
-    /// <param name="self">Their own member, null before they're added to their household.</param>
-    /// <param name="ownPay">Their pay, null until it's found.</param>
-    private static HouseholdEarner You(Domain.Household.HouseholdMember? self, PaySchedule? ownPay)
-    {
-        if (self is null)
-        {
-            return new HouseholdEarner(null, true, null, ownPay, null);
-        }
-
-        PaySchedule? followed = self.IncomeFollowsPay ? ownPay : null;
-
-        return new HouseholdEarner(self.Id, true, FullName(self.FirstName, self.LastName), followed,
-            self.MonthlyIncome);
-    }
-
-    /// <summary>
-    /// The pay of <paramref name="payee"/>, when it's paid into an account in <paramref name="everything"/>.
-    /// </summary>
-    private static PaySchedule? PayOf(List<PaySchedule> schedules, Guid payee, AccountsInView everything) =>
-        schedules.SingleOrDefault(x => x.UserId == payee && everything.Contains(x.AccountId));
 
     /// <inheritdoc/>
     public async IAsyncEnumerable<HouseholdMember> GetHouseholdMembersAsync(
@@ -312,6 +243,11 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
 
         await ReturnToTheHouseholdAsync(context, id, cancellationToken);
 
+        PaydayAllocation? allocation = await context.PaydayAllocations.OwnedBy(UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        allocation?.RemovePayer(id);
+
         await context.SaveChangesAsync(cancellationToken);
         Logger.LogChanged(UserId, "deleted", "household member", id);
 
@@ -399,7 +335,7 @@ public class HouseholdMemberService : ServiceBase<HouseholdMemberService>, IHous
     /// </summary>
     /// <param name="firstName">The first name.</param>
     /// <param name="lastName">The last name.</param>
-    private static string FullName(string firstName, string lastName) =>
+    internal static string FullName(string firstName, string lastName) =>
         $"{firstName.Trim()} {lastName.Trim()}".TrimEnd();
 
     /// <inheritdoc/>

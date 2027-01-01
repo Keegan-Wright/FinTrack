@@ -57,6 +57,31 @@ public class PayCalendarTests
     }
 
     [Test]
+    public async Task Containing_PayCameWeeksEarly_KeepsToTheDaysItWasDue()
+    {
+        // Arrange, due on 31 Dec, came on the 10th
+        DateOnly[] pays = [.. Pays, new(2026, 11, 30), new(2026, 12, 10)];
+        PayCalendar calendar = new(PayPattern.LastWorkingDay, pays, new DateOnly(2027, 1, 1));
+
+        // Act
+        PayPeriod december = calendar.Containing(new DateOnly(2026, 12, 20));
+        PayPeriod january = calendar.Containing(new DateOnly(2027, 1, 1));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(december).IsEqualTo(new PayPeriod(new DateOnly(2026, 11, 30),
+                new DateOnly(2026, 12, 30), 2026, 12));
+
+            await Assert.That(january).IsEqualTo(new PayPeriod(new DateOnly(2026, 12, 31),
+                new DateOnly(2027, 1, 28), 2027, 1));
+
+            await Assert.That(calendar.ArrivedFor(december)).IsEqualTo(new DateOnly(2026, 11, 30));
+            await Assert.That(calendar.ArrivedFor(january)).IsEqualTo(new DateOnly(2026, 12, 10));
+        }
+    }
+
+    [Test]
     public async Task Containing_PayLate_KeepsThePeriodOpen()
     {
         // Arrange, due on Monday 30 Nov, not in by 2 Dec

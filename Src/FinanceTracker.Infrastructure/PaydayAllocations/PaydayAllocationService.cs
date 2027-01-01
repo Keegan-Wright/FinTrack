@@ -3,13 +3,16 @@ using FinanceTracker.Contracts;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 using FinanceTracker.Domain.Assets;
+using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
+using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
 using FinanceTracker.Infrastructure.Assets;
 using FinanceTracker.Infrastructure.Common;
+using FinanceTracker.Infrastructure.HouseholdMembers;
 using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,6 +20,7 @@ using AllocationBasis = FinanceTracker.Domain.PaydayAllocations.AllocationBasis;
 using ContractBasis = FinanceTracker.Contracts.PaydayAllocations.AllocationBasis;
 using ContractLineKind = FinanceTracker.Contracts.PaydayAllocations.AllocationLineKind;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
+using PotSharing = FinanceTracker.Domain.PaydayAllocations.PotSharing;
 
 namespace FinanceTracker.Infrastructure.PaydayAllocations;
 
@@ -98,19 +102,29 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             await _debtsService.GetDebtsAsync(cancellationToken).ToListAsync(cancellationToken);
 
         List<VisibleItem<Asset>> assets = await ChangeableAssetsAsync(context, cancellationToken);
+        List<HouseholdEarner> people = await HouseholdEarners.ForAsync(context, UserId, view, cancellationToken);
 
         return new PaydayAllocationChoices
         {
             Accounts =
                 ByName(accountNames.Select(static x => new PaydayAllocationChoice { Id = x.Key, Name = x.Value })),
             Budgets = ByName(budgets.Select(static x => new PaydayAllocationChoice
-                { Id = x.Id, Name = x.Name, AccountId = PaydayAllocationSuggestion.OnlyAccount(x) })),
+                { Id = x.Id, Name = x.Name, AccountId = PaydayAllocationSuggestion.OnlyAccount(x),
+                    IsHousehold = x.IsHousehold })),
             SavingsGoals = ByName(goals.Select(static x => new PaydayAllocationChoice
                 { Id = x.Id, Name = x.Name, AccountId = x.AccountId })),
             Debts = ByName(debts.Select(static x => new PaydayAllocationChoice
                 { Id = x.Id, Name = x.Name, AccountId = x.AccountId })),
             Assets = ByName(assets.Select(static x => new PaydayAllocationChoice
-                { Id = x.Item.Id, Name = x.Item.Name }))
+                { Id = x.Item.Id, Name = x.Item.Name })),
+            People =
+            [
+                .. people.Where(static x => x.HouseholdMemberId is not null).Select(static x => new PaydayPersonChoice
+                {
+                    MemberId = x.HouseholdMemberId!.Value, Name = x.Name ?? string.Empty, IsYou = x.IsYou,
+                    Monthly = x.Monthly, AccountId = x.Pay?.AccountId
+                })
+            ]
         };
     }
 
@@ -131,17 +145,15 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
 
         if (saved is null)
         {
-            saved = new PaydayAllocation(UserId, allocation.AccountId, (AllocationBasis)allocation.Basis,
-                allocation.FixedAmount, allocation.FromAccountId);
-
+            saved = Created(allocation);
             context.PaydayAllocations.Add(saved);
         }
         else
         {
-            saved.ChangeSource(allocation.AccountId, (AllocationBasis)allocation.Basis, allocation.FixedAmount,
-                allocation.FromAccountId);
+            ChangeSource(saved, allocation);
         }
 
+        saved.ShowToPayers(allocation.IsShownToPayers);
         saved.ReplaceLines(lines);
 
         // This payday's record follows, so a line whose money moved somewhere else starts again
@@ -187,8 +199,13 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     {
         ArgumentNullException.ThrowIfNull(tick);
 
-        return ChangePaydayAsync(lineId, "ticked a line of", (allocation, worked) =>
+        return ChangeLineAsync(lineId, "ticked a line of", (allocation, worked) =>
         {
+            if (worked.Household is not null)
+            {
+                throw new DomainRuleException("Tick off the transfer the line's part of instead");
+            }
+
             if (tick.IsDone)
             {
                 worked.Month!.TickOff(lineId, _timeProvider.Today);
@@ -208,12 +225,174 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        return ChangePaydayAsync(lineId, "changed an amount of", (allocation, worked) =>
+        return ChangeLineAsync(lineId, "changed an amount of", (allocation, worked) =>
         {
             worked.Month!.ChangeAmountThisMonth(lineId, change.Amount);
             return PaydayAllocationWorkings.Rework(allocation, worked);
         }, cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<YourPaydayAllocation> TickTransferAsync(Guid transferId, TickPaydayLine tick,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tick);
+
+        return await ChangePaydayAsync("ticked a transfer of",
+            static month => month.Transfers.Select(static x => x.Id), transferId,
+            "Your payday allocation has no transfer with that id", (allocation, worked) =>
+            {
+                worked.Month!.TickTransfer(transferId, tick.IsDone, _timeProvider.Today);
+
+                return PaydayAllocationWorkings.Rework(allocation, worked);
+            }, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<List<SharedPaydayAllocation>> GetSharedWithYouAsync(CancellationToken cancellationToken)
+    {
+        await using FinanceTrackerContext context =
+            await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
+
+        List<UserLink> links = await context.UserLinks.AsNoTracking()
+            .Where(x => (x.UserId == UserId || x.InviteeId == UserId) && x.Status == UserLinkStatus.Accepted)
+            .ToListAsync(cancellationToken);
+
+        List<Guid> linkedIds = [.. links.Select(x => x.OtherThan(UserId))];
+
+        List<PaydayAllocation> allocations = await context.PaydayAllocations.AsNoTracking()
+            .Where(x => linkedIds.Contains(x.UserId))
+            .ToListAsync(cancellationToken);
+
+        allocations.RemoveAll(static x => !x.IsShownToPayers);
+
+        if (allocations.Count == 0)
+        {
+            return [];
+        }
+
+        // Who the user is in each of their households
+        Dictionary<Guid, Guid> memberByOwner = await context.HouseholdMembers.AsNoTracking()
+            .Where(x => linkedIds.Contains(x.UserId) && x.LinkedUserId == UserId)
+            .ToDictionaryAsync(static x => x.UserId, static x => x.Id, cancellationToken);
+
+        Dictionary<Guid, string> names =
+            await SharedChosenItems.OwnerNamesAsync(context, linkedIds, cancellationToken);
+
+        List<SharedPaydayAllocation> shared = [];
+
+        foreach (PaydayAllocation allocation in allocations)
+        {
+            if (!memberByOwner.TryGetValue(allocation.UserId, out Guid you) ||
+                allocation.Payers.All(x => x.MemberId != you))
+            {
+                continue;
+            }
+
+            PaydayAllocationMonth? month = await CurrentRecordAsync(context, allocation.UserId, cancellationToken);
+
+            if (month is null)
+            {
+                continue;
+            }
+
+            List<Guid> accountIds =
+            [
+                allocation.AccountId,
+                .. new[] { allocation.RestAccountId }.OfType<Guid>(),
+                .. month.Transfers.SelectMany(static x => new[] { x.FromAccountId, x.ToAccountId }).OfType<Guid>(),
+                .. month.Lines.Select(static x => x.DestinationAccountId).OfType<Guid>()
+            ];
+
+            Dictionary<Guid, PaydayAccountName> accounts =
+                await AccountNamesAsync(context, accountIds, cancellationToken);
+
+            shared.Add(new SharedPaydayAllocation
+            {
+                SharedBy = names.GetValueOrDefault(allocation.UserId, string.Empty),
+                AccountName = accounts.GetValueOrDefault(allocation.AccountId)?.Name ?? string.Empty,
+                RestAccountName = accounts.GetValueOrDefault(allocation.RestAccountId ?? Guid.Empty)?.Name ??
+                                  string.Empty,
+                Payday = PaydayAllocationMapper.ToShared(month, accounts, you)
+            });
+        }
+
+        return [.. shared.OrderBy(static x => x.SharedBy, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>
+    /// <paramref name="ownerId"/>'s record of the payday today is in, null before it's first worked out.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="ownerId">Whose it is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<PaydayAllocationMonth?> CurrentRecordAsync(FinanceTrackerContext context, Guid ownerId,
+        CancellationToken cancellationToken)
+    {
+        List<PaydayAllocationMonth> months = await context.PaydayAllocationMonths.OwnedBy(ownerId).AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        DateOnly today = _timeProvider.Today;
+
+        return months.Where(x => x.PayDay <= today && today < x.NextPayDay).MaxBy(static x => x.PayDay);
+    }
+
+    /// <summary>
+    /// What <paramref name="accountIds"/> are called and the banks they're with, by account.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountIds">The accounts.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private static async Task<Dictionary<Guid, PaydayAccountName>> AccountNamesAsync(FinanceTrackerContext context,
+        List<Guid> accountIds, CancellationToken cancellationToken) =>
+        await context.BankAccounts.AsNoTracking()
+            .Where(x => accountIds.Contains(x.Id))
+            .Join(context.BankConnections, static x => x.ConnectionId, static x => x.Id,
+                static (account, connection) => new { account.Id, account.DisplayName, connection.Name })
+            .ToDictionaryAsync(static x => x.Id, static x => new PaydayAccountName(x.DisplayName, x.Name),
+                cancellationToken);
+
+    /// <summary>
+    /// A new allocation with where <paramref name="allocation"/>'s money comes from.
+    /// </summary>
+    /// <param name="allocation">The allocation being saved.</param>
+    private PaydayAllocation Created(SavePaydayAllocation allocation)
+    {
+        if (allocation.Basis == ContractBasis.HouseholdPay)
+        {
+            return new PaydayAllocation(UserId, allocation.AccountId, SharingOf(allocation),
+                allocation.Payers.Select(PaydayAllocationMapper.ToDomain), allocation.RestAccountId);
+        }
+
+        return new PaydayAllocation(UserId, allocation.AccountId, (AllocationBasis)allocation.Basis,
+            allocation.FixedAmount, allocation.FromAccountId);
+    }
+
+    /// <summary>
+    /// Changes where <paramref name="saved"/>'s money comes from.
+    /// </summary>
+    /// <param name="saved">The allocation as saved before.</param>
+    /// <param name="allocation">The allocation being saved.</param>
+    private static void ChangeSource(PaydayAllocation saved, SavePaydayAllocation allocation)
+    {
+        if (allocation.Basis == ContractBasis.HouseholdPay)
+        {
+            saved.ShareHouseholdPay(allocation.AccountId, SharingOf(allocation),
+                allocation.Payers.Select(PaydayAllocationMapper.ToDomain), allocation.RestAccountId);
+
+            return;
+        }
+
+        saved.ChangeSource(allocation.AccountId, (AllocationBasis)allocation.Basis, allocation.FixedAmount,
+            allocation.FromAccountId);
+    }
+
+    /// <summary>
+    /// How the household shares its costs, which the validator has made sure is there.
+    /// </summary>
+    /// <param name="allocation">The allocation being saved.</param>
+    private static PotSharing SharingOf(SavePaydayAllocation allocation) =>
+        (PotSharing)allocation.Sharing.GetValueOrDefault();
 
     /// <summary>
     /// A starting allocation for a user who hasn't set one up, see <see cref="PaydayAllocationSuggestion"/>. It's
@@ -269,18 +448,18 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     }
 
     /// <summary>
-    /// The name of the account an allocation's money is moved in from, empty when there's none or it's gone.
+    /// The name of an account an allocation may have, empty when there's none or it's gone.
     /// </summary>
-    /// <param name="allocation">The allocation.</param>
+    /// <param name="accountId">The account, null for none.</param>
     /// <param name="accountNames">The accounts the user sees by name.</param>
-    private static string FromAccountName(PaydayAllocation allocation, Dictionary<Guid, string> accountNames)
+    private static string NameOf(Guid? accountId, Dictionary<Guid, string> accountNames)
     {
-        if (allocation.FromAccountId is not { } from)
+        if (accountId is not { } id)
         {
             return string.Empty;
         }
 
-        return accountNames.GetValueOrDefault(from, string.Empty);
+        return accountNames.GetValueOrDefault(id, string.Empty);
     }
 
     /// <summary>
@@ -315,6 +494,13 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             throw new NotFoundException("You have no account with that id to move money in from");
         }
 
+        if (allocation.RestAccountId is { } rest && !view.Contains(rest))
+        {
+            throw new NotFoundException("You have no account with that id to move the rest on to");
+        }
+
+        await EnsurePayersAsync(context, allocation, saved, view, cancellationToken);
+
         foreach (PaydayAllocationLine line in allocation.Lines)
         {
             if (line.DestinationAccountId is { } destination && !view.Contains(destination))
@@ -338,6 +524,41 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         // Its value moves with each payday's line, so only an asset they can change
         await EnsureTargetsAsync(allocation.Lines, alreadySaved, ContractLineKind.Elsewhere, "asset you can change",
             () => ChangeableAssetIdsAsync(context, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks everyone who pays in is in the user's household, and paid into an account the user sees or one already
+    /// saved, as someone can stop sharing theirs.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="allocation">The allocation being saved.</param>
+    /// <param name="saved">The allocation as saved before, null for a first save.</param>
+    /// <param name="view">Every account the user sees.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">Someone isn't, or their account isn't.</exception>
+    private async Task EnsurePayersAsync(FinanceTrackerContext context, SavePaydayAllocation allocation,
+        PaydayAllocation? saved, AccountsInView view, CancellationToken cancellationToken)
+    {
+        if (allocation.Basis != ContractBasis.HouseholdPay)
+        {
+            return;
+        }
+
+        HashSet<Guid> members = await context.HouseholdMembers.OwnedBy(UserId).Select(static x => x.Id)
+            .ToHashSetAsync(cancellationToken);
+
+        if (!allocation.Payers.TrueForAll(x => members.Contains(x.MemberId)))
+        {
+            throw new NotFoundException("You have no household member with that id");
+        }
+
+        HashSet<Guid> alreadySaved = [.. (saved?.Payers ?? []).Select(static x => x.AccountId).OfType<Guid>()];
+
+        if (allocation.Payers.Select(static x => x.AccountId).OfType<Guid>()
+            .Any(x => !view.Contains(x) && !alreadySaved.Contains(x)))
+        {
+            throw new NotFoundException("You have no account with that id for someone to be paid into");
+        }
     }
 
     /// <summary>
@@ -424,7 +645,23 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     /// <param name="change">Makes the change, giving back the payday as it now works out.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="NotFoundException">There's no allocation set up, or it has no such line.</exception>
-    private async Task<YourPaydayAllocation> ChangePaydayAsync(Guid lineId, string what,
+    private Task<YourPaydayAllocation> ChangeLineAsync(Guid lineId, string what,
+        Func<PaydayAllocation, WorkedOutPayday, WorkedOutPayday> change, CancellationToken cancellationToken) =>
+        ChangePaydayAsync(what, static month => month.Lines.Select(static x => x.LineId), lineId,
+            "Your payday allocation has no line with that id", change, cancellationToken);
+
+    /// <summary>
+    /// Changes one line or transfer of this payday's record and saves it.
+    /// </summary>
+    /// <param name="what">What was done, for the log.</param>
+    /// <param name="ids">Gives the record's lines or transfers.</param>
+    /// <param name="id">The line or transfer.</param>
+    /// <param name="notThere">What's said when it isn't one of them.</param>
+    /// <param name="change">Makes the change, giving back the payday as it now works out.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <exception cref="NotFoundException">There's no allocation set up, or it isn't in it.</exception>
+    private async Task<YourPaydayAllocation> ChangePaydayAsync(string what,
+        Func<PaydayAllocationMonth, IEnumerable<Guid>> ids, Guid id, string notThere,
         Func<PaydayAllocation, WorkedOutPayday, WorkedOutPayday> change, CancellationToken cancellationToken)
     {
         await using FinanceTrackerContext context =
@@ -441,9 +678,9 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         WorkedOutPayday worked =
             await Workings().WorkOutAsync(context, allocation, PaydayRecordUse.Track, cancellationToken);
 
-        if (!worked.Month!.Lines.Any(x => x.LineId == lineId))
+        if (!ids(worked.Month!).Contains(id))
         {
-            throw new NotFoundException("Your payday allocation has no line with that id");
+            throw new NotFoundException(notThere);
         }
 
         worked = change(allocation, worked);
@@ -468,6 +705,26 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         AccountsInView view = await _accountScope.ResolveAllAsync(context, cancellationToken);
         Dictionary<Guid, string> accountNames = await view.LabelsAsync(context, cancellationToken);
         PaydayAllocationMonth? month = worked.Month;
+        List<PaydayPerson> people = [];
+        List<PaydayTransfer> transfers = [];
+
+        if (worked.Household is { } household)
+        {
+            Dictionary<Guid, PaydayAccountName> accounts = await AccountNamesAsync(context, [.. accountNames.Keys],
+                cancellationToken);
+
+            // By what each is called to the user, e.g. saying whose it is
+            accounts = accounts.ToDictionary(static x => x.Key,
+                x => x.Value with { Name = accountNames.GetValueOrDefault(x.Key, x.Value.Name) });
+
+            people = [.. household.Pot.Shares.Select(x => PaydayAllocationMapper.ToContract(x, household, accounts))];
+
+            transfers =
+            [
+                .. household.Pot.Transfers.Select(x =>
+                    PaydayAllocationMapper.ToContract(x, household.Pot, accounts, month))
+            ];
+        }
 
         return new YourPaydayAllocation
         {
@@ -478,7 +735,12 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             Basis = (ContractBasis)allocation.Basis,
             FixedAmount = allocation.FixedAmount,
             FromAccountId = allocation.FromAccountId,
-            FromAccountName = FromAccountName(allocation, accountNames),
+            FromAccountName = NameOf(allocation.FromAccountId, accountNames),
+            RestAccountId = allocation.RestAccountId,
+            RestAccountName = NameOf(allocation.RestAccountId, accountNames),
+            Sharing = (Contracts.PaydayAllocations.PotSharing?)allocation.Sharing,
+            Payers = [.. allocation.Payers.Select(PaydayAllocationMapper.ToContract)],
+            IsShownToPayers = allocation.IsShownToPayers,
             Lines = [.. allocation.Lines.Select(PaydayAllocationMapper.ToContract)],
             Payday = new AllocatedPayday
             {
@@ -487,6 +749,8 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
                 Amount = worked.Amount.Amount,
                 IsExpected = worked.Amount.IsExpected,
                 Lines = [.. worked.Result.Lines.Select(x => PaydayAllocationMapper.ToContract(x, accountNames, month))],
+                People = people,
+                Transfers = transfers,
                 Left = worked.Result.Left,
                 ShortBy = worked.Result.ShortBy,
                 IsDone = month is { IsDone: true }
@@ -497,6 +761,6 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     /// <summary>
     /// The workings for the user's allocations.
     /// </summary>
-    private PaydayAllocationWorkings Workings() => new(UserId, _timeProvider, _budgetsService, _savingsGoalsService,
-        _debtsService, _billsService, _yearlyCostsService);
+    private PaydayAllocationWorkings Workings() => new(UserId, _timeProvider, _accountScope, _budgetsService,
+        _savingsGoalsService, _debtsService, _billsService, _yearlyCostsService);
 }

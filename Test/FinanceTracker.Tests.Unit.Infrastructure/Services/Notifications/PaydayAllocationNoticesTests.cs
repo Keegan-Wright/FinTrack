@@ -127,4 +127,30 @@ public class PaydayAllocationNoticesTests : InfrastructureTestBase
         new PaydayAllocationNotices(CurrentUserFor(Username), DbContextFactory,
             NullLogger<PaydayAllocationNotices>.Instance, _paydayAllocationService, _notifier)
             .NotifyAsync(CancellationToken);
+
+    [Test]
+    public async Task Notify_HouseholdsPay_SaysHowManyTransfersToMake()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        Returns(true, new AllocatedPayday
+        {
+            PayDay = PayDay,
+            Amount = 2_400m,
+            Transfers =
+            [
+                new PaydayTransfer { Id = Guid.NewGuid() }, new PaydayTransfer { Id = Guid.NewGuid() },
+                new PaydayTransfer { Id = Guid.NewGuid(), Progress = AllocationLineProgress.Seen }
+            ]
+        });
+
+        // Act
+        await NotifyAsync();
+
+        // Assert
+        await _notifier.Received(1).NotifyWithAmountsAsync(NotificationKind.PaydayAllocationReady,
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), "The money is in, 2 transfers to make.",
+            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
 }

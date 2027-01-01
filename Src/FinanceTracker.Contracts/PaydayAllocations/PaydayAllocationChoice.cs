@@ -25,4 +25,10 @@ public class PaydayAllocationChoice
     /// </summary>
     [Description("The account its money goes to, null when there's none")]
     public Guid? AccountId { get; init; }
+
+    /// <summary>
+    /// Whether it's a household budget, whose costs everyone shares.
+    /// </summary>
+    [Description("Whether it's a household budget")]
+    public bool IsHousehold { get; init; }
 }
