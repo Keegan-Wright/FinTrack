@@ -24,7 +24,7 @@ public class ModifyCronDialogTests : ComponentTestBase
         await OpenAsync();
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -47,7 +47,7 @@ public class ModifyCronDialogTests : ComponentTestBase
         Field("Retry after (seconds)").Input("5, 15, 60");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -65,7 +65,7 @@ public class ModifyCronDialogTests : ComponentTestBase
         Field("Retry after (seconds)").Input(typed);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert, what was typed stays to fix
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("Whole seconds, separated by commas"));
@@ -85,7 +85,7 @@ public class ModifyCronDialogTests : ComponentTestBase
         Field("Cron schedule (UTC)").Input("0 */4 * * *");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("Expression must be a Quartz cron"));
@@ -114,7 +114,4 @@ public class ModifyCronDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

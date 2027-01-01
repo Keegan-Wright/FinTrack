@@ -81,13 +81,11 @@ public class WhatIfPanelTests : ComponentTestBase
         await AddCancelRentAsync(cut, dialogs, popovers);
 
         // Act
-        Task saving = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Save")
-            .ClickAsync(new MouseEventArgs());
+        Task saving = cut.ClickButtonAsync("Save");
 
         dialogs.WaitForElements(".mud-dialog input").Single().Input("No rent");
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await saving;
 
@@ -121,8 +119,7 @@ public class WhatIfPanelTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll("button").Any(static x => x.TextContent.Trim() == "Add a change"),
             TestTimeouts.Wait);
 
-        Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add a change")
-            .ClickAsync(new MouseEventArgs());
+        Task adding = cut.ClickButtonAsync("Add a change");
 
         await dialogs.WaitForElements(".mud-dialog .mud-input-control")
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Bill")
@@ -133,8 +130,7 @@ public class WhatIfPanelTests : ComponentTestBase
 
         await rent.ClickAsync(new MouseEventArgs());
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await adding;
     }

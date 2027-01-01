@@ -57,7 +57,7 @@ public class ReviewPairRowTests : ComponentTestBase
             .Add(x => x.OnDecide, (TransferAction action) => chosen = action));
 
         // Act
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == button).Click();
+        cut.ClickButton(button);
 
         // Assert
         await Assert.That(chosen).IsEqualTo(expected);

@@ -19,6 +19,7 @@ using FinanceTracker.Tests.Unit.Shared;
 using FinanceTracker.Tests.Unit.Shared.Fakers.TrueLayer;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 using Microsoft.EntityFrameworkCore;
+using TUnit.Core.Enums;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
 using DomainBillFrequency = FinanceTracker.Domain.Bills.BillFrequency;
 using DomainBillSource = FinanceTracker.Domain.Bills.BillSource;
@@ -30,7 +31,7 @@ namespace FinanceTracker.Tests.Integration.OpenBanking;
 /// Runs the real background jobs through Quartz against <see cref="FakeTrueLayer"/>, started as the app starts them:
 /// a scheduled job by an admin's run now, a user's sync by their sync now. The scheduled jobs visit every
 /// connection in the database, so these tests don't run alongside each other, and the sync tests use the user's
-/// sync but for <see cref="ScheduledSync_SyncsEveryUsersConnections"/>.
+/// sync but for <see cref="ScheduledSync_SyncsEveryUsersConnectionsButThoseLockedByAnAdmin"/>.
 /// </summary>
 [NotInParallel(nameof(BackgroundSyncTests))]
 public class BackgroundSyncTests : IntegrationTestBase
@@ -376,24 +377,36 @@ public class BackgroundSyncTests : IntegrationTestBase
     /// The one test of the scheduled sync, which visits every connection in the database. The rest use the user's
     /// sync, the same job for only their connections, so they don't wait on what the other tests have connected.
     /// </summary>
+    /// <remarks>
+    /// It goes first, before the other tests have connected much. The job sends each owner their notices too, and for
+    /// days after a month or year ends that's a review worked out and emailed for every one of them.
+    /// </remarks>
     [Test]
-    public async Task ScheduledSync_SyncsEveryUsersConnections()
+    [ExecutionPriority(Priority.Critical)]
+    public async Task ScheduledSync_SyncsEveryUsersConnectionsButThoseLockedByAnAdmin()
     {
         // Arrange
         string username = UniqueName();
         string otherUsername = UniqueName();
+        string lockedUsername = UniqueName();
         string accessToken = UniqueName("token");
         string otherAccessToken = UniqueName("token");
+        string lockedAccessToken = UniqueName("token");
 
         await Scenario.Do(s => s.UserScenario.WithUser(username))
             .Do(s => s.UserScenario.WithUser(otherUsername))
+            .Do(s => s.UserScenario.WithUser(lockedUsername))
+            .Do(s => s.UserScenario.WithLockedByAdmin(lockedUsername))
             .Do(s => s.BankConnectionScenario.WithConnection("first", username))
             .Do(s => s.BankConnectionScenario.WithAccessToken("first", token: accessToken))
             .Do(s => s.BankConnectionScenario.WithConnection("second", otherUsername))
-            .Do(s => s.BankConnectionScenario.WithAccessToken("second", token: otherAccessToken));
+            .Do(s => s.BankConnectionScenario.WithAccessToken("second", token: otherAccessToken))
+            .Do(s => s.BankConnectionScenario.WithConnection("locked", lockedUsername))
+            .Do(s => s.BankConnectionScenario.WithAccessToken("locked", token: lockedAccessToken));
 
         await App.TrueLayer.StubAccountAsync(accessToken, new ExternalOpenBankingAccountFaker().Generate());
         await App.TrueLayer.StubAccountAsync(otherAccessToken, new ExternalOpenBankingAccountFaker().Generate());
+        await App.TrueLayer.StubAccountAsync(lockedAccessToken, new ExternalOpenBankingAccountFaker().Generate());
 
         // Act
         await RunJobAsync(SyncFunction);
@@ -401,6 +414,7 @@ public class BackgroundSyncTests : IntegrationTestBase
         // Assert
         Guid connectionId = Scenario.ConnectionMappings["first"];
         Guid otherConnectionId = Scenario.ConnectionMappings["second"];
+        Guid lockedConnectionId = Scenario.ConnectionMappings["locked"];
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
 
         using (Assert.Multiple())
@@ -411,42 +425,6 @@ public class BackgroundSyncTests : IntegrationTestBase
 
             await Assert
                 .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == otherConnectionId, CancellationToken))
-                .IsTrue();
-        }
-    }
-
-    [Test]
-    public async Task ScheduledSync_UserLockedByAnAdmin_LeavesTheirConnectionsAlone()
-    {
-        // Arrange
-        string username = UniqueName();
-        string lockedUsername = UniqueName();
-        string accessToken = UniqueName("token");
-        string lockedAccessToken = UniqueName("token");
-
-        await Scenario.Do(s => s.UserScenario.WithUser(username))
-            .Do(s => s.UserScenario.WithUser(lockedUsername))
-            .Do(s => s.UserScenario.WithLockedByAdmin(lockedUsername))
-            .Do(s => s.BankConnectionScenario.WithConnection("open", username))
-            .Do(s => s.BankConnectionScenario.WithAccessToken("open", token: accessToken))
-            .Do(s => s.BankConnectionScenario.WithConnection("locked", lockedUsername))
-            .Do(s => s.BankConnectionScenario.WithAccessToken("locked", token: lockedAccessToken));
-
-        await App.TrueLayer.StubAccountAsync(accessToken, new ExternalOpenBankingAccountFaker().Generate());
-        await App.TrueLayer.StubAccountAsync(lockedAccessToken, new ExternalOpenBankingAccountFaker().Generate());
-
-        // Act
-        await RunJobAsync(SyncFunction);
-
-        // Assert
-        Guid connectionId = Scenario.ConnectionMappings["open"];
-        Guid lockedConnectionId = Scenario.ConnectionMappings["locked"];
-        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-
-        using (Assert.Multiple())
-        {
-            await Assert
-                .That(await context.BankAccounts.AnyAsync(x => x.ConnectionId == connectionId, CancellationToken))
                 .IsTrue();
 
             await Assert

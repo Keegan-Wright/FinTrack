@@ -29,7 +29,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         await ChooseAsync("The account it's moved in from", "Current account");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -70,7 +70,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         await ChooseAsync("What's shared out", "Money moved in from another account");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -90,7 +90,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         Input("Alex keeps").Input("550");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -120,7 +120,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         await ChooseAsync("Move the rest on to", "Current account");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -139,7 +139,7 @@ public class AllocationSourceDialogTests : ComponentTestBase
         Input("Sam").Change(false);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -193,7 +193,4 @@ public class AllocationSourceDialogTests : ComponentTestBase
             .Where(x => x.TextContent.Trim() == label)
             .Select(static x => x.QuerySelector("input") ?? x.ParentElement!.QuerySelector("input"))
             .First(static x => x is not null)!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

@@ -66,7 +66,7 @@ public class YourPayLineTests : ComponentTestBase
             .Add(x => x.OnChanged, (YourPay pay) => handedBack = pay));
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(x => x.TextContent.Trim() == button).Click());
+        await cut.InvokeAsync(() => cut.ClickButton(button));
 
         // Assert
         using (Assert.Multiple())

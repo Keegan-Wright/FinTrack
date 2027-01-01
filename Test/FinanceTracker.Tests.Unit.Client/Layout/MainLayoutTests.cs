@@ -736,7 +736,7 @@ public class MainLayoutTests : ComponentTestBase
 
         // Act, the server's back
         serverDown = false;
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Try again").ClickAsync(new());
+        await cut.ClickButtonAsync("Try again");
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains(FailingPage.Loaded));

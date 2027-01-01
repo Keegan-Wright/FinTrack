@@ -77,14 +77,13 @@ public class AssetsPageTests : ComponentTestBase
         Render<MudPopoverProvider>();
         IRenderedComponent<AssetsPage> cut = RenderPage();
 
-        Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add an asset")
-            .ClickAsync(new());
+        Task adding = cut.ClickButtonAsync("Add an asset");
 
         Field(dialogs, "Name").Input("Home");
         Field(dialogs, "Value").Input("250000");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
         await adding.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -108,7 +107,7 @@ public class AssetsPageTests : ComponentTestBase
         Field(dialogs, "Value").Input("262500");
 
         // Act
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK").ClickAsync(new());
+        await dialogs.ClickButtonAsync("OK");
         await updating.WaitAsync(TestTimeouts.Wait);
 
         // Assert

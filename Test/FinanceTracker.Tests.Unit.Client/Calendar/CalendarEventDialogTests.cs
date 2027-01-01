@@ -33,7 +33,7 @@ public class CalendarEventDialogTests : ComponentTestBase
         Field("Title").Input("Summer trip");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -61,7 +61,7 @@ public class CalendarEventDialogTests : ComponentTestBase
         Toggle("Move the goal on to next year once it's passed");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -86,7 +86,7 @@ public class CalendarEventDialogTests : ComponentTestBase
         await ChooseAsync("Savings goal", "Create a new goal");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -120,7 +120,7 @@ public class CalendarEventDialogTests : ComponentTestBase
         });
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -174,7 +174,4 @@ public class CalendarEventDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

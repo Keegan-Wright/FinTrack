@@ -211,7 +211,7 @@ public class AutomationPageTests : ComponentTestBase
         IRenderedComponent<AutomationPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Show runs").ClickAsync(new());
+        await cut.ClickButtonAsync("Show runs");
         IElement errorToggle = cut.WaitForElement("[aria-label='Show the error from 3 Nov 14:00']");
         string before = cut.Markup;
         await errorToggle.ClickAsync(new());
@@ -247,7 +247,7 @@ public class AutomationPageTests : ComponentTestBase
             .Returns(new AutomationRunPage([oldest], 26));
 
         IRenderedComponent<AutomationPage> cut = RenderPage();
-        await Button(cut, "Show runs").ClickAsync(new());
+        await cut.ClickButtonAsync("Show runs");
 
         // Act
         await cut.WaitForElement(".mud-pagination").QuerySelectorAll("button")
@@ -274,9 +274,6 @@ public class AutomationPageTests : ComponentTestBase
 
     private void Jobs(params AutomationJobSummary[] jobs) =>
         _automationService.GetJobSummariesAsync(Arg.Any<CancellationToken>()).Returns(jobs.ToAsyncEnumerable());
-
-    private static IElement Button(IRenderedComponent<AutomationPage> cut, string text) =>
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == text);
 
     private IRenderedComponent<AutomationPage> RenderPage()
     {

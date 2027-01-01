@@ -25,7 +25,7 @@ public class PayIntoAssetDialogTests : ComponentTestBase
         await ChooseAsync("Paid into", "Pension");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -45,7 +45,7 @@ public class PayIntoAssetDialogTests : ComponentTestBase
         await ChooseAsync("Paid into", "No asset");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -79,7 +79,7 @@ public class PayIntoAssetDialogTests : ComponentTestBase
         await ChooseAsync("Running cost of", "Car");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -144,7 +144,4 @@ public class PayIntoAssetDialogTests : ComponentTestBase
 
     private Task ChooseKindAsync(string kind) => _dialogs.InvokeAsync(() => _dialogs.FindAll(".mud-toggle-item")
         .Single(x => x.TextContent.Trim() == kind).Click());
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

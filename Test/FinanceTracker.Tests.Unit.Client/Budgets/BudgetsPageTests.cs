@@ -204,8 +204,7 @@ public class BudgetsPageTests : ComponentTestBase
         IRenderedComponent<BudgetsPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button")
-            .Single(static x => x.TextContent.Trim() == "Use calendar months").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Use calendar months"));
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Use pay periods"));
@@ -235,8 +234,7 @@ public class BudgetsPageTests : ComponentTestBase
         IRenderedComponent<BudgetsPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button")
-            .Single(static x => x.TextContent.Trim() == "Choose another income").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Choose another income"));
 
         await dialogs.WaitForElements("button").Single(static x => x.TextContent.Trim() == "OK")
             .ClickAsync(new MouseEventArgs());

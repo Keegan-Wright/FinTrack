@@ -80,7 +80,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Copy history back").ClickAsync(new());
+        await cut.ClickButtonAsync("Copy history back");
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("150 copied transactions in 2 accounts.", StringComparison.Ordinal));
@@ -100,7 +100,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        Task removing = Button(cut, "Remove the copies").ClickAsync(new());
+        Task removing = cut.ClickButtonAsync("Remove the copies");
         dialogs.WaitForState(() => dialogs.Markup.Contains("Remove the test history?", StringComparison.Ordinal));
         await RowMenu.ConfirmAsync(dialogs, "Remove");
         await removing.WaitAsync(TestTimeouts.Wait);
@@ -130,7 +130,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Add test renewals").ClickAsync(new());
+        await cut.ClickButtonAsync("Add test renewals");
 
         // Assert
         using (Assert.Multiple())
@@ -154,7 +154,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<MudDialogProvider> dialogs = Render<MudDialogProvider>();
         Render<MudSnackbarProvider>();
         IRenderedComponent<DebugPage> cut = RenderPage();
-        Task removing = Button(cut, "Remove test renewals").ClickAsync(new());
+        Task removing = cut.ClickButtonAsync("Remove test renewals");
 
         // Act
         await RowMenu.ConfirmAsync(dialogs, "Remove");
@@ -204,7 +204,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Show the update banner").ClickAsync(new());
+        await cut.ClickButtonAsync("Show the update banner");
 
         // Assert
         using (Assert.Multiple())
@@ -222,9 +222,9 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Show the renew banner").ClickAsync(new());
+        await cut.ClickButtonAsync("Show the renew banner");
         int shown = _applicationState.ConnectionsToRenew;
-        await Button(cut, "Put the renew banner back").ClickAsync(new());
+        await cut.ClickButtonAsync("Put the renew banner back");
 
         // Assert
         using (Assert.Multiple())
@@ -245,7 +245,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Send one").ClickAsync(new());
+        await cut.ClickButtonAsync("Send one");
 
         // Assert
         using (Assert.Multiple())
@@ -265,7 +265,7 @@ public class DebugPageTests : ComponentTestBase
         IRenderedComponent<DebugPage> cut = RenderPage();
 
         // Act
-        await Button(cut, "Send one of each").ClickAsync(new());
+        await cut.ClickButtonAsync("Send one of each");
 
         // Assert
         using (Assert.Multiple())
