@@ -66,7 +66,7 @@ public class PaydayAllocationTextTests
         using CultureScope culture = new();
 
         // Act
-        string text = PaydayAllocationText.LeftToAssign(YourPaydayAllocations.SetUp().Payday!);
+        string text = PaydayAllocationText.LeftToAssign(YourPaydayAllocationsTests.SetUp().Payday!);
 
         // Assert
         await Assert.That(text)

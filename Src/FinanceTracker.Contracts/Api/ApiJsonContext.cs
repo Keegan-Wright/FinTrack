@@ -245,6 +245,7 @@ namespace FinanceTracker.Contracts.Api;
 [JsonSerializable(typeof(YourPaydayAllocation))]
 [JsonSerializable(typeof(SavePaydayAllocation))]
 [JsonSerializable(typeof(PaydayAllocationChoices))]
+[JsonSerializable(typeof(List<SharedPaydayAllocation>))]
 [JsonSerializable(typeof(TickPaydayLine))]
 [JsonSerializable(typeof(ChangePaydayLineAmount))]
 [JsonSerializable(typeof(TaxYearSummary))]

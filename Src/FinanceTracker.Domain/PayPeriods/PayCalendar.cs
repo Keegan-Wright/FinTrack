@@ -2,9 +2,10 @@ namespace FinanceTracker.Domain.PayPeriods;
 
 /// <summary>
 /// The user's pay periods, each from a pay to the day before the next, see <see cref="PayPeriod"/>. A pay that came in
-/// starts its period on the day it came, otherwise on the day <see cref="PayPattern"/> says. One that's late keeps the
-/// period before open until it comes, for up to <see cref="LateDays"/> days. Calendar months when there's no pay to go
-/// by, see <see cref="CalendarMonths"/>.
+/// starts its period on the day it came, otherwise on the day <see cref="PayPattern"/> says. One that came more than
+/// <see cref="MatchDays"/> days early still starts its period on the day it was due, so the period isn't weeks longer
+/// than the others. One that's late keeps the period before open until it comes, for up to <see cref="LateDays"/>
+/// days. Calendar months when there's no pay to go by, see <see cref="CalendarMonths"/>.
 /// </summary>
 public sealed class PayCalendar
 {
@@ -102,6 +103,77 @@ public sealed class PayCalendar
     }
 
     /// <summary>
+    /// The day the pay for <paramref name="period"/> came in, before it starts when the pay came early. Null when it
+    /// hasn't come, or there's no pay to go by.
+    /// </summary>
+    /// <param name="period">The period, which can be another person's.</param>
+    public DateOnly? ArrivedFor(PayPeriod period)
+    {
+        foreach (DateOnly payDay in _payDays)
+        {
+            if (period.Contains(CountsFrom(payDay)))
+            {
+                return payDay;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The day a pay counts from, the day it was due for one that came early, otherwise the day it came.
+    /// </summary>
+    /// <param name="payDay">The day it came in.</param>
+    private DateOnly CountsFrom(DateOnly payDay)
+    {
+        if (_pattern is null)
+        {
+            return payDay;
+        }
+
+        DateOnly month = new(payDay.Year, payDay.Month, 1);
+
+        foreach (DateOnly paidFor in new[] { month, month.AddMonths(1) })
+        {
+            if (PaidEarlyFor(paidFor.Year, paidFor.Month) == payDay)
+            {
+                return _pattern.ExpectedFor(paidFor.Year, paidFor.Month);
+            }
+        }
+
+        return payDay;
+    }
+
+    /// <summary>
+    /// The pay for a month that came more than <see cref="MatchDays"/> days before it was due. It's the last one after
+    /// the pay before, null when there's none or one came nearer the day.
+    /// </summary>
+    /// <param name="year">The year of the month it's due in.</param>
+    /// <param name="month">The month it's due in.</param>
+    private DateOnly? PaidEarlyFor(int year, int month)
+    {
+        DateOnly due = _pattern!.ExpectedFor(year, month);
+
+        if (PaidNear(due) is not null)
+        {
+            return null;
+        }
+
+        DateOnly monthBefore = new DateOnly(year, month, 1).AddMonths(-1);
+        DateOnly dueBefore = _pattern.ExpectedFor(monthBefore.Year, monthBefore.Month);
+        DateOnly after = PaidNear(dueBefore) ?? dueBefore.AddDays(MatchDays);
+
+        SortedSet<DateOnly> early = _payDays.GetViewBetween(after.AddDays(1), due.AddDays(-MatchDays - 1));
+
+        if (early.Count == 0)
+        {
+            return null;
+        }
+
+        return early.Max;
+    }
+
+    /// <summary>
     /// The period starting with the pay for <paramref name="month"/> of <paramref name="year"/>.
     /// </summary>
     /// <param name="year">The year of the month it's named after.</param>
@@ -122,8 +194,8 @@ public sealed class PayCalendar
     }
 
     /// <summary>
-    /// The day the period starting with the pay for the month begins the day it came in, otherwise the day it's due,
-    /// or tomorrow while it's late.
+    /// The day the period starting with the pay for the month begins. That's the day it came in, otherwise the day it's
+    /// due, or tomorrow while it's late.
     /// </summary>
     /// <param name="year">The year of the month it's named after.</param>
     /// <param name="month">The month it's named after.</param>
@@ -141,7 +213,7 @@ public sealed class PayCalendar
             return paidOn;
         }
 
-        bool late = due <= _today && _today < due.AddDays(LateDays);
+        bool late = due <= _today && _today < due.AddDays(LateDays) && PaidEarlyFor(year, month) is null;
 
         if (late)
         {

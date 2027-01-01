@@ -57,6 +57,8 @@ public class PayPeriodsServiceTests : InfrastructureTestBase
             await Assert.That(pay.CurrentPeriod.Start).IsEqualTo(new DateOnly(2026, 10, 30));
             await Assert.That(pay.CurrentPeriod.End).IsEqualTo(new DateOnly(2026, 11, 29));
             await Assert.That(pay.CurrentPeriod.Month).IsEqualTo(new DateOnly(2026, 11, 1));
+            await Assert.That(pay.PreviousPeriod.Start).IsEqualTo(new DateOnly(2026, 9, 30));
+            await Assert.That(pay.PreviousPeriod.End).IsEqualTo(new DateOnly(2026, 10, 29));
         }
     }
 

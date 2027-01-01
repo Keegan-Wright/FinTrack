@@ -137,10 +137,11 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = schedule?.Calendar(today) ?? PayCalendar.CalendarMonths;
         PayPeriod current = ToContract(calendar.Containing(today));
+        PayPeriod previous = ToContract(calendar.Containing(current.Start.AddDays(-1)));
 
         if (schedule is null)
         {
-            return new YourPay { CurrentPeriod = current };
+            return new YourPay { CurrentPeriod = current, PreviousPeriod = previous };
         }
 
         Dictionary<Guid, string> accountNames = await AccountNamesAsync(context, cancellationToken);
@@ -152,7 +153,8 @@ public class PayPeriodsService : ServiceBase<PayPeriodsService>, IPayPeriodsServ
             IsChosen = schedule.IsChosen,
             IsOff = schedule.IsOff,
             FollowsPay = calendar.FollowsPay,
-            CurrentPeriod = current
+            CurrentPeriod = current,
+            PreviousPeriod = previous
         };
     }
 

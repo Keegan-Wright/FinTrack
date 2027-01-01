@@ -70,7 +70,8 @@ public class EventAndPayToolsTests : AiToolTestBase
         {
             Pay = income,
             FollowsPay = true,
-            CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 5, 29), End = new DateOnly(2026, 6, 29) }
+            CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 5, 29), End = new DateOnly(2026, 6, 29) },
+            PreviousPeriod = new PayPeriod { Start = new DateOnly(2026, 4, 30), End = new DateOnly(2026, 5, 28) }
         });
 
         _payPeriodsService.GetIncomesAsync(Arg.Any<CancellationToken>())
@@ -95,7 +96,8 @@ public class EventAndPayToolsTests : AiToolTestBase
         // Arrange
         _payPeriodsService.GetYourPayAsync(Arg.Any<CancellationToken>()).Returns(new YourPay
         {
-            CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 6, 1), End = new DateOnly(2026, 6, 30) }
+            CurrentPeriod = new PayPeriod { Start = new DateOnly(2026, 6, 1), End = new DateOnly(2026, 6, 30) },
+            PreviousPeriod = new PayPeriod { Start = new DateOnly(2026, 5, 1), End = new DateOnly(2026, 5, 31) }
         });
 
         _payPeriodsService.GetIncomesAsync(Arg.Any<CancellationToken>()).Returns(AsyncEnumerable.Empty<Income>());

@@ -79,4 +79,27 @@ public sealed class PaydayAllocationApiClient : IPaydayAllocationService
 
         return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<YourPaydayAllocation> TickTransferAsync(Guid transferId, TickPaydayLine tick,
+        CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.PutAsJsonAsync(
+            $"{ApiRoutes.PaydayAllocation}/transfers/{transferId}/tick", tick, ApiJson.Options, cancellationToken);
+
+        await response.EnsureFoundAsync(cancellationToken);
+
+        return await response.ReadRequiredJsonAsync<YourPaydayAllocation>(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<List<SharedPaydayAllocation>> GetSharedWithYouAsync(CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response =
+            await _http.GetAsync($"{ApiRoutes.PaydayAllocation}/shared", cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.ReadRequiredJsonAsync<List<SharedPaydayAllocation>>(cancellationToken);
+    }
 }

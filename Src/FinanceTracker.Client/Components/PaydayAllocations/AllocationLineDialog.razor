@@ -138,12 +138,12 @@
     [Parameter, EditorRequired] public required PaydayAllocationChoices Choices { get; set; }
 
     /// <summary>
-    /// The account the money arrives in.
+    /// The account the line is paid from.
     /// </summary>
     [Parameter] public Guid AccountId { get; set; }
 
     /// <summary>
-    /// The account the money arrives in, as the user knows it.
+    /// The account the line is paid from, as the user knows it.
     /// </summary>
     [Parameter, EditorRequired] public required string AccountName { get; set; }
 
@@ -220,12 +220,12 @@
     }
 
     /// <summary>
-    /// The user's accounts other than the one the money arrives in.
+    /// The user's accounts other than the one the line is paid from.
     /// </summary>
     private IEnumerable<PaydayAllocationChoice> OtherAccounts => Choices.Accounts.Where(x => x.Id != AccountId);
 
     /// <summary>
-    /// What the account picker offers, and where the account the money arrives in went.
+    /// What the account picker offers, and where the account the line is paid from went.
     /// </summary>
     private string AccountHelperText =>
         $"e.g. a savings account or a card you pay off. To keep it in {AccountName}, choose Stays in {AccountName}";

@@ -20,6 +20,12 @@ Some cards only show when they have something to show, wherever you put them:
 Cards that are narrower than the page share a row in the order you put them. One left without a card beside it
 widens to fill the row.
 
+## Money in and money out
+
+Each shows how it compares with the previous period. **This month** is compared with your last pay period up to the same
+point, e.g. the first three days of each. Without a pay period, it's the calendar month before. Other ranges are
+compared with the same number of days just before them.
+
 ## Pinned views
 
 If you have [saved views](saved-views.md), the editor lists them under **Saved views**. Switch one on to pin it to

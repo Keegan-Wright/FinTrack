@@ -493,6 +493,40 @@ public static class ScreenshotUser
     }
 
     /// <summary>
+    /// The household's pay into the bills account, each keeping some, then on to the savings accounts and rent. The
+    /// lines are those of <see cref="PaydayAllocationAsync"/> without the pension and what's left.
+    /// </summary>
+    /// <param name="scenario">The scenario the user is in, already seeded by <see cref="SeedAsync"/>.</param>
+    /// <param name="username">The user.</param>
+    /// <param name="selfId">The user in their household.</param>
+    /// <param name="partnerId">Their partner in it.</param>
+    /// <returns>The allocation, to save as the user.</returns>
+    public static async Task<SavePaydayAllocation> HouseholdPaydayAsync(TestingScenario scenario, string username,
+        Guid selfId, Guid partnerId)
+    {
+        SavePaydayAllocation own = await PaydayAllocationAsync(scenario, username);
+        PaydayAllocationLine rent = own.Lines.Single(static x => x.Name == "Rent");
+        rent.Destination = AllocationDestination.OffFinTrack;
+
+        return new SavePaydayAllocation
+        {
+            AccountId = scenario.AccountMappings[BillsAccount],
+            Basis = AllocationBasis.HouseholdPay,
+            Sharing = PotSharing.KeepSome,
+            Payers =
+            [
+                new PaydayPayer { MemberId = selfId, AccountId = scenario.AccountMappings[Current], Kept = 550m },
+                new PaydayPayer { MemberId = partnerId, Kept = 500m }
+            ],
+            Lines =
+            [
+                .. own.Lines.Where(static x => x.Kind != AllocationLineKind.Remainder &&
+                                               x.Amount != AllocationAmount.Percent)
+            ]
+        };
+    }
+
+    /// <summary>
     /// A connection to <paramref name="name"/>, with a made up logo of its initial on a coloured tile.
     /// </summary>
     private static BankConnection Connection(Guid userId, string name, string initial, string colour, DateTime now)

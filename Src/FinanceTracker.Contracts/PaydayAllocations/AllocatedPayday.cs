@@ -38,6 +38,18 @@ public class AllocatedPayday
     public List<AllocatedPaydayLine> Lines { get; init; } = [];
 
     /// <summary>
+    /// Who pays into the shared account, empty unless it's the household's pay.
+    /// </summary>
+    [Description("Who pays into the shared account, empty unless it's the household's pay")]
+    public List<PaydayPerson> People { get; init; } = [];
+
+    /// <summary>
+    /// The transfers to make, people paying in first, empty unless it's the household's pay.
+    /// </summary>
+    [Description("The transfers to make, empty unless it's the household's pay")]
+    public List<PaydayTransfer> Transfers { get; init; } = [];
+
+    /// <summary>
     /// What no line took, left to assign.
     /// </summary>
     [Description("What no line took, left to assign")]

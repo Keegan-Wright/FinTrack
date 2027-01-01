@@ -1,0 +1,159 @@
+@* The transfers that share out a household's pay. Everyone paying into the shared account first, then what goes on from
+   it, grouped by the bank it goes to. When the rest moves on to another account, that comes in between and each group
+   says which account it leaves. Each has a box to tick it off, ticked for it once FinTrack sees it all move. *@
+@using FinanceTracker.Contracts.PaydayAllocations
+
+@foreach (PaydayTransferGroup group in Groups)
+{
+    <div @key="group.Title" class="ft-payday-transfers">
+        <div class="ft-list__line ft-payday-transfers__heading">
+            <MudText Typo="Typo.subtitle2">@group.Title</MudText>
+            <MoneyText Value="@group.Total" Class="mud-text-secondary"/>
+        </div>
+        <div class="ft-list">
+            @foreach (PaydayTransfer transfer in group.Transfers)
+            {
+                string name = PaydayAllocationText.TransferName(transfer);
+                bool isDone = transfer.Progress != AllocationLineProgress.Waiting;
+                <div @key="transfer.Id" class="ft-list__row">
+                    @if (OnTick.HasDelegate)
+                    {
+                        <div class="ft-payday-transfers__tick">
+                            <MudCheckBox T="bool" Value="@isDone"
+                                         ValueChanged="@(done => OnTick.InvokeAsync((transfer.Id, done)))"
+                                         Size="Size.Small" Color="Color.Success" Dense="true"
+                                         aria-label="@($"{name}, money moved")"/>
+                        </div>
+                    }
+                    <div class="ft-list__main ft-payday-transfers__main">
+                        <MudText Typo="Typo.body1">@name</MudText>
+                        @if (PaydayAllocationText.TransferDetails(transfer) is { } details)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@details</MudText>
+                        }
+                        @if (PaydayAllocationText.TransferProgress(transfer) is { } progress)
+                        {
+                            <MudText Typo="Typo.caption"
+                                     Color="@(isDone ? Color.Success : Color.Default)">@progress</MudText>
+                        }
+                    </div>
+                    <div class="ft-list__end">
+                        <MoneyText Value="@transfer.Amount"/>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+@if (PaydayAllocationText.StaysInSharedAccount(Payday) is > 0 and var stays)
+{
+    <div class="ft-list__line ft-payday-transfers__stays">
+        <MudText Typo="Typo.body2">Stays in @AccountName</MudText>
+        <MoneyText Value="@stays"/>
+    </div>
+}
+@if (PaydayAllocationText.StaysInRestAccount(Payday) is > 0 and var staysInRest)
+{
+    <div class="ft-list__line ft-payday-transfers__stays">
+        <MudText Typo="Typo.body2">Stays in @RestAccountName</MudText>
+        <MoneyText Value="@staysInRest"/>
+    </div>
+}
+
+@code {
+
+    /// <summary>
+    /// This payday worked out.
+    /// </summary>
+    [Parameter, EditorRequired] public required AllocatedPayday Payday { get; set; }
+
+    /// <summary>
+    /// The shared account.
+    /// </summary>
+    [Parameter, EditorRequired] public required string AccountName { get; set; }
+
+    /// <summary>
+    /// The account the rest moves on to, null when the lines are paid from the shared account.
+    /// </summary>
+    [Parameter] public string? RestAccountName { get; set; }
+
+    /// <summary>
+    /// Called with the transfer and whether its money has moved when the user ticks or unticks it. Without it they're
+    /// only shown.
+    /// </summary>
+    [Parameter] public EventCallback<(Guid TransferId, bool IsDone)> OnTick { get; set; }
+
+    /// <summary>
+    /// The transfers in the order they're made, those into the shared account, the rest moving on, then those to each
+    /// bank, then those off FinTrack.
+    /// </summary>
+    private IEnumerable<PaydayTransferGroup> Groups
+    {
+        get
+        {
+            List<PaydayTransfer> payingIn = OfKind(PaydayTransferKind.PayIn);
+
+            if (payingIn.Count > 0)
+            {
+                yield return new PaydayTransferGroup($"Into {AccountName}", payingIn);
+            }
+
+            List<PaydayTransfer> movingOn = OfKind(PaydayTransferKind.MoveOn);
+
+            if (movingOn.Count > 0)
+            {
+                yield return new PaydayTransferGroup($"From {AccountName} to {RestAccountName}", movingOn);
+            }
+
+            foreach (IGrouping<string, PaydayTransfer> bank in OfKind(PaydayTransferKind.ToAccount)
+                         .GroupBy(static x => x.ToBankName ?? "Accounts that are gone"))
+            {
+                yield return new PaydayTransferGroup(BankTitle(bank.Key), [.. bank]);
+            }
+
+            List<PaydayTransfer> offFinTrack = OfKind(PaydayTransferKind.OffFinTrack);
+
+            if (offFinTrack.Count > 0)
+            {
+                yield return new PaydayTransferGroup(OffFinTrackTitle, offFinTrack);
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the transfers off FinTrack are headed.
+    /// </summary>
+    private string OffFinTrackTitle
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(RestAccountName))
+            {
+                return "Somewhere FinTrack doesn't see";
+            }
+
+            return $"From {RestAccountName} to somewhere FinTrack doesn't see";
+        }
+    }
+
+    /// <summary>
+    /// What the transfers to one bank are headed.
+    /// </summary>
+    /// <param name="bankName">The bank.</param>
+    private string BankTitle(string bankName)
+    {
+        if (string.IsNullOrEmpty(RestAccountName))
+        {
+            return $"On to {bankName}";
+        }
+
+        return $"From {RestAccountName} to {bankName}";
+    }
+
+    /// <summary>
+    /// The transfers of one kind.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    private List<PaydayTransfer> OfKind(PaydayTransferKind kind) => Payday.Transfers.FindAll(x => x.Kind == kind);
+
+}

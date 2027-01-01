@@ -4,7 +4,8 @@ namespace FinanceTracker.Contracts.Services;
 
 /// <summary>
 /// The signed in user's payday allocation. It says how each payday's money is shared out over their budgets,
-/// savings goals, debts, bills and places FinTrack doesn't see. One per user, never shared.
+/// savings goals, debts, bills and places FinTrack doesn't see. One per user. Only the household's
+/// pay can be shown to others, those who pay in, and only they can change it.
 /// </summary>
 public interface IPaydayAllocationService
 {
@@ -57,4 +58,22 @@ public interface IPaydayAllocationService
     /// <exception cref="RuleBrokenException">The line takes what's left, so can't have an amount.</exception>
     Task<YourPaydayAllocation> ChangeLineAmountAsync(Guid lineId, ChangePaydayLineAmount change,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ticks one of this payday's transfers off, or unticks it so what's seen no longer ticks it. Only the household's
+    /// pay has transfers.
+    /// </summary>
+    /// <param name="transferId">The transfer.</param>
+    /// <param name="tick">Whether it's done.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The allocation, worked out for this payday.</returns>
+    /// <exception cref="NotFoundException">There's no allocation set up, or it has no such transfer.</exception>
+    Task<YourPaydayAllocation> TickTransferAsync(Guid transferId, TickPaydayLine tick,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The household allocations of people the user is linked with who let them see theirs, as they pay in. Each as it
+    /// was last worked out this payday, those with none yet left out.
+    /// </summary>
+    Task<List<SharedPaydayAllocation>> GetSharedWithYouAsync(CancellationToken cancellationToken);
 }

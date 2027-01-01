@@ -1,7 +1,9 @@
 using System.Net;
 using FinanceTracker.Contracts;
+using FinanceTracker.Contracts.HouseholdMember;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
+using FinanceTracker.Contracts.Sharing;
 using FinanceTracker.Tests.Integration.Http;
 using FinanceTracker.Tests.Unit.Shared.Scenarios;
 
@@ -159,6 +161,130 @@ public class PaydayAllocationApiTests : IntegrationTestBase
 
         // Assert
         await Assert.That(exception!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task HouseholdPay_MovingTheRestOn_IsKeptAndPaysTheLinesFromThere()
+    {
+        // Arrange, 3,000 paid in and 400 going on to the saver
+        SignedInUser user = await RegisterUserAsync(firstName: "Alex");
+        await SeedAccountAsync(user, "shared");
+        await SeedAccountAsync(user, "spending");
+        await SeedAccountAsync(user, "saver");
+        ApiSession api = ApiFor(user);
+        IPaydayAllocationService payday = api.Get<IPaydayAllocationService>();
+        Guid spending = Scenario.AccountMappings["spending"];
+
+        HouseholdMember self = await api.Get<IHouseholdMemberService>().UpdateOwnIncomeAsync(
+            new UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 3_000m }, CancellationToken);
+
+        await payday.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["shared"],
+            RestAccountId = spending,
+            Basis = AllocationBasis.HouseholdPay,
+            Sharing = PotSharing.KeepSome,
+            Payers = [new PaydayPayer { MemberId = self.Id }],
+            Lines =
+            [
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Rainy day",
+                    Destination = AllocationDestination.Account,
+                    DestinationAccountId = Scenario.AccountMappings["saver"], Amount = AllocationAmount.Fixed,
+                    Value = 400m
+                }
+            ]
+        }, CancellationToken);
+
+        // Act
+        YourPaydayAllocation read = await payday.GetAllocationAsync(CancellationToken);
+
+        // Assert
+        List<PaydayTransfer> transfers = read.Payday!.Transfers;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(read.RestAccountId).IsEqualTo(spending);
+
+            await Assert.That(transfers.Single(static x => x.Kind == PaydayTransferKind.MoveOn).Amount)
+                .IsEqualTo(3_000m);
+
+            await Assert.That(transfers.Single(static x => x.Kind == PaydayTransferKind.ToAccount).FromAccountId)
+                .IsEqualTo(spending);
+        }
+    }
+
+    [Test]
+    public async Task HouseholdPay_ShownToWhoeverPaysInWhileLinked_AndTickedByTransfer()
+    {
+        // Arrange, Alex keeps 550 of 3,000 and Sam nothing of 2,000, with 400 going on to the saver
+        SignedInUser alex = await RegisterUserAsync(firstName: "Alex");
+        SignedInUser sam = await RegisterUserAsync(firstName: "Sam");
+        await SeedAccountAsync(alex, "shared");
+        await SeedAccountAsync(alex, "saver");
+        ApiSession alexApi = ApiFor(alex);
+        ISharingService samSharing = ApiFor(sam).Get<ISharingService>();
+        IPaydayAllocationService samPayday = ApiFor(sam).Get<IPaydayAllocationService>();
+        IPaydayAllocationService payday = alexApi.Get<IPaydayAllocationService>();
+        IHouseholdMemberService household = alexApi.Get<IHouseholdMemberService>();
+
+        InviteOutcome sent = await alexApi.Get<ISharingService>()
+            .InviteAsync(new InviteToShare { Who = sam.Username }, CancellationToken);
+
+        await samSharing.AcceptAsync(sent.Link!.Id, CancellationToken);
+
+        HouseholdMember self = await household.UpdateOwnIncomeAsync(
+            new UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 3_000m }, CancellationToken);
+
+        HouseholdMember partner = await household.AddHouseholdMemberAsync(
+            new AddHouseholdMember { FirstName = "Sam", LastName = "Example", MonthlyIncome = 2_000m },
+            CancellationToken);
+
+        await household.LinkHouseholdMemberAsync(partner.Id, new LinkHouseholdMember { LinkId = sent.Link.Id },
+            CancellationToken);
+
+        SavePaydayAllocation allocation = new()
+        {
+            AccountId = Scenario.AccountMappings["shared"],
+            Basis = AllocationBasis.HouseholdPay,
+            Sharing = PotSharing.KeepSome,
+            Payers = [new PaydayPayer { MemberId = self.Id, Kept = 550m }, new PaydayPayer { MemberId = partner.Id }],
+            Lines =
+            [
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Rainy day",
+                    Destination = AllocationDestination.Account,
+                    DestinationAccountId = Scenario.AccountMappings["saver"], Amount = AllocationAmount.Fixed,
+                    Value = 400m
+                }
+            ]
+        };
+
+        // Act
+        await payday.SaveAllocationAsync(allocation, CancellationToken);
+        List<SharedPaydayAllocation> notShown = await samPayday.GetSharedWithYouAsync(CancellationToken);
+        allocation.IsShownToPayers = true;
+        await payday.SaveAllocationAsync(allocation, CancellationToken);
+
+        YourPaydayAllocation ticked = await payday.TickTransferAsync(Scenario.AccountMappings["saver"],
+            new TickPaydayLine { IsDone = true }, CancellationToken);
+
+        List<SharedPaydayAllocation> shown = await samPayday.GetSharedWithYouAsync(CancellationToken);
+        await samSharing.EndAsync(sent.Link.Id, CancellationToken);
+        List<SharedPaydayAllocation> unlinked = await samPayday.GetSharedWithYouAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(notShown).IsEmpty();
+            await Assert.That(ticked.Payday!.Amount).IsEqualTo(4_450m);
+            await Assert.That(ticked.Payday.Lines[0].Progress).IsEqualTo(AllocationLineProgress.ByHand);
+            await Assert.That(shown.Single().Payday.Transfers.Count).IsEqualTo(3);
+            await Assert.That(shown[0].Payday.People.Single(static x => x.IsYou).PaysIn).IsEqualTo(2_000m);
+            await Assert.That(unlinked).IsEmpty();
+        }
     }
 
     private Task<TestingScenario> SeedAccountAsync(SignedInUser user, string account) =>

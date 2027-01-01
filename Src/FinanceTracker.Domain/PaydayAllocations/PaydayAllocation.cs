@@ -15,6 +15,7 @@ public sealed class PaydayAllocation : AggregateRoot
     public const int MaximumLines = 50;
 
     private readonly List<AllocationLine> _lines = [];
+    private readonly List<AllocationPayer> _payers = [];
 
     [Obsolete("EF Use Only")]
     private PaydayAllocation()
@@ -33,6 +34,18 @@ public sealed class PaydayAllocation : AggregateRoot
         Guid? fromAccountId = null) : base(userId)
     {
         ChangeSource(accountId, basis, fixedAmount, fromAccountId);
+    }
+
+    /// <param name="userId">The user it belongs to.</param>
+    /// <param name="accountId">The shared account.</param>
+    /// <param name="sharing">How the household shares its costs.</param>
+    /// <param name="payers">Who pays in.</param>
+    /// <param name="restAccountId">The account the rest moves on to, see <see cref="RestAccountId"/>.</param>
+    /// <exception cref="DomainRuleException">The payers or the accounts don't make sense.</exception>
+    public PaydayAllocation(Guid userId, Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers,
+        Guid? restAccountId = null) : base(userId)
+    {
+        ShareHouseholdPay(accountId, sharing, payers, restAccountId);
     }
 
     /// <summary>
@@ -54,6 +67,28 @@ public sealed class PaydayAllocation : AggregateRoot
     /// The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>, otherwise null.
     /// </summary>
     public Guid? FromAccountId { get; private set; }
+
+    /// <summary>
+    /// The account everything but what the shared account's own bills need moves on to, for
+    /// <see cref="AllocationBasis.HouseholdPay"/>. The other lines are paid from it. Null when they're paid from the
+    /// shared account itself.
+    /// </summary>
+    public Guid? RestAccountId { get; private set; }
+
+    /// <summary>
+    /// How the household shares its costs, for <see cref="AllocationBasis.HouseholdPay"/>, otherwise null.
+    /// </summary>
+    public PotSharing? Sharing { get; private set; }
+
+    /// <summary>
+    /// Who pays into the shared account, for <see cref="AllocationBasis.HouseholdPay"/>, otherwise empty.
+    /// </summary>
+    public IReadOnlyList<AllocationPayer> Payers => _payers.AsReadOnly();
+
+    /// <summary>
+    /// Whether those of <see cref="Payers"/> who are linked users can see it, never change it.
+    /// </summary>
+    public bool IsShownToPayers { get; private set; }
 
     /// <summary>
     /// The lines, in the order they're filled.
@@ -80,6 +115,11 @@ public sealed class PaydayAllocation : AggregateRoot
             throw new ArgumentOutOfRangeException(nameof(basis), basis, "Not a basis");
         }
 
+        if (basis == AllocationBasis.HouseholdPay)
+        {
+            throw new DomainRuleException("Say who pays in and how it's shared");
+        }
+
         if (basis == AllocationBasis.FixedAmount && fixedAmount is not > 0)
         {
             throw new DomainRuleException("A fixed amount must be more than 0");
@@ -96,6 +136,10 @@ public sealed class PaydayAllocation : AggregateRoot
         Basis = basis;
         FixedAmount = null;
         FromAccountId = null;
+        RestAccountId = null;
+        Sharing = null;
+        IsShownToPayers = false;
+        _payers.Clear();
 
         if (basis == AllocationBasis.FixedAmount)
         {
@@ -106,6 +150,122 @@ public sealed class PaydayAllocation : AggregateRoot
         {
             FromAccountId = fromAccountId;
         }
+    }
+
+    /// <summary>
+    /// Has the household's pay shared out, each person paying into one shared account the lines are filled from.
+    /// </summary>
+    /// <param name="accountId">The shared account.</param>
+    /// <param name="sharing">How the household shares its costs.</param>
+    /// <param name="payers">Who pays in.</param>
+    /// <param name="restAccountId">The account the rest moves on to, see <see cref="RestAccountId"/>.</param>
+    /// <exception cref="DomainRuleException">Nobody pays in, someone's there twice, an amount kept is less than 0, or
+    /// the rest moves on to the shared account itself.</exception>
+    public void ShareHouseholdPay(Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers,
+        Guid? restAccountId = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
+        ArgumentNullException.ThrowIfNull(payers);
+
+        if (!Enum.IsDefined(sharing))
+        {
+            throw new ArgumentOutOfRangeException(nameof(sharing), sharing, "Not a way to share");
+        }
+
+        List<AllocationPayer> replacing = [.. payers];
+
+        if (replacing.Count == 0)
+        {
+            throw new DomainRuleException("Choose who pays in");
+        }
+
+        if (replacing.DistinctBy(static x => x.MemberId).Count() != replacing.Count)
+        {
+            throw new DomainRuleException("Each person can only be there once");
+        }
+
+        if (replacing.Exists(static x => x.Kept < 0))
+        {
+            throw new DomainRuleException("An amount kept must be 0 or more");
+        }
+
+        if (restAccountId == accountId || restAccountId == Guid.Empty)
+        {
+            throw new DomainRuleException("Choose another account to move the rest on to");
+        }
+
+        AccountId = accountId;
+        Basis = AllocationBasis.HouseholdPay;
+        FixedAmount = null;
+        FromAccountId = null;
+        RestAccountId = restAccountId;
+        Sharing = sharing;
+        _payers.Clear();
+        _payers.AddRange(replacing);
+    }
+
+    /// <summary>
+    /// Lets those who pay in see it, or stops them.
+    /// </summary>
+    /// <param name="shown">Whether they can see it.</param>
+    /// <exception cref="DomainRuleException">It isn't the household's pay, so nobody else pays in.</exception>
+    public void ShowToPayers(bool shown)
+    {
+        if (shown && Basis != AllocationBasis.HouseholdPay)
+        {
+            throw new DomainRuleException("Only the household's allocation can be shown to others");
+        }
+
+        IsShownToPayers = shown;
+    }
+
+    /// <summary>
+    /// Takes someone who's left the household out of those who pay in.
+    /// </summary>
+    /// <param name="memberId">The household member.</param>
+    /// <returns>Whether they were there.</returns>
+    public bool RemovePayer(Guid memberId) => _payers.RemoveAll(x => x.MemberId == memberId) > 0;
+
+    /// <summary>
+    /// Forgets accounts that are gone from those people are paid into. They still pay in, from an account FinTrack
+    /// doesn't see.
+    /// </summary>
+    /// <param name="accountIds">The accounts.</param>
+    /// <returns>Whether anyone was paid into one.</returns>
+    public bool ForgetPayAccounts(IReadOnlyCollection<Guid> accountIds)
+    {
+        ArgumentNullException.ThrowIfNull(accountIds);
+        bool forgot = false;
+
+        for (int i = 0; i < _payers.Count; i++)
+        {
+            if (_payers[i].AccountId is { } accountId && accountIds.Contains(accountId))
+            {
+                _payers[i] = _payers[i] with { AccountId = null };
+                forgot = true;
+            }
+        }
+
+        return forgot;
+    }
+
+    /// <summary>
+    /// Forgets the account the rest moves on to when it's gone, so the lines are paid from the shared account.
+    /// </summary>
+    /// <param name="accountIds">The accounts that are gone.</param>
+    /// <returns>Whether it was one of them.</returns>
+    public bool ForgetRestAccount(IReadOnlyCollection<Guid> accountIds)
+    {
+        ArgumentNullException.ThrowIfNull(accountIds);
+
+        if (RestAccountId is not { } restAccountId || !accountIds.Contains(restAccountId))
+        {
+            return false;
+        }
+
+        RestAccountId = null;
+
+        return true;
     }
 
     /// <summary>
@@ -164,6 +324,27 @@ public sealed class PaydayAllocation : AggregateRoot
         {
             FromAccountId = intoAccountId;
             moved = true;
+        }
+
+        if (RestAccountId == mergedAccountId)
+        {
+            RestAccountId = intoAccountId;
+            moved = true;
+        }
+
+        // Both turned out to be the same joint account
+        if (RestAccountId == AccountId)
+        {
+            RestAccountId = null;
+        }
+
+        for (int i = 0; i < _payers.Count; i++)
+        {
+            if (_payers[i].AccountId == mergedAccountId)
+            {
+                _payers[i] = _payers[i] with { AccountId = intoAccountId };
+                moved = true;
+            }
         }
 
         for (int i = 0; i < _lines.Count; i++)

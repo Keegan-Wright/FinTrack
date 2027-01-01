@@ -1,0 +1,24 @@
+.ft-payday-transfers + .ft-payday-transfers,
+.ft-payday-transfers__stays {
+    margin-top: 16px;
+}
+
+.ft-payday-transfers__stays {
+    padding-top: 10px;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* The box is taller than the text beside it, so it's pulled in to keep the rows even */
+.ft-payday-transfers__tick {
+    flex: 0 0 auto;
+    margin: -6px 0 -6px -6px;
+}
+
+.ft-payday-transfers__main {
+    overflow-wrap: anywhere;
+}
+
+/* Captions render inline, so each is put on its own line under the name */
+.ft-payday-transfers__main ::deep .mud-typography-caption {
+    display: block;
+}

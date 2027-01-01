@@ -232,7 +232,7 @@ public class HomePageTests : ComponentTestBase
         using CultureScope culture = new();
 
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.SetUp());
+            .Returns(YourPaydayAllocationsTests.SetUp());
 
         // Act
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
@@ -250,7 +250,7 @@ public class HomePageTests : ComponentTestBase
     public async Task Render_PaydayAllocationAllMoved_LeavesTheCardOff()
     {
         // Arrange
-        YourPaydayAllocation allocation = YourPaydayAllocations.SetUp();
+        YourPaydayAllocation allocation = YourPaydayAllocationsTests.SetUp();
         AllocatedPayday payday = allocation.Payday!;
         YourPaydayAllocation done = new()
         {
@@ -277,7 +277,7 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
-            .Returns(YourPaydayAllocations.Suggested());
+            .Returns(YourPaydayAllocationsTests.Suggested());
 
         // Act
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));

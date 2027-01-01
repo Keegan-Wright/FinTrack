@@ -55,6 +55,7 @@ namespace FinanceTracker.Client.State;
 [JsonSerializable(typeof(CashFlowForecast))]
 [JsonSerializable(typeof(NotificationSettings))]
 [JsonSerializable(typeof(PaydayAllocationChoices))]
+[JsonSerializable(typeof(List<SharedPaydayAllocation>))]
 [JsonSerializable(typeof(YourPaydayAllocation))]
 [JsonSerializable(typeof(YourPay))]
 [JsonSerializable(typeof(KnownPlaces))]

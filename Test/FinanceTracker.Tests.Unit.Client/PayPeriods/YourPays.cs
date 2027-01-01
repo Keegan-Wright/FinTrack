@@ -16,7 +16,11 @@ internal static class YourPays
 
         return new YourPay
         {
-            CurrentPeriod = new PayPeriod { Start = first, End = first.AddMonths(1).AddDays(-1), Month = first }
+            CurrentPeriod = new PayPeriod { Start = first, End = first.AddMonths(1).AddDays(-1), Month = first },
+            PreviousPeriod = new PayPeriod
+            {
+                Start = first.AddMonths(-1), End = first.AddDays(-1), Month = first.AddMonths(-1)
+            }
         };
     }
 
@@ -30,9 +34,16 @@ internal static class YourPays
             Start = new DateOnly(2026, 10, 30), End = new DateOnly(2026, 11, 29), Month = new DateOnly(2026, 11, 1)
         };
 
+        PayPeriod previous = new()
+        {
+            Start = new DateOnly(2026, 9, 30), End = new DateOnly(2026, 10, 29), Month = new DateOnly(2026, 10, 1)
+        };
+
         if (off)
         {
-            period = NoneYet(2026, 11).CurrentPeriod;
+            YourPay months = NoneYet(2026, 11);
+            period = months.CurrentPeriod;
+            previous = months.PreviousPeriod;
         }
 
         return new YourPay
@@ -40,7 +51,8 @@ internal static class YourPays
             Pay = Pay("ACME LTD", 2400m),
             IsOff = off,
             FollowsPay = !off,
-            CurrentPeriod = period
+            CurrentPeriod = period,
+            PreviousPeriod = previous
         };
     }
 
