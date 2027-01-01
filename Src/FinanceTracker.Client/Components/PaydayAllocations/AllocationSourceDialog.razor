@@ -1,5 +1,6 @@
 @* Where a payday allocation's money comes from. That's the account it arrives in, and whether it's the user's pay, a
-   set amount they move in, everything paid in on payday, or money moved in from another of their accounts. *@
+   set amount they move in, everything paid in on payday, money moved in from another of their accounts, or their
+   household's pay, with who pays in and how they share. *@
 @using System.Globalization
 @using FinanceTracker.Client.Extensions
 @using FinanceTracker.Contracts.PaydayAllocations
@@ -10,7 +11,7 @@
             ResponseConstructor="BuildResponseModel">
     <Content>
         <MudForm @ref="_form" Model="@_model" class="ft-allocation-source-form">
-            <MudSelect T="Guid" Label="The account it arrives in" @bind-Value="_model.AccountId"
+            <MudSelect T="Guid" Label="@AccountLabel" @bind-Value="_model.AccountId"
                        For="@(() => _model.AccountId)" ToStringFunc="@AccountName"
                        Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.AccountId)))">
                 @foreach (PaydayAllocationChoice account in Accounts)
@@ -50,6 +51,67 @@
                               Validation="@(Validator.ValidateValue(_model,
                                                                     nameof(SavePaydayAllocation.FixedAmount)))"/>
             }
+
+            @if (_model.Basis == AllocationBasis.HouseholdPay)
+            {
+                <MudSelect T="PotSharing?" Label="How you share" @bind-Value="_model.Sharing"
+                           For="@(() => _model.Sharing)" HelperText="@SharingHelperText"
+                           ToStringFunc="@(static x => x is { } sharing ? PaydayAllocationText.SharingName(sharing)
+                                             : null)">
+                    @foreach (PotSharing sharing in Enum.GetValues<PotSharing>())
+                    {
+                        <MudSelectItem T="PotSharing?"
+                                       Value="@sharing">@PaydayAllocationText.SharingName(sharing)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Who pays in</MudText>
+                @foreach (AllocationPayerChoice payer in _payers)
+                {
+                    <div @key="payer.Person.MemberId" class="ft-allocation-payer">
+                        <MudCheckBox T="bool" @bind-Value="payer.PaysIn" Color="Color.Primary" Dense="true"
+                                     Label="@PaydayAllocationText.PersonName(payer.Person.Name, payer.Person.IsYou)"/>
+                        @if (payer.PaysIn)
+                        {
+                            <div class="ft-allocation-payer__fields">
+                                <MudSelect T="Guid?" Label="@($"{payer.Person.Name} is paid into")"
+                                           @bind-Value="payer.AccountId" ToStringFunc="@PayAccountName">
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">@NotSeen</MudSelectItem>
+                                    @foreach (PaydayAllocationChoice account in Accounts)
+                                    {
+                                        <MudSelectItem T="Guid?" Value="@account.Id">@account.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                @if (_model.Sharing == PotSharing.KeepSome)
+                                {
+                                    <MudTextField T="decimal?" @bind-Value="payer.Kept"
+                                                  Label="@($"{payer.Person.Name} keeps")"
+                                                  InputMode="@(InputMode.@decimal)" Adornment="Adornment.Start"
+                                                  AdornmentText="@CurrencySymbol" Immediate="true"
+                                                  HelperText="For their own bills and spending"/>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                @if (_payersProblem is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_payersProblem</MudText>
+                }
+                @if (People.Count < 2)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        Add the people you live with on the Household page to include their pay.
+                    </MudText>
+                }
+
+                <MudSwitch T="bool" @bind-Value="_model.IsShownToPayers" Color="Color.Primary"
+                           Label="Let the people who pay in see this"/>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    Anyone above you're linked with sees what each person is paid and pays in, every line, and where
+                    the money goes. They can't change it.
+                </MudText>
+            }
         </MudForm>
     </Content>
 </DialogBase>
@@ -66,13 +128,51 @@
     /// </summary>
     [Parameter, EditorRequired] public required IReadOnlyList<PaydayAllocationChoice> Accounts { get; set; }
 
+    /// <summary>
+    /// The user and the people in their household.
+    /// </summary>
+    [Parameter] public IReadOnlyList<PaydayPersonChoice> People { get; set; } = [];
+
+    /// <summary>
+    /// The choice for pay that goes into an account that isn't connected.
+    /// </summary>
+    private const string NotSeen = "An account FinTrack doesn't see";
+
     private MudForm _form = null!;
+    private List<AllocationPayerChoice> _payers = [];
+    private string? _payersProblem;
     private SavePaydayAllocation _model = new();
 
     /// <summary>
     /// The current culture's currency symbol, shown on amount fields.
     /// </summary>
     private static string CurrencySymbol => CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol;
+
+    /// <summary>
+    /// What the account is to the chosen basis.
+    /// </summary>
+    private string AccountLabel
+    {
+        get
+        {
+            if (_model.Basis == AllocationBasis.HouseholdPay)
+            {
+                return "The shared account";
+            }
+
+            return "The account it arrives in";
+        }
+    }
+
+    /// <summary>
+    /// What the chosen way of sharing does.
+    /// </summary>
+    private string SharingHelperText => _model.Sharing switch
+    {
+        PotSharing.ByIncome => "Whoever's paid more pays in more, just enough to cover your lines",
+        PotSharing.Evenly => "The same from each person, just enough to cover your lines",
+        _ => "e.g. each keeps enough for the bills in their own account"
+    };
 
     /// <summary>
     /// What the chosen basis does.
@@ -83,12 +183,26 @@
         AllocationBasis.AllMoneyIn => "Everything paid into the account on payday, last payday's until it arrives",
         AllocationBasis.MovedIn => "e.g. what's left once bills are kept back in another account, last period's " +
                                    "until it arrives",
+        AllocationBasis.HouseholdPay => "Everyone pays into one shared account, and your lines are paid from it",
         _ => "The pay FinTrack found, expected until it arrives"
     };
 
     /// <inheritdoc/>
     protected override void OnInitialized()
     {
+        _payers = [.. People.Select(x => new AllocationPayerChoice(x, Source?.Payers.Find(y => y.MemberId == x.MemberId)))];
+
+        // Nobody chosen yet, so it starts with everyone whose pay is known
+        if (Source is not { Payers.Count: > 0 })
+        {
+            foreach (AllocationPayerChoice payer in _payers)
+            {
+                payer.PaysIn = payer.Person.IsYou || payer.Person.Monthly > 0;
+            }
+        }
+
+        _model.Sharing = PotSharing.KeepSome;
+
         if (Source is null)
         {
             return;
@@ -99,7 +213,9 @@
             AccountId = Source.AccountId,
             Basis = Source.Basis,
             FixedAmount = Source.FixedAmount,
-            FromAccountId = Source.FromAccountId
+            FromAccountId = Source.FromAccountId,
+            Sharing = Source.Sharing ?? PotSharing.KeepSome,
+            IsShownToPayers = Source.IsShownToPayers
         };
     }
 
@@ -116,6 +232,43 @@
     private string? FromAccountName(Guid? accountId) => Accounts.FirstOrDefault(x => x.Id == accountId)?.Name;
 
     /// <summary>
+    /// The account someone's paid into, as the picker shows it.
+    /// </summary>
+    /// <param name="accountId">The account, null when FinTrack doesn't see it.</param>
+    private string PayAccountName(Guid? accountId)
+    {
+        if (accountId is null)
+        {
+            return NotSeen;
+        }
+
+        return FromAccountName(accountId) ?? "An account no longer shared with you";
+    }
+
+    /// <summary>
+    /// Who pays in and how they share, cleared unless it's the household's pay.
+    /// </summary>
+    private void TakeHousehold()
+    {
+        if (_model.Basis != AllocationBasis.HouseholdPay)
+        {
+            _model.Sharing = null;
+            _model.Payers = [];
+            _model.IsShownToPayers = false;
+
+            return;
+        }
+
+        _model.Payers =
+        [
+            .. _payers.Where(static x => x.PaysIn).Select(static x => new PaydayPayer
+            {
+                MemberId = x.Person.MemberId, AccountId = x.AccountId, Kept = x.Kept ?? 0
+            })
+        ];
+    }
+
+    /// <summary>
     /// What's on screen, with no fixed amount unless that's the basis. The lines are left for the page to add.
     /// </summary>
     private async Task<SavePaydayAllocation?> BuildResponseModel()
@@ -130,8 +283,12 @@
             _model.FromAccountId = null;
         }
 
+        TakeHousehold();
         await _form.ValidateAsync();
         FluentValidation.Results.ValidationResult result = await Validator.ValidateAsync(_model);
+
+        _payersProblem = result.Errors.Find(static x => x.PropertyName == nameof(SavePaydayAllocation.Payers))
+            ?.ErrorMessage;
 
         if (!_form.IsValid || !result.IsValid)
         {

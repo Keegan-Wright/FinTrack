@@ -76,6 +76,18 @@
                 </MudAlert>
             }
 
+            @if (Household is { } household)
+            {
+                <Section Title="Who pays in" Caption="@($"Into {PaydayAllocationText.AccountName(Allocation)}")">
+                    <PaydayPeople People="@household.People"/>
+                </Section>
+
+                <Section Title="Where it needs to go" Caption="@PaydayAllocationText.ToMove(household)">
+                    <PaydayTransfers Payday="@household" AccountName="@PaydayAllocationText.AccountName(Allocation)"
+                                     OnTick="@(tick => TickTransferAsync(tick.TransferId, tick.IsDone))"/>
+                </Section>
+            }
+
             <Section Title="@Title" Caption="@PaydayAllocationText.Source(Allocation)">
                 <Actions>
                     <div class="ft-allocation-actions">
@@ -99,7 +111,7 @@
                             No lines yet. Add one for each place your money goes, the most important first.
                         </MudText>
                     }
-                    @if (Allocation.Payday is { } payday &&
+                    @if (Household is null && Allocation.Payday is { } payday &&
                          payday.Lines.Exists(static x => x.Progress != AllocationLineProgress.NothingToMove))
                     {
                         <MudText Typo="Typo.body2" Color="@(payday.IsDone ? Color.Success : Color.Default)">
@@ -113,6 +125,11 @@
                     }
                 </ChildContent>
             </Section>
+        }
+
+        @foreach (SharedPaydayAllocation shared in SharedWithYou ?? [])
+        {
+            <SharedPaydaySection @key="shared.SharedBy" Shared="@shared"/>
         }
     </div>
 }
@@ -130,6 +147,28 @@
     /// </summary>
     [PersistentState]
     public PaydayAllocationChoices? Choices { get; set; }
+
+    /// <summary>
+    /// The household paydays others who the user pays in with let them see.
+    /// </summary>
+    [PersistentState]
+    public List<SharedPaydayAllocation>? SharedWithYou { get; set; }
+
+    /// <summary>
+    /// This payday when it's the household's pay, otherwise null.
+    /// </summary>
+    private AllocatedPayday? Household
+    {
+        get
+        {
+            if (Allocation is { Basis: AllocationBasis.HouseholdPay, Payday: { } payday })
+            {
+                return payday;
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>
     /// The section's title, this payday and what's shared out.
@@ -157,6 +196,9 @@
 
         Choices = await LoadOnceAsync(Choices, "Loading your payday allocation",
             cancellationToken => PaydayAllocationService.GetChoicesAsync(cancellationToken));
+
+        SharedWithYou = await LoadOnceAsync(SharedWithYou, "Loading your payday allocation",
+            cancellationToken => PaydayAllocationService.GetSharedWithYouAsync(cancellationToken));
     }
 
     /// <summary>
@@ -166,6 +208,7 @@
     {
         Allocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
         Choices = await PaydayAllocationService.GetChoicesAsync(PageCancellation);
+        SharedWithYou = await PaydayAllocationService.GetSharedWithYouAsync(PageCancellation);
     }
 
     /// <summary>
@@ -189,7 +232,7 @@
                 <AllocationLineRow @key="@($"{at}-{line.Id}")" Number="@(at + 1)" Line="@line" Allocated="@allocated"
                                    Name="@AllocationLineNames.NameOf(line, allocated, Choices)"
                                    Destination="@destination"
-                                   Editable="@editable" IsFirst="@(at == 0)"
+                                   Editable="@editable" Tickable="@(Household is null)" IsFirst="@(at == 0)"
                                    IsLast="@(at == Allocation.Lines.Count - 1)"
                                    OnUp="@(() => MoveAsync(at, -1))" OnDown="@(() => MoveAsync(at, 1))"
                                    OnEdit="@(() => EditLineAsync(at))" OnDelete="@(() => RemoveLineAsync(at))"
@@ -221,7 +264,7 @@
                 return;
             }
 
-            source.Lines = allocation.Lines;
+            source.Lines = WithHouseholdBudgets(source, allocation.Lines);
             allocation = source;
         }
 
@@ -247,7 +290,7 @@
             return;
         }
 
-        source.Lines = current.Lines;
+        source.Lines = WithHouseholdBudgets(source, current.Lines);
         string done = "Payday allocation saved";
 
         if (!Allocation.IsSetUp)
@@ -256,6 +299,51 @@
         }
 
         await SaveAsync(done, source);
+    }
+
+    /// <summary>
+    /// The suggested lines with the household's budgets added when it's the household's pay, as nobody's share needs
+    /// working out. Lines already set up stay as they are.
+    /// </summary>
+    /// <param name="source">Where the money comes from.</param>
+    /// <param name="lines">The lines.</param>
+    private List<PaydayAllocationLine> WithHouseholdBudgets(SavePaydayAllocation source,
+        List<PaydayAllocationLine> lines)
+    {
+        if (Allocation?.IsSetUp == true || source.Basis != AllocationBasis.HouseholdPay || Choices is null)
+        {
+            return lines;
+        }
+
+        List<PaydayAllocationLine> all = [.. lines];
+        int whatsLeft = all.FindIndex(static x => x.Kind == AllocationLineKind.Remainder);
+
+        if (whatsLeft < 0)
+        {
+            whatsLeft = all.Count;
+        }
+
+        foreach (PaydayAllocationChoice budget in Choices.Budgets.Where(static x => x.IsHousehold))
+        {
+            if (all.Exists(x => x.TargetId == budget.Id) || all.Count >= SavePaydayAllocationValidator.MaximumLines)
+            {
+                continue;
+            }
+
+            PaydayAllocationLine line = new() { Kind = AllocationLineKind.Budget, TargetId = budget.Id };
+
+            if (budget.AccountId is { } accountId && accountId != source.AccountId &&
+                Choices.Accounts.Exists(x => x.Id == accountId))
+            {
+                line.Destination = AllocationDestination.Account;
+                line.DestinationAccountId = accountId;
+            }
+
+            all.Insert(whatsLeft, line);
+            whatsLeft++;
+        }
+
+        return all;
     }
 
     /// <summary>
@@ -376,6 +464,15 @@
             new TickPaydayLine { IsDone = done }, cancellationToken));
 
     /// <summary>
+    /// Ticks one of the household's transfers off this payday, or unticks it.
+    /// </summary>
+    /// <param name="transferId">The transfer.</param>
+    /// <param name="done">Whether its money has moved.</param>
+    private Task TickTransferAsync(Guid transferId, bool done) =>
+        ChangePaydayAsync(null, cancellationToken => PaydayAllocationService.TickTransferAsync(transferId,
+            new TickPaydayLine { IsDone = done }, cancellationToken));
+
+    /// <summary>
     /// Sets an amount for a line for this payday alone, from the dialog.
     /// </summary>
     /// <param name="line">The line.</param>
@@ -430,7 +527,7 @@
         }
         catch (NotFoundException)
         {
-            Snackbar.Add("That line has changed, here's how it stands now", Severity.Warning);
+            Snackbar.Add("That has changed, here's how it stands now", Severity.Warning);
             Allocation = await PaydayAllocationService.GetAllocationAsync(PageCancellation);
         }
         catch (RuleBrokenException ex)
@@ -488,6 +585,9 @@
         Basis = Allocation?.Basis ?? AllocationBasis.Pay,
         FixedAmount = Allocation?.FixedAmount,
         FromAccountId = Allocation?.FromAccountId,
+        Sharing = Allocation?.Sharing,
+        Payers = Allocation?.Payers ?? [],
+        IsShownToPayers = Allocation?.IsShownToPayers ?? false,
         Lines = [.. lines]
     };
 
@@ -504,7 +604,8 @@
         DialogParameters<AllocationSourceDialog> parameters = new()
         {
             { x => x.Source, source },
-            { x => x.Accounts, Choices?.Accounts ?? [] }
+            { x => x.Accounts, Choices?.Accounts ?? [] },
+            { x => x.People, Choices?.People ?? [] }
         };
 
         IDialogReference dialog = await DialogService.ShowAsync<AllocationSourceDialog>(null, parameters);

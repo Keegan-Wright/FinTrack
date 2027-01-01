@@ -52,6 +52,15 @@ public static class AllocationLineNames
             accountName = choices?.Accounts.Find(x => x.Id == accountId)?.Name;
         }
 
+        bool goesWithEachBill = allocation.Basis == AllocationBasis.HouseholdPay &&
+                                line is { Kind: AllocationLineKind.Bills,
+                                    Destination: AllocationDestination.StaysInAccount };
+
+        if (goesWithEachBill)
+        {
+            return "To the accounts they're paid from";
+        }
+
         string arrivesIn = "the account it arrives in";
 
         if (allocation is { AccountName.Length: > 0 })
