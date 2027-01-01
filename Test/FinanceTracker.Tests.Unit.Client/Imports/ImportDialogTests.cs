@@ -443,7 +443,7 @@ public class ImportDialogTests : ComponentTestBase
     }
 
     private Task ButtonAsync(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text).ClickAsync(new());
+        _dialogs.ClickButtonAsync(text);
 
     /// <summary>
     /// Opens the select labelled <paramref name="label"/> and picks <paramref name="choice"/>, as a user would.

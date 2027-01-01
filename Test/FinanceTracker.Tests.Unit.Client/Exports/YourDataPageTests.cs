@@ -236,7 +236,7 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Download statement").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Download statement"));
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("make your statement", StringComparison.Ordinal));
@@ -249,7 +249,7 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Download statement").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Download statement"));
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
@@ -279,7 +279,7 @@ public class YourDataPageTests : ComponentTestBase
         await soFar.ClickAsync(new MouseEventArgs());
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Download statement").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Download statement"));
 
         // Assert
         cut.WaitForState(() => JSInterop.Invocations.Any(static x => x.Identifier == "ftDownloadFile"));
@@ -333,7 +333,7 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Download statement").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Download statement"));
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Couldn't make your statement, try again"));
@@ -384,7 +384,7 @@ public class YourDataPageTests : ComponentTestBase
 
         // Assert
         dialogs.WaitForState(() => dialogs.Markup.Contains("Import into Current", StringComparison.Ordinal));
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Close").ClickAsync(new());
+        await dialogs.ClickButtonAsync("Close");
         await choosing.WaitAsync(TestTimeouts.Wait);
 
         await _importsService.Received(1).PreviewImportAsync(CurrentId, "statement.csv", Arg.Any<Stream>(), null,
@@ -432,7 +432,7 @@ public class YourDataPageTests : ComponentTestBase
         IRenderedComponent<YourDataPage> cut = RenderPage();
 
         // Act
-        Task undoing = Button(cut, "Undo").ClickAsync(new());
+        Task undoing = cut.ClickButtonAsync("Undo");
         dialogs.WaitForState(() => dialogs.Markup.Contains("Undo importing statement.csv?", StringComparison.Ordinal));
         string warning = dialogs.Markup;
         await RowMenu.ConfirmAsync(dialogs, "Undo import");

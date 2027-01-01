@@ -56,7 +56,7 @@ public class MoveSectionsTests : ComponentTestBase
         await Assert.That(cut.Markup).Contains("1 budget or rule can't go");
         await Assert.That(cut.Markup).Contains("choose File import");
 
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Download for YNAB").ClickAsync(new());
+        await cut.ClickButtonAsync("Download for YNAB");
 
         await _exports.Received(1).WriteAppExportAsync(OtherApp.Ynab, Arg.Any<Stream>(),
             Arg.Any<CancellationToken>());
@@ -90,7 +90,7 @@ public class MoveSectionsTests : ComponentTestBase
 
         // Assert
         dialogs.WaitForState(() => dialogs.Markup.Contains("Move from Firefly III", StringComparison.Ordinal));
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Close").ClickAsync(new());
+        await dialogs.ClickButtonAsync("Close");
         await choosing.WaitAsync(TestTimeouts.Wait);
         await Assert.That(names).IsEquivalentTo(["transactions.csv", "rules.csv"]);
     }

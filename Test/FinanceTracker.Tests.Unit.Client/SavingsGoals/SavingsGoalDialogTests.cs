@@ -38,7 +38,7 @@ public class SavingsGoalDialogTests : ComponentTestBase
         await ChooseAsync("Account", "Rainy Day");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -78,7 +78,7 @@ public class SavingsGoalDialogTests : ComponentTestBase
         await ChooseAsync("What's saved comes from", "Tagged transactions");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -128,7 +128,4 @@ public class SavingsGoalDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

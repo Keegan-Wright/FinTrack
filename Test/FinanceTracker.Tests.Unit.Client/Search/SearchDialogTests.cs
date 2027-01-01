@@ -67,7 +67,7 @@ public class SearchDialogTests : ComponentTestBase
         await OpenAsync();
 
         // Act
-        Button("Clear").Click();
+        _dialogs.ClickButton("Clear");
 
         // Assert
         await _searchService.Received(1).ClearRecentSearchesAsync(Arg.Any<CancellationToken>());
@@ -258,9 +258,6 @@ public class SearchDialogTests : ComponentTestBase
     private IElement Option(string title) =>
         _dialogs.FindAll("[role=option]")
             .Single(x => x.QuerySelector(".ft-list__main > :first-child")!.TextContent.Trim() == title);
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 
     private static Transaction TransactionAt(string description, decimal amount) => new()
     {

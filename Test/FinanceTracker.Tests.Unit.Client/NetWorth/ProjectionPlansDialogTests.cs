@@ -30,12 +30,12 @@ public class ProjectionPlansDialogTests : ComponentTestBase
 
         await Field("Have a goal").ChangeAsync(new ChangeEventArgs { Value = true });
         await FillAsync("Net worth to have", "500000");
-        Button("Add a withdrawal").Click();
+        _dialogs.ClickButton("Add a withdrawal");
         await FillAsync("Name", "House deposit");
         await FillAsync("Amount", "40000");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -58,10 +58,10 @@ public class ProjectionPlansDialogTests : ComponentTestBase
     {
         // Arrange
         await OpenAsync(LookingAheadTests.Projection());
-        Button("Add a withdrawal").Click();
+        _dialogs.ClickButton("Add a withdrawal");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         await _dialogs.WaitForAssertionAsync(() => _dialogs.Find("[role=alert]"), TestTimeouts.Wait);
@@ -91,7 +91,7 @@ public class ProjectionPlansDialogTests : ComponentTestBase
 
         // Act
         _dialogs.Find("button[aria-label='Remove withdrawal 1']").Click();
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -117,7 +117,4 @@ public class ProjectionPlansDialogTests : ComponentTestBase
             .First(x => x.TextContent.Trim() == label)
             .Closest(".mud-input-control")!
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

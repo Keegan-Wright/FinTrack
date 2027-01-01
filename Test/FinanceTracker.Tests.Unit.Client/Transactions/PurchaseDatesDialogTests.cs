@@ -1,4 +1,3 @@
-using AngleSharp.Dom;
 using Bunit;
 using FinanceTracker.Client.Components.Transactions;
 using FinanceTracker.Contracts.Transactions;
@@ -43,7 +42,7 @@ public class PurchaseDatesDialogTests : ComponentTestBase
         bool titledEdit = _dialogs.Markup.Contains("Edit return or warranty", StringComparison.Ordinal);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -65,7 +64,7 @@ public class PurchaseDatesDialogTests : ComponentTestBase
         await OpenAsync(TransactionListTests.Transaction("ELECTRICALS", -49.99m));
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -86,7 +85,4 @@ public class PurchaseDatesDialogTests : ComponentTestBase
         DialogParameters<PurchaseDatesDialog> parameters = new() { { x => x.Transaction, transaction } };
         _dialog = await _dialogs.InvokeAsync(() => dialogService.ShowAsync<PurchaseDatesDialog>(null, parameters));
     }
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

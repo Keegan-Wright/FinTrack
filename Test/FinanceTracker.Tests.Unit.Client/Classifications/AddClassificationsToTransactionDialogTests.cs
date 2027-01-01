@@ -31,7 +31,7 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
         await TickAsync("Gifts");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -57,7 +57,7 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
         await TickAsync("Food");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -73,7 +73,7 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
         await OpenAsync(Tags("Food", "Fuel"));
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         _dialogs.WaitForState(() => _dialogs.Markup.Contains("At least one classification must be selected"));
@@ -137,7 +137,4 @@ public class AddClassificationsToTransactionDialogTests : ComponentTestBase
 
     private List<string> Labels() =>
         _dialogs.FindAll(".mud-checkbox").Select(static x => x.TextContent.Trim()).ToList();
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

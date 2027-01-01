@@ -91,14 +91,12 @@ public class TaxYearPageTests : ComponentTestBase
         IRenderedComponent<TaxYearPage> cut = RenderPage();
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button")
-            .Single(static x => x.TextContent.Trim() == "Change allowances").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Change allowances"));
 
         dialogs.WaitForElements(".mud-dialog input")[1].Input("500");
 
         // Found and pressed in one go, as the dialog renders again after the input
-        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .Click());
+        await dialogs.InvokeAsync(() => dialogs.ClickButton("OK"));
 
         cut.WaitForState(() => _taxYearService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(ITaxYearService.ChangeAllowancesAsync)));
@@ -132,8 +130,7 @@ public class TaxYearPageTests : ComponentTestBase
         await cut.InvokeAsync(() => cut.Find("button[aria-label='Paid into Stocks ISA elsewhere']").Click());
         dialogs.WaitForElement(".mud-dialog input").Input("1500");
 
-        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .Click());
+        await dialogs.InvokeAsync(() => dialogs.ClickButton("OK"));
 
         cut.WaitForState(() => _taxYearService.ReceivedCalls()
             .Any(static x => x.GetMethodInfo().Name == nameof(ITaxYearService.ChangeIsaPaidElsewhereAsync)));

@@ -291,7 +291,7 @@ public class HomePageTests : ComponentTestBase
     {
         // Arrange
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "This year").ClickAsync(new());
+        await cut.ClickButtonAsync("This year");
         _dashboardService.ClearReceivedCalls();
 
         // Act
@@ -363,7 +363,7 @@ public class HomePageTests : ComponentTestBase
         // Act
         Task editing = StartEditing(cut);
         dialogs.WaitForElement("input[aria-label='Show Net worth']").Change(false);
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        dialogs.ClickButton("Save");
         await editing.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -388,7 +388,7 @@ public class HomePageTests : ComponentTestBase
         // Act
         Task editing = StartEditing(cut);
         dialogs.WaitForElement("button.mr-auto").Click();
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        dialogs.ClickButton("Save");
         await editing.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -411,7 +411,7 @@ public class HomePageTests : ComponentTestBase
         // Act
         Task editing = StartEditing(cut);
         dialogs.WaitForElement("input[aria-label='Pin Joint bills']").Change(true);
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        dialogs.ClickButton("Save");
         await editing.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -472,7 +472,7 @@ public class HomePageTests : ComponentTestBase
         _netWorthService.ClearReceivedCalls();
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "This year").ClickAsync(new());
+        await cut.ClickButtonAsync("This year");
 
         // Assert, net worth from the start of the year, what doesn't follow the range left as it was
         cut.WaitForAssertion(() =>
@@ -523,7 +523,7 @@ public class HomePageTests : ComponentTestBase
         // Act
         Task editing = StartEditing(cut);
         dialogs.WaitForElement("input[aria-label='Show Net worth']").Change(true);
-        dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "Save").Click();
+        dialogs.ClickButton("Save");
         await editing.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -551,7 +551,7 @@ public class HomePageTests : ComponentTestBase
         IRenderedComponent<HomePage> cut = Render<HomePage>(p => p.AddCascadingValue(_applicationState));
 
         // Act, this year chosen, then this month's totals arrive late
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "This year").ClickAsync(new());
+        await cut.ClickButtonAsync("This year");
         cut.WaitForState(() => cut.Markup.Contains("9 transactions in range"));
         await cut.InvokeAsync(() => thisMonth.SetResult(new SpentInTimePeriod { TotalIn = 1m, TotalTransactions = 1 }));
 
@@ -563,7 +563,7 @@ public class HomePageTests : ComponentTestBase
     /// Presses Edit dashboard, without waiting for the editor to close.
     /// </summary>
     private static Task StartEditing(IRenderedComponent<HomePage> cut) =>
-        cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Edit dashboard").ClickAsync(new());
+        cut.ClickButtonAsync("Edit dashboard");
 
     /// <summary>
     /// Each card's title, first to last, as drawn.

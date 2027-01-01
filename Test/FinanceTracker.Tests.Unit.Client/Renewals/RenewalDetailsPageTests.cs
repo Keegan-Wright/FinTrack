@@ -126,8 +126,7 @@ public class RenewalDetailsPageTests : ComponentTestBase
         Render<MudPopoverProvider>();
         IRenderedComponent<RenewalDetailsPage> cut = RenderPage();
 
-        Task renewing = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Renewed")
-            .ClickAsync(new());
+        Task renewing = cut.ClickButtonAsync("Renewed");
 
         _renewalsService.GetRenewalAsync(_car.Id, Arg.Any<CancellationToken>()).Returns(moved);
 

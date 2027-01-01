@@ -25,7 +25,7 @@ public class PayBillDialogTests : ComponentTestBase
         await ChooseAsync("Energy");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -45,7 +45,7 @@ public class PayBillDialogTests : ComponentTestBase
         await ChooseAsync("No bill");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -84,7 +84,4 @@ public class PayBillDialogTests : ComponentTestBase
 
         await option.ClickAsync(new MouseEventArgs());
     }
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

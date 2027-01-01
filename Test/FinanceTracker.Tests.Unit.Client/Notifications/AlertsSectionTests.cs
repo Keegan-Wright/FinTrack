@@ -124,7 +124,7 @@ public class AlertsSectionTests : ComponentTestBase
         IRenderedComponent<AlertsSection> cut = RenderSection(Settings(everydayBelow: 100m));
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add an alert").ClickAsync(new());
+        await cut.ClickButtonAsync("Add an alert");
         popovers.WaitForState(() => popovers.FindAll(".mud-menu-item").Count > 0);
         List<string> offered = popovers.FindAll(".mud-menu-item").Select(static x => x.TextContent.Trim()).ToList();
         await popovers.FindAll(".mud-menu-item").Single().ClickAsync(new());

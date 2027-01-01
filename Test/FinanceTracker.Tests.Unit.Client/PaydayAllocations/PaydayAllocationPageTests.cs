@@ -172,7 +172,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
 
         // Act
         await cut.InvokeAsync(() =>
-            cut.FindAll("button").Single(static x => x.TextContent.Trim() == "2 bills").Click());
+            cut.ClickButton("2 bills"));
 
         // Assert
         using (Assert.Multiple())
@@ -259,8 +259,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         Task changing = await RowMenu.StartAsync(cut, popovers, "Food", "Change this payday's amount");
         Field(dialogs, "Amount").Input("250");
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await changing;
 
@@ -387,15 +386,13 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
-        Task adding = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
-            .ClickAsync(new MouseEventArgs());
+        Task adding = cut.ClickButtonAsync("Add line");
 
         await ChooseAsync(dialogs, popovers, "What it's for", "Somewhere else");
         Field(dialogs, "Name").Input("Pension top-up");
         Field(dialogs, "Amount").Input("120");
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await adding;
 
@@ -422,8 +419,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
-        _ = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
-            .ClickAsync(new MouseEventArgs());
+        _ = cut.ClickButtonAsync("Add line");
 
         IReadOnlyList<string> offered = await OfferedAsync(dialogs, popovers, "What it's for");
 
@@ -440,8 +436,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
-        _ = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Add line")
-            .ClickAsync(new MouseEventArgs());
+        _ = cut.ClickButtonAsync("Add line");
 
         IReadOnlyList<string> offered = await OfferedAsync(dialogs, popovers, "What it's for");
 
@@ -459,8 +454,7 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Use this")
-            .ClickAsync(new MouseEventArgs());
+        await cut.ClickButtonAsync("Use this");
 
         // Assert
         using (Assert.Multiple())
@@ -487,15 +481,13 @@ public class PaydayAllocationPageTests : ComponentTestBase
         IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
 
         // Act
-        Task changing = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Where it comes from")
-            .ClickAsync(new MouseEventArgs());
+        Task changing = cut.ClickButtonAsync("Where it comes from");
 
         await ChooseAsync(dialogs, popovers, "The account it arrives in", "Holiday saver");
         await ChooseAsync(dialogs, popovers, "What's shared out", "Money moved in from another account");
         await ChooseAsync(dialogs, popovers, "The account it's moved in from", "Current account");
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await changing;
 
@@ -523,13 +515,11 @@ public class PaydayAllocationPageTests : ComponentTestBase
         string before = cut.Markup;
 
         // Act
-        Task usingIt = cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Use this")
-            .ClickAsync(new MouseEventArgs());
+        Task usingIt = cut.ClickButtonAsync("Use this");
 
         await ChooseAsync(dialogs, popovers, "The account it arrives in", "Current account");
 
-        await dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .ClickAsync(new MouseEventArgs());
+        await dialogs.ClickButtonAsync("OK");
 
         await usingIt;
 

@@ -181,7 +181,7 @@ public class BackupsPageTests : ComponentTestBase
 
         // Act
         await Field(cut, "Backups to keep").ChangeAsync(new() { Value = "14" });
-        await cut.InvokeAsync(() => Button(cut, "Save").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Save"));
 
         // Assert
         await _backupService.Received(1).SaveSettingsAsync(
@@ -198,7 +198,7 @@ public class BackupsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll("button").Count > 0);
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Save").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Save"));
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Enter a password", StringComparison.Ordinal));
@@ -220,7 +220,7 @@ public class BackupsPageTests : ComponentTestBase
         // Act
         await Field(cut, "Password").ChangeAsync(new() { Value = Password });
         await Field(cut, "Confirm password").ChangeAsync(new() { Value = Password });
-        await cut.InvokeAsync(() => Button(cut, "Save").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Save"));
 
         // Assert
         cut.WaitForState(() => cut.FindAll(".mud-alert").Count == 0);
@@ -245,7 +245,7 @@ public class BackupsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll("button").Count > 0);
 
         // Act
-        Task asking = Button(cut, "Back up now").ClickAsync(new());
+        Task asking = cut.ClickButtonAsync("Back up now");
         IElement confirm = dialogs.WaitForElement(".mud-dialog-actions button:last-child");
         await confirm.ClickAsync(new());
         await asking.WaitAsync(TestTimeouts.Wait);
@@ -269,7 +269,7 @@ public class BackupsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll("button").Count > 0);
 
         // Act
-        Task asking = Button(cut, "Back up now").ClickAsync(new());
+        Task asking = cut.ClickButtonAsync("Back up now");
         await dialogs.WaitForElement(".mud-dialog-actions button:last-child").ClickAsync(new());
         await asking.WaitAsync(TestTimeouts.Wait);
 
@@ -355,7 +355,7 @@ public class BackupsPageTests : ComponentTestBase
         cut.WaitForState(() => cut.FindAll("button").Count > 0);
 
         // Act
-        await cut.InvokeAsync(() => Button(cut, "Check now").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Check now"));
 
         // Assert
         snackbars.WaitForState(() => snackbars.Markup.Contains("Check started", StringComparison.Ordinal));

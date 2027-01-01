@@ -266,8 +266,7 @@ public class ReportsPageTests : ComponentTestBase
         IRenderedComponent<ReportsPage> cut = RenderPage("groups");
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Your split")
-            .Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Your split"));
 
         dialogs.WaitForElements(".mud-dialog input");
 
@@ -279,8 +278,7 @@ public class ReportsPageTests : ComponentTestBase
             .Single(static x => x.QuerySelector("label")?.TextContent.Trim() == "Wants")
             .QuerySelector("input")!.Input("20");
 
-        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .Click());
+        await dialogs.InvokeAsync(() => dialogs.ClickButton("OK"));
 
         cut.WaitForState(() => cut.Markup.Contains("against your 60/20/20"));
 
@@ -642,16 +640,14 @@ public class ReportsPageTests : ComponentTestBase
         IRenderedComponent<ReportsPage> cut = RenderPage("places");
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button")
-            .Single(static x => x.TextContent.Trim() == "Rename or merge").Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Rename or merge"));
 
         dialogs.WaitForElements(".mud-dialog input");
         AngleSharp.Dom.IElement input = dialogs.Find(".mud-dialog input");
         input.Input("Local shop");
         input.Blur();
 
-        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Single(static x => x.TextContent.Trim() == "OK")
-            .Click());
+        await dialogs.InvokeAsync(() => dialogs.ClickButton("OK"));
 
         cut.WaitForState(() => _placesService.ReceivedCalls().Any());
 
@@ -676,8 +672,7 @@ public class ReportsPageTests : ComponentTestBase
         IRenderedComponent<ReportsPage> cut = RenderPage("places");
 
         // Act
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(static x => x.TextContent.Trim() == "Take out")
-            .Click());
+        await cut.InvokeAsync(() => cut.ClickButton("Take out"));
 
         // Assert
         await _placesService.Received(1).ResetPlaceAsync(

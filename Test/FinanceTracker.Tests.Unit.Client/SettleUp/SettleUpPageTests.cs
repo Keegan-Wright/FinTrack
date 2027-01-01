@@ -79,7 +79,7 @@ public class SettleUpPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("Count it", StringComparison.Ordinal));
 
         // Act
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == "Count it").ClickAsync(new());
+        await cut.ClickButtonAsync("Count it");
 
         // Assert
         cut.WaitForState(() => cut.Markup.Contains("Sam Smith owes you £5.00", StringComparison.Ordinal));
@@ -103,7 +103,7 @@ public class SettleUpPageTests : ComponentTestBase
         cut.WaitForState(() => cut.Markup.Contains("Not this", StringComparison.Ordinal));
 
         // Act
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == "Not this").ClickAsync(new());
+        await cut.ClickButtonAsync("Not this");
 
         // Assert
         cut.WaitForState(() => !cut.Markup.Contains("Not this", StringComparison.Ordinal));

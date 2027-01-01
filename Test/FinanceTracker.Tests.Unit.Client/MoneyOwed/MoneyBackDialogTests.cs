@@ -24,7 +24,7 @@ public class MoneyBackDialogTests : ComponentTestBase
         await OpenAsync([_sam, _refund]);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -40,7 +40,7 @@ public class MoneyBackDialogTests : ComponentTestBase
         await ChooseAsync("Another way, e.g. cash");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -56,7 +56,7 @@ public class MoneyBackDialogTests : ComponentTestBase
         await ChooseAsync(MoneyOwedText.Choice(_refund));
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -72,7 +72,7 @@ public class MoneyBackDialogTests : ComponentTestBase
         string helperText = _dialogs.Find(".mud-input-helper-text").TextContent;
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -95,7 +95,7 @@ public class MoneyBackDialogTests : ComponentTestBase
         await OpenAsync([_sam, _refund], back);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -139,7 +139,4 @@ public class MoneyBackDialogTests : ComponentTestBase
 
         await option.ClickAsync(new MouseEventArgs());
     }
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

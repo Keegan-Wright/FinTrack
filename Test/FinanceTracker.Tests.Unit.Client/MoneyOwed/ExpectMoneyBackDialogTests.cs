@@ -28,7 +28,7 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
         await OpenAsync(tickets);
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -55,7 +55,7 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
         Field("Who from").Input("Sam");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
         DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
 
         // Assert
@@ -77,7 +77,7 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
         Field("Amount").Input("0");
 
         // Act
-        Button("OK").Click();
+        _dialogs.ClickButton("OK");
 
         // Assert
         using (Assert.Multiple())
@@ -100,7 +100,4 @@ public class ExpectMoneyBackDialogTests : ComponentTestBase
         _dialogs.FindAll(".mud-input-control")
             .Single(x => x.QuerySelector("label")?.TextContent.Trim() == label)
             .QuerySelector("input")!;
-
-    private IElement Button(string text) =>
-        _dialogs.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }

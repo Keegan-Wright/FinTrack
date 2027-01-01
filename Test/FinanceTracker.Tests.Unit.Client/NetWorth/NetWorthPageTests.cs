@@ -116,7 +116,7 @@ public class NetWorthPageTests : ComponentTestBase
         IRenderedComponent<NetWorthPage> cut = RenderPage();
 
         // Act
-        await cut.FindAll("button").Single(x => x.TextContent.Trim() == "All").ClickAsync(new());
+        await cut.ClickButtonAsync("All");
 
         // Assert
         await _netWorthService.Received(1).GetNetWorthAsync(null, Arg.Any<CancellationToken>());
@@ -147,7 +147,7 @@ public class NetWorthPageTests : ComponentTestBase
         // Arrange
         _netWorthService.GetNetWorthAsync(Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>()).Returns(History());
         IRenderedComponent<NetWorthPage> cut = RenderPage();
-        await cut.FindAll("button").Single(static x => x.TextContent.Trim() == "1 year").ClickAsync(new());
+        await cut.ClickButtonAsync("1 year");
         _netWorthService.ClearReceivedCalls();
 
         // Act
