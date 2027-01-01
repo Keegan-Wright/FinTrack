@@ -24,5 +24,11 @@ public enum AllocationBasis
     /// Money moved into the account from another of the user's accounts this pay period, e.g. what's left once the
     /// bills are kept back in a joint account.
     /// </summary>
-    MovedIn = 4
+    MovedIn = 4,
+
+    /// <summary>
+    /// The household's pay, each person paying into one shared account the lines are filled from, see
+    /// <see cref="HouseholdPotCalculator"/>.
+    /// </summary>
+    HouseholdPay = 5
 }

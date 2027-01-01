@@ -26,5 +26,10 @@ public enum AllocationBasis
     /// <summary>
     /// Money moved into the account from another of the user's accounts this pay period.
     /// </summary>
-    MovedIn = 4
+    MovedIn = 4,
+
+    /// <summary>
+    /// The household's pay, each person paying into one shared account the lines are filled from.
+    /// </summary>
+    HouseholdPay = 5
 }
