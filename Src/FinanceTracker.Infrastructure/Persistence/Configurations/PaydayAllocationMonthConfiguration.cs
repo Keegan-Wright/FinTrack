@@ -36,6 +36,24 @@ internal sealed class PaydayAllocationMonthConfiguration : AggregateRootConfigur
             lines.Property(x => x.KeptOpen).Encrypted();
         });
 
+        builder.ComplexJsonCollection(x => x.People, people =>
+        {
+            people.Property(x => x.Name).Encrypted();
+            people.Property(x => x.Income).Encrypted();
+            people.Property(x => x.IsExpected).Encrypted();
+            people.Property(x => x.PaysIn).Encrypted();
+        });
+
+        builder.ComplexJsonCollection(x => x.Transfers, transfers =>
+        {
+            transfers.Property(x => x.Kind).Encrypted();
+            transfers.Property(x => x.Amount).Encrypted();
+            transfers.Property(x => x.Moved).Encrypted();
+            transfers.Property(x => x.Progress).Encrypted();
+            transfers.Property(x => x.DoneOn).Encrypted();
+            transfers.Property(x => x.KeptOpen).Encrypted();
+        });
+
         // One for each of a user's paydays, found by its key
         string keyBlindIndex = builder.HasBlindIndex(x => x.Key);
         builder.HasIndex(nameof(PaydayAllocationMonth.UserId), keyBlindIndex).IsUnique();
